@@ -1,16 +1,18 @@
 # 5. Tasks, sequences and threads
 
-How a body that waits becomes a frame with a step, and what runs it. The rules of the language are in [part 9](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/09-concurrency.md) and [part 15](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/15-iteration-and-async.md) of the specification.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
 
-Each async body or generator has a struct with a state. It can close at every point, including when nobody awaits its task. Mojo 1.3.0 has no way to release an unawaited coroutine with its captured owners. Nested awaits also fail to compile for some return types and optimization levels ([P34](../measurements.md)).
+Frame layout, scheduling and thread coordination for shared part 0, The complete way out.
 
-Immediate close of an owned task is a Mojo guarantee. The common checker proves the safety of closing on every target. The [upgrade criteria](../HLD.md#when-to-use-mojos-native-async) require stable async, nested chains at both optimization levels and memory-safe release of every owner. Refuse or document differences of timing and order. Report performance and defer on cost only for a severalfold slowdown of an ordinary await. Run both P34 probes on each upgrade.
+Each async body or generator has a frame. An outstanding task can be closed even if never awaited. The recorded Mojo 1.3.0 [P34 probes](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md) did not establish disposal of an unawaited coroutine with owned inputs. Some nested awaits also failed to build. Use the single implementation below. See [the upgrade criteria](../HLD.md#when-to-use-mojos-native-async).
+
+A background transfer and a discarded owner have different checked outcomes. For `const t=start(); return` close a pending t at the end. A background `start()` belongs to the loop. Do not turn one into the other to fit a native convention.
 
 ## 1. Files
 
-The shared verifier supplies `reached` separately from `completes`. Only reached suspensions are numbered. An unreached operation needs no frame storage, loop registration or background work. A reached call without a return still runs.
+The shared verifier supplies `reached` separately from `completes`. Only reached suspensions are numbered. An unreached operation adds no frame storage, loop registration or background work. A reached call without a return still runs.
 
-Use `Verified.nextReached(start)` for the plan. Number suspension points in written order with `Verified.reached(id)`. A block writer asks `Verified.reached(id)` and stops at the first unreachable operation. Only structural walks that need every row use the bound `allOperations`.
+Enumerate selected executable work with nextReached. Keep structural walks separate. Assign a point number only to a reached Start, Await, Yield or waiting Produce with a possible suspension. Do not stop a scan of all written operations at an unreachable sibling.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -22,10 +24,11 @@ Use `Verified.nextReached(start)` for the plan. Number suspension points in writ
 | `emit/control/suspend` | `Start`, `Await`, `Yield`, `Advance` and `Background` | |
 | `emit/slots/field` | the names, types and first values of the fields of a frame | what is a field |
 | `emit/types/activation` | the struct of a frame, its `step`, and the function of the source that makes it | the body |
-| `emit/types/sequence` | the struct of `Sequence<T>` with a branch for each generator and one for runtime matches when the item is a `Match` | |
+| `emit/types/sequence` | the struct of `Sequence<T>` with a branch for each generator and one for runtime matches when the item is a `Match`, plus the demanded native source | |
 | `emit/values/guard` | the statements around the body of a `try` with a finalizer | the finalizer |
 | `emit/control/finalizer` | the ways that lead through a finalizer, and how each goes on behind it | |
 | `emit/types/frames` | the module `tsonic_frames` with `stepframes`, `closeframes` and `newloop` | |
+| `runtime/async/producer` | one native sequence frame with its source and typed step | |
 | `runtime/async/frame` | `Base`, `Keep`, one step and the close of a frame, `Task`, `AsyncSequence` | |
 | `runtime/async/callback` | the end of a callback and the owning block of a typed call | the meaning of a call |
 | `runtime/async/events` | the two hooks of the first thread, their delivery and immediate exit | lists of listeners |
@@ -55,16 +58,22 @@ Each body that waits or yields has a frame and a function that performs one step
         runframe[load_frame](at, loop)
         return Task[String](at)
 
-- **A frame stays in one allocated block.** A pointer into the frame remains valid until close. The [suspension rules](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/09-concurrency.md#5-what-lives-across-a-suspension) determine which loans may remain in it. All tasks have the same frame layout policy regardless of where their callers store them.
-- **The source function** allocates the empty frame and fills its input fields. It starts the body with `runframe`, or `beginsequence` for a sequence that needs no loop. The first part may use loans from the caller, including a captured environment. The stored representation follows [part 3](03-loans-and-releases.md).
-- **Field selection.** `emit/slots/home` keeps inputs, roots of live places, errors for handlers that can suspend, and lasting slots mentioned across a point. A point consumes inputs before it suspends and gives results after it resumes. An enclosing operation counts on both sides. `emit/releases/flags` supplies fields only for flags a release reads. Other values can use local variables or expressions in the step.
-- A function value refers to its environment by address. An inline environment created in this body has its own field under [part 4 §6](04-functions.md#6-function-values). It stays in place even when the value moves between slots.
+- **A fixed frame.** The example shows independent storage. For containment (shared part 24, Tasks and sequences) pass a stable caller slot, in its frame if it waits. Otherwise allocate a block. Initialize and run the same frame in either place. Keep the storage kind in the frame header and return only independent storage to the allocator. Read the supplied frame body and recursion group. A known maker and frame body permit a direct end independently of placement. Start a Task inside the call. For sequences save inputs at Start. Ordinary functions and constructors have no frame.
+- **Field selection.** Read `frame(start)` only for a possible Suspend. Lay out the union of storage needed across points. Save that point's live places and remaining parts, supports, indices, cursor, persistent flags and bound waiting transfer. Honor stableAddress and pin any additional backing a native pointer needs. Keep outstanding and ready separately from Frame.live. The body can still use ordinary locals within a step.
+- Apply shared part 0, Suspension, equally to named, reassigned, temporary and loop loans. For `use(rows()[at],await step())` save the backing, rights and evaluated index. Pin or reproject with the same authority, parents first, without repeating any effect or check. Keep support through the last use or end on immediate or delayed delivery, failure, loss and close.
+- A saved function descriptor retains its environment by the native convention in [part 4 §6](04-functions.md#6-function-values).
 - Reserve `base`, `step`, `drop` and `self` before naming frame fields. Each field is also an input to the fieldwise initializer. Mojo 1.3 treats `self` as its receiver even in backticks. A slot with a reserved name gets a free numbered name at construction and keeps it in every step.
-- **Storage.** A slot held in `Keep` has storage and a presence flag. Frame destruction ends any remaining value. The release plan takes out values with planned releases first. A `Space` remains a `Space` when stored in a field because the plan tracks whether it is full.
+- **Storage.** `Keep` holds a whole optional value. Its final native destruction may see only automatic residue. Take any precisely timed owner before that. A `Space` uses the supplied actions, flags and live parts and has no implicit end. Do not transfer a live cell when initializing the frame. Build the empty frame first. An unread delivery remains with the outstanding request. The ready home at Yield has a single occupancy.
 - `step` is generic in nothing. It gives `stepwaits`, `stepitem` or `stepends`, and an error by `raises`.
-- A struct whose fields have loans has origins as parameters, like the environment of an arrow ([part 4](04-functions.md#6-function-values)). Both `step` and `drop` use the same frame with wildcard origins through `placeas` before handing anything to an external function. In particular, `drop` takes the unreceived result or item through this view so that its nested origins match the release function. The frame stays in place. A frame without origin parameters needs no conversion.
+- A struct whose fields have loans has origins as parameters, like the environment of an arrow ([part 4](04-functions.md#6-function-values)). Both `step` and `drop` use the same frame with wildcard origins through `placeas` before handing anything to an external function. In particular, the responsible end takes an unreceived result or item through this view so that its nested origins match the release function. The frame stays in place. A frame without origin parameters needs no conversion.
 
-**Points.** `Start`, `Await`, `Yield` and an `Advance` that waits are the points of a body. They have the numbers 1, 2, … in the order in which the body is written. `state` is the number where the body goes on.
+**Points.** Number the checked points of Start, Await, Yield and waiting Advance in emission order. A point identifies a request. Its deliveries identify existing edge starts. The point number is neither a route nor a source operation to run again. Preserve point, waiting context and closing identity separately wherever they can differ.
+
+For `try { return make() } finally { await tick() }` assume make is synchronous and there was no earlier wait in the protected body. Move its owned result into `frame.pending.fill(value^)` on the return path, saving that local continuation and its bound links. A failed make saves its error instead. Run tick once. At a real pause retain those bindings and the outstanding request. Never key the entry by all ancestor reasons.
+
+- On delivery restore the binding before following the selected existing edge. An immediate answer takes the same edge without the Suspend changes. Success takes the finalizer's one normal exit, restores the parent on ResumeWaiting and runs the saved route. Only its matching return takes `frame.pending.take()` for delivery.
+- A failed delivery that escapes displaces that pending return. Consume it at Lose and continue with the action's own failure answer if necessary. A local catch that handles the delivery error preserves the waiting transfer.
+- If close wins use frame.close. Perform only its actions, including any Lose. While closing there is no new pause. A jump can leave closing at the given arrival.
 
 **The way back.** Mojo has no `goto`, so a step begins at the top and skips to its place. The written loops and branches stay. In a block with points the statements between two points are one group:
 
@@ -78,22 +87,23 @@ Each body that waits or yields has a frame and a function that performs one step
             frame.base.head.state = 1
             return stepitem
         if resume == 1:
-            if frame.base.head.closing: raise closed()
+            if frame.base.head.closing: return close_at_1(frame, loop)
             resume = 0
         frame.i.at() += 1
 
 - A group before a point has the test `resume == 0`. The last group of a block has no entry test. Reset the local `resume` for later groups and for the next round of a loop. Omit the store where no path from it reaches a test of the number. Use the existing point ranges and completion of the enclosing blocks. A point in the other arm of a branch cannot follow this one. A handler or finalizer can run even when an arm leaves early.
 - A branch with points computes its test before it, into a variable that is `False` first. It is taken if the test is true or if `resume` is one of its points: `if test or (2 <= resume and resume <= 3)`.
 - An operation with points that is followed by another point is skipped if `resume` is larger than its last one.
+- A local can cross the boundary of a generated group without living through a wait. Compare the first declaration with each use projected into its native block. If a group test would hide the declaration, declare empty local storage on entry to that block, before its groups. Use the same Keep or Space rule as part 3 §7. Keep the write in its group. For example, a sequence created before a waiting loop moves into the request on the first visit. Its local never has to survive that request. Only the shared frame answer and stable native backing require fields.
 - A `try` is entered again. The `try` around a group ([part 3](03-loans-and-releases.md#7-releases)) ends with the group.
 - A handler with points stands behind its `try`: the `except` keeps the error and sets a variable, and the block behind it is taken like a branch.
 - A step of a loop that contains a point is written once, behind an inner loop with one round for the body. A `continue` leaves the inner loop. Enter this round if `resume` is smaller than the first point of the step. The round has its own groups. Start the first group of the step **after** the round. Otherwise its test for zero hides the way back to a point in the body.
 
-**After the end.** A step returns `stepends` or fails. For a suspended task, `runframe` sets `head.ended` and `closeframe` skips the step of an ended frame. For a sequence, `nextitem` and `nextitemlooped` free the frame on end or failure. The local `resume` only directs the current step.
+**After the end.** A step returns `stepends` or fails. For a suspended task, `runframe` sets `head.ended` and `closeframe` skips the step of an ended frame. For a sequence, `nextitem` and `nextitemlooped` consume the frame on end or failure. The local `resume` only directs the current step.
 
 **Check while writing.** `emit/control/resume` writes the equality test of each entry with its own number. These numbers must increase in the order written. Keep the last entry written at the start of each group. A test for zero must enclose no new entry. A test for an upper bound must admit the last entry inside it. Violation of either rule is a compiler error.
 
-For the generator in P11, compare `tasks/P11_s2b` and `tasks/P11_s2d` with the [probe commands](../measurements.md). Each run sums the same values.
+For the generator in P11, compare `tasks/P11_s2b` and `tasks/P11_s2d` with the [probe commands](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md). Each run sums the same values.
 
 | ns for each round, 200 million rounds | |
 | --- | ---: |
@@ -102,7 +112,7 @@ For the generator in P11, compare `tasks/P11_s2b` and `tasks/P11_s2d` with the [
 | written loops with skipping, inlined | 0.83 |
 | one loop over states | 1.17 |
 
-The optimizer can still see the loop in the first form. So this backend needs the suspensions of a body and what lives across each, and not a body that is already cut into states.
+Keep structured loops and a resume number. This exposes the loop to native optimization while retaining the exact request boundary. A central dispatch loop over every source operation would also tax runs with no real pause. No second native coroutine path. Historical P11 numbers describe that probe only.
 
 ## 3. Tasks and frames by number
 
@@ -112,7 +122,7 @@ A task makes progress without being awaited. In this example A must go on althou
     await waitFor(event);                    // B
     await move(a);
 
-So what a task waits for knows the task, and not the one who has the `Task`. `Task<T>` is `Task[T]`: the address of the frame. It can be moved, returned and stored.
+Task[T] holds the fixed frame address. Transfer the handle, never the frame. Only independent frames can escape. In this example A has to progress while main waits for B, so it has independent storage.
 
 The loop dispatches by frame number. Mojo refuses the address of a function in a cycle ([part 4](04-functions.md#6-function-values)). The generated module `tsonic_frames` emits a branch for each frame that needs the loop, including native answers. Synchronous generators that need no loop have their own dispatch in section 7.
 
@@ -132,31 +142,25 @@ With frames or a callback table, `start.mojo` constructs its loop with `newloop`
 
 ### Background calls
 
-`Background` consumes the task after its call returns. The loop of the calling thread owns the frame. It can outlive the caller, so the caller cannot store the frame inline. No loan of the caller survives the transfer. A named task still closes at its ordinary release. Moving one into a statement alone does not transfer it to the loop.
+Only Background transfers the handle to the loop. Emit `background(task^.leave(), loop)` there. End a named owner on its own route.
 
-Use the loop's existing places and ready queue. A background place owns the frame until completion or shutdown. Its registration never counts as an external source of wakeups. A count of occupied background places controls draining. Queue an already answered task for delivery in a subsequent turn. When a suspended root resumes and finishes, `resumeone` delivers its answer in that turn. Delivery removes its registration exactly once, releases the result through the frame's own drop, frees the frame and offers a failure to `unhandled` as a task error. An unaccepted error ends the program with status 1. The caller's handler has no claim on that failure.
-
-On normal entry return, including on a worker, run turns while the count is positive. A turn can start other tasks. A timer, descriptor or listener alone does not prolong an otherwise finished entry. If no frame is ready and no external operation can wake the loop, end the remaining registrations. A failed entry closes outstanding background frames before ending the loop. Explicit exit does not drain. Remove each registration before cleanup so reentrant work cannot release it twice. Do not leave queued addresses to released frames.
+Each background frame belongs to the loop, including completed frames. Detach before delivery or end. Keep obligations even with an empty ready queue. Route failures of the task or its result end by shared part 0, Results (Background). See §11 for shutdown.
 
 ## 4. Await
 
-**End of a known frame.** The common `makerOf` and `frameBody` queries identify a unique task producer across single assignments and whole moves. After taking the answer or failure from a finished frame, free it directly with its concrete frame type. Use the existing dispatch when the call is indirect, a forwarding function, a parameter, a capture or one of several producers. This changes neither how the frame starts nor how an unfinished task is closed. Keep one allocation per task. An owned temporary without a release needs a field only where the common live facts say it crosses a wait.
+Use the common frame entry. Await transfers its operand into the single native holding. The immediate path and resumed path take the same delivery edge. A pending answer remains owned there until taken. Example of the point inside a structured step, with saved fields and Start actions omitted for clarity
 
-    frame.base.head.inner = task^.leave()
-    resume = 2
-    if resume == 2:
-        if frame.base.head.closing: …; raise closed()
+    if resume == 0:
+        frame.base.head.inner = task^.leave()
         if waits(frame.base.head, 2): return stepwaits
-        resume = 0
+    elif frame.base.head.closing:
+        return close_at_2(frame, loop)
+    resume = 0
     var text = received[String](frame.base.head, loop)
 
-- **Calling an async function** runs its first part inside the call, up to its first real wait. If it ends there, the frame has the result.
-- **`await`** first looks whether the task has ended. If it has, the body goes on in the same step, without the loop. A loop with a million `await` of ended tasks is a loop.
-- **If it has not ended**, `waits` stores the state, notes in the inner frame who waits for it, and `step` returns up to the loop.
-- **A task that ends** puts the frame that waits for it into the queue of the loop. It runs in a later turn when it reaches the head of the queue. So a chain of tasks that end after each other needs no growing stack.
-- `received` takes the result or raises the error, and frees the block.
-
-The specification does not say which of two tasks that are both ready goes on first. A program must not rely on the order that follows from this section.
+- Enter `waits` only on the initial test for a pause. Apply Suspend changes only on the pending path. A queued resumption skips the handoff. On a completed task continue inline, including in a loop of ready tasks.
+- `received` takes the holding once, transfers the value or the original error and consumes its frame. Deliver Value to completed or Error to failed. Store an error that arrives before its await. Never consume it merely to record notification.
+- Queue a waiting frame for a later turn when the task finishes. This bounds native stack use across a long chain.
 
 A task can wait for another frame, a same-thread signal, a timer, descriptor readiness or a result from another thread. Only senders use the inbox.
 
@@ -174,78 +178,65 @@ Each thread that runs async code has one `Loop`. When nothing can go on, the thr
 
 - **One turn** ends detached handlers, then resumes one queued frame if available. Otherwise it delivers one answer, collecting another batch if needed. If no answer or counted wait remains, it returns `False`.
 - **An entry** in the inbox is a token with a result, an error, or only a sign. The loop takes all entries out in one step of the lock, and handles them in the order in which they arrived.
-- **A token** names one wait of one task. It is not an address. `turn` of the slot goes up when its wait is over: its outcome was taken, or it was closed. A token is good only while its `turn` is the one of the slot, and only until an outcome has arrived. So a wait gets exactly one outcome. A second wake before the outcome is taken finds the same number and that an outcome `arrived`, and does nothing. A wake for an earlier wait of the same live task and a wake after a close find another number and do nothing, also if the slot has a new task by then (P22). A native handle for a `Signal` confined to one loop can implement `Identifiable` by comparing both `signal.token.slot` and `signal.token.turn`. Two different loops can use the same numbers.
+- **A token** names a loop, slot and turn. It can accept one answer while the wait is open. Detach before calling user cleanup. A duplicate or stale delivery ends its own payload only. On retirement advance the turn. Before it would wrap, retire the slot permanently for this loop. Widening alone cannot prove freshness. Never reuse an exhausted identity. Signal identity compares slot and turn only within one loop.
+- For `await read()` a failed descriptor rearm cannot leave an unreachable waiter. Detach that registration and deliver a native failure to the ordinary error path. A late notification cannot complete a subsequent registration.
 - **A same-thread sender** posts like any other sender. `Signal.wake` uses the local `woken` list. Neither resumes the waiter inline.
-- **The loop as an input.** `layout/layout` combines the shared `Callers.startsTask()` and `Callers.uses(...)` results. Starting a task, calling unknown code, using a constant stored by the loop or calling a native function that needs loop access can require the loop. The decision propagates through calls, releases, function values and interface dispatch. The loop is the first input of the generated source function.
+- **Loop parameter.** Part 1 §3 determines the native calling convention for loop use.
 - **An exported function** that needs the loop has it as a visible first input: `def load(mut loop: Loop, name: String)`. Code of Mojo makes a loop for its thread with `newloop` and passes it. So such a function cannot be called without one.
 - **Idle time** belongs to the poller of one loop. Native files import `measureidle(mut loop: Loop)` and `idletime(loop: Loop) -> UInt64` from `tsonic_runtime.poller`. The first call of `measureidle` starts the count at zero. Repeating it keeps the count. Before that call `idletime` returns zero and the poller tests just the flag. Count monotonic nanoseconds around a kernel wait with a positive timeout or no deadline. Exclude a zero timeout, delivery, callbacks and time spent running tasks.
 - **Sleeping** is in [section 9](#9-results-from-other-threads). The sender rings the system bell after posting its entry under the inbox mutex. This preserves a wake that precedes sleep.
 - **Cross-thread state.** The inbox and pool shares use raw addresses. Each lock and condition has its own block. Only the protected queue is borrowed for mutation. Passing the whole pool as `mut self` would permit an optimized build to write an old copy over concurrent changes to the lock and owner count.
 
-**When the loop may sleep.** Count outstanding sender waits, descriptor waits and timers. Count signals once woken and registered handlers while scheduled. A sender dropped without an answer posts an error. If no frame, answer or counted wait remains, `finish` reports a wait that cannot end. Background draining stops instead.
+**When the loop may sleep.** Track outstanding sender waits, descriptors, timers and scheduled handlers. Block on the poller when idle. Absence of a wake source does not complete a wait, cancel a background task or create a language fault.
 
-**Shutdown.** See [section 11](#11-an-entry-that-waits) for the order. `InboxShare.close` marks the inbox closed and takes all entries under one lock. Values are released after unlocking. States and constants use separate construction lists and one address table.
+**Shutdown.** See [section 11](#11-an-entry-that-waits) for the order. `InboxShare.close` marks the inbox closed and takes all entries under one lock. End values after unlocking. States and constants use separate construction lists and one address table.
 
 ## 6. Closing
 
-`endframe` closes a frame in two passes.
+Use `Frame.close` on the owning thread. Close and resume are mutually exclusive. Remove the frame from the queue and disconnect its waiter token before running user cleanup. Detachment alone consumes no request, item or answer.
 
-1. **From the outer frame to the inner one: nothing is delivered any more.** `closing` is set in each frame, nobody waits for it, and it leaves the queue. No code of the program runs in this pass.
-2. **From the inner frame to the outer one.** `closeframe` closes the inner frame, then drops an untaken answer. It steps an unfinished frame for cleanup and drops any result the cleanup produced. It frees the frame even on failure.
-
-At a point, a frame that is closing writes the releases of the way `closed` and raises the failure `closed()`, which nobody sees outside of `closeframe`:
-
-- Follow the verified closed edge up to the nearest enclosing source finalizer, or to the end of the body if there is none. A handler that delays a return or jump has no finalizer to resume a close. Pass it when selecting both the release lists and the number of the pending exit. Repeat that selection when a finalizer finishes ([part 4](04-functions.md#11-errors)).
-- **Arrival at a loop.** A break or continue from a closing finalizer keeps the closing edge through every intervening finalizer. At its destination clear closing. Reset the local resume number for a continue. For a break, reset it only if the code after this loop can test the number. The loop must enclose the suspension. A jump inside a loop local to the finalizer cannot end the outer closing edge. A return continues outwards. This is the closed edge of part 9 of the shared specification.
-- **While closing it passes every enclosing handler.** An `except` whose body contains a point begins with `if frame.base.head.closing: raise failure^`. A handler without points inside belongs to a finalizer or to what a finalizer calls and works as always. CLOSE01 of the shared compiler guarantees that the cleanup does not wait.
-- Closing the waiter also closes its inner sequence and clears the waiter link. No item goes to the closing waiter.
-- An error of the inner frame is kept while the outer one cleans up. The last one goes to whoever closed.
-- A chain of tasks in which each one has the next closes by nested calls, because each close runs a body. This is the exception to the rule for [deep structures](03-loans-and-releases.md#9-deep-structures): at a great depth the native stack ends, and with it the program, as in every recursion that is too deep. Such a chain arises only if a program puts each task into the next one, as in `t = link(move(t))`. One that comes from calls was made with the same depth of stack.
-
-| State | Close |
+| Native state | Entry and first action |
 | --- | --- |
-| a sequence that was not asked | the point `Start`: releases the inputs |
-| waits for a task | closes the inner frame completely, then the cleanup of the body |
-| an item that nobody took | releases it, then the cleanup |
-| waits at a `yield` | the cleanup |
-| ended | releases a result that nobody took |
+| Before first request | Start.closed ends held inputs. No body statement has run. |
+| Pending Await or waiting Produce, including an unread answer | At closed the first RunEnd uses Frame.outstanding. Its operand id names the native holding. The body slot is vacant. Take that holding once. End the request with its unread answer. No delivery edge runs. |
+| Yield with item duty | First RunEnd uses IfReady. Test and clear occupancy of Frame.ready before ending the item. A claimed item skips the end. |
+| Yield without item duty | No item end. Follow the actual route. |
+| Ended | No closed start to run again. Dispose any still-owned task answer once. An ended producer is inert. |
+
+**A deep chain.** Drive RunEnd iteratively. Save the parent action and its links before descending to the held frame. Return from the child with success or the error. Follow then or the parent's FailedEnd for this action. Never run a second automatic disposal on the way back. Reuse the frame links for this stack. For a provider detach its token and end its holding once. A late value is ended once on the appropriate thread (§9).
+
+**An end that fails.** Feed the error into FailedEnd with closing active, never the operation's failed edge. Retain the bound links and follow remaining work through `arrival`. A clean close has no synthetic exception. For `try { yield x } finally { finish() }`, if the unclaimed x and finish both fail, report the latter. A producer close error also wins over an escaping loop body error on Mojo. Deliver Exhausted to a still-open requester even when the closer receives an error. A closing requester has already detached.
 
 ## 7. Sequences
 
-- Nothing of the body runs before the first request. The function of the source runs up to `Start`, which is the first point.
-- `Sequence<T>` contains a frame address. Dispatch covers each generator of this type and, for `Match`, the runtime source of pattern matches. See below for the single-generator case.
-
-      struct Sequence_2(Movable, not Deinitable):
-          var at: Address
-          def next(deinit self, mut loop: Loop) raises Failure -> Optional[Address]: …      # nothing at the end
-          def release(deinit self, mut loop: Loop) raises Failure: …
-
-- An `Advance` takes the sequence, asks, and gives it back with an item:
-
-      var found = rows^.next(loop)
-      if found is None: break
-      rows = Sequence_2(found.unsafe_value())
-      var row = takeitem[String](found.unsafe_value())
-
-- **The step of a synchronous generator** has `@always_inline` when the generator asks no other sequence for items. Otherwise its calls could form a cycle. For a single generator without a second source of matches, inline the forwarding `next` method too. Its step keeps its own rule. Mojo can then keep the state in registers inside the loop (P35).
-- After the end or an error the frame is gone. The common call graph treats advancement and release of a sequence as calls with an unknown effect. Both `next` and `release` take the loop. Within the dispatch, each generator gets the loop only when its body needs it.
-- **`yield*`** is a loop over the inner sequence in the generator that passes each item on by a move.
-- The loop that asks for the items is in [part 4](04-functions.md#9-loops-over-values).
+- Generate the sequence handle with one frame address. Dispatch to the corresponding generator, to the runtime match source for `Sequence<Match>`, or to a native producer if a demanded external returns this sequence type. The ordinary Produce loop is in [part 4 §9](04-functions.md#9-loops-over-values).
+- Start and Yield wait for Request, which leads to completed. Yield places the prepared item in the exact ready home, including the temporary given for a constant. Keep the home identity after handoff. `takeitem` tests and clears that same occupied home before transferring it. An absent payload is a full home. Claim and IfReady share this one occupancy, without a FlagChange.
+- Use the native inline hint for a synchronous leaf step where the emitted calls permit it (P35). Consume the frame on exhaustion or failure. A delegated item uses the supplied Advance, bindings and Yield.
+- A native producer occupies one frame with the ordinary Base, a typed step function and the source. Reserve UInt32.max for it. Dispatch a sole source directly. On exhaustion, failure or early release consume the source by calling close once. A failed close replaces the earlier failure. Free the frame on both paths.
 
 ## 8. Async sequences
 
-`AsyncSequence<T>` is `AsyncSequence[T]`, the address of a frame with both kinds of points. An `Advance` that waits is a point:
+A waiting Produce in `for await (const row of rows) use(row)` has one holding and one point. This is the native loop for a simple body. At entry `resume` is zero. A suspended round resumes at point 3. The fragment abbreviates the individual route actions and uses a direct raise for an escaping Error.
 
-    asks(frame.base.head, rows^.leave(), loop)        # one step of the sequence
-    resume = 3
-    if resume == 3: …                                 # as in section 4
+```mojo
+while True:
+    if resume == 0:
+        asks(frame.base.head, rows^.leave(), loop)
+        if waits(frame.base.head, 3): return stepwaits
+    elif frame.base.head.closing:
+        return close_at_3(frame, loop)
+    resume = 0
     var found = arrived(frame.base.head, loop)
+    if found is None: break
+    rows = AsyncSequence[Row](found.unsafe_value())
+    var row = takeitem[Row](found.unsafe_value())
+    use(row)
+```
 
-- **Items that are ready at once** are a loop in the caller. The P11 async generator prototype exercises 100,000 ready items without a growing stack.
-- An item is asked for only by an `Advance`, so the next one is never prepared early, and a second request while one is open cannot be written.
-- An error while closing goes to the one who closes.
-
+Map the answer once through Frame.deliveries. Value restores the producer before claiming the item. Exhausted enters ended with no result. Error enters failed without a producer. A later pause in use saves the restored producer if live. A close inside that pause follows its own actions. An immediate item needs no recursive resume.
 ## 9. Results from other threads
+
+A native sequence gives an item synchronously on each request. It needs no sender. A foreign async sequence would need a pending item and cancellation protocol. Reject such a result at its selected use with MOJO_LINK.
 
 The loop waits on descriptors, deadlines and senders. Native libraries use the following runtime operations ([part 6](06-libraries.md#8-native-files)). Each thread that runs async code uses its own loop.
 
@@ -316,7 +307,7 @@ On Linux the loop can also wait on a process (`pidfd_open`), a change of a folde
 - The loop owns a handler in one block. The two thin functions of `Called` invoke it in place or take it out, free the block and call `end` once. A handler can own a [callback](06-libraries.md#8-native-files) with a planned release. Every handler implements `end`.
 - Remove the handler from its place while calling it. Put it back only if its token still names that wait and another call is due or the registration can be refreshed. After a last call, a failure or self-cancellation, detach the wait before ending the handler. An end that fails replaces the call error. Cancellation from outside detaches immediately and puts the handler aside for the start of the next turn or shutdown. It cannot fail or reenter the program.
 - Change a scheduled deadline by removing the old heap entry and inserting one for the same token. If the old time was already collected, discard its answer while the new time is in the heap. The loop empties its answers before collecting more. While a call is running, remember only the last requested deadline. Insert it after a successful return with a still valid token. A nested wait therefore cannot reenter the running handler.
-- On shutdown detach all remaining handlers and end them before releasing library states. Repeat for handlers registered by their ends. Run no further timer or task. Finish all ends even after failure and report the last error by section 11.
+- Detach before ending an idle handler. Its end can register work. Follow §11 before shutting down any loop service.
 - Offer a failure from running a handler to the uncaught hook after the handler has ended. When accepted, the turn completes and its caller continues waiting. Otherwise the error leaves `loop.turn()`. Whoever turns the loop closes what it waits for once, before propagating the failure. See section 11.
 
 **Waiting.** The first registration or call to `measureidle` creates the polling descriptor and inbox. Pass a relative timespec until the earliest deadline, zero time for a pending local wake and no timespec for an unlimited wait. A signal that interrupts the wait returns control to the loop to recompute the deadline. The loop collects inbox entries, local wakes, descriptor answers and due times in that order. Programs cannot depend on this order.
@@ -326,7 +317,7 @@ On Linux the loop can also wait on a process (`pidfd_open`), a change of a folde
 - Native files use `tsonic_runtime.kqueue` for the Darwin event record and the calls `queue`, `change` and `events`. The last takes an optional address of a timespec. Absent means no deadline.
 - The inbox and pool use a native mutex (40 bytes on Linux, 64 on Darwin) and condition (48 on both). Use the zero static initializer on Linux. Initialize the objects with pthread calls on Darwin and destroy them on both systems.
 
-**The pool** belongs to the loop, because Mojo has no variables outside of functions; a program with one loop has one pool. It is made at the first `work` and has at most 4 threads, each started when there is work and all others are busy. If thread creation fails, undo the reservation. Existing workers can still take the job. With no worker, send an error to the waiting task and allow the next submission to try again. When the loop ends, work that has not begun is released, and nobody waits for work that runs: its thread releases the result.
+**The pool** belongs to the loop, because Mojo has no variables outside of functions; a program with one loop has one pool. It is made at the first `work` and has at most 4 threads, each started when there is work and all others are busy. If thread creation fails, undo the reservation. Existing workers can still take the job. With no worker, send an error to the waiting task and allow the next submission to try again. At shutdown end queued work. A running worker ends its own result.
 
 **State of a library.** The loop owns persistent state for each native state type.
 
@@ -337,11 +328,11 @@ On Linux the loop can also wait on a process (`pidfd_open`), a change of a folde
     # count.ts:    export declare function count(label: string): uint32;
     def count(mut counts: Counts, label: String) -> UInt32: …
 
-- The state is a struct of the same native file that is `Defaultable`. A function that needs it has it as an input for change before those of its declaration. There is one value for each thread and struct. It is made at the first call and released once with the loop.
+- The state is a struct of the same native file that is `Defaultable`. A function that needs it has it as an input for change before those of its declaration. There is one value for each thread and struct. It is made at the first call and ends once with the loop.
 - **The place has a number** that the backend gives while it writes the output, so a call finds it without a search. It is a place like that of a constant which the loop keeps ([part 2](02-values.md#11-constants)): `count(state[Counts](loop, 3)[], label)`.
 - Native callbacks can reenter the library. End every loan of loop state before invoking a callback or ending it, as [part 6](06-libraries.md#8-native-files) requires.
 - **A function that begins a wait can raise**, which is an error of the call and not of the task.
-- A function that needs neither the loop nor a state gets nothing. For all others the caller has the loop as an input, which `Callers` of `Program` finds from the external functions that the backend marks.
+- Use part 1 §3 for loop arguments, including a call into a stateful provider.
 
 A letter names a wait token. A sender posts a payload with an `Outcome[T]` containing either a result or error text, and the function that releases it. Local wakes need only a token. Opening a letter transfers its payload. Discarding a letter releases its remaining payload.
 
@@ -349,21 +340,21 @@ A letter names a wait token. A sender posts a payload with an `Outcome[T]` conta
 
 | | The sender | The owner of the loop |
 | --- | --- | --- |
-| a result that may change its thread | puts it into the inbox and wakes the loop | takes it out. If the token is good, the place keeps the letter for `Pending.take`. If it is stale, the result is released here. |
+| a result that may change its thread | puts it into the inbox and wakes the loop | takes it out. If the token is good, the place keeps the letter for `Pending.take`. If it is stale, end the result here. |
 | the loop is gone | releases it | |
-| a result that is bound to the thread of the owner | never has it. It sends only a sign, `Sender[NoneType]`. | the value is made here, from what the operation left, and used or released here |
+| a result that is bound to the thread of the owner | never has it. It sends only a sign, `Sender[NoneType]`. | the value is made here, from what the operation left, and used or ended here |
 
 - **Who is first decides.** A sender asks under the lock whether the inbox is open, and puts its result in, in the same step. From then on the loop owns the result. The end of the loop closes the inbox under the same lock. So each result has exactly one owner at every moment.
 - Closing does not wait for an operation outside. A sender never gets a pointer to a frame.
 
-[P17](../measurements.md) tests the progress example in section 3 and races 20,000 closes against sends in a prototype. P22 checks repeated wake, slot reuse and wake after close.
+[P17](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/docs/design/measurements.md) tests the progress example in section 3 and races 20,000 closes against sends in a prototype. P22 checks repeated wake, slot reuse and wake after close.
 
 ## 10. Threads
 
 The language starts no thread. A native file or a library does, with what Mojo or the operating system has for it. `Shared`, `Atomic` and `Mutex` work between threads.
 
 - **A task stays on its thread**, from its first statement to its release, and so do both kinds of sequence. Going on, closing, taking an item and releasing a result happen on the thread of the loop.
-- **What may go to another thread** is decided by the shared compiler (`Sendable`, `Shareable`). It refuses `Task`, `Sequence` and `AsyncSequence` in every place. Mojo has no such traits, so nothing is written for them, and there is no second check here. To do work on another thread, a program sends the inputs and starts the task there.
+- Use sendable and shareable only as evidence of an obtained explicit bound. Enforce the provider contract at the native boundary. No inferred permission to move a frame.
 - So a frame needs no lock and no atomic count.
 
 ## 11. An entry that waits
@@ -376,7 +367,7 @@ The signature of the entry says whether it gives a task, not the form of its bod
 
 | `main` | Start |
 | --- | --- |
-| `main(): void` | `program()` or `program(loop)`. On normal return, drain background tasks as in section 3. A library registration alone cannot keep the program running. |
+| `main(): void` | `program()` or `program(loop)`. Drain until the first unaccepted failure. A library registration alone cannot keep the program running. |
 | `main(): Task<void>` | `finish(program(loop), loop, place)` runs the loop until the task has ended, and takes its outcome |
 
     def main():
@@ -391,22 +382,21 @@ The signature of the entry says whether it gives a task, not the form of its bod
 
 The loop keeps at most one `Called` for each of two hooks in `tsonic_runtime.events`. With no registrations there is no allocation and one test at dispatch. `onending(loop, hook^)` installs an `Ending` and `onuncaught(loop, hook^)` an `Uncaught`. The library registers each once and owns the listeners. Each hook implements `end(deinit self, mut loop: Loop) raises Failure` and has a read receiver during notification. Keep any mutable listener state separate from the hook, with no loan across a listener call.
 
-1. An error of the entry, a handler or a library task with no receiver goes to `Uncaught.call(self, mut loop: Loop, failure: Failure, task: Bool) raises Failure -> Bool`. The library calls `unhandled(loop, failure^, task=True)` for the last case. The library first tries rejection listeners for a task and falls back to uncaught listeners. Other failures go only to uncaught listeners. A true result accepts the error. Otherwise propagate it as before. The failure carries the fact that it was offered, including a replacement from the hook, so it cannot be offered a second time on its way out of a turn. An independent failure still gets its own decision.
-2. On normal completion or an accepted error, call `Ending.call(self, mut loop: Loop, before: Bool, code: Int32) raises Failure` once with `before=True` and the current status or zero. The library drains queued warnings before invoking `beforeExit`. Work started here gets no further turns.
-3. Call the ending hook once with `before=False` for `exit`, even on failure. Pass the current status if set, otherwise one on failure and zero on success. A listener may change the status. The library calls the remaining listeners after an error. An error of either phase replaces an earlier error. Save the resulting status, release the loop, then report an outstanding failure with code one or apply the saved status. A failure of release takes precedence.
-4. `exitnow(loop, code)` sets the status, runs only the exit phase, and ends the process immediately. A call from inside that phase ends the process directly. Abort and terminating signals run neither hook.
+1. Offer uncaught failures on their thread through `Uncaught.call`. Mark an offered failure, including a replacement from the hook, so propagation cannot offer it twice. Use shared part 0, Scheduling and lifetime, for reporting and status.
+2. Offer failures of main, background tasks and ends. Acceptance lets the drain continue. A refusal sets `Loop.shutting` permanently. Close a waiting main first, then all remaining tasks. Run the contracted before-exit and exit hooks once in order, servicing new obligations after each.
+3. Detach the current batch of idle handlers. End that batch and service the tasks it starts before detaching newly registered handlers. Repeat until neither a handler nor a task remains. Ending registrations and hooks can start more work. Apply the current mode to that work. Keep all loop services available. End the event hooks last, detaching each before calling its end. Return to this round if it adds work. Record failed ends and continue. Timers alone do not extend a drain. Explicit process exit does not wait.
 
-- **One consuming end.** A loop is `not Deinitable`. Every creator ends it with `loop^.end() raises Failure` on all paths. The end detaches and ends all handlers and both hooks, closes the pool and inbox, drops answers, releases library states and then constants in reverse construction order, and only then gives the last failure to the caller. A worker can handle that failure without changing the process status. Only `endprogram` on the first thread reports an unhandled failure and applies the status. If `main` failed, pass that failure into `endprogram`. As in `finally`, a failure of the end replaces it.
-- **An error that nobody caught** is written as `Error: <text>` with its place to the error output, and the exit code is 1. `main` of Mojo could only raise its own `Error`. The report comes after the cleanup, because it ends the process. A failure after a wait gives the same text, place and code as one before it.
-- **If the loop fails while `main` waits**, because of a `Handler` or a wait that nothing can end, `finish` closes the task of `main` with all of its cleanup and then gives the failure on. If the cleanup fails too, its error is reported instead, as for every `finally` that fails.
-- **A wait that nothing can end** ([section 5](#5-the-loop-of-a-thread)) produces `Nothing can end this wait`. A counted wait without a deadline may sleep indefinitely. An idle registration alone cannot do so.
+- **One consuming end.** A later acceptance preserves any earlier refusal. Complete the rounds above. Only then close pool and inbox, drop answers and release states then constants in reverse construction order. Give the last unaccepted failure to the caller. `endprogram` takes the pending error and reports after cleanup.
+- If an external handler aborts the loop while main waits, close its outstanding task and process the error under the provider contract. A pending wait alone is never such an error.
 - A library as output has no start file.
 
 ## 12. Tests
 
-Run all immediate-close cases in `test/cases` with the original calls and trace order. Use named owners to test immediate close. Stand-alone background calls belong to the shared cases ([test design](08-tests.md)). Exercise already completed, suspended and failing tasks, worker and entry drain, release after the last turn, explicit exit and failure shutdown. Compare known and indirect producers with the same results and cleanup. Keep the reference's one block per task and the existing cost limit.
+Run all immediate-close cases in `test/cases` with the original calls and trace order. Use named owners to test immediate close. Stand-alone background calls belong to the shared cases ([test design](08-tests.md)). Exercise already completed, suspended and failing tasks, worker and entry drain, release after the last turn, explicit exit and failure shutdown. Compare known and indirect producers with the same results and cleanup. Compare allocations of `await load(i)` with escaping and recursive tasks. Test an idle handler whose captured owner starts a task at end, on both entry outcomes.
 
 Separate processes check normal end, handled and unhandled failures, a handler failure followed by another turn, library rejection, a listener failure, immediate and nested exit, status changes, release and worker loop isolation.
+
+Include a specialized waiter with a different target frame, ready and delayed failures, a failure whose text matches a control name, an unused sequence, a request abandoned after yielding, a deep chain made by iteration and a late payload after the last token turn. Inject rearm failure. Check the owner count and destination after each, not just process exit.
 
 | Proof | Group |
 | --- | --- |
@@ -415,7 +405,7 @@ Separate processes check normal end, handled and unhandled failures, a handler f
 | 1,000,000 awaits of ended tasks without a growing stack; 1,000 tasks inside each other; a result from a library, an error from it, and a sender that goes away | programs: `tasks` |
 | unused sequences, waiting tasks, breaks after a yield and untaken task results. Inner and outer cleanups can fail. | programs: `closing` |
 | cancellation of a queued frame | runtime `frame` checks both queued cancellation and the release of a yielded item that nobody took. Runtime `loop` checks that a failed worker start still permits a timer and a later job. |
-| an entry that fails before it waits, fails later, fails and closes a task that fails too, waits for something that nothing can end | programs: `early`, `latefault`, `closing`, `stuck` |
+| failure before or after main waits, cleanup failure and no progress | check last error and observe a pending wait under an external test deadline |
 | a handler that fails while tasks, a sequence and a loop over it wait, with a cleanup that works and with one that fails too | programs: `handler`, `cleanup` |
 | an exported function with the loop as an input, called from Mojo, with one loop on each of two threads; with both checkers | programs: `loops` |
 | a sender that goes away, two waits for one descriptor, a closed pipe, interruption before and after collection, both directions and one side still open, a number of a descriptor that is used again, a regular file, six failed worker creations under Linux `RLIMIT_NPROC` (Darwin limits processes only), 200 results of threads, work that fails, work that is closed while it runs, work that runs when the loop ends, a handler that fails, also during a wait, or cancels itself, a state | runtime: `loop` |

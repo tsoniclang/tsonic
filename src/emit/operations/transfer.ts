@@ -16,6 +16,7 @@ import { copiedArm, inUnion } from "../values/arm.js";
 import { type ExpressionId, method0, method1 } from "../frame/expression.js";
 import { type Frame, heldAs, holding, literal, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import { occupied } from "../slots/access.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
 import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
@@ -42,7 +43,7 @@ function moved(frame: mut<Frame>, source: Source, operation: Move): ExpressionId
     const count = place.steps.count;
     if (!is<Id<Slot>>(root)) throw new Error("Expected a move from an owner");
     if (count === 0) return whole(frame, source, root);
-    const last = source.code.body.rows.steps.at(source.code.body.rows.pool.at(place.steps, count - 1));
+    const last = source.code.body.step(source.code.body.at(place.steps, count - 1));
     const before = is<ArmStep>(last) ? armBefore(frame, source, operation) : null;
     if (before !== null && is<ArmStep>(last)) return armOut(frame.link, before.type, last.type, before.value);
     const spot = placeSpot(frame, source, operation.place);
@@ -53,7 +54,7 @@ function moved(frame: mut<Frame>, source: Source, operation: Move): ExpressionId
 function armBefore(frame: mut<Frame>, source: Source, operation: Move): Spot | null {
     const place = source.place(operation.place);
     const root = place.root;
-    const row = source.code.body.rows.places.at(operation.place);
+    const row = source.code.body.place(operation.place);
     if (is<Id<Slot>>(root) && place.steps.count === 1) {
         const slot = source.slot(root);
         if (!slot.content.owned() || readable(frame.link, slot.type, row.type)) return null;
@@ -113,7 +114,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
     const value = forStorage(frame, source, operation.value, target.type, target.content);
     const made = is<Id<Slot>>(root) && source.object !== null && root.same(source.object);
     const staged = made && is<Id<Slot>>(root) && frame.space(root) !== null;
-    const empty = frame.link.layout.releasing.has(target.type) || (source.hole(operation.place) && !followed(frame.link.tree, target.value));
+    const empty = frame.link.layout.releasing.has(target.type) || (!occupied(source.code, frame.current) && !followed(frame.link.tree, target.value));
     if (!target.content.owned() || (!staged && (made || !empty))) return put(frame, target, value);
     // The place is empty: the plan has released what was there. An assignment of Mojo would release it once more.
     const filled = runtimeCall2(frame.link, runtimeFillplace, target.value, value);
@@ -146,12 +147,6 @@ export function transfer(frame: mut<Frame>, source: Source, variables: Variables
 
 function copy(frame: mut<Frame>, source: Source, variables: Variables, operation: Copy): void {
     if (source.named(operation.result) !== null) return;
-    const last = variables.lastOptional(frame.current);
-    if (last !== null) {
-        const owner = whole(frame, source, last);
-        const value = armOut(frame.link, source.slot(last).type, source.slot(operation.result).type, owner);
-        return give(frame, source, variables, operation.result, new Result(value, false));
-    }
     const spot = placeSpot(frame, source, operation.place);
     const spare = source.spare(frame.current, operation.result);
     if (spare && (!source.nested(operation.result) || !frame.late)) {

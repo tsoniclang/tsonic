@@ -1,11 +1,11 @@
 # Places, lists, slices, maps, blocks, positions and functions of the runtime, with owners that count their releases.
 from std.hash import Hasher
 from std.memory import ArcPointer
-from std.sys import exit
+from std.sys import argv, exit
 from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, putbits, takearm, unionarm, widearm
 from tsonic_runtime.block import Box, Releases, freeblock, makeblock
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.list import clearplanned, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
+from tsonic_runtime.list import appendone, checkedcount, insertone, clearplanned, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
 from tsonic_runtime.map import (OrderedMap, Present, clearmap, excludekey, getcopy, includekey, needentry, nothingleft, putentry, putplanned,
     releasemap)
 from tsonic_runtime.place import *
@@ -158,6 +158,7 @@ def failedreleases(mut r: Report) raises Failure:
     var values = OrderedMap[Int32, Owner]()
     try:
         putplanned(values, 1, Owner(3, r))
+        r.ordered("")
         try:
             putplanned(values, 1, Owner(7, r))
             r.same(True, False)
@@ -245,6 +246,12 @@ def refill(mut r: Report):
 
 
 def maps(mut r: Report) raises Failure:
+    r.same(needentry(0xfffffffe, "last"), Int(0xfffffffe))
+    r.same(checkedcount(0xffffffff), Int(0xffffffff))
+    var added: List[Int] = []
+    appendone(added, Int(2))
+    insertone(added, 0, Int(1))
+    r.same(added[0] * 10 + added[1], 12)
     var map = OrderedMap[String, Int32]()
     for i in range(1000): putentry(map, String(i), Int32(i))
     for i in range(0, 1000, 2): _ = map.take(String(i))
@@ -351,17 +358,16 @@ struct Handle(Movable):
 
 def unknowns(mut r: Report):
     var ends = ArcPointer(0)
-    if True:
-        var first = handlevalue(Handle(ends))
-        var second = first
-        var third = second
-        r.same(ends[], 0)
-        r.same(not unknownabsent(third), True)
-        r.same(unknowntext(third) is None, True)
-        _ = first^
-        r.same(ends[], 0)
-        # Mojo ends a value after its last use, which is here.
-        r.same(unknownabsent(third), False)
+    var first = handlevalue(Handle(ends))
+    var second = first
+    var third = second
+    r.same(ends[], 0)
+    r.same(not unknownabsent(third), True)
+    r.same(unknowntext(third) is None, True)
+    _ = first^
+    r.same(ends[], 0)
+    # Mojo ends a value after its last use, which is here.
+    r.same(unknownabsent(third), False)
     r.same(ends[], 1)
     r.same(unknownabsent(absentvalue()), True)
     r.same(unknownnumber[DType.int32](numbervalue(Int64(7))).value(), 7)
@@ -377,6 +383,8 @@ def blocks(mut r: Report):
     freeblock(block)
 
 def main():
+    if len(argv()) > 1:
+        _ = checkedcount(Int(0xffffffff) + 1)
     var r = Report()
     try:
         places(r); lists(r); failedreleases(r); maps(r); collisions(r); refill(r); positions(r); texts(r); unknowns(r); blocks(r)

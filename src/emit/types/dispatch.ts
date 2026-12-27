@@ -29,6 +29,7 @@ import { endObject, environmentType, objectName } from "./environment.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, load, member, reference, take, text,
     typeValue } from "../frame/expression.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
+import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, loopParameter, pointerTo, resultType, valueType } from "./typing.js";
 
@@ -39,7 +40,7 @@ const countName = "count";
 
 // A slot has a contract even when the output has no dispatch destination.
 export function requirement(link: Link, type: TypeId, position: uint32): CallSignature {
-    return link.program.rows.requirements.at(link.program.rows.requirementAt(type, position)).signature;
+    return link.program.requirement(link.program.requirementAt(type, position)).signature;
 }
 
 // What a call gives: a value, nothing, or it never comes back.
@@ -192,8 +193,9 @@ function calling(link: mut<Link>, type: TypeId): Method {
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.valueLooped(type)) dispatch.takesLoop();
     for (let position: uint32 = 0; position < inputs; position += 1) {
-        const input = dispatch.link.program.types.input(type, position);
-        dispatch.takes(input.type, input.access);
+        const input = dispatch.link.program.types.parameterType(type, position);
+        const access = dispatch.link.program.types.parameterAccess(type, position);
+        dispatch.takes(input, access);
     }
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
         const row = rowAt(rows, position);
@@ -202,8 +204,8 @@ function calling(link: mut<Link>, type: TypeId): Method {
         let callee: Id<Binding> | null = null;
         if (is<Id<ClosureKey>>(target)) {
             const program: borrow<Program> = dispatch.link.program;
-            const captures = program.rows.closures.at(target).code.body.captures.count;
-            const count = program.rows.closures.at(target).code.body.inputs.count;
+            const captures = program.closure(target).code.body.captures.count;
+            const count = program.closure(target).code.body.inputs.count;
             if (captures !== 0) {
                 const object = dispatch.part(objectName);
                 const form = environmentType(dispatch.link, target);
@@ -214,11 +216,11 @@ function calling(link: mut<Link>, type: TypeId): Method {
             callee = dispatch.link.closure(target);
         } else if (is<Id<InstanceKey>>(target)) {
             giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.instance(target)));
-            const count = dispatch.link.program.rows.instances.at(target).signature.inputs.count;
+            const count = dispatch.link.program.instance(target).signature.inputs.count;
             dispatch.passes(inputs, count);
             callee = dispatch.link.instance(target);
         } else if (is<Id<ExternalKey>>(target)) {
-            const count = dispatch.link.program.rows.externals.at(target).signature.inputs.count;
+            const count = dispatch.link.program.external(target).signature.inputs.count;
             dispatch.passes(inputs, count);
             const place = foreignPlace(dispatch.link, target);
             const value = foreignCall(dispatch.link, dispatch.loop, target, inputs, place);
@@ -245,7 +247,9 @@ function received(dispatch: mut<Dispatch>, concrete: TypeId, owned: boolean): Ex
     }
     const form = valueType(dispatch.link, concrete);
     const place = applied(dispatch.link, owned ? runtimeTakeobject : runtimeKnown, form, object);
-    return owned ? place : load(dispatch.link.tree, place, true);
+    if (owned) return place;
+    const value = load(dispatch.link.tree, place, true);
+    return dispatch.link.layout.loans.cell(concrete) ? holding(dispatch.link, value, heldRead) : value;
 }
 
 // def call_0(self, …) raises Failure -> R
@@ -256,7 +260,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
     let dispatch = new Dispatch(link);
     if (dispatch.link.layout.requirementLooped(dispatch.link.program, type, position)) dispatch.takesLoop();
     for (let input: uint32 = 1; input < signature.inputs.count; input += 1) {
-        const row = dispatch.link.program.rows.inputs.at(dispatch.link.program.rows.pool.at(signature.inputs, input));
+        const row = dispatch.link.program.input(dispatch.link.program.at(signature.inputs, input));
         const form = row.type;
         const content = row.content;
         dispatch.takes(form, content);
@@ -265,10 +269,10 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         const row = rowAt(rows, index);
         const target = row.target;
         if (!is<Id<DeliveryKey>>(target)) throw new Error("Expected a class behind an interface");
-        const delivery = dispatch.link.program.rows.deliveries.at(target);
-        const id = dispatch.link.program.rows.pool.at(delivery.functions, position);
-        const own = dispatch.link.program.rows.instances.at(id).signature;
-        const first = dispatch.link.program.rows.inputs.at(dispatch.link.program.rows.pool.at(own.inputs, 0));
+        const delivery = dispatch.link.program.delivery(target);
+        const id = dispatch.link.program.at(delivery.functions, position);
+        const own = dispatch.link.program.instance(id).signature;
+        const first = dispatch.link.program.input(dispatch.link.program.at(own.inputs, 0));
         let inputs = new IdList<Expression>();
         giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.instance(id)));
         const taken = first.content.owned();
@@ -292,7 +296,7 @@ function endOf(dispatch: mut<Dispatch>, target: ClosureId | InstanceId | Deliver
         return endObject(dispatch.link, target, object, loop, false);
     }
     if (!is<Id<DeliveryKey>>(target) || !dispatch.link.names.callables.owns(target)) return null;
-    const concrete = dispatch.link.program.rows.deliveries.at(target).concrete;
+    const concrete = dispatch.link.program.delivery(target).concrete;
     const value = received(dispatch, concrete, true);
     return ending(dispatch.link, concrete, value, dispatch.loop);
 }
@@ -324,8 +328,9 @@ function callbackMethod(link: mut<Link>, type: TypeId, field: StructField): Meth
     let dispatch = new Dispatch(link);
     dispatch.takesLoop();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const input = dispatch.link.program.types.input(type, i);
-        dispatch.takes(input.type, input.access);
+        const input = dispatch.link.program.types.parameterType(type, i);
+        const access = dispatch.link.program.types.parameterAccess(type, i);
+        dispatch.takes(input, access);
     }
     let inputs = new IdList<Expression>();
     const fn = dispatch.part("f");
@@ -381,7 +386,7 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge, action: StructFiel
 
 // The struct of a function type or of an interface: a number that says which function or class it is, and its object.
 export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<CallbackTable>): void {
-    const seen = link.program.rows.interfaceLayout(type);
+    const seen = link.program.interfaceLayout(type);
     const count = seen === null ? null : seen.requirements.count;
     const binding = link.struct(type);
     let fields = new IdList<StructField>();

@@ -1,13 +1,14 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Block } from "@core/storage/block";
-import { Build, ClosureBuild, Complete } from "@core/operations/build";
+import type { Block } from "@core/storage/block";
+import { Build, ClosureBuild, Complete, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Bound, Compute } from "@core/operations/compute";
 import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit,
     Yield } from "@core/operations/control";
-import { type EdgeWay, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
-import { Inputs } from "@core/bodies/inputs";
+import { type EdgeWay, wayClosed, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
+import { useTake } from "@core/bodies/verified";
+import { leavesClosing, occupied, readSlot } from "./slots/access.js";
 import { type LoopId, rootScope, type ScopeId } from "@core/storage/marks";
 import type { Operation, OperationId } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
@@ -19,7 +20,7 @@ import { runtimeUnreached } from "../runtime/catalog.js";
 import { Binding } from "../tree/binding.js";
 import { intrinsicBool } from "../tree/intrinsic.js";
 import { absent } from "../tree/literal.js";
-import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../tree/operator.js";
+import { operatorEqual, operatorIsNot, operatorOr } from "../tree/operator.js";
 import { Assign, Evaluate, Handler, If, jumpBreak, jumpContinue, Protect as Guarded, Raise, Return, type Statement, Variable,
     While } from "../tree/statement.js";
 import { build, complete, extend, fieldValue } from "./operations/build.js";
@@ -40,12 +41,12 @@ import { operand, taken, whole } from "./slots/operand.js";
 import { ended, goOn, merge, type Part } from "./control/part.js";
 import { takeApart } from "./operations/parts.js";
 import type { Plan } from "./slots/plan.js";
-import type { PointRange } from "./slots/point.js";
+import { PointRange } from "./slots/point.js";
 import { Resume } from "./control/resume.js";
 import { Scopes } from "./control/scope.js";
 import type { Source } from "./frame/source.js";
 import { caught, finishObject, Declarations, house } from "./slots/store.js";
-import { answer, ask, background, conclude, headPart, item, leaveClosed, receive, wait } from "./control/suspend.js";
+import { answer, ask, background, conclude, headPart, item, leaveClosed, type Progress, progress, receive, wait } from "./control/suspend.js";
 import { replace, transfer } from "./operations/transfer.js";
 import type { Variables } from "./slots/variable.js";
 
@@ -56,18 +57,18 @@ export class Writer {
     private readonly plan: borrow<Plan, plan>;
     private readonly declarations: Declarations;
     private scopes: origins<Scopes, source | plan>;
-    private inputs: Inputs;
     private jumps: Jumps;
     private resume: Resume;
+    private progress: Progress | null;
 
     constructor(frame: mut<Frame>, source: Source, plan: Plan) {
+        this.progress = null;
         this.resume = new Resume(frame, plan.points.count !== 0);
         this.frame = frame;
         this.source = source;
         this.plan = plan;
         this.declarations = new Declarations(source, plan);
         this.scopes = new Scopes(source, plan);
-        this.inputs = new Inputs();
         this.jumps = new Jumps();
     }
 
@@ -84,70 +85,75 @@ export class Writer {
         this.scopes.close(this.frame);
         this.depart(block);
     }
-
-    private arrive(this: mut<Writer>, block: Block): void { if (this.points(block).any()) this.resume.enter(this.frame); }
+    private arrive(this: mut<Writer>, block: Block): void {
+        if (!this.points(block).any()) return;
+        const first = this.source.code.body.operation(block, 0);
+        this.declarations.enter(this.frame, this.source, this.plan, first);
+        this.resume.enter(this.frame);
+    }
     private depart(this: mut<Writer>, block: Block): void { if (this.points(block).any()) this.resume.leave(); }
-
     private points(block: Block): PointRange { return this.plan.points.inside(this.source.code.body, block); }
-
     private block(this: mut<Writer>, block: Block): void {
         for (let position: uint32 = 0; position < block.count; position += 1) {
-            const id = this.source.code.body.rows.operation(block, position);
+            const id = this.source.code.body.operation(block, position);
             if (!this.source.code.reached(id)) {
                 while (this.frame.pending() !== 0) this.frame.pop();
                 return;
             }
             if (this.source.spared(id)) continue;
-            const operation = this.source.code.body.rows.operations.at(id).operation;
+            const operation = this.source.code.body.row(id).operation;
             if (this.plan.points.within(id).any() && !is<Scope>(operation)) this.suspended(id, operation);
             else {
                 this.declarations.write(this.frame, this.source, this.plan.homes, id);
-                if (is<Bound>(operation)) this.frame.following = following(this.source, this.plan, block, position, this.frame.link.test);
+                if (is<Bound>(operation)) this.frame.following = following(this.source, this.plan, id);
                 this.operation(id);
             }
         }
     }
-
-    private ends(block: Block, position: uint32): boolean { return this.source.completes(this.source.code.body.rows.operation(block, position)); }
-
+    private ends(block: Block, position: uint32): boolean { return this.source.completes(this.source.code.body.operation(block, position)); }
     private completes(block: Block): boolean { return block.count === 0 || this.ends(block, block.count - 1); }
-
     private take(this: mut<Writer>, operation: Operation): void {
         const source: borrow<Source> = this.source;
-        this.inputs.read(source.code.body.rows, operation);
+        const inputs = source.code.uses(this.frame.current);
         let count: uint32 = 0;
         let takes = false;
         let compute = is<Call>(operation) && nativeHandler(this.frame.link, operation);
-        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
-            const input = this.inputs.at(position);
-            if (source.nested(input.slot)) {
+        for (let position: uint32 = 0; position < inputs.count; position += 1) {
+            const input = source.code.use(source.code.at(inputs, position));
+            const slot = readSlot(source.code, input);
+            if (slot === null) continue;
+            if (source.nested(slot)) {
                 if (takes) compute = true;
                 count += 1;
-            } else if (input.taken && source.slot(input.slot).content.owned()) {
-                if (source.layout.releasing.has(source.slot(input.slot).type) || this.frame.space(input.slot) !== null) takes = true;
+            } else if (input.action.same(useTake) && source.slot(slot).content.owned()) {
+                if (source.layout.releasing.has(source.slot(slot).type) || this.frame.space(slot) !== null) takes = true;
             }
         }
         // An error in a later input must still find the earlier owner in its place.
-        if (this.frame.pending() !== 0 && this.plan.variables.settles(this.frame.current)) this.frame.settled();
-        else if (compute) this.frame.flush();
+        if (compute) this.frame.flush();
         this.frame.take(count);
     }
 
     private operation(this: mut<Writer>, id: OperationId): void {
-        const operation = this.source.code.body.rows.operations.at(id).operation;
+        const operation = this.source.code.body.row(id).operation;
         this.frame.current = id;
         if (is<Scope>(operation)) return this.scope(operation.mark, operation.body);
         if (is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)) {
             this.scopes.close(this.frame);
             this.take(operation);
             this.structured(id, operation);
-            this.scopes.flags.completed(this.frame, id);
+            this.scopes.completed(this.frame, id);
             return;
         }
         if (is<Leave>(operation)) {
-            this.scopes.leaving(this.frame, id);
+            const guard = this.scopes.leaving(this.frame, id);
             this.take(operation);
-            return this.leave(id, operation.exit);
+            if (is<ThrowExit>(operation.exit)) {
+                const error = taken(this.frame, this.source, operation.exit.error);
+                return this.frame.statement(new Raise(error));
+            }
+            if (guard !== null) return this.jumps.out(this.frame, roundOf(guard.protect));
+            return this.goOn(id, operation.exit);
         }
         if (is<Advance>(operation)) return this.advance(id, operation);
         this.scopes.before(this.frame, id);
@@ -158,16 +164,20 @@ export class Writer {
             this.take(operation);
             return this.unreached();
         }
-        const extension = this.plan.appends.extension(this.source, id);
+        const extension = this.plan.appends.extension(id);
         if (extension !== null && is<Write>(operation)) {
-            this.take(extension);
-            extend(this.frame, this.source, operation, extension);
+            const join = this.source.code.body.row(extension).operation;
+            if (!is<Join>(join)) throw new Error("Expected a prepared text suffix");
+            this.frame.current = extension;
+            this.take(join);
+            this.frame.current = id;
+            extend(this.frame, this.source, operation, join);
         } else {
             if (is<Complete>(operation)) this.frame.take(fieldRun(this.source.program, this.source.slot(operation.object).type).count);
             else this.take(operation);
             this.simple(id, operation);
         }
-        this.scopes.flags.completed(this.frame, id);
+        this.scopes.completed(this.frame, id);
     }
 
     private structured(this: mut<Writer>, id: OperationId, operation: Choose | Loop | Protect): void {
@@ -180,9 +190,12 @@ export class Writer {
         const source: borrow<Source> = this.source;
         const variables: borrow<Variables> = this.plan.variables;
         if (this.plan.literals.has(id)) this.literal(operation);
-        else if (is<Write>(operation) && this.plan.releases.of(source.code.facts.operations.at(id).previous) !== 0) {
+        else if (is<Write>(operation)) {
             const released = this.scopes.previous(this.frame, id);
-            replace(this.frame, source, operation, released, this.plan.exits.replacedThrows(id));
+            if (!occupied(source.code, id) || !this.plan.spaces.manual(source.code.body, operation.place, source.layout.releasing)) {
+                transfer(this.frame, source, variables, operation);
+                this.include(released);
+            } else replace(this.frame, source, operation, released, this.scopes.throws(id));
         } else if (is<Transfer>(operation)) transfer(this.frame, source, variables, operation);
         else if (is<Compute>(operation)) compute(this.frame, source, variables, id, operation);
         else if (is<Call>(operation)) call(this.frame, source, variables, id, operation);
@@ -201,16 +214,17 @@ export class Writer {
     }
 
     private scope(this: mut<Writer>, scope: ScopeId, block: Block): void {
-        this.scopes.flags.declare(this.frame, this.source, scope);
+        this.scopes.flags.declare(this.frame, scope);
         this.block(block);
         if (block.count === 0) return;
-        this.scopes.end(this.frame, scope, this.source.code.body.rows.operation(block, block.count - 1));
+        const last = this.source.code.body.operation(block, block.count - 1);
+        if (this.scopes.end(this.frame, last)) this.leaveBody(last, null);
     }
 
     private part(this: mut<Writer>, id: OperationId, way: EdgeWay, block: Block): Part {
         this.frame.enter();
         this.arrive(block);
-        this.scopes.flags.on(this.frame, id, way);
+        this.scopes.on(this.frame, id, way);
         this.block(block);
         // Such a way cannot be taken, and Mojo does not see that.
         if (this.completes(block) && !this.source.completes(id)) this.unreached();
@@ -262,7 +276,10 @@ export class Writer {
     }
 
     private loop(this: mut<Writer>, id: OperationId, loop: Loop): void {
-        // A step with points is written once, behind a round of its own for the body.
+        const outer = this.progress;
+        const waits = this.plan.points.within(id).any();
+        this.progress = progress(this.frame, this.source, id, waits);
+        if (waits) this.group(id, null);
         const later = this.points(loop.step);
         const round = later.any() ? roundOf(id) : null;
         this.jumps.enter(new OpenLoop(loop.mark, loop.step, round, id));
@@ -277,11 +294,11 @@ export class Writer {
         const body = this.frame.leave();
         this.jumps.leave();
         const whole = this.jumps.declared(this.frame, loop.mark, body);
+        this.progress = outer;
         repeat(this.frame, whole);
         this.further();
     }
 
-    // The body of a loop, which a `continue` leaves. It is skipped on the way to a point in the step.
     private round(this: mut<Writer>, block: Block, mark: LoopId, later: PointRange): void {
         this.jumps.enter(new OpenLoop(mark, null, null, null));
         let inside = this.statements(block);
@@ -297,7 +314,6 @@ export class Writer {
         this.when(test, rounds);
     }
 
-    // Behind a loop: the jumps that go further out.
     private further(this: mut<Writer>): void {
         for (let position: uint32 = 0; position < this.jumps.count(); position += 1) {
             const jump = this.jumps.passing(position);
@@ -312,34 +328,38 @@ export class Writer {
         }
     }
 
-    // The statements before an operation with points. `declared` is a variable that they fill.
     private group(this: mut<Writer>, id: OperationId, declared: Statement | null): void {
-        if (this.plan.points.within(id).any()) this.resume.group(this.frame, declared);
+        if (!this.plan.points.within(id).any()) return;
+        this.resume.group(this.frame, declared);
+        // Both the first visit and a resumed branch see declarations at the composite.
+        this.declarations.write(this.frame, this.source, this.plan.homes, id);
     }
 
     private protect(this: mut<Writer>, id: OperationId, protect: Protect): void {
         const finalizer = protect.finalizer;
         if (finalizer !== null) return this.finalized(id, protect, finalizer.body);
-        // What is released behind the `try` fails behind it, and not inside of it.
-        if (this.source.crossed(id)) return this.finalized(id, protect, new Block(0, 0));
         this.group(id, null);
-        this.handled(protect, false);
+        this.handled(id, protect);
     }
 
-    // `try` with `except`. A handler with points stands behind it. `crossed` if a way waits in `way` until the `try` has ended.
-    private handled(this: mut<Writer>, protect: Protect, crossed: boolean): void {
+    private handled(this: mut<Writer>, id: OperationId, protect: Protect): void {
+        const handler = this.source.handlers.enters(id) ? protect.handler : null;
+        if (handler === null) return this.inside(protect.body);
+        this.scopes.catching(id);
         const inside = this.statements(protect.body);
-        if (crossed) this.scopes.finalizers.close();
-        // Mojo refuses a handler that nothing reaches.
-        const handler = this.source.leaks(protect.body) ? protect.handler : null;
-        if (handler === null) return this.include(inside);
+        const bypass = this.scopes.caught();
+        if (bypass !== null) {
+            const flag = this.frame.link.plain(intrinsicBool);
+            const clear = truth(this.frame.link.tree, false);
+            this.frame.statement(new Variable(bypass, flag, clear));
+        }
         const later = this.points(handler.body);
         const binding = this.frame.link.tree.bindings.add(new Binding(this.source.wanted(handler.error)));
         const body = this.frame.link.tree.block(inside);
         this.frame.enter();
         const closing = this.points(protect.body).any();
-        if (closing) this.pass(binding);
-        const used = closing || this.plan.variables.read(handler.error) || this.plan.homes.stored(handler.error);
+        if (closing || bypass !== null) this.pass(binding, closing, bypass);
+        const used = closing || bypass !== null || this.plan.variables.read(handler.error) || this.plan.homes.stored(handler.error);
         caught(this.frame, this.source, this.plan.homes, handler.error, binding);
         const flag = this.frame.link.tree.bindings.add(new Binding("caught"));
         if (later.any()) {
@@ -366,9 +386,12 @@ export class Writer {
         if (!this.completes(protect.body) && !this.completes(handler.body)) this.unreached();
     }
 
-    // if frame.base.head.closing: raise failure^
-    private pass(this: mut<Writer>, failure: Id<Binding>): void {
-        const test = headPart(this.frame, "closing");
+    private pass(this: mut<Writer>, failure: Id<Binding>, closing: boolean, bypass: Id<Binding> | null): void {
+        let test = bypass === null ? headPart(this.frame, "closing") : reference(this.frame.link.tree, bypass);
+        if (closing && bypass !== null) {
+            const close = headPart(this.frame, "closing");
+            test = binary(this.frame.link.tree, operatorOr, close, test);
+        }
         const error = reference(this.frame.link.tree, failure);
         const raised = take(this.frame.link.tree, error);
         let inside = new IdList<Statement>();
@@ -376,26 +399,24 @@ export class Writer {
         this.when(test, inside);
     }
 
-    // `try` with a finalizer, which stands behind it once. What leaves the body waits in `way` and `error`.
     private finalized(this: mut<Writer>, id: OperationId, protect: Protect, end: Block): void {
         const last = this.points(end);
         const ends = this.completes(end);
-        const guard = this.scopes.open(this.frame, id, this.jumps.depth(), ends, last.any());
+        const guard = this.scopes.open(this.frame, id, ends, last.any());
         if (last.any()) waiting(this.frame, guard, false);
         this.group(id, null);
         this.jumps.enter(new OpenLoop(roundOf(id), null, null, null));
         this.frame.enter();
         if (protect.handler === null) this.inside(protect.body);
-        else this.handled(protect, protect.finalizer === null);
+        else this.handled(id, protect);
         const body = this.frame.leave();
         this.jumps.leave();
-        if (protect.finalizer !== null) this.scopes.finalizers.close();
         const handler = protect.handler;
         const completes = this.completes(protect.body) || (handler !== null && this.completes(handler.body));
         const left = this.scopes.finalizers.left(id);
         const kept = guardedBody(this.frame, guard, body, left, completes);
         const whole = this.jumps.declared(this.frame, roundOf(id), kept);
-        if (!last.any() && ends) waiting(this.frame, guard, protect.finalizer === null || left || guard.kinds > 1);
+        if (!last.any()) waiting(this.frame, guard, left || guard.kinds > 1 || this.source.code.continuations(id).count > 1);
         const round = this.frame.link.tree.block(whole);
         this.frame.enter();
         if (left) this.frame.statement(new While(null, round));
@@ -405,12 +426,11 @@ export class Writer {
             const before = this.resume.before(this.frame, last.first);
             this.when(before, once);
         } else this.include(once);
-        const after = this.statements(end);
-        this.include(after);
+        this.block(end);
+        this.scopes.finalizers.close();
         if (ends) this.behind(id, guard);
     }
 
-    // Behind a finalizer each way goes on as if it began here.
     private behind(this: mut<Writer>, id: OperationId, guard: Guard): void {
         const error = guard.error;
         const way = guard.way;
@@ -429,9 +449,15 @@ export class Writer {
             const row = this.scopes.finalizers.row(position);
             if (way === null || row.fails || !row.protect.same(id)) continue;
             this.frame.enter();
-            this.scopes.further(this.frame, row.edge.operation, id);
-            const exit = exitOf(this.source.code.body, row.edge.operation);
-            this.goOn(row.edge.operation, exit);
+            const next = this.scopes.resume(this.frame, row);
+            const edge = row.edge;
+            if (edge === null) throw new Error("Expected a saved transfer");
+            if (next !== null) this.jumps.out(this.frame, roundOf(next.protect));
+            else if (edge.way.same(wayClosed)) leaveClosed(this.frame);
+            else {
+                const exit = exitOf(this.source.code.body, edge.operation);
+                this.goOn(edge.operation, exit);
+            }
             const inside = this.frame.leave();
             const number = integer(this.frame.link.tree, row.number);
             const binaryRow = binary(this.frame.link.tree, operatorEqual, way, number);
@@ -440,36 +466,18 @@ export class Writer {
         if (!this.source.completes(id)) this.unreached();
     }
 
-    // Whether a way out leads through the finalizer.
-    private passes(guard: Guard, exit: Exit): boolean {
-        if (is<BreakExit>(exit)) return this.jumps.around(exit.loop) < guard.depth;
-        if (is<ContinueExit>(exit)) return this.jumps.around(exit.loop) < guard.depth;
-        return true;
-    }
-
-    private leave(this: mut<Writer>, id: OperationId, exit: Exit): void {
-        if (!is<ThrowExit>(exit)) return this.goOn(id, exit);
-        const error = taken(this.frame, this.source, exit.error);
-        this.frame.statement(new Raise(error));
-    }
-
-    // `return`, `break` or `continue`: to the next finalizer, or to the target.
+    // The last continuation has no further finalizer.
     private goOn(this: mut<Writer>, id: OperationId, exit: Exit): void {
-        const guard = this.scopes.finalizers.around();
-        if (guard !== null && this.passes(guard, exit)) {
-            this.scopes.waits(this.frame, guard, id);
-            return this.jumps.out(this.frame, roundOf(guard.protect));
-        }
         if (is<ReturnExit>(exit)) return this.leaveBody(id, exit.value);
         if (is<BreakExit>(exit)) {
             const owner = this.jumps.loop(exit.loop).operation;
-            if (owner !== null) this.resume.arrive(this.frame, this.plan.points.within(owner), this.plan.testsAfter(this.source, owner));
+            if (owner !== null && leavesClosing(this.source.code, id)) this.resume.arrive(this.frame, this.plan.points.within(owner), this.plan.testsAfter(this.source, owner));
             return this.jumps.out(this.frame, exit.loop);
         }
         if (!is<ContinueExit>(exit)) throw new Error("Expected a way that is no error");
         const loop = this.jumps.loop(exit.loop);
         const owner = loop.operation;
-        if (owner !== null) this.resume.arrive(this.frame, this.plan.points.within(owner), true);
+        if (owner !== null && leavesClosing(this.source.code, id)) this.resume.arrive(this.frame, this.plan.points.within(owner), true);
         const round = loop.round;
         if (round !== null) return this.jumps.out(this.frame, round);
         if (!this.jumps.innermost(exit.loop)) return this.jumps.start(this.frame, exit.loop, true);
@@ -479,22 +487,18 @@ export class Writer {
         this.frame.statement(jumpContinue);
     }
 
-    // An operation with a point, or with points in its blocks.
     private suspended(this: mut<Writer>, id: OperationId, operation: Operation): void {
         this.frame.current = id;
         this.scopes.close(this.frame);
         if (is<Start | Await | Yield | Advance>(operation)) return this.point(id, operation);
         this.take(operation);
         if (is<Choose>(operation)) this.chooseAgain(id, operation);
-        else if (is<Loop>(operation)) {
-            this.group(id, null);
-            this.loop(id, operation);
-        } else if (is<Protect>(operation)) this.protect(id, operation);
-        this.scopes.flags.completed(this.frame, id);
+        else if (is<Loop>(operation)) this.loop(id, operation);
+        else if (is<Protect>(operation)) this.protect(id, operation);
+        this.scopes.completed(this.frame, id);
         this.resume.behind(this.frame, this.plan.points.follows(id) ? this.plan.points.within(id).last : null);
     }
 
-    // A branch with points is taken by its test, or on the way to one of them.
     private chooseAgain(this: mut<Writer>, id: OperationId, choose: Choose): void {
         const value = operand(this.frame, this.source, choose.test);
         const flag = this.frame.link.tree.bindings.add(new Binding("taken"));
@@ -515,7 +519,6 @@ export class Writer {
         branch(this.frame, test, first.statements, second.statements);
     }
 
-    // Start, Await, Yield, or an Advance that waits.
     private point(this: mut<Writer>, id: OperationId, operation: Start | Await | Yield | Advance): void {
         const number = this.plan.points.within(id).first;
         this.take(operation);
@@ -525,8 +528,9 @@ export class Writer {
         this.resume.group(this.frame, null);
         this.frame.enter();
         this.frame.enter();
-        this.scopes.closed(this.frame, id);
-        leaveClosed(this.frame);
+        const guard = this.scopes.closed(this.frame, id);
+        if (guard === null) leaveClosed(this.frame);
+        else this.jumps.out(this.frame, roundOf(guard.protect));
         const closing = this.frame.leave();
         const part = headPart(this.frame, "closing");
         this.when(part, closing);
@@ -542,28 +546,24 @@ export class Writer {
             this.scopes.before(this.frame, id);
             receive(this.frame, this.source, this.plan.variables, operation);
         }
-        this.scopes.flags.completed(this.frame, id);
+        this.scopes.completed(this.frame, id);
     }
 
-    // The next item of a sequence. At its end the loop is left, and the sequence is gone.
     private advance(this: mut<Writer>, id: OperationId, operation: Advance): void {
         this.scopes.before(this.frame, id);
-        if (!operation.waits) this.take(operation);
+        if (!this.plan.points.within(id).any()) this.take(operation);
         const source: borrow<Source> = this.source;
-        const found = answer(this.frame, source, operation);
+        const found = answer(this.frame, source, operation, this.progress);
         this.scopes.close(this.frame);
-        this.scopes.flags.restore(this.frame);
         this.frame.enter();
-        this.scopes.flags.on(this.frame, id, wayEnded);
+        this.scopes.on(this.frame, id, wayEnded);
         this.block(operation.end);
         this.scopes.close(this.frame);
         const end = this.frame.leave();
         this.frame.current = id;
-        const none = this.frame.link.tree.expressions.add(absent);
-        const binaryRow = binary(this.frame.link.tree, operatorIs, found, none);
-        this.when(binaryRow, end);
-        item(this.frame, this.source, this.plan.variables, operation, found);
-        this.scopes.flags.completed(this.frame, id);
+        this.when(found.ended, end);
+        item(this.frame, this.source, this.plan.variables, operation, found.value);
+        this.scopes.completed(this.frame, id);
     }
 
     private leaveBody(this: mut<Writer>, id: OperationId, result: SlotId | null): void {
@@ -576,7 +576,7 @@ export class Writer {
             if (finishObject(this.frame, this.source)) return;
             // At the end of the function nothing has to be written.
             const root = this.source.code.body.root;
-            const end = this.source.code.body.rows.operation(root, root.count - 1).same(id);
+            const end = this.source.code.body.operation(root, root.count - 1).same(id);
             if (!end) this.frame.statement(new Return(null));
             return;
         }

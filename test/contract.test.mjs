@@ -1,4 +1,8 @@
-import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { runClient } from "./support/client.mjs";
 import { environment } from "./support/environment.mjs";
 import { buildCommand, command, folder, runBuilt } from "./support/command.mjs";
 
@@ -19,4 +23,16 @@ checkPackages(folder, {
         const result = runBuilt(cwd, output);
         return { code: result.code, output: result.out, errors: result.errors };
     },
+});
+
+const { shutdown } = await shared("shutdown.mjs");
+for (const row of shutdown) test("shutdown " + row.name, async () => {
+    const at = join(folder, row.name);
+    mkdirSync(join(at, "src"), { recursive: true });
+    writeFileSync(join(at, "src/main.ts"), row.source);
+    const result = await runClient(at, resolve(process.env.TSONIC_NODE_MOJO_ROOT ?? "../node-mojo"));
+    assert.ok(result.ok, result.errors);
+    assert.equal(result.code, row.code, result.errors);
+    assert.equal(readFileSync(join(at, "trace"), "utf8"), row.trace);
+    if (row.error) assert.ok(result.errors.includes(row.error), result.errors);
 });

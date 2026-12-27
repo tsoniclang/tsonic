@@ -17,6 +17,7 @@ import {
     mutexFile,
     loopFile,
     frameFile,
+    producerFile,
     unknownFile,
     patternFile,
     patternCreateFile,
@@ -55,6 +56,8 @@ export const runtimeMaybearm = new RuntimeName(armFile, "maybearm", false);
 export const runtimePartsof = new RuntimeName(armFile, "partsof", false);
 export const runtimeWordsin = new RuntimeName(armFile, "wordsin", false);
 export const runtimeOptionalof = new RuntimeName(armFile, "optionalof", false);
+export const runtimeDeferarm = new RuntimeName(armFile, "deferarm", false);
+export const runtimeUnpackarm = new RuntimeName(armFile, "unpackarm", false);
 export const runtimeUnionarm = new RuntimeName(armFile, "unionarm", false);
 export const runtimePutarm = new RuntimeName(armFile, "putarm", false);
 export const runtimePutbits = new RuntimeName(armFile, "putbits", false);
@@ -196,6 +199,8 @@ export const runtimeClearplanned = new RuntimeName(listFile, "clearplanned", fal
 export const runtimeResizelist = new RuntimeName(listFile, "resizelist", false);
 export const runtimeResizeplanned = new RuntimeName(listFile, "resizeplanned", false);
 export const runtimeResizecut = new RuntimeName(listFile, "resizecut", false);
+export const runtimeAppendone = new RuntimeName(listFile, "appendone", false);
+export const runtimeInsertone = new RuntimeName(listFile, "insertone", false);
 export const runtimeAppendcopied = new RuntimeName(listFile, "appendcopied", false);
 export const runtimeAppendlist = new RuntimeName(listFile, "appendlist", false);
 export const runtimeAppendarray = new RuntimeName(listFile, "appendarray", false);
@@ -251,6 +256,7 @@ export const runtimeReleaseshared = new RuntimeName(sharedFile, "releaseshared",
 export const runtimeStartshared = new RuntimeName(sharedFile, "startshared", false);
 export const runtimeStepshared = new RuntimeName(sharedFile, "stepshared", false);
 
+export const runtimeLocalAtomic = new RuntimeName(placeFile, "LocalAtomic", false);
 export const runtimeMutex = new RuntimeName(mutexFile, "Mutex", false);
 export const runtimeGuard = new RuntimeName(mutexFile, "Guard", false);
 export const runtimeLockmutex = new RuntimeName(mutexFile, "lockmutex", true);
@@ -271,7 +277,6 @@ export const runtimeStepped = new RuntimeName(frameFile, "Stepped", false);
 export const runtimeSuspended = new RuntimeName(frameFile, "Suspended", false);
 export const runtimeHeadat = new RuntimeName(frameFile, "headat", false);
 export const runtimeMakeframe = new RuntimeName(frameFile, "makeframe", false);
-export const runtimeClosed = new RuntimeName(frameFile, "closed", false);
 export const runtimeBeginsequence = new RuntimeName(frameFile, "beginsequence", false);
 export const runtimeRunframe = new RuntimeName(frameFile, "runframe", false);
 export const runtimeCloseframe = new RuntimeName(frameFile, "closeframe", false);
@@ -283,6 +288,12 @@ export const runtimeArrived = new RuntimeName(frameFile, "arrived", false);
 export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
 export const runtimeTask = new RuntimeName(frameFile, "Task", false);
 export const runtimeAsyncSequence = new RuntimeName(frameFile, "AsyncSequence", false);
+export const runtimeNextnative = new RuntimeName(producerFile, "nextnative", false);
+export const runtimeEndnative = new RuntimeName(producerFile, "endnative", false);
+export const runtimeEndhook = new RuntimeName(frameFile, "endhook", false);
+export const runtimeEndhooklooped = new RuntimeName(frameFile, "endhooklooped", false);
+export const runtimeEndplain = new RuntimeName(frameFile, "endplain", false);
+export const runtimeEndplainlooped = new RuntimeName(frameFile, "endplainlooped", false);
 export const runtimeNextitem = new RuntimeName(frameFile, "nextitem", false);
 export const runtimeNextitemlooped = new RuntimeName(frameFile, "nextitemlooped", false);
 export const runtimeEndsequence = new RuntimeName(frameFile, "endsequence", false);

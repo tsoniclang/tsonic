@@ -31,12 +31,12 @@ const provedName = "release_known";
 // The same capture position names a field at construction, on access and at release.
 export function captureName(position: uint32): string { return concat("capture_", decimal(position)); }
 
-export function captureSlot(program: Program, id: ClosureId, position: uint32): borrow<Slot, program> {
-    const body: borrow<Body> = program.rows.closures.at(id).code.body;
-    return body.rows.slots.at(body.rows.pool.at<Slot>(body.captures, position));
+export function captureSlot(program: Program, id: ClosureId, position: uint32): Slot {
+    const body: borrow<Body> = program.closure(id).code.body;
+    return body.slot(body.at<Slot>(body.captures, position));
 }
 
-export function captureCount(program: Program, id: ClosureId): uint32 { return program.rows.closures.at(id).code.body.captures.count; }
+export function captureCount(program: Program, id: ClosureId): uint32 { return program.closure(id).code.body.captures.count; }
 
 // The loan just names a place and the direct call needs no environment from it.
 export function nameOnly(source: Source, target: ValueTarget): boolean {
@@ -170,7 +170,7 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
 // What a body uses for its captures: the fields behind a pointer to the environment.
 export function settleCaptures(frame: mut<Frame>, source: Source, id: ClosureId, pointer: ExpressionId): void {
     for (let position: uint32 = 0; position < captureCount(source.program, id); position += 1) {
-        const slot = source.code.body.rows.pool.at<Slot>(source.code.body.captures, position);
+        const slot = source.code.body.at<Slot>(source.code.body.captures, position);
         const row = source.slot(slot);
         const all = load(frame.link.tree, pointer, true);
         const field = member(frame.link.tree, all, captureName(position));

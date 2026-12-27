@@ -167,4 +167,4 @@ def previousplace(at: Position) -> Optional[Position]:
 def codeatplace(at: Position) -> Optional[UInt32]:
     if at.at == at.text.byte_length():
         return None
-    return characterat(at.text, UInt32(at.at))
+    return characterat(at.text, Int(at.at))

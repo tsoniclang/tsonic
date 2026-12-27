@@ -17,13 +17,13 @@ import { captureCount, captureName, captureSlot } from "./environment.js";
 export function environment(program: Program, fixed: uint32): ClosureId | null {
     const fn = rowAt(program.kernels.functions, fixed);
     if (fn.build === null) return null;
-    const id = new Id<ClosureKey>(fn.body - program.rows.instances.count());
+    const id = new Id<ClosureKey>(fn.body - program.instances());
     return captureCount(program, id) === 0 ? null : id;
 }
 
 export function nested(program: Program, fixed: uint32, id: ClosureId, i: uint32): uint32 | null {
-    const body: borrow<Body> = program.rows.closures.at(id).code.body;
-    const slot = body.rows.pool.at<Slot>(body.captures, i);
+    const body: borrow<Body> = program.closure(id).code.body;
+    const slot = body.at<Slot>(body.captures, i);
     const fn = rowAt(program.kernels.functions, fixed);
     return program.kernels.fixed(fn.bindings, slot);
 }

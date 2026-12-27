@@ -1,12 +1,11 @@
-import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
-import { type borrow, Error, move, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, move, type origins, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry, ModuleConstant } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import type { Layout } from "../layout/layout.js";
 import { homeOf, HostInstances } from "./kernels.js";
 import { concat } from "../platform/format.js";
@@ -25,7 +24,7 @@ import { TakenNames } from "./taken.js";
 export class OutputNames {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
-    readonly structs: OutputStructs;
+    readonly structs: origins<OutputStructs, order>;
     readonly constructors: Constructors;
     readonly closures: ClosureNames;
     readonly callables: Callables;
@@ -36,41 +35,38 @@ export class OutputNames {
     private hosts: List<string>;
     private constants: List<string | null>;
 
-    constructor(program: Program, reach: Reach, layout: Layout, functions: owned<FunctionLinks>, entries: List<Entry>) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>, entries: List<Entry>) {
         this.functions = move(functions);
         this.instances = createList<string | null>();
         this.constants = createList<string | null>();
         let names = new TakenNames();
         // In every module of Mojo `main` is the start of a program, and it cannot raise an error of our type.
-        for (let position: uint32 = 0; position < program.rows.modules.count(); position += 1) names.take(position, "main");
-        let selected = zeros(program.rows.instances.count());
+        for (let position: uint32 = 0; position < program.modules(); position += 1) names.take(position, "main");
         if (program.main === null) {
             for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
                 const id = rowAt(entries, i).instance;
-                if (selected.at(id.position) !== 0) continue;
-                const item = program.rows.instances.at(id);
+                const item = program.instance(id);
                 names.take(item.module.position, publicName(program, item));
-                selected.replace(id.position, 1);
             }
         }
-        const structs = new OutputStructs(program, reach, layout, names, entries);
-        const constructors = new Constructors(program, reach);
-        this.modules = new OutputModules(program, reach, structs);
-        for (let position: uint32 = 0; position < program.rows.instances.count(); position += 1) {
-            const row: borrow<Instance> = program.rows.instances.at(new Id<InstanceKey>(position));
-            const own = reach.instances.at(position) !== 0 && constructors.type(new Id<InstanceKey>(position)) === null;
-            if (selected.at(position) !== 0) appendRow<string | null>(this.instances, publicName(program, row));
+        const structs = new OutputStructs(program, order, layout, names);
+        const constructors = new Constructors(program, order);
+        this.modules = new OutputModules(program, order, structs);
+        for (let position: uint32 = 0; position < program.instances(); position += 1) {
+            const row: borrow<Instance> = program.instance(new Id<InstanceKey>(position));
+            const own = order.selection.index.body(position) && constructors.type(new Id<InstanceKey>(position)) === null;
+            if (program.main === null && order.selection.index.entry(new Id<InstanceKey>(position))) appendRow<string | null>(this.instances, publicName(program, row));
             else appendRow<string | null>(this.instances, own ? names.free(row.module.position, row.name) : null);
         }
-        for (let position: uint32 = 0; position < program.rows.moduleConstants.count(); position += 1) {
-            const row = program.rows.moduleConstants.at(new Id<ModuleConstantKey>(position));
+        for (let position: uint32 = 0; position < program.constants(); position += 1) {
+            const row = program.constant(new Id<ModuleConstantKey>(position));
             const wanted = constantName(program, row);
-            appendRow<string | null>(this.constants, reach.constants.at(position) === 0 ? null : names.free(row.module.position, wanted));
+            appendRow<string | null>(this.constants, order.constants.at(position) === 0 ? null : names.free(row.module.position, wanted));
         }
-        this.closures = new ClosureNames(program, reach, layout.bodies, names);
-        this.callables = new Callables(program, reach, layout.bodies);
-        this.variants = new HostInstances(program);
-        this.frames = new FrameNames(program, reach, layout.bodies, names, this.variants);
+        this.closures = new ClosureNames(program, order, layout.bodies, names);
+        this.callables = new Callables(program, order, layout.bodies);
+        this.variants = new HostInstances(program, order.selection.kernels);
+        this.frames = new FrameNames(program, order, layout.bodies, names, this.variants);
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
@@ -95,7 +91,7 @@ function publicName(program: Program, row: Instance): string {
 function constantName(program: Program, row: ModuleConstant): string {
     const owner = row.owner;
     if (owner === null) return row.name;
-    return concat(concat(program.rows.nameOfDeclaration(owner), "_"), row.name);
+    return concat(concat(program.name(owner), "_"), row.name);
 }
 
 function known(name: string | null): string {

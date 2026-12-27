@@ -6,6 +6,7 @@ from .block import Address
 from .callback import Callback, Called
 from .fault import Failure, report
 from .loop import Loop
+from .frame import settle
 
 
 trait Ending(Callback):
@@ -71,13 +72,25 @@ def unhandled(mut loop: Loop, var failure: Failure, task: Bool = True) raises Fa
             if call(at, loop, failure, task):
                 return
         except replacement:
+            loop.shutting = True
             replacement.offered = True
             raise replacement^
+    failure.offered = True
+    loop.shutting = True
     raise failure^
 
 
+def enderror(mut loop: Loop, var previous: Optional[Failure], var failure: Failure) -> Optional[Failure]:
+    """Only an unaccepted error supersedes an earlier refusal."""
+    try:
+        unhandled(loop, failure^, False)
+    except refused:
+        return refused^
+    return previous^
+
+
 def phase(mut loop: Loop, before: Bool, failed: Bool) raises Failure:
-    if not loop.events.value().ending:
+    if not loop.events or not loop.events.value().ending:
         return
     var call = loop.events.value().ending.value().call
     var at = loop.events.value().ending.value().at
@@ -87,17 +100,20 @@ def phase(mut loop: Loop, before: Bool, failed: Bool) raises Failure:
 
 
 def ending(mut loop: Loop, var previous: Optional[Failure]) -> Optional[Failure]:
-    try:
-        if previous:
-            unhandled(loop, previous.take(), False)
-        phase(loop, True, False)
-    except failure:
-        previous = failure^
+    if previous:
+        previous = enderror(loop, None, previous.take())
+    previous = settle(loop, previous^)
+    if not previous:
+        try:
+            phase(loop, True, False)
+        except failure:
+            previous = enderror(loop, previous^, failure^)
+        previous = settle(loop, previous^)
     try:
         phase(loop, False, Bool(previous))
     except failure:
-        return failure^
-    return previous^
+        previous = enderror(loop, previous^, failure^)
+    return settle(loop, previous^)
 
 
 def exitnow(mut loop: Loop, code: Int32) -> Never:
@@ -120,11 +136,11 @@ def releasehooks(mut loop: Loop, var previous: Optional[Failure]) -> Optional[Fa
         try:
             hook.finish(hook.at, loop)
         except failure:
-            previous = failure^
+            previous = enderror(loop, previous^, failure^)
     if hooks.ending:
         var hook = hooks.ending.take()
         try:
             hook.finish(hook.at, loop)
         except failure:
-            previous = failure^
+            previous = enderror(loop, previous^, failure^)
     return previous^

@@ -95,14 +95,17 @@ struct Letter(Movable):
 
     var to: Token
     var payload: Optional[Payload]
+    var rearmfailed: Bool
 
-    def __init__(out self, to: Token):
+    def __init__(out self, to: Token, rearmfailed: Bool = False):
         self.to = to
+        self.rearmfailed = rearmfailed
         self.payload = None
 
     def __init__(out self, to: Token, body: Raw, drop: Drop):
         self.to = to
         self.payload = Payload(body, drop)
+        self.rearmfailed = False
 
     def __deinit__(deinit self):
         if self.payload:

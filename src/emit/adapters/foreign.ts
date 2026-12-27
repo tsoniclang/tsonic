@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { type mut, type uint32 } from "@platform/core";
-import { numeric } from "@types/domains/domains";
+import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAnswers, runtimeFromnative, runtimeState } from "../../runtime/catalog.js";
 import { convertInt, convertNothing, convertUInt, type FunctionLink } from "../../selection/links.js";
@@ -13,7 +13,7 @@ import { Handler, Protect, Raise, type Statement } from "../../tree/statement.js
 import { nativeCount } from "../../layout/shape.js";
 import { CountName, type Type } from "../../tree/type.js";
 import { runtimeCall2, runtimeCalls } from "./apply.js";
-import { type ExpressionId, integer, invoke, invoke1, invoke2, load, reference, take, typeValue } from "../frame/expression.js";
+import { type ExpressionId, integer, invoke, invoke1, invoke2, load, method0, reference, take, typeValue } from "../frame/expression.js";
 import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
@@ -54,7 +54,7 @@ function stateOf(link: mut<Link>, loop: ExpressionId, row: FunctionLink, name: s
 export function nativeCallee(link: mut<Link>, id: ExternalId, object: ExpressionId | null): ExpressionId {
     const row = link.names.functions.at(id);
     if (row.name === "__init__" && row.owner !== null) {
-        const result = link.program.rows.externals.at(id).signature.result;
+        const result = link.program.external(id).signature.result;
         const type = valueType(link, result);
         return typeValue(link.tree, type);
     }
@@ -84,12 +84,12 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
     let object: ExpressionId | null = null;
     for (let position: uint32 = 0; position < given.count(); position += 1) {
         const value = given.at(position);
-        const signature = link.program.rows.externals.at(id).signature;
+        const signature = link.program.external(id).signature;
         if (position === 0 && signature.receiver) {
             object = value;
             continue;
         }
-        const type = link.program.rows.inputs.at(link.program.rows.pool.at(signature.inputs, position)).type;
+        const type = link.program.input(link.program.at(signature.inputs, position)).type;
         const conversion = link.names.functions.conversion(row, position);
         const edge = link.names.functions.wrapper(id, position);
         if (edge === null) inputs.append(converted(link, conversion, value, type));
@@ -99,7 +99,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
             inputs.append(invoke1(link.tree, wrap, value));
         }
     }
-    const signature = link.program.rows.externals.at(id).signature;
+    const signature = link.program.external(id).signature;
     const callee = nativeCallee(link, id, object);
     if (signature.content.owned()) return invoke(link.tree, callee, inputs);
     const run = link.tree.expressions.run(inputs);
@@ -121,7 +121,12 @@ export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: Exte
         return runtimeCalls(link, runtimeAnswers, parts);
     }
     const row = link.names.functions.at(id);
-    const signature = link.program.rows.externals.at(id).signature;
+    const signature = link.program.external(id).signature;
+    if (link.program.types.kind(signature.result).same(kindSequence)) {
+        const at = method0(link.tree, value, "leave");
+        const sequence = valueType(link, signature.result);
+        return ofType(link, sequence, at);
+    }
     if (link.names.functions.conversion(row, signature.inputs.count) === convertNothing) return value;
     const own = valueType(link, signature.result);
     return ofType(link, own, value);

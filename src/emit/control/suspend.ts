@@ -4,16 +4,20 @@ import { Specialize } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { Constant } from "@core/storage/constant";
-import { Advance, Await, type Background, type Start, Yield } from "@core/operations/control";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Advance, Await, type Background, Element, Entry, Produce, Scalar, type Start, Yield } from "@core/operations/control";
+import type { OperationId } from "@core/operations/operation";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeClosed, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
+import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeCharacterat, runtimeCharacterwidth, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
     runtimeStepwaits, runtimeTakeitem, runtimeWaits } from "../../runtime/catalog.js";
-import { intrinsicOptional } from "../../tree/intrinsic.js";
+import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
-import { Assign, Evaluate, If, Raise, Return } from "../../tree/statement.js";
-import { applied, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { type ExpressionId, integer, invoke0, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { operatorAdd, operatorAnd, operatorEqual, operatorIs, operatorLess } from "../../tree/operator.js";
+import { Assign, Evaluate, If, Return, While } from "../../tree/statement.js";
+import { plainInvoke } from "../adapters/view.js";
+import { slotValue } from "../values/place.js";
+import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
+import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
 import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
@@ -76,7 +80,7 @@ export function ask(frame: mut<Frame>, source: Source, operation: Start | Await 
         return true;
     }
     if (is<Advance>(operation)) {
-        const sequence = whole(frame, source, operation.sequence);
+        const sequence = whole(frame, source, operation.source);
         const address = method0(frame.link.tree, sequence, "leave");
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
@@ -105,11 +109,10 @@ export function wait(frame: mut<Frame>, number: uint32): void {
     frame.statement(new If(test, block, null));
 }
 
-// raise closed()
+// The closed route has run its actions. There is no delivery or error to synthesize.
 export function leaveClosed(frame: mut<Frame>): void {
-    const callee = named(frame, runtimeClosed);
-    const error = invoke0(frame.link.tree, callee);
-    frame.statement(new Raise(error));
+    const step = named(frame, runtimeStepends);
+    frame.statement(new Return(step));
 }
 
 export function background(frame: mut<Frame>, source: Source, operation: Background): void {
@@ -156,17 +159,99 @@ export function receive(frame: mut<Frame>, source: Source, variables: Variables,
     give(frame, source, variables, result, new Result(place, false));
 }
 
+// Progress belongs to the loop activation. The current index belongs to one round, through its finalizer.
+export class Progress implements ImplicitlyCopyable {
+    readonly cursor: ExpressionId;
+    readonly limit: ExpressionId;
+
+    constructor(cursor: ExpressionId, limit: ExpressionId) {
+        this.cursor = cursor;
+        this.limit = limit;
+    }
+}
+
+function storage(frame: mut<Frame>, waits: boolean, value: ExpressionId): ExpressionId {
+    const type = frame.link.plain(intrinsicInt);
+    if (!waits) return frame.keep(value, type);
+    const zero = integer(frame.link.tree, 0);
+    const home = frame.field("progress", type, zero);
+    if (home === null) throw new Error("Expected storage for a loop across a wait");
+    frame.statement(new Assign(home, value));
+    return home;
+}
+
+export function progress(frame: mut<Frame>, source: Source, loop: OperationId, waits: boolean): Progress | null {
+    const request = source.code.request(loop);
+    if (request === null) return null;
+    const operation = source.code.body.row(request).operation;
+    if (!is<Advance>(operation)) throw new Error("Expected the published loop request");
+    if (is<Produce>(operation.item)) return null;
+    let view = slotValue(frame, source, operation.source);
+    if (is<Entry>(operation.item)) view = member(frame.link.tree, view, "keys");
+    if (is<Scalar>(operation.item)) view = method0(frame.link.tree, view, "as_bytes");
+    const length = plainInvoke(frame.link, intrinsicLen, view);
+    const limit = storage(frame, waits, length);
+    const zero = integer(frame.link.tree, 0);
+    const cursor = storage(frame, waits, zero);
+    return new Progress(cursor, limit);
+}
+
+function bump(frame: mut<Frame>, cursor: ExpressionId, width: ExpressionId): void {
+    const next = binary(frame.link.tree, operatorAdd, cursor, width);
+    frame.statement(new Assign(cursor, next));
+}
+
+function skipHoles(frame: mut<Frame>, source: Source, operation: Advance, current: Progress): void {
+    const view = slotValue(frame, source, operation.source);
+    const keys = member(frame.link.tree, view, "keys");
+    const key = method1(frame.link.tree, keys, "unsafe_get", current.cursor);
+    const none = frame.link.tree.expressions.add(absent);
+    const hole = binary(frame.link.tree, operatorIs, key, none);
+    const more = binary(frame.link.tree, operatorLess, current.cursor, current.limit);
+    const skip = binary(frame.link.tree, operatorAnd, more, hole);
+    frame.enter();
+    const one = integer(frame.link.tree, 1);
+    bump(frame, current.cursor, one);
+    const inside = frame.leave();
+    const block = frame.link.tree.block(inside);
+    frame.statement(new While(skip, block));
+}
+
+export class Answer implements ImplicitlyCopyable {
+    readonly ended: ExpressionId;
+    readonly value: ExpressionId;
+
+    constructor(ended: ExpressionId, value: ExpressionId) {
+        this.ended = ended;
+        this.value = value;
+    }
+}
+
+export function answer(frame: mut<Frame>, source: Source, operation: Advance, current: Progress | null): Answer {
+    if (current !== null) {
+        if (is<Entry>(operation.item)) skipHoles(frame, source, operation, current);
+        const ended = binary(frame.link.tree, operatorEqual, current.cursor, current.limit);
+        return new Answer(ended, current.cursor);
+    }
+    const found = produced(frame, source, operation);
+    const none = frame.link.tree.expressions.add(absent);
+    const done = binary(frame.link.tree, operatorIs, found, none);
+    return new Answer(done, found);
+}
+
 // The answer of a sequence: `rows^.next(loop)`, or `arrived(frame.base.head, loop)` behind a point.
-export function answer(frame: mut<Frame>, source: Source, operation: Advance): ExpressionId {
+function produced(frame: mut<Frame>, source: Source, operation: Advance): ExpressionId {
     const address = frame.link.runtimeType(runtimeAddress);
     const type = typeOf1(frame.link, intrinsicOptional, address);
-    if (operation.waits) {
+    const request = operation.item;
+    if (!is<Produce>(request)) throw new Error("Expected a sequence request");
+    if (request.waits) {
         const head = basePart(frame, "head");
         const loop = loopOf(frame);
         const found = runtimeCall2(frame.link, runtimeArrived, head, loop);
         return frame.keep(found, type);
     }
-    const sequence = whole(frame, source, operation.sequence);
+    const sequence = whole(frame, source, operation.source);
     const loop = loopOf(frame);
     const found = method1(frame.link.tree, sequence, "next", loop);
     return frame.keep(found, type);
@@ -174,20 +259,40 @@ export function answer(frame: mut<Frame>, source: Source, operation: Advance): E
 
 // The sequence and its item, if there is one.
 export function item(frame: mut<Frame>, source: Source, variables: Variables, operation: Advance, found: ExpressionId): void {
-    const kind = source.slot(operation.sequence).type;
+    const request = operation.item;
+    if (is<Scalar>(request)) {
+        const view = slotValue(frame, source, operation.source);
+        const read = runtimeCall2(frame.link, runtimeCharacterat, view, found);
+        const type = frame.link.plain(intrinsicUInt32);
+        const code = frame.keep(read, type);
+        const bytes = runtimeCall(frame.link, runtimeCharacterwidth, code);
+        const width = plainInvoke(frame.link, intrinsicInt, bytes);
+        bump(frame, found, width);
+        return give(frame, source, variables, request.value, new Result(code, true));
+    }
+    const index = is<Element>(request) ? request.at : is<Entry>(request) ? request.at : null;
+    if (index !== null) {
+        const form = is<Element>(request) ? intrinsicUInt32 : intrinsicInt;
+        const at = plainInvoke(frame.link, form, found);
+        give(frame, source, variables, index, new Result(at, true));
+        const one = integer(frame.link.tree, 1);
+        return bump(frame, found, one);
+    }
+    if (!is<Produce>(request)) throw new Error("Expected a sequence request");
+    const kind = source.slot(operation.source).type;
     const form = valueType(frame.link, kind);
     const callee = typeValue(frame.link.tree, form);
     // Only a successful advance reaches these two projections.
     const at = method0(frame.link.tree, found, "unsafe_value");
     const again = invoke1(frame.link.tree, callee, at);
-    give(frame, source, variables, operation.sequence, new Result(again, false));
-    const row = source.slot(operation.result);
+    give(frame, source, variables, operation.source, new Result(again, false));
+    const row = source.slot(request.value);
     const type = contentType(frame.link, row.type, row.content);
     const from = method0(frame.link.tree, found, "unsafe_value");
     const value = applied(frame.link, runtimeTakeitem, type, from);
     const held = heldAs(frame.link, row.type, row.content);
     const place = behind(frame.link.tree, value, held);
-    give(frame, source, variables, operation.result, new Result(place, false));
+    give(frame, source, variables, request.value, new Result(place, false));
 }
 
 // The body gives its result, or a sequence ends.

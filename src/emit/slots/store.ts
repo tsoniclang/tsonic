@@ -20,12 +20,14 @@ import { contentType, storeType } from "../types/typing.js";
 export class Declarations {
     // One more than a slot, or zero.
     private first: Uint32Vector;
+    private groups: Uint32Vector;
     private next: Uint32Vector;
 
     constructor(source: Source, plan: Plan) {
-        const slots = source.code.body.rows.slots.count();
-        this.first = zeros(source.code.body.rows.operations.count());
+        const slots = source.code.body.slotCount();
+        this.first = zeros(source.code.body.operationCount());
         this.next = zeros(slots);
+        this.groups = zeros(plan.points.count === 0 ? 0 : plan.outline.count());
         const levels: borrow<Levels> = plan.levels;
         for (let position = slots; position > 0; position -= 1) {
             const slot = new Id<Slot>(position - 1);
@@ -33,9 +35,21 @@ export class Declarations {
             const spot = plan.variables.at(slot);
             if (spot === null || source.empty(slot) || !plan.variables.declared(source, slot)) continue;
             if (plan.homes.field(slot) || (plan.variables.begins(slot) && !plan.homes.stored(slot))) continue;
+            if (plan.homes.local(slot)) {
+                this.next.replace(slot.position, this.groups.at(spot.block));
+                this.groups.replace(spot.block, slot.position + 1);
+                continue;
+            }
             const operation = levels.at(spot);
             this.next.replace(slot.position, this.first.at(operation.position));
             this.first.replace(operation.position, slot.position + 1);
+        }
+    }
+
+    enter(frame: mut<Frame>, source: Source, plan: Plan, first: OperationId): void {
+        const block = plan.levels.operation(first).block;
+        for (let link = this.groups.at(block); link !== 0; link = this.next.at(link - 1)) {
+            store(frame, source, plan.homes, new Id<Slot>(link - 1));
         }
     }
 

@@ -1,41 +1,87 @@
-import { appendRow, createList, type List } from "@platform/list";
-import { is, move, type mut, type uint32 } from "@platform/core";
-import { Entry } from "@program/rows/boundary";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
+import type { Origin } from "@core/storage/origin";
+import { type borrow, is, move, type uint32 } from "@platform/core";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Refusal, siteOf } from "@program/targets/refusal";
+import { ById, select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
 import { concat } from "../platform/format.js";
+import { Refusal, siteOf } from "@program/targets/refusal";
+import type { ModuleKey } from "@source/project";
+import type { TypeRow } from "@types/rows/type-rows";
 import type { MojoOptions } from "./options.js";
-import { TakenNames } from "./taken.js";
 
-function refuse(message: string): Refusal { return new Refusal("MOJO_EXPORT", message, null); }
-
-function add(program: Program, rows: mut<List<Entry>>, names: mut<TakenNames>, row: Entry): Refusal | null {
-    if (!names.take(row.root.position, row.name)) {
-        const origin = program.rows.instances.at(row.instance).origin;
-        return new Refusal("MOJO_EXPORT", concat("Several selected functions are exported as ", row.name), siteOf(program, origin));
+export function selectExports(program: Program, options: MojoOptions): Selection | Refusal {
+    let result = select(program, options.entries);
+    if (!is<SelectionIssue>(result)) return move(result);
+    const position = result.position;
+    if (position === null) {
+        const message = result.reason === "NoLibraryEntry" ? "Nothing of the library was selected." : "An application selects its own entry.";
+        return new Refusal("MOJO_EXPORT", message, null);
     }
-    appendRow(rows, row);
-    return null;
+    if (result.reason === "InvalidId") return new Refusal("MOJO_EXPORT", "The selected position belongs to another program.", null);
+    const choice = rowAt(options.entries, position);
+    const entry = is<ById>(choice) ? program.entry(choice.entry.position) : null;
+    const name = is<ById>(choice) ? program.entry(choice.entry.position).name : choice.name;
+    if (result.reason === "Repeated") {
+        const site = entry === null ? null : siteOf(program, program.instance(entry.instance).origin);
+        return new Refusal("MOJO_EXPORT", concat("Several selected functions are exported as ", name), site);
+    }
+    if (result.reason === "Missing") return new Refusal("MOJO_EXPORT", concat("This module does not export a function ", name), null);
+    return new Refusal("MOJO_EXPORT", concat(concat(result.reason, " export "), name), null);
 }
 
-// The functions that the caller can use: `main` of an application, or what was selected from the roots of a library.
-export function selectExports(program: Program, options: MojoOptions): List<Entry> | Refusal {
-    let rows = createList<Entry>();
-    const count = options.entries.count();
-    const main = program.main;
-    if (main !== null) {
-        if (count !== 0) return refuse("The only entry of an application is its main function");
-        const instance = program.rows.instances.at(main);
-        appendRow(rows, new Entry(instance.module, instance.name, main));
-        return move(rows);
+// Indices for Mojo file and binding order. A definition with several demand reasons is written once.
+export class OutputOrder {
+    readonly selection: borrow<Selection, selection>;
+    readonly constants: Uint32Vector;
+    readonly types: Uint32Vector;
+    readonly bodies: Uint32Vector;
+    readonly homes: IdList<ModuleKey>;
+    readonly externals: IdList<ExternalKey>;
+    readonly origins: List<Origin>;
+
+    constructor(program: Program, selection: Selection) {
+        this.selection = selection;
+        let instances = zeros(program.instances());
+        let constants = zeros(program.constants());
+        let types = zeros(program.types.count());
+        let linked = zeros(program.externals());
+        let closures = zeros(program.closures());
+        let bodies = new Uint32Vector(0xffff_ffff);
+        let homes = new IdList<ModuleKey>();
+        let externals = new IdList<ExternalKey>();
+        let origins = createList<Origin>();
+        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+            const row = rowAt(selection.demand, i);
+            const key = row.subject;
+            if (is<Id<TypeRow>>(key)) types.replace(key.position, 1);
+            else if (is<Id<ModuleConstantKey>>(key)) constants.replace(key.position, 1);
+            else if (is<Id<InstanceKey>>(key)) {
+                if (!selection.index.body(selection.bodies.instance(key)) || instances.at(key.position) !== 0) continue;
+                instances.replace(key.position, 1);
+                bodies.append(selection.bodies.instance(key));
+                homes.append(program.instance(key).module);
+            } else if (is<Id<ClosureKey>>(key)) {
+                if (!selection.index.body(selection.bodies.closure(key)) || closures.at(key.position) !== 0) continue;
+                closures.replace(key.position, 1);
+                bodies.append(selection.bodies.closure(key));
+                homes.append(program.instance(program.closure(key).owner).module);
+            } else if (is<Id<ExternalKey>>(key)) {
+                if (!selection.index.external(key) || linked.at(key.position) !== 0) continue;
+                linked.replace(key.position, 1);
+                externals.append(key);
+                appendRow(origins, row.origin);
+            }
+        }
+        this.constants = move(constants);
+        this.types = move(types);
+        this.bodies = move(bodies);
+        this.homes = move(homes);
+        this.externals = move(externals);
+        this.origins = move(origins);
     }
-    if (count === 0) return refuse("Nothing of the library was selected");
-    let names = new TakenNames();
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const choice = options.entries.at(position);
-        if (choice.position >= program.rows.entries.count()) return refuse("The entry belongs to another program");
-        const refused = add(program, rows, names, program.rows.entries.at(choice));
-        if (is<Refusal>(refused)) return refused;
-    }
-    return move(rows);
+
 }

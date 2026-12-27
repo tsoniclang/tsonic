@@ -1,3 +1,4 @@
+import { activeType } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant, ScalarConstant,
@@ -85,7 +86,7 @@ function literalPattern(link: mut<Link>, pattern: PatternConstant): ExpressionId
 
 // A static operand has one spelling in the module. Taking its value still gives the reader its own copy.
 export function constantOperand(link: mut<Link>, program: Program, id: ConstantId): ExpressionId {
-    const row = program.rows.constants.at(id);
+    const row = program.value(id);
     const type = is<AggregateConstant>(row) ? row.type : is<FilledConstant>(row) ? row.type : null;
     if (type === null || !link.layout.bits.has(type)) return constantValue(link, program, id);
     const value = shared(link, program, id, type);
@@ -94,7 +95,7 @@ export function constantOperand(link: mut<Link>, program: Program, id: ConstantI
 
 // The initializer itself, including the components of an aggregate.
 export function constantValue(link: mut<Link>, program: Program, id: ConstantId): ExpressionId {
-    const constant = program.rows.constants.at(id);
+    const constant = program.value(id);
     if (is<ScalarConstant>(constant)) return scalar(link, constant.value);
     if (is<TextConstant>(constant)) return text(link.tree, constant.value);
     if (is<AbsentConstant>(constant)) return link.tree.expressions.add(absent);
@@ -141,7 +142,7 @@ export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value
 // A constant as a place. The caller takes its address only for a loan that is stored as a pointer.
 export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId, type: TypeId): ExpressionId {
     if (loanForm(program, type, false).whole) return constantOperand(frame.link, program, id);
-    const row = program.rows.constants.at(id);
+    const row = program.value(id);
     if (is<AggregateConstant>(row)) requireLoanType(frame.link, row.type, type);
     else if (is<FilledConstant>(row)) requireLoanType(frame.link, row.type, type);
     else if (is<PatternConstant>(row)) requireLoanType(frame.link, row.type, type);
@@ -185,7 +186,7 @@ function shared(link: mut<Link>, program: Program, id: ConstantId, type: TypeId)
 function inputs(link: mut<Link>, program: Program, components: Run<Constant>): IdList<Expression> {
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < components.count; position += 1) {
-        const part = program.rows.pool.at(components, position);
+        const part = program.at(components, position);
         const value = constantValue(link, program, part);
         parts.append(value);
     }
@@ -195,9 +196,10 @@ function inputs(link: mut<Link>, program: Program, components: Run<Constant>): I
 function aggregate(link: mut<Link>, program: Program, constant: AggregateConstant): ExpressionId {
     const kind = program.types.kind(constant.type);
     if (kind.same(kindUnion)) {
-        const part = program.rows.pool.at(constant.components, 0);
+        const part = program.at(constant.components, 0);
         const value = constantValue(link, program, part);
-        const arm = armOf(program, constant);
+        const arm = activeType(program, constant.type, part);
+        if (arm === null) throw new Error("Expected a checked union constant");
         return widenValue(link, arm, constant.type, value);
     }
     if (kind.same(kindArray) || kind.same(kindList)) {
@@ -209,28 +211,12 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
     if (whole !== null) fields.append(whichConstructor(link, whole));
     for (let position: uint32 = 0; position < constant.components.count; position += 1) {
         const field = fieldAt(program, constant.type, position);
-        const part = program.rows.pool.at(constant.components, position);
+        const part = program.at(constant.components, position);
         if (!field.content.owned()) throw new Error("Expected a constant without a loan");
         const value = constantValue(link, program, part);
         fields.append(whole === null ? named(link.tree, field.name, value) : value);
     }
     return newObject(link, constant.type, move(fields));
-}
-
-// The arm of a union that a constant holds. A text is the only constant that does not name its type.
-function armOf(program: Program, union: AggregateConstant): TypeId {
-    const value = program.rows.constants.at(program.rows.pool.at(union.components, 0));
-    if (is<ScalarConstant>(value)) return value.type;
-    if (is<AbsentConstant>(value)) return value.type;
-    if (is<PatternConstant>(value)) return value.type;
-    if (is<AggregateConstant>(value)) return value.type;
-    if (is<FilledConstant>(value)) return value.type;
-    if (!is<TextConstant>(value)) throw new Error("A body of an instance has a constant of a template");
-    for (let position: uint32 = 0; position < program.types.memberCount(union.type); position += 1) {
-        const arm = program.types.member(union.type, position);
-        if (program.types.kind(arm).same(kindString)) return arm;
-    }
-    throw new Error("The union has no text");
 }
 
 // changed(Array[Int32, 5](), [1, 3], [7, 8])
@@ -242,7 +228,7 @@ function filled(link: mut<Link>, program: Program, constant: FilledConstant): Ex
     let positions = new IdList<Expression>();
     let values = new IdList<Expression>();
     for (let index: uint32 = 0; index < constant.changes.count; index += 1) {
-        const change = program.rows.changes.at(program.rows.pool.at(constant.changes, index));
+        const change = program.component(program.at(constant.changes, index));
         positions.append(integer(link.tree, change.position));
         const value = constantValue(link, program, change.value);
         values.append(value);

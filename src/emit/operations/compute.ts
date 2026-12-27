@@ -28,7 +28,7 @@ import type { Variables } from "../slots/variable.js";
 
 // Where a failure of the operation says that it was, or null if it cannot fail.
 function placeOf(frame: mut<Frame>, source: Source, id: OperationId, fails: boolean): Id<Expression> | null {
-    return fails ? frame.link.place(source.code.body.rows.operations.at(id).origin) : null;
+    return fails ? frame.link.place(source.code.body.row(id).origin) : null;
 }
 
 // `sameobject(a, b)`, whether two loans are of one object.
@@ -59,7 +59,7 @@ function compared(frame: mut<Frame>, source: Source, id: OperationId, operation:
         const place = operation.left;
         if (!is<Id<Constant>>(place)) {
             const type = source.place(place).type;
-            const layout = source.program.rows.classLayout(type);
+            const layout = source.program.classLayout(type);
             if (layout !== null && layout.form.external !== null && layout.form.compares) {
                 return binary(frame.link.tree, operator.same(operatorEqual) ? operatorIs : operatorIsNot, left, right);
             }
@@ -67,7 +67,7 @@ function compared(frame: mut<Frame>, source: Source, id: OperationId, operation:
         return identical(frame.link, operator, left, right);
     }
     if (positions(subject)) {
-        const place = frame.link.place(source.code.body.rows.operations.at(id).origin);
+        const place = frame.link.place(source.code.body.row(id).origin);
         return ordered(frame.link, operator, left, right, place);
     }
     if (!subject.same(compareText) || !literal(frame.link.tree, left) || !literal(frame.link.tree, right)) {

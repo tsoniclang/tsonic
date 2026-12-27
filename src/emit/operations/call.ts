@@ -81,10 +81,10 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     // By input: one if the function changes it.
     let changes = new Uint32Vector(0xffff_ffff);
     for (let hidden: uint32 = 0; hidden < inputs.count(); hidden += 1) changes.append(0);
-    const rows = source.program.rows.instances.at(id).signature.inputs;
+    const rows = source.program.instance(id).signature.inputs;
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
-        const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
-        const row = source.program.rows.inputs.at(source.program.rows.pool.at(rows, position));
+        const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
+        const row = source.program.input(source.program.at(rows, position));
         inputs.append(passed(frame, source, value, row.type, row.content));
         changes.append(row.content.mutable() ? 1 : 0);
     }
@@ -94,9 +94,9 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
 
 // makefailure(text, place)
 function failure(frame: mut<Frame>, source: Source, operation: Call, id: OperationId): ExpressionId {
-    const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, 0));
+    const value = source.code.body.taken(source.code.body.at(operation.inputs, 0));
     const text = seen(frame, source, value);
-    const place = frame.link.place(source.code.body.rows.operations.at(id).origin);
+    const place = frame.link.place(source.code.body.row(id).origin);
     return runtimeCall2(frame.link, runtimeMakefailure, text, place);
 }
 

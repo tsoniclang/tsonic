@@ -25,7 +25,7 @@ export function deviceResult(frame: mut<Frame>, source: Source, id: OperationId,
     frame.statement(new Inferred(binding, value, false));
     const result = reference(frame.link.tree, binding);
     const failed = member(frame.link.tree, result, "failed");
-    const origin = source.code.body.rows.operations.at(id).origin;
+    const origin = source.code.body.row(id).origin;
     const note = noted(frame.link, origin, code, "");
     let body = new IdList<Statement>();
     body.append(frame.link.tree.addStatement(new Evaluate(note, true)));

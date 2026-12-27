@@ -5,7 +5,7 @@ import type { mut, uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { kindMatch } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeAddress, runtimeEndsequence, runtimeEndsequencelooped, runtimeFailure, runtimeHeadat, runtimeMatches, runtimeNextitem,
+import { runtimeAddress, runtimeEndnative, runtimeEndsequence, runtimeEndsequencelooped, runtimeFailure, runtimeHeadat, runtimeMatches, runtimeNextnative, runtimeNextitem,
     runtimeNextitemlooped, runtimeUnreached } from "../../runtime/catalog.js";
 import { receiver } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
@@ -18,13 +18,31 @@ import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke0, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, loopParameter, typeOf1 } from "./typing.js";
+import { frameTypeAt, loopParameter, typeOf1, valueType } from "./typing.js";
 
 const addressName = "at";
 
 function address(link: mut<Link>): ExpressionId {
     const self = link.tree.expressions.add(receiver);
     return member(link.tree, self, addressName);
+}
+
+function branch(link: mut<Link>, statements: mut<IdList<Statement>>, call: ExpressionId, ends: boolean, tag: uint32 | null): void {
+    const action = link.tree.addStatement(ends ? new Evaluate(call, true) : new Return(call));
+    if (tag === null) {
+        statements.append(action);
+        return;
+    }
+    let inside = new IdList<Statement>();
+    inside.append(action);
+    if (ends) inside.append(link.tree.addStatement(new Return(null)));
+    const from = address(link);
+    const head = runtimeCall(link, runtimeHeadat, from);
+    const number = member(link.tree, head, "number");
+    const wanted = integer(link.tree, tag);
+    const test = binary(link.tree, operatorEqual, number, wanted);
+    const taken = link.tree.block(inside);
+    statements.append(link.tree.addStatement(new If(test, taken, null)));
 }
 
 // A function with a branch for each generator: def next(deinit self, mut loop: Loop) raises Failure -> Optional[Address]
@@ -34,7 +52,9 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
     const rows = link.names.frames.of(type);
     let statements = new IdList<Statement>();
     // Every sequence of matches can be the one of `findAll`, whose frame has the number 0.
-    const matching = link.program.types.kind(link.program.types.argument(type, 0)).same(kindMatch);
+    const item = link.program.types.argument(type, 0);
+    const matching = link.program.types.kind(item).same(kindMatch);
+    const native = link.names.frames.nativeSource(type);
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
         const index = rowAt(rows, position);
         const row: FrameName = link.names.frames.row(index);
@@ -43,28 +63,21 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
         let call = at;
         if (link.layout.looped(row.body)) call = applied2(link, result === null ? runtimeEndsequencelooped : runtimeNextitemlooped, form, at, loop);
         else call = applied(link, result === null ? runtimeEndsequence : runtimeNextitem, form, at);
-        let inside = new IdList<Statement>();
-        const last = position + 1 === rowCount(rows) && !matching;
-        inside.append(link.tree.addStatement(result === null ? new Evaluate(call, true) : new Return(call)));
-        if (last) {
-            statements.append(inside.at(0));
-            continue;
-        }
-        if (result === null) inside.append(link.tree.addStatement(new Return(null)));
-        const from = address(link);
-        const head = runtimeCall(link, runtimeHeadat, from);
-        const number = member(link.tree, head, "number");
-        const wanted = integer(link.tree, index + 1);
-        const test = binary(link.tree, operatorEqual, number, wanted);
-        const taken = link.tree.block(inside);
-        statements.append(link.tree.addStatement(new If(test, taken, null)));
+        const last = position + 1 === rowCount(rows) && !matching && !native;
+        branch(link, statements, call, result === null, last ? null : index + 1);
     }
     if (matching) {
         const form = link.runtimeType(runtimeMatches);
         const at = address(link);
         const call = applied(link, result === null ? runtimeEndsequence : runtimeNextitem, form, at);
-        statements.append(link.tree.addStatement(result === null ? new Evaluate(call, true) : new Return(call)));
-    } else if (rowCount(rows) === 0) {
+        branch(link, statements, call, result === null, native ? 0 : null);
+    }
+    if (native) {
+        const form = valueType(link, item);
+        const at = address(link);
+        const call = applied(link, result === null ? runtimeEndnative : runtimeNextnative, form, at);
+        branch(link, statements, call, result === null, null);
+    } else if (!matching && rowCount(rows) === 0) {
         // No generator of the program gives this type.
         const unreached = link.runtime(runtimeUnreached);
         const callee = reference(link.tree, unreached);
@@ -73,7 +86,7 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
     }
     const error = link.runtimeType(runtimeFailure);
     const parameters = link.tree.parameters.run(inputs);
-    const direct = result !== null && rowCount(rows) === 1 && !matching;
+    const direct = result !== null && rowCount(rows) === 1 && !matching && !native;
     return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(result, error), link.tree.block(statements), direct, null));
 }
 

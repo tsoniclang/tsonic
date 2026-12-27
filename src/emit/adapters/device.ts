@@ -29,9 +29,9 @@ export function deviceChoice(link: Link, id: OperationId): boolean | null {
 }
 
 function shared(frame: mut<Frame>, source: Source, target: ExternalId, object: ExpressionId, site: uint32): ExpressionId {
-    const actuals = source.program.rows.externals.at(target).application.actuals;
-    const type = source.program.rows.pool.at(actuals, 0);
-    const size = source.program.types.size(source.program.rows.pool.at(actuals, 1));
+    const actuals = source.program.external(target).application.actuals;
+    const type = source.program.at(actuals, 0);
+    const size = source.program.types.size(source.program.at(actuals, 1));
     if (size === null) throw new Error("A shared allocation without its static extent");
     let parameters = new IdList<Type>();
     parameters.append(valueType(frame.link, type));
@@ -44,11 +44,11 @@ function shared(frame: mut<Frame>, source: Source, target: ExternalId, object: E
 
 function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, target: ExternalId): ExpressionId {
     const index = frame.link.gpu.device;
-    const external = source.program.rows.externals.at(target);
+    const external = source.program.external(target);
     const effect = external.rules.effects.device;
     if (effect === null || index === null) throw new Error("A host operation in device code");
     const role = effect.role ?? "";
-    const origin = source.code.body.rows.operations.at(id).origin;
+    const origin = source.code.body.row(id).origin;
     if (role === "has" || role === "fail") {
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) input(frame, source, call, i);
         const literal = rowAt(source.program.kernels.devices, index).checks.literal(id);
@@ -64,7 +64,7 @@ function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
     const signature = external.signature.inputs;
     for (let i: uint32 = external.signature.receiver ? 1 : 0; i < call.inputs.count; i += 1) {
         const value = input(frame, source, call, i);
-        const type = source.program.rows.inputs.at(source.program.rows.pool.at(signature, i)).type;
+        const type = source.program.input(source.program.at(signature, i)).type;
         if (source.program.types.kind(type).same(kindCallable)) {
             inputs.append(combine(frame, source, target, i, value));
             continue;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, readdirSync } from "node:fs";
+import { cpSync, readdirSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "./support/build.mjs";
 import { writePatterns } from "./support/patterns.mjs";
@@ -8,6 +8,17 @@ import { writePatterns } from "./support/patterns.mjs";
 const folder = scratch("runtime"), options = ["-I", folder];
 cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
 cpSync("test/runtime", folder, { recursive: true });
+
+test("an ordinary scalar cannot acquire interior write access", () => {
+    const path = join(folder, "plain.mojo");
+    writeFileSync(path, [
+        "from tsonic_runtime.place import lendstate",
+        "def main():",
+        "    var n: UInt32 = 42",
+        "    _ = lendstate(n)",
+    ].join("\n") + "\n");
+    assert.throws(() => buildMojo(path, options), /no matching function in call to 'lendstate'/);
+});
 
 if (process.platform === "darwin") test("the Darwin supervisor preserves a timeout when the command forks", () => {
     const guard = join(import.meta.dirname, "support/darwin.mjs");
@@ -38,6 +49,18 @@ for (const file of readdirSync("test/runtime").sort()) for (const check of build
     test(file + " " + check.name, context => {
         const program = buildMojo(join(folder, file), [...options, ...check.flags]);
         if (file === "events.mojo") return events(program, check);
+        if (check.name === "-O3" && file === "values.mojo") {
+            const tooLarge = limited(program, ["count-overflow"]);
+            assert.notEqual(tooLarge.code, 0);
+            assert.match(tooLarge.out, /ABORT: .*collection too large/);
+        }
+        if (check.name === "-O3" && file === "shared.mojo") {
+            for (const action of ["copy", "promote", "zero"]) for (const mode of [[], ["atomic"]]) {
+                const result = limited(program, [action, ...mode]);
+                assert.notEqual(result.code, 0);
+                assert.match(result.out, action === "zero" ? /ABORT: .*adding an owner after the last release/ : /ABORT: .*too many owners/);
+            }
+        }
         if (check.name === "-O3" && file === "pattern.mojo") {
             const beyond = limited(program, ["too-long"]);
             assert.notEqual(beyond.code, 0);
@@ -59,6 +82,12 @@ function events(program, check) {
     for (const [mode, status, output, error = ""] of [
         ["normal", 0, "before 0\nexit 0\ncancel\nend\n"],
         ["status", 7, "before 2\nexit 4\nend\n"],
+        ["accept-task", 0, "finish fail\ntask later\nfinish save\ndrop\n"],
+        ["reject-task", 1, "finish fail\nclose save\n", "Error: later\n    at T\n"],
+        ["accept-main", 0, "error main\nfinish save\ndrop\n"],
+        ["reject-main", 1, "close save\n", "Error: main\n    at M\n"],
+        ["waiting", 1, "finish fail\nclose main\nclose save\n", "Error: later\n    at T\n"],
+        ["twice", 1, "finish fail\ntask later\nclose twice\nerror closed\nclose save\ndrop\n", "Error: later\n    at T\n"],
         ["plain", 1, "", "Error: main\n    at M\n"],
         ["unhandled", 1, "exit 1\nend\n", "Error: main\n    at M\n"],
         ["handled", 0, "error main\n" + ended],
@@ -67,8 +96,8 @@ function events(program, check) {
         ["declined", 1, "alarm\ncancel\nerror alarm\nexit 1\ncancel\ndrop\nend\n", "Error: alarm\n    at A\n"],
         ["listener", 1, "alarm\ncancel\nerror alarm\nexit 1\ncancel\ndrop\nend\n", "Error: listener\n    at L\n"],
         ["before-error", 1, "before 0\nexit 1\nend\n", "Error: before\n    at B\n"],
-        ["exit-error", 1, "error main\n" + ended, "Error: exit\n    at E\n"],
-        ["release", 1, "error main\n" + ended, "Error: release\n    at R\n"],
+        ["exit-error", 0, "error main\nbefore 0\nexit 0\nerror exit\ndrop\nend\n"],
+        ["release", 1, "error main\nbefore 0\nexit 0\nerror exit\ndrop\nend\n", "Error: release\n    at R\n"],
         ["immediate", 3, ""],
         ["direct", 5, "exit 5\n"],
         ["clear", 0, "exit 5\n"],

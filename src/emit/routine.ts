@@ -1,3 +1,4 @@
+import { raises } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
@@ -15,7 +16,7 @@ import type { Run } from "../tree/run.js";
 import { Deprecation, Routine, RoutineLabels } from "../tree/routine.js";
 import { type Parameter, Outcome, type Type } from "../tree/type.js";
 import { Writer } from "./body.js";
-import { Frame, heldValue } from "./frame/frame.js";
+import { Frame, inputHeld } from "./frame/frame.js";
 import { Incoming, inputSlot } from "./slots/incoming.js";
 import type { Link } from "./frame/link.js";
 import { Plan } from "./slots/plan.js";
@@ -43,10 +44,10 @@ export function writeStatements(frame: mut<Frame>, source: Source, plan: Plan): 
 
 // The function of the output for a function of the program. `extra` are the inputs that the source does not have.
 export function instanceBody(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, extra: IdList<Parameter>): Routine {
-    const code: borrow<Verified> = program.rows.instances.at(id).code;
+    const code: borrow<Verified> = program.instance(id).code;
     let source = new Source(program, layout, code, layout.bodies.instance(id));
-    const result = program.rows.instances.at(id).signature.result;
-    let frame = new Frame(link, code.body.rows.slots.count());
+    const result = program.instance(id).signature.result;
+    let frame = new Frame(link, code.body.slotCount());
     return writeBody(frame, source, result, extra);
 }
 
@@ -56,7 +57,10 @@ export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId
     const incoming = new Incoming(frame.link, source, extra);
     frame.loop = incoming.loop;
     for (let position: uint32 = 0; position < incoming.bindings.count(); position += 1) {
-        frame.bind(inputSlot(source, position), incoming.bindings.at(position), heldValue);
+        const slot = inputSlot(source, position);
+        const row = source.slot(slot);
+        const held = inputHeld(frame.link, row.type, row.content);
+        frame.bind(slot, incoming.bindings.at(position), held);
     }
     writeStatements(frame, source, plan);
     const body = frame.finish();
@@ -64,7 +68,7 @@ export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId
     const type = object === null ? given(frame, source, output)
         : frame.link.gpu.device === null ? null : contentType(frame.link, source.slot(object).type, ownedPassing);
     const parameters = frame.link.tree.parameters.run(incoming.parameters);
-    const error = frame.link.gpu.device === null && source.layout.raising.body(source.body) ? frame.link.runtimeType(runtimeFailure) : null;
+    const error = frame.link.gpu.device === null && raises(source.code) ? frame.link.runtimeType(runtimeFailure) : null;
     return sourceRoutine(frame.link, source.body, parameters, new Outcome(type, error), body);
 }
 
@@ -74,11 +78,11 @@ export function sourceRoutine(link: mut<Link>, body: uint32, inputs: Run<Paramet
         return new Routine(inputs, outcome, code, false, null);
     }
     const id = new Id<InstanceKey>(body);
-    const subject = link.program.rows.instances.at(id).origin;
+    const subject = link.program.instance(id).origin;
     const inline = link.program.attributes.find(subject, attrInline) !== null;
     const name = link.gpu.device === null ? link.program.attributes.find(subject, attrCname) : null;
     const old = link.program.attributes.find(subject, attrDeprecated);
-    const signature = link.program.rows.instances.at(id).signature;
+    const signature = link.program.instance(id).signature;
     let notes = new IdList<Deprecation>();
     const first: uint32 = signature.receiver ? 1 : 0;
     for (let i: uint32 = first; i < signature.inputs.count; i += 1) {

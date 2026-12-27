@@ -11,6 +11,35 @@ const { combinations, compareCombinations } = await fromHost("cases/generated/co
 const { runSet } = await fromHost("cases/generated/run");
 const { printing } = await fromHost("applications/run");
 
+test("a step local is visible on both sides of a resume group", async () => {
+    const cases = [{
+        name: "a branch returns before a wait",
+        source: `async function make(): Task<int32> { return 9; }
+export async function run(early: boolean): Task<int32> {
+    if (early) return 2;
+    return await make();
+}`,
+        calls: [{ call: "run", with: [true], gives: 2 }, { call: "run", with: [false], gives: 9 }],
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+});
+
+test("storage replacement through a mutable input frees the previous list", async () => {
+    const cases = [{
+        name: "append into a mutable input",
+        source: `function grow(xs: mut<int32[]>): void { xs = [...xs, 9]; }
+export function run(): int32 {
+    let values: int32[] = [3, 7];
+    grow(values);
+    return values[0] + values[2];
+}`,
+        calls: [{ call: "run", gives: 12 }],
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+});
+
 test("a direct call reads the function only when it needs an environment", () => {
     const folder = scratch("direct");
     write(folder, "main.ts", `function twice(f: (n: int32) => int32): int32 { return f(f(1)); }
@@ -124,3 +153,48 @@ for (const [name, expected] of Object.entries(output)) {
         }
     });
 }
+
+test("loans of cells keep one address in fields and indirect calls", () => {
+    const folder = scratch("cell-inputs");
+    write(folder, "main.ts", `class Counter {
+    n: Atomic<int32>;
+    constructor() { this.n = new Atomic<int32>(4); }
+}
+class View {
+    value: borrow<Counter, value>;
+    constructor(value: Counter) { this.value = value; }
+}
+function add(a: Counter, b: Counter): int32 {
+    a.n.store(a.n.load() + 1);
+    return b.n.load();
+}
+function call(f: (a: Counter, b: Counter) => int32, v: View, b: Counter): int32 {
+    return f(v.value, b);
+}
+function pair(a: Mutex<int32>, b: Mutex<int32>): void {
+    using first = a.lock();
+    first.value += 1;
+    using second = b.lock();
+    second.value += 2;
+}
+export function main(): void {
+    const c = new Counter();
+    const v = new View(c);
+    if (add(c, c) !== 5 || call(add, v, c) !== 6 || c.n.load() !== 6) throw new Error("cell");
+    const m = new Mutex<int32>(3);
+    try { pair(m, m); } catch {
+        using after = m.lock();
+        if (after.value === 4) return;
+    }
+    throw new Error("gate");
+}
+`);
+    const output = compileFolder(folder);
+    const text = output.files.find(file => file.path.endsWith("/main.mojo")).text;
+    assert.match(text, /def add\(a: Pointer\[Counter, ImmUnsafeAnyOrigin\]/);
+    for (const opt of ["-O0", "-O3"]) {
+        const program = buildMojo(join(output.folder, "start.mojo"), [opt, "-I", output.folder]);
+        const { code, errors } = limited(program, []);
+        assert.equal(code, 0, errors);
+    }
+});

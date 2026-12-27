@@ -83,7 +83,7 @@ export function hidden(step: mut<Step>): IdList<Statement> {
         if (is<Id<ClosureKey>>(target)) {
             if (step.link.layout.environments.block(target)) environment(step, inside, target);
         } else if (is<Id<DeliveryKey>>(target) && step.link.names.callables.owns(target)) {
-            const concrete = step.link.program.rows.deliveries.at(target).concrete;
+            const concrete = step.link.program.delivery(target).concrete;
             object(step, inside, concrete);
         }
         if (inside.count() === 0) continue;

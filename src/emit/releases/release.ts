@@ -1,33 +1,20 @@
-import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import { Uint32Vector } from "@base/identity/uint32-vector";
-import { ByFlag, Either, type Release, type ReleaseStep } from "@core/bodies/release";
-import type { Slot } from "@core/storage/slot";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
-import type { Releases } from "@program/targets/releases";
+import type { Id } from "@base/identity/id";
+import { ByFlag, type ActionId, IfReady, Lose, type Release } from "@core/bodies/release";
+import { Value } from "@core/bodies/ways";
+import type { Slot, SlotId } from "@core/storage/slot";
+import { Error, is, type mut } from "@platform/core";
 import { runtimeTakefrom } from "../../runtime/catalog.js";
-import { TruthLiteral } from "../../tree/literal.js";
-import { Assign, If, type Statement } from "../../tree/statement.js";
+import { If } from "../../tree/statement.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { endKnown } from "../types/environment.js";
-import { ending, Endings } from "./ending.js";
-import { type ExpressionId, method0 } from "../frame/expression.js";
+import { ending } from "./ending.js";
+import { type ExpressionId, member, method0, reference } from "../frame/expression.js";
 import type { Flags } from "./flags.js";
 import type { Frame } from "../frame/frame.js";
+import { whole } from "../slots/operand.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { placeSpot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
-
-// The lists of a body and its flags.
-export class Lists {
-    readonly releases: borrow<Releases, releases>;
-    readonly flags: borrow<Flags, flags>;
-
-    constructor(releases: Releases, flags: Flags) {
-        this.releases = releases;
-        this.flags = flags;
-    }
-}
 
 function owner(frame: mut<Frame>, source: Source, step: Release): ExpressionId {
     const place = source.place(step.place);
@@ -44,57 +31,57 @@ function owner(frame: mut<Frame>, source: Source, step: Release): ExpressionId {
     return runtimeCall(frame.link, runtimeTakefrom, spot.value);
 }
 
-function release(frame: mut<Frame>, source: Source, plan: Lists, id: Id<ReleaseStep>, step: Release): Statement {
-    const value = owner(frame, source, step);
+// A native no-op or a proved closure end cannot be the body of a Mojo try.
+export function throwsNative(source: Source, step: Release | Lose): boolean {
+    if (is<Lose>(step)) {
+        const result = step.result;
+        return is<Value>(result) && result.mode.owned() && source.layout.releasing.throws(result.type)
+            && source.code.end(result.slot) === null;
+    }
+    return source.layout.releasing.throws(step.type) && source.code.end(step.place) === null;
+}
+
+export function release(frame: mut<Frame>, source: Source, flags: Flags, id: ActionId, step: Release | Lose): void {
+    if (is<Lose>(step)) {
+        flags.apply(frame, id);
+        const result = step.result;
+        if (!is<Value>(result) || !result.mode.owned()) return;
+        const value = whole(frame, source, result.slot);
+        const known = frame.link.layout.releasing.throws(result.type) ? source.code.end(result.slot) : null;
+        const loop = frame.loop;
+        const call = known === null ? ending(frame.link, result.type, value, loop) : endKnown(frame.link, known, value, loop);
+        return frame.statement(call);
+    }
+    const condition = step.when;
+    let guard: ExpressionId | null = null;
+    let ready: ExpressionId | null = null;
+    if (is<ByFlag>(condition)) guard = flags.value(condition.flag);
+    if (is<IfReady>(condition)) {
+        const home = frame.fields.frame;
+        if (home === null) throw new Error("Expected an item home");
+        const self = reference(frame.link.tree, home);
+        const base = member(frame.link.tree, self, "base");
+        ready = member(frame.link.tree, base, "value");
+        guard = member(frame.link.tree, ready, "there");
+    }
+    if (guard !== null) frame.enter();
+    flags.apply(frame, id);
+    const value = ready === null ? owner(frame, source, step) : method0(frame.link.tree, ready, "take");
     const loop = frame.loop;
     const known = frame.link.layout.releasing.throws(step.type) ? source.code.end(step.place) : null;
     const call = known === null ? ending(frame.link, step.type, value, loop) : endKnown(frame.link, known, value, loop);
-    const condition = step.when;
-    if (!is<ByFlag>(condition)) return call;
-    let body = new IdList<Statement>();
-    const flag = plan.flags.value(condition.flag);
-    // The flag can be read again after a release on the exit of an inner scope.
-    if (plan.flags.readAgain(id)) {
-        const no = frame.link.tree.expressions.add(new TruthLiteral(false));
-        body.append(frame.link.tree.addStatement(new Assign(flag, no)));
-    }
-    body.append(frame.link.tree.addStatement(call));
-    const block = frame.link.tree.block(body);
-    return new If(flag, block, null);
-}
-
-function append(frame: mut<Frame>, source: Source, plan: Lists, chain: mut<Endings>, list: uint32): void {
-    for (let at = list; at !== 0; at = plan.releases.rest(at)) {
-        const id = plan.releases.first(at);
-        const step = source.code.facts.releases.at(id);
-        const throws = plan.releases.fails(id);
-        if (!is<Either>(step)) {
-            const row = release(frame, source, plan, id, step);
-            chain.add(frame.link, row, throws);
-            continue;
-        }
-        const first = releaseList(frame, source, plan, plan.releases.of(step.first));
-        const second = releaseList(frame, source, plan, plan.releases.of(step.second));
-        const firstRun = first.finish(frame.link);
-        const secondRun = second.finish(frame.link);
-        const yes = frame.link.tree.block(firstRun);
-        const no = frame.link.tree.block(secondRun);
-        const flag = plan.flags.value(step.flag);
-        chain.add(frame.link, new If(flag, yes, second.count() === 0 ? null : no), throws);
+    frame.statement(call);
+    if (guard !== null) {
+        const body = frame.leave();
+        const block = frame.link.tree.block(body);
+        frame.statement(new If(guard, block, null));
     }
 }
 
-// The statements of one list.
-export function releaseList(frame: mut<Frame>, source: Source, plan: Lists, list: uint32): Endings {
-    let chain = new Endings();
-    append(frame, source, plan, chain, list);
-    return move(chain);
-}
-
-// The lists of several scopes, the inner one first.
-export function releaseLists(frame: mut<Frame>, source: Source, plan: Lists, lists: Uint32Vector, mark: Statement | null): Endings {
-    let chain = new Endings();
-    if (mark !== null) chain.add(frame.link, mark, false);
-    for (let position: uint32 = 0; position < lists.count(); position += 1) append(frame, source, plan, chain, lists.at(position));
-    return move(chain);
+// endframe has discharged the outstanding child while reversing the waiter links.
+export function outstanding(source: Source, step: Release, child: SlotId | null): boolean {
+    if (child === null) return false;
+    const place = source.place(step.place);
+    const slot = place.root;
+    return is<Id<Slot>>(slot) && slot.same(child) && place.steps.count === 0;
 }

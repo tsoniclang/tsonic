@@ -1,8 +1,9 @@
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
-import { BreakExit, ContinueExit, type Exit, Leave, ReturnExit } from "@core/operations/control";
-import { type Edge, type EdgeWay } from "@core/bodies/edge";
-import type { LoopId, LoopMark, ScopeId } from "@core/storage/marks";
+import { type Exit, Leave } from "@core/operations/control";
+import type { WaitingId } from "@core/bodies/release";
+import { type Edge } from "@core/bodies/edge";
+import type { LoopId, LoopMark } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
@@ -14,19 +15,16 @@ import type { Source } from "../frame/source.js";
 export class Passage implements ImplicitlyCopyable {
     // The `try`.
     readonly protect: OperationId;
-    readonly edge: Edge;
-    // What the ways with this number release behind the finalizer.
-    readonly key: uint32;
-    // Zero if all errors release the same.
+    readonly edge: Edge | null;
+    readonly waiting: WaitingId;
     readonly number: uint32;
-    // Whether an error is on its way.
     readonly fails: boolean;
 
-    constructor(protect: OperationId, edge: Edge, key: uint32, number: uint32, fails: boolean) {
+    constructor(protect: OperationId, edge: Edge | null, waiting: WaitingId, fails: boolean) {
         this.protect = protect;
         this.edge = edge;
-        this.key = key;
-        this.number = number;
+        this.waiting = waiting;
+        this.number = waiting.position + 1;
         this.fails = fails;
     }
 }
@@ -34,17 +32,14 @@ export class Passage implements ImplicitlyCopyable {
 // The `try` with a finalizer whose body is written now.
 export class Guard implements ImplicitlyCopyable {
     readonly protect: OperationId;
-    // How many loops are around it.
-    readonly depth: uint32;
     // How many kinds of errors can end the body: 0, 1 if all of them release the same behind the finalizer, or 2 if they need numbers.
     readonly kinds: uint32;
     // The variables `way` and `error`. Null if the finalizer never ends.
     readonly way: ExpressionId | null;
     readonly error: ExpressionId | null;
 
-    constructor(protect: OperationId, depth: uint32, kinds: uint32, way: ExpressionId | null, error: ExpressionId | null) {
+    constructor(protect: OperationId, kinds: uint32, way: ExpressionId | null, error: ExpressionId | null) {
         this.protect = protect;
-        this.depth = depth;
         this.kinds = kinds;
         this.way = way;
         this.error = error;
@@ -66,28 +61,16 @@ export class Finalizers {
     open(this: mut<Finalizers>, guard: Guard): void { appendRow(this.guards, guard); }
     close(this: mut<Finalizers>): void { popRow(this.guards); }
 
-    // The innermost one around the operation.
-    around(): Guard | null {
-        const count = rowCount(this.guards);
-        return count === 0 ? null : rowAt(this.guards, count - 1);
-    }
-
-    // A handler can defer an ordinary exit, but only a source finalizer resumes a close.
-    continuing(source: Source, way: EdgeWay): Guard | null {
+    active(protect: OperationId): Guard {
         for (let i = rowCount(this.guards); i > 0; i -= 1) {
             const guard = rowAt(this.guards, i - 1);
-            if (source.defers(guard.protect, way)) return guard;
+            if (guard.protect.same(protect)) return guard;
         }
-        return null;
+        throw new Error("Expected an active finalizer");
     }
 
     count(): uint32 { return rowCount(this.passages); }
     row(position: uint32): Passage { return rowAt(this.passages, position); }
-
-    // All errors of the body have the number zero.
-    same(this: mut<Finalizers>, protect: OperationId, edge: Edge, key: uint32): void {
-        appendRow(this.passages, new Passage(protect, edge, key, 0, true));
-    }
 
     // Whether a return, break or continue leaves the body of the try.
     left(protect: OperationId): boolean {
@@ -98,47 +81,19 @@ export class Finalizers {
         return false;
     }
 
-    // The number of a way through the innermost finalizer. Ways that release the same and have the same target have one number.
-    number(this: mut<Finalizers>, body: Body, guard: Guard, edge: Edge, key: uint32, fails: boolean): uint32 {
-        let count: uint32 = 0;
-        for (let position: uint32 = 0; position < rowCount(this.passages); position += 1) {
-            const row = rowAt(this.passages, position);
-            if (!row.protect.same(guard.protect)) continue;
-            count += 1;
-            if (row.fails === fails && row.key === key && (fails || sameTarget(body, row.edge.operation, edge.operation))) return row.number;
+    // Every published waiting activation keeps its own continuation, even for equal native work.
+    remember(this: mut<Finalizers>, guard: Guard, edge: Edge | null, waiting: WaitingId, fails: boolean): void {
+        for (let i: uint32 = 0; i < rowCount(this.passages); i += 1) {
+            if (rowAt(this.passages, i).waiting.same(waiting)) return;
         }
-        appendRow(this.passages, new Passage(guard.protect, edge, key, count + 1, fails));
-        return count + 1;
+        appendRow(this.passages, new Passage(guard.protect, edge, waiting, fails));
     }
-}
-
-function sameTarget(body: Body, first: OperationId, second: OperationId): boolean {
-    const one = exitOf(body, first);
-    const other = exitOf(body, second);
-    if (is<ReturnExit>(one) && is<ReturnExit>(other)) {
-        const value = one.value;
-        const wanted = other.value;
-        return value === null ? wanted === null : wanted !== null && value.same(wanted);
-    }
-    if (is<BreakExit>(one) && is<BreakExit>(other)) return one.loop.same(other.loop);
-    return is<ContinueExit>(one) && is<ContinueExit>(other) && one.loop.same(other.loop);
 }
 
 export function exitOf(body: Body, id: OperationId): Exit {
-    const operation = body.rows.operations.at(id).operation;
+    const operation = body.row(id).operation;
     if (!is<Leave>(operation)) throw new Error("Expected a way out");
     return operation.exit;
-}
-
-// Whether the scope is inside of the `try`, but not in its finalizer.
-export function guarded(outline: Outline, protect: OperationId, scope: ScopeId): boolean {
-    const owner = outline.owner(outline.scope(scope));
-    if (owner === 0) return false;
-    const operation = new Id<OperationRow>(owner - 1);
-    if (!outline.contains(protect, operation)) return false;
-    let block = outline.inside(protect);
-    while (!outline.last(block)) block += 1;
-    return !outline.within(block, operation);
 }
 
 // Whether a way out from this operation waits behind a `try` around it.

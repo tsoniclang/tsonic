@@ -6,13 +6,13 @@ import { ClosureBuild } from "@core/operations/build";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { OperationRow } from "@core/operations/operation";
 import type { Slot } from "@core/storage/slot";
-import { Release, type ReleaseStep } from "@core/bodies/release";
+import { type Action, RunEnd } from "@core/bodies/release";
 import type { FunctionEnd, Verified } from "@core/bodies/verified";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
-import { Stays } from "@program/targets/stays";
+import { Stays } from "@program/targets/control/stays";
 import type { TypeId } from "@types/rows/type-rows";
 
 // Where the environment of each closure lies.
@@ -28,7 +28,7 @@ export class Environments {
     private direct: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList) {
-        const count = program.rows.closures.count();
+        const count = program.closures();
         this.creators = zeros(count);
         this.builds = zeros(count);
         this.direct = zeros(count);
@@ -36,16 +36,16 @@ export class Environments {
         this.owners = zeros(program.types.count());
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code: borrow<Verified> = bodies.code(program, body);
-            const stays = new Stays(code.body);
+            const stays = new Stays(code);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-                const operation = code.body.rows.operations.at(id).operation;
+                const operation = code.body.row(id).operation;
                 // An environment without captures is a constant.
                 if (!is<ClosureBuild>(operation)) continue;
                 this.creators.replace(operation.body.position, body);
                 this.builds.replace(operation.body.position, id.position);
-                if (operation.captures.count === 0 || stays.inside(id)) continue;
+                if (operation.captures.count === 0 || stays.inside(program, id)) continue;
                 this.blocks.replace(operation.body.position, 1);
-                this.owners.replace(code.body.rows.slots.at(operation.result).type.position, 1);
+                this.owners.replace(code.body.slot(operation.result).type.position, 1);
             }
         }
     }
@@ -54,9 +54,11 @@ export class Environments {
         let known = new IdList<ClosureKey>();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code: borrow<Verified> = bodies.code(program, body);
-            for (let position: uint32 = 0; position < code.facts.releases.count(); position += 1) {
-                const step = code.facts.releases.at(new Id<ReleaseStep>(position));
-                if (is<Release>(step) && releasing.throws(step.type)) mark(known, code.end(step.place));
+            for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
+                const work = code.action(new Id<Action>(position)).work;
+                if (!is<RunEnd>(work)) continue;
+                const step = code.release(work.step);
+                if (releasing.throws(step.type)) mark(known, code.end(step.place));
             }
         }
         // A known release can itself end functions in the environment.
@@ -64,9 +66,9 @@ export class Environments {
             const id = known.pop();
             if (this.direct.at(id.position) !== 0) continue;
             this.direct.replace(id.position, 1);
-            const body: borrow<Body> = program.rows.closures.at(id).code.body;
+            const body: borrow<Body> = program.closure(id).code.body;
             for (let position: uint32 = 0; position < body.captures.count; position += 1) {
-                const slot = body.rows.slots.at(body.rows.pool.at<Slot>(body.captures, position));
+                const slot = body.slot(body.at<Slot>(body.captures, position));
                 if (slot.content.owned() && releasing.throws(slot.type)) mark(known, this.captured(program, bodies, id, position));
             }
         }
@@ -76,10 +78,10 @@ export class Environments {
 
     captured(program: Program, bodies: BodyList, id: ClosureId, position: uint32): FunctionEnd | null {
         const code: borrow<Verified> = bodies.code(program, this.creators.at(id.position));
-        const build = code.body.rows.operations.at(new Id<OperationRow>(this.builds.at(id.position))).operation;
+        const build = code.body.row(new Id<OperationRow>(this.builds.at(id.position))).operation;
         if (!is<ClosureBuild>(build)) throw new Error("Expected the construction of a closure");
-        const value = code.body.rows.captures.at(code.body.rows.pool.at(build.captures, position)).value;
-        return code.facts.ends.at(value);
+        const value = code.body.capture(code.body.at(build.captures, position)).value;
+        return code.end(value);
     }
 
     // An environment that contains something with a planned release is in a block too, so that only the release of the function
@@ -88,9 +90,9 @@ export class Environments {
         this.ends(program, bodies, releasing);
         for (let position: uint32 = 0; position < this.blocks.count(); position += 1) {
             const id = new Id<ClosureKey>(position);
-            const body: borrow<Body> = program.rows.closures.at(id).code.body;
+            const body: borrow<Body> = program.closure(id).code.body;
             for (let capture: uint32 = 0; capture < body.captures.count; capture += 1) {
-                const slot = body.rows.slots.at(body.rows.pool.at<Slot>(body.captures, capture));
+                const slot = body.slot(body.at<Slot>(body.captures, capture));
                 if (slot.content.owned() && releasing.has(slot.type)) this.blocks.replace(position, 1);
             }
         }

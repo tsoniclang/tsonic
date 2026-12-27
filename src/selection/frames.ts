@@ -5,9 +5,9 @@ import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type uint3
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
-import type { Reach } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindTask } from "@types/domains/domains";
+import { kindSequence, kindTask } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
@@ -56,24 +56,25 @@ export class AnswerName implements ImplicitlyCopyable {
 export class FrameNames {
     readonly answers: List<AnswerName>;
     private rows: List<FrameName>;
+    private sources: Uint32Vector;
     // By body: its number, or zero.
     private positions: Uint32Vector;
     private hosts: Uint32Vector;
 
-    constructor(program: Program, reach: Reach, bodies: BodyList, names: mut<TakenNames>, variants: HostInstances) {
+    constructor(program: Program, order: OutputOrder, bodies: BodyList, names: mut<TakenNames>, variants: HostInstances) {
         this.rows = createList<FrameName>();
         this.positions = zeros(bodies.count);
         this.hosts = zeros(rowCount(program.kernels.hosts));
-        for (let position: uint32 = 0; position < reach.bodies.count(); position += 1) {
-            const body = reach.bodies.at(position);
+        for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
+            const body = order.bodies.at(position);
             const form = bodies.form(program, body);
             if (!form.waits && !form.yields) continue;
-            const module = reach.homes.at(position);
+            const module = order.homes.at(position);
             const closure = body >= bodies.instances;
             const arrow = new Id<ClosureKey>(closure ? body - bodies.instances : 0);
-            const instance = closure ? program.rows.closures.at(arrow).owner : new Id<InstanceKey>(body);
-            const result = closure ? program.rows.closures.at(arrow).signature.result : program.rows.instances.at(instance).signature.result;
-            const owner = program.rows.instances.at(instance).name;
+            const instance = closure ? program.closure(arrow).owner : new Id<InstanceKey>(body);
+            const result = closure ? program.closure(arrow).signature.result : program.instance(instance).signature.result;
+            const owner = program.instance(instance).name;
             for (let i: uint32 = 0; ; i += 1) {
                 const host = variants.at(body, i);
                 if (host === null && i !== 0) break;
@@ -85,10 +86,12 @@ export class FrameNames {
                 this.hosts.replace(host, rowCount(this.rows));
             }
         }
+        this.sources = zeros(program.types.count());
         let answers = createList<AnswerName>();
-        for (let position: uint32 = 0; position < reach.externals.count(); position += 1) {
-            const id = reach.externals.at(position);
-            const result = program.rows.externals.at(id).signature.result;
+        for (let position: uint32 = 0; position < order.externals.count(); position += 1) {
+            const id = order.externals.at(position);
+            const result = program.external(id).signature.result;
+            if (program.types.kind(result).same(kindSequence)) this.sources.replace(result.position, 1);
             if (!program.types.kind(result).same(kindTask)) continue;
             const number = rowCount(this.rows) + rowCount(answers) + 1;
             appendRow(answers, new AnswerName(id, result, number));
@@ -128,6 +131,8 @@ export class FrameNames {
         for (let position: uint32 = 0; position < this.count(); position += 1) if (layout.looped(this.row(position).body)) return true;
         return false;
     }
+
+    nativeSource(type: TypeId): boolean { return this.sources.at(type.position) !== 0; }
 
     // The generators of a type of a sequence.
     of(type: TypeId): List<uint32> {

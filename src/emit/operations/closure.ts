@@ -27,7 +27,7 @@ import type { Variables } from "../slots/variable.js";
 function captured(frame: mut<Frame>, source: Source, operation: ClosureBuild): ExpressionId {
     let inputs = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.captures.count; position += 1) {
-        const value = source.code.body.rows.captures.at(source.code.body.rows.pool.at(operation.captures, position)).value;
+        const value = source.code.body.capture(source.code.body.at(operation.captures, position)).value;
         const slot = captureSlot(source.program, operation.body, position);
         const given = stored(frame, source, value, slot.type, slot.content);
         inputs.append(named(frame.link.tree, captureName(position), given));
@@ -63,7 +63,7 @@ function deviceClosure(frame: mut<Frame>, source: Source, operation: ClosureBuil
     if (type === null) throw new Error("A device closure without a fixed function");
     let inputs = new IdList<Expression>();
     for (let i: uint32 = 0; i < operation.captures.count; i += 1) {
-        const value = source.code.body.rows.captures.at(source.code.body.rows.pool.at(operation.captures, i)).value;
+        const value = source.code.body.capture(source.code.body.at(operation.captures, i)).value;
         inputs.append(taken(frame, source, value));
     }
     const callee = typeValue(frame.link.tree, type);
@@ -133,16 +133,17 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
         method = member(frame.link.tree, value, "call");
     } else method = knownFunction(frame, source, body, target, inputs);
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
-        const given = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
-        const input = source.program.types.input(type, position);
-        inputs.append(passed(frame, source, given, input.type, input.access));
+        const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
+        const input = source.program.types.parameterType(type, position);
+        const access = source.program.types.parameterAccess(type, position);
+        inputs.append(passed(frame, source, given, input, access));
     }
     const result = invoke(frame.link.tree, method, inputs);
     finish(frame, source, variables, id, result);
 }
 
 function callableType(program: Program, id: ConstantId): TypeId {
-    const constant = program.rows.constants.at(id);
+    const constant = program.value(id);
     if (!is<CallableConstant>(constant)) throw new Error("Expected a function");
     return constant.type;
 }

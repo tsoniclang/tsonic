@@ -1,345 +1,431 @@
-import type { IdList } from "@base/identity/list";
+import { Id } from "@base/identity/id";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Leave } from "@core/operations/control";
-import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "@core/bodies/edge";
-import type { ScopeId } from "@core/storage/marks";
-import type { OperationId } from "@core/operations/operation";
-import type { ScopeExit } from "@core/bodies/release";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import { type ExitId, failure } from "@program/targets/exits";
+import type { Block } from "../../tree/block.js";
+import { IdList } from "@base/identity/list";
+import { Edge, wayClosed, type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
+import { type ActionId, type Destination, Handler as Catch, Lose, type Release, RunEnd, Select, Caller, EndRemaining, Finalizer, Possible, Replace, Shorten,
+    type RouteId, type Start, type StartId, Suspend } from "@core/bodies/release";
+import type { SlotId } from "@core/storage/slot";
+import type { Verified } from "@core/bodies/verified";
+import { Normal, Raising } from "@core/bodies/ways";
+import { Call } from "@core/operations/call";
+import type { OperationId, OperationRow } from "@core/operations/operation";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { runtimeFailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { Assign, If, type Statement } from "../../tree/statement.js";
-import { binary, type ExpressionId, integer, reference } from "../frame/expression.js";
-import { Finalizers, Guard, guarded } from "./finalizer.js";
+import { Assign, Handler, If, Protect, Raise, type Statement } from "../../tree/statement.js";
+import { binary, type ExpressionId, integer, reference, take, truth } from "../frame/expression.js";
+import { Finalizers, Guard, type Passage } from "./finalizer.js";
 import { Flags } from "../releases/flags.js";
 import type { Frame } from "../frame/frame.js";
-import { Attempts, guard, Signatures } from "../releases/handler.js";
+import { hoisted } from "../releases/handler.js";
 import type { Plan } from "../slots/plan.js";
-import { Lists, releaseList, releaseLists } from "../releases/release.js";
+import { outstanding, release, throwsNative } from "../releases/release.js";
 import type { Source } from "../frame/source.js";
 import { typeOf1 } from "../types/typing.js";
 
-function include(frame: mut<Frame>, statements: IdList<Statement>): void {
-    for (let position: uint32 = 0; position < statements.count(); position += 1) frame.include(statements.at(position));
+// The alternatives of one site. A suspension selects its own close, including its outstanding child.
+function departures(code: Verified, operation: OperationId, way: EdgeWay | null): IdList<Start> {
+    let result = new IdList<Start>();
+    const starts = code.starts(operation);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const id = code.at(starts, i);
+        const site = code.start(id).site;
+        if (way === null ? !is<Replace>(site) : !is<Edge>(site) || !site.way.same(way)) continue;
+        if (is<Possible>(code.answer(id))) result.append(id);
+    }
+    return move(result);
 }
 
-// Writes what each scope releases on each way out of it. Every way has its own list in the text, because Mojo checks for each of
-// them that every owner is released once.
+function include(frame: mut<Frame>, block: Block): void {
+    for (let i: uint32 = 0; i < block.count; i += 1) {
+        const statement = frame.link.tree.statement(block, i);
+        frame.statement(statement);
+    }
+}
+
 export class Scopes {
     private readonly source: borrow<Source, source>;
     private readonly plan: borrow<Plan, plan>;
-    flags: Flags;
-    private signatures: Signatures;
-    private attempts: Attempts;
+    flags: origins<Flags, source | plan>;
     finalizers: Finalizers;
+    private handlers: IdList<OperationRow>;
+    private bypass: Uint32Vector;
+    private failure: OperationId | null;
+    private first: uint32;
 
     constructor(source: Source, plan: Plan) {
         this.source = source;
         this.plan = plan;
-        this.flags = new Flags(source, plan.releases);
-        this.signatures = new Signatures();
-        this.attempts = new Attempts();
+        this.flags = new Flags(source.code, plan.projection);
+        this.handlers = new IdList<OperationRow>();
+        this.bypass = new Uint32Vector(0xffff_ffff);
+        this.failure = null;
+        this.first = 0;
         this.finalizers = new Finalizers();
     }
 
-    private exit(id: ExitId): ScopeExit { return this.source.code.facts.exits.at(id); }
-
-    // Whether the way ends in this scope before the next finalizer runs.
-    private within(scope: ScopeId, guard: Guard | null): boolean {
-        return guard === null || guarded(this.plan.outline, guard.protect, scope);
+    catching(this: mut<Scopes>, id: OperationId): void {
+        this.handlers.append(id);
+        this.bypass.append(0);
     }
 
-    // The lists on this way out of the operation up to the next finalizer: from the operation on, or behind the finalizer of `after`.
-    private segment(operation: OperationId, way: EdgeWay, after: OperationId | null, guard: Guard | null, resuming: boolean): Uint32Vector {
-        let lists = new Uint32Vector(0xffff_ffff);
-        let next = this.plan.exits.first(operation);
-        while (next !== null) {
-            const id: ExitId = next;
-            next = this.plan.exits.after(id);
-            const exit = this.exit(id);
-            if (!this.within(exit.scope, guard) || !this.plan.exits.happens(id)) continue;
-            if (after !== null && guarded(this.plan.outline, after, exit.scope)) continue;
-            if (resuming) this.behind(lists, operation, way, id);
-            else this.add(lists, exit, way);
+    caught(this: mut<Scopes>): Id<Binding> | null {
+        this.handlers.pop();
+        const name = this.bypass.pop();
+        return name === 0 ? null : new Id<Binding>(name - 1);
+    }
+
+    // An end emitted in a native try can belong to an outer scope. Only
+    // the checked destination may catch it. No synthetic finalizer or waiting id.
+    private escapes(to: Destination): uint32 {
+        let depth = this.handlers.count();
+        while (depth !== 0) {
+            const id = this.handlers.at(depth - 1);
+            if (is<Catch>(to) && id.same(to.protect)) break;
+            if (is<Finalizer>(to) && this.plan.outline.contains(id, this.source.code.waiting(to.waiting).protect)) break;
+            depth -= 1;
         }
-        return move(lists);
+        return depth;
     }
 
-    private add(lists: mut<Uint32Vector>, exit: ScopeExit, way: EdgeWay): void {
-        const list = this.plan.releases.of(exit.releases);
-        if (list !== 0 && exit.edge.way.same(way)) lists.append(list);
-    }
-
-    // What a scope behind the finalizer releases. If a release before the finalizer has failed on a way out, that is the list of this way
-    // and then the result that nobody gets.
-    private behind(lists: mut<Uint32Vector>, operation: OperationId, way: EdgeWay, id: ExitId): void {
-        const exit = this.exit(id);
-        if (!way.same(wayReleased) || !is<Leave>(this.source.code.body.rows.operations.at(operation).operation)) return this.add(lists, exit, way);
-        if (!exit.edge.way.same(wayLeft)) {
-            // A failed jump leaves scopes outside its original destination too.
-            if (!this.plan.exits.abandons(this.source.code.facts, id)) this.add(lists, exit, wayReleased);
-            return;
+    private pass(this: mut<Scopes>, frame: mut<Frame>, to: Destination): void {
+        for (let i = this.escapes(to); i < this.handlers.count(); i += 1) {
+            const at = this.bypass.at(i);
+            const flag = at === 0 ? frame.link.tree.bindings.add(new Binding("leaving")) : new Id<Binding>(at - 1);
+            if (at === 0) this.bypass.replace(i, flag.position + 1);
+            const name = reference(frame.link.tree, flag);
+            const yes = truth(frame.link.tree, true);
+            frame.statement(new Assign(name, yes));
         }
-        this.add(lists, exit, wayLeft);
-        const late = this.plan.exits.late(this.source.code.facts, id);
-        const list = this.plan.releases.of(late);
-        if (late !== null && list !== 0) lists.append(list);
     }
 
-    // The number of all that is released behind the finalizer of this `try`.
-    private rest(this: mut<Scopes>, operation: OperationId, way: EdgeWay, protect: OperationId): uint32 {
-        let lists = new Uint32Vector(0xffff_ffff);
-        let next = this.plan.exits.first(operation);
-        while (next !== null) {
-            const id: ExitId = next;
-            next = this.plan.exits.after(id);
-            const exit = this.exit(id);
-            if (guarded(this.plan.outline, protect, exit.scope) || !this.plan.exits.happens(id)) continue;
-            this.behind(lists, operation, way, id);
-        }
-        const number = this.numbered(lists);
-        return number;
-    }
-
-    private numbered(this: mut<Scopes>, lists: Uint32Vector): uint32 {
-        let result: uint32 = 0;
-        for (let position = lists.count(); position > 0; position -= 1) result = this.signatures.before(lists.at(position - 1), result);
-        return result;
-    }
-
-    // Whether the way can be taken with the types of this program.
-    private arises(edge: Edge): boolean {
-        if (edge.way.same(wayFailed)) return this.source.fails(edge.operation);
-        if (!edge.way.same(wayReleased)) return true;
-        let next = this.plan.exits.first(edge.operation);
-        while (next !== null) {
-            const id: ExitId = next;
-            next = this.plan.exits.after(id);
-            if (this.exit(id).edge.way.same(wayReleased) && this.plan.exits.happens(id)) return true;
-        }
-        return false;
-    }
-
-    // The body of a `try` with a finalizer begins. `depth` is the number of open loops, `ends` whether the finalizer ends, and `lasting`
-    // whether the variables have to be there after a point.
-    open(this: mut<Scopes>, frame: mut<Frame>, protect: OperationId, depth: uint32, ends: boolean, lasting: boolean): Guard {
-        const rows = this.source.code.facts.operations.at(protect).continuations;
+    open(this: mut<Scopes>, frame: mut<Frame>, protect: OperationId, ends: boolean, lasting: boolean): Guard {
+        const code: borrow<Verified> = this.source.code;
+        const rows = code.continuations(protect);
         let kinds: uint32 = 0;
-        let known: uint32 = 0;
-        let first: Edge | null = null;
-        for (let position: uint32 = 0; position < rows.count; position += 1) {
-            const edge = this.source.code.facts.continuations.at(this.source.code.facts.pool.at(rows, position)).edge;
-            if ((!failure(this.source.code, edge) && !edge.way.same(wayClosed)) || !this.arises(edge)) continue;
-            const key = this.rest(edge.operation, edge.way, protect);
-            if (first === null) {
-                first = edge;
-                known = key;
-                kinds = 1;
-            } else if (key !== known) {
-                kinds = 2;
-                break;
-            }
+        for (let i: uint32 = 0; i < rows.count; i += 1) {
+            const waiting = code.waiting(code.at(rows, i));
+            if (is<Raising>(waiting.reason)) kinds += 1;
         }
-        if (kinds === 1 && first !== null) this.finalizers.same(protect, first, known);
-        const way = ends ? wayVariable(frame, lasting) : null;
-        const guard = new Guard(protect, depth, kinds, way, ends && kinds !== 0 ? errorVariable(frame, lasting) : null);
+        const way = ends || rows.count > 1 ? wayVariable(frame, lasting) : null;
+        const error = ends && kinds !== 0 ? errorVariable(frame, lasting) : null;
+        const guard = new Guard(protect, kinds, way, error);
         this.finalizers.open(guard);
         return guard;
     }
 
-    // The number of an error for the finalizer around it, or zero if it needs none.
-    private mark(this: mut<Scopes>, operation: OperationId, way: EdgeWay, guard: Guard | null): uint32 {
-        if (guard === null || guard.kinds < 2 || guard.way === null) return 0;
-        const key = this.rest(operation, way, guard.protect);
-        return key === 0 ? 0 : this.finalizers.number(this.source.code.body, guard, new Edge(operation, way), key, true);
+    private route(id: StartId): RouteId {
+        const answer = this.source.code.answer(id);
+        if (!is<Possible>(answer)) throw new Error("Expected a possible departure");
+        return answer.route;
     }
 
-    // way = 2
-    private marked(frame: mut<Frame>, number: uint32, guard: Guard | null): Statement | null {
-        if (guard === null) throw new Error("A numbered exit needs an enclosing finalizer");
+    // Both the first departure and each resume name the next activation.
+    private defer(this: mut<Scopes>, frame: mut<Frame>, route: RouteId, edge: Edge | null): Guard | null {
+        const code: borrow<Verified> = this.source.code;
+        const to = code.route(route).to;
+        if (!is<Finalizer>(to)) return null;
+        const arrival = code.arrival(route).waiting;
+        if (arrival === null) throw new Error("Expected a finalizer activation");
+        const waiting = code.waiting(arrival);
+        const guard = this.finalizers.active(waiting.protect);
+        const failed = is<Raising>(waiting.reason);
+        this.finalizers.remember(guard, edge, arrival, failed);
         const way = guard.way;
-        return way === null ? null : new Assign(way, integer(frame.link.tree, number));
+        if (way !== null && (!failed || guard.kinds > 1 || code.continuations(waiting.protect).count > 1)) {
+            const number = integer(frame.link.tree, arrival.position + 1);
+            frame.statement(new Assign(way, number));
+        }
+        return guard;
     }
 
-    private store(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId, way: EdgeWay, guard: Guard | null): void {
-        if (guard === null || guard.kinds < 2) return;
-        const number = this.mark(operation, way, guard);
-        const statement = this.marked(frame, number, guard);
-        if (statement !== null) frame.statement(statement);
+    resume(this: mut<Scopes>, frame: mut<Frame>, row: Passage): Guard | null {
+        const code: borrow<Verified> = this.source.code;
+        const route = code.waiting(row.waiting).resume;
+        const first = code.route(route).first;
+        this.actions(frame, first, null);
+        return this.defer(frame, route, row.edge);
     }
 
-    // `return`, `break` or `continue` through the finalizer: `way = 1`.
-    waits(this: mut<Scopes>, frame: mut<Frame>, guard: Guard, operation: OperationId): void {
-        const released = this.rest(operation, wayReleased, guard.protect);
-        const left = this.rest(operation, wayLeft, guard.protect);
-        const key = this.signatures.before(left + 1, released);
-        const number = this.finalizers.number(this.source.code.body, guard, new Edge(operation, wayLeft), key, false);
-        const statement = this.marked(frame, number, guard);
-        if (statement !== null) frame.statement(statement);
-    }
-
-    // Behind a finalizer: what the errors that waited release up to the next one.
     failed(this: mut<Scopes>, frame: mut<Frame>, guard: Guard): void {
         const way = guard.way;
-        for (let position: uint32 = 0; position < this.finalizers.count(); position += 1) {
-            const row = this.finalizers.row(position);
-            if (way === null || !row.protect.same(guard.protect) || !row.fails) continue;
+        for (let i: uint32 = 0; i < this.finalizers.count(); i += 1) {
+            const row = this.finalizers.row(i);
+            if (!row.protect.same(guard.protect) || !row.fails) continue;
+            if (guard.kinds === 1) { this.resume(frame, row); return; }
+            if (way === null) throw new Error("Missing pending transfer");
             frame.enter();
-            this.propagate(frame, row.edge, guard.protect);
+            this.resume(frame, row);
             const inside = frame.leave();
-            if (row.number === 0) include(frame, inside);
-            else if (inside.count() !== 0) {
-                const number = integer(frame.link.tree, row.number);
-                const test = binary(frame.link.tree, operatorEqual, way, number);
-                const block = frame.link.tree.block(inside);
-                frame.statement(new If(test, block, null));
-            }
+            if (inside.count() === 0) continue;
+            const number = integer(frame.link.tree, row.number);
+            const test = binary(frame.link.tree, operatorEqual, way, number);
+            const block = frame.link.tree.block(inside);
+            frame.statement(new If(test, block, null));
         }
     }
 
-    // The body was closed at this point.
-    closed(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): void {
-        this.flags.on(frame, operation, wayClosed);
-        this.propagate(frame, new Edge(operation, wayClosed), null);
-    }
-
-    // The same finalizer must receive the pending way and resume its remaining releases.
-    private propagate(this: mut<Scopes>, frame: mut<Frame>, edge: Edge, after: OperationId | null): void {
-        const guard = this.finalizers.continuing(this.source, edge.way);
-        this.store(frame, edge.operation, edge.way, guard);
-        const lists = this.segment(edge.operation, edge.way, after, guard, after !== null);
-        if (lists.count() === 0) return;
-        const steps = releaseLists(frame, this.source, new Lists(this.plan.releases, this.flags), lists, null);
-        const statements = steps.finish(frame.link);
-        include(frame, statements);
-    }
-
-    // What is released on this way out of the operation up to the next finalizer, in all scopes except one.
-    private signature(this: mut<Scopes>, operation: OperationId, way: EdgeWay, except: ScopeId | null): uint32 {
-        let lists = new Uint32Vector(0xffff_ffff);
-        let next = this.plan.exits.first(operation);
-        while (next !== null) {
-            const id: ExitId = next;
-            next = this.plan.exits.after(id);
-            const exit = this.exit(id);
-            if (!exit.edge.way.same(way) || !this.plan.exits.matters(id) || !this.within(exit.scope, this.finalizers.around())) continue;
-            if (except === null || !exit.scope.same(except)) lists.append(this.plan.releases.of(exit.releases));
+    closed(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): Guard | null {
+        const code: borrow<Verified> = this.source.code;
+        const starts = code.starts(operation);
+        let rows = new IdList<Start>();
+        for (let i: uint32 = 0; i < starts.count; i += 1) {
+            const id = code.at(starts, i);
+            if (!is<Suspend>(code.start(id).site) || !is<Possible>(code.answer(id))) continue;
+            rows.append(id);
         }
-        return this.numbered(lists);
+        if (rows.count() === 0) throw new Error("Missing frame at suspension");
+        return this.follow(frame, rows, wayClosed);
     }
 
-    // What follows belongs to the `try` with this signature and this number for the finalizer.
-    private inside(this: mut<Scopes>, frame: mut<Frame>, signature: uint32, mark: uint32): void {
-        if (signature === this.attempts.signature && mark === this.attempts.mark) return;
-        this.close(frame);
-        if (signature !== 0 || mark !== 0) this.attempts.begin(frame, signature, mark);
+    // In a finalizer the saved waiting id identifies its parent and closing chain too.
+    // Zero is the normal fallthrough. The other values are one past the waiting id.
+    private branch(frame: mut<Frame>, id: StartId, rest: Block | null, last: boolean): Block | null {
+        const inside = frame.leave();
+        if (inside.count() === 0 && rest === null) return null;
+        const block = frame.link.tree.block(inside);
+        if (last) return block;
+        const start = this.source.code.start(id);
+        const waiting = start.waiting;
+        if (waiting === null) throw new Error("Missing finalizer context for alternative");
+        const row = this.source.code.waiting(waiting);
+        const way = this.finalizers.active(row.protect).way;
+        if (way === null) throw new Error("Missing selector for finalizer");
+        const number = integer(frame.link.tree, is<Normal>(row.reason) ? 0 : waiting.position + 1);
+        const test = binary(frame.link.tree, operatorEqual, way, number);
+        frame.enter();
+        frame.statement(new If(test, block, rest));
+        const statements = frame.leave();
+        return frame.link.tree.block(statements);
     }
 
-    // The end of the statements that share a `try`.
-    close(this: mut<Scopes>, frame: mut<Frame>): void {
-        if (!this.attempts.open) return;
-        frame.flush();
-        const number = this.attempts.mark;
-        const mark = number === 0 ? null : this.marked(frame, number, this.finalizers.around());
-        const lists = this.signatures.all(this.attempts.signature);
-        const releases = releaseLists(frame, this.source, new Lists(this.plan.releases, this.flags), lists, mark);
-        this.attempts.end(frame, releases);
+    on(frame: mut<Frame>, operation: OperationId, way: EdgeWay): void {
+        if (this.source.code.flags().count === 0) return;
+        const rows = departures(this.source.code, operation, way);
+        let rest: Block | null = null;
+        for (let i = rows.count(); i > 0; i -= 1) {
+            const id = rows.at(i - 1);
+            if (rows.count() > 1) frame.enter();
+            this.flags.apply(frame, id);
+            if (rows.count() > 1) rest = this.branch(frame, id, rest, i === rows.count());
+        }
+        if (rest !== null) include(frame, rest);
     }
 
-    // Before an operation that is no block. One that cannot fail stands wherever it is.
+    completed(frame: mut<Frame>, operation: OperationId): void { this.on(frame, operation, wayCompleted); }
+
+    // One native try per failing operation. No handler for an empty projection
+    // unless the error also has to save the identity of a pending transfer.
     before(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): void {
-        this.flags.before(frame, operation);
-        const releases = this.plan.exits.shortensThrows(operation) || this.plan.exits.replacedThrows(operation);
-        if (!this.source.fails(operation) && !releases) return;
-        const way = releases ? wayReleased : wayFailed;
-        const signature = this.signature(operation, way, null);
-        const guard = this.finalizers.around();
-        const mark = this.mark(operation, way, guard);
-        this.inside(frame, signature, mark);
-    }
-
-    // The release of the previous value of a `Write`, which comes before the store.
-    previous(frame: mut<Frame>, operation: OperationId): IdList<Statement> {
-        const list = this.plan.releases.of(this.source.code.facts.operations.at(operation).previous);
-        const steps = releaseList(frame, this.source, new Lists(this.plan.releases, this.flags), list);
-        return steps.finish(frame.link);
-    }
-
-    // The end of a scope: its last operation has completed.
-    end(this: mut<Scopes>, frame: mut<Frame>, scope: ScopeId, last: OperationId): void {
-        let next = this.plan.exits.first(last);
-        while (next !== null) {
-            const id: ExitId = next;
-            next = this.plan.exits.after(id);
-            const exit = this.exit(id);
-            if (!exit.scope.same(scope) || !exit.edge.way.same(wayCompleted)) continue;
-            const list = this.plan.releases.of(exit.releases);
-            if (list !== 0) this.finish(frame, scope, last, list);
+        if (!this.source.fails(operation)) {
+            if (!is<Call>(this.source.code.body.row(operation).operation)) return;
+            const rows = this.shortened(operation);
+            if (rows.count() === 0) return;
+            this.close(frame);
+            frame.flush();
+            this.first = frame.written();
+            this.failure = operation;
+            return;
+        }
+        this.close(frame);
+        const rows = departures(this.source.code, operation, wayFailed);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) {
+            const id = rows.at(i);
+            if (!this.plan.projection.matters(id)) {
+                const route = this.route(id);
+                const to = this.source.code.route(route).to;
+                if (!is<Finalizer>(to)) continue;
+                const target = this.source.code.waiting(to.waiting).protect;
+                if (this.source.code.continuations(target).count === 1) {
+                    this.defer(frame, route, null);
+                    continue;
+                }
+            }
+            frame.flush();
+            this.first = frame.written();
+            this.failure = operation;
             return;
         }
     }
 
-    private finish(this: mut<Scopes>, frame: mut<Frame>, scope: ScopeId, last: OperationId, list: uint32): void {
-        // The value that the scope gives is computed before.
-        frame.settled();
-        this.close(frame);
-        if (this.plan.releases.throws(list)) {
-            const signature = this.signature(last, wayReleased, scope);
-            const guard = this.finalizers.around();
-            const mark = this.mark(last, wayReleased, guard);
-            this.inside(frame, signature, mark);
+    close(this: mut<Scopes>, frame: mut<Frame>): void {
+        const operation = this.failure;
+        if (operation === null) return;
+        this.failure = null;
+        frame.flush();
+        const inside = frame.cut(this.first);
+        if (inside.count() === 0) throw new Error("Expected a throwing statement");
+        const body = hoisted(frame, inside);
+        const binding = frame.link.tree.bindings.add(new Binding("failure"));
+        frame.enter();
+        if (this.source.fails(operation)) {
+            const rows = departures(this.source.code, operation, wayFailed);
+            this.follow(frame, rows, wayFailed);
+        } else this.shortFailure(frame, operation);
+        const error = reference(frame.link.tree, binding);
+        const raised = take(frame.link.tree, error);
+        frame.statement(new Raise(raised));
+        const rest = frame.leave();
+        const handler = new Handler(binding, frame.link.tree.block(rest));
+        const block = frame.link.tree.block(body);
+        frame.statement(new Protect(block, handler, null));
+    }
+
+    // A collection helper drains its detached interval and completes the
+    // installation before returning or raising. The failure is an action edge.
+    private shortened(operation: OperationId): IdList<Start> {
+        const starts = this.source.code.starts(operation);
+        let rows = new IdList<Start>();
+        for (let i: uint32 = 0; i < starts.count; i += 1) {
+            const id = this.source.code.at(starts, i);
+            if (!is<Shorten>(this.source.code.start(id).site)) continue;
+            const answer = this.source.code.answer(id);
+            if (!is<Possible>(answer)) continue;
+            const action = this.source.code.route(answer.route).first;
+            if (action !== null && this.plan.projection.fails(action)) rows.append(id);
         }
-        const steps = releaseList(frame, this.source, new Lists(this.plan.releases, this.flags), list);
-        const statements = steps.finish(frame.link);
-        include(frame, statements);
+        return move(rows);
     }
 
-    // Before a `Leave`: the releases of all scopes that it leaves up to the next finalizer, from the inner to the outer ones.
-    leaving(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): void {
-        this.flags.on(frame, operation, wayLeft);
-        this.further(frame, operation, null);
-    }
-
-    // The same behind the finalizer of `after`.
-    further(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId, after: OperationId | null): void {
-        const around = this.finalizers.around();
-        const lists = this.segment(operation, wayLeft, after, around, false);
-        if (lists.count() === 0) return this.thrown(frame, operation);
-        const throws = this.throws(lists);
-        frame.settled();
-        this.close(frame);
-        if (throws) this.store(frame, operation, wayReleased, around);
-        const steps = releaseLists(frame, this.source, new Lists(this.plan.releases, this.flags), lists, null);
-        const statements = steps.finish(frame.link);
-        if (!throws) include(frame, statements);
-        else {
-            const failed = this.segment(operation, wayReleased, after, around, false);
-            if (failed.count() === 0) include(frame, statements);
-            else {
-                const releases = releaseLists(frame, this.source, new Lists(this.plan.releases, this.flags), failed, null);
-                guard(frame, statements, releases);
-            }
+    private shortFailure(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): void {
+        const rows = this.shortened(operation);
+        let rest: Block | null = null;
+        for (let i = rows.count(); i > 0; i -= 1) {
+            const id = rows.at(i - 1);
+            const action = this.source.code.route(this.route(id)).first;
+            if (action === null) throw new Error("Missing collection end");
+            const row = this.source.code.action(action);
+            const failure = row.failure;
+            if (!is<EndRemaining>(row.work) || !is<Possible>(failure)) throw new Error("Expected a failed collection end");
+            if (rows.count() > 1) frame.enter();
+            this.flags.apply(frame, id);
+            this.flags.apply(frame, action);
+            const first = this.source.code.route(failure.route).first;
+            this.actions(frame, first, null);
+            this.defer(frame, failure.route, null);
+            if (rows.count() > 1) rest = this.branch(frame, id, rest, i === rows.count());
         }
-        this.thrown(frame, operation);
+        if (rest !== null) include(frame, rest);
     }
 
-    // The number of a `throw` for the finalizer around it.
-    private thrown(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): void {
-        if (!failure(this.source.code, new Edge(operation, wayLeft))) return;
-        const around = this.finalizers.around();
-        if (around === null || around.kinds < 2) return;
-        this.close(frame);
-        this.store(frame, operation, wayLeft, around);
-    }
-
-    // Only this segment can fail before the next finalizer.
-    private throws(lists: Uint32Vector): boolean {
-        for (let i: uint32 = 0; i < lists.count(); i += 1) if (this.plan.releases.throws(lists.at(i))) return true;
+    throws(operation: OperationId): boolean {
+        const rows = departures(this.source.code, operation, null);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) {
+            const first = this.source.code.route(this.route(rows.at(i))).first;
+            if (first !== null && this.plan.projection.fails(first)) return true;
+        }
         return false;
+    }
+
+    previous(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): IdList<Statement> {
+        const rows = departures(this.source.code, operation, null);
+        frame.enter();
+        this.follow(frame, rows, null);
+        return frame.leave();
+    }
+
+    end(this: mut<Scopes>, frame: mut<Frame>, last: OperationId): boolean {
+        this.close(frame);
+        const rows = departures(this.source.code, last, wayCompleted);
+        this.follow(frame, rows, wayCompleted);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) {
+            if (is<Caller>(this.source.code.route(this.route(rows.at(i))).to)) return true;
+        }
+        return false;
+    }
+
+    leaving(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): Guard | null {
+        this.close(frame);
+        const rows = departures(this.source.code, operation, wayLeft);
+        return this.follow(frame, rows, wayLeft);
+    }
+
+    // Each start runs only its own actions. The source exit determines the
+    // enclosing native jump. The arrival determines the receiving activation.
+    private follow(this: mut<Scopes>, frame: mut<Frame>, rows: IdList<Start>, way: EdgeWay | null): Guard | null {
+        let guard: Guard | null = null;
+        let rest: Block | null = null;
+        const closing = way !== null && way.same(wayClosed);
+        const completed = way !== null && way.same(wayCompleted);
+        for (let i = rows.count(); i > 0; i -= 1) {
+            const start = rows.at(i - 1);
+            const saved = closing ? this.source.code.frame(start) : null;
+            const id = saved === null ? start : saved.close;
+            const route = this.route(id);
+            const first = this.source.code.route(route).first;
+            const site = this.source.code.start(id).site;
+            if (first !== null && (completed || (way !== null && way.same(wayLeft)))) frame.settled();
+            if (rows.count() > 1) frame.enter();
+            if (!completed) this.flags.apply(frame, id);
+            this.actions(frame, first, saved === null ? null : saved.outstanding);
+            if (way !== null && !completed && is<Edge>(site)) {
+                guard = this.defer(frame, route, way.same(wayFailed) ? null : site);
+            }
+            if (rows.count() > 1) rest = this.branch(frame, start, rest, i === rows.count());
+        }
+        if (rest !== null) include(frame, rest);
+        return guard;
+    }
+
+    private actions(this: mut<Scopes>, frame: mut<Frame>, first: ActionId | null, child: SlotId | null): void {
+        let current = first;
+        let pending = child;
+        while (current !== null) {
+            const id: ActionId = current;
+            const action = this.source.code.action(id);
+            const work = action.work;
+            current = action.then;
+            if (is<RunEnd>(work) && this.plan.projection.work(id)) {
+                const step = this.source.code.release(work.step);
+                if (outstanding(this.source, step, pending)) this.flags.apply(frame, id);
+                else this.run(frame, id, step);
+                pending = null;
+            } else if (is<Lose>(work) && this.plan.projection.work(id)) {
+                this.run(frame, id, work);
+            } else if (is<Select>(work) && this.plan.projection.work(id)) {
+                const test = this.flags.value(work.flag);
+                frame.enter();
+                this.flags.apply(frame, id);
+                this.actions(frame, work.yes, pending);
+                const yes = frame.leave();
+                frame.enter();
+                this.flags.apply(frame, id);
+                this.actions(frame, work.no, pending);
+                const no = frame.leave();
+                const firstBlock = frame.link.tree.block(yes);
+                const secondBlock = frame.link.tree.block(no);
+                frame.statement(new If(test, firstBlock, secondBlock));
+            } else this.flags.apply(frame, id);
+        }
+    }
+
+    // A failed end follows its own suffix. It may lose a pending result before the handler.
+    private run(this: mut<Scopes>, frame: mut<Frame>, id: ActionId, step: Release | Lose): void {
+        const failure = this.source.code.action(id).failure;
+        const route = is<Possible>(failure) ? this.source.code.route(failure.route) : null;
+        if (route === null || !throwsNative(this.source, step)) return release(frame, this.source, this.flags, id, step);
+        if (route.first === null && !is<Finalizer>(route.to) && this.escapes(route.to) === this.handlers.count()) {
+            return release(frame, this.source, this.flags, id, step);
+        }
+        frame.enter();
+        release(frame, this.source, this.flags, id, step);
+        const body = frame.leave();
+        const binding = frame.link.tree.bindings.add(new Binding("failure"));
+        frame.enter();
+        this.actions(frame, route.first, null);
+        this.pass(frame, route.to);
+        if (is<Possible>(failure)) this.defer(frame, failure.route, null);
+        const error = reference(frame.link.tree, binding);
+        const raised = take(frame.link.tree, error);
+        frame.statement(new Raise(raised));
+        const rest = frame.leave();
+        const handler = new Handler(binding, frame.link.tree.block(rest));
+        const block = frame.link.tree.block(body);
+        frame.statement(new Protect(block, handler, null));
     }
 }
 

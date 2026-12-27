@@ -1,20 +1,26 @@
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
+import { appendRow, createList, type List } from "@platform/list";
+import { ById, ByName, type Choice } from "@program/targets/selection/selection";
+import type { ModuleKey } from "@source/project";
 import type { mut, uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
 import { SuppliedLinks } from "./links.js";
 
 // What the caller selects. For an application the list of entries is empty.
 export class MojoOptions {
-    entries: IdList<Entry>;
+    entries: List<Choice>;
     links: SuppliedLinks;
     test: boolean;
 
     constructor() {
-        this.entries = new IdList<Entry>();
+        this.entries = createList<Choice>();
         this.links = new SuppliedLinks();
         this.test = false;
     }
 
-    select(this: mut<MojoOptions>, entry: uint32): void { this.entries.append(new Id<Entry>(entry)); }
+    select(this: mut<MojoOptions>, entry: uint32): void { appendRow<Choice>(this.entries, new ById(new Id<Entry>(entry))); }
+
+    named(this: mut<MojoOptions>, root: uint32, name: string): void {
+        appendRow<Choice>(this.entries, new ByName(new Id<ModuleKey>(root), name));
+    }
 }

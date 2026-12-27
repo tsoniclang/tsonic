@@ -1,10 +1,12 @@
 # Values with several owners, locks, and both on several threads. The thread checker runs it too.
-from std.sys import exit
+from std.sys import argv, exit
+from std.atomic import Atomic
+from tsonic_runtime.count import addowner, addunlessgone, leaveowner
 from tsonic_runtime.block import placeat
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.mutex import Mutex, cell, lockmutex
-from tsonic_runtime.place import Planned, endvalue, takefrom
+from tsonic_runtime.place import LocalAtomic, Planned, endvalue, lend, lendstate, takefrom
 from tsonic_runtime.shared import Shared, Weak, releaseshared, sharedvalue, startshared, upgradeweak, weakof
 from tsonic_runtime.task import Pending, Work
 
@@ -90,8 +92,28 @@ def failingpayload(mut checks: Checks):
         checks.that(failure.text == "loud", "failure survives block release")
 
 
-def locks(mut checks: Checks) raises Failure:
-    var mutex = Mutex[Int32](4)
+@no_inline
+def aliases[exposed: Bool](
+    a: Pointer[Mutex[Int32, exposed], ImmUnsafeAnyOrigin],
+    b: Pointer[Mutex[Int32, exposed], ImmUnsafeAnyOrigin],
+) raises Failure -> Int32:
+    var first = lockmutex(a[], "first")
+    first.at() += 2
+    var refused = False
+    try:
+        var second = lockmutex(b[], "again")
+        second^.release()
+    except failure:
+        refused = failure.text == "The lock is already held"
+    first^.release()
+    var after = lockmutex(b[], "after")
+    var result = after.at()
+    after^.release()
+    return result if refused else -1
+
+
+def locks[exposed: Bool](mut checks: Checks) raises Failure:
+    var mutex = Mutex[Int32, exposed](4)
     var held = lockmutex(mutex, "a")
     held.at() += 1
     var text = String()
@@ -105,14 +127,67 @@ def locks(mut checks: Checks) raises Failure:
     var last = lockmutex(mutex, "c")
     checks.that(last.at() == 5, "the value behind the lock")
     last^.release()
+    try:
+        var taken = lockmutex(mutex, "before")
+        try:
+            raise Failure("inside", "protected")
+        finally:
+            taken^.release()
+    except failure:
+        checks.that(failure.text == "inside", "failed critical section")
+    var final = lockmutex(mutex, "after")
+    checks.that(final.at() == 5, "released on failure")
+    final^.release()
+    var seen = aliases(lend(mutex), lend(mutex))
+    checks.that(seen == 7, "an alias sees the held gate and the changed payload")
+    var next = lockmutex(mutex, "caller")
+    checks.that(next.at() == 7, "the caller sees the release and the change")
+    next^.release()
+
+
+def counters[atomic: Bool](mut checks: Checks, mode: String):
+    var n: UInt32 = 0x7fffffff
+    var at = Pointer(to=n).unsafe_origin_cast[MutUntrackedOrigin]()
+    addowner[atomic](at)
+    checks.that(n == 0x80000000, "last permitted owner")
+    if mode == "copy":
+        addowner[atomic](at)
+    if mode == "promote":
+        _ = addunlessgone[atomic](at)
+    checks.that(not leaveowner[atomic](at) and n == 0x7fffffff, "decrement from maximum")
+    checks.that(addunlessgone[atomic](at) and n == 0x80000000, "last permitted promotion")
+    n = 0
+    if mode == "zero":
+        addowner[atomic](at)
+    checks.that(not addunlessgone[atomic](at) and n == 0, "no revival")
+
+
+@no_inline
+def increment(
+    a: Pointer[LocalAtomic[Int32], ImmUnsafeAnyOrigin],
+    b: Pointer[LocalAtomic[Int32], ImmUnsafeAnyOrigin],
+) -> Int32:
+    lendstate(a[])[].store(a[].load() + 1)
+    return b[].load()
+
+
+def cells(mut checks: Checks):
+    var local = LocalAtomic[Int32](12)
+    lendstate(local)[].store(13)
+    checks.that(local.load() == 13, "local store")
+    var seen = increment(lend(local), lend(local))
+    checks.that(seen == 14 and local.load() == 14, "aliased local store")
+    var exposedCell = Atomic[Int32](14)
+    lendstate(exposedCell)[].store(15)
+    checks.that(exposedCell.load() == 15, "exposed store")
 
 
 struct State(Movable):
-    var total: Mutex[List[Int]]
-    var ends: Shared[Int64, True]
+    var total: Mutex[List[Int], True]
+    var ends: Shared[Atomic[Int64], True]
 
-    def __init__(out self, ends: Shared[Int64, True]):
-        self.total = Mutex[List[Int]](List[Int]())
+    def __init__(out self, ends: Shared[Atomic[Int64], True]):
+        self.total = Mutex[List[Int], True](List[Int]())
         self.ends = ends.copy()
 
     def __deinit__(deinit self):
@@ -123,9 +198,9 @@ struct State(Movable):
 struct Last(Work):
     comptime Result = Int
     var state: Shared[State, True]
-    var ready: Shared[Int64, True]
+    var ready: Shared[Atomic[Int64], True]
 
-    def __init__(out self, var state: Shared[State, True], ready: Shared[Int64, True]):
+    def __init__(out self, var state: Shared[State, True], ready: Shared[Atomic[Int64], True]):
         self.state = state^
         self.ready = ready.copy()
 
@@ -145,10 +220,10 @@ struct Last(Work):
 
 def lastowners(mut checks: Checks, mut loop: Loop) raises Failure:
     for _ in range(1000):
-        var ends = Shared[Int64, True](Int64(0))
+        var ends = Shared[Atomic[Int64], True](Atomic[Int64](0))
         var state = Shared[State, True](State(ends))
         var weak = weakof(state)
-        var ready = Shared[Int64, True](Int64(0))
+        var ready = Shared[Atomic[Int64], True](Atomic[Int64](0))
         var pending = loop.work(Last(state.copy(), ready))
         var here = Last(state^, ready).run()
         var there = loop.finish(pending^, "last owners")
@@ -192,7 +267,7 @@ def ended(mut loop: Loop, var pending: Pending[Int]) -> Int:
 
 
 def threads(mut checks: Checks, mut loop: Loop) raises Failure:
-    var ends = Shared[Int64, True](Int64(0))
+    var ends = Shared[Atomic[Int64], True](Atomic[Int64](0))
     var state = Shared[State, True](State(ends))
     var weak = weakof(state)
     var all = List[Pending[Int]]()
@@ -229,11 +304,18 @@ def gone(var pending: Pending[Int]):
 
 def main():
     var checks = Checks()
+    var inputs = argv()
+    var count = inputs[1] if len(inputs) > 1 else String()
+    var exposed = len(inputs) > 2
+    counters[False](checks, String() if exposed else count)
+    counters[True](checks, count if exposed else String())
+    cells(checks)
     var loop = Loop()
     owners(checks)
     failingpayload(checks)
     try:
-        locks(checks)
+        locks[False](checks)
+        locks[True](checks)
         threads(checks, loop)
         lastowners(checks, loop)
     except failure:

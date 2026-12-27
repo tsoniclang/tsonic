@@ -2,17 +2,17 @@ import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { move, type uint32 } from "@platform/core";
-import { BodyList } from "@program/rows/body-list";
+import { type borrow, move, type origins, type uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/selection/selection";
+import type { BodyList } from "@program/rows/body-list";
 import { Callers, type Reached } from "@program/targets/callers";
 import type { Program } from "@program/rows/program";
-import { TypeContents } from "@program/types/type-contents";
+import type { TypeContents } from "@program/types/type-contents";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
 import { Loans } from "./loan.js";
-import { Raising } from "./raising.js";
 import { Releasing } from "./release.js";
 import { Steps } from "./step.js";
 import { Threads } from "./thread.js";
@@ -30,17 +30,16 @@ function lending(program: Program, contents: TypeContents): Uint32Vector {
 
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
-    readonly bodies: BodyList;
-    readonly contents: TypeContents;
+    readonly bodies: borrow<BodyList, selection>;
+    readonly contents: borrow<TypeContents, selection>;
     // By type: one if its struct has a parameter for loans for reading. That holds also for a type with a loan of something that owns a
     // function or an interface value.
     private readonly read: Uint32Vector;
     readonly boxes: Boxes;
     readonly places: Graph;
     readonly environments: Environments;
-    readonly releasing: Releasing;
+    readonly releasing: origins<Releasing, selection>;
     readonly steps: Steps;
-    readonly raising: Raising;
     readonly loans: Loans;
     readonly bits: Bits;
     readonly views: Views;
@@ -49,32 +48,31 @@ export class Layout {
     private readonly kept: Reached;
 
     // `externals` has 1 for each external function whose call gives the loop.
-    constructor(program: Program, externals: Uint32Vector) {
-        const bodies = new BodyList(program);
+    constructor(program: Program, selection: Selection, externals: Uint32Vector) {
+        const bodies: borrow<BodyList> = selection.bodies;
         let environments = new Environments(program, bodies);
-        const places = placesOf(program);
-        this.contents = new TypeContents(program);
+        const places = placesOf(program.types.count(), selection.contents);
+        this.contents = selection.contents;
         this.read = lending(program, this.contents);
         const boxes = new Boxes(places);
-        const bits = new Bits(program, bodies, places, boxes);
+        const bits = new Bits(program, selection, places, boxes);
         this.boxes = move(boxes);
-        const releasing = new Releasing(program, bodies, this.contents, environments);
+        const releasing = new Releasing(program, selection, environments);
         environments.planned(program, bodies, releasing.owners);
-        this.loans = new Loans(program, places);
+        this.loans = new Loans(program, selection, places);
         this.places = move(places);
-        this.views = new Views(program);
-        this.threads = new Threads(program, bodies);
-        const callers = new Callers(program, bodies);
+        this.views = new Views(program, selection);
+        this.threads = new Threads(program, selection);
+        const callers = new Callers(program, selection);
         const tasks = callers.startsTask();
         const kept = callers.uses(bits.kept(), externals);
         this.bits = move(bits);
         this.steps = new Steps(program, releasing, tasks, kept);
-        this.raising = new Raising(program, bodies, releasing);
         this.releasing = move(releasing);
         this.tasks = move(tasks);
         this.kept = move(kept);
         this.environments = move(environments);
-        this.bodies = move(bodies);
+        this.bodies = selection.bodies;
     }
 
     reads(type: TypeId): boolean { return this.read.at(type.position) !== 0; }
@@ -85,8 +83,8 @@ export class Layout {
     // What a call of the body gives.
     result(program: Program, body: uint32): TypeId {
         const first = this.bodies.instances;
-        if (body < first) return program.rows.instances.at(new Id<InstanceKey>(body)).signature.result;
-        return program.rows.closures.at(new Id<ClosureKey>(body - first)).signature.result;
+        if (body < first) return program.instance(new Id<InstanceKey>(body)).signature.result;
+        return program.closure(new Id<ClosureKey>(body - first)).signature.result;
     }
 
     // Whether a body has the loop of its thread as an input: it can start a task, calls code that it does not know, or reads a
@@ -95,7 +93,7 @@ export class Layout {
     // The same for a call of a value of this function type, and of a function that an interface asks for.
     valueLooped(type: TypeId): boolean { return this.tasks.value(type) || this.kept.value(type); }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
-        const id = program.rows.requirementAt(type, position);
+        const id = program.requirementAt(type, position);
         return this.tasks.requirement(id) || this.kept.requirement(id);
     }
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }

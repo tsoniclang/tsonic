@@ -17,7 +17,7 @@ def begins(text: String, offset: Int) -> Bool:
 def scalarAt(text: String, offset: UInt32) -> Optional[UInt32]:
     if not begins(text, Int(offset)):
         return None
-    return characterat(text, offset)
+    return characterat(text, Int(offset))
 
 
 def sliceUnits(text: String, start: UInt32, end: UInt32) -> Optional[String]:

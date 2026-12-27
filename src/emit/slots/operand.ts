@@ -16,7 +16,7 @@ import type { Type } from "../../tree/type.js";
 import { requireLoanType, requirePlace, runtimeCall } from "../adapters/apply.js";
 import { constantLoan, constantOperand } from "../values/constant.js";
 import { type ExpressionId, invoke, load, method0, method1, reference } from "../frame/expression.js";
-import { behind, type Frame, heldAs, heldValue, holding, Open, Result } from "../frame/frame.js";
+import { behind, type Frame, heldAs, heldRead, heldValue, holding, Open, Result } from "../frame/frame.js";
 import { movedOut, onward, still } from "./moved.js";
 import { placeValue, slotValue } from "../values/place.js";
 import type { Source } from "../frame/source.js";
@@ -80,6 +80,7 @@ export function passed(frame: mut<Frame>, source: Source, value: Taken, type: Ty
     if (heldAs(frame.link, type, content).same(heldValue)) return given;
     requireLoanType(frame.link, source.slot(value).type, type);
     requirePlace(frame.link, given);
+    if (content.read() && frame.link.layout.loans.cell(type)) return holding(frame.link, given, heldRead);
     if (!content.read() || !frame.link.layout.loans.keeps(type) || is<Load>(frame.link.tree.expressions.at(given))) return given;
     // A type whose address the input keeps.
     const pointer = runtimeCall(frame.link, runtimeLend, given);
@@ -208,7 +209,7 @@ export function give(frame: mut<Frame>, source: Source, variables: Variables, sl
 
 // Puts the result of a call where it belongs. Nothing goes on after a function that never returns.
 export function finish(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, value: ExpressionId): void {
-    const operation = source.code.body.rows.operations.at(id).operation;
+    const operation = source.code.body.row(id).operation;
     if (!is<Call>(operation)) throw new Error("Expected a call");
     const result = operation.result;
     if (result === null || !source.completes(id)) return frame.statement(new Evaluate(value, true));
@@ -221,7 +222,7 @@ export function finish(frame: mut<Frame>, source: Source, variables: Variables, 
 
 // The input of a call at this position.
 export function input(frame: mut<Frame>, source: Source, operation: Call, position: uint32): ExpressionId {
-    const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
+    const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
     return taken(frame, source, value);
 }
 
@@ -229,7 +230,7 @@ export function input(frame: mut<Frame>, source: Source, operation: Call, positi
 export function plainCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, name: RuntimeName): ExpressionId {
     let inputs = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) inputs.append(input(frame, source, operation, position));
-    if (name.placed) inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
+    if (name.placed) inputs.append(frame.link.place(source.code.body.row(id).origin));
     const binding = frame.link.runtime(name);
     const callee = reference(frame.link.tree, binding);
     return invoke(frame.link.tree, callee, inputs);
@@ -237,9 +238,9 @@ export function plainCall(frame: mut<Frame>, source: Source, id: OperationId, op
 
 // The type of the program of an input.
 export function inputType(source: Source, operation: Call, position: uint32): TypeId {
-    const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.inputs, position));
+    const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
     if (!is<Id<Constant>>(value)) return source.slot(value).type;
-    const constant = source.program.rows.constants.at(value);
+    const constant = source.program.value(value);
     if (!is<CallableConstant>(constant)) throw new Error("Expected a value with a slot or a function");
     return constant.type;
 }

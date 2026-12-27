@@ -1,6 +1,8 @@
 # 7. Command
 
-What `tsonic-mojo` adds to the command line of the shared compiler. [Part 21](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md) of the specification has the commands, the messages, the rounds in which sources are found, the rules for the output folder and the interface `Target`. The rules for packages are in [part 13](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md).
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+
+The Mojo command configures package discovery, emission and output. Build settings and installed packages cannot change any checked row.
 
 Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
@@ -21,17 +23,11 @@ package folder, even when several paths identify the same installation.
 
 ## 2. Settings
 
-For both `check` and `build`, set `options.test` from `Plan.test`.
-An embedded compiler sets the same boolean field on `MojoOptions`.
-The field defaults to false. At the single
-emission site for `Bound`, ask `Bound.check(test)` before emitting either
-a host check or a device comparison. Preserve operand evaluation.
-[Part 28](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/28-access.md)
-defines the decision and its effect on cleanup.
+For both `check` and `build` pass the command test setting to the Mojo options. Embedding defaults to false. Use the one Bound rule in part 4 §2 on both host and device.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `exports` | none | `readExports` from the shared `settings/exports` reads one or more source files, each with a nonempty list of function names. Only a package without `main` may select them. |
+| `exports` | none | Convert shared settings into ordered ByName requests. Preserve repeated spellings for `select`. |
 | `output` | `out/mojo` | [part 13](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md#3-form-of-a-package) of the specification |
 
     { "targets": { "mojo": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
@@ -58,9 +54,9 @@ manifest or task and invokes no platform command.
 | `configure` | the fields of section 2 |
 | `installed` | the shared npm resolver of part 13 returns each direct dependency with its identity and real folder |
 | `describe` | runs `mojo --version` once even with no imports, checks all reached npm packages for missing or incompatible native dependencies (MOJO_DEPENDENCY), then runs `mojo doc` once per imported Mojo package |
-| `emit` | select entries, link imports and native declarations, call `emitMojo` and collect generated files, the copied runtime package and manifest |
+| `emit` | shared selection, provider matching in part 6, files, runtime and manifest |
 | `setup`, `handbook` | platform commands and `mojo`, for the build page of the target |
-
+ Inspect installed dependencies and imported declarations in either command. Inspect reached native implementation files only during emit. Resolve sources before provider matching. Keep native files in place and check the identities used by the reader. A stale document cannot supply a current link. Generating metadata can run third-party code. Use trusted inputs. See [the reader](06-libraries.md#3-reading).
 - For applications and libraries with selected entries, `check` and `build` both emit and check the destination. Only `build` writes the output. A source library with no selected entry stops after checking. Its `build` reports that there is nothing to build and exits with code 2.
 - **`build`** writes the folder of [part 1](01-output.md#9-files-of-a-build), with a link to the native files of each package (`output.link`), and never starts `mojo build` (rule B1).
 - **The next step.** For an application the target gives the whole line for `mojo build` with `output.next`, and the command prints it. There is no command that prints only the options.
@@ -69,7 +65,7 @@ manifest or task and invokes no platform command.
       mojo build -I out/mojo out/mojo/start.mojo -o app
 
 - **Version.** A missing tool, a failed version query or a different version ends the question with `Answer.refuse` and MOJO_VERSION at `tsonic.json`. The finding names the required version and the installed one if known. On success the reader uses the checked version for `std`. The command’s own `--version` needs no Mojo.
-- Read each native package once. Match each closed use and supply the implementation once per declaration, with each use’s bounds. Distinguish a missing file from a file outside a Mojo package. A failure to read a native package is reported once, as in [part 6](06-libraries.md#3-reading).
+- Apply `Supply` and the first-use diagnostics of [part 6](06-libraries.md#7-links-and-calls) identically in check and build. Distinguish a missing file from a file outside a Mojo package. Unused declarations require no binding.
 - Attach a diagnostic to its source if available. For a target file use `name.mojo.ts`. A refusal without a source site uses `tsonic.json`.
 
 ## 5. Manifest
@@ -80,16 +76,16 @@ manifest or task and invokes no platform command.
 | `mojo` | the pinned version |
 | `start` | `start.mojo` for an application and `null` for a library |
 | `files` | paths of generated Mojo modules. The command adds the runtime, native links and manifest separately. |
-| `exports` | one or more selected functions, each with its module, name in Tsonic, name in Mojo and two flags. `fails` says the call can fail and `waits` says it returns a task. The task keeps its own error. |
-| `types` | generated types visible to a caller of the selected functions. Give the native module, name, kind, constituent parts, origin, additional aliases and whether a structural code was extended. |
+| `exports` | selected root, exported spelling, defining module, Mojo name, entry failure and task flags |
+| `types` | transitive public forms, names, modules, kinds, parts, origins, selected aliases and code extensions from part 1 |
 | `packages` | name, version and content of each Mojo package that was described, once in the order the reader first read the packages |
 
-`command/manifest` writes the fields in order with the package identities the reader already holds. It uses the shared `output/json` functions `quoted`, `texts` and `listed` for strings, lists of strings and lists of written objects.
+Use shared output/json helpers and the reader’s package identities. Print part 1’s allocated module and symbol verbatim. Exercise colliding functions from a native client.
 
 ## 6. How the command is built
 
 - The command, library reader and backend use Tsonic. The host files for packages, digests, installation and byte input are listed in [part 6](06-libraries.md#1-files). The runtime and the host replacements below also contain Mojo.
-- The [build inputs](../../../README.md#requirements) are siblings. The released compiler uses the platform declarations from `src/platform/catalog.ts` of the shared compiler. Its `core` module supplies the names the released compiler needs, and `list`, `strings` and `unicode` have the same declarations as in the JavaScript build. `scripts/target.mjs` supplies the repository root to `targetInputs` from `@tsonic/host/build` to get the format declarations with their `uint32` import. The command package uses `portable()` to obtain those modules for a compiler that knows the names of the language. The package resolves imports directly against the current file names.
+- The [build inputs](https://github.com/tsoniclang/tsonic-mojo/blob/f91e8c3756b46a9af58c46ecdcc1ee8b7260f6f2/README.md#requirements) are siblings. The published compiler uses the platform declarations from `src/platform/catalog.ts` of the shared compiler. Its `core` module supplies the names the published compiler needs, and `list`, `strings` and `unicode` have the same declarations as in the JavaScript build. `scripts/target.mjs` supplies the repository root to `targetInputs` from `@tsonic/host/build` to get the format declarations with their `uint32` import. The command package uses `portable()` to obtain those modules for a compiler that knows the names of the language. The package resolves imports directly against the current file names.
 - The command tests use a JavaScript build on Node. `TSONIC_MOJO_COMMAND` can supply its absolute path to reuse one build.
 - For the native command, compile the same sources with `tsonic-mojo build` in the package that `scripts/command-package.mjs` writes, then `mojo build -O3`. `scripts/native-command.mjs` does both and puts the program and its files into a new folder, in the layout of its npm binary package: `bin/tsonic-mojo`, and `share/tsonic-mojo` with `version` and `mojo/tsonic_runtime`. The program finds them through its own path.
 - The same builder currently takes the sources of the JavaScript target.
@@ -110,7 +106,7 @@ manifest or task and invokes no platform command.
 | `wide` | the pair of words | whole numbers of any size: a sign and a `List[UInt32]`, the lowest word first. A conversion or a shift that computes the length in words allocates the result once. Division is the one of Knuth (volume 2, 4.3.1, algorithm D). |
 | `backend/format` | | numbers for source literals. Both targets use the exact value widened to `float64` before formatting. On the JavaScript target the literal itself must give the rounded `float32` value. The language conversion to text keeps the original width. |
 
-- **Offsets.** Inside of the finished command an offset counts bytes, and on Node units of UTF-16. The shared compiler converts what it gives to a caller ([part 1 of the specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/01-source-to-signatures.md#2-base-and-source)), so both write the same lines and columns.
+- **Offsets.** Use `site(origin)` and `position(module,offset)` in UTF-16 even in the native command. Display the zero-based line and column plus one. Never reinterpret a program position as a byte index.
 - The native executable itself needs neither Node nor npm. The project installs and selects it through the npm launcher of part 21, section 12.
 - The release trial below checks the four shared Mojo libraries of the staged compiler. The application’s own packages can have additional native dependencies.
 

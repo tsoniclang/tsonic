@@ -82,21 +82,22 @@ struct Kqueue(Waiting):
     def arm(self, descriptor: Int32, send: Bool, mut watch: Watch) -> Int32:
         return change(self.descriptor, Event(Int(descriptor), writing if send else reading, add | once))
 
-    def cancel(self, descriptor: Int32, send: Bool, mut watch: Watch):
+    def cancel(self, descriptor: Int32, send: Bool, mut watch: Watch) -> Bool:
         _ = change(self.descriptor, Event(Int(descriptor), writing if send else reading, delete))
+        return True  # kqueue registers each direction independently.
 
     def remove(self, descriptor: Int32, mut watch: Watch):
         if watch.reader:
-            self.cancel(descriptor, False, watch)
+            _ = self.cancel(descriptor, False, watch)
         if watch.writer:
-            self.cancel(descriptor, True, watch)
+            _ = self.cancel(descriptor, True, watch)
 
     @always_inline
     def poll(mut self, timeout: Optional[Int]) -> Int32:
         # The kernel may fill at most the 64 supplied event slots.
         return events(self.descriptor, self.answers.unsafe_ptr(), 64, timeout)
 
-    def deliver(self, count: Int32, mut watches: List[Watch], mut ready: List[Token]) -> Bool:
+    def deliver(self, count: Int32, mut watches: List[Watch], mut ready: List[Token], mut failed: List[Token]) -> Bool:
         var rang = False
         for position in range(Int(count)):
             ref event = self.answers[position]

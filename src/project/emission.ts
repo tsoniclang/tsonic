@@ -1,8 +1,8 @@
-import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { raises } from "../layout/raising.js";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { Reach } from "@program/targets/reach";
 import { Refusal } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
@@ -14,9 +14,8 @@ import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
-import { selectExports } from "../selection/exports.js";
+import { OutputOrder, selectExports } from "../selection/exports.js";
 import { framesModule } from "../selection/frames.js";
-import { includeDevices } from "../selection/kernels.js";
 import { selectLinks } from "../selection/links.js";
 import { filePath } from "../selection/qualification.js";
 import { OutputNames } from "../selection/names.js";
@@ -53,11 +52,11 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
     let result = createList<MojoExport>();
     for (let position: uint32 = 0; position < rowCount(entries); position += 1) {
         const entry = rowAt(entries, position);
-        const instance = program.rows.instances.at(entry.instance);
+        const instance = program.instance(entry.instance);
         const module = names.modules.path(instance.module);
         // A task keeps its error.
         const body = layout.bodies.instance(entry.instance);
-        const fails = !names.frames.has(body) && layout.raising.body(body);
+        const fails = !names.frames.has(body) && raises(instance.code);
         const waits = program.types.kind(instance.signature.result).same(kindTask);
         appendRow(result, new MojoExport(entry.name, module, names.instance(entry.instance), fails, waits));
     }
@@ -65,10 +64,10 @@ function describe(program: Program, layout: Layout, names: OutputNames, entries:
 }
 
 function parts(program: Program, type: TypeId, row: mut<MojoType>): void {
-    const fields = program.rows.fieldsOf(type);
+    const fields = program.fieldsOf(type);
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.rows.fields.at(program.rows.pool.at(fields, i));
+            const field = program.field(program.at(fields, i));
             if (!field.restricted) appendRow(row.parts, concat(concat(field.name, ": "), textOfType(program, field.type)));
         }
     }
@@ -87,13 +86,13 @@ function parts(program: Program, type: TypeId, row: mut<MojoType>): void {
             appendRow(row.parts, textOfType(program, program.types.argument(type, i)));
         }
     }
-    const seen = program.rows.interfaceLayout(type);
+    const seen = program.interfaceLayout(type);
     if (seen === null) return;
     for (let i: uint32 = 0; i < seen.requirements.count; i += 1) {
-        const signature = program.rows.requirements.at(program.rows.requirementAt(type, i)).signature;
+        const signature = program.requirement(program.requirementAt(type, i)).signature;
         let text = "(";
         for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
-            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, j));
+            const input = program.input(program.at(signature.inputs, j));
             text = concat(j === 0 ? text : concat(text, ", "), textOfType(program, input.type));
         }
         appendRow(row.parts, concat(concat(text, ") => "), textOfType(program, signature.result)));
@@ -120,17 +119,17 @@ function definitions(program: Program, names: OutputNames, entries: List<Entry>)
 }
 
 export function emitProject(program: Program, options: MojoOptions): MojoEmission {
-    const entries = selectExports(program, options);
-    if (is<Refusal>(entries)) return refused(entries);
-    let reach = new Reach(program, entries);
-    includeDevices(program, reach);
-    const functions = selectLinks(program, reach.externals, reach.origins, options.links);
+    const selection = selectExports(program, options);
+    if (is<Refusal>(selection)) return refused(selection);
+    const entries: borrow<List<Entry>> = selection.entries;
+    const order = new OutputOrder(program, selection);
+    const functions = selectLinks(program, order, options.links);
     if (is<Refusal>(functions)) return refused(functions);
-    const layout = new Layout(program, functions.looped());
-    const invalid = checkArguments(program, layout, reach, options.links);
+    const layout = new Layout(program, selection, functions.looped());
+    const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) return refused(invalid);
-    const names = new OutputNames(program, reach, layout, move(functions), entries);
-    const problem = checkAttributes(program, layout, names);
+    const names = new OutputNames(program, order, layout, move(functions), entries);
+    const problem = checkAttributes(program, layout, names, selection.attributes);
     if (problem !== null) return refused(problem);
     let files = createList<MojoFile>();
     for (let file: uint32 = 0; file < names.modules.count(); file += 1) {
@@ -149,7 +148,7 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
     const exports = describe(program, layout, names, entries);
     if (program.main !== null) {
         const main = rowAt(exports, 0);
-        const instance = program.rows.instances.at(rowAt(entries, 0).instance);
+        const instance = program.instance(rowAt(entries, 0).instance);
         const looped = layout.looped(layout.bodies.instance(rowAt(entries, 0).instance));
         const place = placeText(program, instance.origin);
         appendRow(files, startModule(new Entrance(main, looped, steps, place)));

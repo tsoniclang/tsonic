@@ -12,7 +12,7 @@ import { valueType } from "../types/typing.js";
 export function elements(frame: mut<Frame>, source: Source, operation: ArrayBuild): ExpressionId {
     let items = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.elements.count; position += 1) {
-        const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.elements, position));
+        const value = source.code.body.taken(source.code.body.at(operation.elements, position));
         items.append(taken(frame, source, value));
     }
     return list(frame.link.tree, items);

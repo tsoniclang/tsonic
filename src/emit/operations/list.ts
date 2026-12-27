@@ -1,7 +1,7 @@
 import { selectElement } from "./element.js";
 import { IdList } from "@base/identity/list";
 import { BuiltInTarget, type Call } from "@core/operations/call";
-import type { Bound } from "@core/operations/compute";
+import { type Bound, through } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindMap, kindSet } from "@types/domains/domains";
@@ -9,18 +9,18 @@ import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtE
     builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAppendarray, runtimeAppendcopied, runtimeAppendlist, runtimeCheckindex, runtimeClearentries, runtimeClearmap,
+import { runtimeAppendarray, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist, runtimeCheckindex, runtimeSplitcheck, runtimeClearentries, runtimeClearmap,
     runtimeClearplanned, runtimeExchangeat, runtimeExchangeplace, type RuntimeName, runtimePartfrom, runtimePartof, runtimePoplast,
     runtimeRemoveat, runtimeResizecut, runtimeResizelist, runtimeResizeplanned } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
-import { runtimeCall, runtimeCall2, runtimeCalls } from "../adapters/apply.js";
+import { runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapters/apply.js";
 import { deviceBound } from "../adapters/checks.js";
 import { maybeValue } from "../values/arm.js";
 import { planned, released } from "../releases/ending.js";
-import { binary, type ExpressionId, integer, invoke0, method0, method1, method2, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke0, method0, method1, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { counted, plainInvoke, viewed } from "../adapters/view.js";
 import { devicePart } from "../adapters/slice.js";
@@ -99,7 +99,7 @@ function viewCall(frame: mut<Frame>, source: Source, id: OperationId, operation:
     const place = input(frame, source, operation, 0);
     inputs.append(viewed(frame.link, type, place));
     for (let position: uint32 = 1; position < operation.inputs.count; position += 1) inputs.append(input(frame, source, operation, position));
-    inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
+    inputs.append(frame.link.place(source.code.body.row(id).origin));
     return runtimeCalls(frame.link, name, inputs);
 }
 
@@ -141,7 +141,7 @@ export function listCall(frame: mut<Frame>, source: Source, id: OperationId, ope
     if (built.same(builtInsert)) {
         const at = size(frame, source, operation, 1);
         const value = input(frame, source, operation, 2);
-        return method2(frame.link.tree, list, "insert", at, value);
+        return runtimeCall3(frame.link, runtimeInsertone, list, at, value);
     }
     if (!built.same(builtAdd)) throw new Error("An operation that does not belong here");
     return addItem(frame, source, operation, list);
@@ -153,14 +153,14 @@ export function extendList(frame: mut<Frame>, source: Source, operation: Call, l
     if (is<BuiltInTarget>(target) && target.operation.same(builtAppend)) {
         const other = input(frame, source, operation, 2);
         const view = viewed(frame.link, inputType(source, operation, 2), other);
-        return method1(frame.link.tree, list, "extend", view);
+        return runtimeCall2(frame.link, runtimeAppendcopied, list, view);
     }
     return addItem(frame, source, operation, list);
 }
 
 function addItem(frame: mut<Frame>, source: Source, operation: Call, list: ExpressionId): ExpressionId {
     const value = input(frame, source, operation, 1);
-    return method1(frame.link.tree, list, "append", value);
+    return runtimeCall2(frame.link, runtimeAppendone, list, value);
 }
 
 // checkindex(i, UInt32(len(xs)), place), before the element is used.
@@ -169,11 +169,12 @@ export function bound(frame: mut<Frame>, source: Source, id: OperationId, operat
     const length = operand(frame, source, operation.length);
     if (!operation.check(frame.link.test)) return;
     if (frame.link.gpu.device !== null) return deviceBound(frame, source, id, index, length);
-    if (selectElement(frame, source, id, operation, index)) return;
+    const inclusive = operation.comparison.same(through);
+    if (!inclusive && selectElement(frame, source, id, operation, index)) return;
     let inputs = new IdList<Expression>();
     inputs.append(index);
     inputs.append(length);
-    inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
-    const check = runtimeCalls(frame.link, runtimeCheckindex, inputs);
+    inputs.append(frame.link.place(source.code.body.row(id).origin));
+    const check = runtimeCalls(frame.link, inclusive ? runtimeSplitcheck : runtimeCheckindex, inputs);
     frame.statement(new Evaluate(check, true));
 }

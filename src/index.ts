@@ -16,6 +16,11 @@ export function selectEntry(options: mut<MojoOptions>, entry: uint32): void {
     options.select(entry);
 }
 
+export function selectName(options: mut<MojoOptions>, root: uint32, name: string): void {
+    if (!isUint32(root)) invalidRange("Invalid module");
+    options.named(root, name);
+}
+
 // The functions and the classes without a body.
 export function externals(program: Program): List<ExternalSite> { return externalSites(program); }
 export function externalClasses(program: Program): List<ExternalType> { return externalTypes(program); }

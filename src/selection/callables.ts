@@ -1,7 +1,6 @@
 import { Id } from "@base/identity/id";
-import type { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
 import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
 import type { ClosureId, ClosureKey, DeliveryId, ExternalId, ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
@@ -11,7 +10,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { HostInstances } from "./kernels.js";
-import type { Reach } from "@program/targets/reach";
+import type { OutputOrder } from "./exports.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 
@@ -25,18 +24,6 @@ export class Callable implements ImplicitlyCopyable {
         this.target = target;
         this.number = number;
     }
-}
-
-// The functions of libraries that the output uses.
-class ExternalSet {
-    private marks: Uint32Vector;
-
-    constructor(program: Program, used: IdList<ExternalKey>) {
-        this.marks = zeros(program.rows.externals.count());
-        for (let position: uint32 = 0; position < used.count(); position += 1) this.marks.replace(used.at(position).position, 1);
-    }
-
-    has(id: ExternalId): boolean { return this.marks.at(id.position) !== 0; }
 }
 
 // What the values of each function type and of each interface can be. Within one type the numbers begin with 0.
@@ -53,44 +40,43 @@ export class Callables {
     // By delivery: one if a value of the interface owns the object.
     private owners: Uint32Vector;
 
-    constructor(program: Program, reach: Reach, bodies: BodyList) {
+    constructor(program: Program, order: OutputOrder, bodies: BodyList) {
         this.rows = createList<Callable>();
         this.heads = zeros(program.types.count());
         this.ends = zeros(program.types.count());
         this.rest = new Uint32Vector(0xffff_ffff);
-        this.closures = zeros(program.rows.closures.count());
-        this.constants = zeros(program.rows.constants.count());
-        this.deliveries = zeros(program.rows.deliveries.count());
-        this.owners = zeros(program.rows.deliveries.count());
-        for (let position: uint32 = 0; position < reach.bodies.count(); position += 1) {
-            const code: borrow<Verified> = bodies.code(program, reach.bodies.at(position));
+        this.closures = zeros(program.closures());
+        this.constants = zeros(program.values());
+        this.deliveries = zeros(program.deliveries());
+        this.owners = zeros(program.deliveries());
+        for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
+            const code: borrow<Verified> = bodies.code(program, order.bodies.at(position));
             this.body(program, code);
         }
-        const externals = new ExternalSet(program, reach.externals);
-        for (let position: uint32 = 0; position < program.rows.constants.count(); position += 1) {
-            const constant = program.rows.constants.at(new Id<Constant>(position));
+        for (let position: uint32 = 0; position < program.values(); position += 1) {
+            const constant = program.value(new Id<Constant>(position));
             if (!is<CallableConstant>(constant)) continue;
             const target = constant.target;
-            if (is<Id<InstanceKey>>(target) && reach.instances.at(target.position) === 0 && !program.kernels.deviceOnly(target.position)) continue;
-            if (is<Id<ExternalKey>>(target) && !externals.has(target)) continue;
+            if (is<Id<InstanceKey>>(target) && !order.selection.index.body(bodies.instance(target)) && !program.kernels.deviceOnly(target.position)) continue;
+            if (is<Id<ExternalKey>>(target) && !order.selection.index.external(target)) continue;
             this.add(constant.type, target);
             this.constants.replace(position, rowCount(this.rows));
         }
     }
 
     private body(this: mut<Callables>, program: Program, code: Verified): void {
-        const rows: borrow<BodyRows> = code.body.rows;
+        const rows: borrow<Body> = code.body;
         for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
-            const operation = rows.operations.at(point).operation;
+            const operation = rows.row(point).operation;
             if (is<ClosureBuild>(operation)) {
-                this.add(rows.slots.at(operation.result).type, operation.body);
+                this.add(rows.slot(operation.result).type, operation.body);
                 this.closures.replace(operation.body.position, rowCount(this.rows));
             }
             if (!is<InterfaceBuild>(operation)) continue;
             const id = operation.delivery;
             if (operation.access.owned()) this.owners.replace(id.position, 1);
             if (this.deliveries.at(id.position) !== 0) continue;
-            this.add(program.rows.deliveries.at(id).seen, id);
+            this.add(program.delivery(id).seen, id);
             this.deliveries.replace(id.position, rowCount(this.rows));
         }
     }
@@ -123,7 +109,7 @@ export class Callables {
         for (let link = this.heads.at(type.position); link !== 0; link = this.rest.at(link - 1)) {
             const row = rowAt(this.rows, link - 1);
             const target = row.target;
-            const body = is<Id<ClosureKey>>(target) ? program.rows.instances.count() + target.position
+            const body = is<Id<ClosureKey>>(target) ? program.instances() + target.position
                 : is<Id<InstanceKey>>(target) ? target.position : null;
             if (body !== null && (program.kernels.deviceOnly(body) || hosts.at(body, 0) !== null)) continue;
             appendRow(result, row);

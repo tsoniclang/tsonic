@@ -59,7 +59,7 @@ export function libraryCall(frame: mut<Frame>, source: Source, variables: Variab
         const launch = frame.link.gpu.submission(source.program, source.body, id, position);
         given.append(launch === null ? value : kernelValue(frame.link, source.program, launch, value));
     }
-    const at = frame.link.place(source.code.body.rows.operations.at(id).origin);
+    const at = frame.link.place(source.code.body.row(id).origin);
     const value = foreignCall(frame.link, frame.loop, target, given, at);
     // A loan returned by a library is the place itself.
     const result = operation.result;

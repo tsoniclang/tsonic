@@ -75,7 +75,8 @@ export async function run(early: boolean): Task<void> { ${body} }`);
     assert.equal(resets("try { await tick(); } finally { }"), 0);
     const loop = "for (let i: int32 = 0; i < 2; i += 1) { await tick(); }";
     assert.equal(resets(loop), 1);
-    assert.equal(resets(loop + " await tick();"), 2);
+    // The completed iteration already cleared resume for the next test and for loop exit.
+    assert.equal(resets(loop + " await tick();"), 1);
     assert.equal(resets("if (early) { await tick(); return; } await tick();"), 0);
     assert.equal(resets('try { await tick(); if (early) throw new Error("x"); } catch { await tick(); }'), 1);
 });
@@ -237,6 +238,27 @@ test("a native callback input may have only one wrapper", () => {
     emit(program, options, /Duplicate native callback input/);
 });
 
+test("mixed entry requests keep name order and reject a repeated id", () => {
+    const program = checked("export function one(): int32 { return 1; } export function two(): int32 { return 2; }");
+    const entries = api.programEntries(program);
+    const options = api.createOptions();
+    const second = entries.findIndex(row => row.name === "two");
+    api.selectName(options, entries[second].root, "two");
+    api.selectName(options, entries[second].root, "one");
+    assert.deepEqual(emit(program, options).manifest.exports.map(row => row.name), ["two", "one"]);
+    api.selectEntry(options, second);
+    const { project, diagnostic } = api.emitMojo(program, options);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "MOJO_EXPORT");
+    assert.match(diagnostic.message, /Several selected functions are exported as two/);
+});
+
+test("unselected attributes do not constrain the selected symbols", () => {
+    const program = checked('attr(cname("main")); export function other(): int32 { return 1; } export function run(): int32 { return 2; }');
+    emit(program, select(program));
+    assert.equal(api.emitMojo(program, select(program, "other")).diagnostic.code, "MOJO_ATTRIBUTE");
+});
+
 test("a selection index from outside the program must fit a uint32", () => {
     for (const index of [-1, 2 ** 32, 1.5]) assert.throws(() => api.selectEntry(api.createOptions(), index), /Invalid position/);
 });
@@ -271,13 +293,18 @@ test("native attributes follow the declaration, including fields and a method", 
 });
 
 test("record deprecation stays with the alias and never spreads to an equal layout", () => {
-    const program = checked([
+    const source = [
         'attr(deprecated("Old type"), { value: deprecated("Old field") });',
         'type Old = { value: int32 };',
         'type Fresh = { value: int32 };',
         'export function run(x: Fresh): int32 { return x.value; }',
-    ].join("\n"));
-    const text = emit(program, select(program)).files.map(file => file.text).join("\n");
+    ].join("\n");
+    function output(source) {
+        const program = checked(source);
+        return emit(program, select(program)).files.map(file => file.text).join("\n");
+    }
+    assert.doesNotMatch(output(source), /Old (type|field)/);
+    const text = output(source.replace("x: Fresh", "x: Old"));
     assert.match(text, /# Deprecated "Old at entry\.ts:2:\d+" "Old type"/);
     assert.match(text, /# Deprecated "Old\.value at entry\.ts:2:\d+" "Old field"/);
     assert.doesNotMatch(text, /@deprecated/);
@@ -288,11 +315,6 @@ for (const [reason, marker, body] of [
     ["non-scalar ABI", 'cname("read_text")', "export function run(x:string):string { return x; }"],
     ["escaping error", 'cname("fail")', 'export function run():void { throw new Error("failed"); }'],
     ["record alias", "align(64)", "type Pair = { x:int32 }; export function run(pair:Pair):int32 { return pair.x; }"],
-    ["tagged inline field", "align(64)", [
-        "class Cell { x:int32; constructor() { this.x=7; } }",
-        "class Holder { cell:Cell; constructor() { this.cell=new Cell(); } }",
-        "export function run(): Holder | int32 { return new Holder(); }",
-    ].join("\n")],
 ]) test("a Mojo attribute refusal names the marker site for " + reason, () => {
     const source = "attr(" + marker + ");\n" + body;
     const program = checked(source);
@@ -301,6 +323,18 @@ for (const [reason, marker, body] of [
     assert.equal(diagnostic?.code, "MOJO_ATTRIBUTE");
     assert.equal(diagnostic.site.start, source.indexOf(marker));
     assert.ok(diagnostic.message.includes("Mojo") && diagnostic.message.includes(marker.split("(")[0]));
+});
+
+test("a union can store a field with a larger alignment than its words", () => {
+    const program = checked([
+        "attr(align(64));",
+        "class Cell { x:int32; constructor() { this.x=7; } }",
+        "class Holder { cell:Cell; constructor() { this.cell=new Cell(); } }",
+        "export function run(): Holder | int32 { return new Holder(); }",
+    ].join("\n"));
+    const text = emit(program, select(program)).files.map(file => file.text).join("\n");
+    assert.match(text, /@align\(64\)/);
+    assert.match(text, /unionwords\[/);
 });
 
 test("native sites distinguish a static member from a constructor independently of link ids", () => {
@@ -347,4 +381,17 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         return [pair.name, union.name];
     });
     assert.deepEqual(projects[0], projects[1]);
+});
+
+test("a guard and its mutex share one gate even when only the guard is exposed", async () => {
+    const { compileClient, targetInputs } = await import("@tsonic/host/build");
+    const unit = await compileClient("test/architecture/gates.tsonic.ts", { contracts: targetInputs(".").contracts });
+    assert.equal(unit.gateSpellings(), true);
+    for (const external of [false, true]) {
+        const input = external ? "m:Mutex<int32>" : "";
+        const create = external ? "" : "const m = new Mutex<int32>(12);";
+        const program = checked(`export function run(${input}):int32 { ${create} using g = m.lock(); return g.value; }`);
+        const source = emit(program, select(program)).files.map(file => file.text).join("\n");
+        assert.match(source, external ? /Mutex\[Int32, True\]/ : /Mutex\[Int32, False\]/);
+    }
 });

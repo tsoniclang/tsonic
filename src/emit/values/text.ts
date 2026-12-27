@@ -1,4 +1,4 @@
-import type { BodyRows } from "@core/bodies/body";
+import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Join } from "@core/operations/build";
@@ -9,13 +9,13 @@ import type { PlaceId, Taken } from "@core/storage/place";
 import { domainBFloat16, domainFloat16, domainFloat32 } from "@names/declarations/standard";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { floating, kindBoolean, kindString, numeric } from "@types/domains/domains";
-import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains, builtEnd,
+import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains, builtEnd,
     builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, type BuiltIn, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
-    builtUnits, builtUpper, builtWidth } from "@types/builtins/operations";
+    builtUpper } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAfterpart, runtimeCharacterat, runtimeCharacterwidth, runtimeCodeatplace, runtimeComparetexts, runtimeContainstext,
+import { runtimeAfterpart, runtimeCodeatplace, runtimeComparetexts, runtimeContainstext,
     runtimeCountbytes, runtimeCountcharacters, runtimeDigits, runtimeEndstext, runtimeFindlastplace, runtimeFindplace, runtimeFindplacefrom,
     runtimeJoin, runtimeJointexts, runtimeLowertext, type RuntimeName, runtimeNextplace, runtimeOffset16, runtimeParsenumber, runtimePiece,
     runtimePlace16, runtimePreviousplace, runtimeReplaceevery, runtimeSlicefrom, runtimeSliceto, runtimeSplittext, runtimeStartstext,
@@ -32,13 +32,13 @@ import { binary, type ExpressionId, integer, invoke, invoke1, reference } from "
 import type { Frame } from "../frame/frame.js";
 import { viewed } from "../adapters/view.js";
 import { numberKind, typed } from "./number.js";
-import { input, inputType, plainCall, seen } from "../slots/operand.js";
+import { input, inputType, plainCall, seen, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 
 // Null for a text. It is the only constant that does not name its type.
 function typeOf(source: Source, value: Taken): TypeId | null {
     if (!is<Id<Constant>>(value)) return source.slot(value).type;
-    const constant = source.program.rows.constants.at(value);
+    const constant = source.program.value(value);
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
 
@@ -63,7 +63,7 @@ function part(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
 export function join(frame: mut<Frame>, source: Source, operation: Join): ExpressionId {
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
-        const value = source.code.body.rows.taken.at(source.code.body.rows.pool.at(operation.parts, position));
+        const value = source.code.body.taken(source.code.body.at(operation.parts, position));
         parts.append(part(frame, source, value));
     }
     const binding = frame.link.runtime(runtimeJoin);
@@ -81,18 +81,21 @@ function suffix(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
 
 // Save all computations before the first change, even a failing call in the last part.
 export function append(frame: mut<Frame>, source: Source, place: PlaceId, operation: Join): void {
-    const rows: borrow<BodyRows> = source.code.body.rows;
+    const rows: borrow<Body> = source.code.body;
+    const target = placeValue(frame, source, place);
+    const base = variableOf(frame, target);
     let parts = new IdList<Expression>();
     for (let position: uint32 = 1; position < operation.parts.count; position += 1) {
-        const value = rows.taken.at(rows.pool.at(operation.parts, position));
+        const value = rows.taken(rows.at(operation.parts, position));
         const text = suffix(frame, source, value);
-        if (operation.parts.count === 2 || is<Reference | TextLiteral>(frame.link.tree.expressions.at(text))) parts.append(text);
+        const input = variableOf(frame, text);
+        const same = input !== null && base !== null && input.same(base);
+        if (!same && (operation.parts.count === 2 || is<Reference | TextLiteral>(frame.link.tree.expressions.at(text)))) parts.append(text);
         else {
             const type = frame.link.plain(intrinsicString);
             parts.append(frame.keep(text, type));
         }
     }
-    const target = placeValue(frame, source, place);
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value = binary(frame.link.tree, operatorAdd, target, parts.at(position));
         frame.statement(new Assign(target, value));
@@ -138,7 +141,6 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
     if (operation.same(builtEndsWith)) return runtimeEndstext;
     if (operation.same(builtSplit)) return runtimeSplittext;
     if (operation.same(builtReplaceAll)) return runtimeReplaceevery;
-    if (operation.same(builtUnits)) return runtimeCountbytes;
     if (operation.same(builtTrim)) return runtimeTrimtext;
     if (operation.same(builtUpper)) return runtimeUppertext;
     if (operation.same(builtLower)) return runtimeLowertext;
@@ -153,8 +155,7 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
     if (operation.same(builtPrevious)) return runtimePreviousplace;
     if (operation.same(builtCode)) return runtimeCodeatplace;
     if (operation.same(builtFromCode)) return runtimeTextfromcode;
-    if (operation.same(builtCodeAt)) return runtimeCharacterat;
-    return operation.same(builtWidth) ? runtimeCharacterwidth : null;
+    return null;
 }
 
 // The operations of a text: positions, parts, searches, replacements, numbers and back.

@@ -28,8 +28,8 @@ function method(link: mut<Link>, source: Source, child: uint32, type: TypeId, ou
     for (let i: uint32 = 0; i < count; i += 1) inputs.append(member(link.tree, wrapper, captureName(i)));
     let signature = new IdList<Parameter>();
     for (let i: uint32 = 0; i < source.program.types.parameterCount(type); i += 1) {
-        const formal = source.program.types.input(type, i);
-        const form = valueType(link, formal.type);
+        const formal = source.program.types.parameterType(type, i);
+        const form = valueType(link, formal);
         const binding = link.tree.bindings.add(new Binding("value"));
         signature.append(link.tree.parameters.add(new Parameter(conventionRead, binding, form)));
         inputs.append(reference(link.tree, binding));
@@ -53,8 +53,8 @@ export function combine(frame: mut<Frame>, source: Source, id: ExternalId, input
     const child = instance.calls.lookup(frame.current.position, input + 1);
     const fixed = instance.functions.lookup(frame.current.position, input + 1);
     if (child === null || fixed === null) throw new Error("Missing device callback instance");
-    const signature = source.program.rows.externals.at(id).signature;
-    const type = source.program.rows.inputs.at(source.program.rows.pool.at(signature.inputs, input)).type;
+    const signature = source.program.external(id).signature;
+    const type = source.program.input(source.program.at(signature.inputs, input)).type;
     const bound = frame.link.names.functions.deviceTrait(id, input);
     const trait = frame.link.library(bound.module, bound.name);
     const output = valueType(frame.link, source.program.types.resultType(type));

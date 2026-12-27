@@ -28,7 +28,7 @@ function presence(link: mut<Link>, union: ExpressionId, arm: TypeId): Expression
 }
 
 function testArm(frame: mut<Frame>, source: Source, operation: Test, tag: ExpressionId, position: uint32): ExpressionId {
-    const arm = source.code.body.rows.pool.at(operation.arms, position);
+    const arm = source.code.body.at(operation.arms, position);
     const number = integer(frame.link.tree, armTag(source.program, arm));
     return binary(frame.link.tree, operatorEqual, tag, number);
 }
@@ -42,7 +42,7 @@ export function test(frame: mut<Frame>, source: Source, variables: Variables, op
         return give(frame, source, variables, operation.result, new Result(known, true));
     }
     if (onlyArm(source.program, spot.type) !== null) {
-        const arm = source.code.body.rows.pool.at(operation.arms, 0);
+        const arm = source.code.body.at(operation.arms, 0);
         const value = presence(frame.link, spot.value, arm);
         return give(frame, source, variables, operation.result, new Result(value, false));
     }
@@ -110,9 +110,10 @@ function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
 }
 
 export function widen(frame: mut<Frame>, source: Source, variables: Variables, operation: Widen): void {
-    const content = source.slot(operation.result).content;
+    const row = source.code.conversion(frame.current);
     // What gave a `null` ran before, and the union only says that there is nothing.
-    const given = absence(source.program, operation.from) ? frame.link.tree.expressions.add(absent) : stored(frame, source, operation.value, operation.from, content);
-    const value = content.owned() ? widenValue(frame.link, operation.from, operation.to, given) : widenLoan(frame.link, operation.from, operation.to, given);
+    const empty = row.absent && row.possible.count === 1;
+    const given = empty ? frame.link.tree.expressions.add(absent) : stored(frame, source, operation.value, row.from, row.access);
+    const value = row.access.owned() ? widenValue(frame.link, row.from, row.to, given) : widenLoan(frame.link, row.from, row.to, given);
     give(frame, source, variables, operation.result, new Result(value, false));
 }

@@ -3,10 +3,11 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Block } from "@core/storage/block";
 import type { Verified } from "@core/bodies/verified";
 import type { Body } from "@core/bodies/body";
-import { Advance, Await, Scope, Start, Yield } from "@core/operations/control";
-import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
+import { Scope } from "@core/operations/control";
+import type { OperationId, OperationRow } from "@core/operations/operation";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
+import { pauses } from "./access.js";
 import type { Levels } from "./level.js";
 
 // The points in a block or in an operation: the numbers of the first and of the last one. Both are zero if there is none.
@@ -22,10 +23,6 @@ export class PointRange implements ImplicitlyCopyable {
     any(): boolean { return this.last !== 0; }
 }
 
-function point(operation: Operation): boolean {
-    return is<Start | Await | Yield>(operation) || (is<Advance>(operation) && operation.waits);
-}
-
 // The points where a body can wait. They have the numbers 1, 2, … in the order in which the body is written.
 export class Points {
     count: uint32;
@@ -37,7 +34,7 @@ export class Points {
 
     constructor(outline: Outline, levels: Levels, code: Verified) {
         const body: borrow<Body> = code.body;
-        const allOperations = body.rows.operations.count();
+        const allOperations = body.operationCount();
         this.firsts = zeros(allOperations);
         this.lasts = zeros(allOperations);
         this.followed = zeros(allOperations);
@@ -45,7 +42,7 @@ export class Points {
         let count: uint32 = 0;
         for (let place: uint32 = 0; place < levels.count(); place += 1) {
             const id = levels.ordered(place);
-            if (!code.reached(id) || !point(body.rows.operations.at(id).operation)) continue;
+            if (!code.reached(id) || !pauses(code, id)) continue;
             count += 1;
             this.add(outline, id, count);
         }
@@ -57,7 +54,7 @@ export class Points {
             const block = levels.operation(id).block;
             this.followed.replace(id.position, later.at(block));
             // What is in a scope belongs to the block around it.
-            if (this.lasts.at(id.position) !== 0 && !is<Scope>(body.rows.operations.at(id).operation)) later.replace(block, place);
+            if (this.lasts.at(id.position) !== 0 && !is<Scope>(body.row(id).operation)) later.replace(block, place);
         }
     }
 
@@ -74,14 +71,18 @@ export class Points {
 
     within(id: OperationId): PointRange { return new PointRange(this.firsts.at(id.position), this.lasts.at(id.position)); }
     follows(id: OperationId): boolean { return this.followed.at(id.position) !== 0; }
-    // One more than the place of the next operation with points behind this one in its block, or zero.
-    next(id: OperationId): uint32 { return this.followed.at(id.position); }
+    // Is the first use hidden by the entry test of a later group? The input of the
+    // boundary operation still belongs to the preceding group.
+    separates(first: OperationId, position: uint32, after: boolean): boolean {
+        const next = this.followed.at(first.position);
+        return next !== 0 && (next <= position || (after && next === position + 1));
+    }
 
     inside(body: Body, block: Block): PointRange {
         let first: uint32 = 0;
         let last: uint32 = 0;
         for (let position: uint32 = 0; position < block.count; position += 1) {
-            const range = this.within(body.rows.operation(block, position));
+            const range = this.within(body.operation(block, position));
             if (first === 0) first = range.first;
             if (range.any()) last = range.last;
         }

@@ -1,7 +1,7 @@
-import type { Field } from "@core/storage/layout";
+import { Cleanup, type Field } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { move, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { kindArray, kindList, kindMutex, kindShared, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -10,7 +10,7 @@ import { plainType } from "../../layout/shape.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched, onlyArm, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeAddressof, runtimeDroparm, runtimeEndvalue, runtimeFailure, runtimeForget, runtimeReleases, runtimeStartshared, runtimeSteparray, runtimeStepbox, runtimeSteplist,
+import { runtimeAddressof, runtimeDeferarm, runtimeDroparm, runtimeEndvalue, runtimeFailure, runtimeForget, runtimeReleases, runtimeStartshared, runtimeSteparray, runtimeStepbox, runtimeSteplist,
     runtimeStepmap, runtimeStepmaybe, runtimeStepmaybebox, runtimeStepshared, runtimeTakefrom, runtimeUnionarm } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -20,7 +20,7 @@ import { operatorEqual, operatorIs } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, Handler, If, Inferred, jumpBreak, Protect, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
-import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
+import { applied, applied2, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { negated } from "../control/control.js";
 import { containerRelease, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, take, typeValue } from "../frame/expression.js";
@@ -55,8 +55,8 @@ function drops(step: mut<Step>, statements: mut<IdList<Statement>>): void {
 // The parts of a class or a record: the hook, then each planned field, the last one first.
 function parts(step: mut<Step>): List<Block> {
     let blocks = createList<Block>();
-    const cleanup = step.link.program.rows.cleanup(step.type);
-    const hook = cleanup === null ? null : cleanup.hook;
+    const cleanup = step.link.program.cleanup(step.type);
+    const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
     if (hook !== null && step.link.names.reached(hook)) {
         let statements = new IdList<Statement>();
         const place = step.place();
@@ -131,6 +131,9 @@ function arms(step: mut<Step>): IdList<Statement> {
         const inside = armType(step.link, arm);
         let one = new IdList<Statement>();
         if (step.link.layout.releasing.has(arm)) {
+            const list = step.list();
+            const deferred = applied2(step.link, runtimeDeferarm, inside, words, list);
+            call(step.link, one, deferred);
             const place = applied(step.link, runtimeUnionarm, inside, words);
             if (step.link.layout.boxes.has(arm)) step.each(one, runtimeStepbox, place, arm);
             else step.end(one, arm, place);

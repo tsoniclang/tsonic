@@ -4,10 +4,13 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { AggregateConstant, type Constant, type ConstantId, FilledConstant, PatternConstant, TextConstant } from "@core/storage/constant";
 import type { ModuleConstantKey } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
-import type { Field } from "@core/storage/layout";
+import { Cleanup } from "@core/storage/layout";
 import type { BodyList } from "@program/rows/body-list";
-import { LoanFlow } from "@program/loans/flow";
+import type { Selection } from "@program/targets/selection/selection";
+import type { LoanFlow } from "@program/loans/flow";
+import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
+import { rowAt, rowCount } from "@platform/list";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
@@ -41,20 +44,21 @@ export class Bits {
     private numbers: Uint32Vector;
     private last: uint32;
 
-    constructor(program: Program, bodies: BodyList, places: Graph, boxes: Boxes) {
+    constructor(program: Program, selection: Selection, places: Graph, boxes: Boxes) {
         this.others = zeros(program.types.count());
         this.tags = zeros(program.types.count());
-        for (let position: uint32 = 0; position < program.types.count(); position += 1) {
-            const type = new Id<TypeRow>(position);
-            if (program.types.open(type)) continue;
+        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+            const type = rowAt(selection.demand, i).subject;
+            if (!is<Id<TypeRow>>(type)) continue;
+            const position = type.position;
             if (boxes.has(type) || !simple(program, type)) this.others.replace(position, 1);
             if (tagged(program, type) && !plainType(program, type)) this.tags.replace(position, 1);
         }
         places.spread(this.others);
         places.spread(this.tags);
-        this.numbers = zeros(program.rows.constants.count());
+        this.numbers = zeros(program.values());
         this.last = 0;
-        for (let position: uint32 = 0; position < program.rows.constants.count(); position += 1) {
+        for (let position: uint32 = 0; position < program.values(); position += 1) {
             const id = new Id<Constant>(position);
             const home = this.home(program, id);
             // The loan of a union is a value of its own.
@@ -63,16 +67,15 @@ export class Bits {
             this.numbers.replace(position, this.last);
         }
         let texts = false;
-        for (let position: uint32 = 0; position < program.rows.moduleConstants.count(); position += 1) {
-            const value = program.rows.moduleConstants.at(new Id<ModuleConstantKey>(position)).value;
-            if (is<TextConstant>(program.rows.constants.at(value))) texts = true;
+        for (let position: uint32 = 0; position < program.constants(); position += 1) {
+            const value = program.constant(new Id<ModuleConstantKey>(position)).value;
+            if (is<TextConstant>(program.value(value))) texts = true;
             const home = this.home(program, value);
             if (!home.same(homeKept) || this.numbers.at(value.position) !== 0) continue;
             this.last += 1;
             this.numbers.replace(value.position, this.last);
         }
-        const loans = new LoanFlow(program, bodies);
-        if (texts) this.escaping(program, bodies, loans);
+        if (texts) this.escaping(program, selection.bodies, selection.loans);
     }
 
     // A module text that can be returned, stored in another object or lent to outside code needs a place beyond this call.
@@ -80,12 +83,16 @@ export class Bits {
         let leaves = zeros(loans.nodes.count());
         leaves.replace(loans.nodes.outside, 1);
         for (let body: uint32 = 0; body < bodies.count; body += 1) leaves.replace(loans.nodes.slots.result(program, bodies, body), 1);
-        for (let field: uint32 = 0; field < program.rows.fields.count(); field += 1) leaves.replace(loans.nodes.field(new Id<Field>(field)), 1);
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const fields = program.fieldsOf(new Id<TypeRow>(i));
+            if (fields === null) continue;
+            for (let field: uint32 = 0; field < fields.count; field += 1) leaves.replace(loans.nodes.field(program.at(fields, field)), 1);
+        }
         loans.towardsOrigins(leaves, zeros(loans.edgeCount()));
-        for (let position: uint32 = 0; position < program.rows.moduleConstants.count(); position += 1) {
+        for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const id = new Id<ModuleConstantKey>(position);
-            const value = program.rows.moduleConstants.at(id).value;
-            if (!is<TextConstant>(program.rows.constants.at(value)) || this.numbers.at(value.position) !== 0) continue;
+            const value = program.constant(id).value;
+            if (!is<TextConstant>(program.value(value)) || this.numbers.at(value.position) !== 0) continue;
             if (leaves.at(loans.nodes.constant(id)) === 0) continue;
             this.last += 1;
             this.numbers.replace(value.position, this.last);
@@ -98,7 +105,7 @@ export class Bits {
     has(type: TypeId): boolean { return this.whole(type) && this.tags.at(type.position) === 0; }
 
     home(program: Program, id: ConstantId): ConstantHome {
-        const row = program.rows.constants.at(id);
+        const row = program.value(id);
         if (is<TextConstant>(row) && this.numbers.at(id.position) !== 0) return homeKept;
         if (is<AggregateConstant>(row)) return this.has(row.type) ? homeStatic : homeKept;
         if (is<FilledConstant>(row)) return this.has(row.type) ? homeStatic : homeKept;
@@ -113,7 +120,7 @@ export class Bits {
 }
 
 function unionConstant(program: Program, id: ConstantId): boolean {
-    const row = program.rows.constants.at(id);
+    const row = program.value(id);
     return is<AggregateConstant>(row) && program.types.kind(row.type).same(kindUnion);
 }
 
@@ -122,12 +129,18 @@ function simple(program: Program, type: TypeId): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindUnion) || kind.same(kindArray) || plainType(program, type)) return true;
     if (!ownStruct(program, type)) return false;
-    const fields = program.rows.fieldsOf(type);
+    // A wider native alignment can put the arm in a block. It then needs a copy and an end.
+    const row = program.classLayout(type);
+    if (row !== null) {
+        const request = program.attributes.find(row.origin, attrAlign);
+        if (request !== null && program.attributes.alignment(request) > 8) return false;
+    }
+    const fields = program.fieldsOf(type);
     // A type that no value of the running program has.
     if (fields === null) return false;
     for (let position: uint32 = 0; position < fields.count; position += 1) {
         if (!fieldAt(program, type, position).content.owned()) return false;
     }
-    const cleanup = program.rows.cleanup(type);
-    return cleanup === null || cleanup.hook === null;
+    const cleanup = program.cleanup(type);
+    return !is<Cleanup>(cleanup) || cleanup.hook === null;
 }

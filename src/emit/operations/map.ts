@@ -3,7 +3,7 @@ import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Find } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import { Error, type mut } from "@platform/core";
-import { builtExclude, builtFirst, builtFollowing, builtFound, builtGet, builtInclude, builtMap, builtPut, builtReplace,
+import { builtExclude, builtFound, builtGet, builtInclude, builtMap, builtPut, builtReplace,
     builtSet, builtTake } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
@@ -13,7 +13,7 @@ import { Binding } from "../../tree/binding.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { operatorGreaterEqual, operatorIsNot } from "../../tree/operator.js";
-import { Assign, Evaluate, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, Inferred, Protect, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { maybeValue, missingValue, someValue } from "../values/arm.js";
@@ -110,24 +110,39 @@ function put(frame: mut<Frame>, source: Source, id: OperationId, operation: Call
     return null;
 }
 
-// The old value of a map goes to its release by steps:
-//     var old = m.replace(k, v)
-//     if old is not None: release_2(takeoption(old^), loop)
+function local(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    const binding = frame.link.tree.bindings.add(new Binding(null));
+    frame.statement(new Inferred(binding, value, false));
+    return reference(frame.link.tree, binding);
+}
+
+// A hit keeps its original cell and the incoming value. End the old owner
+// through the step traversal, then install once, including the failed end.
 function change(frame: mut<Frame>, source: Source, operation: Call, map: TypeId): void {
     const value = source.program.types.argument(map, 1);
-    const place = onMap(frame, source, operation, "replace");
-    const inside = valueType(frame.link, value);
-    const type = typeOf1(frame.link, intrinsicOptional, inside);
-    const old = frame.keep(place, type);
-    const taken = take(frame.link.tree, old);
-    const inner = runtimeCall(frame.link, runtimeTakeOption, taken);
-    const end = released(frame.link, value, inner, frame.loop);
-    const there = filled(frame.link, old);
+    const prepared = onMap(frame, source, operation, "prepare");
+    const staged = local(frame, prepared);
+    const there = filled(frame.link, staged);
+    frame.enter();
+    const taken = take(frame.link.tree, staged);
+    const present = runtimeCall(frame.link, runtimeTakeOption, taken);
+    const update = local(frame, present);
+    const old = method0(frame.link.tree, update, "detach");
+    const end = released(frame.link, value, old, frame.loop);
     frame.enter();
     frame.statement(new Evaluate(end, true));
+    const body = frame.leave();
+    frame.enter();
+    const moved = take(frame.link.tree, update);
+    const store = method0(frame.link.tree, moved, "install");
+    frame.statement(new Evaluate(store, true));
+    const always = frame.leave();
+    const release = frame.link.tree.block(body);
+    const install = frame.link.tree.block(always);
+    frame.statement(new Protect(release, null, install));
     const yes = frame.leave();
     frame.enter();
-    ended(frame, old);
+    ended(frame, staged);
     const no = frame.leave();
     branch(frame, there, yes, no);
 }
@@ -144,8 +159,6 @@ export function mapCall(frame: mut<Frame>, source: Source, id: OperationId, oper
         const entry = input(frame, source, operation, 0);
         return present(frame.link, entry);
     }
-    if (built.same(builtFirst)) return onMap(frame, source, operation, "first");
-    if (built.same(builtFollowing)) return onMap(frame, source, operation, "following");
     if (built.same(builtInclude)) return plainCall(frame, source, id, operation, runtimeIncludekey);
     if (built.same(builtExclude)) return plainCall(frame, source, id, operation, runtimeExcludekey);
     if (built.same(builtPut)) return put(frame, source, id, operation, target.type);
@@ -163,7 +176,7 @@ export function find(frame: mut<Frame>, source: Source, variables: Variables, id
     const key = operand(frame, source, operation.key);
     const entry = method1(frame.link.tree, map, "find", key);
     if (!operation.fails) return give(frame, source, variables, operation.result, new Result(entry, false));
-    const place = frame.link.place(source.code.body.rows.operations.at(id).origin);
+    const place = frame.link.place(source.code.body.row(id).origin);
     const needed = runtimeCall2(frame.link, runtimeNeedentry, entry, place);
     give(frame, source, variables, operation.result, new Result(needed, false));
 }

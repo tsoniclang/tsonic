@@ -12,8 +12,8 @@ export function linkTurn(options) {
 }
 
 export function emit(program, root, names) {
-    const options = api.createOptions(), wanted = new Set(names);
-    api.programEntries(program).forEach((entry, position) => { if (entry.root === root && wanted.has(entry.name)) api.selectEntry(options, position); });
+    const options = api.createOptions();
+    for (const name of names) api.selectName(options, root, name);
     if (api.externals(program).some(({ id }) => id === turn)) linkTurn(options);
     const used = linkBoundary(program, options);
     const { project, diagnostic } = api.emitMojo(program, options);

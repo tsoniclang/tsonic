@@ -70,11 +70,11 @@ struct Epoll(Waiting):
         watch.known = error == 0
         return error
 
-    def cancel(self, descriptor: Int32, writing: Bool, mut watch: Watch):
+    def cancel(self, descriptor: Int32, writing: Bool, mut watch: Watch) -> Bool:
         if watch.reader or watch.writer:
-            _ = self.arm(descriptor, not writing, watch)
-        else:
-            self.remove(descriptor, watch)
+            return self.arm(descriptor, not writing, watch) == 0
+        self.remove(descriptor, watch)
+        return True
 
     def remove(self, descriptor: Int32, mut watch: Watch):
         if watch.known:
@@ -86,7 +86,7 @@ struct Epoll(Waiting):
         var address = timeout.value() if timeout else 0
         return external_call["epoll_pwait2", Int32](self.descriptor, Pointer(to=self.events), Int32(64), address, Int(0))
 
-    def deliver(self, count: Int32, mut watches: List[Watch], mut ready: List[Token]) -> Bool:
+    def deliver(self, count: Int32, mut watches: List[Watch], mut ready: List[Token], mut failed: List[Token]) -> Bool:
         var rang = False
         for position in range(Int(count)):
             var mask = self.events[position * 3]
@@ -98,5 +98,6 @@ struct Epoll(Waiting):
                 var broken = (mask & brokenmask) != 0
                 watch.answer(broken or (mask & readmask) != 0, broken or (mask & writemask) != 0, ready)
                 if watch.reader or watch.writer:
-                    _ = self.arm(descriptor, Bool(watch.writer), watch)
+                    if self.arm(descriptor, Bool(watch.writer), watch) != 0:
+                        watch.answer(True, True, failed)
         return rang

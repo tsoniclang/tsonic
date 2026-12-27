@@ -1,3 +1,4 @@
+import { pattern, type Pattern } from "@program/reads/pattern";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Constant } from "@core/storage/constant";
@@ -6,7 +7,7 @@ import { type NamedElement, type Parts, Unpack, UnpackList } from "@core/operati
 import type { Taken } from "@core/storage/place";
 import type { Run } from "@core/storage/run";
 import type { Split } from "@core/operations/split";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { kindArray } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
@@ -44,7 +45,7 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     const object = frame.keep(value, form);
     let empties = false;
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
-        const slot = source.code.body.rows.pool.at(operation.parts, position);
+        const slot = source.code.body.at(operation.parts, position);
         const spot = field(frame.link, source, new Spot(object, type, ownedPassing), position);
         const moves = spot.content.owned() && !still(source.program, spot.type);
         if (moves) empties = true;
@@ -102,52 +103,44 @@ class Elements implements ImplicitlyCopyable {
     }
 }
 
-// The positions before `width` without a name.
-function gaps(frame: mut<Frame>, source: Source, operation: UnpackList): IdList<Expression> {
-    let items = new IdList<Expression>();
-    let start: uint32 = 0;
-    for (let next: uint32 = 0; next < operation.named.count; next += 1) {
-        const position = namedAt(source, operation.named, next).position;
-        for (let gap = start; gap < position; gap += 1) items.append(integer(frame.link.tree, gap));
-        start = position + 1;
-    }
-    for (let gap = start; gap < operation.width; gap += 1) items.append(integer(frame.link.tree, gap));
-    return move(items);
-}
-
 function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
-    return source.code.body.rows.elements.at(source.code.body.rows.pool.at(named, position));
+    return source.code.body.element(source.code.body.at(named, position));
 }
 
-// The elements without a name: `skippedof(view, [1])` and `tailof(view, width)`.
-function others(frame: mut<Frame>, source: Source, variables: Variables, operation: UnpackList, elements: Elements): void {
-    const skipped = operation.others.skipped;
-    const tail = operation.others.tail;
-    if (skipped !== null) {
-        const items = gaps(frame, source, operation);
-        const none = items.count() === 0;
-        const at = list(frame.link.tree, items);
+// One run of symbolic intervals for the skipped items, then the optional tail.
+// An open end is the actual count. Never expand an interval into individual indices.
+function others(frame: mut<Frame>, source: Source, variables: Variables, ranges: Pattern, elements: Elements): void {
+    let bounds = new IdList<Expression>();
+    for (let i: uint32 = 0; i < ranges.count(); i += 1) {
+        const row = ranges.at(i);
+        const target = row.destination;
+        if (target === null) continue;
+        const after = row.after;
+        if (after !== null && after !== row.first) {
+            bounds.append(integer(frame.link.tree, row.first));
+            bounds.append(integer(frame.link.tree, after));
+        }
+        if (i + 1 < ranges.count()) {
+            const next = ranges.at(i + 1).destination;
+            if (next !== null && next.same(target)) continue;
+        }
         const view = elements.view(frame);
-        let value = runtimeCall2(frame.link, runtimeSkippedof, view, at);
-        if (tail === null) value = beyond(frame, operation.width, view, none ? null : at);
-        give(frame, source, variables, skipped, new Result(value, false));
+        const end = integer(frame.link.tree, row.first);
+        let value: ExpressionId;
+        if (after !== null) {
+            const gaps = list(frame.link.tree, bounds);
+            value = runtimeCall2(frame.link, runtimeSkippedof, view, gaps);
+        } else if (bounds.count() === 0) value = runtimeCall2(frame.link, runtimeTailof, view, end);
+        else {
+            let inputs = new IdList<Expression>();
+            inputs.append(view);
+            inputs.append(list(frame.link.tree, bounds));
+            inputs.append(end);
+            value = runtimeCalls(frame.link, runtimeSkippedfrom, inputs);
+        }
+        give(frame, source, variables, target, new Result(value, false));
+        bounds = new IdList<Expression>();
     }
-    if (tail === null) return;
-    const width = integer(frame.link.tree, operation.width);
-    const view = elements.view(frame);
-    const value = runtimeCall2(frame.link, runtimeTailof, view, width);
-    give(frame, source, variables, tail, new Result(value, false));
-}
-
-// Without a rest those behind the last position are skipped too.
-function beyond(frame: mut<Frame>, width: uint32, view: ExpressionId, at: ExpressionId | null): ExpressionId {
-    const start = integer(frame.link.tree, width);
-    if (at === null) return runtimeCall2(frame.link, runtimeTailof, view, start);
-    let inputs = new IdList<Expression>();
-    inputs.append(view);
-    inputs.append(at);
-    inputs.append(start);
-    return runtimeCalls(frame.link, runtimeSkippedfrom, inputs);
 }
 
 function elements(frame: mut<Frame>, source: Source, variables: Variables, operation: UnpackList): void {
@@ -166,7 +159,8 @@ function elements(frame: mut<Frame>, source: Source, variables: Variables, opera
         const item = parts.at(frame, source, row.position, source.slot(row.slot).type);
         give(frame, source, variables, row.slot, new Result(item, false));
     }
-    others(frame, source, variables, operation, parts);
+    const ranges = pattern(source.code.body, frame.current);
+    others(frame, source, variables, ranges, parts);
     parts.end(frame);
 }
 
@@ -187,7 +181,7 @@ function halves(frame: mut<Frame>, source: Source, variables: Variables, id: Ope
         let inputs = new IdList<Expression>();
         inputs.append(at);
         inputs.append(counted(frame.link, view));
-        inputs.append(frame.link.place(source.code.body.rows.operations.at(id).origin));
+        inputs.append(frame.link.place(source.code.body.row(id).origin));
         const check = runtimeCalls(frame.link, runtimeSplitcheck, inputs);
         frame.statement(new Evaluate(check, true));
     }

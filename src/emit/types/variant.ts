@@ -5,7 +5,7 @@ import { ownedPassing, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanForm, loanWide } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { absence, armTag, scalarUnion } from "../../layout/union.js";
-import { runtimeArmloan, runtimeDroparm, runtimeFailure, runtimeLoanarm, runtimeLoanwide, runtimePartsof, runtimePutarm, runtimePutbits, runtimeTakefrom,
+import { runtimeArmloan, runtimeDroparm, runtimeFailure, runtimeLoanarm, runtimeLoanwide, runtimePartsof, runtimePutarm, runtimePutbits, runtimeUnpackarm,
     runtimeUnionarm, runtimeUnionLoan, runtimeUnionParts, runtimeUnionwords, runtimeWidearm, runtimeWideLoan,
     runtimeWordsin } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -17,7 +17,7 @@ import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, ComputedName, conventionEnd, conventionMake, conventionNamed, conventionRead, Outcome, Type } from "../../tree/type.js";
-import { applied, applied2, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
+import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
 import { noArm } from "../values/arm.js";
 import { ending, structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke1, invoke2, load, member, method0, reference, typeValue } from "../frame/expression.js";
@@ -228,8 +228,8 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
         const words = own(link, "words");
         let end: Statement = new Evaluate(words, false);
         if (link.layout.releasing.has(arm)) {
-            const place = stored(link, arm, words);
-            const value = runtimeCall(link, runtimeTakefrom, place);
+            const inside = armType(link, arm);
+            const value = applied(link, runtimeUnpackarm, inside, words);
             end = ending(link, arm, value, loop);
         } else {
             const inside = armType(link, arm);

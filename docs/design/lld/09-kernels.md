@@ -1,9 +1,10 @@
 # 9. Kernel output
 
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+
 A local kernel function has the number of its device entry binding in its name. Mojo checks these names across all branches of the enclosing submit method.
 
-The [shared program](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/25-kernels.md)
-supplies the selected calls, ordered captures, accesses, checks and features.
+Read `Selection.kernels` and domain demand from shared part 24, Selection.
 Only a linked native package supplies a device. An application that does not
 link such a package has no dependency on MAX. The module `gpu:core`
 reexports the types from `@tsonic/simd`. A processor vector alone does
@@ -13,7 +14,7 @@ not require a device or a kernel launch.
 
 | File | Responsibility |
 | --- | --- |
-| `src/selection/native.ts` | Link the launch to its provider, without selecting device calls. |
+| `src/selection/links.ts` | Validate demanded device bindings and native signatures. Use the same selected provider order as the host. |
 | `src/emit/operations/call.ts`, `closure.ts` | Substitute a concrete launch value for the kernel argument. |
 | `src/emit/adapters/kernel.ts` | Emit the struct, capture encoding and submission. |
 | `src/emit/routine.ts`, `src/emit/body.ts` | Emit the selected device routines using the ordinary value and control forms. |
@@ -30,12 +31,14 @@ the concrete type as a compile-time argument. It owns the queue and grid.
 The host builds the values in source order and gives them to the operation
 at the position of the kernel input.
 
-Ask the shared kernel plan for the next enabled question under the current answers. A nested feature that is never tested in this branch needs no variant.
+Follow the checks and polarity of KernelInstance at their operations. Emit branches only for feature uses under their enclosing guards. Do not query a second feature-selection service.
 Use `plan.has(name)` to select the closed variant and `plan.require(name)`
 for each of its requirements. Register source positions with
 `plan.place(id, text)`. Use `plan.encode(value, mode)` on each encoded
 leaf. Modes 1, 2 and 3 mean read, write and cells respectively. The plan
 owns retention, alias checks and mapping host handles to device values.
+
+For `gpu.each(n, at=>f(at.index))` retain the host owners required by the plan. Use each KernelCapture with its FixedFunction, position and valueSlot in the given order. Bind kernels by the inputs relation and omit ordinary output for exclusive uses. A provider check must belong to the declared launch contract. Apply the checked accesses and alias checks at that launch.
 
 A projection inherits the mode of an enclosing wrapper. A missing child
 ends path matching for that branch. No sibling can supply its mode.
@@ -59,14 +62,10 @@ The plan enqueues the concrete closure using the native closure API.
 ## Device routine
 
 Bind a device instance to a separate function. It receives its position
-as context, then its captures in declaration order and its ordinary inputs. A call uses the selected binding directly. There is no loop of host
-tasks, erased callback, allocation of a function table or raising path.
+as context, then its captures in launch order and its ordinary inputs. A call uses the selected binding directly. There is no loop of host
+tasks, erased callback, allocation of a function table or native exception path. Use explicit failure branches below.
 Use native named fields for the declared value type of the position.
-For a checked native call append the unsigned 32-bit place after the
-written inputs. For an explicit check emit a guard before an invalid
-access or division and call `noted(at, code, place)` on failure. Leave
-the result zero or omit the store, then continue. No device code aborts.
-The provider returns the recorded failure at the next wait.
+For a native checked operation pass the registered origin id. Use the provider note and the next host wait as in shared part 0, Device kernels.
 
 First run a kernel with a buffer and a scalar, and check four distinct
 outputs. Also verify separate host use, selected features, alias rejection,
@@ -85,20 +84,11 @@ the encoded field, with the same type arguments. Check those arguments
 against the documented native generic and the concrete projection at
 the call. Keep all other bindings and checks of part 6.
 
-Only this target adds the device instances' native uses to the links.
-A closure that is only a kernel still has its environment and its release
-on the host. It has no dispatch entry for a call. Bind specialized host
-calls by the shared instance number. Within each emitted host module
-the tree holds the corresponding submissions and device routines.
-Start each variant with the entry and give a name to a routine when
-a selected call needs it. A call in a discarded arm adds no routine.
+Use Supply in host then device order. Descriptor-only uses need no device link. Retain independent host sites.
 
-Every specialization of an ordinary function or closure has its own
-host binding. If it suspends, its frame and step have the same selection.
-The loop and sequence dispatch use distinct frame numbers for these
-variants. Only a direct call can choose a specialized host, including
-a call through a known function value. Its environment is still required
-for release. No unspecialized copy is added to a function table.
+Preserve host capture lifetime through submission. Bind emitted variants by supplied instance and position. Device uses add no host dispatch.
+
+Bind KernelInstance by body and fixed environment. Host frames follow part 5. Never infer a specialization.
 A nested nullary function with captures by value and a type selected
 from a parent type are forms of the Mojo tree. Their syntax belongs to
 the printer. The backend never writes an unparsed source fragment.
@@ -106,7 +96,7 @@ the printer. The backend never writes an unparsed source fragment.
 | Files | Responsibility |
 | --- | --- |
 | `command/links.ts`, `libraries/native.ts`, `compiler/target.d.ts` | Match launch parameters, view inputs and implicit positions |
-| `src/selection/kernels.ts`, `names.ts`, `callables.ts`, `src/project/emission.ts` | Select names, environments and required native links for a device target |
+| `src/selection/kernels.ts`, `names.ts`, `callables.ts`, `src/project/emission.ts` | Name device environments and bind supplied links |
 | `src/tree/statement.ts`, `type.ts`, `src/printer/code.ts`, `types.ts` | Capturing definitions and associated types |
 | `src/emit/types/arrow.ts`, `dispatch.ts`, `src/emit/module.ts` | Separate host dispatch from submission |
 | `src/selection/frames.ts`, `src/emit/types/activation.ts`, `frames.ts`, `sequence.ts`, `typing.ts` | Host specialization of suspended bodies |
@@ -140,30 +130,15 @@ For an operation with role shared, supply the element type, constant
 extent and unique source site as parameters to the method. A dynamic
 allocation through an ordinary input needs no such parameters.
 
-## Continuing after a failed check
+## Failed checks
 
-Emit the comparison at the verified bound operation when
-`Bound.check(test)` requires it. An acknowledged element in an ordinary
-build needs neither a comparison nor a fallback place. Keep checks on
-every other access, including a nested subscript in the index. Record a failed
-check there, before evaluating the next operation. Save the comparison
-by device instance and operation position. When forming a place, use the bound
-of the element step to select storage. Form the address of the real
-element only in the valid branch. On the other branch the place is a
-local zero of the element type, including for a loan or a later write.
-A statically valid element needs neither a comparison nor local storage.
+Follow shared part 25 for device checks. A kernel has no failure exit. Record the first error with its source position and continue through every barrier. Deliver that error at the next host wait. Keep host launch and wait exits on their ordinary routes.
 
-Evaluate integer operands once, in order. On a zero divisor record code 2.
-In checked signed division also guard the smallest integer divided by
-negative one. On failure the result stays zero. The valid branch uses
-the same nonraising arithmetic as a proved operation on the host.
-For other failing arithmetic or integer narrowing record code 5.
-For a failed conversion from floating point to a whole number use 6. Invalid
-parts and splits produce empty spans and record bounds code 1.
+Test before forming an address. Skip an invalid store. Read zero or lend zeroed scratch for a failed projection, discarding changes to it. An invalid part or split yields empty spans. Report bounds as 1. For `dst[i]=a/b` a zero divisor records 2 and writes zero at a valid i. Guard signed overflow too. Use 3 for a literal failure, 4 for an invalid lane, 5 for other checked arithmetic and 6 for invalid float conversion. Failed numeric operations give zero.
 
 | Files | Responsibility |
 | --- | --- |
-| `src/emit/adapters/checks.ts`, `src/emit/frame/kernel.ts`, `src/emit/values/place.ts` | Check, remember and select a valid place, guard integer division |
+| `src/emit/adapters/checks.ts`, `src/emit/frame/kernel.ts`, `src/emit/values/place.ts` | guard address formation and record the first failure |
 | `src/emit/operations/list.ts`, `compute.ts`, `parts.ts` | Apply device guards at the verified operation |
 | `src/emit/adapters/numeric.ts`, `slice.ts`, `view.ts`, `src/emit/values/number.ts` | Checked results for numbers and slices, span construction and counts |
 | `src/runtime/catalog.ts`, `numbers/number.mojo`, `collections/slice.mojo` | Nonraising checked calculations shared with host operations |

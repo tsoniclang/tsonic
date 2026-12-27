@@ -66,7 +66,7 @@ export function placeUntil(frame: mut<Frame>, source: Source, id: PlaceId, count
     const root = place.root;
     let spot = is<Id<Slot>>(root) ? slotSpot(frame, source, root) : constantSpot(frame, source, root);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const step = source.code.body.rows.steps.at(source.code.body.rows.pool.at(place.steps, position));
+        const step = source.code.body.step(source.code.body.at(place.steps, position));
         spot = after(frame, source, spot, step);
     }
     return spot;
@@ -75,7 +75,7 @@ export function placeUntil(frame: mut<Frame>, source: Source, id: PlaceId, count
 export function placeValue(frame: mut<Frame>, source: Source, id: PlaceId): ExpressionId { return placeSpot(frame, source, id).value; }
 
 function constantSpot(frame: mut<Frame>, source: Source, root: ModuleConstantId): Spot {
-    const row = source.program.rows.moduleConstants.at(root);
+    const row = source.program.constant(root);
     // A device-only reference has no host binding. Feature and failure texts belong to the checked operation.
     if (frame.link.gpu.device !== null) {
         const value = source.program.types.kind(row.type).same(kindString)
@@ -186,7 +186,7 @@ function common(frame: mut<Frame>, source: Source, spot: Spot, step: SharedStep)
     const held = spot.content.owned() ? heldChange : heldRead;
     const tag = member(frame.link.tree, spot.value, "tag");
     for (let position: uint32 = 0; position < step.fields.count; position += 1) {
-        const row = source.code.body.rows.members.at(source.code.body.rows.pool.at(step.fields, position));
+        const row = source.code.body.member(source.code.body.at(step.fields, position));
         const at = row.position;
         if (at === null) throw new Error("A field that only an instance knows");
         const inside = arm(frame.link, spot, row.member);
