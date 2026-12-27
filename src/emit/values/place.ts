@@ -1,3 +1,4 @@
+import type { Binding } from "../../tree/binding.js";
 import { fieldName } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
@@ -83,7 +84,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (selected === null) return null;
             value = selected;
         } else if (is<ElementStep>(step)) {
-            const index = elementIndex(tree, frame, program, step);
+            const index = elementIndex(frame, step);
             const selected = element(tree, new Forms(program, frame.layout), type, new Address(value, access.write, false), index);
             if (selected === null) return null;
             value = selected;
@@ -115,14 +116,22 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
     return tree.expressions.add(new Load(pointerToEntry, false));
 }
 
-function elementIndex(tree: mut<Tree>, frame: Frame, program: Program, step: ElementStep): Id<Expression> | null {
+function elementIndex(frame: Frame, step: ElementStep): Id<Binding> | Id<Constant> {
     const index = step.index;
-    if (is<Id<Constant>>(index)) return constant(tree, new Forms(program, frame.layout), index);
-    return tree.read(frame.name(index));
+    if (is<Id<Constant>>(index)) return index;
+    return frame.name(index);
 }
 
 function element(tree: mut<Tree>, forms: Forms, type: TypeId, owner: Address,
-    at: Id<Expression> | null): Id<Expression> | null {
+    index: Id<Binding> | Id<Constant>): Id<Expression> | null {
+    if (is<Id<Binding>>(index)) {
+        const current = tree.element(index);
+        if (current !== null) {
+            const reference = tree.read(current);
+            return tree.dereference(reference);
+        }
+    }
+    const at = is<Id<Constant>>(index) ? constant(tree, forms, index) : tree.read(index);
     if (at === null) return null;
     const kind = forms.program.types.kind(type);
     if (kind.same(kindList)) return tree.expressions.add(new Element(owner.place, at, owner.mutable, null));

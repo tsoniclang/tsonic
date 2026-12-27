@@ -4,7 +4,7 @@ import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import type { Binding } from "./binding.js";
+import { Binding } from "./binding.js";
 import { Block } from "./block.js";
 import { Address, Variable, Load, VerifiedAccess } from "./expression.js";
 import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
@@ -116,6 +116,23 @@ export class Tree {
 
     private references: Uint32Vector;
 
+    // The checked position is private to this round and names one
+    // element of one source. Keep the iterator's reference beside it.
+    private elements: Uint32Vector;
+
+    bindElement(this: mut<Tree>, at: Id<Binding>): void {
+        const item = this.bindings.add(new Binding(0, null, false, null));
+        this.markReference(item);
+        this.elements.extend(at.position + 1);
+        this.elements.replace(at.position, item.position + 1);
+    }
+
+    element(at: Id<Binding>): Id<Binding> | null {
+        if (at.position >= this.elements.count()) return null;
+        const item = this.elements.at(at.position);
+        return item === 0 ? null : new Id<Binding>(item - 1);
+    }
+
     markReference(this: mut<Tree>, id: Id<Binding>): void {
         this.references.extend(id.position + 1);
         this.references.replace(id.position, 1);
@@ -141,6 +158,7 @@ export class Tree {
         this.declarations = new IdList<Statement>();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.references = new Uint32Vector(0xffff_ffff);
+        this.elements = new Uint32Vector(0xffff_ffff);
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
         this.attributes = new Rows<Mark>();

@@ -216,7 +216,11 @@ export class Writer {
         const exhausted = tree.block(ended);
         if (paths !== null) return request(tree, this.ending, op, paths, exhausted);
         const item = op.item;
-        if (is<Element>(item)) return new ReadNext(id.position, this.frame.name(item.at), "element", exhausted);
+        if (is<Element>(item)) {
+            const at = this.frame.name(item.at);
+            tree.bindElement(at);
+            return new ReadNext(id.position, at, "element", exhausted);
+        }
         if (is<Entry>(item)) return new ReadNext(id.position, this.frame.name(item.at), "entry", exhausted);
         if (is<Scalar>(item)) return new ReadNext(id.position, this.frame.name(item.value), "scalar", exhausted);
         return internal("traversal item", siteOf(program, code.body.row(id).origin));
