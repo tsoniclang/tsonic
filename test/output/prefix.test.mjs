@@ -67,8 +67,53 @@ fn main() {
 }`);
 });
 
+test("scalar list growth allocates only the destination buffers and keeps the old prefix on failure", () => {
+    const { project, diagnostic } = emit(marker + `
+export function grow(n: int32, fail: boolean): int32[] {
+    let xs: int32[] = [];
+    try {
+        for (let i: int32 = 0; i < n; i += 1) {
+            xs = [...xs, i, item(fail && i === 2)];
+        }
+    } catch (e) {}
+    return move(xs);
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+${readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8")}
+fn main() {
+    let before = ALLOCATIONS.load(Relaxed);
+    let xs = library::grow(1024, false);
+    let allocations = ALLOCATIONS.load(Relaxed) - before;
+    assert_eq!(xs.len(), 2048);
+    for i in 0..1024 { assert_eq!(&xs[2*i..2*i+2], &[i as i32, 42]); }
+    assert!(allocations <= 12, "{allocations} allocations");
+    assert_eq!(library::grow(5, true), [0, 42, 1, 42]);
+}`);
+});
+
+test("later operands see the old list and a changing operand preserves the copied prefix", () => {
+    const { project, diagnostic } = emit(`
+function change(xs: mut<int32[]>): int32 { xs.add(9); return int32(xs.count); }
+export function read(): int32[] {
+    let xs: int32[] = [2];
+    xs = [...xs, 4, int32(xs.count)];
+    return move(xs);
+}
+export function write(): int32[] {
+    let xs: int32[] = [2];
+    xs = [...xs, 4, change(xs)];
+    return move(xs);
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, `fn main() {
+        assert_eq!(library::read(), [2, 4, 1]);
+        assert_eq!(library::write(), [2, 4, 2]);
+    }`);
+});
+
 test("joining a single text suffix allocates only the geometric destination buffers", () => {
-    const growth = readFileSync(new URL("../cost/growth/main.ts", import.meta.url), "utf8");
+    const growth = readFileSync(new URL("../test/cost/growth.ts", import.meta.resolve("@tsonic/host/build")), "utf8");
     const { project, diagnostic } = emit(growth);
     assert.equal(diagnostic, null);
     runClient(project, `

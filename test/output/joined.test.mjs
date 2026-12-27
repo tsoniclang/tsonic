@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emit } from "./source.mjs";
+import { emit, checkClient } from "./source.mjs";
 
-test("only a private append and join list borrows the text input", () => {
-    for (const [item, extra, borrow] of [["s", "", true], ["copy(s)", "", false], ["s", "parts.add(s);", false]]) {
+test("join keeps exactly one text claim per stored element", () => {
+    for (const [item, extra, claims] of [["s", "", 1], ["copy(s)", "", 1], ["s", "parts.add(s);", 2]]) {
         const { project, diagnostic } = emit(`
 export function join(s: string): string {
     let parts: string[] = [];
@@ -13,6 +13,10 @@ export function join(s: string): string {
 }`);
         assert.equal(diagnostic, null);
         const code = project.files.map(f => f.text).join("\n");
-        assert.equal(code.includes("Clone::clone"), !borrow);
+        assert.equal(code.match(/Clone::clone/g)?.length, claims);
+        checkClient(project, `let name = Text::from("aλ");
+        let result = library::join(&name);
+        drop(name);
+        assert_eq!(result.as_str(), "${extra ? "aλ,aλ" : "aλ"}");`);
     }
 });

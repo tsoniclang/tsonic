@@ -9,6 +9,7 @@ struct Checked;
 static ALLOCATOR: Checked = Checked;
 static BLOCKS: AtomicUsize = AtomicUsize::new(0);
 pub static REQUESTED: AtomicUsize = AtomicUsize::new(0);
+pub static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
 static BYTES: AtomicUsize = AtomicUsize::new(0);
 
 #[cfg(not(miri))]
@@ -69,6 +70,7 @@ unsafe impl GlobalAlloc for Checked {
         }
         // GlobalAlloc's default realloc uses this same path for the new size.
         REQUESTED.fetch_add(layout.size(), Relaxed);
+        ALLOCATIONS.fetch_add(1, Relaxed);
         if BLOCKS.fetch_add(1, Relaxed) == usize::MAX
             || BYTES.fetch_add(layout.size(), Relaxed) > usize::MAX - layout.size()
         {

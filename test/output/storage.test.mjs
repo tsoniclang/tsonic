@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
-import { emit } from "./source.mjs";
+import { emit, checkClient } from "./source.mjs";
 import { runClient } from "../support/build.mjs";
 
 for (const conditional of [false, true]) {
@@ -196,7 +196,9 @@ export function run(): Task<int32> {
         const text = project.files.map(file => file.text).join("\n");
         assert.match(text, /pub async unsafe fn closure_\d+\(.*\*mut /);
         assert.match(text, /task::begin\(closure_\d+\(_env\.cast\(\)\)/);
-        assert.match(text, /\.await/);
+        assert.match(text, /\(\*environment\d+\)\.field0[\s\S]*task::ready\([\s\S]*\.wait\(\)/);
+        checkClient(project, `let task = unsafe { library::run()?.transfer() };
+        assert!(matches!(task.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`);
     });
 }
 
@@ -300,8 +302,8 @@ export function extend(n: int32): int32[] {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/list::extend_one\(/g)?.length, 3);
-    assert.doesNotMatch(code, /list::spread_slice/);
+    assert.doesNotMatch(code, /list::spread/);
+    checkClient(project, `assert_eq!(library::extend(7), [1, 7, 9, 7]);`);
 });
 
 for (const scalar of [true, false]) {

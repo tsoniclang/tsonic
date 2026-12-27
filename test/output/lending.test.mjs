@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
-import { emit } from "./source.mjs";
+import { emit, checkClient } from "./source.mjs";
 
 function caller(body) {
     const { project, diagnostic } = emit(`
@@ -90,7 +90,7 @@ export function run(xs: owned<int32[]>): uint32 {
     assert.match(rust, /: &mut Vec<i32>/);
 });
 
-test("fixed projections preserve addresses and the sole slice access uses get", () => {
+test("fixed projections preserve addresses and slice accesses check once each", () => {
     for (const type of ["int32[4]", "Slice<int32>", "int32[2][4]"]) {
         const item = type === "int32[2][4]" ? "a[0][1]" : "a[1]";
         const { project, diagnostic } = emit(
@@ -99,9 +99,12 @@ test("fixed projections preserve addresses and the sole slice access uses get", 
         const text = project.files.map(file => file.text).join("\n");
         assert.doesNotMatch(text, /\.as_(mut_)?ptr\(\)/);
         if (type === "Slice<int32>") {
-            assert.match(text, /\.get_mut\(/);
-            assert.match(text, /\.get\(/);
-            assert.doesNotMatch(text, /slice::check|\.add\(/);
+            assert.deepEqual(text.match(/slice::check|\.add\(/g), ["slice::check", ".add(", "slice::check", ".add("]);
+            assert.doesNotMatch(text, /\.get(_mut)?\(/);
+            checkClient(project, `let mut xs = [0, 1, 0];
+        assert_eq!(library::change(&mut xs)?, 4);
+        assert_eq!(library::change(&mut xs[..1]).unwrap_err().place(), "main.ts:1:55");
+        assert_eq!(xs, [0, 4, 0]);`);
             continue;
         }
         for (const access of ["const", "mut"]) {
@@ -197,7 +200,8 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
-    assert.match(code, /let Some\(element\d+\).*\.get\(.*fault::bounds[\s\S]*unreachable!\(\)/);
+    assert.match(code, /slice::check[\s\S]*return Err[\s\S]*\.add\([\s\S]*unreachable!\(\)/);
+    checkClient(project, `assert_eq!(library::read(&vec![]).unwrap_err().place(), "main.ts:1:51");`);
 });
 
 test("a raw address of the original pointer accesses no storage", () => {
@@ -274,7 +278,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         // Do not turn that loan into one of an intermediate owned copy.
         if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
         const direct = !expression.startsWith("copy(");
-        assert.equal(/ = &\(\*_v\d+\)\.field0;/.test(text), direct, expression);
+        assert.equal(/(?: = &\(\*_v\d+\)\.field0;|external_\d+\(&\(\*_v\d+\)\.field0,)/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
     }
 });
@@ -464,9 +468,10 @@ test("the checked request creates one iterator and retains each round's index", 
 test("a producer restores its owner only when the request delivers an item", () => {
     const { project, diagnostic } = emit(`
         function* rows(): Sequence<int32> { yield 7; yield 9; }
-        export function run(): int32 {
+        export function run(): int32 { return consume(rows()); }
+        function consume(stream: owned<Sequence<int32>>): int32 {
             let total: int32 = 0;
-            for (const item of rows()) { total += item; if (total > 0) break; }
+            for (const item of move(stream)) { total += item; if (total > 0) break; }
             return total;
         }
     `);
@@ -476,6 +481,7 @@ test("a producer restores its owner only when the request delivers an item", () 
     assert.equal(body.match(/items\.give\(/g)?.length, 2);
     assert.match(body, /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, value\) => \{\s*\1 = Some\(rest\);/);
     assert.match(body, /Advance::Exhausted =>/);
+    checkClient(project, `assert_eq!(library::run()?, 7);`);
 });
 
 test("insertion admits the end and element access still excludes it", () => {

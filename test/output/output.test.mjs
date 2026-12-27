@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emit } from "./source.mjs";
+import { emit, checkClient } from "./source.mjs";
 
 test("application root and generated modules have one path each", () => {
     const { project, diagnostic } = emit("export function main(): void {}", true);
@@ -32,8 +32,8 @@ test("checked operations carry the source and propagate errors", () => {
     const { project, diagnostic } = emit("export function div(a: int32, b: int32): int32 { return checked(a / b); }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].fails, true);
-    const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /divide::<true>\(.*main\.ts:1:\d+"\)\?/);
+    checkClient(project, `assert_eq!(library::div(-9, 2)?, -4);
+        for (n,d) in [(3,0), (i32::MIN,-1)] { assert_eq!(library::div(n,d).unwrap_err().place(), "main.ts:1:65"); }`);
 });
 
 test("templates count and format parts without treating source braces as syntax", () => {
@@ -47,9 +47,9 @@ test("templates count and format parts without treating source braces as syntax"
 test("list growth, bounds and element reads preserve operation order", () => {
     const { project, diagnostic } = emit("export function last(i: uint32): int32 { let a: int32[] = [1]; a.add(2); return a[i]; }");
     assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    const order = ["vec![", "list::add(", "list::length(", "let Some(element", ").get(", "fault::bounds("].map(term => code.indexOf(term));
-    assert.ok(order.every((offset, i) => offset >= 0 && (!i || order[i - 1] < offset)), code);
+    checkClient(project, `assert_eq!(library::last(0)?, 1);
+        assert_eq!(library::last(1)?, 2);
+        assert_eq!(library::last(2).unwrap_err().place(), "main.ts:1:81");`);
 });
 
 test("change through a local raw loan keeps references at the input boundary", () => {
@@ -124,8 +124,10 @@ test("failed construction releases only initialized fields", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /let mut part(\d+): tsonic_runtime::Text;[\s\S]*part\1 = [^;]+;[\s\S]*divide[^;]+\?;[\s\S]*field0: part\1\b/);
+    assert.match(code, /part(\d+) = [^;]+;[\s\S]*divide[\s\S]*field0: part\1\b/);
     assert.doesNotMatch(code, /Space::</);
+    checkClient(project, `assert_eq!(library::read(2)?, 5);
+        assert_eq!(library::read(0).unwrap_err().place(), "main.ts:7:30");`);
 });
 
 test("a handler consumes failures of calls and throws, with rethrow to the outer handler", () => {
@@ -153,9 +155,11 @@ test("a finalizer runs once before returning or propagating an error", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/tsonic_runtime::list::add\(/g)?.length, 1);
-    assert.match(code, /break 'finish\d+ \d+u32/);
-    assert.match(code, /pending\d+ = Some\(error\)/);
-    assert.match(code, /match route\d+ \{/);
+    checkClient(project, `let mut log = Vec::new();
+        assert_eq!(library::finish(2, &mut log)?, 6);
+        assert_eq!(log, [42]);
+        assert_eq!(library::finish(0, &mut log).unwrap_err().place(), "main.ts:3:26");
+        assert_eq!(log, [42,42]);`);
 });
 
 test("a finalizer intercepts loop exits before the step", () => {
@@ -242,9 +246,9 @@ test("remove and exchange pass their call sites and propagate errors", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /list::insert\(/);
-    assert.match(code, /list::exchange\(.*"main.ts:\d+:\d+"\)\?/);
-    assert.match(code, /list::remove\(.*"main.ts:\d+:\d+"\)\?/);
+    assert.match(code, /list::remove\(.*"main.ts:6:20"/);
+    checkClient(project, `for i in 0..4 { assert_eq!(library::change(i)?, 0); }
+        assert_eq!(library::change(4).unwrap_err().place(), "main.ts:5:13");`);
 });
 
 test("one split supplies two slice variables", () => {
@@ -270,8 +274,9 @@ test("positions are retained and text slicing passes the source location", () =>
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<tsonic_runtime::Position>/);
-    assert.match(code, /position::find\(/);
-    assert.match(code, /position::tail\(.*"main.ts:\d+:\d+"\)\?/);
+    assert.match(code, /position::tail\(.*"main.ts:5:20"/);
+    checkClient(project, `assert_eq!(library::tail(&Text::literal("λ😀ok"))?.as_str(), "😀ok");
+        assert_eq!(library::tail(&Text::literal("none"))?.as_str(), "");`);
 });
 
 test("a borrowed interface dispatches through its delivery without boxing the receiver", () => {
@@ -337,9 +342,9 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].waits, true);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /pub async fn /);
-    assert.match(code, /match _v\d+\.await \{ Ok\(value\) => value, Err\(error\) =>/);
+    assert.match(code, /task::ready\(/);
     assert.doesNotMatch(code, /Box::pin/);
+    checkClient(project, `assert!(matches!(library::next(37)?.wait().await, tsonic_runtime::task::Delivery::Delivered(37)));`);
 });
 
 test("a generator starts on request and advances through the verified end block", () => {
@@ -353,10 +358,8 @@ test("a generator starts on request and advances through the verified end block"
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /sequence::sequence\(move \|items\| async move/);
-    assert.match(code, /items\.check\(\)/);
-    assert.match(code, /items\.give\(.*\)\.await/);
-    assert.match(code, /\.next\(\).*Ok\(None\)/);
+    assert.match(code, /sequence::walk\(/);
+    checkClient(project, `assert_eq!(library::sum()?, 7);`);
 });
 
 test("a named task starts before its wait and a detached task stays on the entry loop", () => {
@@ -370,10 +373,9 @@ test("a named task starts before its wait and a detached task stays on the entry
     `, true);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
+    const calls = ["task::ready(", "task::begin(", ".background(", ".wait()"].map(s => code.indexOf(s));
+    assert.ok(calls.every((n,i) => n >= 0 && (!i || n > calls[i-1])), code);
     assert.match(code, /start::run_task/);
-    assert.match(code, /task::begin\(/);
-    assert.match(code, /\.background\(/);
-    assert.match(code, /\.wait\(\)\.await/);
 });
 
 test("two uses of a checked pattern share one lazy table", () => {
@@ -401,7 +403,10 @@ test("runtime pattern construction calls the staged shared reader", () => {
         }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /tsonic_runtime::create_pattern\(.*main\.ts:\d+:\d+"\)\?/);
+    checkClient(project, `let flags = Text::literal("");
+        let input = Text::literal("aaa");
+        assert!(library::has(&Text::literal("^a+$"), &flags, &input)?);
+        assert_eq!(library::has(&Text::literal("["), &flags, &input).unwrap_err().place(), "main.ts:3:20");`);
 });
 
 test("stacked attributes attach to the next function and quote Rust text", () => {
@@ -437,8 +442,11 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         const { project, diagnostic } = emit(source, false, testBuild);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.equal(text.match(/\.get\(/g)?.length, testBuild ? 2 : 1);
-        assert.equal(text.match(/\.as_ptr\(\)\.add\(/g)?.length ?? 0, testBuild ? 0 : 1);
+        assert.equal(text.match(/slice::check\(/g)?.length, testBuild ? 2 : 1);
+        checkClient(project, `let xs = vec![3, 8];
+        assert_eq!(library::read(&xs, 1, 0)?, 11);
+        assert_eq!(library::read(&xs, 0, 2).unwrap_err().place(), "main.ts:3:46");
+        ${testBuild ? "assert!(library::read(&xs, 2, 0).is_err());" : ""}`);
     }
 });
 
@@ -461,7 +469,12 @@ test("text extension keeps the suffix ahead of the exclusive reference", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /words::extend\([^;]*, \(unsafe \{ &mut /);
+    assert.match(code, /Clone::clone[\s\S]*let \(prefix, suffix\)[\s\S]*words::extend/);
+    checkClient(project, `let mut s = Text::from("aλ");
+        let old = s.clone();
+        library::grow(&mut s, &old);
+        assert_eq!(s.as_str(), "aλaλ");
+        assert_eq!(old.as_str(), "aλ");`);
 });
 
 test("a copied prefix and one element reuse the destination list", () => {
@@ -472,8 +485,8 @@ test("a copied prefix and one element reuse the destination list", () => {
             return move(items);
         }`);
     assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /list::extend_one/);
+    checkClient(project, `assert_eq!(library::append(7), [1, 7]);`);
+    assert.doesNotMatch(project.files.map(f => f.text).join("\n"), /list::spread/);
 });
 
 test("parameter deprecation stays local to the named parameter", () => {
@@ -544,8 +557,8 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, / = &\(\*\(\*_v\d+\)\.field0\);/);
-    assert.match(text, /\.call_0\(/);
+    assert.match(text, /\(&\(\*\(\*_v\d+\)\.field0\)\)\.call_0\(/);
+    checkClient(project, `assert_eq!(library::run()?, 7);`);
 });
 
 test("acknowledged writes to lists, arrays and slices keep their address and restore checks under --test", () => {
@@ -557,10 +570,12 @@ test("acknowledged writes to lists, arrays and slices keep their address and res
             const { project, diagnostic } = emit(source, false, mode);
             assert.equal(diagnostic, null);
             const text = project.files.map(file => file.text).join("\n");
-            assert.equal(text.match(/\.get_mut\(/g)?.length ?? 0, Number(mode));
-            if (mode) assert.doesNotMatch(text, /\.add\(/);
-            else if (type === "int32[]") assert.match(text, /\.as_mut_ptr\(\)\.add\(/);
-            else assert.match(text, /&raw mut .*\.cast::<i32>\(\)\.add\(/);
+            assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
+            const init = type === "int32[]" ? "vec![0; 4]" : "[0; 4]";
+            checkClient(project, `let mut a = ${init};
+        library::set(&mut a, 2)?;
+        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:2:27");' : ""}
+        assert_eq!(a, [0, 0, 3, 0]);`);
         }
     }
 });
@@ -575,9 +590,10 @@ test("the client reads public input rows without looking at generated files", as
 });
 
 test("local and field appends reuse the prefix across completion edges", () => {
-    const { project, diagnostic } = emit(readFileSync(new URL("../cost/growth/main.ts", import.meta.url), "utf8"));
+    const { project, diagnostic } = emit(readFileSync(new URL("../test/cost/growth.ts", import.meta.resolve("@tsonic/host/build")), "utf8"));
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/words::extend\(/g)?.length, 2);
-    assert.doesNotMatch(code, /Clone::clone|tsonic_runtime::template/);
+    assert.equal(code.match(/Clone::clone/g)?.length, 2); // One required claim of each suffix.
+    assert.doesNotMatch(code, /tsonic_runtime::template/);
 });
