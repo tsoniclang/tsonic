@@ -318,7 +318,7 @@ These extend the [scalar stages](02-functions.md). The same body checker, expres
 
 A place identifies storage before an operation acts on it. A local, a receiver, an object under construction or a computed value can be its root. A field projection records its base, selected field declaration, field position, referent type and content mode. Each step points back to the previous one. Construct a path in constant work per step. Walk it iteratively from the root when needed. Keep the source node of each projection. A use of a place selects an action. Selecting a field does not read the receiver as a whole.
 
-`Bindings` supplies the declaration and field position. `Headers.component` supplies the field type. The field header supplies its content mode. A read-only or inaccessible projection cannot gain rights by grouping it or passing through another name. For direct readonly and loan fields of a constructor, typing tracks whether no path, some paths or every path has filled the field. A first store installs the cell. After a join or loop, writing a possibly filled readonly field is FIELD06 and ambiguous loan installation is LOAN01. A definitely filled mutable loan is written through. Verification checks the selected operation independently. A constructor cannot take a field out. A terminal method can.
+`Bindings` supplies the declaration and field position. `Headers.resolveComponent` reads the field type from `Headers.component` and resolves a missing substitution for the receiver type. The field header supplies its content mode. A read-only or inaccessible projection cannot gain rights by grouping it or passing through another name. For direct readonly and loan fields of a constructor, typing tracks whether no path, some paths or every path has filled the field. A first store installs the cell. After a join or loop, writing a possibly filled readonly field is FIELD06 and ambiguous loan installation is LOAN01. A definitely filled mutable loan is written through. Verification checks the selected operation independently. A constructor cannot take a field out. A terminal method can.
 
 For a loan, distinguish the cell holding the loan from the place it denotes. Installing a parameter, a local loan or a loan field writes the cell. Reading or assigning through that loan uses a `TargetStep`. A store through a mutable view can change the referent. Replacing an object that contains a loan also has to satisfy the lifetime of its destination, including the origins of a returned mutable place. Section 5 gives the two independent checks.
 
@@ -342,8 +342,9 @@ function duplicate(x: File): File {
 | Written `move(p)` | Check that this place can be taken and use `Move` with the explicit transfer origin, even for a scalar |
 | Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |
-| Read input whose type is copied implicitly, if no origin of the result names it | Copy the place when the argument has its turn, and lend the copy. Pass a constant directly or lend the temporary of a computed value |
-| Other read input | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
+| Read receiver | Always lend the receiver, even when its type is implicitly copyable |
+| Read argument whose type is copied implicitly, if no origin of the result names it | Copy the place when the argument has its turn, and lend the copy. Pass a constant directly or lend the temporary of a computed value |
+| Other read argument | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
 | Mutable input | Lend a writable place for change |
 | Result by loan | Install the selected loan in the result slot and check its support before return |
 
