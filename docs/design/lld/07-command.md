@@ -7,6 +7,10 @@ The Mojo command configures package discovery, emission and output. Build settin
 Report target-specific input paths to the [shared writer](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#7-writing-the-output).
 Its single ordered set includes every installation path and the resolved
 package folder, even when several paths identify the same installation.
+Keep the actual path at each read of a conda record, a native dependency’s `pixi.toml`
+or the selected Mojo package directory or archive. Reader retains them in read order
+until emit hands them to `output.uses` for check and build. Shared part 21 §7
+owns duplicate removal and checks both the spelling and real path before replacement.
 
 ## 1. Files
 
@@ -76,11 +80,11 @@ manifest or task and invokes no platform command.
 | `mojo` | the pinned version |
 | `start` | `start.mojo` for an application and `null` for a library |
 | `files` | paths of generated Mojo modules. The command adds the runtime, native links and manifest separately. |
-| `exports` | selected root, exported spelling, defining module, Mojo name, entry failure and task flags |
+| `exports` | source module name of the selected `root`, exported `name`, defining Mojo `module`, `symbol`, `fails` and `waits` |
 | `types` | transitive public forms, names, modules, kinds, parts, origins, selected aliases and code extensions from part 1 |
 | `packages` | name, version and content of each Mojo package that was described, once in the order the reader first read the packages |
 
-Use shared output/json helpers and the reader’s package identities. Print part 1’s allocated module and symbol verbatim. Exercise colliding functions from a native client.
+Use shared output/json helpers and the reader’s package identities. Read `root` from the module at Entry.root. Print part 1’s allocated module and symbol verbatim. For two roots re-exporting one implementation, publish two root and name pairs with the same module and symbol. Exercise colliding functions from a native client.
 
 ## 6. How the command is built
 
@@ -138,6 +142,8 @@ Require a clean check before `tsonic build`. Run the printed Mojo invocation
 in that environment and compare the application's output with its expected result.
 
 ## 7. Tests
+
+Exercise both check and build with a read path leading into an earlier output. Require FILE04 before any replacement. Check two distinct roots exporting aliases of one function in the manifest.
 
 | Proof | Group |
 | --- | --- |
