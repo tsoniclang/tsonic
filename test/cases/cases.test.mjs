@@ -55,15 +55,31 @@ function refusals(rows) {
 
 test("every accepted case with an entry has an output, and Mojo accepts those that nobody calls", async context => {
     const wrong = [], rows = [], counts = { emitted: 0, "without an entry": 0, "with links that stand in": 0 };
-    for await (const { name, projects, called, linked, failed } of emittedCases()) {
+    for await (const { name, projects, hold, linked, failed } of emittedCases()) {
         if (failed !== undefined) { wrong.push(name + ": " + failed); continue; }
         counts[projects.length === 0 ? "without an entry" : linked ? "with links that stand in" : "emitted"] += 1;
-        if (!called && !linked) rows.push({ name, projects });
+        if (!linked && hold.length > 0) rows.push({ name, projects: hold });
     }
     const built = refusals(rows);
-    context.diagnostic(Object.entries(counts).map(([name, count]) => count + " " + name).join(", ") + ", " + built.count + " outputs without a call built");
+    context.diagnostic(Object.entries(counts).map(([name, count]) => count + " " + name).join(", ") + ", " + built.count + " selections with uncalled entries built");
     assert.equal([...wrong, ...built.wrong].length, 0, [...wrong, ...built.wrong].join("\n"));
     assert.ok(built.count > 0);
+});
+
+test("the native build covers a partly called library and an identical name on a second root", async () => {
+    const first = { instance: "first", module: "common", logical: "entry.ts", path: "src/entry.ts" };
+    const text = "export function main(): int32 { return 1; }";
+    const { hold } = projectsOf({
+        modules: [{ ...first, text }, { ...first, instance: "second", text }],
+        roots: [["first", "common"], ["second", "common"]], library: true,
+        accepted: ["main", "main"], calls: [{ call: "main", gives: 1 }],
+    });
+    assert.deepEqual(hold.map(project => project.manifest.exports[0].module), ["tsonic_program.second.common"]);
+    const mixed = projectsOf({
+        source: text + "\nexport function other(): int32 { return 2; }", library: true,
+        accepted: ["main", "other"], calls: [{ call: "main", gives: 1 }],
+    });
+    assert.deepEqual(mixed.hold, mixed.projects);
 });
 
 test("shared refuses every excluded signature at the slice that needs an owner", context => {

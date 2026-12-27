@@ -14,6 +14,9 @@ import { environment } from "../support/environment.mjs";
 const platform = { name: "node", version: JSON.parse(readFileSync("package.json", "utf8")).version, tsonic: "test/support/platform" };
 const skip = process.env.TSONIC_SELF !== "1", own = join(folder, "compiler"), finished = join(folder, "finished");
 
+const prebuilt = process.env.TSONIC_MOJO_PREBUILT;
+const native = skip ? prebuilt : join(finished, "bin/tsonic-mojo");
+
 if (!skip) {
     const path = process.env.TSONIC_SELF_REVISIONS;
     assert.ok(path, "Set TSONIC_SELF_REVISIONS to the source revision list");
@@ -90,7 +93,7 @@ test("the compiler that Mojo built gives the same output as Node over two genera
     same(reference, contents(output, "second-output"));
 });
 
-test("the two hosts give identical source literals for both widths of float", { skip }, () => {
+test("the two hosts give identical source literals for both widths of float", { skip: !native }, () => {
     const at = placed("literals", "test/command/hello", [], "src/main.ts", () => [
         "const value: float32 = 0.1;",
         "const tiny: float32 = 1.40129846e-45;",
@@ -106,14 +109,14 @@ test("the two hosts give identical source literals for both widths of float", { 
         assert.equal(code, 0, errors);
         return contents(join(at, "out/mojo"), name);
     }
-    same(build(command, "node-literals"), build([join(finished, "bin/tsonic-mojo")], "native-literals"));
+    same(build(command, "node-literals"), build([native], "native-literals"));
 });
 
-test("the finished command works where neither `node` nor `npm` can be found", { skip }, () => {
+test("the finished command works where neither `node` nor `npm` can be found", { skip: !native }, () => {
     const at = placed("alone", "test/command/hello", []), empty = join(folder, "empty"), env = { ...process.env, PATH: "/usr/bin:/bin" };
     mkdirSync(empty);
     for (const name of ["node", "npm"]) writeFileSync(join(empty, name), "#!/bin/sh\nexit 99\n", { mode: 0o755 });
-    const run = word => limited(join(finished, "bin/tsonic-mojo"), [word], { cwd: at, env: { ...env, PATH: empty + ":" + env.PATH } });
+    const run = word => limited(native, [word], { cwd: at, env: { ...env, PATH: empty + ":" + env.PATH } });
     assert.match(run("--version").out, /^tsonic-mojo \d/);
     for (const word of ["check", "build"]) {
         const { code, errors } = run(word);
