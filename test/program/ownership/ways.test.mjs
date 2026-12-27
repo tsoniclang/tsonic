@@ -133,3 +133,95 @@ test("only the precise release of a known function loses the failure edge", () =
     }
     assert.equal(checked, 11);
 });
+
+function effectsOf(program, name) {
+    return [...api.closedEffects(program)].filter(row => row.body === name).map(row => row.fails).sort();
+}
+
+function selected(program, name) {
+    return [...api.selectedBodies(program, "entry.ts", name)].sort();
+}
+
+test("a cleanup-only handler selects the call that lets an error out", () => {
+    const program = compile(`
+        function signal(): void { throw new Error("again"); }
+        function release<T extends Copyable>(x: owned<T>): void {
+            try { const held = move(x); } catch { signal(); }
+        }
+        export function plain(): void { release<int32>(1); }
+        export function pending(t: owned<Shared<Task<void>>>): void { release<Shared<Task<void>>>(move(t)); }
+        export function direct(t: owned<Task<void>>): void {
+            try { const held = move(t); } catch { signal(); }
+        }
+    `);
+    assert.deepEqual(effectsOf(program, "release"), [false, true]);
+    for (const name of ["pending", "direct"]) {
+        assert.deepEqual(effectsOf(program, name), [true]);
+        assert.ok(selected(program, name).includes("signal"));
+    }
+    assert.deepEqual(effectsOf(program, "plain"), [false]);
+    assert.ok(!selected(program, "plain").includes("signal"));
+});
+
+test("a call before replacing its callable input keeps the first supplier", () => {
+    const program = compile(`
+        function second(): void {}
+        function first(): void { throw new Error("first"); }
+        function through<T extends ImplicitlyCopyable>(f: owned<() => void>, x: owned<T>): void {
+            f();
+            f = second;
+            f();
+        }
+        function direct(f: owned<() => void>): void { f(); f = second; f(); }
+        export function alarm(): void { through<int32>(first, 2); }
+        export function quiet(): void { through<string>(second, "ok"); }
+        export function test(): void { direct(first); }
+    `);
+    assert.deepEqual(effectsOf(program, "alarm"), [true]);
+    assert.deepEqual(effectsOf(program, "test"), [true]);
+    assert.ok(selected(program, "alarm").includes("first"));
+    assert.ok(!selected(program, "quiet").includes("first"));
+});
+
+test("one Advance per native traversal, but ordinary calls for Indexed", () => {
+    const program = compile(`
+        class Bag implements Indexed<int32> {
+            items: int32[];
+            constructor() { this.items = [1]; }
+            count(): uint32 { return this.items.count; }
+            at(position: uint32): borrow<int32, this> { return this.items[position]; }
+        }
+        function* steps(): Sequence<int32> { yield 1; }
+        export function run(xs: int32[], m: Map<int32, int32>, s: string, bag: Bag): void {
+            for (const x of xs) {}
+            for (const e of m) {}
+            for (const ch of s) {}
+            for (const x of steps()) {}
+            for (const x of bag) {}
+        }
+    `);
+    assert.deepEqual([...api.traversals(program)].filter(t => t.body === "run").map(t => t.item),
+        ["Element", "Entry", "Scalar", "Produce"]);
+    const names = selected(program, "run");
+    for (const method of ["count", "at"]) assert.ok(names.includes(method), method);
+});
+
+test("an unselected signature alone does not demand its native class", () => {
+    const edge = "export declare class Holder<T> { private items: T[]; }";
+    const content = {
+        library: true, roots: [["app", "entry"]],
+        modules: [
+            { instance: "app", module: "entry", logical: "entry.ts", text: `
+                import { Holder } from "./edge";
+                export function discarded(x: Holder<int32>): void {}
+                export function run(): int32 { return 42; }` },
+            { instance: "app", module: "edge", logical: "edge.ts", text: edge,
+                named: [{ id: "edge#0", name: "Holder", facts: { category: "owner", release: "platform" } }] },
+        ],
+    };
+    const { program, diagnostics } = api.checkSource(build(api, projectOf(content)));
+    assert.deepEqual([...diagnostics].map(d => d.code), []);
+    assert.ok(program);
+    assert.deepEqual([...api.selectedExternals(program, "entry.ts", "run")], []);
+    assert.deepEqual([...api.selectedExternals(program, "entry.ts", "discarded")], ["Holder"]);
+});

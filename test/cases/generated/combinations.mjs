@@ -7,8 +7,7 @@ const holders = ["borrowing", "owning", "loan", "owner", "interface", "guard"];
 
 // Calculation. The path determines which occurrences are made. Closing an iterator leaves out the
 // resumption and may skip the use of an object that was already made.
-function expected(holder, place, choice) {
-    const canStay = ["owning", "owner", "interface"].includes(holder);
+function expected(place, choice, split) {
     const occurrence = i => [10 + i, 20 + i, 30 + i, 40 + i];
     const ordinary = ids => ({ gives: ids.reduce((s, i) => s + i, 0), log: ids.flatMap(occurrence) });
     switch (place) {
@@ -20,20 +19,20 @@ function expected(holder, place, choice) {
         case "thread": return ordinary([choice]);
         case "yield":
         case "await": {
-            if (place === "yield" && choice === 1) return { gives: [8], log: canStay ? [11, 31, 41] : occurrence(1) };
-            const sum = canStay ? 1 : 3;
-            const log = canStay ? [11, 8, 21, 31, 41] : [...occurrence(1), 8, ...occurrence(2)];
+            if (place === "yield" && choice === 1) return { gives: [8], log: split ? occurrence(1) : [11, 31, 41] };
+            const sum = split ? 3 : 1;
+            const log = split ? [...occurrence(1), 8, ...occurrence(2)] : [11, 8, 21, 31, 41];
             return { gives: place === "yield" ? [8, sum] : sum, log };
         }
         default: throw new Error(place);
     }
 }
 
-function observations(holder, place) {
+function observations(place, split) {
     const calls = [{ call: "events", gives: [] }];
     const waits = place === "task" || place === "await";
     for (const choice of waits ? [0] : place === "thread" ? [4, 7] : [0, 1]) {
-        const { log, ...value } = expected(holder, place, choice);
+        const { log, ...value } = expected(place, choice, split);
         const args = waits ? [] : [choice];
         calls.push({ call: "run", with: args, ...value });
         calls.push({ call: "events", gives: log });
@@ -79,7 +78,7 @@ function stage(holder, id, cut = "", exit = "", send = false) {
 } finally { ${check} note(40 + ${id}); }`;
 }
 
-function program(holder, place, wrong) {
+function program(holder, place, split) {
     const setup = "let total: int32 = 0;" + (holder === "guard" ? " const gate = new Mutex<int32>(0);" : "");
     const one = stage(holder, "1"), two = stage(holder, "2");
     const sync = body => `export function run(choice: int32): int32 { ${setup} ${body} return total; }`;
@@ -98,7 +97,6 @@ while (round < 3) {
 catch { ${two} } finally { ${stage(holder, "3")} }`);
         case "yield":
         case "await": {
-            const split = !wrong && ["borrowing", "loan", "guard"].includes(holder);
             const wait = (place === "await" ? "await later();" : "yield 8;") + " note(8);";
             const body = split ? one + "\n" + wait + "\n" + two : stage(holder, "1", wait);
             if (place === "await") return `export async function run(): Task<int32> { ${setup} ${body} return total; }`;
@@ -112,7 +110,6 @@ export function run(choice: int32): int32[] {
         case "task":
             return `export async function run(): Task<int32> { await later(); note(8); ${setup} ${one} return total; }`;
         case "thread":
-            if (wrong) return sent(holder);
             return transfer + "\n" + sync(holder === "owner" ? stage(holder, "choice", "", "", true)
                 : "const received = give(choice); " + stage(holder, "received"));
         default: throw new Error(place);
@@ -126,12 +123,28 @@ export function combinations(thread) {
         for (const holder of holders) {
             const name = holder + " / " + place, turn = place === "await" || place === "task";
             const prefix = (turn ? 'import { later } from "./turn";\n' : "") + common + "\n";
-            const make = wrong => ({ source: prefix + program(holder, place, wrong), boundary: true, turn });
-            rows.push({ name, ...make(false), calls: observations(holder, place) });
-            const crosses = (place === "await" || place === "yield") && ["borrowing", "loan", "guard"].includes(holder);
-            if (crosses || (thread && holder !== "owner")) {
-                const code = crosses ? "SUSPEND03" : holder === "guard" ? "LOCK01" : "BOUND01";
-                rows.push({ name: name + " / forbidden", ...make(true), refused: crosses && holder === "guard" ? [code, code] : [code] });
+            const pause = place === "await" || place === "yield";
+            const borrowed = holder === "borrowing" || holder === "loan";
+            const stageCase = split => ({
+                source: prefix + program(holder, place, split), boundary: true, turn,
+            });
+            if (pause && (borrowed || holder === "guard")) {
+                rows.push({ name: name + " / separate", ...stageCase(true), calls: observations(place, true) });
+            }
+            if (pause && holder === "guard") {
+                rows.push({ name: name + " / forbidden", ...stageCase(false), refused: ["SUSPEND03", "SUSPEND03"] });
+            } else {
+                rows.push({ name, ...stageCase(false), calls: observations(place, false) });
+            }
+            if (place === "await" && borrowed) {
+                const bind = holder === "loan" ? "const held: borrow<Item> = item;" : "const held = (): int32 => item.n;";
+                const use = holder === "loan" ? "held.n" : "held()";
+                const body = `export async function run(item: Item): Task<int32> { ${bind} await later(); return ${use}; }`;
+                rows.push({ name: name + " / caller", source: prefix + body, boundary: true, turn, refused: ["SUSPEND03"] });
+            }
+            if (thread && holder !== "owner") {
+                const code = holder === "guard" ? "LOCK01" : "BOUND01";
+                rows.push({ name: name + " / forbidden", source: prefix + sent(holder), boundary: true, turn, refused: [code] });
             }
         }
     }
@@ -140,8 +153,8 @@ export function combinations(thread) {
 
 export async function compareCombinations(compiler, thread, options) {
     const { counts } = await runSet(compiler, combinations(thread), options);
-    assert.equal(counts.programs - counts.refused, thread ? 6 : 42);
-    assert.equal(counts.refused, thread ? 5 : 6);
+    assert.equal(counts.programs - counts.refused, thread ? 6 : 46);
+    assert.equal(counts.refused, thread ? 5 : 4);
     return counts;
 }
 
