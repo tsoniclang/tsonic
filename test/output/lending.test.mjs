@@ -59,7 +59,7 @@ test("a returned value still owns its copy", () => {
     assert.match(text, /Clone::clone/);
 });
 
-test("a mutable argument prevents lending the other input", () => {
+test("an independent mutable argument leaves the reading input spare", () => {
     const text = caller(`
 function mark(count: mut<int32>, value: A | B): boolean {
     count += 1;
@@ -69,7 +69,7 @@ export function run(x: Row): boolean {
     let n: int32 = 0;
     return mark(n, x.value);
 }`);
-    assert.match(text, /Clone::clone/);
+    assert.doesNotMatch(text, /Clone::clone/);
 });
 
 test("one closed list type keeps distinct owned and borrowed representations", () => {
@@ -204,4 +204,22 @@ test("a raw address of the original pointer accesses no storage", () => {
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
     assert.match(code, /(?:return|=) _v0;/);
     assert.doesNotMatch(code, /&raw mut \(\*_v\d+\)/);
+});
+
+test("text field claims agree with the spare copy decision", async () => {
+    const { shared } = await import("../support/adapter.mjs");
+    const { readCases } = await shared("read.mjs");
+    const group = "ownership/transfers/spare-text:";
+    const rows = await readCases([group + "unchanged-fields", group + "changed-by-a-later-argument"]);
+    assert.equal(rows.length, 2);
+    for (const { name, content } of rows) {
+        const { project, diagnostic } = emit(content.source.join("\n"));
+        assert.equal(diagnostic, null);
+        const text = project.files.map(file => file.text).join("\n");
+        const stable = name === group + "unchanged-fields";
+        // The shared case has four readers, two for each storage form.
+        assert.ok([...text.matchAll(/\.field0\b/g)].length >= (stable ? 4 : 1));
+        const claims = [...text.matchAll(/Clone::clone\([^;\n]*\.field0\b/g)].length;
+        assert.equal(claims, stable ? 0 : 1, name);
+    }
 });

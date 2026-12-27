@@ -506,7 +506,7 @@ test("the program rejects duplicate exported symbols across library roots", () =
     assert.deepEqual(new Set([issue.site.instance, issue.related[0].instance]), new Set(["one", "two"]));
 });
 
-test("a native scalar reader borrows the field only across plain argument reads", () => {
+test("a native reader uses the verified field through a second argument call", () => {
     for (const [expression, result] of [
         ["this.source, this.at", "uint32"], ["copy(this.source), this.at", "uint32"],
         ["this.source, this.index()", "uint32"], ["this.source, this.at", "string"],
@@ -549,7 +549,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         // For an escaping result the verifier already borrowed the field.
         // Do not turn that loan into one of an intermediate owned copy.
         if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
-        const direct = expression === "this.source, this.at";
+        const direct = !expression.startsWith("copy(");
         assert.equal(/&raw const .*\.field0;/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
     }

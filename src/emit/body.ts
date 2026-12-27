@@ -124,6 +124,22 @@ export class Writer {
     private combined(tree: mut<Tree>, program: Program, code: Verified, rest: Block, out: mut<IdList<Statement>>): uint32 | Refusal {
         const id = code.body.rows.operation(rest, 0);
         const op = code.body.rows.operations.at(id).operation;
+        const pair = this.frame.uses.pair(id.position);
+        if (pair !== 0) {
+            if (is<Borrow>(op)) {
+                const issue = this.marker(tree, program, code, id, out);
+                return issue === null ? 1 : issue;
+            }
+            const loan = code.body.rows.operations.at(new Id<OperationRow>(pair - 1)).operation;
+            if (!is<Copy>(op) || !is<Borrow>(loan)) return internal("input copy pair", siteOf(program, code.body.rows.operations.at(id).origin));
+            // Evaluate the original place here. Only the temporary owner disappears.
+            const direct = new Borrow(loan.result, op.place, loan.access, loan.view);
+            const action = transfer(tree, this.frame, program, code, direct);
+            const end = action === null ? null : this.ending.write(tree, program, code, id, action);
+            if (end === null) return internal("reading input", siteOf(program, code.body.rows.operations.at(id).origin));
+            out.append(tree.addStatement(end));
+            return 1;
+        }
         if (is<Bound>(op) && op.check(this.frame.test)) {
             const skip = this.selection(tree, program, code, rest, out);
             if (is<Refusal>(skip)) return skip;
@@ -168,7 +184,7 @@ export class Writer {
     // read the list, so do not take the mutable reference until the access.
     private selection(tree: mut<Tree>, program: Program, code: Verified, block: Block, out: mut<IdList<Statement>>): uint32 | Refusal {
         const next = this.frame.uses.elements.following(code, block, 0, this.frame.test);
-        if (next === null) return 0;
+        if (next === null || this.frame.uses.pair(next.position) !== 0) return 0;
         const op = code.body.rows.operations.at(next).operation;
         let path: PlaceId;
         if (is<Copy>(op)) path = op.place;

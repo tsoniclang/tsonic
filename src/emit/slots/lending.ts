@@ -1,50 +1,48 @@
-import type { Instance } from "@core/bodies/function";
+import type { BodyRows } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
+import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { Fillers, wholeSlot } from "@core/bodies/fillers";
 import type { Verified } from "@core/bodies/verified";
 import type { Call } from "@core/operations/call";
-import type { Borrow, Copy } from "@core/operations/transfer";
-import type { InstanceKey } from "@core/storage/key";
-import { type Place, ArmStep, FieldStep, TargetStep } from "@core/storage/place";
+import { Copy } from "@core/operations/transfer";
+import type { ExternalKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
-import { type borrow, is, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindBoolean, kindNominal, kindRecord, kindUnion } from "@types/domains/domains";
-import { identity } from "../../layout/class.js";
 
-// A value projection only. Do not follow mutable aliases, handles, indices,
-// captures or static roots. The caller checks both late reads and cleanups.
-export function projection(program: Program, code: Verified, copy: Copy): boolean {
-    const field: borrow<Place> = code.body.rows.places.at(copy.place);
-    const root = field.root;
-    if (!is<Id<Slot>>(root) || field.steps.count === 0 || field.steps.count > 2) return false;
-    const slot: borrow<Slot> = code.body.rows.slots.at(root);
-    if (slot.content.mutable() || identity(program, slot.type)) return false;
-    if (field.steps.count === 2 && !is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(field.steps, 0)))) return false;
-    const last = code.body.rows.steps.at(code.body.rows.pool.at(field.steps, field.steps.count - 1));
-    if (!is<FieldStep | ArmStep>(last)) return false;
-    const kind = program.types.kind(field.type);
-    return kind.same(kindRecord) || kind.same(kindUnion) || (kind.same(kindNominal) && !identity(program, field.type));
+// Pair the operations, not the surrounding statements. The verifier has
+// already checked every intervening argument, branch and suspension.
+export function lending(program: Program, code: Verified): Uint32Vector {
+    const rows: borrow<BodyRows> = code.body.rows;
+    const fillers = new Fillers(rows);
+    let pairs = zeros(rows.operations.count());
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = rows.operations.at(id).operation;
+        if (is<Call>(op)) inputs(program, code, fillers, op, pairs);
+    }
+    return move(pairs);
 }
 
-// Only the immediately following verified synchronous call. Read inputs
-// cannot retain a loan in an owned scalar result or write through another
-// argument. Indirect and native calls have separate lifetime contracts.
-export function scalarReader(program: Program, code: Verified, call: Call, loan: Borrow): boolean {
+function inputs(program: Program, code: Verified, fillers: Fillers, call: Call, pairs: mut<Uint32Vector>): void {
+    const rows: borrow<BodyRows> = code.body.rows;
     const target = call.target;
-    if (!is<Id<InstanceKey>>(target)) return false;
-    const instance: borrow<Instance> = program.rows.instances.at(target);
-    if (instance.form.waits || instance.form.yields) return false;
-    const signature = instance.signature;
-    if (!signature.content.owned() || program.types.binding(signature.origins).count() !== 0) return false;
-    const result = program.types.kind(signature.result);
-    if (!result.numeric() && !result.same(kindBoolean)) return false;
-    if (call.inputs.count !== signature.inputs.count) return false;
-    let used = false;
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-        const parameter = program.rows.inputs.at(program.rows.pool.at(signature.inputs, i));
-        if (!parameter.content.read()) return false;
-        const input = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, i));
-        if (is<Id<Slot>>(input) && input.same(loan.result)) used = true;
+        const input = rows.taken.at(rows.pool.at(call.inputs, i));
+        if (!is<Id<Slot>>(input)) continue;
+        const loan = fillers.loan(input);
+        if (loan === null) continue;
+        const slot = wholeSlot(rows, loan.place);
+        if (slot === null) continue;
+        const source = fillers.source(slot);
+        if (source === null || !code.facts.spare.at(source)) continue;
+        // A widened owner has different storage. Its initializer is not
+        // the representation of the value the call borrows.
+        if (!is<Copy>(rows.operations.at(source).operation)) continue;
+        // A retaining native input needs its own claim after the call.
+        if (is<Id<ExternalKey>>(target) && program.rows.externals.at(target).rules.input(i).retained) continue;
+        const by = fillers.source(input);
+        if (by === null) continue;
+        pairs.replace(source.position, by.position + 1);
+        pairs.replace(by.position, source.position + 1);
     }
-    return used;
 }

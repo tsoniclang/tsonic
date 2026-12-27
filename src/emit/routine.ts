@@ -92,7 +92,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const direct = yields && !waits && bodyId < layout.bodies.instances && concrete(program, instance.code);
     let locals = new IdList<Parameter>();
     const suspension = new Suspension(layout, waits || yields ? bodyId : null, instance.code, program, cursors(program, layout, bodyId, instance.code, manual));
-    const uses = new Uses(layout.contents, instance.code, program, !waits && !yields);
+    const uses = new Uses(instance.code, program, !waits && !yields);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
