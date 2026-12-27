@@ -436,11 +436,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         return is<Id<Slot>>(root) && isResult(this.body.rows.slots.at(root));
     }
 
-    private leaves(slot: Slot): boolean {
-        const result = this.body.result;
-        return isResult(slot) && result !== null && result.type.same(slot.type);
-    }
-
     private discard(this: mut<Loans>, held: mut<Lending>, reach: Reach, operation: OperationId): void {
         if (!reach.content.owned()) return;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
@@ -453,13 +448,16 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     private admit(this: mut<Loans>, reach: Reach, value: SlotId, operation: OperationId): void {
+        let sibling: Misuse | null = null;
+        const result = this.body.result;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             // What goes there is asked by `persist`.
             if (this.ledger.storage.stays(end.region)) continue;
             const root = this.ledger.rootOf(end.region);
             // A constructor also fills its object through a loan of a field, as in `this.items.add(item)`.
-            const returned = this.leaves(this.body.rows.slots.at(root)) && !this.ledger.storage.behind(end.region);
+            const slot: Slot = this.body.rows.slots.at(root);
+            const returned = isResult(slot) && result !== null && result.type.same(slot.type) && !this.ledger.storage.behind(end.region);
             if (returned) this.origins.prepare(this.ledger, root);
             const cells = new Cells(this.ledger.storage, end.region, reach.type, reach.content.owned());
             for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {
@@ -470,9 +468,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
                     const found = this.origins.admits(this.ledger, call, end, cells, next);
                     if (found.same(admissionFits)) continue;
                     if (found.same(admissionInternal)) {
-                        this.blame.add(selfLoan(this.ledger, operation, entry, next));
-                        this.refused = true;
-                        return;
+                        sibling = sibling ?? selfLoan(this.ledger, operation, entry, next);
+                        continue;
                     }
                     if (found.same(admissionIndependent) && stored(this.handover, this.ledger, entry.region)) continue;
                     const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
@@ -485,6 +482,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
                 }
             }
         }
+        if (sibling !== null) { this.blame.add(sibling); this.refused = true; }
     }
 
     give(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {

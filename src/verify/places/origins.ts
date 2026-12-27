@@ -42,7 +42,12 @@ export class Origins {
 
     // The same for all cells in which this loan of the value can be.
     admits(ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Admission {
-        if (internal(ledger.storage, place.region, call.entry.region)) return admissionInternal;
+        if (internal(ledger.storage, place.region, call.entry.region)) {
+            // Replacement itself ends an overlapping origin. A disjoint
+            // sibling survives the write but would move with the holder.
+            if (ledger.storage.regions.overlaps(place.region, call.entry.region)) return admissionNever;
+            return admissionInternal;
+        }
         let result = admissionFits;
         for (let next: uint32 = 0; next < cells.count(position); next += 1) {
             const cell = cells.at(position, next);
