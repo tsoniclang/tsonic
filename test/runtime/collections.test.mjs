@@ -5,7 +5,7 @@ const files = ["Fault.cs", "collections/Items.cs", "collections/List.cs", "colle
     "collections/Slice.cs", "collections/Entries.cs", "collections/Map.cs", "storage/Pending.cs"];
 const header = `using System;
 namespace Tsonic.Generated;
-static class Messages { internal const string Bounds="index", Order="order", Key="key"; }
+static class Messages { internal const string Bounds="index", Order="order", Key="key", Separator="separator"; }
 `;
 
 const policy = `
@@ -172,7 +172,7 @@ class Probe
             try
             {
                 if (i == 1) throw new Fault("before");
-                text = Text.Extend(suffix, ref text);
+                text = Text.Extend(ref text, [Text.Part.Of(suffix)]);
                 list.AppendOwned(0, pending.Take());
                 if (i == 2) throw new Fault("after");
             }
@@ -196,5 +196,61 @@ class Probe
 test("replacement grows geometrically, preserves shared prefixes and ends each claim once", () => {
     run([...files, "text/Format.cs", "numbers/NumberText.cs"], header + growth, {
         "collections/List.cs": ["private uint capacity;", "private uint capacity; internal uint Reserved => capacity;"],
+    });
+});
+
+const prepared = `
+class Probe
+{
+    static string Show(Text t) => Text.Export(t);
+    static void Main()
+    {
+        var text = Text.Import("abc");
+        var old = text.Copy();
+        var suffix = Text.Import("🌙");
+        var held = Text.Extend(ref text, [Text.Part.Of(suffix.Take()), Text.Part.Of(-12), Text.Part.Of(false)]);
+        if (!Text.IsEmpty(text) || Show(held) != "abc🌙-12false" || Show(old) != "abc") throw new Exception("claim");
+        text = held.Take();
+        uint scan = 0;
+        foreach (uint c in new uint[] {97,98,99,0x1f319,45,49,50,102,97,108,115,101})
+            if (!text.TryNextScalar(ref scan, out uint at) || at != c) throw new Exception("scalar");
+        if (text.TryNextScalar(ref scan, out _) || scan != Text.Units(text)) throw new Exception("end");
+        text.End();
+        var whole = Text.Import(" abc ");
+        var view = Text.Trim(whole);
+        whole.End();
+        held = Text.Extend(ref view, [Text.Part.Of(old.Copy())]);
+        if (Show(held) != "abcabc" || Show(old) != "abc") throw new Exception("slice");
+        var other = Text.Concat([Text.Part.Of(old.Copy()), Text.Part.Of(old.Copy())]);
+        if (Show(other) != "abcabc" || Show(old) != "abc") throw new Exception("copy");
+        other.End(); old.End(); held.End();
+    }
+}`;
+
+const unpack = `
+class Probe
+{
+    internal static int Frees;
+    static void Main()
+    {
+        var xs = ListBlock<Text,TextItems>.Create(2);
+        xs.Element(0) = Text.Concat([Text.Part.Of(Text.Literal("s")), Text.Part.Of(Text.Literal("a"))]);
+        xs.Element(1) = Text.Concat([Text.Part.Of(Text.Literal("s")), Text.Part.Of(Text.Literal("b"))]);
+        Text first = xs.TakeAt(0);
+        xs.EndRange(1, uint.MaxValue);
+        xs.FinishUnpack();
+        if (Frees != 1 || Text.Export(first) != "sa") throw new Exception("remainder");
+        first.End();
+        if (Frees != 2) throw new Exception("named item");
+    }
+}`;
+
+const formatted = [...files, "text/Text.cs", "storage/TextBlock.cs", "text/Search.cs",
+    "text/Format.cs", "text/TextItems.cs", "numbers/NumberText.cs"];
+test("prepared parts preserve views and scalar traversal skips surrogate halves", () => run(formatted,
+    header + prepared));
+test("unpacking a text list frees the unnamed remainder once before returning the first claim", () => {
+    run(formatted, header + unpack, {
+        "storage/TextBlock.cs": ["Allocation.Free(block);", "{ ++Probe.Frees; Allocation.Free(block); }"],
     });
 });

@@ -129,35 +129,19 @@ internal partial struct Text
         }
     }
 
-    // Both inputs have already been evaluated and own their references.
-    internal static Text Append(Text prefix, Text suffix, ref Text destination)
+    // Only a granted Replace takes the prefix. Each prepared text part
+    // owns its claim, so a still-shared block cannot be resized.
+    internal static Text Extend(ref Text destination, ReadOnlySpan<Part> suffix)
     {
-        destination.End();
-        Text result = Grow(prefix, suffix);
-        suffix.End();
-        return result;
-    }
-
-    internal static Text Extend(Text suffix, ref Text destination)
-    {
-        unsafe { if (destination.block == suffix.block) return Append(destination.Take(), suffix.Copy(), ref destination); }
-        return Grow(destination.Take(), suffix);
-    }
-
-    private static Text Grow(Text prefix, Text suffix)
-    {
-        if (suffix.units == 0) return prefix;
-        uint size = prefix.units + suffix.units;
-        if (size < prefix.units) Environment.FailFast("Tsonic storage exhausted");
+        uint size = Measure(destination.units, suffix);
+        var prefix = destination.Take();
         unsafe
         {
-            bool unique = prefix.first == 0 && prefix.block != suffix.block && TextBlock.Unique(prefix.block);
-            if (!unique || prefix.block->Capacity < size) Reserve(ref prefix, size, unique);
+            bool unique = prefix.first == 0 && TextBlock.Unique(prefix.block);
+            if (size > prefix.units && (!unique || prefix.block->Capacity < size))
+                Reserve(ref prefix, size, unique);
         }
-        ulong bytes = (ulong)suffix.units * sizeof(char);
-        unsafe { Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, bytes, bytes); }
-        prefix.units = size;
-        return prefix;
+        return Fill(prefix, suffix);
     }
 
     private static void Reserve(ref Text prefix, uint needed, bool unique)
@@ -175,34 +159,29 @@ internal partial struct Text
         }
     }
 
-    internal static Text Concat(ReadOnlySpan<Part> parts, ref Text destination)
+    private static uint Measure(uint initial, ReadOnlySpan<Part> parts)
     {
-        // The parts own their text. Other live owners still prevent reuse.
-        destination.End();
-        return Concat(parts);
+        ulong total = initial;
+        foreach (ref readonly Part part in parts) total += part.Size;
+        if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        return (uint)total;
+    }
+
+    private static Text Fill(Text prefix, ReadOnlySpan<Part> parts)
+    {
+        foreach (ref readonly Part part in parts)
+        {
+            unsafe { part.Write(prefix.Data + prefix.units); }
+            prefix.units += part.Size;
+        }
+        return prefix;
     }
 
     internal static Text Concat(ReadOnlySpan<Part> parts)
     {
-        ulong total = 0;
-        foreach (ref readonly Part part in parts) total += part.Size;
-        if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        if (total == 0) return default;
-        Text prefix = parts[0].Source;
-        uint size = (uint)total;
-        unsafe
-        {
-            bool reuse = prefix.first == 0 && TextBlock.Unique(prefix.block) && prefix.block->Capacity >= size;
-            uint reserve = (uint)Math.Min(uint.MaxValue, Math.Max(total, (ulong)prefix.units * 2));
-            var output = new Text { block = reuse ? prefix.block : TextBlock.Create(reserve, false), units = size };
-            uint next = reuse ? prefix.units : 0;
-            for (int i = reuse ? 1 : 0; i < parts.Length; ++i)
-            {
-                ref readonly Part part = ref parts[i];
-                part.Write(output.Data + next);
-                next += part.Size;
-            }
-            return output;
-        }
+        uint size = Measure(0, parts);
+        Text result = default;
+        unsafe { if (size != 0) result.block = TextBlock.Create(size, false); }
+        return Fill(result, parts);
     }
 }

@@ -70,6 +70,14 @@ internal partial struct Text
         }
     }
 
+    internal readonly bool TryNextScalar(ref uint offset, out uint scalar)
+    {
+        if (offset == units) { scalar = default; return false; }
+        scalar = CodeAt(this, offset);
+        offset += Width(scalar);
+        return true;
+    }
+
     internal static uint CharacterCount(Text value)
     {
         uint count = 0;
