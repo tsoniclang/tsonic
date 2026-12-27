@@ -151,14 +151,14 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/events/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
 | syntax/events/type-data | Place type edges and ordered argument runs | interpreting children or binding |
 | syntax/tree/expression-data | Place operand edges and summarize literal operands | inferring operand roles or folding constants |
-| syntax/events/statement-data | Place local, loop, assignment and protected edges | recognizing a clause by its child case |
+| syntax/events/statement-data | Place local and assignment edges | recognizing a clause by its child case |
 | syntax/grammar/modules | Import and export lists, aliases, type markers and paths | forwarding |
 | syntax/declarations/declarations | Top-level grammar and brace-aware recovery | following imports |
 | syntax/declarations/members | Callable headers, bodies, decorators and class members | validating conformance |
 | syntax/grammar/types | Type grammar, constraints, record types, which are also the maps of origins, and static arguments | deciding whether a type is permitted |
 | syntax/expressions/operands | Primary values, arrow inputs, call-angle trials and constructor targets | ranking candidates |
 | syntax/expressions/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
-| syntax/declarations/statements | Statement grammar, line breaks, and the reader for a complete expression | reachability |
+| syntax/declarations/statements | Statement grammar, loop and protected edges, line breaks and the reader for a complete expression | reachability |
 | syntax/events/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
 | syntax/events/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/events/file | Parsed file and its placement with node and name bases | resolution |
