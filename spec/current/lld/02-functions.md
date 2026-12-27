@@ -117,7 +117,7 @@ Lower a conditional value to a choice whose reachable arms each install the same
 
 ## 5. Verification
 
-The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above. There is no walk against control: [part 9](09-concurrency.md#5-what-lives-across-a-suspension) finds what lives across a suspension at the use.
+The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above. [Part 9](09-concurrency.md#5-what-lives-across-a-suspension) identifies what lives across a suspension at the use. For [last uses](details/03-checker.md#4-loan-storage), follow predecessors back to the grant before searching forward through matched calls and returns.
 
 **Interface.** The caller works through all bodies three times:
 
@@ -125,7 +125,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 2. When every body exists: `link(summaries, id, body, evidence)` for each, which notes the bodies that it names. Then `solve(summaries, bodies, reports): Effects | null`, which takes the summaries over and asks `bodies` to walk one body with the effects that are known so far. `Graph.walk(effects, body, reports)` in `program/applications/pending` answers for that row, calling `scan(course, reports): Escaped | null` for a body ([part 8, section 5](08-failure.md#5-effects)). Failure information propagates to callers. Completion follows the declared result. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
 3. `verify(body, effects, evidence, handover, reports): Verified | null` takes the body over. `Handover` identifies its owner and carries demands and thread obligations for the group. Null after a finding or a refused charge.
 
-`Effects` answers `fails(body)` and `completes(body)`. `Evidence` is an interface with `span(origin): Span`, `truth(constant): boolean | null` for a constant test (null for a constant without a known truth value or in the private root of a single evaluation request, where both arms stay open) and `isNever(type): boolean` for the empty type. [03](03-ownership.md#1-files) adds queries about types. The same object supplies all these answers.
+`Effects` answers `fails(body)` and `completes(body)` for a call. For a task or sequence, `executionMayFail(body)` and `closeMayFail(body)` describe the work after the call as in [part 9](09-concurrency.md). `Evidence` is an interface with `span(origin): Span`, `truth(constant): boolean | null` for a constant test (null for a constant without a known truth value or in the private root of a single evaluation request, where both arms stay open) and `isNever(type): boolean` for the empty type. [03](03-ownership.md#1-files) adds queries about types. The same object supplies all these answers.
 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
@@ -139,7 +139,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
-**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](program/checked-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Both targets consume this answer before planning or emitting their work. In particular an unreachable task or sequence cannot cause a JavaScript async refusal.
+**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](program/checked-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Each target uses this answer before planning or emitting its work. An unreachable task or sequence alone cannot require support for asynchronous execution.
 
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcomeOf` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
 
