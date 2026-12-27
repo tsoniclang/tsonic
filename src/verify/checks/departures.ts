@@ -32,14 +32,12 @@ function validAnswer(facts: Facts, answer: Answer): boolean {
     return answer.proof.position < facts.proofs.count();
 }
 
+function sameBlock(a: Block, b: Block): boolean { return a.first === b.first && a.count === b.count; }
+
 class Pending implements ImplicitlyCopyable {
     readonly id: ActionId;
     readonly complete: boolean;
-
-    constructor(id: ActionId, complete: boolean) {
-        this.id = id;
-        this.complete = complete;
-    }
+    constructor(id: ActionId, complete: boolean) { this.id = id; this.complete = complete; }
 }
 
 function visit(stack: mut<List<Pending>>, id: ActionId | null): void {
@@ -49,27 +47,49 @@ function visit(stack: mut<List<Pending>>, id: ActionId | null): void {
 // Every successful arm must perform exactly the same number of stores before
 // rejoining its suffix. A failed action abandons that continuation entirely.
 function stores(counts: PairIndex, id: ActionId | null): uint32 {
-    if (id === null) return 0;
-    const count = counts.lookup(id.position, 0);
-    return count === null ? 2 : count;
+    return id === null ? 0 : counts.lookup(id.position, 0) ?? 2;
 }
 
-function countStores(facts: Facts, action: Action, write: OperationId, counts: PairIndex): uint32 {
+// An action in a Select arm returns normally to its caller, but fails
+// directly to the error destination. Count each kind of exit separately.
+function failures(counts: PairIndex, id: ActionId | null): uint32 | null {
+    return id === null ? null : counts.lookup(id.position, 1);
+}
+
+function countStores(facts: Facts, id: ActionId, write: OperationId, counts: mut<PairIndex>): boolean {
+    const action = facts.actions.at(id);
     const work = action.work;
-    const rest = stores(counts, action.then);
-    if (is<Install>(work)) return work.write.same(write) && rest === 0 ? 1 : 2;
-    if (is<Select>(work)) {
-        const yes = stores(counts, work.yes);
-        if (yes !== stores(counts, work.no)) return 2;
-        return yes + rest;
+    let own: uint32 = 0;
+    let failed: uint32 | null = null;
+    if (is<Install>(work)) {
+        if (!work.write.same(write)) return false;
+        own = 1;
+    } else if (is<Select>(work)) {
+        own = stores(counts, work.yes);
+        if (own !== stores(counts, work.no)) return false;
+        const a = failures(counts, work.yes);
+        const b = failures(counts, work.no);
+        if (a !== null && b !== null && a !== b) return false;
+        failed = a ?? b;
     }
     const failure = action.failure;
     if (is<Possible>(failure)) {
         const route = facts.routes.at(failure.route);
-        if (!is<Raising>(route.reason) && !is<ClosingBody>(route.reason)) return 2;
-        if (is<Completed>(route.to) || stores(counts, route.first) !== 1) return 2;
+        if (is<Completed>(route.to) || (!is<Raising>(route.reason) && !is<ClosingBody>(route.reason))) return false;
+        failed = stores(counts, route.first);
+        const again = failures(counts, route.first);
+        if (again !== null && again !== failed) return false;
     }
-    return rest;
+    const later = failures(counts, action.then);
+    if (later !== null) {
+        if (failed !== null && failed !== own + later) return false;
+        failed = own + later;
+    }
+    const normal = own + stores(counts, action.then);
+    if (normal > 1 || (failed !== null && failed > 1)) return false;
+    counts.insert(id.position, 0, normal);
+    if (failed !== null) counts.insert(id.position, 1, failed);
+    return true;
 }
 
 function validWork(checked: Verified, action: Action): boolean {
@@ -111,9 +131,7 @@ export function validInstall(checked: Verified, write: OperationId, route: Route
         if (id.position >= facts.actions.count()) return false;
         const action = facts.actions.at(id);
         if (step.complete) {
-            const count = countStores(facts, action, write, counts);
-            if (count > 1) return false;
-            counts.insert(id.position, 0, count);
+            if (!countStores(facts, id, write, counts)) return false;
         } else if (counts.lookup(id.position, 0) === null) {
             if (seen.insert(id.position, 0, 1) !== null || !validWork(checked, action)) return false;
             appendRow(stack, new Pending(id, true));
@@ -128,10 +146,9 @@ export function validInstall(checked: Verified, write: OperationId, route: Route
             if (is<Possible>(failure)) visit(stack, facts.routes.at(failure.route).first);
         }
     }
-    return stores(counts, route.first) === 1;
+    const failed = failures(counts, route.first);
+    return stores(counts, route.first) === 1 && (failed === null || failed === 1);
 }
-
-function sameBlock(a: Block, b: Block): boolean { return a.first === b.first && a.count === b.count; }
 
 // Block occurrence identity is independent of the slice. In particular,
 // two empty children can have equal slices and different destinations.
@@ -559,20 +576,6 @@ function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean
     return starts.complete();
 }
 
-function validIntervals(checked: Verified, id: StartId): boolean {
-    const facts: borrow<Facts> = checked.facts;
-    const spans = checked.exits(id);
-    if (!fits(spans.first, spans.count, facts.pool.count())) return false;
-    for (let j: uint32 = 0; j < spans.count; j += 1) {
-        const exit = facts.pool.at(spans, j);
-        if (exit.position >= facts.exits.count()) return false;
-        const row = facts.exits.at(exit);
-        if (!row.start.same(id) || row.scope.position >= checked.body.rows.scopes.count()) return false;
-        if (row.first === null && row.after !== null) return false;
-    }
-    return true;
-}
-
 export function validDepartures(checked: Verified): boolean {
     const facts: borrow<Facts> = checked.facts;
     const n = facts.starts.count();
@@ -590,7 +593,6 @@ export function validDepartures(checked: Verified): boolean {
     for (let i: uint32 = 0; i < n; i += 1) {
         const id = new Id<Start>(i);
         if (!validSite(checked, blocks, id) || !starts.insert(facts.starts.at(id), i)) return false;
-        if (!validIntervals(checked, id)) return false;
     }
     return listed(checked, starts, blocks);
 }

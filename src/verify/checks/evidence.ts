@@ -1,3 +1,4 @@
+import { fits } from "../../base/order/range.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
@@ -166,6 +167,20 @@ function validChanges(facts: Facts): boolean {
     return true;
 }
 
+function validIntervals(checked: Verified, id: StartId): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const spans = checked.exits(id);
+    if (!fits(spans.first, spans.count, facts.pool.count())) return false;
+    for (let j: uint32 = 0; j < spans.count; j += 1) {
+        const exit = facts.pool.at(spans, j);
+        if (exit.position >= facts.exits.count()) return false;
+        const row = facts.exits.at(exit);
+        if (!row.start.same(id) || row.scope.position >= checked.body.rows.scopes.count()) return false;
+        if (row.first === null && row.after !== null) return false;
+    }
+    return true;
+}
+
 export function validEvidence(checked: Verified): boolean {
     if (!validChanges(checked.facts)) return false;
     const facts: borrow<Facts> = checked.facts;
@@ -179,6 +194,7 @@ export function validEvidence(checked: Verified): boolean {
     }
     for (let i: uint32 = 0; i < facts.starts.count(); i += 1) {
         const id = new Id<Start>(i);
+        if (!validIntervals(checked, id)) return false;
         const answer = checked.answer(id);
         if (!is<Possible>(answer)) continue;
         const start = facts.starts.at(id);

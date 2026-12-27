@@ -246,7 +246,15 @@ export function replacePlan(change: string): boolean {
     const install = facts.actions.add(new Action(scope, work, next,
         change === "install fails" ? new Possible(new Id<Route>(0)) : no, changes));
     const bad = change === "repeated end" ? new Id<Action>(1) : change === "failure loses value" ? null : install;
-    const fail = facts.routes.add(new Route(new Raising(old), bad, new CallerError(old)));
+    let failed = bad;
+    if (change === "outer failure" || change === "reinstall on outer failure") {
+        const extra = change === "outer failure" ? null : install;
+        const later = facts.routes.add(new Route(new Raising(old), extra, new CallerError(old)));
+        const cleanup = facts.releases.add(new Release(place, type, always, false));
+        const end = facts.actions.add(new Action(scope, new RunEnd(cleanup), null, new Possible(later), changes));
+        failed = facts.actions.add(new Action(scope, work, end, no, changes));
+    }
+    const fail = facts.routes.add(new Route(new Raising(old), failed, new CallerError(old)));
     let guard: Always | IfReady | ByFlag = always;
     if (change === "if ready") guard = ifReady;
     if (change === "wrong flag") guard = new ByFlag(new Id<Flag>(0));
