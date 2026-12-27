@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { clrHandle, fieldAt, fieldRun } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
@@ -6,7 +7,7 @@ import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-ro
 import { kindUnknown } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
 import { managedType } from "../layout/shape.js";
-import { tagged, absence, armTag } from "../layout/union.js";
+import { armTag } from "../layout/union.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
 import { type Supplier, qualified } from "./names.js";
@@ -64,13 +65,7 @@ function constructed(owner: string, args: Name[]): Name | null {
 }
 
 function field(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    let part = id;
-    if (tagged(program, id) && program.types.memberCount(id) === 2) {
-        const first = program.types.member(id, 0);
-        const second = program.types.member(id, 1);
-        if (absence(program, first)) part = second;
-        else if (absence(program, second)) part = first;
-    }
+    const part = optionalPayload(program, id) ?? id;
     if (!clrHandle(program, part) && !program.types.kind(part).same(kindUnknown)) return outcome(program, layout, id, access);
     if (access.mutable() && !part.same(id)) return null;
     const name = clrName(program, layout, part);

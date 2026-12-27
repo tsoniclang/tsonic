@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { scalarInput } from "../layout/loan.js";
 import { neverFails } from "@core/bodies/verified";
 import { PublicOwnership } from "./public-ownership.js";
@@ -59,14 +60,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
         return box;
     }
     const array = kind.same(kindArray) || kind.same(kindList);
-    let arm = id;
-    if (array) arm = program.types.argument(id, 0);
-    if (tagged(program, id) && program.types.memberCount(id) === 2) {
-        const first = program.types.member(id, 0);
-        const second = program.types.member(id, 1);
-        if (absence(program, first)) arm = second;
-        else if (absence(program, second)) arm = first;
-    }
+    const arm = array ? program.types.argument(id, 0) : optionalPayload(program, id) ?? id;
     if (array && program.types.kind(arm).same(kindNever)) {
         const block = sequenceType(shapes, id);
         if (block === null) return null;

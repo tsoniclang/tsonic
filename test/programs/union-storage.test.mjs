@@ -312,3 +312,16 @@ export function main(): void {
     if (log.value.load() !== 9821) throw new Error("copy and borrow");
 }`);
 });
+
+test("closed union constants preserve the selected payload and optional absence", () => {
+    run(`const message: string | int32 = "hi";
+const number: int32 | string = 17;
+const empty: null | string = null;
+function check(x: string | int32): int32 {
+    if (is<string>(x)) return x === "hi" ? 3 : 0;
+    return x;
+}
+export function main(): void {
+    if (check(message) !== 3 || check(number) !== 17 || empty !== null) throw new Error("arm");
+}`);
+});

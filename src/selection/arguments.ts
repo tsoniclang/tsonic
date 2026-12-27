@@ -1,3 +1,4 @@
+import { optionalPayload } from "@program/types/type-contents";
 import { Cleanup } from "@core/storage/layout";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
@@ -8,7 +9,7 @@ import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner
 import { identifier } from "./names.js";
 import { armType, managedType, plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
-import { tagged, armTag, absence } from "../layout/union.js";
+import { tagged, armTag } from "../layout/union.js";
 import { Type } from "../tree/type.js";
 import { Transport } from "../tree/binding.js";
 
@@ -67,11 +68,9 @@ function array(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
 }
 
 function optional(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
-    if (program.types.memberCount(id) !== 2 || access.mutable()) return null;
-    const one = program.types.member(id, 0);
-    const two = program.types.member(id, 1);
-    if (!absence(program, one) && !absence(program, two)) return null;
-    const actual = absence(program, one) ? two : one;
+    if (access.mutable()) return null;
+    const actual = optionalPayload(program, id);
+    if (actual === null) return null;
     if (program.types.kind(actual).same(kindList) || program.types.kind(actual).same(kindArray) && access.owned()) {
         const list = array(program, layout, actual, access);
         const union = layout.select(program, id);

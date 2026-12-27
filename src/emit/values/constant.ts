@@ -1,3 +1,4 @@
+import { activeType } from "@program/types/type-contents";
 import { rowAt, rowCount } from "@platform/list";
 import { internal } from "../../selection/diagnostic.js";
 import type { Shapes } from "../../layout/size.js";
@@ -9,7 +10,7 @@ import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { siteOf, type Refusal } from "@program/targets/refusal";
-import { kindArray, kindList, kindString } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { identity, ownStruct } from "../../layout/class.js";
@@ -71,19 +72,6 @@ function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Ty
     if (is<TextConstant>(row)) return new Type("Text");
     if (is<ScalarConstant>(row) || is<AggregateConstant>(row) || is<AbsentConstant>(row) ||
         is<CallableConstant>(row) || is<FilledConstant>(row)) return layout.select(program, row.type);
-    return null;
-}
-
-function active(program: Program, type: TypeId, id: ConstantId): TypeId | null {
-    const value = program.value(id);
-    if (is<PatternConstant>(value)) return value.type;
-    if (is<ScalarConstant>(value) || is<AggregateConstant>(value) || is<FilledConstant>(value) || is<AbsentConstant>(value)) return value.type;
-    if (is<TextConstant>(value)) {
-        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-            const arm = program.types.member(type, i);
-            if (program.types.kind(arm).same(kindString)) return arm;
-        }
-    }
     return null;
 }
 
@@ -155,7 +143,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     if (program.types.kind(row.type).same(kindArray) || program.types.kind(row.type).same(kindList)) return array(shapes, row);
     let aggregate = new Aggregate(new Type(`T${row.type.position}`));
     if (tagged(program, row.type)) {
-        const child = active(program, row.type, program.at(row.components, 0));
+        const child = activeType(program, row.type, id);
         if (child === null) return null;
         aggregate.armIndex = armTag(program, child);
     } else if (!ownStruct(program, row.type)) return null;
