@@ -206,7 +206,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
-    ["Stays", words("body inside holders")],
+    ["Stays", words("body inside holders outline")],
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],
     ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries

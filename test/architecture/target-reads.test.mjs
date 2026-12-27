@@ -226,10 +226,11 @@ test("a target reads the selected duty without recomputing it from shared seeds"
     assert.throws(() => check(imports + 'function f(s: Selection) {return s.index.ownsDelivery;}'), /ownsDelivery/);
 });
 
-test("the target reads the contained loop while frame analysis owns the traversal proof", () => {
+test("a target can reuse the outline of the contained loop only for reading", () => {
     const imports = 'import type { Frames } from "@program/targets/control/frames"; import type { Stays } from "@program/targets/control/stays"; import type { OperationId } from "@core/operations/operation";';
     check(imports + 'function read(f: Frames, call: OperationId) { return f.traversal(0, call); }');
-    assert.throws(() => check(imports + 'function f(s: Stays) {return s.outline;}'), /outline/);
+    check(imports + 'function under(s: Stays, loop: OperationId, id: OperationId) {return s.outline.contains(loop, id);}');
+    assert.throws(() => check(imports + 'function f(s: Stays) {s.outline = s.outline;}'), /write/);
 });
 
 test("targets read outside crossings from the selection and cannot construct another analysis", () => {
