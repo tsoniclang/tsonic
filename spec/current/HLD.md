@@ -189,7 +189,7 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 
 ## 5. Core program
 
-A body is a tree of regions holding flat operations. Every operand is a place or a constant; every intermediate value is a temporary. So `combine(first, await second())` is: borrow first into t0; call into t1; await t1 into t2; call combine(t0, t2). That t0 is live across the await is then an ordinary fact, not a special case for pending operands.
+A body is a tree of blocks holding flat operations. An `Operand` reads a place or a constant. A `Taken` supplies a prepared temporary or a constant. For example, `combine(first, await second())` can borrow first into t0, call second into t1, await t1 into t2 and call combine with t0 and t2. The usual suspension rules apply to the loan in t0.
 
 A [place](lld/00-core-and-program.md#2-slots-and-places) names storage by a root and a path. For example, a loan of a field keeps both the way to that field and the access it requires.
 
@@ -205,11 +205,11 @@ Record logical occupancy even when there is no observable hook. Keep the conditi
 
 **Pending exits.** Each running `finally` remembers why the body was leaving, what it was carrying and where it was going. An error caught inside that `finally` leaves the exit intact. If a new exit replaces it, end only the value that can no longer be delivered, as soon as it is lost. Closing skips the handlers around the wait or yield even when cleanup fails.
 
-**Arguments.** An argument is a temporary until Call takes it. A failure before that releases it in the caller; after that the callee owns it. A reading input whose type is copied implicitly is a copy in such a temporary, which is lent for the call. An input that an origin of the result names is lent from its own place ([Ownership](OWNERSHIP.md#inputs-that-are-copied)).
+**Arguments.** Prepare arguments in order. Until `Call` takes them, the caller remains responsible for its temporaries and ends them on failure. At the call the callee takes the owned inputs. An implicitly copied reading input is lent from its temporary. An input named by an origin of the result is lent from its own place ([Ownership](OWNERSHIP.md#inputs-that-are-copied)).
 
-Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
+The [operation rules](lld/00-core-and-program.md#3-operations) define the possible outcomes. Verification applies them with the selected call effects and publishes `Verified.fails` for the operation. A later cleanup failure has its own departure. Every operation has an `Origin` with its syntax node and role for diagnostics.
 
-Structured regions, not a graph of blocks. So rules join only at Choose, Loop, Protect and Leave, and a target without a jump can write every body. One walker (`core/bodies/walk`) defines execution order. Nothing else does.
+The [block tree](lld/00-core-and-program.md#3-operations) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. All consumers follow that order. A target can express every body without an unstructured jump.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
@@ -226,15 +226,18 @@ A loan says two things that can differ: what it may **reach**, and what it **exc
 
 So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused while `v` is in use, and `v = 3` is allowed. A loan that is made from another loan keeps what that one excludes, as long as it lives itself. If `p` is lent from the field `v.count`, and `v` from the entry `m["a"]`, the whole map stays excluded while `p` is in use. The exception for the two halves of a split is kept in the same way.
 
-New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
+An element or entry is a step of a place. A slice operation lends a part, and a successful `Split` relates the two resulting loans to that particular split. Verify tracks reach and exclusion through these operations and their projected places. It never decides access by a type name. `Pin` allows changes inside its place, so it cannot protect a loop source by itself.
 
-**Ways to go through values.** There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+**Iteration.** Lowering uses one `Loop`. For `Indexed` it reads the count once and calls `at` at each index. These calls can fail. For a built-in traversal, [`Advance`](lld/00-core-and-program.md#traversal) states the request and the exhaustion block explicitly. The target never infers the traversal from the source type.
 
-| Source | Goes on by | Item |
+| Source | Request | Item |
 | --- | --- | --- |
-| array, list, slice, `Indexed` | a number. The count is read once. Only for the first three are the places proved; `at` of a class stays a call that can fail. | a loan of the element |
-| `string`, `Map`, `Set` | a cursor: a number that has a meaning only on this platform, with a built-in call that moves it on. A cursor in a text moves by whole characters. One in a map skips the gaps of removed entries, so a loop costs as much as there are entries and gaps. | a character as a `uint32`, or loans of the key and the value in the source itself |
-| `Sequence`, `AsyncSequence` | the step of a sequence, a new operation with three results: an item, the end, an error. After an item the sequence is open: `continue` ends the item and asks for the next one, and leaving the loop early ends the item and closes the sequence once. After the end or an error there is nothing to close. For an `AsyncSequence` the step is a suspension, and verify sees it as one. | an owned value. It can be `null`, and that is not the end. |
+| Array, list, slice | `Element` supplies a position below the extent fixed at entry. | Read loan of the element |
+| Map or set | `Entry` supplies the position of a live entry in insertion order, skipping removed entries. | Read loans of the key and, for a map, its value |
+| Text | `Scalar` advances by one Unicode scalar. | Owned `uint32` |
+| Sequence or asynchronous sequence | `Produce` requests the next item and can fail. An asynchronous request can also suspend. | An owned value, possibly null |
+
+The position of the current element or entry remains valid through cleanup of the round, independently of native cursor progress. After a produced item, `continue` ends the item and requests the next one. Leaving the loop early ends the item and closes the producer once. Exhaustion and failure consume the producer. See [iteration and delegation](lld/15-iteration-and-async.md).
 
 The loan of an item ends before the loop goes on. The cursor belongs to the loop. A loop over what the function owns can wait inside: the loans of its source and its item are places in the frame, and are made again after a suspension ([part 9](lld/09-concurrency.md#loops-that-wait)).
 
@@ -283,7 +286,7 @@ The shared compiler binds [attributes](lld/target-access/27-attributes.md) once.
 
 [Call conditions](lld/14-descriptions.md) belong to the selected operation, including a checked body or an interface method. They do not turn a checked body into a foreign function. [Vectors](lld/target-access/29-simd.md) and [storage and addresses](lld/target-access/30-memory.md) use ordinary library declarations and target implementations. The [editor declarations](lld/21-command.md#editor-declarations) are a packaging output. Only Tsonic sources and facts enter the checker.
 
-`CheckedUse`, `UseKind` and all string kinds are removed. `Origin` leads from every operation to its syntax node, its role and its instance. A question in the other direction, from a source node to its type or its selected declaration, has no table: no tool asks it yet. The first tool that does defines it.
+An operation’s `Origin` names its syntax node and role. The body containing the operation identifies the instance or closure. `Program.site` maps the origin to a source location. Several instances can share one syntax node, so a syntax node alone cannot identify a closed operation.
 
 The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. A test that used the reader to observe a language rule is a case now.
 
@@ -333,15 +336,7 @@ The target owns the forms of platform names, the location and description of a p
 7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
 8. Comments say why. Names are whole words.
 
-Example of the intended style (lowering/expressions/coalesce.ts):
-
-    export function lowerCoalesce(body: mut<BodyBuilder>, node: Coalesce): Place {
-        const result = body.temporary(node.type);
-        const left = body.value(node.left);
-        const present = body.test(left, node.presentArms);
-        body.choose(node.origin, present, new KeepLeft(left, result), new UseRight(node.right, result));
-        return result;
-    }
+For example, [coalescing](../../src/lowering/expressions/coalesce.ts) keeps the decision to retain a read loan in `retained`. The operation that moves a present value and widens it belongs to `takePresent`.
 
 ## 11. Proof
 

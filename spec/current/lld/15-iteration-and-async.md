@@ -270,7 +270,7 @@ Not supported: moving a field out of an owned object without putting something b
 | Area | Part |
 | --- | --- |
 | syntax | `of`, `for await`, `async` for methods and arrows, `*` for methods, `yield*` |
-| core | the loop stays the one loop. A loop over an `Indexed` is lowered to an index. Three ways to go on are in the [high-level design](../HLD.md), section 5: a number, a cursor, and the step of a sequence, which is the one new operation. `for await` and `yield*` use the step too. |
+| core | One `Loop`. Lower `Indexed` with an explicit index and calls. [`Advance`](00-core-and-program.md#traversal) supplies the next element position, entry position, scalar or produced item. Both `for await` and `yield*` use `Produce`. |
 | typing | one file for the sources of a loop; one answer to what kind of function a body is |
 | verify | the ordinary rules, which look at the step too: inputs, results, failure, close, threads. For threads also the task that is waiting, the inner sequence and an item that is not taken yet. |
 | program | `AsyncSequence` beside `Task` and `Sequence` |
