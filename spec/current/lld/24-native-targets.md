@@ -10,8 +10,8 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 | --- | --- |
 | Selection | callers closes demand in both directions, outside supplies crossings, type-names public names, supply link matching, refusal diagnostics |
 | Structure | releasing interprets the labelled edges of program/types/type-contents, shared-owners answers the thread question |
-| Control | exits indexes verified answers, releases and flags project retained work, regions and cases group it |
-| State | verify owns occupancy, support and progress. stays and frames prove storage permissions over those same facts |
+| Control | In control/, releases exposes the projection, exits and flags mark required work and changes, regions and cases group starts by answer |
+| State | verify owns occupancy, support and progress. control/stays and control/frames prove storage permissions over those same facts |
 
 These are internal interfaces between shared and the writers. They are not a public package API. A writer receives an immutable Program and requests a selection for its chosen entries. Builders and checker state stay private. The following list is closed for reading program meaning. Private helper and platform code in a target still belongs to that target.
 
