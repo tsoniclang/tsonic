@@ -13,6 +13,7 @@ import { rootScope } from "../../core/storage/marks.js";
 import { isTemporary, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { validEvidence } from "./evidence.js";
 import { validDepartures } from "./departures.js";
 
 // A mark has one definition. A second visit may be a back edge in execution,
@@ -111,5 +112,5 @@ export function validateBody(checked: Verified): boolean {
     if (facts.operations.count() !== n || facts.conversion.count() !== n || facts.prefix.count() !== n) return false;
     if (facts.actionUses.count() !== facts.actions.count()) return false;
     if (!validTree(checked.body.rows, checked.body.root) || !validOperands(checked.body.rows)) return false;
-    return validDepartures(checked);
+    return validDepartures(checked) && validEvidence(checked);
 }

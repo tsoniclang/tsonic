@@ -72,3 +72,12 @@ test("P5 and P6 number occurrences in written preorder and distinguish identical
     assert.equal(client.occurrences("if"), true);
     assert.equal(client.occurrences("loop"), true);
 });
+
+test("Ticket crosses the production publication boundary including its failed and closed waits", () => {
+    assert.equal(client.ticketValid(), true);
+    for (const bad of ["false exclusion", "exchange jump", "cut cleanup", "wrong use", "swapped uses",
+        "lost close", "ready and outstanding", "duplicate delivery", "wrong point", "wrong owner", "no deliveries",
+        "lost index", "lost backing", "missing action use", "missing error", "stale reply"]) {
+        refused(() => client.ticketMutation(bad), bad);
+    }
+});

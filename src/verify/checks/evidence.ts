@@ -1,0 +1,171 @@
+import { Id } from "../../base/identity/id.js";
+import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
+import { wholeSlot } from "../../core/bodies/fillers.js";
+import { type Action, type ActionId, IfReady, RunEnd } from "../../core/bodies/release.js";
+import { type Facts, type Frame, frameError, frameExhausted, frameRequest, frameValue, useEnd, useTake, type Verified } from "../../core/bodies/verified.js";
+import { Paused, Possible, ResumeWaiting, type Start, type StartId, Suspend, type WaitingId } from "../../core/bodies/ways.js";
+import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import type { Place } from "../../core/storage/place.js";
+import type { Slot, SlotId } from "../../core/storage/slot.js";
+import { type borrow, is, type uint32 } from "../../platform/core.js";
+
+function sameWaiting(a: WaitingId | null, b: WaitingId | null): boolean {
+    return a === null ? b === null : b !== null && a.same(b);
+}
+
+function sameSlot(a: SlotId | null, b: SlotId | null): boolean {
+    return a === null ? b === null : b !== null && a.same(b);
+}
+
+function frameEdge(facts: Facts, frame: Frame, id: StartId, way: EdgeWay): boolean {
+    const start = facts.starts.at(id);
+    const site = start.site;
+    return is<Edge>(site) && site.way.same(way) && site.operation.same(frame.point)
+        && sameWaiting(frame.waiting, start.waiting) && start.closing === null;
+}
+
+// Delivery reuses the outcome edge. Neither a second frame delivery of the
+// same kind nor a delivery into another continuation has a meaning.
+function deliveries(checked: Verified, frame: Frame): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const op = checked.body.rows.operations.at(frame.point).operation;
+    const requests = is<Initial>(op) || is<Yield>(op);
+    const count: uint32 = requests ? 1 : is<Advance>(op) ? 3 : 2;
+    if (frame.deliveries.count !== count || !frameEdge(facts, frame, frame.close, wayClosed)) return false;
+    let success = false;
+    let error = false;
+    let exhausted = false;
+    for (let j: uint32 = 0; j < count; j += 1) {
+        const entry = facts.deliveries.at(facts.pool.at(frame.deliveries, j));
+        if (entry.kind.same(requests ? frameRequest : frameValue)) {
+            if (success || !frameEdge(facts, frame, entry.start, wayCompleted)) return false;
+            success = true;
+        } else if (entry.kind.same(frameError)) {
+            if (requests || error || !frameEdge(facts, frame, entry.start, wayFailed)) return false;
+            error = true;
+        } else if (entry.kind.same(frameExhausted)) {
+            if (!is<Advance>(op) || exhausted || !frameEdge(facts, frame, entry.start, wayEnded)) return false;
+            exhausted = true;
+        } else return false;
+    }
+    return true;
+}
+
+function present(checked: Verified, frame: Frame, slot: SlotId): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    for (let i: uint32 = 0; i < frame.live.count; i += 1) {
+        const place = facts.live.at(facts.pool.at(frame.live, i)).place;
+        if (sameSlot(slot, wholeSlot(checked.body.rows, place))) return true;
+    }
+    return false;
+}
+
+function backing(checked: Verified, frame: Frame): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    for (let j: uint32 = 0; j < frame.live.count; j += 1) {
+        const live = facts.live.at(facts.pool.at(frame.live, j));
+        const source = wholeSlot(checked.body.rows, live.place);
+        if (source !== null && (sameSlot(source, frame.outstanding) || sameSlot(source, frame.ready))) return false;
+        for (let i: uint32 = 0; i < live.indices.count; i += 1) {
+            if (!present(checked, frame, facts.pool.at(live.indices, i))) return false;
+        }
+        for (let i: uint32 = 0; i < live.supports.count; i += 1) {
+            const support = facts.supports.at(facts.pool.at(live.supports, i));
+            const root = checked.body.rows.places.at(support.backing).root;
+            if (is<Id<Slot>>(root) && !present(checked, frame, root)) return false;
+        }
+    }
+    return true;
+}
+
+function closeWork(checked: Verified, frame: Frame, slot: SlotId, ready: boolean): boolean {
+    const answer = checked.answer(frame.close);
+    if (!is<Possible>(answer)) return false;
+    const first = checked.facts.routes.at(answer.route).first;
+    if (first === null) return ready;
+    const work = checked.facts.actions.at(first).work;
+    if (!is<RunEnd>(work)) return ready;
+    const release = checked.facts.releases.at(work.step);
+    if (!sameSlot(wholeSlot(checked.body.rows, release.place), slot)) return ready && !is<IfReady>(release.when);
+    return ready === is<IfReady>(release.when);
+}
+
+function validFrame(checked: Verified, frame: Frame): boolean {
+    const op = checked.body.rows.operations.at(frame.point).operation;
+    if (!deliveries(checked, frame) || !backing(checked, frame)) return false;
+    const outstanding = frame.outstanding;
+    const ready = frame.ready;
+    if (is<Yield>(op)) {
+        const item = op.value;
+        if (ready === null || outstanding !== null || (is<Id<Slot>>(item) && !item.same(ready))) return false;
+        return closeWork(checked, frame, ready, true);
+    }
+    if (ready !== null) return false;
+    if (is<Initial>(op)) return outstanding === null;
+    if (outstanding === null || !closeWork(checked, frame, outstanding, false)) return false;
+    if (is<Advance>(op)) return op.source.same(outstanding);
+    if (!is<Await>(op)) return false;
+    const task = op.task;
+    return is<Id<Slot>>(task) && task.same(outstanding);
+}
+
+function sameSite(a: OperationId | ActionId, b: OperationId | ActionId): boolean {
+    if (is<Id<Action>>(a)) return is<Id<Action>>(b) && a.same(b);
+    return is<Id<OperationRow>>(b) && a.same(b);
+}
+
+function ordered(checked: Verified, site: OperationId | ActionId): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    const uses = checked.uses(site);
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = facts.uses.at(facts.pool.at(uses, i));
+        if (use.order !== i || !sameSite(use.site, site)) return false;
+    }
+    if (is<Id<Action>>(site)) {
+        const work = facts.actions.at(site).work;
+        if (is<RunEnd>(work)) {
+            if (uses.count !== 1) return false;
+            const use = facts.uses.at(facts.pool.at(uses, 0));
+            const subject = use.subject;
+            return use.action.same(useEnd) && is<Id<Place>>(subject) && subject.same(facts.releases.at(work.step).place);
+        }
+    } else {
+        const op = checked.body.rows.operations.at(site).operation;
+        if (is<Await>(op)) {
+            if (uses.count === 0) return false;
+            const use = facts.uses.at(facts.pool.at(uses, 0));
+            const subject = use.subject;
+            const task = op.task;
+            if (!use.action.same(useTake)) return false;
+            if (is<Id<Slot>>(task)) return is<Id<Slot>>(subject) && task.same(subject);
+        }
+    }
+    return true;
+}
+
+export function validEvidence(checked: Verified): boolean {
+    const facts: borrow<Facts> = checked.facts;
+    for (let i: uint32 = 0; i < facts.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (checked.fails(id) && checked.body.error === null) return false;
+        if (!ordered(checked, id)) return false;
+    }
+    for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
+        if (!ordered(checked, new Id<Action>(i))) return false;
+    }
+    for (let i: uint32 = 0; i < facts.starts.count(); i += 1) {
+        const id = new Id<Start>(i);
+        const answer = checked.answer(id);
+        if (!is<Possible>(answer)) continue;
+        const start = facts.starts.at(id);
+        const to = facts.routes.at(answer.route).to;
+        if (is<ResumeWaiting>(to) && !sameWaiting(start.waiting, to.waiting)) return false;
+        if (is<Paused>(to)) {
+            const frame = facts.frames.at(to.frame);
+            if (!is<Suspend>(start.site) || !frame.point.same(to.point) || !sameWaiting(frame.waiting, start.waiting)) return false;
+            if (!validFrame(checked, frame)) return false;
+        }
+    }
+    return true;
+}

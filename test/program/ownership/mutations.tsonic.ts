@@ -1,8 +1,8 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { Action, type Always, always, ByFlag, type IfReady, type Flag, type FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
-import { Facts, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
-import { type Answer, Caller, CallerError, Completed, Context, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
+import { Action, type Always, always, ByFlag, type IfReady, LivePath, LivePlace, type Flag, type FlagChange, ifReady, Install, Release, RunEnd, type ScopeExit } from "../../../src/core/bodies/release.js";
+import { Facts, Frame, type FrameDelivery, FrameDetails, OperationFacts, Support, SupportDetails, type Use, neverFails, releaseFailureOnly, Verified } from "../../../src/core/bodies/verified.js";
+import { type Answer, Caller, CallerError, Completed, Context, Continuing, LoopStep, ResumeWaiting, type Waiting, Empty, EnterBody, First, Impossible, Normal, NoSuchOutcome, Possible,
     type Proof, Raising, Route, type Site, Start, type StartId, Unreachable, Void } from "../../../src/core/bodies/ways.js";
 import { Write } from "../../../src/core/operations/transfer.js";
 import { validInstall } from "../../../src/verify/checks/departures.js";
@@ -21,13 +21,15 @@ import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { Slot, localSlot, temporarySlot } from "../../../src/core/storage/slot.js";
-import { move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
-import { matchesRequirement, validValueGraph } from "../../../src/program/assembly/validation.js";
+import { matchesRequirement, validateProgram, validValueGraph } from "../../../src/program/assembly/validation.js";
 import type { ResultBinding } from "../../../src/types/rows/origins.js";
 import { ownedPassing, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { validateBody, validOperands, validTree } from "../../../src/verify/checks/coverage.js";
+
+import { ticketBody, ticketCandidate, ticketFacts } from "./ticket.tsonic.js";
 
 function add(rows: mut<BodyRows>, op: Operation): OperationId {
     return rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), op));
@@ -281,4 +283,90 @@ export function occurrences(kind: string): boolean {
     if (kind === "loop") return blocks.count() === 3 && blocks.at(new Id<Block>(1)).count === 0;
     return blocks.count() === 5 && blocks.at(new Id<Block>(1)).first === 0 && blocks.at(new Id<Block>(3)).first === 1
         && blocks.at(new Id<Block>(4)).count === 0;
+}
+
+export function ticketValid(): boolean { return validateProgram(ticketCandidate()); }
+
+function twistFrame(facts: mut<Facts>, change: string): void {
+    const frame = facts.frames.pop();
+    const task = new Id<Slot>(4);
+    const slot = new Id<Slot>(0);
+    const point = change === "wrong point" ? new Id<OperationRow>(10) : frame.point;
+    const outstanding = change === "wrong owner" ? slot : frame.outstanding;
+    const ready = change === "ready and outstanding" ? task : frame.ready;
+    const first = facts.pool.at(frame.deliveries, 0);
+    const close = change === "lost close" ? facts.deliveries.at(first).start : frame.close;
+    let deliveries = frame.deliveries;
+    if (change === "no deliveries") deliveries = new Run<FrameDelivery>(0, 0);
+    if (change === "duplicate delivery") {
+        let twice = new IdList<FrameDelivery>();
+        twice.append(first);
+        twice.append(first);
+        deliveries = facts.pool.run(twice);
+    }
+    const details = new FrameDetails(outstanding, ready, deliveries, close);
+    facts.frames.add(new Frame(point, frame.live, frame.waiting, details));
+}
+
+function twistUse(facts: mut<Facts>, change: string): void {
+    const at = new Id<OperationRow>(11);
+    const row = facts.operations.at(at);
+    const uses = change === "wrong use" ? facts.operations.at(new Id<OperationRow>(10)).uses : new Run<Use>(0, 0);
+    const revised = new OperationFacts(row.outcome, row.starts, row.live, row.continuations, uses);
+    facts.operations.exchange(at, revised);
+}
+
+function twistLive(facts: mut<Facts>, change: string): void {
+    const owner = facts.live.pop();
+    const at = new Id<Place>(0);
+    const backing = new Id<Place>(3);
+    const path = new SupportDetails(null, new Run<Step>(0, 0), false);
+    const support = facts.supports.add(new Support(at, backing, readPassing, path));
+    const supports = change === "lost backing" ? facts.pool.single(support) : owner.supports;
+    const indices = change === "lost index" ? facts.pool.single(new Id<Slot>(3)) : owner.indices;
+    const live = new LivePath(supports, indices, owner.last, false);
+    facts.live.add(new LivePlace(at, true, null, live));
+}
+
+function twistRoute(facts: mut<Facts>, change: string): void {
+    const at = new Id<OperationRow>(6);
+    const jump = facts.pool.at(facts.operations.at(at).starts, 0);
+    if (change === "false exclusion") facts.answers.exchange(jump, new Impossible(facts.proofs.add(new Unreachable())));
+    if (change === "exchange jump") {
+        const loop = new Id<LoopMark>(0);
+        const route = facts.routes.add(new Route(new Continuing(loop), null, new LoopStep(loop)));
+        facts.arrivals.append(new Context(null, null));
+        facts.answers.exchange(jump, new Possible(route));
+    }
+    if (change === "stale reply") {
+        const waiting = new Id<Waiting>(0);
+        const route = facts.routes.add(new Route(new Normal(), null, new ResumeWaiting(waiting)));
+        facts.arrivals.append(new Context(null, null));
+        const end = facts.operations.at(new Id<OperationRow>(12)).starts;
+        facts.answers.exchange(facts.pool.at(end, 1), new Possible(route));
+    }
+    if (change === "cut cleanup") {
+        const frame = facts.frames.at(new Id<Frame>(0));
+        const start = frame.close;
+        const answer = facts.answers.at(start);
+        if (!is<Possible>(answer)) return;
+        const old: Route = facts.routes.at(answer.route);
+        const arrival: Context = facts.arrivals.at(answer.route);
+        const route = facts.routes.add(new Route(old.reason, null, old.to));
+        facts.arrivals.append(arrival);
+        facts.answers.exchange(start, new Possible(route));
+    }
+}
+
+export function ticketMutation(change: string): boolean {
+    let facts = ticketFacts();
+    let body = ticketBody();
+    if (change === "missing error") body.error = null;
+    if (change === "missing action use") facts.actionUses.exchange(new Id<Action>(1), new Run<Use>(0, 0));
+    if (change === "lost backing" || change === "lost index") twistLive(facts, change);
+    if (change === "wrong use" || change === "swapped uses") twistUse(facts, change);
+    twistFrame(facts, change);
+    twistRoute(facts, change);
+    const checked = new Verified(move(body), move(facts));
+    return validateBody(checked);
 }
