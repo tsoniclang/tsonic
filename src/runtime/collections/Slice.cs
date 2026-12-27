@@ -25,8 +25,8 @@ internal readonly struct Slice<T> where T : unmanaged
         this.count = count;
     }
 
-    internal global::System.Span<T> Span() { unsafe { return new(data, checked((int)count)); } }
-    internal global::System.ReadOnlySpan<T> ReadOnlySpan() { unsafe { return new(data, checked((int)count)); } }
+    internal global::System.Span<T> Span() { unsafe { return new(data, Allocation.Length(count)); } }
+    internal global::System.ReadOnlySpan<T> ReadOnlySpan() { unsafe { return new(data, Allocation.Length(count)); } }
 
     internal nint Start { get { unsafe { return (nint)data; } } }
     internal static Slice<T> Restore(nint start, uint size) { unsafe { return new((T*)start, size); } }

@@ -87,8 +87,7 @@ internal partial struct Text
 
     private static ReadOnlySpan<char> BorrowedUnits(Text text)
     {
-        if (text.units > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        unsafe { return new ReadOnlySpan<char>(text.Data, (int)text.units); }
+        unsafe { return new ReadOnlySpan<char>(text.Data, Allocation.Length(text.units)); }
     }
 
     // Three bytes per UTF-16 unit cover the worst case. A pair stays together.

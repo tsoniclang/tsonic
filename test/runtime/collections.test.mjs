@@ -306,3 +306,24 @@ class Probe
     }
 }`);
 });
+
+test("a count wider than a CLR span follows the terminal storage rule before access", () => {
+    run(files, header + `
+sealed class Exhausted : Exception { }
+static class Environment {
+    internal static void FailFast(string message, Exception error = null) => throw new Exhausted();
+}
+static class Probe {
+    public static unsafe void Main() {
+        var large = new Slice<byte>(null, 1U + int.MaxValue);
+        try { _ = large.Span(); throw new Exception("writable span"); }
+        catch (Exhausted) {}
+        try { _ = large.ReadOnlySpan(); throw new Exception("read-only span"); }
+        catch (Exhausted) {}
+        byte item = 5;
+        var one = new Slice<byte>(&item, 1);
+        one.Span()[0] = 6;
+        if (one.ReadOnlySpan()[0] != 6) throw new Exception("live range");
+    }
+}`);
+});

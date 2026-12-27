@@ -6,6 +6,14 @@ namespace Tsonic.Generated;
 
 internal static class Allocation
 {
+    // CLR spans and collections take a signed count. This is a resource
+    // limit even when a provider call translates other exceptions to Fault.
+    internal static int Length(uint count)
+    {
+        if (count > int.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        return (int)count;
+    }
+
     // Each allocation uses its matching native free. Check size arithmetic before entering the allocator.
     internal unsafe static T* Create<T>(nuint count, bool clear = true) where T : unmanaged
     {
