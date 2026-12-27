@@ -328,6 +328,8 @@ this list against the checkout in both directions.
         probe.mjs
         runtime.test.mjs
         values.test.mjs
+      self/
+        self.test.mjs
       support/
         locations.mjs
         project.mjs
@@ -506,11 +508,9 @@ and content digests per part 7. Record each export’s root, name, CLR owner,
 method, wait and failure flags. Read its signature in Exports.cs.
 Use stable relative paths without timestamps, installation prefixes or SDK products.
 
-This is the whole output. A project in memory represents these files.
-The user's [SDK project](07-command.md) includes generated and runtime
-sources alongside any local native files. Use one static Main independent
-of the project name. Use explicit namespace qualification and enable
-nullable annotations within sources that need them.
+This is the whole output. A project in memory represents these files. The user's [SDK project](07-command.md)
+includes generated and runtime sources alongside any local native files. Use one static Main independent of the
+project name. Use explicit namespace qualification and enable nullable annotations within sources that need them.
 
 ## 10. Tests
 

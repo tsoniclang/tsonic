@@ -13,6 +13,11 @@ Generated program files are output. Splitting those follows part 1.
 
 See [part 1](01-output.md) for the inventory. Tests of storage and scheduling live under runtime and programs. The support folder holds the shared adapter, external caller and boundary fixtures.
 
+Only the complete run invokes `npm run test:self` for `test/self/self.test.mjs`.
+With `TSONIC_SELF=1`, pass the JavaScript-hosted command (`TSONIC_CSHARP_COMMAND`)
+and the Node provider (`TSONIC_NODE_CSHARP`) to `scripts/native-command.mjs`.
+Require the three identical generations described below and report file, byte and link counts.
+
 ## 2. Groups
 
 * Pass a managed field and an array element by `ref` through an exported synchronous call that stores the address in a local closure. Force compaction during the call and check the write on the original object. Also compare break and continue with no physical cleanup and a return displaced by a failing end.
