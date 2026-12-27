@@ -6,7 +6,7 @@ import { type BodyId, ClosureKey, InstanceKey } from "../../src/core/storage/key
 import { OperationRow } from "../../src/core/operations/operation.js";
 import { FieldStep, Place } from "../../src/core/storage/place.js";
 import { type Action, type ActionId, ByFlag, type Flag, type FlagChange, Install, type LivePlace, Lose, type Release, RunEnd,
-    type ScopeExit, Select, type Work, Finalizer, Possible, Replace, type Start,
+    type ScopeExit, Select, FailedEnd, type Work, Finalizer, Possible, Replace, type Start,
     type Waiting } from "../../src/core/bodies/release.js";
 import { Edge } from "../../src/core/bodies/edge.js";
 import { ClosingBody, Raising, Returning, Value } from "../../src/core/bodies/ways.js";
@@ -100,7 +100,7 @@ export class Answer {
             for (let i: uint32 = 0; i < verified.exitCount(); i += 1) {
                 const id = new Id<ScopeExit>(i);
                 const exit = verified.exit(id);
-                if (is<Edge>(verified.start(exit.start).site)) edges.add(exit.scope.position, id);
+                if (is<Edge | FailedEnd>(verified.start(exit.start).site)) edges.add(exit.scope.position, id);
             }
             for (let i: uint32 = 0; i < verified.body.slotCount(); i += 1) {
                 const slot = verified.body.slot(new Id<Slot>(i));
@@ -221,18 +221,39 @@ function exitAt(answer: Answer, scope: uint32, position: uint32): ScopeExit {
     return facts(answer).exits.at(id);
 }
 
-function edgeAt(answer: Answer, scope: uint32, position: uint32): Edge {
+// A failed end has its own start. Its action belongs to the route of
+// the departing operation in these hand-written traces.
+function departure(answer: Answer, site: Edge | FailedEnd): uint32 {
+    if (is<Edge>(site)) return site.operation.position;
+    const rows: borrow<Facts> = facts(answer);
+    for (let i: uint32 = 0; i < rows.starts.count(); i += 1) {
+        const id = new Id<Start>(i);
+        const origin = rows.starts.at(id).site;
+        const result = rows.answers.at(id);
+        if (!is<Edge>(origin) || !is<Possible>(result)) continue;
+        let next = rows.routes.at(result.route).first;
+        while (next !== null) {
+            if (next.same(site.action)) return origin.operation.position;
+            next = rows.actions.at(next).then;
+        }
+    }
+    throw new Error("Expected a failed action on an operation route");
+}
+
+function way(site: Edge | FailedEnd): string { return is<Edge>(site) ? site.way.label : "released"; }
+
+function edgeAt(answer: Answer, scope: uint32, position: uint32): Edge | FailedEnd {
     const site = facts(answer).starts.at(exitAt(answer, scope, position).start).site;
-    if (!is<Edge>(site)) throw new Error("Expected an operation edge");
+    if (!is<Edge | FailedEnd>(site)) throw new Error("Expected a departure");
     return site;
 }
 
 export function exitOperation(answer: Answer, scope: uint32, position: uint32): uint32 {
-    return edgeAt(answer, scope, position).operation.position;
+    return departure(answer, edgeAt(answer, scope, position));
 }
 
 export function exitWay(answer: Answer, scope: uint32, position: uint32): string {
-    return edgeAt(answer, scope, position).way.label;
+    return way(edgeAt(answer, scope, position));
 }
 
 export class Steps {
@@ -276,14 +297,14 @@ function waitId(answer: Answer, protect: uint32, position: uint32): Id<Waiting> 
     return facts(answer).pool.at(factsAt(answer, protect).continuations, position);
 }
 
-function waitEdge(answer: Answer, protect: uint32, position: uint32): Edge {
+function waitEdge(answer: Answer, protect: uint32, position: uint32): Edge | FailedEnd {
     const id = waitId(answer, protect, position);
     const rows: borrow<Facts> = facts(answer);
     for (let i: uint32 = 0; i < rows.starts.count(); i += 1) {
         const start = new Id<Start>(i);
         const site = rows.starts.at(start).site;
         const result = rows.answers.at(start);
-        if (!is<Edge>(site) || !is<Possible>(result)) continue;
+        if (!is<Edge | FailedEnd>(site) || !is<Possible>(result)) continue;
         const dest = rows.routes.at(result.route).to;
         if (is<Finalizer>(dest) && dest.waiting.same(id)) return site;
     }
@@ -291,10 +312,10 @@ function waitEdge(answer: Answer, protect: uint32, position: uint32): Edge {
 }
 
 export function waitOperation(answer: Answer, protect: uint32, position: uint32): uint32 {
-    return waitEdge(answer, protect, position).operation.position;
+    return departure(answer, waitEdge(answer, protect, position));
 }
 export function waitWay(answer: Answer, protect: uint32, position: uint32): string {
-    return waitEdge(answer, protect, position).way.label;
+    return way(waitEdge(answer, protect, position));
 }
 export function waitSlot(answer: Answer, protect: uint32, position: uint32): uint32 {
     const reason = facts(answer).waiting.at(waitId(answer, protect, position)).reason;

@@ -162,7 +162,8 @@ test("closing loses a value that has to be finished", () => {
 
 test("the body has an exit for closing beside the one for an error", () => {
     const body = { slots: [local(resource), temporary(resource), temporary(task)], operations: [call([], 1), write(0, 1), call([], 2), wait(2)] };
-    assert.deepEqual(exits(accepted(body), 0), ["3 closed 1", "3 failed 1", "4 left 1"]);
+    // Closing owns the outstanding task. Its failed end still owes the resource.
+    assert.deepEqual(exits(accepted(body), 0), ["3 closed 1", "3 failed 1", "3 released 1", "4 left 1"]);
 });
 
 // try { yield 1; } finally { … }, with more after it. The yield is operation 2.
@@ -222,7 +223,9 @@ test("only the scope of the result releases it if a release fails after a return
     const body = { slots: [{ kind: "result", type: resource }, local(task, 2), temporary(task, 2), temporary(resource, 2)], scopes: 3,
         operations: [scope(1, scope(2, call([], 2), write(1, 2), call([], 3), write(0, 3), { kind: "return" }))] };
     const answer = accepted(body, "");
-    assert.deepEqual([2, 1, 0].map(at => exits(answer, at)), [["4 left 1"], ["4 left 0"], ["4 left 0", "4 released 1"]]);
+    // Both departures cross all three scopes. The failed end is spent.
+    assert.deepEqual([2, 1, 0].map(at => exits(answer, at)),
+        [["4 left 1", "4 released 0"], ["4 left 0", "4 released 0"], ["4 left 0", "4 released 1"]]);
 });
 
 test("the error of a release waits for the finalizer around it", () => {
@@ -230,7 +233,9 @@ test("the error of a release waits for the finalizer around it", () => {
     const body = { slots: [local(task, 2), temporary(task, 2), pending(1)], scopes: 4,
         operations: [scope(1, { kind: "protect", body: [scope(2, call([], 1), write(0, 1))], pending: 2, finalizer: [scope(3)] })] };
     const answer = accepted(body, ""), at = body.operations[0].body[0].id;
-    assert.deepEqual(count(client.waitCount(answer, at), i => client.waitOperation(answer, at, i) + " " + client.waitWay(answer, at, i)), ["1 released"]);
+    // Success and failure both enter the finalizer, each with its own reason.
+    const waits = count(client.waitCount(answer, at), i => client.waitOperation(answer, at, i) + " " + client.waitWay(answer, at, i));
+    assert.deepEqual(waits.sort(), ["1 released", "2 completed"]);
 });
 
 test("shared storage cannot have a value that has to be finished", () => {
