@@ -327,3 +327,7 @@ export function publicResults(program: Program): List<string> {
     }
     return move(result);
 }
+
+export function aliasCleanup(program: Program): boolean {
+    return program.rows.cleanup(program.alias(0).type) !== null;
+}

@@ -6,10 +6,10 @@ import { compileClient } from "../build.mjs";
 let api;
 before(async () => { api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
-function compile(files, roots = ["entry.ts"], forms = {}, named = {}) {
+function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
-    api.limitAnalysis(project, 128, 100000000, 1000);
+    api.limitAnalysis(project, 128, 100000000, instances);
     api.limitEvaluation(project, 10000, 128, 100000);
     for (const [path, text] of Object.entries(files)) {
         api.addModule(project, "app", path, Buffer.from(text));
@@ -23,7 +23,7 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}) {
     for (const path of roots) api.addRoot(project, "app", path);
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
+    assert.ok(result.program, result.limit?.dimension ?? result.issue);
     return result.program;
 }
 
@@ -476,6 +476,46 @@ test("an otherwise unused forwarded alias publishes copy evidence for its union 
     });
     assert.deepEqual([...api.aliasLayout(program)], [true, true, true]);
     assert.deepEqual(range(api.instanceCount(program)).map(i => api.instanceText(program, i)), ["run"]);
+});
+
+test("an alias exposes a layout without asking for a hook or consuming an instance", () => {
+    const box = "class Box<T> { constructor() {} @drop end(this: mut<Box<T>>): void {} }";
+    const alias = "export type A = Box<int32>;";
+    const make = "function make(): Box<int32> { return new Box<int32>(); }";
+    const forwarded = { "types.ts": box + alias, "entry.ts": 'export { A as Public } from "./types.js";' };
+    for (const files of [forwarded, { "entry.ts": box + alias }]) {
+        const program = compile(files, ["entry.ts"], {}, {}, 0);
+        assert.deepEqual(names(program), []);
+        assert.equal(api.classCount(program), 1);
+        assert.equal(api.copies(program, types(program).get("Box<int32>")), false);
+        assert.equal(api.aliasCleanup(program), false);
+    }
+    const hidden = compile({ "entry.ts": box + alias + make });
+    assert.deepEqual(names(hidden), []);
+    assert.equal(api.classCount(hidden), 1);
+    assert.equal(api.aliasCleanup(hidden), false);
+    for (const declarations of [[alias, "export " + make], ["export " + make, alias]]) {
+        const program = compile({ "entry.ts": [box, ...declarations].join(" ") });
+        assert.deepEqual(names(program), ["Box<int32>.constructor", "Box<int32>.end", "make"]);
+        assert.equal(api.classCount(program), 1);
+        assert.equal(api.aliasCleanup(program), true);
+        const hook = range(api.instanceCount(program)).find(i => api.instanceText(program, i) === "Box<int32>.end");
+        assert.equal(api.reaches(api.reachOf(program, 0), hook), true);
+    }
+});
+
+test("an alias reaches the layout behind an interface result without creating bodies", () => {
+    const declarations = [
+        "class Item<T> { @drop end(this: mut<Item<T>>): void {} }",
+        "interface Source<T> { next(): Item<T>; }",
+        "export type Numbers = Source<int32>;",
+        "export type Also = Source<int32>;",
+    ];
+    const program = compile({ "entry.ts": declarations.join(" ") }, ["entry.ts"], {}, {}, 0);
+    assert.deepEqual(names(program), []);
+    assert.equal(api.interfaceCount(program), 1);
+    assert.equal(api.classCount(program), 1);
+    assert.equal(api.copies(program, types(program).get("Item<int32>")), false);
 });
 
 test("public type codes and selected aliases are independent of the other entries", () => {

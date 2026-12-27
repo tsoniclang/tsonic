@@ -17,12 +17,16 @@ import type { ModuleKey } from "../../source/project.js";
 import { Span } from "../../source/span.js";
 import { Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
-import { kindTask, kindVoid } from "../../types/domains/domains.js";
+import { kindInterface, kindTask, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { Entry, ExportedAlias } from "../rows/boundary.js";
+import { Layouts } from "../types/layouts.js";
+import { Promises } from "../loans/promises.js";
+import type { ProgramRows } from "../rows/program.js";
+import { InterfaceUse, publishInterface } from "./requirements.js";
 import type { Demand } from "./demand.js";
 
 export class Roots {
@@ -109,10 +113,8 @@ function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): 
 }
 
 // Word ids follow first mention, which can precede the export. Sort by the actual export site.
-export function publishAliases(bindings: Bindings, headers: mut<Headers>, roots: Roots, demand: mut<Demand>,
-    reports: mut<Reports>): Arena<ExportedAlias> | null {
+export function aliasesOf(bindings: Bindings, headers: mut<Headers>, roots: Roots): Arena<ExportedAlias> {
     let aliases = new Arena<ExportedAlias>();
-    const start = demand.layouts.count();
     const syntax = bindings.syntax();
     for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
         const file = syntax.file(roots.positions.at(i));
@@ -138,17 +140,37 @@ export function publishAliases(bindings: Bindings, headers: mut<Headers>, roots:
             return first === second ? 0 : first < second ? -1 : 1;
         });
         for (let j: uint32 = 0; j < items.count(); j += 1) {
-            const row = items.at(new Id<ExportedAlias>(order.at(j)));
-            demand.layouts.include(headers, row.type);
-            aliases.add(row);
+            aliases.add(items.at(new Id<ExportedAlias>(order.at(j))));
         }
     }
-    // A selected root exposes closed aliases even when no value has the type.
-    if (aliases.count() !== 0) {
-        const first = aliases.at(new Id<ExportedAlias>(0));
-        if (!demand.settle(headers, start, syntax.span(first.origin.node), reports)) return null;
-    }
     return move(aliases);
+}
+
+// Only published layouts stop the walk. An earlier private check does not supply a public row.
+export function publishAliases(bindings: Bindings, headers: mut<Headers>, rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
+    if (rows.aliases.count() === 0) return true;
+    let layouts = new Layouts(bindings);
+    for (let i: uint32 = 0; i < rows.aliases.count(); i += 1) {
+        const type = rows.aliases.at(new Id<ExportedAlias>(i)).type;
+        if (!rows.hasEvidence(type)) layouts.include(headers, type);
+    }
+    const first = rows.aliases.at(new Id<ExportedAlias>(0));
+    const site = bindings.syntax().span(first.origin.node);
+    let promises = new Promises();
+    for (let i: uint32 = 0; i < layouts.count(); i += 1) {
+        if (!layouts.components(headers, site, rows, reports)) return false;
+        const type = layouts.at(i);
+        if (rows.hasEvidence(type) || !headers.types().kind(type).same(kindInterface)) continue;
+        const use = new InterfaceUse(bindings, site, type);
+        if (!use.members(headers, layouts, promises, rows, reports)) return false;
+    }
+    for (let i: uint32 = 0; i < layouts.count(); i += 1) {
+        const type = layouts.at(i);
+        if (rows.hasEvidence(type)) continue;
+        if (headers.types().kind(type).same(kindInterface)) publishInterface(bindings, promises, headers, type, rows);
+        layouts.publish(headers, type, null, false, rows);
+    }
+    return true;
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.

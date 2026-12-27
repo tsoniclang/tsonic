@@ -24,7 +24,7 @@ import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { application, library, publishAliases, type Roots } from "../applications/entries.js";
+import { aliasesOf, application, library, publishAliases, type Roots } from "../applications/entries.js";
 import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
@@ -128,9 +128,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         const entries = library(bindings, headers, roots, demand, reports);
         if (entries === null) return null;
         rows.entries = move(entries);
-        const aliases = publishAliases(bindings, headers, roots, demand, reports);
-        if (aliases === null) return null;
-        rows.aliases = move(aliases);
+        rows.aliases = aliasesOf(bindings, headers, roots);
     }
     if (reports.stopped() || reports.hasErrors()) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
@@ -140,6 +138,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
     if (!bodies.finish(0, headers, demand, rows, reports)) return null;
+    if (!publishAliases(bindings, headers, rows, reports)) return null;
     return reports.hasErrors() || reports.stopped() ? null : new Start(main, move(places));
 }
 

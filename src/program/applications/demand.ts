@@ -7,7 +7,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Body } from "../../core/bodies/body.js";
-import { publishInterface } from "./requirements.js";
+import { InterfaceUse, publishInterface } from "./requirements.js";
 import { Delivery } from "../../core/storage/delivery.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { issueLINK10 } from "../../diagnostics/codes.js";
@@ -28,16 +28,16 @@ import { Call } from "../../syntax/nodes/expression.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Quotation } from "../../types/formation/quotations.js";
 import { DescribedCall, Descriptions } from "../../types/rows/described.js";
-import { kindCallable, kindError, kindInterface, kindNominal } from "../../types/domains/domains.js";
+import { kindCallable, kindError, kindInterface } from "../../types/domains/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { ArrowValue, Building, DirectCall, FunctionReference, Required, ResourceCall, Shown, type TypedExpression } from "../../typing/rows/expressions.js";
 import { Settling, Store, type TypedStatement } from "../../typing/rows/statements.js";
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
-import { appliedHeader, resultContract, selectedKey, signature } from "../projection/applications.js";
+import { selectedKey, signature } from "../projection/applications.js";
 import { publishExternal } from "../types/declarations.js";
-import { Deliveries, implementations, requirements } from "../projection/deliveries.js";
+import { Deliveries, implementations } from "../projection/deliveries.js";
 import { Externals } from "../rows/externals.js";
 import { Layouts } from "../types/layouts.js";
 import type { ProgramRows } from "../rows/program.js";
@@ -90,8 +90,6 @@ export class Followed {
 export class Demand {
     readonly bindings: borrow<Bindings, bindings>;
     layouts: origins<Layouts, bindings>;
-    // How far the fields are known. Promises can need them before the hooks are requested.
-    private expanded: uint32;
     promises: Promises;
     externals: Externals;
     deliveries: Deliveries;
@@ -126,7 +124,6 @@ export class Demand {
         this.searches = role.same(demandSearch);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
-        this.expanded = 0;
         this.promises = new Promises();
         this.externals = new Externals();
         this.deliveries = new Deliveries();
@@ -329,7 +326,7 @@ export class Demand {
         if (this.externals.count() === count) return id;
         this.layouts.signature(headers, header.signature);
         this.layouts.application(headers, key);
-        if (!this.components(headers, asked.site, reports) || !this.promises.external(this.bindings, headers, target, reports)) return null;
+        if (!this.layouts.components(headers, asked.site, null, reports) || !this.promises.external(this.bindings, headers, target, reports)) return null;
         if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
         return reports.stopped() ? null : id;
     }
@@ -420,7 +417,7 @@ export class Demand {
             if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
             else if (meaning.target.bound !== null) {
                 this.layouts.signature(headers, meaning.target.header.signature);
-                if (!this.components(headers, site, reports) || !this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
+                if (!this.layouts.components(headers, site, null, reports) || !this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
             } else if (quotes !== null) {
                 if (!this.quote(headers, rows, row, meaning, reports)) return false;
             } else {
@@ -492,32 +489,13 @@ export class Demand {
         return this.settle(headers, start, site, reports);
     }
 
-    private siteOf(headers: Headers, type: TypeId, other: Span): Span {
-        if (!headers.types().kind(type).same(kindNominal)) return other;
-        return this.span(this.bindings.nameNode(headers.types().nominalOwner(type)));
-    }
-
-    // What a call through each position of an interface promises.
-    private members(this: mut<Demand>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
-        const members = requirements(this.bindings, headers.types().nominalOwner(type));
-        for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
-            const member = members.at(slot);
-            const applied = appliedHeader(this.bindings, headers, new InstanceKey(member, type, noArguments, null), site, reports);
-            if (applied === null) return false;
-            this.layouts.signature(headers, applied.signature);
-            if (!this.components(headers, site, reports)) return false;
-            const header = resultContract(headers, applied, null, site, reports);
-            if (header === null) return false;
-            const target = new Selected(member, type, noArguments, header, null);
-            if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
-        }
-        return true;
-    }
-
     private examine(this: mut<Demand>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
         const kind = headers.types().kind(type);
-        if (kind.same(kindInterface) && !this.members(headers, type, site, reports)) return false;
+        if (kind.same(kindInterface)) {
+            const use = new InterfaceUse(this.bindings, site, type);
+            if (!use.members(headers, this.layouts, this.promises, null, reports)) return false;
+        }
         if (kind.same(kindCallable) && !this.promises.callable(this.bindings, headers, type, site, reports)) return false;
         const hook = this.layouts.hook(headers, type);
         if (hook === null) return true;
@@ -525,23 +503,12 @@ export class Demand {
         return this.reserve(new InstanceKey(hook, type, noArguments, null), reports) !== null;
     }
 
-    // A loan path can cross the fields of further applications. The same list includes those as they are found.
-    private components(this: mut<Demand>, headers: mut<Headers>, other: Span, reports: mut<Reports>): boolean {
-        while (this.expanded < this.layouts.count()) {
-            const type = this.layouts.at(this.expanded);
-            const site = this.siteOf(headers, type, other);
-            if (!this.layouts.expand(headers, type, site, reports) || !this.layouts.paid(site, reports)) return false;
-            this.expanded += 1;
-        }
-        return true;
-    }
-
     // Completes the layouts from this position on. The members of an interface can name further types.
     settle(this: mut<Demand>, headers: mut<Headers>, start: uint32, other: Span, reports: mut<Reports>): boolean {
         for (let next = start; next < this.layouts.count(); next += 1) {
-            if (!this.components(headers, other, reports)) return false;
+            if (!this.layouts.components(headers, other, null, reports)) return false;
             const type = this.layouts.at(next);
-            const site = this.siteOf(headers, type, other);
+            const site = this.layouts.siteOf(headers, type, other);
             if (!this.examine(headers, type, site, reports)) return false;
         }
         this.layouts.propagate();
@@ -556,7 +523,7 @@ export class Demand {
             const hook = this.layouts.hook(headers, type);
             const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments, null));
             if (headers.types().kind(type).same(kindInterface)) publishInterface(this.bindings, this.promises, headers, type, rows);
-            this.layouts.publish(headers, type, instance, rows);
+            this.layouts.publish(headers, type, instance, true, rows);
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);
