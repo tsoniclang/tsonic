@@ -7,11 +7,10 @@ Which form a loan has in Rust, which rules this backend keeps for it, and how th
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `layout/loan` | native representation of the delivered loan, support and access | deciding legality |
-| `layout/release` | whether Rust may release a type by itself | the order of releases, which is in `Program` |
+| `emit/slots/space` | Rust drop guards and retained releases | the order of releases, which is in `Program` |
 | `emit/operations/transfer` | `Move`, `Copy`, `Borrow`, `Write` | |
 | `emit/values/place` | a place as an expression: field, element, arm, referent, payload; its address | |
 | part 0 control and part 24 projection | starts, flags, work, ends and destinations | native layout |
-| `emit/slots/space` | backing, initialization and native drop guards | deciding an end |
 | `emit/frame/source` | ordered uses, last uses, saved indices and supports | deriving lifetime from spelling |
 | `emit/releases/ending` | outcome branches and labels | selecting a language destination |
 | `emit/releases/release` | work at each action | inferring omitted hooks |

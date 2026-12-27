@@ -7,11 +7,11 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `emit/routine` | the function of a body: its inputs, its result, its error, whether it is async | the statements |
-| `emit/slots/incoming` | the inputs of a function and their names | |
+| `emit/routine` | the inputs of a function and their names | |
 | `emit/body` | one body: its operations in their order, `Protect`, `Leave` | |
-| `emit/slots/store` | the variables that stand before an operation, and those that Rust cannot follow | which slots these are |
+| `emit/slots/space`, `emit/routine` | the variables that stand before an operation, and those that Rust cannot follow | which slots these are |
 | `emit/frame/source` | the body and the answers about its slots: written at its use, only the name of a place, or a variable | |
-| `emit/slots/level`, `emit/slots/variable` | the blocks of the output, and the place where the variable of a slot is declared | |
+| `emit/routine`, `emit/frame/source` | the blocks of the output, and the place where the variable of a slot is declared | |
 | `emit/frame/frame` | names of slots, open expressions, statements written so far | |
 | `emit/types/typing` | the type of Rust for a value, a loan, an input and a function value | |
 | `emit/slots/operand` | an operand as an expression, and where a result goes | how a place is written |

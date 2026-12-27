@@ -114,7 +114,7 @@ These differences are not reported by Rust. Each has one owner here and tests of
 | Difference | What we do | Owner |
 | --- | --- | --- |
 | A reference imposes validity and alias requirements for its live interval. | Borrow the approved region for that interval. Use a checked split or narrow access for disjoint projections. | `layout/loan`, `emit/values/place` |
-| **A variable ends with its block**, whether or not a raw pointer to it is still used. | A variable stands in a block that contains every use of each loan of it. | `emit/slots/variable` |
+| **A variable ends with its block**, whether or not a raw pointer to it is still used. | A variable stands in a block that contains every use of each loan of it. | `emit/routine` |
 | **`Drop` runs again** if a place behind a pointer is assigned after its value was taken. | A place that is empty is filled with `write`, not with `=`. | `emit/operations/transfer` |
 | Payload layout and niches are private to Rust. | Match the actual arm before projection. Never assume a tag offset. | `emit/values/arm` |
 | **`as` from a float to an integer saturates** (R11). | our check stands before it | `emit/values/number` |

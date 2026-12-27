@@ -1,5 +1,5 @@
 # 1. Output
-From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
+From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
 Each folder holds at most 20 units directly, preferably 15. A source, native implementation, rules and expectations with the same stem form one unit. Subfolders and public library entry files, one per public module name, do not count. All private helpers count. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
@@ -12,11 +12,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         binding.ts            bindings: a wanted name, or none
         block.ts              the statements of a block
         expression.ts         expressions
-        intrinsic.ts          names of Rust and its library that generated code uses (not written yet)
         item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static
         literal.ts            numbers, texts, truth values
         operator.ts           operators
-        precedence.ts         binding strength (not written yet)
         routine.ts            inputs, result, error, body, whether it is async
         rows.ts               rows of one type with lists of them
         run.ts                a list in the pool of one row type
@@ -38,20 +36,14 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         types.ts              types
         words.ts              reserved words, identifiers with r#, quoting
         writer.ts             the growing text with its indentation
-      runtime/                compiler names for the runtime
-        catalog.ts            the list of all functions and types of the runtime (not written yet)
       layout/                 how values and loans are represented
         attributes.ts         resolve requested markers by identity
         box.ts                types that contain themselves, and which arm of a union is in a block
         class.ts              the struct of a class or a record: fields, what is derived
-        constant.ts           where a constant is (not written yet)
         environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               choose the form under the checked access and support
-        release.ts            Rust storage needs and automatic destruction (not written yet)
         shape.ts              the type of Rust for a closed type
-        step.ts               scheduling for selected release groups (not written yet)
-        thread.ts             native Send and Sync bounds (not written yet)
         union.ts              Rust payload and arm forms for selected optionals
         view.ts               Rust names for selected deliveries
       selection/              what is emitted, into which file, under which name
@@ -72,7 +64,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         module.ts             one output module
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
-          apply.ts              calls of functions of the runtime (not written yet)
           callback.ts           ordinary native callback, with the selected Fn bound
           conversion.ts         shared native element, tuple and range conversions
           entry.ts              bind the lifetimes of public results
@@ -83,12 +74,10 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           finalizer.ts          save the selected waiting payload and render one finalizer
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
-          expression.ts         short names for making rows of the tree (not written yet)
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
           source.ts             the body that is translated, with the answers about its slots
         operations/           operations of the checked body
-          build.ts              classes, records, absence (not written yet)
           call.ts               calls: inputs, results, errors
           argument.ts           constant input modes and stable loan storage
           closure.ts            function values and calls of them
@@ -102,16 +91,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           flags.ts              storage for ordered changes, sampled before writes
           release.ts            render action work, including failed ends
           step.ts               iterative destruction of recursive ownership groups
-          stepped.ts            the step that is written now, and the end of a part in it (not written yet)
         slots/                storage and liveness
-          incoming.ts           the inputs of a function and their names (not written yet)
-          level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
-          moved.ts              whether Rust tracks an already checked move (not written yet)
           operand.ts            apply shared placement before inlining a Rust expression
-          plan.ts               allocate Rust locals and frame fields (not written yet)
           space.ts              slots whose owner Rust cannot follow, and how they are declared
-          store.ts              the variables before an operation, and the ones that Rust cannot follow (not written yet)
-          variable.ts           where the variable of each slot is declared, and whether it changes (not written yet)
         types/                native types, function values and interfaces
           arrow.ts              the code of an arrow
           environment.ts        the struct of what an arrow has captured, and its two ends
@@ -248,7 +230,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       binaries.mjs            stage the native command and npm platform packages from the launcher table
       build.mjs               builds dist
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
-      crates.mjs              release check of the crates in a new project (not written yet)
       native-command.mjs      the finished command as a crate
       notices.mjs             collect terms for the standard library and the command's locked crates
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
@@ -296,7 +277,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       command/
         command.test.mjs
         manifest.test.mjs       Cargo manifests, package paths and versions
-        contract.test.mjs (not written yet)
       self/
         self.test.mjs           compiler parity, nesting and host independence
       cost/
@@ -320,18 +300,13 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       support/
         adapter.mjs           entries and links of the shared tests
         boundary/             native operations of the shared cases
-          boundary.rust.ts    links for the shared driver (not written yet)
           links.mjs           select native test declarations by shared identity
           native.rs           native operations and callbacks for the shared tests
-          unknown.rs          opaque test values (not written yet)
         build.mjs             cargo and rustc with limits
-        client.mjs            clients of installed libraries (not written yet)
-        command.mjs           the command, built once (not written yet)
         emission.mjs          every accepted case with its output
         heap.rs               the allocator that counts
         join.mjs              many cases as one crate
         miri.mjs              runs in Miri
-        patterns.mjs          patterns and what Node finds (not written yet)
         program.mjs           compiles the sources of a folder
 
 A file is split by its subjects and not at a number of lines. `unicode.rs` is generated and has its data in few long rows.

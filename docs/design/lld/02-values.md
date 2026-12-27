@@ -10,12 +10,11 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `layout/class` | fields of a class or a record in their order, what is derived, the byte of a class without fields | functions of the struct |
 | `layout/union` | native spelling for the selected payload and other arms | deriving the optional payload |
 | `layout/box` | physical indirection on selected inline edges | ownership groups |
-| `layout/thread` | Send and Sync of a concrete Rust representation | granting source transfers |
-| `layout/constant` | where a constant is: in place, in static memory, or made at its first use | its text |
+| `selection/arguments`, `emit/types/typing` | Send and Sync bounds and the selected owner representation | granting source transfers |
 | `layout/layout` | the answers of all files of the folder | |
 | `emit/types/struct` | the struct of a class or a record with its release | layouts |
 | `emit/types/variant` | enum and loan arms, conversions using part 3 projections | forming raw addresses |
-| `emit/operations/build`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
+| `emit/body`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
 | `emit/values/union` | tests of an arm, `Widen` | |
 | `emit/operations/list`, `emit/operations/map`, `emit/values/text`, `emit/values/unknown`, `emit/values/shared` | the operations of each type as calls | how they work |
 | `runtime/collections`, `runtime/text`, `runtime/numbers`, `runtime/sharing`, `runtime/storage` | how they work | types of a program |
@@ -83,7 +82,7 @@ Read a provider's plain requirement at its parameter. Check the native ABI there
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
 - **A class without fields** has one field `empty: u8`, because otherwise two objects could have the same address.
 - **A reference class with fields** needs distinct addresses even if all its fields have size zero. Rust computes the size of the tuple of field types at compile time. A private-to-the-backend marker array has one byte when that size is zero and zero bytes otherwise. Its element is `MaybeUninit<u8>` so a partial constructor never has to initialize a hidden user field. The marker carries no data or release obligation.
-- Bind the supplied constructor receiver at Begin. Keep separate locals for straight-line stores. Use part 3 storage for branches and one result at handoff. With `this.left=open(a); this.right=open(b)` the second failure can have this form.
+- Declare each required Space once in the block that covers its last checked end. Begin starts initialization there, including the byte for an empty struct. It never shadows that storage. Keep separate locals for straight-line stores. Use part 3 storage for branches and one result at handoff. With `this.left=open(a); this.right=open(b)` the second failure can have this form.
 
       let left = open(a)?;
       let right = match open(b) {

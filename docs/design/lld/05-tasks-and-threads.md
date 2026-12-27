@@ -7,10 +7,9 @@ Pin Rust futures before polling. Resume each wait with a typed outcome including
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `emit/control/suspend` | `Start`, `Await`, `Yield`, `Advance`, `Background` | the body |
-| `emit/routine` | Rust function for each supplied form | |
-| `emit/slots/incoming` | the inputs of a function that waits | |
+| `emit/routine` | Rust function and its inputs for each supplied form | |
 | `emit/control/finalizer`, `emit/releases/ending` | bound closing context at handlers and finalizers | choosing the handler |
-| `emit/slots/plan` | map frame rows to Rust storage | deciding what survives |
+| `emit/frame/source` | map frame rows to Rust storage | deciding what survives |
 | `runtime/async/task` | the block of a task: head, start, `Waker`, result, close | |
 | `runtime/async/sequence` | `Sequence`, `AsyncSequence`, the cell for an item | |
 | `runtime/async/turns` | the loop of a thread: ready tasks, background tasks, when it sleeps, its end | |

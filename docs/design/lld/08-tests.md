@@ -26,14 +26,14 @@ for each mode. A passing default run alone cannot establish full coverage.
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
 | `support/build.mjs` | `cargo` and `rustc` with the limits of section 7, one target folder for each group | |
-| `support/client.mjs` | building and running a client of an installed library, section 8 | the clients |
-| `support/command.mjs` | the command, built once, and packages that it builds | |
+| `libraries/libraries.test.mjs` | building and running a client of an installed library, section 8 | the clients |
+| `command/command.test.mjs` | the command, built once, and packages that it builds | |
 | `support/emission.mjs` | every accepted case with its outputs, or why there is none | Rust |
 | Shared `scripts/handbook.mjs` | examples of the handbook on this target | the examples |
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
 | `support/miri.mjs` | runs a program in Miri with one of its models | |
-| `support/patterns.mjs` | patterns, texts and what Node finds, for `runtime/text/pattern.rs` | |
+| `runtime/runtime.test.mjs` | patterns, texts and what Node finds, for `runtime/text/pattern.rs` | |
 | `support/program.mjs` | compiles the sources of a folder and writes the output | `cargo build` |
 
 ## 2. Groups
@@ -65,7 +65,7 @@ Run the same generator with a throwing inner finalizer and an enclosing catch tw
 - Batch cases in a crate with separate modules for types and functions. Print one line per call.
 - **A case that Rust refuses** is taken out with its first error, and the others are built again. So one run shows every failure. The messages of `rustc --error-format json` name the module.
 - **No list of exceptions.** The shared pending list is empty. Every callable case must run. A compiler failure, warning, unexpected refusal or incorrect result fails the run.
-- **The boundary module** has a native file in Rust. Its functions with types that only the program can name are in `boundary.rust.ts`.
+- **The boundary module** has a native file in Rust. `support/boundary/links.mjs` supplies the bindings for `support/boundary/native.rs`.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
 - Check ready waits inline, immediate disposal and close error precedence under part 0, Where targets may differ.
 - **No lost block.** `support/heap.rs` compares live blocks and bytes before and after each call, including
