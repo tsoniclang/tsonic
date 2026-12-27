@@ -508,13 +508,19 @@ Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
 each backend and its native commands. Each library supplies its own `README.md`.
 For a partial trial, use `-` for each missing installation. Include the launcher,
 the wrapper, native command, Node and globals libraries of each selected target,
-and all five shared libraries. Run `launcher/starter.mjs` on the local C# and Rust
-archives with network access and package scripts disabled. Verify the launcher
-version, initial files, editor suffix and setup instructions. Run the complete
-preparation with all four installations before publication. Combine only two
-complete host inventories whose common archives are byte-identical. Use
-`starter.mjs` on each host with this set and local Node and undici declarations.
-Verify the selected native commands and installed files against the archives.
+and all five shared libraries. For each selected target, run `launcher/starter.mjs`
+in a fresh project using `npm install` from the local archives. A partial
+trial lacks the other host's optional binary and proves nothing about the
+shared lock file.
+
+Before publication, prepare all four installations on both hosts. Combine
+only complete host inventories whose common archives are byte-identical.
+Run `starter.mjs` with all 26 archives and local Node and undici declarations.
+Generate one lock file from this set and use it with `npm ci` on both hosts.
+For both partial and complete trials, disable network access and package
+scripts, compare every installed Tsonic file with its archive, and verify
+the selected native commands, launcher version, initial files, editor suffix
+and setup instructions.
 
 The C# command carries `share/tsonic-csharp` with its version and runtime,
 including the generated reader. The Rust wrapper carries the runtime crate
