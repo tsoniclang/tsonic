@@ -58,11 +58,11 @@ Act at actual close. A queued return cannot interrupt an await or next. Never di
 
 `Await` is `await`. A fulfilled promise also resumes in a later microtask. Do not add a scheduling step. A single direct call immediately consumed by the await needs no rejection observer. There must be no intervening failure, suspension or alternate consumer.
 
-Observe stored promises on acquisition, including external transfers, before intervening work. `task.catch(ignore)` preserves identity and never converts. Capture a provider rejection only at the delivering await per part 4. A message changed from early to late before delivery yields late. Reuse an existing observation.
+Observe stored promises on acquisition, including external transfers, before intervening work. `task.catch(ignore)` preserves identity and never converts. Capture a provider rejection only at the delivering await per part 4. A message changed from early to late before delivery yields late. Reuse an existing observation within the program.
 
 Include fields, elements, captures, conditional results and owned arguments. In `await both(fails(),waits(20))` observe the first promise before the second call. At `async function both(a,b){ await b; await a; }` observe a on entry. A direct return transfers observation.
 
-Use the selected publications for entry from JavaScript, including re-exports. Observe owned Task arguments before body work, in the outer routine before priming or guarding a generator. Do the same for owned promises received in a callback adapter after converting its arguments. Keep the original promise. A weak set of already observed promises prevents repeated handlers on a transfer back through a public function. Internal functions need no extra entry work.
+Use the selected publications for entry from JavaScript, including re-exports. Observe owned Task arguments before body work, in the outer routine before priming or guarding a generator. Do the same for owned promises received in a callback adapter after converting its arguments. Keep the original promise. Attach one nonconsuming rejection handler per owned argument on each entry. No registry is needed when the same promise crosses the boundary again. Internal functions need no extra entry work.
 
 At `Background`, attach one thread-owned continuation. End a delivered owner once. Send rejection or result-end failure to the thread’s uncaught path per P0 “Results”, even after main. Throw from a host microtask outside the caller’s catch. Never turn that throw into another rejected promise.
 
@@ -114,7 +114,7 @@ Call the selected main once on the first thread. Await a returned Task even from
 
 ## 12. Tests
 
-Call `both` from JavaScript with a rejected first argument and a pending second. Catch the returned promise at once. Resolve the second argument in a later turn. Require the first error at delivery and no early unhandled rejection. Delay the first request of a producer the same way. Check that repeated observation attaches just one handler.
+Call `both` from JavaScript with a rejected first argument and a pending second. Catch the returned promise at once. Resolve the second argument in a later turn. Require the first error at delivery and no early unhandled rejection. Delay the first request of a producer the same way. Check that the original promise still gives the error at delivery.
 
 1. `test/emit/control/suspension.test.mjs` and `test/runtime/async` exercise the target checks, native output, synchronous and async yield close with a failing finalizer inside an enclosing catch (only the closer gets that error), stored early rejection, a late release that fails, background rejection, a return queued behind a request and failure priority in a loop. See [part 8](08-tests.md#3-shared-cases) for ownership of the tests.
 2. `test/project/start.test.mjs` runs programs with each form of `main`.
