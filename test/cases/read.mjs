@@ -29,7 +29,7 @@ function moduleOf({ instance, module, logical = module, path = logical, text, by
 // A row of `modules` is a module, or a module that is repeated with the position in its texts.
 function rowsOf(row) {
     if (row.repeat === undefined) return [row];
-    return Array.from({ length: row.times }, (_, i) => Object.fromEntries(Object.entries(row.repeat).map(([field, text]) => [field, positioned(text, i)])));
+    return Array.from({ length: row.times }, (_, i) => positioned(row.repeat, i));
 }
 
 // `ambient` has the ambient modules of each package. They stand in a list, which is the text of its settings.
