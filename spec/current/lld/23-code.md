@@ -312,13 +312,14 @@ There is no new limit and no new option. A project has one account of each kind.
 
 | Account | What a made function counts |
 | --- | --- |
-| `bytes` | the bytes of the text |
+| `bytes` | the UTF-8 bytes of the text once per application, at the name `code` (operation `function`) before parsing |
 | `nodes` | its nodes |
 | `instances` | one for the function, and what it needs, as every instance |
 | `evaluationSteps`, `evaluationBytes`, `evaluationFrames` | the computation of the text |
 | `work` | the search, the check and the comparisons, as today |
 | `depth` | the number of rounds before its own, compared with the limit and not added up. The first round has 0, and the search at the end, which finds nothing, does not count. |
 
+- On completing source admission, `Problems` hands its byte counter to `Reports`. Descriptions and generated functions use the same UTF-8 measurement in `platform/text`.
 - The applications of a round are computed and appended in the order of step 2. So the same application is the first that does not fit, whatever was finished first, and whether something was kept from an earlier compilation or not. The time counts nowhere.
 - The round of an application is the smallest number of texts on a way that leads to it. It does not depend on the order of the search.
 - A library whose text for `T` needs `stringify<T[]>` never ends by itself. It ends at `depth`, at the place of `code`, with the chain of the applications that led there, if no other account ends before.
