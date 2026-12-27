@@ -16,7 +16,7 @@ import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import type { InstanceKey } from "../../core/storage/key.js";
-import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { RegionId, Regions } from "../../flow/regions.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "../effects/course.js";
@@ -343,6 +343,15 @@ class Transfers {
     predecessor(records: mut<Records>, inputs: OperationInputs, id: RequestId, edge: uint32): void {
         const request = records.comparisons.at(id.position);
         if (records.points.phase(records.points.from(edge)) === enteringBody) {
+            // An intact input or capture was checked by its supplier. Mixed
+            // pairs from partial writes and splits ask for compareParent.
+            if (request.kind.same(compareTransfer) && request.left === request.right) {
+                const role = records.body.rows.slots.at(new Id<Slot>(request.left)).role;
+                if (is<InputSlot | CaptureSlot>(role)) {
+                    records.comparisons.exclude(id, edge, request.left);
+                    return;
+                }
+            }
             records.comparisons.seed(id, edge);
             records.comparisons.offer(id, request.left, request.right);
             return;

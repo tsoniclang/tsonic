@@ -14,7 +14,7 @@ import type { Ledger } from "../places/access.js";
 import { compareTransfer } from "../places/demands.js";
 import { Misuse } from "../places/journal.js";
 import { basis } from "../places/overlap.js";
-import type { Entry } from "../state/entries.js";
+import type { Entry, Reach } from "../state/entries.js";
 import { Cells } from "../state/inside.js";
 import type { Lending, SupportId } from "../state/supports.js";
 
@@ -106,6 +106,17 @@ function transferSite(ledger: Ledger, slot: SlotId, operation: OperationId): Spa
         if (is<Write>(op) && is<Id<Slot>>(op.value)) return filledAt(ledger, op.value, site);
     }
     return filledAt(ledger, slot, site);
+}
+
+// A write through a common holder or an imprecise path cannot keep the
+// positions of a carrier separate for the next handoff.
+export function packed(ledger: Ledger, reach: Reach): boolean {
+    if (!reach.content.owned() || ledger.evidence.loanCount(reach.type) < 2) return false;
+    for (let i: uint32 = 0; i < rowCount(reach.ends); i += 1) {
+        const region = rowAt(reach.ends, i).region;
+        if (ledger.storage.loose(region) || ledger.storage.holder(region) !== null) return true;
+    }
+    return false;
 }
 
 export function handoff(ledger: mut<Ledger>, held: Lending, slot: SlotId, operation: OperationId): Misuse | null {

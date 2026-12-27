@@ -4,7 +4,7 @@ import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { ordinaryForm } from "../../core/bodies/function.js";
-import { ClosureBuild } from "../../core/operations/build.js";
+import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
 import { type BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
 import { appends, builtClear } from "../../types/builtins/operations.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
@@ -54,7 +54,7 @@ import { UseEvidence } from "../places/chains.js";
 import { endUses, loansIn, observe } from "../places/uses.js";
 import type { Departing } from "../effects/waiting.js";
 import { Closing } from "../obligations/closing.js";
-import { handoff, returning, selfLoan } from "./handoffs.js";
+import { handoff, packed, returning, selfLoan } from "./handoffs.js";
 import { Cells, loanCells } from "../state/inside.js";
 
 // What each loan depends on, and whether it can still be used.
@@ -170,7 +170,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
     private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
         const op = this.body.rows.operations.at(operation).operation;
-        const transfers = is<Call | Background | Yield | ClosureBuild>(op);
+        const transfers = is<Call | Background | Yield | ClosureBuild | ArrayBuild | InterfaceBuild | Widen>(op);
         const result = this.blame.recording.findings ? returning(this.ledger, held, operation) : null;
         if (result !== null) { this.blame.add(result); this.refused = true; }
         // Only a refused input drops out. Independent inputs still begin in source order.
@@ -420,21 +420,22 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
         const reach = this.go(held, row.place, operation);
         if (reach === null) return;
+        const root = this.body.rows.places.at(row.place).root;
+        const result = is<Id<Slot>>(root) && isResult(this.body.rows.slots.at(root));
+        if (is<Id<Slot>>(value) && this.blame.recording.findings && packed(this.ledger, reach)) {
+            const refusal = handoff(this.ledger, held, value, operation);
+            if (refusal !== null) { this.blame.add(refusal); this.refused = true; }
+        }
         this.discard(held, reach, operation);
         this.strike(held, reach, true, operation);
         if (is<Id<Slot>>(value) && !this.refused) {
-            const waits = this.lasting && this.stored(row.place);
+            const waits = this.lasting && result;
             if (!waits) this.admit(reach, value, operation);
             if (waits || this.ledger.lasting(reach)) this.keep(value, operation);
         }
         if (reach.content.owned() && !this.refused) this.handover.wrote(this.ledger, reach, operation);
-        if (!reach.content.owned() && !this.stored(row.place)) fresh(this.ledger, held, reach);
+        if (!reach.content.owned() && !result) fresh(this.ledger, held, reach);
         appendRow(this.targets, move(reach));
-    }
-
-    private stored(place: PlaceId): boolean {
-        const root = this.body.rows.places.at(place).root;
-        return is<Id<Slot>>(root) && isResult(this.body.rows.slots.at(root));
     }
 
     private discard(this: mut<Loans>, held: mut<Lending>, reach: Reach, operation: OperationId): void {
