@@ -37,7 +37,6 @@ export const frontend: Rules = {
         ["AnnotationRole", "signatures/types/requests.ts"],
         ["OriginExtent", "types/rows/origins.ts"],
         ["ResultMode", "types/rows/origins.ts"],
-        ["BuiltIn", "core/operations/call.ts"],
         ["PlainSubject", "types/domains/operators.ts"],
         ["Relation", "types/domains/operators.ts"],
         ["EdgeWay", "core/bodies/edge.ts"],

@@ -49,6 +49,22 @@ test("the structure check includes type-only dependencies and re-exports", () =>
     ])), /Import cycle/);
 });
 
+test("each listed choice and vocabulary position has a class in its owner", () => {
+    const owner = "base/owner.ts";
+    const spec = { ...frontend, choices: new Map([["Kind", owner]]), positions: new Map([["Word", owner]]) };
+    const declarations = "export class Kind {} export class Word {}";
+    const check = (source: string): void => rules.checkStructure(spec, new Map([
+        [owner, source], ["base/other.ts", declarations],
+    ]));
+    assert.throws(() => rules.checkStructure(spec, new Map()), /Missing class/);
+    assert.throws(() => check("class Kind {}"), /Missing class/);
+    assert.throws(() => check("class Word {} function f() { class Kind {} }"), /Missing class/);
+    assert.throws(() => check('import { Kind } from "./other.js"; class Word {}'), /Missing class/);
+    assert.throws(() => check(declarations + ' new Kind("a"); new Kind("a");'), /Duplicate Kind/);
+    assert.throws(() => check(declarations + " new Word(1); new Word(1);"), /Duplicate vocabulary/);
+    check(declarations + ' new Kind("a"); new Word(1);');
+});
+
 test("the limits count explicit inputs and the complete function", () => {
     inspect("base/a.ts", "class A { f(this:mut<A>,a,b,c,d,e){} }");
     assert.throws(() => inspect("base/a.ts", "function f(a,b,c,d,e,f){}"), /6 inputs/);

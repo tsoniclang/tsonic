@@ -202,14 +202,21 @@ function checkWalk(file: string, node: ts.PropertyAccessExpression): void {
 
 // The files that this one imports. It throws at the first thing that breaks a rule.
 export function inspect(rules: Rules, file: string, source: string): string[] {
+    return inspectFile(rules, file, source, null);
+}
+
+function inspectFile(rules: Rules, file: string, source: string, missing: Set<string> | null): string[] {
     const reader = rules.folders.includes("emit") || /^program\/(targets|rows|loans|reads)\//.test(file);
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, reader, ts.ScriptKind.TS);
     const dependencies: string[] = [];
     const labels = new Set<string>();
     function visit(node: ts.Node): void {
         if (reader && ts.isPropertyAccessExpression(node)) checkWalk(file, node);
-        if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
-            assert.fail(file + " needs an actual row type for " + node.name.text);
+        if (ts.isClassDeclaration(node) && node.name) {
+            if (missing && tree.statements.includes(node)) missing.delete(file + ":" + node.name.text);
+            if (node.name.text.endsWith("Domain") && !node.members.length) {
+                assert.fail(file + " needs an actual row type for " + node.name.text);
+            }
         }
         if (ts.isNewExpression(node)) checkChoice(rules, tree, node, labels);
         if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
@@ -227,6 +234,8 @@ export function inspect(rules: Rules, file: string, source: string): string[] {
 
 // All files of the folders, and that no file imports itself through others.
 export function checkStructure(rules: Rules, files: ReadonlyMap<string, string>): void {
+    const missing = new Set<string>();
+    for (const [name, file] of [...rules.choices, ...(rules.positions ?? [])]) missing.add(file + ":" + name);
     const active = new Set<string>();
     const complete = new Set<string>();
     function follow(file: string): void {
@@ -235,7 +244,7 @@ export function checkStructure(rules: Rules, files: ReadonlyMap<string, string>)
         active.add(file);
         const source = files.get(file);
         assert.ok(source !== undefined, "Missing " + file);
-        for (const dependency of inspect(rules, file, source)) follow(dependency);
+        for (const dependency of inspectFile(rules, file, source, missing)) follow(dependency);
         active.delete(file);
         complete.add(file);
     }
@@ -243,4 +252,5 @@ export function checkStructure(rules: Rules, files: ReadonlyMap<string, string>)
         assert.ok(place(rules, file) >= 0, file + " is in a folder without a place in the order");
         follow(file);
     }
+    assert.deepEqual([...missing], [], "Missing class declarations at their listed owners");
 }
