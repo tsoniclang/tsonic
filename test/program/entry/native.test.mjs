@@ -273,7 +273,26 @@ export async function run(at: owned<uint32>): Task<int32> { return add(points()[
 
 test("a library with only type exports has no native entry", () => {
     const program = compile("export type Count = uint32;", { library: true });
-    assert.equal(api.selectedEntries(program), null);
+    assert.equal(api.selectedEntries(program, null), null);
+});
+
+// A library may export distinct instances under one spelling. Exercise every
+// entry separately when those choices cannot form one native boundary.
+function selections(program) {
+    const all = api.selectedEntries(program, null);
+    if (all !== null) return [all];
+    return range(api.entryCount(program)).map(id => api.selectedEntries(program, id));
+}
+
+test("each overload can be selected by id even when their public names coincide", () => {
+    const program = compile(`
+export function pick(n: int32): int32 { return n; }
+export function pick(s: string): string { return s; }
+`, { library: true });
+    assert.equal(api.selectedEntries(program, null), null);
+    const entries = selections(program);
+    assert.equal(entries.length, 2);
+    for (const entry of entries) assert.ok(entry);
 });
 
 test("an owner of a Shared crosses threads only through code outside of the program", () => {
@@ -289,7 +308,7 @@ export function main(): void {
     send(move(() => sent.value.n));
 }
 `, { native, named });
-    const owners = api.owners(program, api.selectedEntries(program)), types = typesOf(program);
+    const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
     assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
 });
 
@@ -299,7 +318,7 @@ class Inside { n: int32; constructor() { this.n = 1; } }
 export class Outside { n: int32; constructor() { this.n = 1; } }
 export function make(): Shared<Outside> { const kept = new Shared<Inside>(new Inside()); return new Shared<Outside>(new Outside()); }
 `, { library: true });
-    const owners = api.owners(program, api.selectedEntries(program)), types = typesOf(program);
+    const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
     assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
 });
 
@@ -323,7 +342,7 @@ export function main(): void {
     const shape: Shape = new Group();
 }
 `);
-    const selected = api.selectedEntries(program), types = typesOf(program), group = name => api.releaseGroup(selected, at(types, name));
+    const selected = api.selectedEntries(program, null), types = typesOf(program), group = name => api.releaseGroup(selected, at(types, name));
     for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) assert.notEqual(group(name), null, name);
     for (const name of ["Point", "Child", "Waiting", "Lease", "Leases"]) assert.equal(group(name), null, name);
     assert.equal(group("Tree"), group("Branch"));
@@ -404,8 +423,7 @@ test("the answers for every program of the corpus are those of a second calculat
         const other = slow.checkSource(build(slow, project)).program;
         assert.ok(program !== null && other !== null, name);
         programs += 1;
-        const selected = api.selectedEntries(program);
-        if (selected !== null) {
+        for (const selected of selections(program)) {
             api.owners(program, selected);
             api.releases(program, selected, 0);
         }
@@ -413,6 +431,7 @@ test("the answers for every program of the corpus are those of a second calculat
     }
     assert.deepEqual(wrong.slice(0, 20), []);
     assert.ok(programs > 1000, String(programs));
+    console.log(`Compared ${programs} accepted programs`);
 });
 
 test("an external keeps the source position of its overload including unused declarations", () => {
@@ -539,7 +558,7 @@ test("outside owners can use every slot but the program receives only reached re
         const program = compile(`class P {} interface R { get(): ${result}; }
 export function read(r: R): void { ${call} }`, { library: true });
         const payload = at(typesOf(program), "P");
-        assert.equal(api.cross(api.owners(program, api.selectedEntries(program)), payload), true, result);
+        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), payload), true, result);
         assert.equal(api.outsideGives(program, payload), enters, result);
     }
 });
@@ -549,7 +568,7 @@ test("the arguments of a slot travel back to the receiver's provider", () => {
         const program = compile(`class P {} interface R { put(x: ${mode}): void; }
 export function pass(r: R): void { let x = new Shared<P>(new P()); r.put(x); }`, { library: true });
         const payload = at(typesOf(program), "P");
-        assert.equal(api.cross(api.owners(program, api.selectedEntries(program)), payload), true);
+        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), payload), true);
         assert.equal(api.outsideGives(program, payload), mode.startsWith("mut"));
     }
 });
@@ -560,6 +579,6 @@ test("a private interface and its implementation need no outside owners", () => 
 class S implements R { get(): Shared<P> { return new Shared<P>(new P()); } }
 ${prefix}function make(): R { return new S(); }
 export function read(): void { make().get(); }`, { library: true });
-        assert.equal(api.cross(api.owners(program, api.selectedEntries(program)), at(typesOf(program), "P")), prefix !== "");
+        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), at(typesOf(program), "P")), prefix !== "");
     }
 });

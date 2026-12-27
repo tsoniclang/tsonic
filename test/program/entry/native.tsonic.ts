@@ -195,14 +195,20 @@ export function outsideGives(program: Program, type: uint32): boolean {
     return outside.gives(new Id<TypeRow>(type));
 }
 
-export function selectedEntries(program: Program): Selection | null {
+export function entryCount(program: Program): uint32 { return program.entries(); }
+
+export function selectedEntries(program: Program, only: uint32 | null): Selection | null {
     let choices = createList<Choice>();
-    if (program.main === null) {
+    if (only !== null) appendRow<Choice>(choices, new ById(new Id<Entry>(only)));
+    else if (program.main === null) {
         for (let i: uint32 = 0; i < program.entries(); i += 1) appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
     }
     const selected = select(program, choices);
     if (is<SelectionIssue>(selected)) {
-        if (program.main === null && program.entries() === 0 && selected.reason === "NoLibraryEntry") return null;
+        if (program.main === null && only === null) {
+            if (program.entries() === 0 && selected.reason === "NoLibraryEntry") return null;
+            if (program.entries() > 1 && selected.reason === "Repeated") return null;
+        }
         throw new Error(selected.reason);
     }
     return move(selected);
