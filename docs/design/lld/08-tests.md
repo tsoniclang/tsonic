@@ -213,12 +213,18 @@ Target a time ratio (generated / handwritten) of at most 1.10. A case may specif
 decision for the extra work and can never exceed 3.00. A result above
 the applicable limit is a defect.
 
-Decision for `cuts` only, limit 3.00. A successful pair of searches
+Decision for `cuts`, limit 3.00. A successful pair of searches
 produces two owning positions. Each retains and releases the source.
 The slice checks that both positions fit this text and are ordered,
 then counts UTF-8 bytes directly. The C# control uses two integer
 offsets into one managed string and a span. Neither side copies the
 substring. Keep the ordinary limit for `largeCut`.
+
+Decision for `labelledBreak`, limit 2.95. The explicit copy of a Shared
+element takes a strong claim. Both loop exits release it. A hand CLR
+reference needs neither count. Retain this native comparison. Also time
+the same loop with a handwritten Copy and End on the generated runtime
+at 1.10. Both comparisons must pass. Each includes the index check.
 
 Keep `calls` at 1.10. Check the recursive scalar signature as well as
 the result. Check a read beside a change and a read backing a result

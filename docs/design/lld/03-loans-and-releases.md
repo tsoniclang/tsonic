@@ -164,14 +164,18 @@ Declare a single binding as `ref` or `ref readonly` at its definition when it do
   requires exactly that installation. An early incoming failure leaves x
   intact. A failing old end still exposes the new x to the handler.
 
-A synchronous return may give the protected result slot to the adjacent
-producer of an owned union. Only FirstStore has no old occupant to lose.
+In a synchronous body give the destination to the adjacent producer
+for an owned union result or a local copy of a Shared descriptor.
+Only FirstStore has no old occupant to lose.
 Require the same closed type, a whole temporary taken once, the placement
 grant at that take and no intervening work. Install at the producer's
 success and omit the temporary and its storage end. The result still
 belongs to the callee until the checked return. Failure before installation
 creates no result. Failure during cleanup follows the loss route once.
-Keep the temporary in every other case.
+For `const part = copy(items[i]);` write the bounds check then
+`part = items.Element(i).Copy();` at the checked copy. Keep its count.
+Omit an empty storage guard after removing its last temporary. Keep
+the temporary without the placement grant or on a different transfer.
 
 ## 7. Releases
 
@@ -435,6 +439,15 @@ fields started with empty claims. Release physical storage of the shell
 after all still-initialized parts. A transferred result is cleared before
 scope storage ends. This path has no hooks, no new failure edge and no
 second analysis of ownership or which branch initialized a value.
+
+A synchronous scope holding just one local Shared claim with a plain
+payload needs one finally. The protected interval must run to the end
+of the scope. Every nonempty local exit must contain just an unconditional
+infallible whole RunEnd of this slot, with no flag changes. Let the storage
+finally perform that same End. On an empty exit it sees the vacant slot
+as before. No local selector. Keep outer transfers and each jump, including
+a labelled break. A hook, projected part or a different action excludes
+the fold. Do not use it for a slot backing a result or a frame.
 
 For `let s=name; fail();` write `var s=Retain(name); try { Fail(); }
 finally { EndStorage(ref s); }` if the copy owns text storage. A move
