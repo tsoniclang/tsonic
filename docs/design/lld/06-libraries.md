@@ -1,11 +1,8 @@
 # 6. Libraries
 
-The reader runs before the shared check. It reads metadata as bytes without
-loading assemblies. The emitter consumes the checked external ids and the
-native links. Use part 0 for meaning and part 24 for selection, Supply,
-demand, projections and sites. Reader policies determine which contracts
-can be offered before checking. They do not run
-again on checked bodies. [Our packages](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md) use this interface.
+The reader reads metadata bytes before checking, without loading assemblies. The emitter takes checked external ids and native links.
+Use part 0 for meaning and part 24 for selection, Supply, demand, projections and sites.
+Apply reader policies only before checking. [Our packages](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md) use this interface.
 
 ## 1. Files
 Part 1 owns the file inventory including `libraries/packages/` for
@@ -171,11 +168,15 @@ The target uses Attribute.marker and its library binding to retrieve
 the native identity and emits no runtime call.
 
 ## 6. Facts
-At publication the reader must substantiate any claim of synchronous
-use, nonretention, nonreplacement, infallibility or thread independence.
-Respect native memory restrictions including `RequiresUnsafe`. If a required
-fact is unknown, omit the unsupported description or supply a conservative
-contract. A caller acknowledgement cannot repair an unsafe lifetime.
+Substantiate synchronous use, nonretention, nonreplacement, infallibility and thread independence. Omit missing lifetime facts.
+Apply shared part 14 to every member. Read System.Runtime.CompilerServices.MemorySafetyRulesAttribute on the module.
+Version 2 supplies memory safety unless System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute marks the method or field.
+Without version 2 only the pinned framework supplies that evidence, excluding the same marker, byrefs, Span, ReadOnlySpan,
+pointers, IntPtr and UIntPtr anywhere in the signature, including omitted arguments, results and nested types.
+Exclude these unchecked owners from that fallback too. System.Runtime.CompilerServices.Unsafe, System.Reflection.Pointer,
+System.Runtime.InteropServices.{Marshal,MemoryMarshal,NativeMemory,CollectionsMarshal,ImmutableCollectionsMarshal}.
+Otherwise state the operation, version and responsibility for retained and returned objects in requires. Check MoveNext, get_Current
+and Dispose individually. Omit an implicit protocol if any step lacks evidence. Test ref and span without version 2 and a marked step.
 
 At output use ExternalRules and each ParameterRule directly. Bind id and closed application.
 Keep described as provenance. Never guess a contract from the CLR member.
