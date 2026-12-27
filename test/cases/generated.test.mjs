@@ -93,3 +93,29 @@ for (const thread of [false, true]) {
         context.diagnostic(JSON.stringify(await compareCombinations(engine(), thread, { runAll })));
     });
 }
+
+test("close a suspended task, joined child and both kinds of sequence", async () => {
+    const rows = [
+        ["task", `import { later } from "./turn";
+async function two(): Task<int32> { await later(); await later(); return 1; }
+export async function run(): Task<string> { { const t = two(); await later(); } return "ok"; }`],
+        ["joined", `import { later } from "./turn";
+async function child(): Task<int32> { await later(); await later(); return 1; }
+async function parent(): Task<int32> { return await child(); }
+export async function run(): Task<string> { { const t = parent(); await later(); } return "ok"; }`],
+        ["sequence", `function* values(): Sequence<int32> {
+    let a: int32[] = [1, 2]; try { yield a[0]; yield a[1]; } finally { a.clear(); }
+}
+export function run(): string { for (const n of values()) { if (n === 1) break; } return "ok"; }`],
+        ["async sequence", `import { later } from "./turn";
+async function* values(): AsyncSequence<int32> {
+    let a: int32[] = [1, 2]; try { await later(); yield a[0]; yield a[1]; } finally { a.clear(); }
+}
+export async function run(): Task<string> {
+    for await (const n of values()) { if (n === 1) break; } return "ok";
+}`],
+    ];
+    await runSet(engine(), rows.map(([name, source]) => ({
+        name, source, turn: true, calls: [{ call: "run", gives: "ok" }],
+    })), { runAll });
+});

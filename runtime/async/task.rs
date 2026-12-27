@@ -80,10 +80,11 @@ impl<T, F: Future<Output = Result<T, Failure>>> Runnable for Frame<T, F> {
     }
 
     fn finish(&self) -> Result<(), Failure> {
-        if self.future.borrow().is_some() {
-            if !close_poll(|| self.step(&mut Context::from_waker(Waker::noop()))) {
-                panic!("task suspended during close");
-            }
+        // A suspended future may hold an exclusive loan into itself.
+        // Inspect the option only through step's pinned projection. Step
+        // also reports completion without polling an already empty slot.
+        if !close_poll(|| self.step(&mut Context::from_waker(Waker::noop()))) {
+            panic!("task suspended during close");
         }
         match self.state.output.take() {
             None => Ok(()),
