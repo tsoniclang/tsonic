@@ -70,7 +70,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 - an operation that takes, fills or tests a whole subject: the known parts below this subject, and not those beside it. A field without parts costs nothing more than the operation.
 - `Begin`: the fields of the object. An arrival in an unfinished object: its fields, because each one can have arrived before.
-- an edge out of a scope: each owner that is looked at, for one that is there also its parts, and each list that is made again (section 3).
+- an edge out of a scope: each owner that is looked at, its parts if present, and each list that is made again (section 3). An owner empty at both the previous and current departure costs nothing, as specified in [the checker](details/03-checker.md#2-scope-ends-and-field-order).
 - `forget`, at the normal end of a scope: its slots and their parts. An edge that leaves the scope does not touch them.
 - the order of arrival: see below.
 
@@ -394,7 +394,7 @@ Use the public project entry and real emitted modules for construction, reads an
 - If one call has two independent access conflicts, each gets its own finding.
 - A part of a condition that never returns is a way out of its own: with `if (a || fail()) { return; }` an owner that nobody finishes is FINISH02 at `fail()` and at `return;`.
 - FINISH02 for a value in shared storage relates to the class that has to be finished.
-- FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. For a field it relates to the field.
+- FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. If the final step names a declared field, relate the finding to that field, also after a loan or an index. Otherwise use the declaration of the root.
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
 - A changeable loan of only a part of a union is ACCESS02 at the value, as for an argument: `const w: mut<A | string> = v` where a test left `A | string` of `A | B | string`. A type parameter counts as a union here, because it can become one.
