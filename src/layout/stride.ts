@@ -49,7 +49,8 @@ function shape(shapes: Shapes, id: TypeId): Stride {
     if (width !== 0) return new Stride(width, width, false);
     const k = program.types.kind(id);
     if (k.same(kindUnknown) || clrHandle(program, id)) return new Stride(24, 8, true);
-    if (k.same(kindList) || k.same(kindString) || k.same(kindError)) return new Stride(16, 8, true);
+    if (k.same(kindError)) return new Stride(8, 8, true);
+    if (k.same(kindList) || k.same(kindString)) return new Stride(16, 8, true);
     if (k.same(kindSlice)) return new Stride(16, 8, false);
     if (k.same(kindCallable) || k.same(kindInterface)) return new Stride(40, 8, true);
     if (k.same(kindMap) || k.same(kindSet)) return new Stride(32, 8, true);

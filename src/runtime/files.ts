@@ -4,7 +4,7 @@ export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.place) files.add("storage/Place.cs");
     if (used.managed) files.add("storage/Managed.cs");
-    if (used.managed || used.matcher) files.add("storage/Root.cs");
+    if (used.managed || used.message || used.matcher) files.add("storage/Root.cs");
     if (used.foreign) files.add("storage/Foreign.cs");
     arrays(used, files);
     tasks(used, files);
@@ -41,7 +41,7 @@ export function runtimeFiles(used: Runtime): string[] {
         files.add("collections/Entries.cs");
         if (used.textKey) files.add("collections/TextKey.cs");
     }
-    if (used.managed || used.tasks || used.records || used.tables || used.shared || used.collections) files.add("collections/Items.cs");
+    if (used.managed || used.message || used.tasks || used.records || used.tables || used.shared || used.collections) files.add("collections/Items.cs");
     if (used.shared) {
         files.add("sharing/Count.cs");
         files.add("sharing/Block.cs");

@@ -4,12 +4,12 @@ import { typeName } from "./types.js";
 export function converted(input: Transport, name: string): string {
     if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
     if (input.conversion === "PublicError") {
-        if (input.armIndex === 0) return `new global::System.Exception(Text.Export(${name}))`;
-        return `(${name}.Tag == 0 ? null : new global::System.Exception(Text.Export(${name}.Data.a${input.armIndex})))`;
+        if (input.armIndex === 0) return `${name}.Export()`;
+        return `(${name}.Tag == 0 ? null : ${name}.Data.a${input.armIndex}.Export())`;
     }
     if (input.conversion === "TextInput") return `new Text.Input(${name})`;
     if (input.conversion === "ByteInput") return `new Arrays.Input(${name})`;
-    if (input.conversion === "Exception") return `Text.Error(${name}.Copy())`;
+    if (input.conversion === "Exception") return `${name}.Exception`;
     if (input.type.view && input.conversion === "Arrays") return `Arrays.Export(${name})`;
     if (input.conversion === "Enumerator") return `${name}.Publish()`;
     if (input.type.keyword === "BFloat") return `(float)(double)${name}`;
@@ -38,8 +38,8 @@ export function converted(input: Transport, name: string): string {
 export function returned(output: Transport, call: string): string {
     if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
     if (output.conversion === "PublicError") {
-        if (output.armIndex === 0) return `Text.Import((${call} ?? throw new global::System.ArgumentNullException()).Message)`;
-        return `${output.type.keyword}.From(Text.ImportOptional(${call}?.Message))`;
+        if (output.armIndex === 0) return `ErrorValue.Import(${call} ?? throw new global::System.ArgumentNullException())`;
+        return `${output.type.keyword}.From(ErrorValue.Optional(${call}))`;
     }
     if (output.conversion === "TextLoan") return `a0.Borrow(${call})`;
     if (output.conversion === "DelegateRecord") return `new ${output.type.keyword} { f0 = Binding.Import(${call}.Item1) }`;
@@ -249,8 +249,8 @@ export function adapter(lines: mut<string[]>, row: Adapter): void {
         if (!expression.isEmpty) lines.add(`            ${action}`);
         lines.add("        }");
         if (row.fails) {
-            lines.add("        catch (global::System.Exception e) when (e is not global::System.OutOfMemoryException)");
-            lines.add("        { throw Text.Snapshot(e); }");
+            lines.add("        catch (global::System.Exception e) when (Fault.Capture(e, out var savedFault))");
+            lines.add("        { throw savedFault; }");
         }
         if (cleanup.count !== 0) {
             lines.add("        finally {");

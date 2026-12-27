@@ -24,9 +24,13 @@ class Probe
     [MethodImpl(MethodImplOptions.NoInlining)]
     static Text Observe(Text message)
     {
-        var e = Text.Error(message.Copy());
-        var a = Text.ErrorText(e);
-        var b = Text.ErrorText(e);
+        var value = ErrorValue.Create(message.Copy());
+        var e = value.Exception;
+        var a = ErrorValue.Read(value);
+        var copy = value.Copy();
+        value.End();
+        var b = ErrorValue.Read(copy);
+        if (!ReferenceEquals(e, copy.Raise())) throw new Exception("lost error");
         if (a.Address != message.Address || b.Address != a.Address) throw new Exception("copied message");
         if (e.Message != Text.Export(message) || !ReferenceEquals(e, Text.Snapshot(e))) throw new Exception("rethrow");
         a.End();
@@ -43,10 +47,23 @@ class Probe
         if (!saved.Unique || !Text.Export(saved).EndsWith("🌙!")) throw new Exception("message lifetime");
         saved.End();
         var cause = new Mutable();
-        var fault = Text.Snapshot(cause);
-        cause.Current = "later";
-        if (fault.Message != "a�b�c🌙" || cause.Reads != 1 || fault.InnerException != cause)
-            throw new Exception("foreign snapshot");
+        try
+        {
+            try { throw cause; }
+            finally { cause.Current = "later"; }
+        }
+        catch (Exception error) when (Fault.Capture(error, out var fault))
+        {
+            if (fault.Message != "a�b�c🌙" || cause.Reads != 1 || fault.InnerException != cause)
+                throw new Exception("foreign snapshot");
+        }
+        var site = new Fault.Site(1, 7, "source.ts", 11, 14);
+        var raised = Fault.At(site, "bounds");
+        var stored = ErrorValue.Hold(raised);
+        var moved = stored.Take();
+        stored.End();
+        if (moved.Export().Message != "bounds" || moved.Raise().Origin != site)
+            throw new Exception("lost source origin");
     }
 
     static void Payload()

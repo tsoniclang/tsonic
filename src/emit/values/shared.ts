@@ -3,7 +3,7 @@ import type { BodyRows } from "@core/bodies/body";
 import type { Call } from "@core/operations/call";
 import type { Routine } from "../../tree/routine.js";
 import { type BuiltIn, builtLoad, builtStore, builtLock, builtWeaken, builtUpgrade, builtAtomic, builtShared, builtMutex } from "@types/builtins/operations";
-import { CreateHandle, MemberCall, Reference, TextLiteral } from "../../tree/expression.js";
+import { CreateHandle, MemberCall, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
@@ -11,11 +11,12 @@ export function createError(shapes: Shapes, rows: BodyRows, operation: Call, rea
     const result = operation.result;
     if (result === null || operation.inputs.count !== 1) return null;
     let value = whole(shapes, rows.taken.at(rows.pool.at(operation.inputs, 0)));
-    if (is<Reference>(value)) {
-        value.take = !read;
-        value.retain = read;
-    } else if (!is<TextLiteral>(value)) return null;
-    let assign = new Assign(result.position, move(value));
+    if (is<Reference>(value)) value.take = !read;
+    else if (read || !is<TextLiteral>(value)) return null;
+    let call = new TextCall(read ? "Read" : "Create");
+    call.owner = "ErrorValue";
+    call.arguments.add(move(value));
+    let assign = new Assign(result.position, move(call));
     assign.install = true;
     return move(assign);
 }

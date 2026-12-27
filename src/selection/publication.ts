@@ -16,7 +16,7 @@ import { kindShared, kindWeak, kindAtomic, kindMutex, kindPosition, kindMatch, k
 import { kindError, steps, kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
-import { managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
+import { errorType, managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection } from "../tree/publication.js";
@@ -28,11 +28,11 @@ import { Names, encoded } from "./public-names.js";
 import type { PublicType } from "../tree/publication.js";
 
 function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
-    const text = new Type("Text");
+    const payload = errorType();
     const optional = !id.same(arm);
-    const type = optional ? aggregateType(shapes, id) : text;
+    const type = optional ? aggregateType(shapes, id) : payload;
     const index: uint32 = optional ? armTag(shapes.program, arm) : 0;
-    let error = new Transport(type, text, index, "global::System.Exception" + (optional ? "?" : ""));
+    let error = new Transport(type, payload, index, "global::System.Exception" + (optional ? "?" : ""));
     error.conversion = "PublicError";
     return error;
 }

@@ -21,7 +21,7 @@ export function plainType(kind: Kind): Type | null {
     if (kind.same(kindPosition)) return new Type("Position");
     if (kind.same(kindString)) return new Type("Text");
     if (kind.same(kindAbsence)) return new Type("byte");
-    if (kind.same(kindError)) return new Type("Text");
+    if (kind.same(kindError)) return errorType();
     if (kind.same(kindVoid) || kind.same(kindNever)) return new Type("void");
     const name = scalarName(kind);
     if (name === null) return null;
@@ -320,6 +320,12 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
     result.smallElement = part.small();
     result.textElement = text || part.textElement;
     return result;
+}
+
+export function errorType(): Type {
+    let value = new Type("ErrorValue");
+    value.retained = true;
+    return value;
 }
 
 export function managedType(): Type {

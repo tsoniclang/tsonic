@@ -7,7 +7,19 @@ namespace Tsonic.Generated;
 // lifetime. Reads may outlive the exception, so each receives a claim.
 internal sealed class Fault : Exception
 {
+    internal readonly record struct Site(uint Body, uint Operation, string Path, uint Line, uint Column);
+    internal Site? Origin { get; private init; }
     private Text message;
+
+    internal static Fault At(Site origin, string text) => new(text) { Origin = origin };
+
+    // The filter runs before unwinding a provider's finally blocks.
+    internal static bool Capture(Exception error, out Fault saved)
+    {
+        if (error is OutOfMemoryException) { saved = null!; return false; }
+        saved = Text.Snapshot(error);
+        return true;
+    }
 
     internal Fault(Text owned, Exception? cause = null) : base(null, cause) { message = owned; }
     internal Fault(string value) : this(Text.Import(value)) {}
