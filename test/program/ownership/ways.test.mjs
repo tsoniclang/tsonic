@@ -64,6 +64,27 @@ export function run(flag: boolean, task: owned<Task<void>>): int32 {
     }
 });
 
+test("a failing end after the last field leaves the constructed value to clean up", () => {
+    const fromInput = `
+class C { a: int32[]; constructor(x: owned<Task<int32>>) { this.a = [1]; } }
+export function f(x: owned<Task<int32>>): void { new C(move(x)); }`;
+    const fromLocal = `
+function* g(): Sequence<int32> { try { yield 1; } finally { throw new Error("x"); } }
+class C { a: int32[]; constructor() { const x = g(); this.a = [1]; } }
+export function run(): void { new C(); }`;
+    const fromCall = `
+function own(y: owned<int32[]>): int32[] { return move(y); }
+class C { a: int32[]; constructor(x: owned<Task<int32>>, y: owned<int32[]>) { this.a = own(move(y)); } }
+export function f(x: owned<Task<int32>>, y: owned<int32[]>): void { new C(move(x), move(y)); }`;
+    for (const source of [fromInput, fromLocal, fromCall]) {
+        const program = compile(source);
+        for (const body of range(api.bodyCount(program))) {
+            for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+            assert.equal(api.individual(program, body), null);
+        }
+    }
+});
+
 test("storage requests and protected intervals are bounded by the selected body", () => {
     const program = compile(`
 class P { x: int32; constructor(n: int32) { this.x = n; } }
