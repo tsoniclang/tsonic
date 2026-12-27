@@ -393,6 +393,7 @@ export function validateProgram(program: Program): boolean {
         const entry = program.entry(i);
         program.module(entry.root);
         if (!program.libraryRoot(entry.root)) return false;
+        if (!program.validOrigin(entry.origin) || !program.site(entry.origin).module.same(entry.root)) return false;
         program.instance(entry.instance);
     }
     for (let i: uint32 = 0; i < program.aliases(); i += 1) {

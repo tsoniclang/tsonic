@@ -545,7 +545,8 @@ function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned
     rows.instances.append(new Instance(definition, application, change === "form" ? ordinaryForm : taskForm, signature, move(code)));
     rows.addLibraryRoot(module);
     const root = new Id<ModuleKey>(change === "module" ? 70 : change === "hidden" ? 1 : 0);
-    rows.entries.add(new PublicEntry(root, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0)));
+    const site = originAt(change === "entrySite" ? 900 : 0);
+    rows.entries.add(new PublicEntry(root, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0), site));
 }
 
 export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Program {
