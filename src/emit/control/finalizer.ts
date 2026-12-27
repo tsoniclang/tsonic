@@ -15,12 +15,12 @@ import type { Source } from "../frame/source.js";
 export class Passage implements ImplicitlyCopyable {
     // The `try`.
     readonly protect: OperationId;
-    readonly edge: Edge;
+    readonly edge: Edge | null;
     readonly waiting: WaitingId;
     readonly number: uint32;
     readonly fails: boolean;
 
-    constructor(protect: OperationId, edge: Edge, waiting: WaitingId, fails: boolean) {
+    constructor(protect: OperationId, edge: Edge | null, waiting: WaitingId, fails: boolean) {
         this.protect = protect;
         this.edge = edge;
         this.waiting = waiting;
@@ -32,17 +32,14 @@ export class Passage implements ImplicitlyCopyable {
 // The `try` with a finalizer whose body is written now.
 export class Guard implements ImplicitlyCopyable {
     readonly protect: OperationId;
-    // How many loops are around it.
-    readonly depth: uint32;
     // How many kinds of errors can end the body: 0, 1 if all of them release the same behind the finalizer, or 2 if they need numbers.
     readonly kinds: uint32;
     // The variables `way` and `error`. Null if the finalizer never ends.
     readonly way: ExpressionId | null;
     readonly error: ExpressionId | null;
 
-    constructor(protect: OperationId, depth: uint32, kinds: uint32, way: ExpressionId | null, error: ExpressionId | null) {
+    constructor(protect: OperationId, kinds: uint32, way: ExpressionId | null, error: ExpressionId | null) {
         this.protect = protect;
-        this.depth = depth;
         this.kinds = kinds;
         this.way = way;
         this.error = error;
@@ -64,6 +61,14 @@ export class Finalizers {
     open(this: mut<Finalizers>, guard: Guard): void { appendRow(this.guards, guard); }
     close(this: mut<Finalizers>): void { popRow(this.guards); }
 
+    active(protect: OperationId): Guard {
+        for (let i = rowCount(this.guards); i > 0; i -= 1) {
+            const guard = rowAt(this.guards, i - 1);
+            if (guard.protect.same(protect)) return guard;
+        }
+        throw new Error("Expected an active finalizer");
+    }
+
     // The innermost one around the operation.
     around(): Guard | null {
         const count = rowCount(this.guards);
@@ -83,7 +88,7 @@ export class Finalizers {
     }
 
     // Every published waiting activation keeps its own continuation, even for equal native work.
-    remember(this: mut<Finalizers>, guard: Guard, edge: Edge, waiting: WaitingId, fails: boolean): void {
+    remember(this: mut<Finalizers>, guard: Guard, edge: Edge | null, waiting: WaitingId, fails: boolean): void {
         for (let i: uint32 = 0; i < rowCount(this.passages); i += 1) {
             if (rowAt(this.passages, i).waiting.same(waiting)) return;
         }

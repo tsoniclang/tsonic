@@ -64,10 +64,7 @@ export class Jumps {
     enter(this: mut<Jumps>, loop: OpenLoop): void { appendRow(this.loops, loop); }
     leave(this: mut<Jumps>): void { popRow(this.loops); }
 
-    // How many loops are open, and how many are around this one.
-    depth(): uint32 { return rowCount(this.loops); }
-
-    around(mark: LoopId): uint32 {
+    private around(mark: LoopId): uint32 {
         let position: uint32 = 0;
         while (!rowAt(this.loops, position).mark.same(mark)) position += 1;
         return position;

@@ -1,5 +1,6 @@
 import type { Id } from "@base/identity/id";
-import { ByFlag, type ActionId, IfReady, RunEnd, Select, type Release } from "@core/bodies/release";
+import { ByFlag, type ActionId, IfReady, Lose, type Release } from "@core/bodies/release";
+import { Value } from "@core/bodies/ways";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, type mut } from "@platform/core";
 import { runtimeTakefrom } from "../../runtime/catalog.js";
@@ -10,6 +11,7 @@ import { ending } from "./ending.js";
 import { type ExpressionId, member, method0, reference } from "../frame/expression.js";
 import type { Flags } from "./flags.js";
 import type { Frame } from "../frame/frame.js";
+import { whole } from "../slots/operand.js";
 import { followed, movedOut } from "../slots/moved.js";
 import { placeSpot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
@@ -29,7 +31,17 @@ function owner(frame: mut<Frame>, source: Source, step: Release): ExpressionId {
     return runtimeCall(frame.link, runtimeTakefrom, spot.value);
 }
 
-function release(frame: mut<Frame>, source: Source, flags: Flags, id: ActionId, step: Release): void {
+export function release(frame: mut<Frame>, source: Source, flags: Flags, id: ActionId, step: Release | Lose): void {
+    if (is<Lose>(step)) {
+        flags.apply(frame, id);
+        const result = step.result;
+        if (!is<Value>(result) || !result.mode.owned()) return;
+        const value = whole(frame, source, result.slot);
+        const known = frame.link.layout.releasing.throws(result.type) ? source.code.end(result.slot) : null;
+        const loop = frame.loop;
+        const call = known === null ? ending(frame.link, result.type, value, loop) : endKnown(frame.link, known, value, loop);
+        return frame.statement(call);
+    }
     const condition = step.when;
     let guard: ExpressionId | null = null;
     let ready: ExpressionId | null = null;
@@ -57,43 +69,9 @@ function release(frame: mut<Frame>, source: Source, flags: Flags, id: ActionId, 
 }
 
 // endframe has discharged the outstanding child while reversing the waiter links.
-function outstanding(source: Source, step: Release, child: SlotId | null): boolean {
+export function outstanding(source: Source, step: Release, child: SlotId | null): boolean {
     if (child === null) return false;
     const place = source.place(step.place);
     const slot = place.root;
     return is<Id<Slot>>(slot) && slot.same(child) && place.steps.count === 0;
-}
-
-export function actions(frame: mut<Frame>, source: Source, flags: Flags, first: ActionId | null, child: SlotId | null): void {
-    let current = first;
-    let pending = child;
-    while (current !== null) {
-        const id: ActionId = current;
-        const action = source.code.action(id);
-        const work = action.work;
-        current = action.then;
-        if (is<RunEnd>(work) && flags.projection.work(id)) {
-            const step = source.code.release(work.step);
-            if (!outstanding(source, step, pending)) release(frame, source, flags, id, step);
-            else flags.apply(frame, id);
-            pending = null;
-            continue;
-        }
-        if (is<Select>(work) && flags.projection.work(id)) {
-            const test = flags.value(work.flag);
-            frame.enter();
-            flags.apply(frame, id);
-            actions(frame, source, flags, work.yes, pending);
-            const yes = frame.leave();
-            frame.enter();
-            flags.apply(frame, id);
-            actions(frame, source, flags, work.no, pending);
-            const no = frame.leave();
-            const firstBlock = frame.link.tree.block(yes);
-            const secondBlock = frame.link.tree.block(no);
-            frame.statement(new If(test, firstBlock, secondBlock));
-            continue;
-        }
-        flags.apply(frame, id);
-    }
 }

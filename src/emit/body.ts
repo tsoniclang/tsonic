@@ -142,9 +142,14 @@ export class Writer {
             return;
         }
         if (is<Leave>(operation)) {
-            this.scopes.leaving(this.frame, id);
+            const guard = this.scopes.leaving(this.frame, id);
             this.take(operation);
-            return this.leave(id, operation.exit);
+            if (is<ThrowExit>(operation.exit)) {
+                const error = taken(this.frame, this.source, operation.exit.error);
+                return this.frame.statement(new Raise(error));
+            }
+            if (guard !== null) return this.jumps.out(this.frame, roundOf(guard.protect));
+            return this.goOn(id, operation.exit);
         }
         if (is<Advance>(operation)) return this.advance(id, operation);
         this.scopes.before(this.frame, id);
@@ -386,7 +391,7 @@ export class Writer {
     private finalized(this: mut<Writer>, id: OperationId, protect: Protect, end: Block | null): void {
         const last = end === null ? new PointRange(0, 0) : this.points(end);
         const ends = end === null || this.completes(end);
-        const guard = this.scopes.open(this.frame, id, this.jumps.depth(), ends, last.any());
+        const guard = this.scopes.open(this.frame, id, ends, last.any());
         if (last.any()) waiting(this.frame, guard, false);
         this.group(id, null);
         this.jumps.enter(new OpenLoop(roundOf(id), null, null, null));
@@ -433,11 +438,14 @@ export class Writer {
             const row = this.scopes.finalizers.row(position);
             if (way === null || row.fails || !row.protect.same(id)) continue;
             this.frame.enter();
-            this.scopes.resume(this.frame, row);
-            if (row.edge.way.same(wayClosed)) leaveClosed(this.frame);
+            const next = this.scopes.resume(this.frame, row);
+            const edge = row.edge;
+            if (edge === null) throw new Error("Expected a saved transfer");
+            if (next !== null) this.jumps.out(this.frame, roundOf(next.protect));
+            else if (edge.way.same(wayClosed)) leaveClosed(this.frame);
             else {
-                const exit = exitOf(this.source.code.body, row.edge.operation);
-                this.goOn(row.edge.operation, exit);
+                const exit = exitOf(this.source.code.body, edge.operation);
+                this.goOn(edge.operation, exit);
             }
             const inside = this.frame.leave();
             const number = integer(this.frame.link.tree, row.number);
@@ -447,25 +455,8 @@ export class Writer {
         if (!this.source.completes(id)) this.unreached();
     }
 
-    private passes(guard: Guard, exit: Exit): boolean {
-        if (is<BreakExit>(exit)) return this.jumps.around(exit.loop) < guard.depth;
-        if (is<ContinueExit>(exit)) return this.jumps.around(exit.loop) < guard.depth;
-        return true;
-    }
-
-    private leave(this: mut<Writer>, id: OperationId, exit: Exit): void {
-        if (!is<ThrowExit>(exit)) return this.goOn(id, exit);
-        const error = taken(this.frame, this.source, exit.error);
-        this.frame.statement(new Raise(error));
-    }
-
-    // `return`, `break` or `continue`: to the next finalizer, or to the target.
+    // The last continuation has no further finalizer.
     private goOn(this: mut<Writer>, id: OperationId, exit: Exit): void {
-        const guard = this.scopes.finalizers.around();
-        if (guard !== null && this.passes(guard, exit)) {
-            this.scopes.waits(this.frame, guard, id);
-            return this.jumps.out(this.frame, roundOf(guard.protect));
-        }
         if (is<ReturnExit>(exit)) return this.leaveBody(id, exit.value);
         if (is<BreakExit>(exit)) {
             const owner = this.jumps.loop(exit.loop).operation;
