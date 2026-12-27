@@ -51,8 +51,9 @@ test("a part goes directly to its name, and a part without a name is not read", 
     const program = compile({ "main.ts": cases["destructuring-parts"].source }, { names: ["sum", "values", "changed"] });
     const text = readdirSync(join(program.cwd, "out")).filter(name => /^module\d+\.mjs$/.test(name)).map(name => readFileSync(join(program.cwd, "out", name), "utf8")).join("\n");
     assert.match(text, /const x = \$\d+\.x;/);
-    assert.match(text, /const value = \$\d+\.value\.value;/);
-    assert.doesNotMatch(text, /\.label|\.value\.key/);
+    assert.match(text, /for \(const \S+ of \S+\.values\(\)\)/);
+    assert.match(text, /const value = \S+\.value;/);
+    assert.doesNotMatch(text, /\.label|\.key\b|\.value\.value/);
     exercise(program, `
         assert.equal(api.sum([{ x: 2, y: 3, label: "a" }, { x: 4, y: 5, label: "b" }]), 26);
         assert.equal(api.values([1, 2, 3]), 9);
@@ -79,7 +80,12 @@ test("record keys keep layout order and a list traversal uses the bound element"
     const text = readFileSync(join(program.cwd, "out", program.manifest.exports[0].module), "utf8");
     assert.equal(text.match(/\{ amount: [^,]+, key: [^}]+ \}/g)?.length, 2);
     assert.doesNotMatch(text, /(?:key|amount): void 0/);
-    assert.match(text, /for \(const row of /);
+    // Advance binds the already checked element. A second lookup or
+    // copying its fields into a fresh record costs another read.
+    assert.match(text, /const row = [\w$]+\[[\w$]+\];|for \(const row of /);
+    assert.match(text, /row\.key === 2/);
+    assert.match(text, /row\.key === 5/);
+    assert.match(text, /total \+ row\.amount/);
     exercise(program, `
         assert.equal(api.sum(0), 0);
         assert.equal(api.sum(3), 1);
