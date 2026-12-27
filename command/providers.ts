@@ -91,9 +91,9 @@ export class Providers {
         for (const edge of this.pending) output.uses(edge.path);
     }
 
-    select(this: mut<Providers>, project: string): string {
+    select(this: mut<Providers>, project: string): Project {
         const cached = this.sdk;
-        if (cached !== null) return cached.root;
+        if (cached !== null) return cached;
         let references: ProjectReference[] = [];
         let parts: string[] = [];
         const selected = selectedPack(project, parts, references, null);
@@ -101,7 +101,7 @@ export class Providers {
         const path = realpathSync(project);
         this.scope(targetFramework + ":" + path, selected, references, move(parts));
         this.sdk = selected;
-        return selected.root;
+        return selected;
     }
 
     record(this: mut<Providers>, inputs: owned<Inputs>): void {
@@ -121,8 +121,8 @@ export class Providers {
         if (this.restored === null) {
             const found = projectsAt(app);
             if (found.count !== 1) throw new Error("Expected one SDK project in " + app);
-            const root = this.select(found[0]);
-            this.restored = new Inputs(root, found[0]);
+            const sdk = this.select(found[0]);
+            this.restored = new Inputs(sdk, found[0]);
         }
         const inputs: borrow<Inputs | null> = this.restored;
         if (inputs === null) throw new Error("Missing assets");

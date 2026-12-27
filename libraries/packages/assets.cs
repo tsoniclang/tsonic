@@ -36,7 +36,7 @@ public static class backend_libraries_packages_assets
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
                 "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects",
-                "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent",
+                "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent,PackageReference,PackageVersion",
                 "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants" }
         };
         if (framework.Length != 0) start.ArgumentList.Add("-p:TargetFramework=" + framework);
@@ -171,11 +171,11 @@ public static class backend_libraries_packages_assets
     private static string Name(JsonElement root, string field) =>
         root.GetProperty(field).GetString() ?? throw new InvalidDataException("Missing " + field);
 
-    public static string[] assets(string project, string target)
+    public static string[] assets(string project, string target, string evaluation)
     {
         string root = Path.GetDirectoryName(project)!;
         string file = Path.Join(root, "obj", "project.assets.json");
-        string restore = "Run dotnet restore '" + project.Replace("'", "'\\''") + "'";
+        string restore = file + ": Run dotnet restore '" + project.Replace("'", "'\\''") + "'";
         if (!File.Exists(file)) throw new FileNotFoundException(restore);
         using var source = File.OpenRead(file);
         using var document = JsonDocument.Parse(source);
@@ -185,6 +185,20 @@ public static class backend_libraries_packages_assets
         if (!data.GetProperty("targets").TryGetProperty(target, out var graph))
             throw new InvalidDataException("No restored " + target + ". " + restore);
         var result = new List<string> { file };
+        using var query = JsonDocument.Parse(evaluation);
+        var items = query.RootElement.GetProperty("Items");
+        static string Version(JsonElement row, string key) => row.TryGetProperty(key, out var v) ? v.GetString() ?? "" : "";
+        foreach (var row in items.GetProperty("PackageVersion").EnumerateArray())
+            result.AddRange(["central", Name(row, "Identity"), Version(row, "Version")]);
+        foreach (var row in items.GetProperty("PackageReference").EnumerateArray())
+        {
+            var version = Version(row, "VersionOverride");
+            result.AddRange(["required", Name(row, "Identity"), version == "" ? Version(row, "Version") : version]);
+        }
+        if (data.GetProperty("project").TryGetProperty("frameworks", out var frameworks) &&
+            frameworks.TryGetProperty(target, out var selected) && selected.TryGetProperty("dependencies", out var dependencies))
+            foreach (var row in dependencies.EnumerateObject())
+                if (Name(row.Value, "target") == "Package") result.AddRange(["restored", row.Name, Version(row.Value, "version")]);
         foreach (string id in Names(graph).Order(StringComparer.Ordinal))
         {
             if (!data.GetProperty("libraries").TryGetProperty(id, out var library))

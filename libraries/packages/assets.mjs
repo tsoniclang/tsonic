@@ -18,7 +18,7 @@ export function digest(bytes) {
 export function evaluated(project, framework) {
     const text = execFileSync("dotnet", ["msbuild", resolve(project), "-nologo", "-m:1",
         "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects",
-        "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent",
+        "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent,PackageReference,PackageVersion",
         "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants",
         ...(framework ? ["-p:TargetFramework=" + framework] : [])], {
         cwd:dirname(project), timeout:30000, encoding:"utf8", maxBuffer:67108864,
@@ -61,15 +61,20 @@ function inside(root, path) {
 }
 
 // Keep project, runtime and compile rows separate. No assembly is imported.
-export function assets(project, target) {
+export function assets(project, target, evaluation) {
     const file = join(dirname(project), "obj/project.assets.json");
-    const restore = "Run dotnet restore '" + project.replaceAll("'", "'\\''") + "'";
+    const restore = file + ": Run dotnet restore '" + project.replaceAll("'", "'\\''") + "'";
     if (!existsSync(file)) throw Error(restore);
     const data = JSON.parse(readFileSync(file,"utf8"));
     if (realpathSync(data.project.restore.projectPath) !== realpathSync(project)) throw Error(restore);
     const graph = data.targets[target];
     if (!graph) throw Error("No restored " + target + ". " + restore);
     const result = [file];
+    const {Items} = JSON.parse(evaluation);
+    for (const row of Items.PackageVersion) result.push("central",row.Identity,row.Version ?? "");
+    for (const row of Items.PackageReference) result.push("required",row.Identity,row.VersionOverride || row.Version || "");
+    for (const [name,row] of Object.entries(data.project.frameworks?.[target]?.dependencies ?? {}))
+        if (row.target === "Package") result.push("restored",name,row.version ?? "");
     for (const id of Object.keys(graph).sort()) {
         const library = data.libraries[id];
         if (!library) throw Error("Unresolved library " + id);

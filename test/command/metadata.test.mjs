@@ -441,3 +441,22 @@ export function main(): void { if (Tools.Next(4) !== 5) throw new Error("project
     writeFileSync(source,"namespace Lib; public static class Tools {}");
     refusal();
 });
+
+test("stale restore data cannot supply a changed, removed or newly required package", () => {
+    const cwd = assembly("namespace Probe; public static class Tools { public static int Read() => 2; }");
+    const file = join(cwd,"Example.csproj");
+    const original = readFileSync(file,"utf8");
+    const client = `import { Tools } from "Probe";
+export function main(): void { if (Tools.Read() !== 2) throw new Error("read"); }`;
+    for (const change of [
+        original.replace('Version="1.0.0"','Version="2.0.0"'),
+        original.replace(/<PackageReference [^>]+\/>/,""),
+        original.replace("</ItemGroup>",'<PackageReference Include="Missing" Version="1.0.0"/></ItemGroup>')
+    ]) {
+        writeFileSync(file,change);
+        const report = build(cwd,client,1);
+        assert.match(report,/CSHARP_PROJECT.*obj\/project\.assets\.json.*dotnet restore .*Example\.csproj/s);
+    }
+    writeFileSync(file,original.replace('Version="1.0.0"','Version="1.0"'));
+    build(cwd,client);
+});

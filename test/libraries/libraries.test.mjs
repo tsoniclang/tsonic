@@ -16,7 +16,8 @@ function project() {
 
 test("restore identifies the project and separates compile and runtime assets", () => {
     const {folder, file} = project();
-    assert.throws(() => assets(file, "net11.0"), /dotnet restore/);
+    const evaluation = JSON.stringify({Items:{PackageReference:[],PackageVersion:[]}});
+    assert.throws(() => assets(file, "net11.0",evaluation), /project\.assets\.json.*dotnet restore/);
     const location = join(folder, "obj/project.assets.json");
     mkdirSync(dirname(location));
     const data = {
@@ -28,15 +29,15 @@ test("restore identifies the project and separates compile and runtime assets", 
     mkdirSync(join(folder, "lib"));
     for (const name of ["ref.dll","run.dll"]) writeFileSync(join(folder,"lib",name), "bytes");
     writeFileSync(location, JSON.stringify(data));
-    assert.deepEqual(assets(file, "net11.0"), [
+    assert.deepEqual(assets(file, "net11.0",evaluation), [
         location, "compile","Lib/1",realpathSync(join(folder,"lib/ref.dll")),
         "runtime","Lib/1",realpathSync(join(folder,"lib/run.dll"))
     ]);
-    assert.throws(() => assets(file, "net11.0/linux-x64"), /No restored/);
+    assert.throws(() => assets(file, "net11.0/linux-x64",evaluation), /No restored/);
     data.targets["net11.0"]["Lib/1"].compile = {"../outside.dll": {}};
     writeFileSync(join(folder,"outside.dll"), "");
     writeFileSync(location, JSON.stringify(data));
-    assert.throws(() => assets(file, "net11.0"), /outside package/);
+    assert.throws(() => assets(file, "net11.0",evaluation), /outside package/);
 });
 
 test("input byte budget applies before reading the image", () => {
@@ -270,4 +271,31 @@ export function main(): void { setExitCode(${accepted ? "3" : "absentValue"}); }
             assert.match(result.errors + result.output, /main.ts/);
         }
     }
+});
+
+test("native and bootstrap hosts pass the same current and restored package requirements to the reader", () => {
+    const {file,folder} = project();
+    const fixture = join(folder,"fixture");
+    mkdirSync(fixture);
+    const app = join(fixture,"User.csproj");
+    writeFileSync(app,"<Project/>");
+    mkdirSync(join(fixture,"obj"));
+    const record = {restore:{projectPath:app},frameworks:{"net11.0":{dependencies:{
+        Keep:{target:"Package",version:"[1.0.0, )"}, Old:{target:"Package",version:"[3.0.0, )"}
+    }}}};
+    writeFileSync(join(fixture,"obj/project.assets.json"),JSON.stringify({project:record,targets:{"net11.0":{}}}));
+    const query = JSON.stringify({Items:{PackageReference:[
+        {Identity:"Keep",Version:"1.0.0",VersionOverride:"2.0.0"},{Identity:"New"}
+    ],PackageVersion:[{Identity:"New",Version:"3.0.0"}]}});
+    const expected = [join(fixture,"obj/project.assets.json"),"central","New","3.0.0",
+        "required","Keep","2.0.0","required","New","","restored","Keep","[1.0.0, )","restored","Old","[3.0.0, )"];
+    assert.deepEqual(assets(app,"net11.0",query),expected);
+    cpSync(fileURLToPath(new URL("../../libraries/packages/assets.cs",import.meta.url)),join(folder,"Assets.cs"));
+    writeFileSync(file,'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
+    writeFileSync(join(folder,"Program.cs"),`using System;
+var rows = backend_libraries_packages_assets.assets(args[0], "net11.0", Console.In.ReadToEnd());
+Console.Write(string.Join("\\n",rows));`);
+    const run = execFileSync("dotnet",["run","--project",file,"-c","Release","--",app],
+        {cwd:folder,timeout:60000,encoding:"utf8",input:query});
+    assert.deepEqual(run.split("\n"),expected);
 });
