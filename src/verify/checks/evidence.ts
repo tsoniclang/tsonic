@@ -293,12 +293,15 @@ function validChanges(facts: Facts): boolean {
     for (let i: uint32 = 0; i < facts.changes.count(); i += 1) {
         const change = facts.changes.at(new Id<FlagChange>(i));
         const at = change.at;
+        if (is<Id<Action>>(at) ? at.position >= facts.actions.count() : at.position >= facts.starts.count()) return false;
+        if (change.flag.position >= facts.flags.count()) return false;
         const cut = is<Id<Action>>(at) ? facts.starts.count() + at.position : at.position;
         const value: uint32 = change.value ? 1 : 0;
         const old = written.insert(cut, change.flag.position, value);
         if (old !== null && old !== value) return false;
         const guard = change.unless;
         if (guard === null) continue;
+        if (guard.position >= facts.flags.count()) return false;
         guarded.insert(cut, change.flag.position, 1);
         read.insert(cut, guard.position, 1);
         if (guarded.lookup(cut, guard.position) !== null || read.lookup(cut, change.flag.position) !== null) return false;

@@ -12,7 +12,7 @@ import { Action, type ActionId, Always, ByFlag, Install, Lose, RunEnd, Select, A
 import { type Subject, usePut, useRead, useTake, type Verified } from "../../core/bodies/verified.js";
 import { BlockWalk } from "../../core/bodies/walk.js";
 import { Value } from "../../core/bodies/ways.js";
-import { Choose, Leave, Loop, Protect, Scope, ThrowExit, Yield } from "../../core/operations/control.js";
+import { Advance, Await, Choose, Leave, Loop, Protect, Scope, ThrowExit, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Move, Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
@@ -278,6 +278,10 @@ class Replay {
                 return;
             }
             const slot = rootOf(this.code, use.subject);
+            if (use.action.same(useTake)) {
+                if (!input && slot !== null && is<Advance | Await | Yield>(op)) this.states.drain(this.code, start.position, slot);
+                if (input && slot === null && is<Move>(op)) this.states.drain(this.code, start.position, op.place);
+            }
             if (use.action.same(useTake) && input && (!is<Leave>(op) || is<ThrowExit>(op.exit))) {
                 const returned = back !== null && slot !== null && back.same(slot);
                 const hold = is<Write>(op) && slot !== null && this.states.quiet(this.state, slot.position);
@@ -494,6 +498,7 @@ class Replay {
                 const input = !alreadyTaken && (handed || !site.way.same(wayClosed));
                 this.uses(id, site.operation, completed, input);
             }
+            this.states.finishStart(id.position);
             const answer = this.code.answer(id);
             if (is<Possible>(answer)) this.follow(answer.route);
         }

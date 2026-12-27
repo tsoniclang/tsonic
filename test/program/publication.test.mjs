@@ -63,6 +63,45 @@ test("P1 requires a value before a lend, read or take even without cleanup", () 
     });
 });
 
+test("P2 and P6 reject setting or clearing an unrelated presence flag", () => {
+    const program = candidate(`
+        class Item { constructor() {} @drop end(this: mut<Item>): void {} }
+        function mark(): void {}
+        function take(v: owned<Item>): void {}
+        export function f(c: boolean, v: owned<Item>): void { if (c) take(move(v)); mark(); }
+    `);
+    damage(program, "f", (_, facts) => {
+        const action = facts.changes.rows.find(row => row.at.value.position < facts.actions.rows.length);
+        action.at.value.position = facts.actions.rows.length;
+    });
+    damage(program, "f", (_, facts) => {
+        const start = facts.changes.rows.find(row => row.at.value.position >= facts.actions.rows.length);
+        start.at.value.position = facts.starts.rows.length;
+    });
+    for (const value of [true, false]) {
+        damage(program, "f", (rows, facts) => {
+            const mark = rows.operations.rows.findIndex(({ operation: { value: op } }) => op.target && op.inputs.count === 0);
+            const cut = facts.starts.rows.findIndex(({ site: { value: site } }) =>
+                site.operation?.position === mark && site.way?.label === "completed");
+            assert.ok(mark >= 0 && cut >= 0);
+            assert.equal(facts.flags.rows.length, 1);
+            const flag = facts.flags.rows[0];
+            const pool = facts.pool.positions.rows;
+            const prior = pool.slice(flag.changes.first, flag.changes.first + flag.changes.count);
+            assert.equal(prior.length, 2);
+            // Keep both real clears. True ends the moved owner twice, false loses the other end.
+            const clears = prior.map(id => facts.changes.rows[id]);
+            const extra = structuredClone(clears.find(row => row.at.value.position >= facts.actions.rows.length));
+            assert.ok(extra && !extra.value);
+            extra.at.value.position = cut;
+            extra.value = value;
+            flag.changes.first = pool.length;
+            pool.push(...prior, facts.changes.rows.push(extra) - 1);
+            flag.changes.count += 1;
+        });
+    }
+});
+
 test("P3 every saved grant belongs to the live holder at that suspension", () => {
     const program = candidate(`
         class View { n: borrow<int32,x>; constructor(x: int32) { this.n = x; } }

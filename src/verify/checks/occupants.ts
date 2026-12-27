@@ -49,6 +49,9 @@ export class Occupants {
     private flags: Uint32Vector;
     private guardedSlots: Uint32Vector;
     private changes: PairIndex;
+    private parts: PairIndex;
+    private published: Uint32Vector;
+    private matched: uint32;
     private orders: PairIndex;
     readonly width: uint32;
     valid: boolean;
@@ -64,6 +67,9 @@ export class Occupants {
         this.flags = zeros(count);
         this.guardedSlots = zeros(code.flagCount());
         this.changes = new PairIndex();
+        this.parts = new PairIndex();
+        this.published = new Uint32Vector(this.starts);
+        this.matched = 0;
         this.orders = new PairIndex();
         let width: uint32 = 1;
         while (width < count && width < 0x8000_0000) width *= 2;
@@ -116,13 +122,44 @@ export class Occupants {
         return is<Select>(next) && this.field(next.flag.position) !== 0 && next.no !== null;
     }
 
-    initial(this: mut<Occupants>, code: Verified, duties: Uint32Vector): uint32 {
+    // The guarded release of a moved field and its take can use different
+    // places. Index by root and field path up to the first arm projection.
+    // Key zero on a path stores its flag. Field keys start at one.
+    private part(this: mut<Occupants>, code: Verified, id: PlaceId): uint32 | null {
+        const place = code.body.place(id);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) return null;
+        let key = root.position;
+        for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+            const step = code.body.step(code.body.at(place.steps, i));
+            if (!is<FieldStep>(step)) break;
+            const next = this.base + this.parts.count();
+            key = this.parts.insert(key, step.position + 1, next) ?? next;
+        }
+        return key === root.position ? null : key;
+    }
+
+    private indexChanges(this: mut<Occupants>, code: Verified): void {
         for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
             const row = code.change(new Id<FlagChange>(i));
             const at = row.at;
             const cut = is<Id<Action>>(at) ? code.startCount() + at.position : at.position;
-            if (row.unless === null) this.changes.insert(cut, row.flag.position, row.value ? occupied : vacant);
+            if (row.unless !== null) {
+                // Only a field installation can condition an arrival change.
+                if (cut < this.starts) this.valid = false;
+                continue;
+            }
+            const prior = this.changes.insert(cut, row.flag.position, row.value ? occupied : vacant);
+            if (cut < this.starts && prior === null) {
+                this.published.extend(cut + 1);
+                const count = this.published.at(cut);
+                this.published.replace(cut, count + 1);
+            }
         }
+    }
+
+    initial(this: mut<Occupants>, code: Verified, duties: Uint32Vector): uint32 {
+        this.indexChanges(code);
         if (this.receiver !== null) this.fieldFlags(code);
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const work = code.action(new Id<Action>(i)).work;
@@ -131,7 +168,15 @@ export class Occupants {
             const loss = is<Lose>(yes) && is<Value>(yes.result) ? yes.result.slot : null;
             const slot = release !== null ? positionOf(code, release.place, this.receiver) : loss;
             const flag = release !== null && is<ByFlag>(release.when) ? release.when.flag : is<Select>(work) ? work.flag : null;
-            if (slot === null || flag === null) continue;
+            if (flag === null) continue;
+            if (slot === null) {
+                const path = release === null ? null : this.part(code, release.place);
+                if (path !== null) {
+                    const old = this.parts.insert(path, 0, flag.position + 1);
+                    if (old !== null && old !== flag.position + 1) this.valid = false;
+                }
+                continue;
+            }
             const owner = this.guardedSlots.at(flag.position);
             if (owner !== 0 && owner !== slot.position + 1) this.valid = false;
             this.guardedSlots.replace(flag.position, slot.position + 1);
@@ -331,6 +376,28 @@ export class Occupants {
         return this.merge(a, b, 0, width);
     }
 
+    // A take into a frame vacates the body slot. The close action still
+    // consumes the holding. A field take leaves the containing slot intact.
+    drain(this: mut<Occupants>, code: Verified, cut: uint32, source: SlotId | PlaceId): void {
+        let flag: uint32 = 0;
+        if (is<Id<Slot>>(source)) flag = this.flags.at(source.position);
+        else if (this.parts.count() !== 0) {
+            const path = this.part(code, source);
+            if (path !== null) flag = this.parts.lookup(path, 0) ?? 0;
+        }
+        if (flag === 0) return;
+        if (!this.clears(cut, flag - 1)) this.valid = false;
+        this.matched += 1;
+    }
+
+    // Each changed slot checks its own flag and value. Equal counts then
+    // exclude assignments to any other flag, including on a revisited start.
+    finishStart(this: mut<Occupants>, cut: uint32): void {
+        const count: uint32 = cut < this.published.count() ? this.published.at(cut) : 0;
+        if (this.matched !== count) this.valid = false;
+        this.matched = 0;
+    }
+
     change(this: mut<Occupants>, root: uint32, slot: uint32, filled: boolean, cut: uint32 | null, conditional: boolean): uint32 {
         const flag = this.flags.at(slot);
         const old = this.get(root, slot);
@@ -342,6 +409,7 @@ export class Occupants {
         if (old === heldIdle || (!conditional && (old === next || needsGuard))) this.valid = false;
         if (flag !== 0 && cut !== null) {
             const assigned = this.changes.lookup(cut, flag - 1);
+            if (cut < this.starts) this.matched += 1;
             const present = install && slot >= this.base && old === idle;
             if (assigned === null ? !present : assigned !== next) this.valid = false;
         }
