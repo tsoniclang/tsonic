@@ -13,7 +13,7 @@ import type { SlotId } from "@core/storage/slot";
 import { Split } from "@core/operations/split";
 import { type Transfer, Write } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
-import type { List } from "@platform/list";
+import { appendRow, createList, type List, popRow, rowCount } from "@platform/list";
 import { inputSlot } from "../layout/model/input.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { runtimeErrorFrom } from "../runtime/catalog.js";
@@ -46,7 +46,8 @@ import { Source } from "./frame/source.js";
 import { around, background, request, start, suspend, waits, type Written } from "./control/suspend.js";
 import { installation, reusesObject, transfer } from "./operations/transfer.js";
 import { Declarations } from "./slots/variable.js";
-import { delivered, ended, merge, type Part } from "./control/part.js";
+import { alternative } from "./control/depth.js";
+import { Alternative, delivered, ended, merge, type Part } from "./control/part.js";
 
 // Translates the operations of one body in their order.
 class Writer {
@@ -340,16 +341,51 @@ class Writer {
         return ended(this.frame);
     }
 
-    private choose(this: mut<Writer>, id: OperationId, choose: Choose): void {
-        const test = operand(this.frame, this.source, choose.test);
-        const yes = this.part(id, wayYes, choose.yes);
-        const no = this.part(id, wayNo, choose.no);
+    private choose(this: mut<Writer>, first: OperationId, branch: Choose): void {
+        let open = createList<Alternative>();
+        let id = first;
+        let choose = branch;
+        while (true) {
+            const test = operand(this.frame, this.source, choose.test);
+            let yes = this.part(id, wayYes, choose.yes);
+            const next = alternative(this.source.code, choose.no);
+            if (next === choose.no.count) {
+                let last = this.part(id, wayNo, choose.no);
+                this.join(choose, test, yes, last);
+                break;
+            }
+            appendRow(open, new Alternative(id, test, move(yes), this.frame.link.tree.current));
+            this.frame.enter();
+            this.scopes.routes.flags.on(this.frame, id, wayNo);
+            this.range(choose.no, 0, next);
+            id = this.source.code.body.operation(choose.no, next);
+            this.declarations.before(this.frame, this.source, id);
+            const row = this.source.code.body.row(id);
+            const along = row.operation;
+            if (!is<Choose>(along)) throw new Error("Expected another alternative");
+            this.frame.link.from(this.source.program, row.origin);
+            this.take(id);
+            choose = along;
+        }
+        while (rowCount(open) !== 0) {
+            this.scopes.after(this.frame, id);
+            let previous = popRow(open);
+            id = previous.id;
+            const parent = this.source.code.body.row(id).operation;
+            if (!is<Choose>(parent)) throw new Error("Expected an enclosing choice");
+            this.frame.link.tree.from(previous.mark);
+            let no = ended(this.frame);
+            this.join(parent, previous.test, previous.yes, no);
+        }
+    }
+
+    private join(this: mut<Writer>, choose: Choose, test: ExpressionId, yes: mut<Part>, no: mut<Part>): void {
         const count = yes.values.count();
         const other = no.values.count();
         if (count < other && this.completes(choose.yes) || other < count && this.completes(choose.no)) {
             throw new Error("Only one side of a branch has a value");
         }
-        merge(this.frame, test, move(yes), move(no));
+        merge(this.frame, test, yes, no);
     }
 
     private completes(block: Block): boolean {

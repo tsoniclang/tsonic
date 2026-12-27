@@ -164,3 +164,35 @@ test("a program starts with main, and one that gives a task ends with it", () =>
     const names = Array.from({ length: api.runtimeCount(waiting) }, (_, position) => api.runtimeName(waiting, position));
     assert.deepEqual(names, ["mutex.mjs", "fault.mjs", "shared.mjs"]);
 });
+
+test("a thousand conditional values print in order along the false arm", () => {
+    const b = api.createBuilder(), test = api.truth(b, false);
+    let value = api.integer(b, false, 1000);
+    for (let i = 999; i >= 0; --i) value = api.choice(b, test, api.integer(b, false, i), value);
+    api.startItem(b, value);
+    const { text } = api.print(b);
+    assert.deepEqual([...text.matchAll(/false \? (\d+) : /g)].map(entry => Number(entry[1])), Array.from({ length: 1000 }, (_, i) => i));
+    assert.match(text, /999 : 1000;/);
+});
+
+test("a test prepared inside else uses its own block and name", () => {
+    const b = api.createBuilder(), name = api.nameBinding(b, "choose"), test = api.truth(b, false);
+    const block = (...ids) => {
+        for (const id of ids) api.gatherStatement(b, id);
+        return api.takeBlock(b);
+    };
+    const result = i => api.giveBack(b, api.integer(b, false, i));
+    let tail = block(result(1000));
+    for (let i = 999; i >= 0; --i) {
+        const item = api.nameBinding(b, "item");
+        const setup = api.constant(b, item, test);
+        const choice = api.branch(b, api.reference(b, item), block(result(i)), tail);
+        tail = block(setup, choice);
+    }
+    api.functionItem(b, name, false, tail);
+    const { text } = api.print(b);
+    assert.equal((text.match(/else \{/g) ?? []).length, 1000);
+    assert.equal((text.match(/const item(?:_\d+)? = false;/g) ?? []).length, 1000);
+    assert.match(text, /if \(item_999\) \{\s+return 999;/);
+    assert.match(text, /return 1000;/);
+});

@@ -45,7 +45,9 @@ export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statem
         if (!frame.stable(test)) frame.statement(new Evaluate(test));
         return;
     }
-    if (yes.count() === 0) {
+    // An empty matching arm can still skip a long chain of alternatives.
+    const last = no.count() === 0 ? null : frame.link.tree.statementAt(no.at(no.count() - 1));
+    if (yes.count() === 0 && (last === null || !is<If>(last))) {
         const other = negated(frame.link.tree, test);
         const block = frame.link.tree.block(no);
         frame.statement(new If(other, block, null));

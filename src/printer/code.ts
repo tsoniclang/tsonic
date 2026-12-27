@@ -138,15 +138,24 @@ export class Code {
             this.list(row.inputs);
             return this.out.text(")");
         }
-        if (is<Choice>(row)) {
-            this.out.text(" ? ");
-            this.expression(row.yes, assignmentStrength);
-            this.out.text(" : ");
-            return this.expression(row.no, assignmentStrength);
-        }
+        if (is<Choice>(row)) return this.alternatives(row);
         if (is<Assign>(row)) {
             this.out.text(" = ");
             this.expression(row.value, assignmentStrength);
+        }
+    }
+
+    // The first test has already been printed by the left operand loop.
+    private alternatives(this: mut<Code>, first: Choice): void {
+        let row = first;
+        while (true) {
+            this.out.text(" ? ");
+            this.expression(row.yes, assignmentStrength);
+            this.out.text(" : ");
+            const next = this.tree.expressions.at(row.no);
+            if (!is<Choice>(next)) return this.expression(row.no, assignmentStrength);
+            this.expression(next.test, coalesceStrength);
+            row = next;
         }
     }
 
@@ -325,19 +334,23 @@ export class Code {
     block(this: mut<Code>, block: Block): void {
         if (block.count === 0) return this.out.text("{}");
         const mark = this.names.enter();
+        this.open(block, block.count);
+        this.out.close();
+        this.names.leave(mark);
+    }
+
+    private open(this: mut<Code>, block: Block, end: uint32): void {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
             if (is<Constant>(row)) this.declare(row.binding);
             else if (is<Variable>(row)) this.declare(row.binding);
         }
         this.out.open();
-        for (let position: uint32 = 0; position < block.count; position += 1) {
+        for (let position: uint32 = 0; position < end; position += 1) {
             this.out.line();
             const id = this.tree.identity(block, position);
             this.statement(id);
         }
-        this.out.close();
-        this.names.leave(mark);
     }
 
     private statement(this: mut<Code>, id: Id<Statement>): void {
@@ -437,8 +450,10 @@ export class Code {
         this.out.text(": ");
     }
 
-    // An else that holds only another if continues the chain.
+    // A prepared test needs a block inside its else. All these scopes end together.
     private branch(this: mut<Code>, first: If): void {
+        const mark = this.names.enter();
+        let opened: uint32 = 0;
         let row = first;
         while (true) {
             this.out.text("if (");
@@ -446,14 +461,27 @@ export class Code {
             this.out.text(") ");
             this.block(row.yes);
             const no = row.no;
-            if (no === null) return;
+            if (no === null) break;
             this.out.text(" else ");
-            const only = no.count === 1 ? this.tree.statement(no, 0) : null;
-            if (only === null || !is<If>(only)) return this.block(no);
-            const second = this.tree.identity(no, 0);
-            this.fromStatement(second);
-            row = only;
+            const last = no.count === 0 ? null : this.tree.statement(no, no.count - 1);
+            if (last === null || !is<If>(last)) {
+                this.block(no);
+                break;
+            }
+            if (no.count > 1) {
+                this.open(no, no.count - 1);
+                this.out.line();
+                opened += 1;
+            }
+            const next = this.tree.identity(no, no.count - 1);
+            this.fromStatement(next);
+            row = last;
         }
+        while (opened !== 0) {
+            this.out.close();
+            opened -= 1;
+        }
+        this.names.leave(mark);
     }
 
     private forOf(this: mut<Code>, row: ForOf): void {
