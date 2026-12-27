@@ -359,7 +359,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         return true;
     }
 
-    spills(scope: ScopeId | null, operation: OperationId): boolean { return this.fallible.at(scope, operation); }
+    spills(scope: ScopeId | null, operation: OperationId): boolean { return this.fallible.atPoint(scope, operation, this.recording.point); }
 
     // The body as a whole has no scope.
     end(key: SlotId): OperationId | null {

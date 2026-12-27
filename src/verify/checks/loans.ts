@@ -536,7 +536,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         return !this.closing.leave(this.ledger, this.blame, held, scope, edge) || this.charge(edge.operation, reports);
     }
 
-    spills(scope: ScopeId | null, operation: OperationId): boolean { return this.fallible.at(scope, operation); }
+    spills(scope: ScopeId | null, operation: OperationId): boolean { return this.fallible.atPoint(scope, operation, this.ledger.point); }
 
     record(this: mut<Loans>, recording: Recording): void {
         this.blame.recording = recording;

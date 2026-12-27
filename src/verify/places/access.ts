@@ -9,7 +9,7 @@ import type { Course } from "../effects/course.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
 import { InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
@@ -22,7 +22,7 @@ import type { Evidence } from "../state/evidence.js";
 import { landings, loanCells, positionCells, supportIn, usualIn } from "../state/inside.js";
 import type { Records } from "./records.js";
 import type { Comparisons } from "./demands.js";
-import { cuts, independent } from "./overlap.js";
+import { cuts, independent, lockIdentity } from "./overlap.js";
 import { Makers } from "../state/makers.js";
 import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
@@ -315,6 +315,7 @@ export class Ledger {
 
     // `owner` is the type that has the step.
     private below(this: mut<Ledger>, region: RegionId, owner: TypeId, step: Step, owned: boolean, shifted: boolean): RegionId {
+        if (is<PayloadStep>(step)) return this.storage.payload(region, step.type);
         if (is<FieldStep>(step)) return this.storage.part(region, owner, step, owned);
         if (is<SharedStep>(step)) return this.storage.shared(region, step);
         if (is<ElementStep>(step)) {
@@ -527,8 +528,8 @@ export class Ledger {
         if (cells.count() !== 1) return null;
         const support = this.supportOf(held, cells.at(0));
         if (this.supports.entryCount(support) !== 1) return null;
-        const region = this.supports.entryAt(support, 0).region;
-        return this.storage.exact(region) ? region : null;
+        const entry = this.supports.entryAt(support, 0);
+        return this.storage.exact(entry.region) ? lockIdentity(this, held, entry) : null;
     }
 
     // The cells of the loans that the release of a value uses. A function or an interface value knows it only by itself.
