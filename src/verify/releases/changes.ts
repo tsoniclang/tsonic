@@ -6,6 +6,7 @@ import { type ActionId, Flag, FlagChange, type FlagId, Install, RunEnd, type Wor
 import type { Facts } from "../../core/bodies/verified.js";
 import type { StartId } from "../../core/bodies/ways.js";
 import { Write } from "../../core/operations/transfer.js";
+import { replacing } from "../state/recording.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Run } from "../../core/storage/run.js";
 import { CaptureSlot, InputSlot } from "../../core/storage/slot.js";
@@ -25,6 +26,7 @@ export class Changes {
     private groups: Groups<FlagChange>;
     private paths: PairIndex;
     private branches: Groups<Subject>;
+    private fills: Groups<Fill>;
 
     constructor(records: Records) {
         this.records = records;
@@ -32,6 +34,11 @@ export class Changes {
         this.groups = new Groups<FlagChange>(records.subjects.count());
         this.branches = new Groups<Subject>(records.subjects.count());
         this.paths = new PairIndex();
+        this.fills = new Groups<Fill>(records.body.operationCount());
+        for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
+            const row = records.journal.at(i);
+            if (is<Fill>(row)) this.fills.add(row.operation.position, new Id<Fill>(i));
+        }
         for (let i: uint32 = 0; i < records.lists.steps(); i += 1) {
             const step = records.lists.step(new Id<ListStep>(i));
             if (is<ForkStep>(step)) this.flag(step.flag);
@@ -92,15 +99,17 @@ export class Changes {
 
     atAction(this: mut<Changes>, facts: mut<Facts>, point: uint32, id: ActionId, work: Work): Run<FlagChange> {
         let ids = new IdList<FlagChange>();
-        if (is<RunEnd>(work)) {
+        if (is<RunEnd>(work) && this.records.points.phase(point) !== replacing) {
             const place = facts.releases.at(work.step).place;
             const subject = this.paths.lookup(place.position, 0);
             if (subject !== null) this.clear(facts, ids, id, subject);
         }
         if (is<Install>(work)) {
-            for (let i: uint32 = 0; i < this.records.journal.count(); i += 1) {
+            const count = this.fills.at(work.write.position).count();
+            for (let at: uint32 = 0; at < count; at += 1) {
+                const i = this.fills.at(work.write.position).at(at).position;
                 const row = this.records.journal.at(i);
-                if (!is<Fill>(row) || !work.write.same(row.operation)) continue;
+                if (!is<Fill>(row)) continue;
                 const after = this.records.journal.pointAt(i);
                 if (this.records.points.frame(after) === this.records.points.frame(point)) this.put(facts, ids, id, row);
             }

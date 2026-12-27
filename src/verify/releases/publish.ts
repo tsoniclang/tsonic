@@ -1,33 +1,35 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
-import { Action, type ActionId, type Always, always, ByFlag, Conditional, EndRemaining, FirstStore, type FlagChange, ifReady, Install,
+import { Action, type ActionId, type Always, always, ByFlag, Conditional, EndRemaining, FirstStore, Lose, ifReady, Install,
     LivePath, LivePlace, Occupied, Range, Release, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd,
     ScopeExit, Select, Whole, type Work, descendingIndex } from "../../core/bodies/release.js";
 import { type Facts, Frame, FrameDelivery, FrameDetails, frameError, frameExhausted, frameRequest, frameValue, OperationFacts,
-    type Outcome, type Prefix, Use, UseDetails } from "../../core/bodies/verified.js";
+    type Outcome, Use, UseDetails } from "../../core/bodies/verified.js";
 import { endUses, type OperandUse, orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
-import { type Answer, type Context, FailedEnd, Impossible, NoSuchOutcome, Paused, Possible, Replace, ResolvedEffect, Route,
-    type RouteId, Shorten, Start, type StartId, type WaitingId } from "../../core/bodies/ways.js";
+import { type Answer, ClosingBody, Raising, Value, FailedEnd, Impossible, NoSuchOutcome, Paused, Possible, Replace, ResolvedEffect, Route,
+    Shorten, Start, type StartId } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../core/operations/operation.js";
+import { Call, elementUse } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
-import { rootScope, type ScopeId } from "../../core/storage/marks.js";
+import { type ScopeId } from "../../core/storage/marks.js";
 import { FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Fallible } from "../obligations/fallible.js";
-import { Departure, NewPlace, Replacement } from "../places/journal.js";
+import { NewPlace } from "../places/journal.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, noReleases, OwnerStep, PartStep } from "../places/lists.js";
 import type { Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/uses.js";
 import { dutyNothing, dutyPlain } from "../state/evidence.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import { FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
+import { returnOf } from "../state/returns.js";
+import { Chain, Cut, Intervals, Section, Suffixes, Tail, WorkAt } from "./sections.js";
 import { Changes } from "./changes.js";
 import { Groups, Routes, type Transfer } from "./routes.js";
 import type { Survivors } from "./suspension.js";
@@ -50,74 +52,6 @@ function path(records: Records, subject: SubjectId): List<Step> {
     return move(result);
 }
 
-// A cut owns the action suffix still inside this scope and a transfer
-// describing the remaining outer scopes. Its owner has already gone.
-class Cut implements ImplicitlyCopyable {
-    readonly suffix: ActionId | null;
-    readonly outside: RouteId;
-    readonly start: StartId;
-
-    constructor(suffix: ActionId | null, outside: RouteId, start: StartId) {
-        this.suffix = suffix;
-        this.outside = outside;
-        this.start = start;
-    }
-}
-
-class Section implements ImplicitlyCopyable {
-    readonly point: uint32;
-    readonly scope: ScopeId;
-    readonly failure: RouteId | null;
-
-    constructor(point: uint32, scope: ScopeId, failure: RouteId | null) {
-        this.point = point;
-        this.scope = scope;
-        this.failure = failure;
-    }
-}
-
-class WorkAt {
-    private exits: List<Departure>;
-    private previous: Uint32Vector;
-    private heads: Uint32Vector;
-    private replacements: PairIndex;
-    private failures: PairIndex;
-
-    constructor(records: Records) {
-        const points: borrow<Points> = records.points;
-        this.heads = zeros(points.count());
-        this.previous = new Uint32Vector(0xffff_ffff);
-        this.exits = createList<Departure>();
-        this.replacements = new PairIndex();
-        this.failures = new PairIndex();
-        for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
-            const row = records.journal.at(i);
-            if (!is<Departure>(row) && !is<Replacement>(row)) continue;
-            const point = records.journal.pointAt(i);
-            if (is<Departure>(row)) {
-                this.previous.append(this.heads.at(point));
-                appendRow(this.exits, row);
-                this.heads.replace(point, rowCount(this.exits));
-            } else this.replacements.insert(point, 0, row.releases.position);
-        }
-        for (let i: uint32 = 0; i < points.count(); i += 1) {
-            if (points.phase(i) !== failedEnd) continue;
-            const from = points.from(points.predecessor(i, 0));
-            this.failures.insert(from, points.failureScope(i), i);
-        }
-    }
-
-    first(point: uint32): uint32 { return this.heads.at(point); }
-    next(entry: uint32): uint32 { return this.previous.at(entry - 1); }
-    scope(entry: uint32): Departure { return rowAt(this.exits, entry - 1); }
-    replacement(point: uint32): ListId {
-        const list = this.replacements.lookup(point, 0);
-        if (list === null) throw new Error("Missing occupancy of a write");
-        return new Id<ListRow>(list);
-    }
-    failure(point: uint32, scope: uint32): uint32 | null { return this.failures.lookup(point, scope); }
-}
-
 export class Publication {
     private readonly records: borrow<Records, records>;
     private readonly work: WorkAt;
@@ -128,11 +62,10 @@ export class Publication {
     private changes: origins<Changes, records>;
     private placed: Uint32Vector;
     private points: Uint32Vector;
-    private heads: List<ActionId | null>;
+    private intervals: Intervals;
     private cuts: List<Cut>;
     private failed: Groups<Start>;
     private places: List<NewPlace>;
-    private spans: List<Run<ScopeExit>>;
 
     constructor(records: Records, graph: Routes, outcomes: List<Outcome>, facts: mut<Facts>, fallible: mut<Fallible>) {
         this.records = records;
@@ -144,11 +77,10 @@ export class Publication {
         this.changes = new Changes(records);
         this.placed = zeros(records.subjects.count());
         this.points = new Uint32Vector(0xffff_ffff);
-        this.heads = createList<ActionId | null>();
+        this.intervals = new Intervals();
         this.cuts = createList<Cut>();
         this.failed = new Groups<Start>(records.body.scopeCount());
         this.places = createList<NewPlace>();
-        this.spans = createList<Run<ScopeExit>>();
     }
 
     private place(this: mut<Publication>, subject: SubjectId): PlaceId {
@@ -170,19 +102,21 @@ export class Publication {
         const start = this.facts.starts.add(new Start(new FailedEnd(id), context.waiting, context.closing));
         this.failed.add(section.scope.position, start);
         const route = new Id<Route>(this.graph.count() + rowCount(this.cuts));
-        appendRow(this.cuts, new Cut(suffix, target, start));
+        const chain = section.crosses ? this.intervals.enter(section.scope, suffix, section.outside)
+            : new Chain(suffix, section.outside.link);
+        appendRow(this.cuts, new Cut(chain, target, start));
         return new Possible(route);
     }
 
-    private action(this: mut<Publication>, section: Section, work: Work, next: ActionId | null, canFail: boolean): ActionId {
+    private action(this: mut<Publication>, section: Section, work: Work, tail: Tail, canFail: boolean): ActionId {
         const id = new Id<Action>(this.facts.actions.count());
-        const failure: Answer = canFail ? this.failure(section, id, next) : new Impossible(this.facts.proofs.add(is<Install | Select>(work) ? new NoSuchOutcome() : new ResolvedEffect()));
+        const failure: Answer = canFail ? this.failure(section, id, tail.failed) : new Impossible(this.facts.proofs.add(is<Install | Select>(work) ? new NoSuchOutcome() : new ResolvedEffect()));
         const changes = this.changes.atAction(this.facts, section.point, id, work);
         this.points.append(section.point);
-        return this.facts.actions.add(new Action(section.scope, work, next, failure, changes));
+        return this.facts.actions.add(new Action(section.scope, work, tail.normal, failure, changes));
     }
 
-    private end(this: mut<Publication>, section: Section, row: OwnerStep | PartStep, next: ActionId | null): ActionId {
+    private end(this: mut<Publication>, section: Section, row: OwnerStep | PartStep, tail: Tail): ActionId {
         let release: Release;
         let fails: boolean;
         if (is<OwnerStep>(row)) {
@@ -200,12 +134,25 @@ export class Publication {
             fails = this.fallible.type(type);
         }
         const step = this.facts.releases.add(release);
-        return this.action(section, new RunEnd(step), next, fails);
+        return this.action(section, new RunEnd(step), tail, fails);
     }
 
-    // A list's links and branches always refer to older rows. Construct
-    // this suffix backwards, preserving the local return of each Select.
-    private sequence(this: mut<Publication>, section: Section, list: ListId, next: ActionId | null): ActionId | null {
+    // A failing end has consumed its duty. It never returns to the
+    // Select that invoked this arm, even if its normal end would.
+    private step(this: mut<Publication>, section: Section, memo: mut<Suffixes>, row: ListStep, tail: Tail): ActionId {
+        if (!is<ForkStep>(row)) return this.end(section, row, tail);
+        const arm = new Tail(null, tail.failed);
+        const yes = this.sequence(section, memo, row.first, arm);
+        const no = this.sequence(section, memo, row.second, arm);
+        const choice = new Select(this.changes.flag(row.flag), yes, no);
+        return this.action(section, choice, tail, false);
+    }
+
+    private sequence(this: mut<Publication>, section: Section, memo: mut<Suffixes>, list: ListId, tail: Tail): ActionId | null {
+        if (list.same(noReleases())) return tail.normal;
+        const key = memo.key(tail);
+        const known = memo.at(list, key);
+        if (known !== null) return known;
         let stack = new IdList<ListRow>();
         let at = list;
         while (!at.same(noReleases())) {
@@ -214,27 +161,34 @@ export class Publication {
             if (rest === null) throw new Error("Unterminated release list");
             at = rest;
         }
-        let result = next;
+        let rest = tail;
         while (stack.count() !== 0) {
-            const step = this.records.lists.at(stack.pop()).step;
+            const id = stack.pop();
+            const step = this.records.lists.at(id).step;
             if (step === null) throw new Error("Missing release step");
             const row: ListStep = this.records.lists.step(step);
-            if (is<ForkStep>(row)) {
-                const yes = this.sequence(section, row.first, null);
-                const no = this.sequence(section, row.second, null);
-                const choice = new Select(this.changes.flag(row.flag), yes, no);
-                result = this.action(section, choice, result, false);
-            } else result = this.end(section, row, result);
+            const normal = this.step(section, memo, row, rest);
+            memo.add(id, key, normal);
+            if (stack.count() === 0) return normal;
+            const same = rest.normal === null ? rest.failed === null : rest.failed !== null && rest.normal.same(rest.failed);
+            const failed = same || section.failure === null ? normal
+                : this.step(section, memo, row, new Tail(rest.failed, rest.failed));
+            rest = new Tail(normal, failed);
         }
-        return result;
+        throw new Error("Missing first end");
     }
 
-    private section(point: uint32, scope: ScopeId, key: uint32): Section {
-        const target = this.work.failure(point, key);
-        if (target !== null) return new Section(point, scope, this.graph.transfer(target));
-        const phase = this.records.points.phase(point);
-        if (phase === failedEnd) return new Section(point, scope, this.graph.transfer(point));
-        return new Section(point, scope, null);
+    private section(t: Transfer, scope: ScopeId, key: uint32, rest: Chain): Section {
+        const target = this.work.failure(t.point, key);
+        if (target !== null) {
+            const route = this.graph.transfer(target);
+            return new Section(t.point, scope, route, this.intervals.chain(route.position), key !== 0);
+        }
+        // A second failure on an error route replaces the error in place.
+        const reason = t.reason;
+        const failing = is<Raising>(reason) || (is<ClosingBody>(reason) && reason.error !== null);
+        const route = failing ? this.graph.transfer(t.point) : null;
+        return new Section(t.point, scope, route, rest, key !== 0);
     }
 
     private occupancy(this: mut<Publication>, list: ListId, root: SlotId): ReplacementId {
@@ -260,47 +214,84 @@ export class Publication {
         const answer = this.occupancy(list, root);
         this.facts.replaced.exchange(start, answer);
         const scope = this.records.body.slot(root).scope;
-        const section = this.section(t.point, scope, 0);
-        const install = this.action(section, new Install(site.write, op.value, op.place), null, false);
-        return this.sequence(section, list, install);
+        const section = this.section(t, scope, 0, new Chain(null, 0));
+        const work = new Install(site.write, op.value, op.place);
+        const install = this.action(section, work, new Tail(null, null), false);
+        const outside = section.outside.head;
+        const failed = outside === null ? install : this.action(section, work, new Tail(outside, outside), false);
+        let memo = new Suffixes();
+        return this.sequence(section, memo, list, new Tail(install, failed));
     }
 
-    private close(this: mut<Publication>, t: Transfer, id: OperationId, next: ActionId | null): ActionId | null {
+    private close(this: mut<Publication>, t: Transfer, id: OperationId, rest: Chain): ActionId | null {
         const op = this.records.body.row(id).operation;
         const value: Taken | null = is<Await>(op) ? op.task : is<Yield>(op) ? op.value : is<Advance>(op) ? op.source : null;
-        if (!is<Id<Slot>>(value)) return next;
+        if (!is<Id<Slot>>(value)) return rest.head;
         const subject = this.records.subjects.slot(value);
         const place = this.place(subject);
         const slot = this.records.body.slot(value);
         const release = new Release(place, slot.type, is<Yield>(op) ? ifReady : always, false);
-        const section = this.section(t.point, slot.scope, 0);
+        const section = this.section(t, slot.scope, 0, rest);
         const step = this.facts.releases.add(release);
         const fails = this.fallible.slot(value);
-        return this.action(section, new RunEnd(step), next, fails);
+        return this.action(section, new RunEnd(step), new Tail(rest.head, section.outside.head), fails);
     }
 
-    private chain(this: mut<Publication>, t: Transfer): ActionId | null {
-        let next: ActionId | null = null;
-        let spans = new IdList<ScopeExit>();
+    private shorten(this: mut<Publication>, t: Transfer, id: OperationId): ActionId {
+        const op = this.records.body.row(id).operation;
+        if (!is<Call>(op)) throw new Error("Shorten without a call");
+        const target = elementUse(op.target);
+        if (target === null || !target.operation.effect.elements.releases) throw new Error("No range to end");
+        const type = this.records.evidence.element(target.type);
+        const slot = this.records.body.taken(this.records.body.at(op.inputs, 0));
+        if (!is<Id<Slot>>(slot)) throw new Error("No collection for a shortening");
+        const section = this.section(t, this.records.body.slot(slot).scope, 0, new Chain(null, 0));
+        const parts = this.facts.parts.add(new RemainingParts(slot, new Range(id), descendingIndex));
+        const fails = type !== null && this.fallible.type(type);
+        return this.action(section, new EndRemaining(parts), new Tail(null, section.outside.head), fails);
+    }
+
+    private chain(this: mut<Publication>, t: Transfer): Chain {
+        let rest = new Chain(null, 0);
         for (let at = this.work.first(t.point); at !== 0; at = this.work.next(at)) {
             const row = this.work.scope(at);
-            const section = this.section(t.point, row.scope, row.scope.position + 1);
-            const first = this.sequence(section, row.releases, next);
-            if (t.start !== null) spans.append(this.facts.exits.add(new ScopeExit(row.scope, t.start, first, next)));
-            next = first;
+            const section = this.section(t, row.scope, row.scope.position + 1, rest);
+            const tail = new Tail(rest.head, section.outside.head);
+            let first: ActionId | null;
+            const exit = this.records.points.phase(t.point) === failedEnd ? returnOf(this.records.body, row.edge.operation) : null;
+            if (exit !== null && exit.value !== null && !row.releases.same(noReleases())) {
+                const value = exit.value;
+                const slot = this.records.body.slot(value);
+                const lost = new Lose(new Value(value, slot.type, slot.content));
+                const fails = this.fallible.slot(value);
+                first = this.action(section, lost, tail, fails);
+            } else {
+                let memo = new Suffixes();
+                first = this.sequence(section, memo, row.releases, tail);
+            }
+            rest = this.intervals.enter(row.scope, first, rest);
         }
-        let inside = new IdList<ScopeExit>();
-        while (spans.count() !== 0) inside.append(spans.pop());
-        const run = this.facts.pool.run(inside);
-        appendRow(this.spans, run);
         const start = t.start;
-        if (start === null) return next;
-        this.facts.spans.exchange(start, run);
+        if (start === null) return rest;
         const site = this.facts.starts.at(start).site;
-        if (is<Replace>(site)) return this.install(t, start, site);
-        if (is<Edge>(site) && site.way.same(wayClosed)) return this.close(t, site.operation, next);
-        if (is<Shorten>(site)) throw new Error("Missing detached range");
-        return next;
+        if (is<Replace>(site)) return new Chain(this.install(t, start, site), rest.link);
+        if (is<Edge>(site) && site.way.same(wayClosed)) return new Chain(this.close(t, site.operation, rest), rest.link);
+        if (is<Shorten>(site)) return new Chain(this.shorten(t, site.call), rest.link);
+        return rest;
+    }
+
+    // The walk distinguishes an error in an ordinary departure from an
+    // error during unwinding. The latter reuses the pending error route.
+    private chains(this: mut<Publication>): void {
+        for (let pass: uint32 = 0; pass < 2; pass += 1) {
+            for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
+                const t = this.graph.at(i);
+                const failure = this.records.points.phase(t.point) === failedEnd;
+                if (failure !== (pass === 0)) continue;
+                const chain = this.chain(t);
+                this.intervals.record(i, chain);
+            }
+        }
     }
 
     private routes(this: mut<Publication>): void {
@@ -308,22 +299,26 @@ export class Publication {
             this.facts.spans.append(new Run<ScopeExit>(0, 0));
             this.facts.replaced.append(null);
         }
+        this.chains();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
-            const first = this.chain(t);
-            appendRow<ActionId | null>(this.heads, first);
-            this.facts.routes.add(new Route(t.reason, first, t.to));
+            const chain = this.intervals.chain(i);
+            if (t.start !== null) {
+                const spans = this.intervals.spans(this.facts, this.graph, i, t.start, chain);
+                this.facts.spans.exchange(t.start, spans);
+            }
+            this.facts.routes.add(new Route(t.reason, chain.head, t.to));
             this.facts.arrivals.append(t.arrival);
         }
         for (let i: uint32 = 0; i < rowCount(this.cuts); i += 1) {
             const cut: Cut = rowAt(this.cuts, i);
             const outside = this.graph.at(cut.outside.position);
-            const first = cut.suffix === null ? rowAt(this.heads, cut.outside.position) : cut.suffix;
+            const spans = this.intervals.spans(this.facts, this.graph, cut.outside.position, cut.start, cut.chain);
             const answer = new Possible(new Id<Route>(this.graph.count() + i));
             this.facts.answers.append(answer);
-            this.facts.spans.append(new Run<ScopeExit>(0, 0));
+            this.facts.spans.append(spans);
             this.facts.replaced.append(null);
-            this.facts.routes.add(new Route(outside.reason, first, outside.to));
+            this.facts.routes.add(new Route(outside.reason, cut.chain.head, outside.to));
             this.facts.arrivals.append(outside.arrival);
         }
         this.changes.publish(this.facts, this.graph);
