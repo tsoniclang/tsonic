@@ -173,3 +173,26 @@ export function main(): void {
     assert.match(code, /\.AppendOwned\(0, v\d+\.Take\(\)\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
 });
+
+test("scalar inputs distinguish prepared values, mutable places and result origins", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp scalar inputs "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `
+function fib(n: int32): int32 { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+function pair(old: int32, now: mut<int32>): int32 { now += 1; return old; }
+function source(other: int32, n: int32): borrow<int32, n> { return n; }
+export function main(): void {
+    let n: int32 = 7;
+    if (pair(n, n) !== 7 || n !== 8) throw new Error("argument order");
+    const kept: borrow<int32> = source(0, n);
+    if (fib(kept) !== 21) throw new Error("recursion");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    const code = moduleSource(cwd);
+    assert.match(code, /int F\d+\(int v\d+\)/);
+    assert.match(code, /int F\d+\(int v\d+, ref int v\d+\)/);
+    assert.match(code, /int F\d+\(int v\d+, in int v\d+\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 45000 });
+});

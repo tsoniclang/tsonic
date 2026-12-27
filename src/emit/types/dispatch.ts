@@ -1,5 +1,5 @@
 import { internal } from "../../selection/diagnostic.js";
-import { resultType } from "../../layout/loan.js";
+import { resultType, scalarInput } from "../../layout/loan.js";
 import { optionalText } from "../../layout/union.js";
 import { delivery } from "./interface.js";
 import type { Alternatives } from "../../layout/view.js";
@@ -29,7 +29,8 @@ function signature(program: Program, layout: mut<Layout>, index: uint32): Dispat
         if (field === null) return null;
         const tag = optionalText(program, parameterType);
         if (tag !== null && parameterAccess.read()) row.optionalTexts.set(i, tag);
-        row.inputs.add(parameter(field, parameterAccess, 0));
+        const bits = scalarInput(field, program.types.resultBinding(type), false, i);
+        row.inputs.add(parameter(field, parameterAccess, 0, bits));
     }
     return move(row);
 }

@@ -1,3 +1,5 @@
+import { scalarInput } from "../../layout/loan.js";
+import type { ResultBinding } from "@types/rows/origins";
 import { InputSlot, isResult, type Slot } from "@core/storage/slot";
 import { rootScope } from "@core/storage/marks";
 import type { PassingMode } from "@types/rows/type-rows";
@@ -9,17 +11,17 @@ export function mode(content: PassingMode): string {
     return content.mutable() ? "ref " : "in ";
 }
 
-export function variable(slot: Slot, type: Type): Variable {
+export function variable(slot: Slot, type: Type, origins: ResultBinding, receiver: boolean): Variable {
     const scope = isResult(slot) ? rootScope() : slot.scope;
-    // A formal read still accepts an in argument. A local or captured
-    // read of a scalar holds its bits and never points at an adapter result.
-    if (type.scalar && slot.content.read() && !is<InputSlot>(slot.role)) return new Variable(type, "", scope.position);
-    return parameter(type, slot.content, scope.position);
+    const role = slot.role;
+    const bits = is<InputSlot>(role) ? scalarInput(type, origins, receiver, role.position) : type.scalar;
+    return parameter(type, slot.content, scope.position, bits);
 }
 
-export function parameter(type: Type, access: PassingMode, scope: uint32): Variable {
+export function parameter(type: Type, access: PassingMode, scope: uint32, bits: boolean): Variable {
     if (type.union && access.read()) return new Variable(new Type("UnionLoan"), "", scope);
     let slot = type;
     slot.borrowed = access.read() && type.keyword === "Binding";
-    return new Variable(slot, type.view || slot.borrowed ? "" : mode(access), scope);
+    const value = type.view || slot.borrowed || (access.read() && bits);
+    return new Variable(slot, value ? "" : mode(access), scope);
 }

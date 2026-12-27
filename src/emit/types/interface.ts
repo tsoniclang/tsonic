@@ -1,4 +1,4 @@
-import { resultType } from "../../layout/loan.js";
+import { resultType, scalarInput } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
@@ -18,7 +18,8 @@ export function delivery(program: Program, layout: mut<Layout>, choices: Alterna
         const input = program.input(program.at(signature.inputs, i));
         const field = layout.select(program, input.type);
         if (field === null) return null;
-        row.inputs.add(parameter(field, input.content, 0));
+        const bits = scalarInput(field, program.types.binding(signature.origins), true, i);
+        row.inputs.add(parameter(field, input.content, 0, bits));
     }
     if (!choices.deliveries.has(type)) return move(row);
     for (const index of choices.deliveries[type]) {

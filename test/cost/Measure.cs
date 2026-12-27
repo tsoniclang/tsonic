@@ -22,9 +22,8 @@ internal static partial class Measure
     private static (double, string) Budget(string name) => name switch
     {
         "chains" => (1.20, "The x64 JIT moves the signed half into the common branch result slot."),
-        "calls" => (1.50, "Recursive read arguments travel by address. The CLR reference takes integer bits."),
         "sorted" => (1.30, "Sift checks the current mutable list size and both exchange places. Hand uses one fixed span."),
-        "texts" => (1.40, "Each label owns native text storage released after comparison."),
+        "texts" => (1.25, "Each label owns native text storage released after comparison."),
         "words" => (1.40, "End each text claim in reverse before freeing the list. Hand leaves both to the collector."),
         "removals" => (1.50, "Preserve order, mix keys with the process seed and keep gaps until compaction."),
         "optional" => (1.20, "Test an arm tag and move its payload into the join slot. Hand tests the CLR nullable bit."),

@@ -1,3 +1,4 @@
+import type { ResultBinding } from "@types/rows/origins";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -8,6 +9,18 @@ import { Type } from "../tree/type.js";
 import { kindSlice, kindCallable, kindInterface } from "@types/domains/domains";
 import { scalarName } from "./shape.js";
 import { tagged } from "./union.js";
+
+// Shared prepares a scalar read independently unless its result can
+// refer to the parameter. Result origins number parameters after this.
+export function scalarInput(type: Type, origins: ResultBinding, receiver: boolean, input: uint32): boolean {
+    if (!type.scalar || (receiver && input === 0)) return false;
+    const position: uint32 = receiver ? input - 1 : input;
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const source = origins.at(i).parameter;
+        if (source !== null && source === position) return false;
+    }
+    return true;
+}
 
 export function loan(program: Program, id: TypeId, read: boolean): boolean {
     return read && tagged(program, id);

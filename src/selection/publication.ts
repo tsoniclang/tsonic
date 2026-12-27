@@ -1,3 +1,4 @@
+import { scalarInput } from "../layout/loan.js";
 import { neverFails } from "@core/bodies/verified";
 import { PublicOwnership } from "./public-ownership.js";
 import type { Body } from "@core/bodies/body";
@@ -159,7 +160,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
             }
             field.mode = "ref ";
         }
-        if (input.content.read() && field.callback === null) field.mode = "in ";
+        if (input.content.read() && field.callback === null && !scalarInput(field.type, program.types.binding(sig.origins), sig.receiver, i)) field.mode = "in ";
         row.inputs.add(field);
     }
     row.types = replace(forms.types, []);

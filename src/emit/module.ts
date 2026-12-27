@@ -52,6 +52,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         routine.outcome = inner;
     }
     const body: borrow<Body> = instance.code.body;
+    const origins = program.types.binding(instance.signature.origins);
     const receiver = instance.form.receiver;
     if (receiver !== null && !isResult(body.slot(receiver))) return internal("constructor receiver storage", at);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
@@ -61,7 +62,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
             const name = slot.name;
             return internal("slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
-        routine.slots.add(variable(slot, type));
+        routine.slots.add(variable(slot, type, origins, instance.signature.receiver));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         routine.inputs.add(body.at<Slot>(body.inputs, i).position);
