@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { groups, prepare } from "./pairs.mjs";
+import { summary } from "./compiler.mjs";
+
+test("compiler timing rounds the median after averaging the middle pair", () => {
+    const report = (...values) => summary(values.map(total => ({ total })), "total");
+    assert.deepEqual(report(10, 2), [6, 2, 10]);
+    assert.deepEqual(report(9, 10, 2, 3), [6, 2, 10]);
+    assert.deepEqual(report(6, 2, 10), [6, 2, 10]);
+    assert.deepEqual(report(1.5, 2.5), [2, 2, 3]);
+    assert.deepEqual(report(7), [7, 7, 7]);
+});
 
 for (const group of Object.keys(groups)) {
     test("the shared " + group + " programs agree with handwritten JavaScript", async () => {

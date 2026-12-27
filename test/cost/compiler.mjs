@@ -34,14 +34,20 @@ function measured(folder, destination) {
     return JSON.parse(stdout.trim().split("\n").at(-1));
 }
 
-function summary(samples, key) {
+export function summary(samples, key) {
     const values = samples.map(row => row[key]).sort((a, b) => a - b);
-    return [values[values.length >> 1], values[0], values.at(-1)].map(value => Math.round(value));
+    const middle = Math.floor(values.length / 2);
+    const median = values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+    return [median, values[0], values.at(-1)].map(value => Math.round(value));
 }
 
-const [mode, ...words] = process.argv.slice(2);
-if (mode === "sample") console.log(JSON.stringify(await sample(...words)));
-else {
+if (import.meta.main) await main(process.argv.slice(2));
+
+async function main([mode, ...words]) {
+    if (mode === "sample") {
+        console.log(JSON.stringify(await sample(...words)));
+        return;
+    }
     const folders = [mode, words[0]], rounds = Number(words[1] ?? 9);
     if (words.length === 0 || words.length > 2 || !Number.isInteger(rounds) || rounds < 1) {
         throw new Error("Usage: node test/cost/compiler.mjs FIRST SECOND [ROUNDS]");
