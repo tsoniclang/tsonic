@@ -92,11 +92,11 @@ implementation assemblies nor a local assembly are inputs for binding
 Tsonic source declarations. The SDK owns C# compilation and diagnostics.
 Use distinct qualified supplier names. A project reference alone cannot disambiguate two equal global names.
 
-Names retain case. Use `Outer_Inner` for a nested type. Add the arity suffix
-only where several arities have the same name (`Comparer`, `Comparer_1`).
-An existing name at the resulting spelling makes that item unavailable.
-Keep the original native name in its link. Describe every answer with
-the declaration, facts and reason for each omitted item or input.
+Index public names across the restored set by namespace and case-sensitive stem. Use `Outer_Inner` for nesting.
+One index names requests, declarations, references, receivers and signatures. Keep the original CLR name on the link.
+With Box and Box<T>, expose Box and Box_1<T>. A lone Box<T> has no suffix. With only generic alternatives suffix each.
+If the projected name already exists, refuse the collision. Never silently choose a different declaration.
+Describe each answer with the declaration, facts and reason for each omitted item or input. Test both Box arities together.
 
 ## 5. Forms
 | Native form | Description and conversion |
