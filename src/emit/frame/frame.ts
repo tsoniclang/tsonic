@@ -2,12 +2,12 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import type { RuntimeFunction } from "../../runtime/catalog.js";
+import { runtimeErrorFrom, type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Element, type Expression, Reference } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
-import { Constant, Evaluate, If, Raise, type Statement } from "../../tree/statement.js";
+import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { Storage } from "./storage.js";
@@ -26,6 +26,17 @@ export class FaultSite implements ImplicitlyCopyable {
         this.start = start;
         this.end = end;
     }
+}
+
+// try { … } catch (error) { throw errorFrom(error); }
+export function receipt(link: mut<Link>, body: Block): Protect {
+    const caught = link.tree.bindings.add(new Binding("error"));
+    const thrown = reference(link.tree, caught);
+    const error = link.invoke1(runtimeErrorFrom, thrown);
+    let handler = new IdList<Statement>();
+    handler.append(link.tree.addStatement(new Raise(error)));
+    const block = link.tree.block(handler);
+    return new Protect(body, new Caught(caught, block, null));
 }
 
 // The statements of one body while it is written, and the expressions that no statement has used yet.

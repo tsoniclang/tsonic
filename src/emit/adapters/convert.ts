@@ -14,9 +14,10 @@ import { intrinsicError, intrinsicResolve, intrinsicIsArray, intrinsicUint8Array
 import { keywordEmpty, keywordNull } from "../../tree/literal.js";
 import { operatorAdd, operatorCoalesce, operatorEqual, operatorInstance, operatorTypeof } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Caught, Constant, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
+import { Constant, Return, type Statement } from "../../tree/statement.js";
 import type { Closed } from "../frame/closed.js";
 import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, member, nothing, reference, text, unary } from "../frame/expression.js";
+import { receipt } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { inUnion } from "../values/union.js";
 
@@ -439,17 +440,6 @@ export function answered(link: mut<Link>, types: Closed, way: Passage, call: Exp
     const last = converted(link, types, way, value);
     statements.append(link.tree.addStatement(new Return(last)));
     return link.tree.block(statements);
-}
-
-// try { … } catch (error) { throw errorFrom(error); }
-export function receipt(link: mut<Link>, body: Block): Protect {
-    const caught = link.tree.bindings.add(new Binding("error"));
-    const thrown = reference(link.tree, caught);
-    const error = link.invoke1(runtimeErrorFrom, thrown);
-    let handler = new IdList<Statement>();
-    handler.append(link.tree.addStatement(new Raise(error)));
-    const block = link.tree.block(handler);
-    return new Protect(body, new Caught(caught, block, null));
 }
 
 export function protect(link: mut<Link>, body: Block): Block {

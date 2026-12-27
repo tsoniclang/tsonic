@@ -119,7 +119,14 @@ export function main(): void {
     assert.ok(stack[0].endsWith("main.ts:8"), stderr);
     writeFileSync(join(cwd, "main.ts"), files["main.ts"].replace('throw new Error("again")', "throw move(error)"));
     const again = stackOf({}, { cwd });
-    assert.ok(again.stack[0].endsWith("events.mjs:1") && again.stack[1].endsWith("main.ts:2") && again.stack[2].endsWith("main.ts:6"), again.stderr);
+    // The receipt captures the message. The original stack belongs to its cause.
+    const cause = again.stderr.split("[cause]: Error: own")[1];
+    assert.ok(cause, again.stderr);
+    const original = frames(cause.replace(/^  /gm, ""));
+    assert.ok(original[0].endsWith("events.mjs:1"), again.stderr);
+    for (const trace of [original, again.stack]) {
+        assert.deepEqual(trace.filter(row => row.includes("main.ts:")), ["first main.ts:2", "main main.ts:6"], again.stderr);
+    }
 });
 
 test("an error in a text of `code` has the line of the `code`", () => {

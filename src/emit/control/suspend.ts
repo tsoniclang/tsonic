@@ -15,12 +15,11 @@ import { Constant, Evaluate, Return, type Statement } from "../../tree/statement
 import { type Closing, initialClose } from "./closing.js";
 import type { Projection } from "@program/targets/control/releases";
 import { type ExpressionId, invoke, member, nothing, reference, returning } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
+import { type Frame, receipt } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import type { Link } from "../frame/link.js";
 import { incoming, Stored } from "../values/place.js";
 import { releaser } from "../releases/release.js";
-import { receipt } from "../adapters/convert.js";
 import { give, variable } from "../slots/result.js";
 import type { Source } from "../frame/source.js";
 

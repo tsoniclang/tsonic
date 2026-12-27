@@ -48,6 +48,9 @@ export function needsCase(code: Verified, scope: ScopeId, region: Region): boole
 
 export function protect(frame: mut<Frame>, routes: Routes, open: Open, region: Region, body: IdList<Statement>): void {
     let end = new IdList<Statement>();
+    // The shared handler has no single source exit. Do not inherit the enclosing block's mark.
+    const mark = frame.link.tree.current;
+    frame.link.tree.from(0);
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const row = rowAt(region.cases, i);
         const work = crossed(frame, routes, row.starts.at(0), open.scope);
@@ -62,6 +65,7 @@ export function protect(frame: mut<Frame>, routes: Routes, open: Open, region: R
         const block = frame.link.tree.block(work);
         end.append(frame.link.tree.addStatement(new If(test, block, null)));
     }
+    frame.link.tree.from(mark);
     if (end.count() === 0) {
         for (let i: uint32 = 0; i < body.count(); i += 1) frame.include(body.at(i));
         return;

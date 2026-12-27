@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { compile, exercise, text } from "../support/project.mjs";
 
-function fixture(root, names, worker) {
+function fixture(root, names, worker, expose = false) {
     const source = readFileSync(new URL("./" + root, import.meta.url), "utf8");
-    const output = compile({[root]: source}, {root, names, worker});
+    const output = compile({[root]: source}, {root, names: expose ? [...names, "given"] : names, worker});
     // The output does not look at types while it runs.
     for (const file of [...output.modules, ...output.runtime.map(name => "runtime/" + name)]) {
         assert.doesNotMatch(text(output, file), /\b(?:Proxy|Reflect|checkSource|TypeRef|originParameter)\b/);
@@ -47,8 +47,8 @@ test("cost controls cover ordinary and guarded operations", () => {
 
 for (const worker of [false, true]) {
     test("cost controls cover retain and weak upgrade with worker=" + worker, () => {
-        const output = fixture("shared.ts", ["retain","upgrade"], worker);
-        // Only a worker pays for shared memory.
+        const output = fixture("shared.ts", ["retain","upgrade"], worker, true);
+        // The selected given entry exposes the same closed type to another thread.
         assert.deepEqual(output.runtime, worker ? ["atomic.mjs", "shared-worker.mjs"] : ["shared.mjs"]);
         exercise(output, `
             assert.equal(api.retain(100), 100);
@@ -56,6 +56,13 @@ for (const worker of [false, true]) {
         `);
     });
 }
+
+test("a worker keeps private counters and locks local without a selected crossing", () => {
+    const counts = fixture("shared.ts", ["retain","upgrade"], true);
+    const locks = fixture("worker.ts", ["atomic","locked"], true);
+    assert.deepEqual(counts.runtime, ["shared.mjs"]);
+    assert.deepEqual(locks.runtime, ["fault.mjs", "mutex.mjs"]);
+});
 
 test("the loops over maps do what the controls do", () => {
     const output = fixture("maps.ts", ["counted","walked","thinned","collected"], false);
@@ -66,7 +73,7 @@ test("the loops over maps do what the controls do", () => {
 });
 
 test("cost controls use real atomic storage and the worker mutex", () => {
-    const output = fixture("worker.ts", ["atomic","locked"], true);
+    const output = fixture("worker.ts", ["atomic","locked"], true, true);
     assert.deepEqual(output.runtime, ["atomic.mjs", "fault.mjs", "mutex-worker.mjs"]);
     exercise(output, `
         assert.equal(api.atomic(100), 100);
