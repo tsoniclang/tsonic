@@ -11,6 +11,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/state/subjects | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
 | verify/state/state | `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Loose`, `Spent`, `Left`, and how two of them are joined | Subjects |
 | verify/checks/continuations | Intern suspended transfers and recover their reason while checking protected regions | Choosing releases |
+| verify/checks/occupants | Intern sparse replay states and join differing occupancies by the slot’s own flag | Traversing control flow or publishing flags |
 | verify/checks/occupancy | Replay the occupancy of owners, flag cuts and exit intervals over the published rows of part 0 | Deciding which cleanup to generate |
 | verify/checks/departures | Validate control destinations, pending transfers, installations and cleanup outcomes in context | Constructing routes |
 | verify/checks/evidence | Check ordered uses, backing, access and lifetime evidence against the actual operations and actions | Solving loan constraints |
