@@ -164,6 +164,8 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/events/file | Parsed file and its placement with node and name bases | resolution |
 | syntax/tree/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
 
+Discovery orders the files in force by module key, then the common forms they replace by key, then the source of the language. Binding can withdraw the last file if unused without renumbering any other file. Computed texts follow in order of creation. Each belongs to the module of its `code`.
+
 A node has no object of its own. `FileTree` keeps the start and end of its text, the width of its subtree, its first child and its number of children in five columns of `uint32`. All nodes of a file have the same module, so `span(index)` makes a `Span` from the module of the file and two columns. The tree lives until the program is complete, because every later finding needs its spans. With one object for each node and one for its span, it was the largest part of the front end's memory after the bodies.
 
 Closing a production consumes a suffix of roots. For a child ending at postorder position `end`, its relative preorder offset is `end + 1 - width - first + 1`, where `first` starts the parent's child forest. The grammar records optional slots as it consumes them. For a loop it records the initializer, test and update slots independently, including absence. For a call it records the type-argument slot before scanning ordinary arguments. A single-child body of `for (;;) work()` has no initializer. The last child is always the body. No earlier production gets renumbered when a preview is discarded.
