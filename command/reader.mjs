@@ -76,6 +76,10 @@ function statements(ts, file) {
 function modules(ts, path) {
     const files = new Map();
     function read(url) {
+        if (url?.protocol === "node:") {
+            if (!files.has(url.href)) files.set(url.href, builtin(url.href, dirname(path)));
+            return files.get(url.href);
+        }
         if (!url || url.protocol !== "file:") return null;
         let file, key, text;
         try {
@@ -179,14 +183,39 @@ const lookup = `import { readFileSync } from "node:fs";
 const found = name => { try { return import.meta.resolve(name); } catch { return null; } };
 process.stdout.write(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).map(found)));`;
 
+// Only the built-in namespace can be inspected in this process. Never
+// import a path supplied by a package, and never invoke a class getter.
+const hostExports = `import { readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
+const url = JSON.parse(readFileSync(0, "utf8"));
+const entries = [];
+if (url.startsWith("node:") && isBuiltin(url)) {
+    const host = await import(url);
+    for (const [name, value] of Object.entries(host)) {
+        const fields = typeof value === "function" ? Object.getOwnPropertyDescriptors(value) : {};
+        const methods = Object.keys(fields).filter(key => typeof fields[key].value === "function");
+        entries.push([name, { methods }]);
+    }
+}
+process.stdout.write(JSON.stringify(entries));`;
+
+function builtin(url, folder) {
+    const direct = new Map(query(hostExports, url, folder));
+    return direct.size === 0 ? null : { direct, stars: [], namespace: { methods: [] } };
+}
+
 // The URL that Node finds for each name in a module of `folder`, or null. "import.meta.resolve" asks from its own module, and
 // a text that Node evaluates is a module of the current folder. The new process has none of the conditions and hooks that this
 // one was started with. No code of a package runs.
 function lookedUp(names, folder) {
+    return query(lookup, names, folder);
+}
+
+function query(script, input, folder) {
     const env = { ...process.env };
     delete env.NODE_OPTIONS;
-    const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", lookup],
-        { cwd: present(folder), env, input: JSON.stringify(names), encoding: "utf8", maxBuffer: 2 ** 26 });
+    const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script],
+        { cwd: present(folder), env, input: JSON.stringify(input), encoding: "utf8", maxBuffer: 2 ** 26 });
     if (error !== undefined) throw error;
     if (status !== 0) throw new Error("Node could not look up the native files.\n" + stderr);
     return JSON.parse(stdout);

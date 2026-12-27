@@ -58,3 +58,20 @@ test("package re-exports use the import condition and percent-encoded module pat
         "node_modules/fixture/module.mjs": 'export const first = 1; throw new Error("executed");',
     }), ["first", "second"]);
 });
+
+test("built-in aliases use the defining host binding and reject absent names", async () => {
+    const aliases = await read({
+        "main.mjs": 'export * from "./left.mjs"; export * from "./right.mjs"; throw new Error("executed");',
+        "left.mjs": 'export { Agent as NativeAgent } from "http";',
+        "right.mjs": 'import { Agent as A } from "node:http"; export { A as NativeAgent };',
+    });
+    assert.ok(aliases.includes("NativeAgent"));
+    const methods = await read({ "main.mjs": 'export { URL as WebAddress } from "node:url";' });
+    assert.ok(methods.includes("WebAddress#canParse"));
+    const star = await read({ "main.mjs": 'export * from "node:http";' });
+    assert.ok(star.includes("Agent"));
+    assert.ok(!star.includes("default"));
+    for (const source of ['export { absent } from "node:http";', 'export { Agent } from "node:absent";']) {
+        assert.deepEqual(await read({ "main.mjs": source }), []);
+    }
+});
