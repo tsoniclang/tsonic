@@ -256,3 +256,59 @@ test("a nonempty callback statement needs a time on an input or a result place",
         }
     }
 });
+
+test("only position zero names the whole declaration or its receiver", () => {
+    const row = (field, position) => described("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        api.declareType(p, "X", "X", "X", "export declare class X implements ImplicitlyCopyable");
+        api.declareMember(p, "g", "g", "g(): void;");
+        api.stateThread(p, "g", "any", 0);
+        api.stateRequires(p, "g", "whole", 0, "nothing", null);
+        if (field === "category" && position !== 0) api.stateFact(p, "X", "whole", 0, "category", "owner");
+        api.stateFact(p, "X", "whole", field === "category" ? position : 0, "category", "handle");
+        if (field === "escapes") api.stateFact(p, "g", "receiver", position, field, "no");
+        if (field === "identity" || field === "shareable") api.stateFact(p, "X", "whole", position, field, "yes");
+    });
+    for (const field of ["category", "identity", "shareable", "escapes"]) {
+        assert.ok(row(field, 0).program, field);
+        const issue = row(field, 1).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", field, field === "escapes" ? "g" : "X"]);
+    }
+});
+
+test("the item form and its statements match the declaration", () => {
+    const row = (text, type, fact) => described("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        if (type) api.declareType(p, "X", "X", "X", text);
+        else api.declareItem(p, "X", "X", "X", text);
+        if (fact) api.stateFact(p, "X", "whole", 0, "category", "handle");
+    });
+    const head = "export declare class X implements ImplicitlyCopyable";
+    assert.ok(row(head, true, true).program);
+    for (const text of [head, "export interface X"]) {
+        const issue = row(text + " {}", false, text === head).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "X"]);
+    }
+    for (const text of ["export type X = int32;", "export const X: int32 = 1;", "export interface X"]) {
+        const type = text.includes("interface");
+        assert.ok(row(text, type, false).program, text);
+        const issue = row(text, type, true).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "X"], text);
+    }
+});
+
+test("an interface requirement permits only an explicit text condition", () => {
+    const row = condition => described("export function run():void {}", p => {
+        api.describeModule(p, "lib", "m", "m", "v");
+        api.declareType(p, "X", "X", "X", "export interface X");
+        api.declareMember(p, "g", "g", "g(): void;");
+        if (condition === "text") api.stateRequires(p, "g", "whole", 0, "text", "must be ready");
+        if (condition === "nothing") api.stateRequires(p, "g", "whole", 0, "nothing", null);
+        if (condition === "fails") api.stateFact(p, "g", "whole", 0, "fails", "no");
+    });
+    for (const condition of [null, "text"]) assert.ok(row(condition).program);
+    for (const condition of ["nothing", "fails"]) {
+        const issue = row(condition).issue;
+        assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "g"]);
+    }
+});

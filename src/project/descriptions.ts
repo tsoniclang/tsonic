@@ -20,7 +20,7 @@ import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, type 
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
-import { Constructor, Contract, externalOperation, Field, Parameter, Routine } from "../syntax/nodes/declaration.js";
+import { Constructor, Contract, externalOperation, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
 import { externalClass, Identifier } from "../syntax/nodes/production.js";
 import type { Syntax } from "../syntax/tree/tree.js";
@@ -390,11 +390,20 @@ function external(syntax: Syntax, node: NodeId): boolean {
     return externalClass(data) || (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
 }
 
-// A function or a class of the program. A library is described and has no code here.
-function coded(syntax: Syntax, node: NodeId): boolean {
+// A described type has a separate row for each member. Declarations without a contract cannot take statements.
+function matches(syntax: Syntax, node: NodeId, item: Item): boolean {
     const data = syntax.production(node);
-    if (is<Contract>(data) && !classRole(data.role)) return false;
-    return is<Contract | Routine | Constructor>(data) && !external(syntax, node);
+    if (item.place.form.same(itemType)) {
+        return is<Contract>(data) && (classRole(data.role) ? externalClass(data) : item.count() === 0);
+    }
+    if (item.place.form.same(itemWhole)) {
+        if (is<Routine>(data)) return externalOperation(data);
+        return is<TypeAlias | ModuleConstant>(data) && item.count() === 0;
+    }
+    if (is<Routine>(data) && data.modifiers.role.same(routineRequirement)) {
+        return item.count() === 0 || item.obligation() !== null;
+    }
+    return is<Field>(data) || ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data));
 }
 
 // The condition must be acknowledged at an explicit call. A release hook has no such site.
@@ -449,7 +458,7 @@ function follow(syntax: mut<Syntax>, file: uint32, row: DescribedInput, start: u
         const member = item.place.form.same(itemMember);
         const placed = begins !== null && syntax.span(node).start() === begins && member === (owner !== null);
         if (!placed || (!member && spelling(syntax, definitionName(syntax, node)) !== item.name)) return invalid(row, id, "declaration");
-        if (!member && coded(syntax, node)) return invalid(row, id, "declaration");
+        if (!matches(syntax, node, item)) return invalid(row, id, "declaration");
         if (item.place.form.same(itemType)) head = position;
         syntax.items.place(node.position, start + next);
         next += 1;

@@ -294,7 +294,7 @@ function placed(item: Item, count: uint32, generic: uint32, method: boolean): bo
             continue;
         }
         // How many places the result has is known when all headers are.
-        if (!row.subject.same(subjectResult) && (row.subject.same(subjectInput) ? row.position >= count : row.position !== 0)) return false;
+        if (row.subject.same(subjectInput) && row.position >= count) return false;
         if (is<InputThread>(fact) && fact.position >= count) return false;
     }
     return true;

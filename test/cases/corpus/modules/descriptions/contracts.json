@@ -366,7 +366,7 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.Stats", "name": "Stats", "text": "export declare class Stats { private constructor(); }", "facts": { "category": "handle", "thread": "any" } }, { "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.x", "name": "x", "count": 1, "reason": "no form", "inputs": [] }], "refers": [["Size", "files.Stats"], ["Size", "files.Stats"]] }
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle" } }, { "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.x", "name": "x", "count": 1, "reason": "no form", "inputs": [] }], "refers": [["Size", "files.Stats"], ["Size", "files.Stats"]] }
           ],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND01", "item": "files.Stats" }
         },
