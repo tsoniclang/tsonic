@@ -9,7 +9,7 @@ import { intended, reasonOf } from "./comparison/intended.mjs";
 import { judge } from "./comparison/judge.mjs";
 import { applicationRules, applications } from "../applications/run.mjs";
 import { corpusRules, limits } from "./read.mjs";
-import { calledCases, runCalls } from "./runner.mjs";
+import { calledCases, everyOutput, runCalls } from "./runner.mjs";
 
 const rules = await corpusRules();
 const cases = new Map(rules.flatMap(rule => rule.cases).map(({ name, content }) => [name, content]));
@@ -147,6 +147,21 @@ test("a checked program reaches emission once and every call has one answer", as
         const result = await runCalls(compiler, [row], { runAll: () => [Array(count).fill({})] });
         assert.deepEqual([checked, emitted, result.ran, result.wrong.length], [1, 1, 1, count === 1 ? 0 : 1]);
     }
+});
+
+test("the parse check waits for emission, selection and inspection of each callable entry", async () => {
+    const content = { source: "function a(): void {} function b(): void {}", accepted: true };
+    const inspected = [];
+    const result = await everyOutput(host, [{ name: "both", content }], {
+        async emit(program, positions) { return positions; },
+        async single(positions) { return positions.length > 1; },
+        async check([position]) {
+            inspected.push(position);
+            return position === 1 ? "bad output" : null;
+        },
+    });
+    assert.deepEqual(inspected, [0, 1]);
+    assert.deepEqual(result, { emitted: 1, wrong: ["both bad output"] });
 });
 
 test("emission takes three arguments and a native caller receives only call inputs", async () => {

@@ -66,9 +66,9 @@ function opened(content) {
     return Array.isArray(source) ? { ...content, source: source.map(open), library: true } : null;
 }
 
-function* outputs(program, positions, { emit, single }) {
-    const output = emit(program, positions);
-    if (!single(output)) yield output;
+async function* outputs(program, positions, { emit, single }) {
+    const output = await emit(program, positions);
+    if (!await single(output)) yield output;
     else if (positions.length > 1) for (const position of positions) yield* outputs(program, [position], { emit, single });
 }
 
@@ -82,8 +82,8 @@ export async function everyOutput(api, cases, { emit, single, check }) {
         try {
             const { program } = api.checkSource(build(api, projectOf(row)));
             if (program === null) continue;
-            for (const output of outputs(program, [...api.programEntries(program).keys()], { emit, single })) {
-                const text = check(output);
+            for await (const output of outputs(program, [...api.programEntries(program).keys()], { emit, single })) {
+                const text = await check(output);
                 if (text !== null) wrong.push(name + " " + text);
             }
             emitted += 1;
