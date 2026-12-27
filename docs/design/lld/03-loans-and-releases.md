@@ -78,7 +78,8 @@ Choose the representation from PassingMode and the native type. Read `uses(site)
 | Where the loan is | A pointer of this table is there |
 | --- | --- |
 | input | a reference: `x: T`, `mut x: T` |
-| input for reading of a type of a library, and of a type that owns a native class, an `Atomic` or a `Mutex` in place | a reference that keeps the address. The call is `f(lend(place)[])`. |
+| input for reading of a type that owns an `Atomic` or a `Mutex` in place, including the cell itself | a pointer for reading. The call is `f(lend(place))`. |
+| other input for reading of a type of a library or a type that owns a native class in place | a reference that keeps the address. The call is `f(lend(place)[])`. |
 | slot that names a place whose way is fixed | nothing: every use is written as the place itself |
 | any other slot, result of a function, field, capture, item of a list | a pointer |
 | behind a function value or an interface value | the pointer in the environment or the object |
@@ -86,7 +87,7 @@ Choose the representation from PassingMode and the native type. Read `uses(site)
 
 **Why a loan of a number is its value.** Nobody can change the place while the loan for reading lives, and a number has no address that a program can see. So the value says the same as the place. Mojo passes numbers and `Optional[Int32]` by value also if an input is declared `x: T`. A pointer to such an input leads into a frame that is gone, and the address checker did not notice it (P18). Here no such pointer is made.
 
-**Types of a library.** A struct of a library can be one that Mojo passes in registers. So an input for reading of such a type is always the reference that keeps the address. Structs of the output, texts, lists and arrays are passed by address (P26). An input `x: T` is `readonly` for the optimizer of Mojo, and `store` writes an `Atomic` behind a loan for reading. So a type that owns an `Atomic` or a `Mutex` in place has the reference that keeps the address too: this one has no such mark.
+**Cells and library types.** Keep one pointer convention for cell inputs at direct calls, through dispatch and on entry into frames. A loan stored in a field already has that form. A read pointer leaves ordinary fields read-only. Only the cell operations change state (G2). With `pair(m,m)` Mojo 1.3 at O3 splits even two explicit reference inputs into independent values. With pointers the second lock sees the first one and fails. Test this, a containing class, a saved loan and an indirect atomic store at O0 and O3. Other library structs may pass in registers and need an address-preserving reference (P26).
 
 **A slot that names a place.** A temporary gets a loan and keeps it while it is there, so nothing can replace that place. If the way to the place has only fields and an input, the temporary has no variable. `x += 1` is such a loan in core, and `x += 1` in Mojo.
 
