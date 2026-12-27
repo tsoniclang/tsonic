@@ -362,7 +362,7 @@ The signature of the entry says whether it gives a task, not the form of its bod
 
 | `main` | Start |
 | --- | --- |
-| `main(): void` | `program()` or `program(loop)`. On normal return, drain background tasks as in section 3. A library registration alone cannot keep the program running. |
+| `main(): void` | `program()` or `program(loop)`. Drain until the first unaccepted failure. A library registration alone cannot keep the program running. |
 | `main(): Task<void>` | `finish(program(loop), loop, place)` runs the loop until the task has ended, and takes its outcome |
 
     def main():
@@ -377,11 +377,11 @@ The signature of the entry says whether it gives a task, not the form of its bod
 
 The loop keeps at most one `Called` for each of two hooks in `tsonic_runtime.events`. With no registrations there is no allocation and one test at dispatch. `onending(loop, hook^)` installs an `Ending` and `onuncaught(loop, hook^)` an `Uncaught`. The library registers each once and owns the listeners. Each hook implements `end(deinit self, mut loop: Loop) raises Failure` and has a read receiver during notification. Keep any mutable listener state separate from the hook, with no loan across a listener call.
 
-1. Offer uncaught failures on their thread through `Uncaught.call`. Mark an offered failure, including a replacement from the hook, so propagation cannot offer it twice. Use shared part 0, Results (Background, entry) for reporting and status.
-2. Drain background tasks on success. On entry failure close them even when the listener accepts the error. Apply this mode to new registrations throughout shutdown. Run the contracted before-exit and exit hooks once in order, servicing new obligations after each.
-3. Detach the current batch of idle handlers. End that batch and service the tasks it starts before detaching newly registered handlers. Repeat until neither a handler nor a task remains. Ending registrations and hooks can start more work. Keep the same drain or close mode and all loop services. End the event hooks last, detaching each before calling its end. Return to this round if it adds work. Record failed ends and continue. Timers alone do not extend a drain. Explicit process exit does not wait.
+1. Offer uncaught failures on their thread through `Uncaught.call`. Mark an offered failure, including a replacement from the hook, so propagation cannot offer it twice. Use shared part 0, Scheduling and lifetime, for reporting and status.
+2. Offer failures of main, background tasks and ends. Acceptance lets the drain continue. A refusal sets `Loop.shutting` permanently. Close a waiting main first, then all remaining tasks. Run the contracted before-exit and exit hooks once in order, servicing new obligations after each.
+3. Detach the current batch of idle handlers. End that batch and service the tasks it starts before detaching newly registered handlers. Repeat until neither a handler nor a task remains. Ending registrations and hooks can start more work. Apply the current mode to that work. Keep all loop services available. End the event hooks last, detaching each before calling its end. Return to this round if it adds work. Record failed ends and continue. Timers alone do not extend a drain. Explicit process exit does not wait.
 
-- **One consuming end.** Pass the original entry mode to the consuming loop end independently of any pending error. Complete the rounds above. Only then close pool and inbox, drop answers and release states then constants in reverse construction order. Give the last failure to the caller. `endprogram` takes the pending error and reports after cleanup.
+- **One consuming end.** A later acceptance preserves any earlier refusal. Complete the rounds above. Only then close pool and inbox, drop answers and release states then constants in reverse construction order. Give the last unaccepted failure to the caller. `endprogram` takes the pending error and reports after cleanup.
 - If an external handler aborts the loop while main waits, close its outstanding task and process the error under the provider contract. A pending wait alone is never such an error.
 - A library as output has no start file.
 

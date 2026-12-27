@@ -3,6 +3,10 @@ from std.sys import argv
 
 from tsonic_runtime.events import Ending, Uncaught, exitnow, onending, onuncaught, unhandled
 from tsonic_runtime.fault import Failure
+from tsonic_runtime.block import Address, addressof
+from tsonic_runtime.frame import (
+    Base, Step, Suspended, Task, background, closeframe, finish, makeframe, runframe, stepends, stepwaits,
+)
 from tsonic_runtime.loop import Handler, Loop, endprogram
 
 
@@ -46,7 +50,7 @@ struct Errors(Uncaught, not Deinitable):
         print("task" if task else "error", failure.text)
         if self.mode == "listener":
             raise Failure("listener", "L")
-        return self.mode != "declined"
+        return self.mode != "declined" and (self.mode != "twice" or failure.text != "later")
 
     def end(deinit self, mut loop: Loop) raises Failure:
         print("drop")
@@ -68,7 +72,61 @@ struct Alarm(Handler, not Deinitable):
         print("cancel")
 
 
+@fieldwise_init
+struct Work(Suspended):
+    var base: Base[Int]
+    var name: String
+
+    def step(mut self, mut loop: Loop) raises Failure -> Step:
+        if self.base.head.closing:
+            print("close", self.name)
+            if self.name == "twice":
+                raise Failure("closed", "C")
+            return stepends
+        if self.base.head.state == 0:
+            self.base.head.state = 1
+            loop.queue(addressof(self))
+            return stepwaits
+        print("finish", self.name)
+        if self.name == "fail":
+            raise Failure("later", "T")
+        self.base.value.fill(1)
+        return stepends
+
+
+def step(at: Address, mut loop: Loop):
+    runframe[Work](at, loop)
+
+
+def close(at: Address, mut loop: Loop) raises Failure:
+    closeframe[Work](at, loop)
+
+
+def start(mut loop: Loop, name: String) -> Task[Int]:
+    var at = makeframe(Work(Base[Int](), name), 1)
+    runframe[Work](at, loop)
+    return Task[Int](at)
+
+
+def jobs(mut loop: Loop, mode: String) raises Failure:
+    if mode == "accept-task" or mode == "accept-main" or mode == "twice":
+        onuncaught(loop, Errors(mode))
+    if mode != "accept-main" and mode != "reject-main":
+        background(start(loop, "fail").leave(), loop)
+    background(start(loop, "save").leave(), loop)
+    if mode == "accept-main" or mode == "reject-main":
+        raise Failure("main", "M")
+    if mode == "twice":
+        _ = finish(start(loop, "twice"), loop, "main")
+    if mode == "waiting":
+        _ = finish(start(loop, "main"), loop, "main")
+
+
 def program(mut loop: Loop, mode: String) raises Failure:
+    if (mode == "accept-task" or mode == "accept-main" or mode == "reject-task"
+        or mode == "reject-main" or mode == "waiting" or mode == "twice"):
+        jobs(loop, mode)
+        return
     if mode == "only-errors":
         onuncaught(loop, Errors(mode))
         raise Failure("alone", "O")
@@ -97,7 +155,7 @@ def program(mut loop: Loop, mode: String) raises Failure:
 
 
 def main() raises:
-    var loop = Loop()
+    var loop = Loop(step, close)
     var mode = argv()[1]
     if mode == "two-endings":
         onending(loop, Last(mode))

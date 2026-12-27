@@ -170,6 +170,6 @@ Native validation remains due. Provider coverage belongs to [node:](https://gith
 
 ## 7. Target access
 
-Mojo chooses same-thread eager entry, inline completion for an already answered task and queued wakes otherwise. It joins main, drains background work on normal completion and closes it on entry failure. It closes tasks and producers immediately on the owning thread. A failed iterator close supersedes the escaping body error. Use [part 5](lld/05-tasks-and-threads.md) for races and shutdown. Foreign errors enter as scalar text with their original message. Typed task and callable values retain their identities.
+Mojo chooses same-thread eager entry, inline completion for an already answered task and queued wakes otherwise. It runs main and drains background work until the first unaccepted failure. Then it closes a waiting main and all remaining tasks. It closes tasks and producers immediately on the owning thread. A failed iterator close supersedes the escaping body error. Use [part 5](lld/05-tasks-and-threads.md) for races and shutdown. Foreign errors enter as scalar text with their original message. Typed task and callable values retain their identities.
 
 Use [part 1](lld/01-output.md) for sites. Locate link failures at first selected use and public field mismatches at the declaration. Preserve module and UTF-16 position. [Device execution](lld/09-kernels.md) requires a compatible Linux host. Mac supports CPU code only.

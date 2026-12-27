@@ -6,7 +6,7 @@ from std.time import perf_counter_ns
 
 from .block import Address, Block
 from .callback import Callback, Called
-from .events import Events, ending, releasehooks, unhandled
+from .events import Events, enderror, ending, releasehooks, unhandled
 from .fault import Failure, report
 from .frame import headat, resumeone, settle
 from .inbox import InboxShare, Letter, Token
@@ -120,6 +120,7 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
     # Only the first thread supplies the status at the normal end of the program.
     var status: Optional[Int32]
     var events: Optional[Events]
+    var shutting: Bool
     # Dispatch by frame number because Mojo rejects cyclic function addresses.
     var step: StepFrame
     var close: CloseFrame
@@ -149,6 +150,7 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
     def __init__(out self, step: StepFrame = noframe, close: CloseFrame = noend):
         self.status = None
         self.events = None
+        self.shutting = False
         self.step = step
         self.close = close
         self.ready = {}
@@ -168,8 +170,8 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         self.states = {}
         self.made = {}
 
-    def end(deinit self, normal: Bool = True) raises Failure:
-        var error = self.endhandlers(normal)
+    def end(deinit self) raises Failure:
+        var error = self.endhandlers()
         # First nothing new can arrive. A state can still use a constant, so the constants go last.
         if self.pool:
             self.pool.value().close()
@@ -309,11 +311,11 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
                 self.detached.append(place.called.take())
             self.leave(timer.token)
 
-    def endhandlers(mut self, normal: Bool) -> Optional[Failure]:
+    def endhandlers(mut self) -> Optional[Failure]:
         """End one batch at a time. Its ends can start tasks and register handlers."""
         var error: Optional[Failure] = None
         while True:
-            error = settle(self, normal, error^)
+            error = settle(self, error^)
             for i in range(len(self.places)):
                 if self.places[i].called:
                     self.cancel(Timer(Token(UInt32(i), self.places[i].turn)))
@@ -327,10 +329,8 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
                 try:
                     handler.finish(handler.at, self)
                 except failure:
-                    error = failure^
+                    error = enderror(self, error^, failure^)
         return error^
-
-    # Waits.
 
     def begin(mut self, kind: Kind) -> Token:
         if not self.outside:
@@ -385,8 +385,6 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         place.called = None
         place.restart = None
 
-    # Frames.
-
     def queue(mut self, at: Address):
         """The frame goes on in a later turn."""
         headat(at).spot = len(self.ready)
@@ -413,7 +411,10 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         """A pending owner may require a blocking turn even without a wake source."""
         while len(self.detached) > 0:
             var handler = self.detached.pop()
-            handler.finish(handler.at, self)
+            try:
+                handler.finish(handler.at, self)
+            except failure:
+                unhandled(self, failure^, False)
         if self.resume():
             return True
         while len(self.answers) == 0:
@@ -512,8 +513,6 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
             raise failure^
         return pending^.take(self, place)
 
-    # Times.
-
     def schedule(mut self, token: Token, nanoseconds: UInt64):
         self.scheduleat(token, now() + nanoseconds)
 
@@ -585,12 +584,11 @@ def state[T: Defaultable & Deinitable & Movable](mut loop: Loop, number: Int) ->
 
 def endprogram(var loop: Loop, var previous: Optional[Failure] = None):
     """Release the first thread's loop before applying its status."""
-    var normal = not previous
-    if loop.events or loop.backgrounds:
+    if previous or loop.events or loop.backgrounds:
         previous = ending(loop, previous^)
     var status = loop.status
     try:
-        loop^.end(normal)
+        loop^.end()
     except failure:
         return report(failure)
     if previous:

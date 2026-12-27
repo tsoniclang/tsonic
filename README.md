@@ -43,7 +43,7 @@ Install Tsonic libraries with npm. Pixi supplies the native dependencies.
 
 ## Requirements
 
-Place matching checkouts of `tsonic`, `tsonic-js` and `node-js` beside this
+Place matching checkouts of `tsonic`, `tsonic-js`, `node-js` and `node-mojo` beside this
 repository. Use Node 26.13.1 and Mojo 1.3.0. Make `mojo` available on
 `PATH` or set `TSONIC_MOJO` to its path.
 

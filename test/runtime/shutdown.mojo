@@ -96,6 +96,8 @@ struct Idle(Handler, not Deinitable):
         if self.number == 4:
             _ = loop.register(Idle(self.trace, 5))
         start(loop, self.trace, self.number)
+        if self.number == 8:
+            raise Failure("handler", "idle")
 
 
 @fieldwise_init
@@ -124,24 +126,27 @@ struct Listener(Uncaught, not Deinitable):
         self.trace[].append(80)
 
 
-def rounds(normal: Bool) raises Failure:
+def rounds(normal: Bool, listen: Bool) raises Failure:
     var trace = List[Int]()
     var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
     var loop = Loop(step, close)
     onending(loop, Hooks(at))
-    onuncaught(loop, Listener(at))
+    if listen:
+        onuncaught(loop, Listener(at))
     _ = loop.register(Idle(at, 4))
     start(loop, at, 1)
     var failure: Optional[Failure] = None
     if not normal:
         failure = Failure("entry", "test")
     failure = ending(loop, failure^)
-    loop^.end(normal)
-    check(not failure, "entry error accepted")
+    loop^.end()
+    check(Bool(failure) == (not normal and not listen), "entry error status")
     if normal:
         check(trace == [1, 101, 20, 2, 102, 30, 3, 103, 40, 4, 104, 50, 5, 105, 80, 60, 6, 106], String(trace))
+    elif listen:
+        check(trace == [9, 1, 101, 20, 2, 102, 30, 3, 103, 40, 4, 104, 50, 5, 105, 80, 60, 6, 106], String(trace))
     else:
-        check(trace == [9, -1, 20, -2, 30, -3, 40, -4, 50, -5, 80, 60, -6], String(trace))
+        check(trace == [-1, 30, -3, 40, -4, 50, -5, 60, -6], String(trace))
 
 
 def failedend(accept: Bool) raises Failure:
@@ -160,16 +165,37 @@ def failedend(accept: Bool) raises Failure:
     if accept:
         check(trace == [7, 107, 8, 1, 101, 80] and error == "", "offer failed result end once")
     else:
-        check(trace == [7, 107, 1, 101] and error == "result", "drain after a failed result end")
+        check(trace == [7, 107, -1] and error == "result", "close after an unaccepted result end")
+
+
+def handlerend(accept: Bool) raises Failure:
+    var trace = List[Int]()
+    var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
+    var loop = Loop(step, close)
+    if accept:
+        onuncaught(loop, Listener(at))
+    _ = loop.register(Idle(at, 8))
+    var message = String()
+    try:
+        loop^.end()
+    except failure:
+        message = failure.text
+    if accept:
+        check(trace == [80, 9, 8, 108, 80] and message == "", "accepted handler end")
+    else:
+        check(trace == [80, -8] and message == "handler", "rejected handler end")
 
 
 def main() raises:
     try:
         generations()
-        rounds(True)
-        rounds(False)
+        rounds(True, True)
+        rounds(False, True)
+        rounds(False, False)
         failedend(True)
         failedend(False)
+        handlerend(True)
+        handlerend(False)
     except failure:
         raise Error(failure.text)
     print("wait retirement and shutdown")

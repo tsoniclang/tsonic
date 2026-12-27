@@ -451,7 +451,10 @@ def finish[T: Movable](var task: Task[T], mut loop: Loop, place: StaticString) r
         while not headat(at).answered:
             _ = loop.turn(True)
     except failure:
-        endframe(at, loop)
+        try:
+            endframe(at, loop)
+        except cleanup:
+            unhandled(loop, cleanup^, False)
         raise failure^
     return taketask[T](at, loop)
 
@@ -497,15 +500,13 @@ def endbackground(at: Address, mut loop: Loop) raises Failure:
         unhandled(loop, error.take())
 
 
-def settle(mut loop: Loop, normal: Bool, var previous: Optional[Failure]) -> Optional[Failure]:
-    """Use the entry mode even if a task or a previous end has failed."""
-    if normal:
-        while loop.backgrounds > 0:
-            try:
-                _ = loop.turn(True)
-            except failure:
-                previous = failure^
-        return previous^
+def settle(mut loop: Loop, var previous: Optional[Failure]) -> Optional[Failure]:
+    """A refusal ends the drain for this and every later round."""
+    while loop.backgrounds > 0 and not loop.shutting:
+        try:
+            _ = loop.turn(True)
+        except failure:
+            previous = failure^
     # A close can itself start a background task. Detach each owner first.
     while loop.backgrounds > 0:
         for i in range(len(loop.places)):

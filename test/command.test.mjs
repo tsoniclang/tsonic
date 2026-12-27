@@ -1,7 +1,7 @@
 // The command as `tsonic-js` builds it: small packages are checked and built, and the line that it prints builds the program.
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import { limited, limitedAsync, memoryCheck } from "./support/build.mjs";
 import { environment } from "./support/environment.mjs";
@@ -9,6 +9,18 @@ import { runClient } from "./support/client.mjs";
 import { builtBy, echo, echoApplication, exporting, folder, placed, run, runBuilt, sharedSymbols } from "./support/command.mjs";
 
 console.log("Command memory check", memoryCheck().name);
+const { shutdown } = await import(new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build")));
+for (const row of shutdown) test("shutdown " + row.name, async () => {
+    const at = join(folder, row.name);
+    mkdirSync(join(at, "src"), { recursive: true });
+    writeFileSync(join(at, "src/main.ts"), row.source);
+    const result = await runClient(at, resolve(process.env.TSONIC_NODE_MOJO_ROOT ?? "../node-mojo"));
+    assert.ok(result.ok, result.errors);
+    assert.equal(result.code, row.code, result.errors);
+    assert.equal(readFileSync(join(at, "trace"), "utf8"), row.trace);
+    if (row.error) assert.ok(result.errors.includes(row.error), result.errors);
+});
+
 const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 const other = { name: "other", version: "1.0.0", tsonic: "test/command/other" };
 
