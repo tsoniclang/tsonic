@@ -310,6 +310,16 @@ The Mojo fixture links the selected compiler, standard library and MAX.
 Its conda records describe the minimum native versions from the package.
 The separate installation trial exercises real Pixi resolution.
 
+For a GeForce GTX 1070 (Pascal, `sm_61`), the assembler bundled with
+Mojo 1.3.0 rejects the GPU name. Use CUDA 12.9.86 `ptxas` for this card.
+The Python wheel `nvidia-cuda-nvcc-cu12==12.9.86` provides it under
+`nvidia/cuda_nvcc/bin`. Set `CUDA_HOME` to the directory containing
+that `bin` directory. Before building the clients, select the executable
+for Mojo and check its version.
+
+    export MODULAR_NVPTX_COMPILER_PATH="$CUDA_HOME/bin/ptxas"
+    "$MODULAR_NVPTX_COMPILER_PATH" --version
+
 `test/support/run.mjs` builds against the installed package and checks
 status, result and diagnostic. `test/support/structure.mjs` checks file
 ownership, limits, import edges and public roots. It reads TypeScript
