@@ -307,11 +307,11 @@ test("list extensions use the destination while a different prefix is still copi
     ];
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(text.match(/this\.rows\.append\(/g)?.length, 2, text);
-    assert.match(text, /a\.append\(/);
+    assert.match(text, /appendone\(this\.rows, n\)[\s\S]*beginsuffix\((\w+), 1, \w+\)[\s\S]*appendlist\(this\.rows, \1\^\)/);
+    assert.match(text, /beginsuffix\((\w+), 1, \w+\)[\s\S]*appendlist\(a, \1\^\)/);
     const selected = text.match(/var (\w+): .* = lendmut\(checkedelement\(viewlist\(xs\),/);
     assert.ok(selected, text);
-    assert.ok(text.includes(selected[1] + "[].append(n)"), text);
+    assert.ok(text.includes("appendone(" + selected[1] + "[], n)"), text);
     assert.equal(text.match(/appendcopied\(/g)?.length, 1, text);
 });
 
@@ -325,13 +325,14 @@ test("text writes keep the checks and only reuse matching selections", () => {
     ];
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(text.match(/checkindex\(/g)?.length, 3, text);
-    assert.equal(text.match(/checkedelement\(/g)?.length, 2, text);
-    assert.equal(text.match(/\+= part/g)?.length, 2, text);
-    assert.equal(text.match(/\bjoin\(/g)?.length, 1, text);
+    // A second evaluation of i is a distinct save. Only += uses one address.
+    assert.equal(text.match(/checkindex\(/g)?.length, 2, text);
+    assert.equal(text.match(/checkedelement\(/g)?.length, 3, text);
+    assert.equal(text.match(/\+= part/g)?.length, 1, text);
+    assert.equal(text.match(/\bjoin\(/g)?.length, 2, text);
 });
 
-test("only a disjoint spread can extend the original list", () => {
+test("list growth stages completed reads and copies a prefix still read by the suffix", () => {
     const source = [
         "class Held {",
         "    data: borrow<Slice<uint8>>;",
@@ -356,9 +357,10 @@ test("only a disjoint spread can extend the original list", () => {
     ];
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /xs\.extend\(/);
-    assert.match(text, /this\.data\.extend\(/);
-    assert.doesNotMatch(text, /local\.extend\(/);
+    assert.equal(text.match(/appendlist\(xs, /g)?.length, 2, text);
+    assert.match(text, /appendlist\(this\.data, /);
+    assert.match(text, /appendlist\(local, /);
+    assert.equal(text.match(/beginsuffix\(/g)?.length, 4, text);
     assert.equal(text.match(/appendcopied\(/g)?.length, 8, text);
 });
 
@@ -375,9 +377,9 @@ test("the suffix can be a different owned field of the same receiver", () => {
     ];
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /this\.output \+= this\.unit/);
-    assert.match(text, /this\.xs\.extend\(/);
-    assert.doesNotMatch(text, /appendcopied\(|\bjoin\(/);
+    assert.match(text, /var (\w+): String = this\.unit\s+this\.output \+= \1/);
+    assert.match(text, /beginsuffix\((\w+), 0, \w+\)\s+var (\w+): .* = viewlist\(this\.ys\)\s+appendcopied\(\1, 0, \2\)\s+appendlist\(this\.xs, \1\^\)/);
+    assert.doesNotMatch(text, /\bjoin\(/);
 });
 
 function optionOutput(source) {
@@ -411,14 +413,15 @@ function narrowed(type, initial, action, explicit) {
     ]);
 }
 
-test("the last use of a narrowed optional takes its value once", () => {
+test("a narrowed optional copies or transfers exactly once as checked", () => {
     const types = [["string", '"text"', false], ["Position", '"ab".start', false],
         ["Shared<int32>", "new Shared<int32>(7)", true], ["int32[]", "[2, 3]", true]];
     for (const [type, initial, explicit] of types) {
         for (const action of ["local", "variable", "field", "list", "argument", "result"]) {
             const text = optionOutput(narrowed(type, initial, action, explicit));
-            assert.equal(text.match(/takeoption\(next\^\)/g)?.length, 1, type + " " + action + "\n" + text);
-            assert.doesNotMatch(text, /next\.unsafe_value\(/);
+            const where = type + " " + action + "\n" + text;
+            assert.equal(text.match(/takeoption\(next\^\)/g)?.length ?? 0, explicit ? 1 : 0, where);
+            assert.equal(text.match(/next\.unsafe_value\(/g)?.length ?? 0, explicit ? 0 : 1, where);
         }
     }
 });
@@ -440,7 +443,7 @@ test("only the jumps that cross a loop need storage for the transferred owner", 
     assert.deepEqual([direct, outer], [1, 8]);
 });
 
-test("the last read takes the optional from the suspended frame once", async () => {
+test("an optional in a suspended frame keeps the checked copy or transfer", async () => {
     const seen = [];
     for await (const row of emittedCases("concurrency/waiting/optional-owners:")) {
         assert.equal(row.failed, undefined, row.name);
@@ -448,14 +451,15 @@ test("the last read takes the optional from the suspended frame once", async () 
         const type = row.name.split(":")[1].split("-")[1];
         const storage = type === "text" || type === "position" ? "Keep" : "Space";
         assert.ok(text.includes("var next: " + storage + "[Optional["), row.name);
-        assert.equal(text.match(/takeoption\(frame\.next\.take\(\)\)/g)?.length, 1, row.name);
-        assert.doesNotMatch(text, /frame\.next\.at\(\)\.unsafe_value\(/);
+        const moves = type === "shared" || type === "list";
+        assert.equal(text.match(/takeoption\(frame\.next\.take\(\)\)/g)?.length ?? 0, moves ? 1 : 0, row.name);
+        assert.equal(text.match(/frame\.next\.at\(\)\.unsafe_value\(/g)?.length ?? 0, moves ? 0 : 1, row.name);
         seen.push(row.name);
     }
     assert.equal(seen.length, 8);
 });
 
-test("a narrowed position can be read before the move into a field", () => {
+test("a narrowed position is read before the copy into a field", () => {
     const text = optionOutput([
         "class Reader {",
         "    at: Position; code: uint32;",
@@ -469,7 +473,7 @@ test("a narrowed position can be read before the move into a field", () => {
         "}",
         "export function run(text: string): uint32 { let r = new Reader(text); r.take(); return r.code; }",
     ]);
-    assert.match(text, /codeatplace\(next\.unsafe_value\(\)\)[\s\S]*this\.at = takeoption\(next\^\)/);
+    assert.match(text, /codeatplace\(next\.unsafe_value\(\)\)[\s\S]*this\.at = next\.unsafe_value\(\)/);
 });
 
 test("a final read can share a statement with another read", () => {
@@ -479,7 +483,7 @@ test("a final read can share a statement with another read", () => {
         "    return [next, next];",
         "}",
     ]);
-    assert.match(text, /var (\w+): String = next\.unsafe_value\(\)\s+return \[\1\^, takeoption\(next\^\)\]/);
+    assert.match(text, /\[next\.unsafe_value\(\), next\.unsafe_value\(\)\]/);
 });
 
 test("a narrowed optional remains in place for a loan, another round, a copy or a finalizer", () => {
