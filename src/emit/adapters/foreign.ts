@@ -47,8 +47,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const target = foreignName(tree, forms, id, link.path, resultForm);
     if (target === null) return internal("native type argument", site);
     let rows = new IdList<Statement>();
-    const invocation = new Foreign(target, args);
-    const native = link.unsafe() ? tree.verified(invocation) : tree.expressions.add(invocation);
+    const native = tree.expressions.add(new Foreign(target, args, link.unsafe()));
     let value = tree.expressions.add(new NativeResult(native, link.error, place, false));
     // Finish the call and end input loans before moving the future into the task.
     if (link.waits) {

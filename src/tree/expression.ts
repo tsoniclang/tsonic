@@ -286,7 +286,9 @@ export class Foreign implements ImplicitlyCopyable {
     readonly target: ForeignName;
     readonly inputs: Run<Expression>;
 
-    constructor(target: ForeignName, inputs: Run<Expression>) {
+    readonly contract: boolean;
+    constructor(target: ForeignName, inputs: Run<Expression>, contract: boolean) {
+        this.contract = contract;
         this.target = target;
         this.inputs = inputs;
     }

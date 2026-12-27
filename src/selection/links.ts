@@ -164,7 +164,7 @@ function checked(program: Program, external: External, links: Links, position: u
     const field = findUnits(form, "field-copy(", 0);
     if (form === "constant" || form === "field-write" || form === "field-ref" || (field !== null && field === 0)) {
         const count: uint32 = form === "constant" ? 0 : form === "field-write" ? 2 : 1;
-        if (link.count !== count + 1 || link.waits || link.error !== "none" || !validPath(link.path) ||
+        if (link.unsafe() || link.count !== count + 1 || link.waits || link.error !== "none" || !validPath(link.path) ||
             (count !== 0 && links.conversion(link, 0) !== (count === 2 ? "&mut" : "&"))) {
             return new Refusal("RUST_LINK", "Invalid native member access", site);
         }
