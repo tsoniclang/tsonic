@@ -74,13 +74,19 @@ function constantFailureTests(check, accepted) {
         assert.equal(result.limit.dimension, "evaluationSteps");
     });
 
-    test("a suspended read reports the calling helper and each read on the cycle", () => {
-        const text = "const a = b; const b = f(); function f(): boolean { return c; } const c = b; export function run(): void {}";
-        const result = check({ "entry.ts": text });
-        const where = s => text.slice(s.start, s.end);
-        assert.equal(result.program, null);
-        assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
-            [["CONST02", "a", ["f()", "c", "b"]]]);
+    test("a suspended read names the first declaration reached again and omits the path to it", () => {
+        for (const [source, trail] of [
+            ["const b: boolean = c; const c: boolean = b;", ["c", "b"]],
+            ["const b = f(); function f(): boolean { return c; } const c = b;", ["f()", "c", "b"]],
+            ["const b: boolean = b;", ["b"]],
+        ]) {
+            const text = "const a = b; " + source + " export function run(): void {}";
+            const result = check({ "entry.ts": text });
+            const where = s => text.slice(s.start, s.end);
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(where)]),
+                [["CONST02", text.indexOf("const b") + 6, trail]]);
+        }
     });
 
     test("a direct static argument resolves its value across a type of the same name", () => {

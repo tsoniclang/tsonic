@@ -249,14 +249,14 @@
           "name": "cyclic-values-do-not-become-3",
           "source": "const a=b;const b=f();function f():boolean{return comptime(b);}export function main(): void {}",
           "refused": [
-            { "code": "CONST02", "at": "a", "start": 6, "end": 7, "related": [{ "at": "f()", "start": 18, "end": 21 }, { "at": "b", "start": 59, "end": 60 }] }
+            { "code": "CONST02", "at": "b", "start": 16, "end": 17, "related": [{ "at": "f()", "start": 18, "end": 21 }, { "at": "b", "start": 59, "end": 60 }] }
           ]
         },
         {
           "name": "cyclic-values-do-not-become-4",
           "source": "const a=b;const b=f();function f():boolean{if(c)return true;return false;}const c=b;export function main(): void {}",
           "refused": [
-            { "code": "CONST02", "at": "a", "start": 6, "end": 7, "related": [{ "at": "f()", "start": 18, "end": 21 }, { "at": "c", "start": 46, "end": 47 }, { "at": "b", "start": 82, "end": 83 }] }
+            { "code": "CONST02", "at": "b", "start": 16, "end": 17, "related": [{ "at": "f()", "start": 18, "end": 21 }, { "at": "c", "start": 46, "end": 47 }, { "at": "b", "start": 82, "end": 83 }] }
           ]
         },
         {

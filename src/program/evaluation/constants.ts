@@ -194,8 +194,7 @@ export class Execution {
         if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) return false;
         const prior = this.active.insert(position, 0, rowCount(this.work));
         if (prior !== null) {
-            const outer = rowAt(this.work, 0).position;
-            const origin = this.requests.at(outer < this.requests.count() ? outer : position);
+            const origin = this.requests.at(position);
             const application = this.requests.application(position);
             const primary = application === null ? this.bindings.syntax().span(this.bindings.nameNode(origin)) : this.name(position);
             let trail = new Trail();
