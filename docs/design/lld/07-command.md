@@ -36,7 +36,7 @@ Read requested exports in settings order. Resolve them only after publication.
     { "targets": { "rust": { "exports": { "src/greet.ts": ["greet", "leave"] } } } }
 
 Each key of `exports` is the path of the common file relative to the package.
-Pass the published Program and ordered ByName or API ById choices to part 24 `select` once. Keep erroneous requests too. For RUST_EXPORT use the first shared issue with its zero-based position. ApplicationChoices and NoLibraryEntry have no position. InvalidId, InvalidRoot, Missing, Ambiguous and Repeated identify the choice. Libraries use `[lib]` with `lib.rs`.
+Pass the published Program and ordered choices to part 24 `select` once. The command and API use ByName for a root and a name. Numbered API requests use ById. Keep erroneous requests too. For RUST_EXPORT use the first shared issue with its zero-based position. ApplicationChoices and NoLibraryEntry have no position. InvalidId, InvalidRoot, Missing, Ambiguous and Repeated identify the choice. Libraries use `[lib]` with `lib.rs`.
 A source library for other Tsonic programs has neither `main` nor `exports`.
 Its `check` visits all applicable modules and skips emission, including native
 link inspection. Its `build` is a usage error.
