@@ -9,14 +9,13 @@ function hex(n: uint32): string {
 
 // Copy unchanged spans together. A control character is never emitted literally.
 export function quote(s: string): string {
-    for (const c of s) {
-        if (c < 32 || c === 34 || c === 92) return escaped(s);
-    }
-    return '"' + s + '"';
+    let text = "";
+    appendEscaped(text, s);
+    return text;
 }
 
-function escaped(s: string): string {
-    let text = '"';
+export function appendEscaped(text: mut<string>, s: string): void {
+    text += '"';
     let from = s.start;
     let at = from;
     while (true) {
@@ -38,7 +37,7 @@ function escaped(s: string): string {
         at = next;
     }
     if (from !== at) text += s.slice(from, at);
-    return text + '"';
+    text += '"';
 }
 
 export function field(name: string): string {

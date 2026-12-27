@@ -4,7 +4,8 @@ import { decode, emit } from "./generate";
 
 export function parse<T>(source: string): T {
     const d = scan(source);
-    return decode<T>(d, 1);
+    let cursor = d.root();
+    return decode<T>(d, cursor);
 }
 
 export function stringify<T>(value: T): string { return stringify<T>(value, 0); }
