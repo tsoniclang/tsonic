@@ -117,7 +117,10 @@ has a value representation.
 ## 4. Loans that can be missing
 
 Pointer arms use `NonNull` so Rust represents optional addresses with a
-null pointer for absence. A projection uses `as_ptr()` for reading only.
+null pointer for absence. Use `NonNull::from` for a reference. Only an
+already raw loan needs the non-null proof at its conversion. A shared
+list reference supplies its slice directly through `as_slice()`.
+A projection uses `as_ptr()` for reading only.
 The verifier grants no write permission through this representation.
 When borrowing an owned enum, match its address and take the payload
 address once. For recursive arms use the payload of the storage block.

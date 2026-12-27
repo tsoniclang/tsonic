@@ -3,6 +3,13 @@ import { engine, shared } from "../support/adapter.mjs";
 import { runAll } from "../support/join.mjs";
 
 const { runSet } = await shared("generated/run.mjs");
+const { sequences: sequenceForms } = await shared("generated/forms/values.mjs");
+const taskForms = {
+    boundary: false,
+    start: "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+    close: "const t = start();",
+    await: sequenceForms.await,
+};
 const { compareForms } = await shared("generated/forms/programs.mjs");
 const { base, sequences, hash, compareReleases } = await shared("generated/releases.mjs");
 const { chains, compareChains, compareTrees } = await shared("generated/chains.mjs");
@@ -31,10 +38,10 @@ function resumed(jump, nested, mode) {
     const caught = `try { ${body} } catch (error) { note(log, 6); }`;
     const declaration = task ? "async function" : generator ? "function*" : "function";
     const type = task ? "Task<int32>" : generator ? "Sequence<int32>" : "int32";
-    const invoke = generator ? "for (const item of work(log, true)) note(log, item);" :
-        `const value = ${task ? "await " : ""}work(log, true); note(log, value);`;
+    const invoke = generator ? "for (const item of work(copy(log), true)) note(log, item);" :
+        `const value = ${task ? "await " : ""}work(copy(log), true); note(log, value);`;
     const source = `${base(sequences)}
-${declaration} work(log: Shared<Log>, go: boolean): ${type} {
+${declaration} work(log: owned<Shared<Log>>, go: owned<boolean>): ${type} {
     const outer = new Hook(copy(log), 1, false);
     ${generator ? "yield 4;" : ""}
     ${jump === "return" ? caught : `for (let i: int32 = 0; i < 1; i += 1) { ${caught} }`}
@@ -64,7 +71,7 @@ test("failed cleanup through finally stops before the owner outside the catch", 
 
 for (const [name, fixture] of [["sequence", sequences], ["task", tasks]]) {
     test("generic and written forms with and without guards " + name, async context => {
-        context.diagnostic(JSON.stringify(await compareForms(engine(), full ? 37 : 8, { runAll }, fixture)));
+        context.diagnostic(JSON.stringify(await compareForms(engine(), full ? 37 : 8, { runAll }, fixture === tasks ? taskForms : sequenceForms)));
     });
     test("nested releases and last failure " + name, async context => {
         context.diagnostic(JSON.stringify(await compareReleases(engine(), full ? 80 : 12, { runAll }, fixture)));
