@@ -1,3 +1,5 @@
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
+import { startsTask, uses } from "../../../src/program/targets/callers.js";
 import { EndRemaining, Lose, RemainingParts, reverseDeclaration, Whole } from "../../../src/core/bodies/release.js";
 import { endType, endUses } from "../../../src/core/bodies/uses.js";
 import { Facts, neverFails, useEnd } from "../../../src/core/bodies/verified.js";
@@ -118,4 +120,26 @@ export function patternSite(): boolean {
     const row = patternOrigin(pattern, value);
     const source = row.patternSource;
     return row.node.same(pattern) && row.role.same(roleWritten) && source !== null && source.same(value);
+}
+
+export function callDependencies(): boolean {
+    const program = failingTicketProgram();
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) return false;
+    const starts = startsTask(program, selected);
+    if (!starts.body(0)) return false;
+    const constants = zeros(program.values());
+    let external = zeros(program.externals());
+    const empty = uses(program, selected, constants, external);
+    if (empty.body(0) || empty.body(1)) return false;
+    external.replace(4, 1);
+    const cleanup = uses(program, selected, constants, external);
+    const ticket = program.input(program.at(program.instance(program.entry(0).instance).signature.inputs, 0)).type;
+    if (!cleanup.body(1) || !cleanup.release(ticket) || !cleanup.body(0)) return false;
+    external.replace(4, 0);
+    external.replace(2, 1);
+    const tick = uses(program, selected, constants, external);
+    return tick.body(0);
 }

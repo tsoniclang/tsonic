@@ -341,7 +341,7 @@ class LoanProgram {
 // Reads every operation of a program that makes, passes on or uses a loan. An entry has no call operation for its outside caller.
 export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes): LoanTable {
     let table = new LoanTable(known.count());
-    const outside = new Outside(program, bodies, new TypeContents(program));
+    const outside = new Outside(program, bodies, new TypeContents(program), null);
     let others = new LoanProgram(program, bodies, known);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const at = new LoanBody(program, bodies, known, number);

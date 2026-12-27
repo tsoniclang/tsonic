@@ -8,7 +8,7 @@ import { Entry } from "../../rows/boundary.js";
 import type { Program } from "../../rows/program.js";
 import { TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../type-names.js";
-import { collectDemand, type Demand, SelectedKernels } from "./demand.js";
+import { collectDemand, type Demand, DemandIndex, SelectedKernels } from "./demand.js";
 
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source, SelectedKernels } from "./demand.js";
@@ -42,6 +42,7 @@ export class SelectionIssue implements ImplicitlyCopyable {
 export class Selection {
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
+    readonly index: DemandIndex;
     readonly contents: TypeContents;
     readonly bodies: BodyList;
     readonly loans: LoanFlow;
@@ -52,7 +53,9 @@ export class Selection {
         const bodies = new BodyList(program);
         const contents = new TypeContents(program);
         let kernels = new SelectedKernels();
-        this.demand = collectDemand(program, entries, bodies, contents, kernels);
+        const demand = collectDemand(program, entries, bodies, contents, kernels);
+        this.index = new DemandIndex(program, bodies, entries, demand);
+        this.demand = move(demand);
         this.names = new TypeNames(program, entries);
         this.loans = new LoanFlow(program, bodies);
         this.kernels = move(kernels);
