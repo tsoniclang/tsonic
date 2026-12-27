@@ -141,7 +141,12 @@ const shapes = {
         export const never = async () => 5;
         export const many = async ms => ms === 0 ? undefined : ["a", "b"];
         export let result = ""; export const finish = work => { work.then(value => { result = value; }, error => { result = error.message; }); };
-        export const failure = text => new TypeError(text); export const shown = error => error.name + error.message;`,
+        export let supplied;
+        export const failure = text => supplied = new TypeError(text);
+        export const shown = error => {
+            if (error.cause === supplied) supplied.message = "changed";
+            return error.name + error.message;
+        };`,
 };
 
 test("classes of a package with their members", () => {
@@ -193,13 +198,16 @@ test("lists, unions and errors are converted on both ways", () => {
         export function error(): string { const found = failure("a"); return found.message + shown(found) + shown(new Error("b")); }
     `, ["nested", "count", "one", "kind", "two", "error"]);
     exercise(output, `
-        import { seen } from "shapes";
+        import { seen, supplied } from "shapes";
         assert.equal(api.nested(), "a+b2,kept+mine,kept"); assert.deepEqual(seen, [[["changed", "b"], ["c"], ["new"]], [["changed"], ["new"]]]);
         assert.equal(api.count(), 1);
         assert.deepEqual([0, 1, 2].map(api.one), ["none", "text", "a+b"]);
         assert.deepEqual([0, 1, 2, 3].map(api.kind), ["mixed", "text", "abc", "none"]);
         assert.deepEqual([0, 1].map(api.two), ["b", "one"]);
-        assert.equal(api.error(), "aTypeErroraErrorb");
+        // P6 passes back the delivered failure. Its cause still identifies the provider error.
+        assert.equal(api.error(), "aErroraErrorb");
+        assert.ok(supplied instanceof TypeError);
+        assert.equal(supplied.message, "changed");
     `);
 });
 

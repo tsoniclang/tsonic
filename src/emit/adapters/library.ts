@@ -71,7 +71,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     const way = nativeWay(link, signature.result, true);
     const body = located ? returning(link.tree, call) : answered(link, types, way, call);
     const run = link.tree.bindings.run(parameters);
-    return new Routine(run, body);
+    return new Routine(run, external.rules.effects.mayFail ? protect(link, body) : body);
 }
 
 function parameter(link: mut<Link>, parameters: mut<IdList<Binding>>): ExpressionId {

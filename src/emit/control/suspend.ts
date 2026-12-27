@@ -1,3 +1,5 @@
+import type { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
 import { IdList } from "@base/identity/list";
 import { runtimeBackground, runtimeGuardInputs } from "../../runtime/catalog.js";
 import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
@@ -7,7 +9,7 @@ import { Error, type ImplicitlyCopyable, is, type mut } from "@platform/core";
 import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Anonymous, Arrow, type Expression, Unary, YieldValue } from "../../tree/expression.js";
+import { Anonymous, Arrow, Assign, type Expression, Unary, YieldValue } from "../../tree/expression.js";
 import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
 import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import { type Closing, initialClose } from "./closing.js";
@@ -18,7 +20,8 @@ import type { Homes } from "../slots/homes.js";
 import type { Link } from "../frame/link.js";
 import { incoming, Stored } from "../values/place.js";
 import { releaser } from "../releases/release.js";
-import { give } from "../slots/result.js";
+import { receipt } from "../adapters/convert.js";
+import { give, variable } from "../slots/result.js";
 import type { Source } from "../frame/source.js";
 
 // A function of the output: what is written after `function`.
@@ -59,12 +62,30 @@ export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing
         if (closing.marks(id)) closing.give(frame, value);
         else wait(frame, value);
     } else if (is<Await>(operation)) {
-        const task = incoming(frame, source, operation.task, false).value;
+        const input = operation.task;
+        const task = incoming(frame, source, input, false).value;
         const value = frame.link.tree.expressions.add(new Unary(operatorAwait, task));
         const result = operation.result;
-        if (result !== null && homes.read(result)) give(frame, source, homes, result, new Stored(value, null));
-        else frame.effect(value);
+        const read = result !== null && homes.read(result);
+        const foreign = is<Id<Slot>>(input) && source.layout.outside.gives(source.slot(input).type);
+        const delivered = foreign ? receive(frame, value, read) : value;
+        if (delivered === null) return;
+        if (result !== null && read) give(frame, source, homes, result, new Stored(delivered, null));
+        else frame.effect(delivered);
     } else throw new Error("Expected an await or a yield");
+}
+
+// Catch at the await itself, before a finally can change the reason.
+// A discarded result needs the same error path but no variable.
+function receive(frame: mut<Frame>, value: ExpressionId, read: boolean): ExpressionId | null {
+    const local = read ? variable(frame, "delivered", null) : null;
+    const expression = local === null ? value : frame.link.tree.expressions.add(new Assign(local, value));
+    let statements = new IdList<Statement>();
+    statements.append(frame.link.tree.addStatement(new Evaluate(expression)));
+    const block = frame.link.tree.block(statements);
+    const attempt = receipt(frame.link, block);
+    frame.statement(attempt);
+    return local;
 }
 
 export function background(frame: mut<Frame>, source: Source, operation: Background): void {

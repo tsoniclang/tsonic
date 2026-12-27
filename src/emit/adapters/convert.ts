@@ -442,15 +442,20 @@ export function answered(link: mut<Link>, types: Closed, way: Passage, call: Exp
 }
 
 // try { … } catch (error) { throw errorFrom(error); }
-export function protect(link: mut<Link>, body: Block): Block {
+export function receipt(link: mut<Link>, body: Block): Protect {
     const caught = link.tree.bindings.add(new Binding("error"));
     const thrown = reference(link.tree, caught);
     const error = link.invoke1(runtimeErrorFrom, thrown);
     let handler = new IdList<Statement>();
     handler.append(link.tree.addStatement(new Raise(error)));
     const block = link.tree.block(handler);
+    return new Protect(body, new Caught(caught, block, null));
+}
+
+export function protect(link: mut<Link>, body: Block): Block {
+    const guarded = receipt(link, body);
     let statements = new IdList<Statement>();
-    statements.append(link.tree.addStatement(new Protect(body, new Caught(caught, block, null))));
+    statements.append(link.tree.addStatement(guarded));
     return link.tree.block(statements);
 }
 

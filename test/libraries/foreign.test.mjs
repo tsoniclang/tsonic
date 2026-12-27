@@ -75,15 +75,15 @@ test("a native file gets the actual location, keeps an owned function and snapsh
         .map(name => ({ id: "project/foreign.ts#" + name, name, specifier: "../foreign.mjs" })));
     exercise(output, `
         import { saved, error } from "./foreign.mjs";
-        const pair = { a: 40, b: 4 };
-        api.amend(pair, false); assert.deepEqual(pair, { a: 41, b: 4 });
-        assert.throws(() => api.amend(pair, true), e => {
+        const pair = { a: 40, b: 4 }, place = { pair };
+        api.amend(place, "pair", false); assert.deepEqual(pair, { a: 41, b: 4 });
+        assert.throws(() => api.amend(place, "pair", true), e => {
             const text = error.message;
             error.message = "changed";
             return e.cause === error && e.message === text;
         });
         assert.deepEqual(pair, { a: 42, b: 4 });
-        api.locate(pair); assert.deepEqual(pair, { a: 42, b: 5 });
+        api.locate(place, "pair"); assert.deepEqual(pair, { a: 42, b: 5 });
         assert.equal(api.now(7), 7);
         assert.equal(saved, undefined);
         api.later(42);
@@ -252,4 +252,31 @@ test("a native file is loaded when the output is loaded, and works when a functi
     const call = `const api = await import("${path}"); if (api.plain() !== 42) throw Error();`;
     assert.equal(execute(output.cwd, call).stdout, "");
     assert.equal(execute(output.cwd, call + "api.run();").stdout, "ready\n");
+});
+
+test("an awaited provider rejection snapshots its message only on delivery, including an unused result", () => {
+    const output = foreign(`
+        import { pending, turn } from "./foreign.js";
+        export async function delivered(): Task<string> {
+            const work = pending();
+            await turn();
+            try { return await move(work); } catch (error) { return error.message; }
+        }
+        export async function unused(): Task<void> { await pending(); }
+    `, ["delivered", "unused"], [
+        { declaration: "pending(): Task<string>", rules: { fails: true } },
+        { declaration: "turn(): Task<void>", rules: { fails: true } },
+    ], { native: `
+        export const error = new TypeError("early");
+        export const pending = () => Promise.reject(error);
+        export async function turn() { await 0; error.message = "late"; }
+    ` });
+    exercise(output, `
+        import { error } from "./foreign.mjs";
+        assert.equal(await api.delivered(), "late");
+        await assert.rejects(api.unused(), e => {
+            error.message = "changed";
+            return e.cause === error && e.message === "late";
+        });
+    `);
 });

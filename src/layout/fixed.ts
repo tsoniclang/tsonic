@@ -19,7 +19,6 @@ import { mutablePassing } from "@types/rows/type-rows";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Selection } from "@program/targets/selection/selection";
 import type { SharedOwners } from "@program/targets/shared-owners";
-import { Outside } from "@program/types/outside";
 import { replaces } from "./model/input.js";
 import { written } from "@program/rows/order";
 import { rootType, stepAt, storageDepth, typeAfter } from "./model/place.js";
@@ -33,7 +32,6 @@ export class FixedTypes {
     constructor(program: Program, shapes: Shapes, selected: Selection, owners: SharedOwners) {
         const count = program.types.count();
         this.changed = zeros(count);
-        const outside = new Outside(program, selected.bodies, selected.contents, selected.index);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
             if (!shapes.closed(type)) continue;
@@ -41,7 +39,7 @@ export class FixedTypes {
             // A foreign implementation can retain a mutable value in either
             // direction. Owners also includes the concrete types behind views.
             if (is<ResourceShape | ViewShape>(shape) ||
-                ((outside.crosses(type) || owners.reached(type)) && open(program, shape))) this.changed.replace(i, 1);
+                ((selected.outside.crosses(type) || owners.reached(type)) && open(program, shape))) this.changed.replace(i, 1);
         }
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
             if (selected.index.body(i)) this.body(program, shapes, selected.bodies.code(program, i));

@@ -3,6 +3,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type Library, libraryAtomic, libraryError, libraryMutex, libraryWeak } from "@names/declarations/standard";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
 import { SharedOwners } from "@program/targets/shared-owners";
+import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/selection/selection";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -38,6 +39,7 @@ export class Layout {
     readonly shapes: Shapes;
     readonly tags: Tags;
     readonly fixed: FixedTypes;
+    readonly outside: borrow<Outside, selection>;
     readonly releasing: origins<Releasing, selection>;
     readonly memory: SharedMemory;
     readonly threads: Threads;
@@ -50,6 +52,7 @@ export class Layout {
         this.tags = new Tags(program, shapes);
         const owners = new SharedOwners(program, selection);
         this.fixed = new FixedTypes(program, shapes, selection, owners);
+        this.outside = selection.outside;
         const own = countedTypes(program, shapes);
         this.releasing = new Releasing(program, selection, own);
         this.memory = new SharedMemory(program, shapes);

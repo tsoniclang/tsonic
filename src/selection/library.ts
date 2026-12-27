@@ -261,7 +261,9 @@ export class FunctionLinks {
     direct(program: Program, id: ExternalId): boolean {
         const link = this.at(id);
         if (!link.form.same(formNative) || !link.target.access.same(accessNamed) || link.member !== null) return false;
-        const signature = program.external(id).signature;
+        const external = program.external(id);
+        if (external.rules.effects.mayFail) return false;
+        const signature = external.signature;
         if (this.native.changes(signature.result) && !replaceable(program.types, signature.result, signature.content.mutable())) return false;
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
             const input = program.input(program.at(signature.inputs, position));
