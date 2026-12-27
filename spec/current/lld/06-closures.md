@@ -45,14 +45,14 @@ A function and all arrows inside it are a **group**. `program` finds the arrows 
 
 ## 3. The signature of an arrow
 
-1. A parameter takes its written type and access. Otherwise it takes those of the context. The result does the same. The context is a function type with the same number of parameters.
-2. If a part is not written and the context is a union, each arm is tried. An arm fits if the signature formed with it is the arm itself. Exactly one arm has to fit.
-3. An arrow with all parts written needs no context. It keeps its own type, and the normal conversion to the destination follows.
+1. A parameter takes its written type and access. Otherwise it takes those of the context. The result does the same. The context is a function type with at least the written number of parameters. A directly contextual arrow can [leave out trailing inputs](05-generics.md#arrows-that-leave-out-inputs). Each omitted input still has its position, type, access and cleanup.
+2. If a part is missing and the context is a union, try arms with the written parameter count first. An arm fits if the signature formed with it is the arm itself. Only when none fits, try arms with more inputs. Exactly one arm must fit in the first matching group.
+3. An arrow with all parts written has its own type without a context. In a context prefer an exact match, then supply any omitted trailing inputs as in part 5. Apply the ordinary conversion to the destination.
 4. If only the result is missing and the context is no function type that fits, the body gives it, by the rules of [part 20](20-records-and-patterns.md#8-inferred-results). RESULT01 if it is a loan or holds one.
 5. ARROW01 is at the first parameter without a type, and at the arrow if a union does not decide.
 6. If the call is overloaded or generic, the parameter may not be known yet. Then an arrow with a missing part waits for the other arguments ([part 5](05-generics.md#arrows-that-wait)). `typing/closures/captures` has three ways into the body: `check` for the argument itself, `tried` for a trial with a known signature, and `given` for the type that the body has. The last two use no place of the outer body.
 
-`typing/closures/arrows` has two functions. `written(context, node, position)` gives the written type and access of a parameter or of the result with its node, or null. `signature(context, node, expected)` gives the function type, the node at which it is missing, or that only the result is missing. The caller that decides reports ARROW01. The only finding of its own is ORIGIN01, if the written result does not name the origins that it needs. An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
+In `typing/closures/arrows`, `resolveWritten` resolves static arguments before `written(context, node, position)` gives the written type and access of a parameter or result, or null. `signature(context, node, expected, reports)` gives the function type, the node at which it is missing, or that only the result is missing. The caller that decides reports ARROW01. Formation checks the origins of a written result (ORIGIN01) and the required result type of a suspended arrow (SUSPEND01). An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
 
 ## 4. The body of an arrow
 
@@ -199,7 +199,7 @@ A function keeps inputs of every mode (section 8). Taking an unfinished value in
 
 ## 11. Tests
 
-- `test/cases/corpus/closures/captures/variables.json` and `capture-lifetimes.json`: one case for each row and example of sections 4 to 7, and each access in a plain, a moving and a nested arrow.
+- `test/cases/corpus/closures/captures/variables.json` and `test/cases/corpus/closures/captures/lifetimes.json`: one case for each row and example of sections 4 to 7, and each access in a plain, a moving and a nested arrow.
 - `test/cases/corpus/closures/callbacks/persistent.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.
