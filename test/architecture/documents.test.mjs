@@ -147,7 +147,7 @@ test("the design names every file of the build, the launcher and the comparisons
     assert.deepEqual(launcher.toSorted(), filesInLauncher.toSorted());
     const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/") || name.startsWith("test/cost/")), ...named(projects.split("###")[0], "test/comparisons/")];
     const files = ["bootstrap", "scripts", "test/cases", "test/comparisons", "test/cost"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
-        .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^bootstrap\/.*\.json$/.test(file) && !file.startsWith("test/cases/corpus/"));
+        .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^(?:bootstrap|test\/cost)\/.*\.json$/.test(file) && !file.startsWith("test/cases/corpus/"));
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
 
