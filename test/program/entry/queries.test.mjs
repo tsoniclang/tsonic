@@ -456,6 +456,15 @@ export function read(input: Fields): int32 { return input.open; }
         ["private", "readonly", "private readonly", "public"]);
 });
 
+test("an otherwise unused forwarded alias publishes copy evidence for its union and both arms", () => {
+    const program = compile({
+        "types.ts": "export type Variant = { first: int32 } | { second: string };",
+        "entry.ts": 'export { Variant as Public } from "./types.js"; export function run(): int32 { return 1; }',
+    });
+    assert.deepEqual([...api.aliasLayout(program)], [true, true, true]);
+    assert.deepEqual(range(api.instanceCount(program)).map(i => api.instanceText(program, i)), ["run"]);
+});
+
 test("public type codes and selected aliases are independent of the other entries", () => {
     const source = [
         "export type Row = { grams: uint32 };",

@@ -171,6 +171,7 @@ allow("program/rows/outline", "Outline Spot");
 allow("program/rows/operands", "Operands");
 allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots");
 allow("program/reads/read-rule", "Placement Original Moment");
+allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
 allow("program/types/type-contents", "TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement");
 allow("program/loans/flow", "LoanFlow");

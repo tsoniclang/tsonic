@@ -57,7 +57,7 @@ export const sources = [
     "program/evaluation/fixed-values.ts", "program/evaluation/fragments.ts", "program/templates/groups.ts", "program/templates/initializers.ts",
     "program/applications/instantiate.ts", "program/rows/intact.ts", "program/rows/kernels.ts", "program/rows/kernel-checks.ts", "program/reads/late-reads.ts", "program/types/layouts.ts", "program/loans/flow.ts",
     "program/loans/nodes.ts", "program/loans/place.ts", "program/loans/scan.ts", "program/loans/sources.ts", "program/loans/table.ts",
-    "program/loans/positions.ts", "program/rows/made.ts", "program/templates/needs.ts", "program/reads/nesting.ts", "program/rows/operands.ts", "program/rows/order.ts",
+    "program/loans/positions.ts", "program/rows/made.ts", "program/templates/needs.ts", "program/reads/nesting.ts", "program/reads/pattern.ts", "program/rows/operands.ts", "program/rows/order.ts",
     "program/evaluation/outcomes.ts", "program/rows/outline.ts", "program/types/outside.ts", "program/applications/pending.ts", "program/types/placement.ts", "program/evaluation/prerequisites.ts",
     "program/evaluation/private.ts", "program/rows/program.ts", "program/loans/promises.ts", "program/targets/reach.ts", "program/reads/read-rule.ts", "program/targets/refusal.ts",
     "program/targets/releasing.ts", "program/targets/reliances.ts", "program/templates/remaining.ts", "program/templates/requests.ts",

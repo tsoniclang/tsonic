@@ -287,6 +287,17 @@ export function fieldFlags(program: Program, owner: uint32, position: uint32): s
 }
 
 // Observe the same root selection a native emitter makes, without reconstructing alias syntax.
+// No signature in this example mentions the union or its records.
+export function aliasLayout(program: Program): List<boolean> {
+    let result = createList<boolean>();
+    const type = program.alias(0).type;
+    appendRow(result, program.copies(type));
+    for (let i: uint32 = 0; i < program.types.alternativeCount(type); i += 1) {
+        appendRow(result, program.copies(program.types.alternative(type, i)));
+    }
+    return move(result);
+}
+
 export function publicResults(program: Program): List<string> {
     let entries = createList<Entry>();
     for (let i: uint32 = 0; i < program.rows.entries.count(); i += 1) {

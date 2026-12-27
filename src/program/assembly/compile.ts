@@ -124,7 +124,9 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         const entries = library(bindings, headers, roots, demand, reports);
         if (entries === null) return null;
         rows.entries = move(entries);
-        publishAliases(bindings, headers, roots, rows.aliases);
+        const aliases = publishAliases(bindings, headers, roots, demand, reports);
+        if (aliases === null) return null;
+        rows.aliases = move(aliases);
     }
     if (reports.stopped() || reports.hasErrors()) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;

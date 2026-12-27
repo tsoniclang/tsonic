@@ -109,7 +109,10 @@ function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): 
 }
 
 // Word ids follow first mention, which can precede the export. Sort by the actual export site.
-export function publishAliases(bindings: Bindings, headers: Headers, roots: Roots, aliases: mut<Arena<ExportedAlias>>): void {
+export function publishAliases(bindings: Bindings, headers: mut<Headers>, roots: Roots, demand: mut<Demand>,
+    reports: mut<Reports>): Arena<ExportedAlias> | null {
+    let aliases = new Arena<ExportedAlias>();
+    const start = demand.layouts.count();
     const syntax = bindings.syntax();
     for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
         const file = syntax.file(roots.positions.at(i));
@@ -134,8 +137,18 @@ export function publishAliases(bindings: Bindings, headers: Headers, roots: Root
             const second = positions.at(b);
             return first === second ? 0 : first < second ? -1 : 1;
         });
-        for (let j: uint32 = 0; j < items.count(); j += 1) aliases.add(items.at(new Id<ExportedAlias>(order.at(j))));
+        for (let j: uint32 = 0; j < items.count(); j += 1) {
+            const row = items.at(new Id<ExportedAlias>(order.at(j)));
+            demand.layouts.include(headers, row.type);
+            aliases.add(row);
+        }
     }
+    // A selected root exposes closed aliases even when no value has the type.
+    if (aliases.count() !== 0) {
+        const first = aliases.at(new Id<ExportedAlias>(0));
+        if (!demand.settle(headers, start, syntax.span(first.origin.node), reports)) return null;
+    }
+    return move(aliases);
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.
