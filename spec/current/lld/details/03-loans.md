@@ -16,10 +16,10 @@ Apply P1–P8 at every step, to all possible executions allowed by the contracts
 | --- | --- |
 | Values | [Types](../01-source-to-signatures.md#6-types) and [ownership](../03-ownership.md) determine duplication, identity, transfer and occupied variants. Structural copy takes eligible fields without executing the constructor. |
 | Places | A path identifies storage. The whole covers its parts. Follow indirection and changes of backing. Disjoint direct fields or fixed positions need a separation proof. A child suspends conflicting rights of its parent. |
-| Contracts | [Operations](../00-core-and-program.md) and declared modes give operand order, taking point, effects and the rights made available together on entry. A separately checked callee may exercise the entire advertised contract. |
+| Contracts | [Operations](../program/checked-program.md) and declared modes give operand order, taking point, effects and the rights made available together on entry. A separately checked callee may exercise the entire advertised contract. |
 | Origins | Each result or stored loan has an allowed source at its particular path. Preserve that relation under substitution, reborrowing and each exit. A source annotation constrains the relation and grants no extra lifetime. |
 | Arrows | [Closures](../06-closures.md) determine the paths captured together, when they are acquired, how moved and borrowed environments differ and whether another call is permitted. |
-| Exits | [Departures](../00-core-and-program.md#5-control-releases-and-failure) and [failure](../08-failure.md) determine end order, commit, loss, interception and the recipient of an error. |
+| Exits | [Departures](../program/checked-program.md#5-control-releases-and-failure) and [failure](../08-failure.md) determine end order, commit, loss, interception and the recipient of an error. |
 | Waiting | [Concurrency](../09-concurrency.md) specifies admitted support across a wait, worker handoff, shared handles and the lock protocol. A live synchronous guard bars suspension even if an address is stable. |
 | Relocation | Case 83 uses the language choice to exclude a stored dependency into its own movable owner. P3 requires stable backing. It does not force that particular restriction. |
 
@@ -416,7 +416,7 @@ If the promise only allows reading, the entries only read. The body of the calle
 
 [Ownership](../../OWNERSHIP.md#inputs-that-are-copied) says which reading inputs get a copy. `typing/places/transfers` decides it at the completed call, from the type of the input after the type arguments are put in (`supportsCopy`) and from the origins of the result. Lowering makes a `Copy` into a temporary and lends the temporary, as it does for a computed argument. So the input is a loan for reading for every function, function type and method of an interface, whoever made the copy. No signature, claim, overload or type of a function says anything about it. An instance has the `Copy` that its template has.
 
-The loan walk records every dependency that the [placement view](../00-program.md#placement-at-one-use) must preserve. Treat the observed place as needed through call completion. A change, move, suspension or conflicting loan precludes substitution without making the source program invalid. Prove stability on every round. A written `copy(p)` or a copy carrying loans cannot be omitted by this permission.
+The loan walk records every dependency that the [placement view](../program/construction-and-queries.md#placement-at-one-use) must preserve. Treat the observed place as needed through call completion. A change, move, suspension or conflicting loan precludes substitution without making the source program invalid. Prove stability on every round. A written `copy(p)` or a copy carrying loans cannot be omitted by this permission.
 
 An async function whose input has a declared type that is copied implicitly copies it into a slot of its own before its body begins. All uses in the body mean this slot, so the rules for [suspensions](../09-concurrency.md#5-what-lives-across-a-suspension) see an ordinary value. A copy that contains a loan keeps the loan and does not live across a suspension.
 

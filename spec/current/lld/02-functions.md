@@ -1,6 +1,6 @@
 # 2. Functions and scalar values
 
-[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Source to signatures](01-source-to-signatures.md)
+[Design index](README.md) · [Core and Program](program/checked-program.md) · [Source to signatures](01-source-to-signatures.md)
 
 A project of ordinary functions can run. This part covers numeric, Boolean and string values, direct calls, locals, assignment, conditions, short circuits, returns and classic loops. The first observable result is the return value of an exported library function, called from the JavaScript module emitted for that library. An application runs its exported main.
 
@@ -111,7 +111,7 @@ Lower a conditional value to a choice whose reachable arms each install the same
 
 `core/bodies/walk` owns the order shared with evaluation. `Cursor { block, position }` identifies the next operation. `current(body)` returns its id or null at the end. `next()` advances once. `control(operation)` returns the existing scope, choice, loop, protected region, advance or leave, or the sequential case. `afterLoop(loop, part, exit)` distinguishes body, step, continuation after the loop and propagation to the enclosing region. An enclosing frame stores the parent operation and the return cursor. Traversal never unrolls a loop into copies of its body.
 
-`last(body, block)` gives the last direct operation of a nonempty block. Null identifies an empty block. Its ordinary completion uses Empty. Follow [part 0](00-core-and-program.md#5-control-releases-and-failure) for the applicable start, scope intervals and destination. When an action fails follow that action’s FailedEnd answer for the active context.
+`last(body, block)` gives the last direct operation of a nonempty block. Null identifies an empty block. Its ordinary completion uses Empty. Follow [part 0](program/checked-program.md#5-control-releases-and-failure) for the applicable start, scope intervals and destination. When an action fails follow that action’s FailedEnd answer for the active context.
 
 `Facts<K,V>` stores values by key id and remembers the previous presence and value of each change. A mark is a position in the undo log. A fork retains the changes of one path and restores the starting mark for the other. Joining visits changed keys, using the incoming value on an unchanged arm. A missing value is different from a dead path. A join with no continuing predecessor stays dead. Initialization intersects the ready sets of continuing paths. Liveness and effects take the union. Each rule supplies its merge including the case of a missing value on one side. Exits retain their destination and their facts separately. On scope exit local keys only are left behind. A round joins the entry with the continuing back edges and repeats only on change. A break contributes to the exit and never to the next round. Work is charged on every visit, findings only on settled paths.
 
@@ -139,7 +139,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
-**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](00-core-and-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Both targets consume this answer before planning or emitting their work. In particular an unreachable task or sequence cannot cause a JavaScript async refusal.
+**Reachability.** The forward walk records entry separately from completion. An operation skipped on every path keeps `reached = false`. At publication the same answer goes into the [verified facts](program/checked-program.md). Typing and checking the source, including a type error in an arm known to be dead, remain unchanged. The fact controls which operations can run. Both targets consume this answer before planning or emitting their work. In particular an unreachable task or sequence cannot cause a JavaScript async refusal.
 
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcomeOf` whether an operation fails and completes. This answer is immutable. Operations known to continue without suspending may share one of two values, according to whether they can fail. For each operation that is reached it calls the rule:
 
@@ -167,7 +167,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 An operation whose result has type `never` has no normal successor. A container of such a type is a value in its own right. For a call without a body, the evidence of the target decides whether it can return. A built-in that takes an element and cannot report a miss has to give that element back. If its type is `never`, the call has no normal successor. Removing by index from `never[]` can still fail at the index. A `pop` of the same list can return null. The absence of a result slot alone does not distinguish a call of type `never` from a call of type `void`.
 
-**Exits.** For every reached context give the starts that [part 0](00-core-and-program.md#5-control-releases-and-failure) requires. On a possible departure each scope crossed has an interval of actions, including an empty interval if no end runs. Use the final completed operation of a nonempty block or Empty for an empty one. Publish the settled facts after the last loop round. Share only identical answers. The implicitly copied scalar values of this chapter have no language end. Their storage belongs to their slots.
+**Exits.** For every reached context give the starts that [part 0](program/checked-program.md#5-control-releases-and-failure) requires. On a possible departure each scope crossed has an interval of actions, including an empty interval if no end runs. Use the final completed operation of a nonempty block or Empty for an empty one. Publish the settled facts after the last loop round. Share only identical answers. The implicitly copied scalar values of this chapter have no language end. Their storage belongs to their slots.
 
 **Work.** Each visit of an operation charges one unit at its origin, and each scope that an edge leaves one more.
 

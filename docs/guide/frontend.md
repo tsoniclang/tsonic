@@ -300,7 +300,7 @@ A backend takes the program and the names of the functions that it has to transl
 
 ## Read a program in Tsonic
 
-A backend is written in Tsonic and is compiled together with the frontend. It reads the classes of `src/program` and `src/core` directly. The [design of core and Program](../../spec/current/lld/00-core-and-program.md) describes them.
+A backend is written in Tsonic and is compiled together with the frontend. It reads the classes of `src/program` and `src/core` directly. The [design of core and Program](../../spec/current/lld/program/checked-program.md) describes them.
 
 [inspect.ts](../examples/inspect.ts) is a small reader. It goes through the functions of a program and finds the arguments that a call can change:
 

@@ -1,6 +1,6 @@
 # 8. Failure and finish
 
-[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Evaluation](07-evaluation.md)
+[Design index](README.md) · [Core and Program](program/checked-program.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Evaluation](07-evaluation.md)
 
 This part adds `throw`, `try`, `catch` and `finally`, and completes the checks of `@drop` and `@finish` on paths with an error. `using` needs a lock and is in part 9. Part 9 also covers `closed`. Failure of an end is always keyed by the action in its context.
 
@@ -70,7 +70,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | everything else, also a loan, `Weak`, a guard and `Error` | cannot fail |
 | `Slice<T>` | cannot fail. A slice owns nothing, whatever its elements are. Writing `s[i] = value` through it releases the old element, and then the type of the element answers. |
 
-**The function in a slot.** `verify/obligations/fallible` asks `verify/effects/suppliers` what filled the whole slot. It follows a single write, move, copy or loan to a named function, a function made by `code` or an arrow. A named function and a function made by `code` have no captures. For an arrow the same question applies to its owned captures. Only when the whole release cannot fail does verify publish the supplier in [the facts](00-core-and-program.md#which-releases-can-fail). This is the same decision that selects the failed-release edge. A slot filled on two branches, a replacement, a loan for change, an input, a capture at entry to a body, a field and an element have no such proof.
+**The function in a slot.** `verify/obligations/fallible` asks `verify/effects/suppliers` what filled the whole slot. It follows a single write, move, copy or loan to a named function, a function made by `code` or an arrow. A named function and a function made by `code` have no captures. For an arrow the same question applies to its owned captures. Only when the whole release cannot fail does verify publish the supplier in [the facts](program/checked-program.md#which-releases-can-fail). This is the same decision that selects the failed-release edge. A slot filled on two branches, a replacement, a loan for change, an input, a capture at entry to a body, a field and an element have no such proof.
 
 Check the slot and its type before walking captures. An unowned slot or an infallible type ends the question. Only a supplied closure with captures needs a work list. Mark the root as seen before following its owned captures. Keep the proof of the supplier only after every such capture has passed.
 
@@ -236,7 +236,7 @@ An error during that end takes the place of the previous error. Follow the actio
 
     try { return new Tx(1); } finally { return new Tx(2); }    // FINISH02 at the second return, related to the first
 
-**A lost result.** Put Lose on the selected failure route at the [loss point](00-core-and-program.md#a-result-that-nobody-gets). The handler, finalizer and outer scopes then see the empty slot. A mandatory finish gives FINISH02 at the return. Ending a result loan is a use. A constructor keeps its object through internal handlers and finalizers. Only escape ends an undelivered receiver. A return leaving a finalizer first disposes of any older result it displaces. If the new return itself fails, its own result ends where its failure route requires.
+**A lost result.** Put Lose on the selected failure route at the [loss point](program/checked-program.md#a-result-that-nobody-gets). The handler, finalizer and outer scopes then see the empty slot. A mandatory finish gives FINISH02 at the return. Ending a result loan is a use. A constructor keeps its object through internal handlers and finalizers. Only escape ends an undelivered receiver. A return leaving a finalizer first disposes of any older result it displaces. If the new return itself fails, its own result ends where its failure route requires.
 
 **A flag of a lost result** can be read again after a break in a finalizer and a later return. Read the guards of each action before its changes. Clear the duty before ending that owner. A replacement has a separate Install even if the old end failed. A target may omit a redundant flag store only when no reader remains.
 

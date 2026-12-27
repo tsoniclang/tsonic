@@ -59,7 +59,7 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 
 `Selected` stands for an external operation too: its header has the slot of the contract. A call that is acknowledged is the same `DirectCall`, with the whole `unsafe(…)` as its node. So there is no new expression for it, no closure and no operation in core. `using` is a `Declaration` of a local with the type `Guard<T>`.
 
-The checker projects the following questions from the selected bodies, types and contracts. Only the [checked program](00-core-and-program.md) is delivered.
+The checker projects the following questions from the selected bodies, types and contracts. Only the [checked program](program/checked-program.md) is delivered.
 
 | Question | Answer |
 | --- | --- |
@@ -96,7 +96,7 @@ For the facts of typing, an `await` is a call without arguments, and `await` and
 
 ## 4. Closing and failing releases
 
-`verify/checks/forward` checks the closed starts and the starts of failed actions in [part 0](00-core-and-program.md#5-control-releases-and-failure).
+`verify/checks/forward` checks the closed starts and the starts of failed actions in [part 0](program/checked-program.md#5-control-releases-and-failure).
 
 **Closed.** Start, Await, Yield and Advance with Produce and waits can close at a pause. Skip the handlers around the pause. Close the outstanding work first or test IfReady at Yield. A failure uses the action’s FailedEnd, never the failed delivery. Preserve closing until a checked arrival ends it. A new handler inside a finalizer can still handle its own error.
 
@@ -265,11 +265,11 @@ A call standing alone as an expression statement that produces an owned `Task<T>
         await schedulerWait(100);
     }
 
-Evaluation of the call can fail before transfer. After transfer apply the Background [results in part 0](00-core-and-program.md#results). A result that must be finished is FINISH02. A loan that cannot be stored persistently is ORIGIN02.
+Evaluation of the call can fail before transfer. After transfer apply the Background [results in part 0](program/checked-program.md#results). A result that must be finished is FINISH02. A loan that cannot be stored persistently is ORIGIN02.
 
 **One decision.** Lowering of an evaluation statement in `lowering/expressions/expressions` uses the owned result only when the expression itself is a call. The core operation `Background` takes that slot before the expression scope ends. A result whose type is still open keeps the statement context until substitution. Only an owned task becomes a transfer. The verifier applies the existing persistent-storage check in `verify/releases/retention` and the existing completion obligation to the closed result. The operation consumes the task, gives no value and adds no suspension or synchronous cleanup failure. It escapes the caller for frame placement. All targets read the same operation, including for an already completed task. None infer it from the shape of a call or a discarded temporary.
 
-**Lifetime.** The thread owns its background tasks across returns, including a return from a worker entry. Apply the [entry and lifetime rules](00-core-and-program.md#where-targets-may-differ). These rules require no transfer to another thread or particular loop implementation.
+**Lifetime.** The thread owns its background tasks across returns, including a return from a worker entry. Apply the [entry and lifetime rules](program/checked-program.md#where-targets-may-differ). These rules require no transfer to another thread or particular loop implementation.
 
 **Shared tests.** Check output before and after the caller returns, normal entry completion before the task, an uncaught failure, release of a result, an escaping loan, a mandatory result and 10,000 starts from one loop. Include a method, a library call, an arrow, a parenthesized call, the arms of a conditional and a plain read. Test unused and moved names in the targets. End an idle handler whose captured owner starts save() on drop. Require the delayed mark on normal shutdown and closure of that work on entry failure. Repeat with a handler registered during that end.
 
@@ -279,7 +279,7 @@ A task has one owner. Awaiting it takes its outcome once. Moving it hands the du
 
 **Common checks.** Every target gets the same exits, including `closed` and the FailedEnd of each applicable action, outstanding obligations, live places, execution thread and possible failures. Checking a close is necessary even on a target that cannot force one. A close on another target must be safe and a running body must never retain a caller's loan. In particular CLOSE01, FINISH02, MOVE02 and SUSPEND03 apply on every target. A possible failure of cleanup still counts in the analysis of a handler and in the effects of the body.
 
-**JavaScript.** A task is a promise. Apply the task disposal rule in [part 0](00-core-and-program.md#where-targets-may-differ). A stored task that fails early remains available to its eventual await. [The target design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/05-tasks-and-threads.md) specifies the checks and the observations of promises.
+**JavaScript.** A task is a promise. Apply the task disposal rule in [part 0](program/checked-program.md#where-targets-may-differ). A stored task that fails early remains available to its eventual await. [The target design](https://github.com/tsoniclang/tsonic-js/blob/main/docs/design/lld/05-tasks-and-threads.md) specifies the checks and the observations of promises.
 
 **Immediate close on Mojo, C# and Rust.** Closing runs on the thread of the task. If an operation outside has not ended yet, exactly one of two things happens:
 

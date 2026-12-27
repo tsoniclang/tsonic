@@ -1,6 +1,6 @@
 # 5. Generics, interfaces, instances, overloads and operators
 
-[Design index](README.md) · [Core and program](00-core-and-program.md) · [Headers](01-source-to-signatures.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Unions](04-unions.md)
+[Design index](README.md) · [Core and program](program/checked-program.md) · [Headers](01-source-to-signatures.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Unions](04-unions.md)
 
 A body chooses each operation once, in the environment of its declaration. For example, if a call on `T` selects `show<T>(x: T)`, an instance with `T = int32` keeps that call even if there is a `show(x: int32)` in the same family. A call through a requirement keeps its slot until the implementation is known.
 

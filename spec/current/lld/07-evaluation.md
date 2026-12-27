@@ -1,6 +1,6 @@
 # 7. Evaluation
 
-[Design index](README.md) · [Compiler stages](../HLD.md) · [Core and Program](00-core-and-program.md) · [Rules of required evaluation](../GENERICS.md#mandatory-evaluation)
+[Design index](README.md) · [Compiler stages](../HLD.md) · [Core and Program](program/checked-program.md) · [Rules of required evaluation](../GENERICS.md#mandatory-evaluation)
 
 This file describes the interpreter: it runs one closed, verified body and gives a constant or the reason why there is none. Section 12 describes the driver around it: constants, fragments and the order of requests.
 
@@ -202,19 +202,19 @@ On an error run the remaining work of the failure route. A later error replaces 
 `ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. It also answers about types, layouts and cleanups, because a driver cannot lend the same rows as `Source` while they change. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
 
 - **To a constant.** Scalars, texts, absence, regular expressions, arrays, records and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
-- An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7). How the array was made does not matter.
+- An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](program/checked-program.md), section 7). How the array was made does not matter.
 - **From a constant.** An operand that is a constant and is taken becomes a value. An aggregate gets new objects.
 - **Copy** makes new objects for everything inside. Texts, errors, functions without an owned capture and loans are the same value again. An error holds an immutable fault, text and trail. Throwing it for the first time makes a new value with the trail. The writer still refuses an error as constant data.
 
-The private return of a request can copy a projection, as in `comptime(make()[0])`. At an ordinary transfer typing requires a move or a grant to copy. The private return has to try the active value, including the selected arm of a union. If the copy meets an interface value that owns its object or a function with an owned capture, it stops before installing the result. Repeating either would give two owners the same storage. If cleanup failed on return, both the source and [the result that nobody gets](00-core-and-program.md#a-result-that-nobody-gets) would release it.
+The private return of a request can copy a projection, as in `comptime(make()[0])`. At an ordinary transfer typing requires a move or a grant to copy. The private return has to try the active value, including the selected arm of a union. If the copy meets an interface value that owns its object or a function with an owned capture, it stops before installing the result. Repeating either would give two owners the same storage. If cleanup failed on return, both the source and [the result that nobody gets](program/checked-program.md#a-result-that-nobody-gets) would release it.
 
 `copyOf` gives a cell on success, `Prohibited` without a trail for such an owner, or null only if the account ran out. In the last case the machine gives `Refused`. The copy precedes the `Leave` that starts cleanup, so a prohibited copy gives CONST03 at the request even if a cleanup method would have thrown. A copy that succeeds lets the return and its cleanup run.
 
 ## 7. What may not run
 
-`Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Background`, `Await`, `Yield`, `Advance` with Produce, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written. See also [the rule for matching a pattern](19-regular-expressions.md#3-the-frontend). The [execution boundary](00-core-and-program.md#execution) applies only to operations with a defined evaluator rule. Pattern and Unknown calls, shared handles, weak claims, locks, atomics and platform-dependent power are outside that subset. The special compiler operation for syntax is outside the published program. Execute Element, Entry and Scalar with their own saved positions. Follow the same failed end and installation routes as a target.
+`Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Background`, `Await`, `Yield`, `Advance` with Produce, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written. See also [the rule for matching a pattern](19-regular-expressions.md#3-the-frontend). The [execution boundary](program/checked-program.md#execution) applies only to operations with a defined evaluator rule. Pattern and Unknown calls, shared handles, weak claims, locks, atomics and platform-dependent power are outside that subset. The special compiler operation for syntax is outside the published program. Execute Element, Entry and Scalar with their own saved positions. Follow the same failed end and installation routes as a target.
 
-A constructor neither waits nor yields. Its ordinary call frame has no caller-supplied receiver. As in [part 0](00-core-and-program.md), Begin allocates the object and fills the owned receiver slot of this frame. Field writes fill that object. Return delivers it, and an early failure follows the checked route for the parts already present.
+A constructor neither waits nor yields. Its ordinary call frame has no caller-supplied receiver. As in [part 0](program/checked-program.md), Begin allocates the object and fills the owned receiver slot of this frame. Field writes fill that object. Return delivers it, and an early failure follows the checked route for the parts already present.
 
 ## 8. Costs
 

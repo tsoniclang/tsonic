@@ -352,7 +352,7 @@ Every target has one layout for each closed record type, with the same type and 
 
 ## 11. Files
 
-Each file has one subject. The files of the ordinary forms call them, and [part 0](00-core-and-program.md) has the rows of core.
+Each file has one subject. The files of the ordinary forms call them, and [part 0](program/checked-program.md) has the rows of core.
 
 **Syntax and names**
 

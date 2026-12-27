@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename, join, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import { checkBoundaries, checkImport, checkMap } from "./modules.ts";
@@ -58,12 +58,33 @@ function checkCycles(graph: Map<string, string[]>) {
     for (const file of graph.keys()) visit(file);
 }
 
+// The part index assigns all chapters of a subject to the same owner.
+function chapters(directory: string): Map<string, string> {
+    const parts = new Map<string, string>();
+    const index = readFileSync(join(directory, "README.md"), "utf8");
+    const table = index.split("| Part | Contents | File |")[1]!.split("\n\n")[0]!;
+    for (const line of table.split("\n")) {
+        const part = /^\| (\d+) \|/.exec(line);
+        if (!part) continue;
+        for (const link of line.matchAll(/\]\(([^)]+\.md)\)/g)) {
+            const file = link[1]!;
+            assert.ok(!parts.has(file), "Duplicate chapter " + file);
+            parts.set(file, part[1]!.padStart(2, "0"));
+        }
+    }
+    const files = readdirSync(directory, { recursive: true, encoding: "utf8" })
+        .filter(name => name.endsWith(".md") && name !== "README.md")
+        .map(name => name.replaceAll(sep, "/"));
+    assert.deepEqual([...parts.keys()].sort(), files.sort());
+    return parts;
+}
+
 test("the written files of each stage match the low-level design", () => {
     const planned = new Set<string>();
     const written = new Set<string>();
     const owners = new Map<string, string>();
     const directory = "spec/current/lld";
-    for (const file of readdirSync(directory, { recursive: true, encoding: "utf8" }).filter(name => /^\d+-.*\.md$/.test(basename(name)))) {
+    for (const [file, part] of chapters(directory)) {
         const text = readFileSync(join(directory, file), "utf8");
         for (const line of text.split("\n")) {
             if (!/^\| (?:[a-z][a-z0-9-]*\/|index \|)/.test(line)) continue;
@@ -71,7 +92,7 @@ test("the written files of each stage match the low-level design", () => {
             assert.ok(row, file + " has an invalid file row " + line);
             const path = row[1] + ".ts";
             assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
-            if (!row[2]) owners.set(path, basename(file).slice(0, 2));
+            if (!row[2]) owners.set(path, part);
             (row[2] ? planned : written).add(path);
         }
     }

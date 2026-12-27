@@ -559,7 +559,7 @@ file has.
   interface or a bound.
 - `Unknown` is a value of a library whose type the library does not say. It is held, copied and
   passed, and has only `asString()`, `asBoolean()`, `asNumber<N>()`, which give the value or
-  `null`, and `isAbsent()`. Apply the [numeric projection rule](lld/00-core-and-program.md#results).
+  `null`, and `isAbsent()`. Apply the [numeric projection rule](lld/program/checked-program.md#results).
   `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
   whose class is `Shareable`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
   is never `Sendable` or `Shareable`, is not compared (BODY03) and is no constant (CONST03).

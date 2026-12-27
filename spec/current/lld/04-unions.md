@@ -1,6 +1,6 @@
 # 4. Unions and fixed arrays
 
-[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Places and transfers](03-ownership.md)
+[Design index](README.md) · [Core and Program](program/checked-program.md) · [Places and transfers](03-ownership.md)
 
 The same storage can be seen as a union or as the arm that a test established. A write can change the active arm. The source, verifier and backends must agree on what is being changed.
 
@@ -54,7 +54,7 @@ Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the d
 
 ## 5. Lowering and cleanup
 
-For `Test`, prepare a place once, including any computed root. Read the tag without copying the payload. A known test still evaluates its source. Use [`Widen`](00-core-and-program.md) at a union destination when the storage types differ and every possible arm fits, including after a test has excluded some arms of the source. This works for owned inputs and read loans. Narrowed reads and transfers use the typed path. Moving the active arm removes the owner of the entire union. A part of the payload cannot be moved (MOVE01), because a union has one state ([part 3](03-ownership.md)). Keep the payload alive for the destination. The emptied wrapper owes no release.
+For `Test`, prepare a place once, including any computed root. Read the tag without copying the payload. A known test still evaluates its source. Use [`Widen`](program/checked-program.md) at a union destination when the storage types differ and every possible arm fits, including after a test has excluded some arms of the source. This works for owned inputs and read loans. Narrowed reads and transfers use the typed path. Moving the active arm removes the owner of the entire union. A part of the payload cannot be moved (MOVE01), because a union has one state ([part 3](03-ownership.md)). Keep the payload alive for the destination. The emptied wrapper owes no release.
 
 After substitution allow a single remaining payload. Use the checked conversion of part 0 and preserve any nullable outer layer.
 
@@ -78,7 +78,7 @@ For a list with spreads, count individual elements while scheduling the inputs f
 
 A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. An `Index<N>` proves the bound for its extent. `Index.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
 
-Prepare the receiver and index once, in order. The array is [pinned](00-core-and-program.md) while the index is evaluated, so the index cannot change it or make a narrowed one absent, even through an arrow or an object that already has a loan of it. A change that breaks the pin gives ACCESS03, as in `a[edit(a)]` when `edit` replaces `a`. A named loan that has become unusable follows [part 3](03-ownership.md) (LOAN02). A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds its loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
+Prepare the receiver and index once, in order. The array is [pinned](program/checked-program.md) while the index is evaluated, so the index cannot change it or make a narrowed one absent, even through an arrow or an object that already has a loan of it. A change that breaks the pin gives ACCESS03, as in `a[edit(a)]` when `edit` replaces `a`. A named loan that has become unusable follows [part 3](03-ownership.md) (LOAN02). A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds its loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
 
 ### Keeping a destination valid
 

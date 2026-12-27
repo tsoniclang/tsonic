@@ -1,7 +1,7 @@
 ---
 title: "The order of release"
 description: "Follow the order in which locals, arguments, fields and elements leave a program. See what a handler can still observe when cleanup fails."
-spec: ["RESOURCES.md", "lld/00-core-and-program.md", "lld/08-failure.md", "lld/09-concurrency.md"]
+spec: ["RESOURCES.md", "lld/program/checked-program.md", "lld/08-failure.md", "lld/09-concurrency.md"]
 ---
 
 ## Release the last owner first

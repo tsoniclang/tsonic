@@ -1,6 +1,6 @@
 # 0. Verifying cleanup
 
-[The checked program](00-core-and-program.md#5-control-releases-and-failure) owns the exit grammar and execution order. This chapter describes how to check those answers. [Implementation files](00-program.md#files) assign the work.
+[The checked program](checked-program.md#5-control-releases-and-failure) owns the exit grammar and execution order. This chapter describes how to check those answers. [Implementation files](construction-and-queries.md#files) assign the work.
 
 ## Verification
 
@@ -14,7 +14,7 @@ Use hand-authored bodies with independently expected recipients and ordered effe
 
 | Case | Distinguishing observation |
 | --- | --- |
-| [Ticket](00-core-and-program.md#one-body-from-source-to-departures) with zero and three successful rounds | Normal, failed call, failed delivery and closed wait each reach record and the ticket end once. Only close ends the outstanding work. |
+| [Ticket](checked-program.md#one-body-from-source-to-departures) with zero and three successful rounds | Normal, failed call, failed delivery and closed wait each reach record and the ticket end once. Only close ends the outstanding work. |
 | Yield, then close before and after handoff | The first producer ends the item. The second leaves it to its recipient. A failed end continues with the remaining actions. |
 | Return displaced by a failing end | An ordinary result is lost at the selected region. A constructor handler can still read and complete its receiver. |
 | Two orders of field arrival, then replacement | Check reverse acquisition until complete. Replacement retains rank, even on a failed old end. |

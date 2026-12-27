@@ -466,7 +466,7 @@ Both the comparison and the separate measurement of the compiler read their inpu
 
 ### Errors on the way out
 
-The last error leaves ([part 0](00-core-and-program.md), section 5). If a body throws E and releases throw A and B in that order, the caller receives B. The cases check both the error and the order. Shared paths below are relative to `test/cases/corpus/failure`. Cases that observe immediate task or sequence cleanup are relative to `test/cases/failure` in `tsonic-mojo`.
+The last error leaves ([part 0](program/checked-program.md), section 5). If a body throws E and releases throw A and B in that order, the caller receives B. The cases check both the error and the order. Shared paths below are relative to `test/cases/corpus/failure`. Cases that observe immediate task or sequence cleanup are relative to `test/cases/failure` in `tsonic-mojo`.
 
 | Files | Observation |
 | --- | --- |
@@ -549,9 +549,9 @@ A project with more than 100000 bytes of source is compiled three times in a pro
 
 ## Tests by subject
 
-Use the [part 0 control cases](00-releases.md#independent-tests) as independent fixtures. Include an error that reaches a catch only through cleanup, a failed close of a held request, a handoff between pause and close, distinct entry and execution failures, a field replacement retaining its rank and a read of a borrowed map entry in a finalizer. Compare the observable order to the expected trace.
+Use the [part 0 control cases](program/releases.md#independent-tests) as independent fixtures. Include an error that reaches a catch only through cleanup, a failed close of a held request, a handoff between pause and close, distinct entry and execution failures, a field replacement retaining its rank and a read of a borrowed map entry in a finalizer. Compare the observable order to the expected trace.
 
-For [prefix permission](00-core-and-program.md#prefix-links) check the published answer and the execution separately. Each row is a required test. Use an ordinary text and a list with a whole first spread where applicable.
+For [prefix permission](program/checked-program.md#prefix-links) check the published answer and the execution separately. Each row is a required test. Use an ordinary text and a list with a whole first spread where applicable.
 
 | Construction or path | Required observation |
 | --- | --- |

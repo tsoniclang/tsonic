@@ -8,7 +8,7 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 
 | Part | What it owns | Start here |
 |---|---|---|
-| A. Contract | Review the eight promises, ordered steps, lifetime rules, ways out, checked facts and boundary together. A missing required answer stops delivery. | [Promises](../HLD.md), [operations](00-core-and-program.md), [lifetime rules](details/03-loans.md), [ways out](00-core-and-program.md#5-control-releases-and-failure), [program](00-core-and-program.md#7-declarations-values-and-entry-points), [target queries](24-native-targets.md) |
+| A. Contract | Review the eight promises, ordered steps, lifetime rules, ways out, checked facts and boundary together. A missing required answer stops delivery. | [Promises](../HLD.md), [operations](program/checked-program.md), [lifetime rules](details/03-loans.md), [ways out](program/checked-program.md#5-control-releases-and-failure), [program](program/checked-program.md#7-declarations-values-and-entry-points), [target queries](24-native-targets.md) |
 | B. Language | Explain each feature in terms of A. A loan in a feature follows the same numbered rule as any other loan. | 2–6, 8–9, 15, 17–20, 22–23, 25 and 27–30. Numeric bounds belong to 5. |
 | C. Inside | Choose how to obtain and check the answers. Preserve all behavior, including diagnostics and limits. | 1, [checker](details/03-checker.md), 7. The implementation sections of a feature stay beside their rule. |
 | D. Surroundings | Supply modules and descriptions, run builds and test the contracts. | 10–14, 16 and 21, including the case format and description examples. |
@@ -19,21 +19,21 @@ A promise or an answer read by another stage belongs to the contract even when i
 
 | Part | Contents | File |
 | ---: | --- | --- |
-| 0 | core and `Program` | [The checked program](00-core-and-program.md) · [Implementation and views](00-program.md) · [Verifying cleanup](00-releases.md) |
+| 0 | core and `Program` | [The checked program](program/checked-program.md) · [Implementation and views](program/construction-and-queries.md) · [Verifying cleanup](program/releases.md) |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) |
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) |
-| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) · [checker method](details/03-checker.md) |
+| 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) · [checker method](details/03-checker.md) · [loans](details/03-loans.md) |
 | 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) |
-| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) |
+| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) · [numeric bounds](details/05-numeric-bounds.md) |
 | 6 | closures, retention | [06-closures.md](06-closures.md) |
 | 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) |
 | 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) |
 | 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) |
 | 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) |
 | 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) |
-| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) |
+| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) · [case format](details/12-case-format.md) |
 | 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) |
-| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) |
+| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) · [description examples](details/14-examples.md) |
 | 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) |
 | 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) |
 | 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) |

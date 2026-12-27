@@ -21,7 +21,7 @@ Iteration, asynchronous functions and generators share the rules below. See [tar
     }
 
 - A class takes part by `implements`, never by having the methods. Arrays, lists and slices implement it. An interface value and a bound `T extends Indexed<U>` work as well.
-- Evaluate the source once. For Indexed, ask for the count once before the first item and use an index. For a built-in traversal the [Advance item](00-core-and-program.md#traversal) fixes the request and position.
+- Evaluate the source once. For Indexed, ask for the count once before the first item and use an index. For a built-in traversal the [Advance item](program/checked-program.md#traversal) fixes the request and position.
 - `at` stays an ordinary call that can fail. The number from `count()` says how often the loop asks, and not that every place exists: a list of a library can become shorter during the loop, because others hold it too. Then `at` fails, and nothing invalid is read. Arrays, lists and slices of the language need no check, because they cannot change during the loop.
 - After type arguments are put in, a type must have exactly one `Indexed<T>`. Two are an error at the source.
 - The loan of the source lasts until the loop is left on every way, also if `item` is not used. If the source is a temporary, it lives as long, and no item can leave the loop.
@@ -42,7 +42,7 @@ Iteration, asynchronous functions and generators share the rules below. See [tar
 
 `yield* source` is `Relaying { source, element }`. The operand has the type of the sequence of the body: another type is BODY02.
 
-**Lowering.** Evaluate the source once. Use the [checked traversal](00-core-and-program.md#traversal) for arrays, lists, slices, maps, sets, text and producers. The loop owns a source slot. Each round owns the request output, any projections, the binding and its body. The source loan lasts for the loop, including the supporting temporaries. A change that would invalidate it is LOAN02. For an owned producer end unrelated preparation temporaries before requesting the first item.
+**Lowering.** Evaluate the source once. Use the [checked traversal](program/checked-program.md#traversal) for arrays, lists, slices, maps, sets, text and producers. The loop owns a source slot. Each round owns the request output, any projections, the binding and its body. The source loan lasts for the loop, including the supporting temporaries. A change that would invalidate it is LOAN02. For an owned producer end unrelated preparation temporaries before requesting the first item.
 
 For example a map loop uses Entry. After Advance succeeds lend the key and value at the same position. A continue runs the round’s finalizers and ends its loans before the next request. Never prefetch an item. For `yield*` pass a delivered item to Yield. Preserve the outer producer’s cleanup on failure and close.
 
@@ -109,9 +109,9 @@ A program that waits for something begins with a `main` that gives a task:
     }
 
 - `main` has no inputs and no type parameters, and its result is `void` or exactly `Task<void>`, after names for types are resolved. Every other result is ENTRY02, also `Task<int32>`, `Task<never>`, a task of a task and a task that can be `null`. The type decides, as for every call: a `main` that is not `async` and returns a `Task<void>` is the same for the program.
-- **The start owns the task.** The entry waits under [part 0](00-core-and-program.md#where-targets-may-differ). Release the task and its owned values before the program ends.
-- An error from `main` before or after an await follows the same [uncaught error rule](00-core-and-program.md#results) as an error from an ordinary function.
-- Leaving `main` ends ownership of its locals. Distinguish their [task disposal](00-core-and-program.md#where-targets-may-differ) from the lifetime of background work. Wait in `main` for required work, as in `await server.closed()`.
+- **The start owns the task.** The entry waits under [part 0](program/checked-program.md#where-targets-may-differ). Release the task and its owned values before the program ends.
+- An error from `main` before or after an await follows the same [uncaught error rule](program/checked-program.md#results) as an error from an ordinary function.
+- Leaving `main` ends ownership of its locals. Distinguish their [task disposal](program/checked-program.md#where-targets-may-differ) from the lifetime of background work. Wait in `main` for required work, as in `await server.closed()`.
 - **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. The clean-up of the program is not promised then.
 - The task goes on as every other one of the target does (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.
 
@@ -182,7 +182,7 @@ Expose the before-first-step disposition, yielded ownership and each resume or c
 
 **`yield*`** in an async generator takes both kinds of sequence with the same item type. The operand has no expected type then, because two are possible. An operand of any other type is BODY02 with the type of the body's own sequence.
 
-**Work held at suspension.** Use the outstanding and ready homes of the [checked frame](00-core-and-program.md#6-verified-bodies). Neither is a second owner in the live list. An item with a duty still held at Yield is ended only under IfReady. Claiming it first clears that occupancy. These operations alone do not change threads or require Sendable.
+**Work held at suspension.** Use the outstanding and ready homes of the [checked frame](program/checked-program.md#6-verified-bodies). Neither is a second owner in the live list. An item with a duty still held at Yield is ended only under IfReady. Claiming it first clears that occupancy. These operations alone do not change threads or require Sendable.
 
 **Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)). With `yield* other()` this is one finding, at the statement and with the class. The other sequence is not reported as well, because it is lost for the same reason. In a loop that does `yield move(t)` both are reported: the loop over `plain()` can be closed at every `yield`, whatever is yielded there.
 
@@ -218,12 +218,12 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 | Method | Result |
 | --- | --- |
 | `v.asString()`, `v.asBoolean()` | the value, or `null` if it is something else |
-| `v.asNumber<N>()` | `N` or `null` under the [numeric projection rule](00-core-and-program.md#results) |
+| `v.asNumber<N>()` | `N` or `null` under the [numeric projection rule](program/checked-program.md#results) |
 | `v.isAbsent()` | whether it is no value |
 | `Unknown.from(x)` | an `Unknown` from a text, a truth value, a number, `null` or a handle |
 
 - It can be held, copied and passed to a library. It has no fields and no operators. `===`, `is` and a type argument do not show what is inside. Only the methods of the table do.
-- `Unknown` has its own type. In `Unknown | string` a text inside the wrapper remains distinct from the outer string alternative. See the [results in part 0](00-core-and-program.md#results) for the two levels of absence. `Unknown.from(null)` passes null to a library.
+- `Unknown` has its own type. In `Unknown | string` a text inside the wrapper remains distinct from the outer string alternative. See the [results in part 0](program/checked-program.md#results) for the two levels of absence. `Unknown.from(null)` passes null to a library.
 
 - An argument of type `never` is allowed under [the rule for abrupt evaluation](02-functions.md#5-verification). In `Unknown.from(fail())` the argument ends control before the call, so there is no value to wrap.
 - Nothing becomes `Unknown` without `Unknown.from(x)`. An object of a class of the program cannot, because the library could keep and change it.
@@ -239,7 +239,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 - `asNumber` needs exactly one argument between the angle brackets (SIG03). Ask for a written type as in any call with a type parameter. A value there gives KIND03. The type has to be a number type (RESOURCE01), as in `Atomic<T>`. The ordinary check of a written type argument first rejects `void` with SIG01. A type parameter is refused as there.
 - `Unknown` has the low rank of every name of the language. `new Unknown()` is CALL05, any other member FIELD04.
 
-**What a backend does.** Every operation is a `Call` with a `BuiltInTarget` of the family `unknown`. None can fail. The `Unknown` in front of the member is lent for reading. See the [results in part 0](00-core-and-program.md#results) for the exact tests on the value.
+**What a backend does.** Every operation is a `Call` with a `BuiltInTarget` of the family `unknown`. None can fail. The `Unknown` in front of the member is lent for reading. See the [results in part 0](program/checked-program.md#results) for the exact tests on the value.
 
 | Constant | Input | Type of the target | Result |
 | --- | --- | --- | --- |
@@ -270,7 +270,7 @@ Not supported: moving a field out of an owned object without putting something b
 | Area | Part |
 | --- | --- |
 | syntax | `of`, `for await`, `async` for methods and arrows, `*` for methods, `yield*` |
-| core | One `Loop`. Lower `Indexed` with an explicit index and calls. [`Advance`](00-core-and-program.md#traversal) supplies the next element position, entry position, scalar or produced item. Both `for await` and `yield*` use `Produce`. |
+| core | One `Loop`. Lower `Indexed` with an explicit index and calls. [`Advance`](program/checked-program.md#traversal) supplies the next element position, entry position, scalar or produced item. Both `for await` and `yield*` use `Produce`. |
 | typing | one file for the sources of a loop; one answer to what kind of function a body is |
 | verify | the ordinary rules, which look at the step too: inputs, results, failure, close, threads. For threads also the task that is waiting, the inner sequence and an item that is not taken yet. |
 | program | `AsyncSequence` beside `Task` and `Sequence` |

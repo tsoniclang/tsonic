@@ -18,7 +18,7 @@ The checker propagates facts for individual places, including a pair where the r
 
 The shared compiler chooses the meaning and order of operations and proves the obligations of each departure. The target chooses a native representation and executes those answers. A target does not recover a traversal, a place relationship or a cleanup decision from a pattern of smaller operations.
 
-The [checked program](lld/00-core-and-program.md) is the single definition of that boundary. It states the [required capabilities](lld/00-core-and-program.md#what-the-target-supplies), the [permitted observable differences](lld/00-core-and-program.md#where-targets-may-differ) and the [test for extending the vocabulary](lld/00-core-and-program.md#8-how-the-vocabulary-grows). [Intermediate forms and derived views](lld/00-program.md) serve compilation or presentation and confer no further semantics.
+The [checked program](lld/program/checked-program.md) is the single definition of that boundary. It states the [required capabilities](lld/program/checked-program.md#what-the-target-supplies), the [permitted observable differences](lld/program/checked-program.md#where-targets-may-differ) and the [test for extending the vocabulary](lld/program/checked-program.md#8-how-the-vocabulary-grows). [Intermediate forms and derived views](lld/program/construction-and-queries.md) serve compilation or presentation and confer no further semantics.
 
 ## First condition: native first
 
@@ -191,9 +191,9 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 
 A body is a tree of blocks holding flat operations. An `Operand` reads a place or a constant. A `Taken` supplies a prepared temporary or a constant. For example, `combine(first, await second())` can borrow first into t0, call second into t1, await t1 into t2 and call combine with t0 and t2. The usual suspension rules apply to the loan in t0.
 
-A [place](lld/00-core-and-program.md#2-slots-and-places) names storage by a root and a path. For example, a loan of a field keeps both the way to that field and the access it requires.
+A [place](lld/program/checked-program.md#2-slots-and-places) names storage by a root and a path. For example, a loan of a field keeps both the way to that field and the access it requires.
 
-The [definition of the checked program](lld/00-core-and-program.md#the-checked-program) gives the closed row grammar, validation obligations and execution rules. [Section 3](lld/00-core-and-program.md#3-operations) lists every operation with its fields, order and ways out. Intermediate forms used for generic proofs and compile-time work stop before publication.
+The [definition of the checked program](lld/program/checked-program.md#the-checked-program) gives the closed row grammar, validation obligations and execution rules. [Section 3](lld/program/checked-program.md#3-operations) lists every operation with its fields, order and ways out. Intermediate forms used for generic proofs and compile-time work stop before publication.
 
 **Releases.** For each way out the checker lists what ends, in what order and where execution goes next. End the last temporary first, then work back through the declarations from the last to the first, even after reassignment. For an unfinished object end only the fields already filled, last filled first.
 
@@ -207,9 +207,9 @@ Record logical occupancy even when there is no observable hook. Keep the conditi
 
 **Arguments.** Prepare arguments in order. Until `Call` takes them, the caller remains responsible for its temporaries and ends them on failure. At the call the callee takes the owned inputs. An implicitly copied reading input is lent from its temporary. An input named by an origin of the result is lent from its own place ([Ownership](OWNERSHIP.md#inputs-that-are-copied)).
 
-The [operation rules](lld/00-core-and-program.md#3-operations) define the possible outcomes. Verification applies them with the selected call effects and publishes `Verified.fails` for the operation. A later cleanup failure has its own departure. Every operation has an `Origin` with its syntax node and role for diagnostics.
+The [operation rules](lld/program/checked-program.md#3-operations) define the possible outcomes. Verification applies them with the selected call effects and publishes `Verified.fails` for the operation. A later cleanup failure has its own departure. Every operation has an `Origin` with its syntax node and role for diagnostics.
 
-The [block tree](lld/00-core-and-program.md#3-operations) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. All consumers follow that order. A target can express every body without an unstructured jump.
+The [block tree](lld/program/checked-program.md#3-operations) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. All consumers follow that order. A target can express every body without an unstructured jump.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
@@ -228,7 +228,7 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 
 An element or entry is a step of a place. A slice operation lends a part, and a successful `Split` relates the two resulting loans to that particular split. Verify tracks reach and exclusion through these operations and their projected places. It never decides access by a type name. `Pin` allows changes inside its place, so it cannot protect a loop source by itself.
 
-**Iteration.** Lowering uses one `Loop`. For `Indexed` it reads the count once and calls `at` at each index. These calls can fail. For a built-in traversal, [`Advance`](lld/00-core-and-program.md#traversal) states the request and the exhaustion block explicitly. The target never infers the traversal from the source type.
+**Iteration.** Lowering uses one `Loop`. For `Indexed` it reads the count once and calls `at` at each index. These calls can fail. For a built-in traversal, [`Advance`](lld/program/checked-program.md#traversal) states the request and the exhaustion block explicitly. The target never infers the traversal from the source type.
 
 | Source | Request | Item |
 | --- | --- | --- |
@@ -275,9 +275,9 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 ## 8. The program that backends read
 
-`Program`: modules, declarations, types, constants, admitted closed bodies with ordered actions, live backing, guarded cleanup and exact destinations in stable order, external requirements. All as the unions above, read only. Program supplies the closed call contract of each interface slot, including slots without a local implementation. The exact types are in the [low-level design of core and Program](lld/00-core-and-program.md). The [optional placement view](lld/00-program.md#placement-at-one-use) gives independent permissions to evaluate at a use and to read the original place. A writer can still retain a temporary for native reasons.
+`Program`: modules, declarations, types, constants, admitted closed bodies with ordered actions, live backing, guarded cleanup and exact destinations in stable order, external requirements. All as the unions above, read only. Program supplies the closed call contract of each interface slot, including slots without a local implementation. The exact types are in the [low-level design of core and Program](lld/program/checked-program.md). The [optional placement view](lld/program/construction-and-queries.md#placement-at-one-use) gives independent permissions to evaluate at a use and to read the original place. A writer can still retain a temporary for native reasons.
 
-`Program` lends [rows and layouts](lld/00-core-and-program.md#7-declarations-values-and-entry-points)
+`Program` lends [rows and layouts](lld/program/checked-program.md#7-declarations-values-and-entry-points)
 to the backend. A [`Kind`](lld/01-source-to-signatures.md#6-types) is
 a position in the shared type vocabulary. A backend can copy a position
 and consult the vocabulary without copying a row.
@@ -295,7 +295,7 @@ The checks REF01 to REF04 for references from another program are removed togeth
 Each backend has its own repository and native executable. The public
 [`tsonic` script](lld/21-command.md#12-installation-with-npm) starts the selected
 compiler, or the configured compilers in project order. The [compiler build](lld/10-self-build.md#native-commands)
-is independent of the language of the generated files. All use the same frontend and [command](lld/21-command.md). The backend reads [`Program`](lld/00-core-and-program.md) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
+is independent of the language of the generated files. All use the same frontend and [command](lld/21-command.md). The backend reads [`Program`](lld/program/checked-program.md) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
 
 All four native commands use the [same input and output rules](lld/21-command.md#7-writing-the-output).
 The [release](lld/21-command.md#release-archives) contains 26 packages across the two hosts.

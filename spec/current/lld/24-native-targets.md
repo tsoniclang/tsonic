@@ -1,8 +1,8 @@
 # Part 24: what a native target gets
 
-Every writer reads one checked Program. [Part 0](00-core-and-program.md#the-checked-program) defines its meaning. Selection gives what the output needs. State identifies the occupied storage and its permitted uses. Structure follows the parts of a closed type. Control gives the next work and destination. The writer chooses syntax, layout, ABI and platform support.
+Every writer reads one checked Program. [Part 0](program/checked-program.md#the-checked-program) defines its meaning. Selection gives what the output needs. State identifies the occupied storage and its permitted uses. Structure follows the parts of a closed type. Control gives the next work and destination. The writer chooses syntax, layout, ABI and platform support.
 
-Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refers to published rows, may includes every possibility, must grants permission only with a proof. Analyses run on demand after verification. They cannot reject the language. A missing required fact, foreign id or inconsistent witness stops publication. Empty means none, Impossible requires a proof, an unavailable optimization requires the general representation. An unsupported platform operation has a Refusal.
+Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact refers to published rows, may includes every possibility, must grants permission only with a proof. Analyses run on demand after verification. They cannot reject the language. A missing required fact, foreign id or inconsistent witness stops publication. Empty means none, Impossible requires a proof, an unavailable optimization requires the general representation. An unsupported platform operation has a Refusal.
 
 ## 1. Files
 
@@ -35,7 +35,7 @@ These are internal interfaces between shared and the writers. They are not a pub
 | `base` and `platform` | Numeric domains, text, identity, immutable runs, containers, diagnostics and the platform operations needed to write source. No route from a container to a program builder. |
 | `types` and `core` | Only the identifiers, enums, operation, operand, signature, checked body, result and storage row types of part 0, the closed type forms of part 1, the tests on those forms and the operation constants of part 0. Read a row only through its body or Program. No construction of a verified row. |
 | `program/rows` | Program and the return types of the queries of part 0 sections 6 and 7. A read-only projection of those fields. No mutation of the source tables. |
-| `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess and the [placement view](00-program.md#placement-at-one-use). Read ordered operation and action uses. They cannot grant a loan or add a destination. |
+| `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess and the [placement view](program/construction-and-queries.md#placement-at-one-use). Read ordered operation and action uses. They cannot grant a loan or add a destination. |
 | `program/targets/releasing`, `program/targets/shared-owners` | Construct `Releasing(program, selected, own)` and `SharedOwners(program, selected)` for the same selection. Read has, throws, hookThrows, group and reached, cross respectively. |
 | `program/targets` | The read-only kernel plan of part 25 for selected launches and the selection and facts below and their projections. Only a selected program supplies checked results. The writer supplies entries, marked external uses, storage needs and its available links. |
 | Shared queries for loans, names and target access | LoanFlow, LoanSources, the projection and crossing queries of part 0, selected public names, checked attributes and the operations allowed by parts 27 to 30. No target invokes verification, typing, lowering, instance creation or the evaluator to replace an answer. |
@@ -115,7 +115,7 @@ The program is closed, and a function type never becomes another one, so all fun
 
 **What comes from outside** (`program/types/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. For an interface given to outside code, follow every declared slot. For an interface received from outside, follow a slot when the program reaches a call to it. In both cases use the closed requirement signature, skipping the receiver. A slot needs no local implementation to carry a value. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
 
-The received and supplied sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](00-program.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
+The received and supplied sets of `Outside` also answer whether a function type crosses in either direction. [The loans of a program](program/construction-and-queries.md) use both sets for this question. A call that can reach an unknown body still depends only on what the program can receive.
 
 | Question | Begins at |
 | --- | --- |
@@ -208,7 +208,7 @@ No operation of the language starts a thread. So a value can only get there thro
 
 ### Owned parts and release groups
 
-A field, element, key, mapped value, union member, owned capture, possible implementing class or payload of Shared, Mutex or Atomic is owned. Stop at a loan, Weak or guard and at a task or sequence result whose close is a call. Group by strongly connected components of ownership even for plain ends. Give no group outside a cycle. A [chain of values](00-core-and-program.md#5-control-releases-and-failure) must not require a call stack proportional to its length.
+A field, element, key, mapped value, union member, owned capture, possible implementing class or payload of Shared, Mutex or Atomic is owned. Stop at a loan, Weak or guard and at a task or sequence result whose close is a call. Group by strongly connected components of ownership even for plain ends. Give no group outside a cycle. A [chain of values](program/checked-program.md#5-control-releases-and-failure) must not require a call stack proportional to its length.
 
 | Mark | Seed and propagation |
 | --- | --- |
@@ -243,7 +243,7 @@ In run, Replace ends the old occupant and Install stores the held task. The succ
 
 Read part 0 on the selected verified body. Start names the site with its waiting and closing contexts. A point within this departure uses the same start and the current action id. A start is possible exactly when its answer is Possible. For each possible start follow the route to its destination even when it has no work. Crossing intervals give scopes left inside out. Arrival gives the surviving context. Use replaced on Replace starts. Read deliveries and close from the selected frame. Ready and delayed use the same delivery start.
 
-On a failed end switch to its FailedEnd start with the active context. Keep the remaining suffix, installation, lost result and new destination. Classify failures of replacement, shortening and scope ends by their corresponding possible starts and actions. Separate the body error from a failing close of its active Advance iterator. A failed next has consumed that iterator. Apply the asynchronous iteration rule in [part 0](00-core-and-program.md#where-targets-may-differ) to a failing close. The close begins before the action ending an outstanding request. Its failure stays in the closing context. At ResumeWaiting continue the scope intervals of the entering start until the next start.
+On a failed end switch to its FailedEnd start with the active context. Keep the remaining suffix, installation, lost result and new destination. Classify failures of replacement, shortening and scope ends by their corresponding possible starts and actions. Separate the body error from a failing close of its active Advance iterator. A failed next has consumed that iterator. Apply the asynchronous iteration rule in [part 0](program/checked-program.md#where-targets-may-differ) to a failing close. The close begins before the action ending an outstanding request. Its failure stays in the closing context. At ResumeWaiting continue the scope intervals of the entering start until the next start.
 
     project(program: Program, bodies: BodyList, body: uint32,
             retained: List<TypeId | PlaceId | RemainingPartsId | ActionId>) → Projection

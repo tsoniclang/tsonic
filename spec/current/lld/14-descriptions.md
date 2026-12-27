@@ -305,7 +305,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
-**An asynchronous result.** Publish the [three effects](00-core-and-program.md#7-declarations-values-and-entry-points) for the selected operation. Entry failure gives no result. A task or producer successfully returned can fail at await or request. Ending that particular work can fail independently. Neither later possibility is excluded by successful entry or by lack of an entry error. Apply the same [thread and transfer obligations](09-concurrency.md#8-external-operations) to every supplier.
+**An asynchronous result.** Publish the [three effects](program/checked-program.md#7-declarations-values-and-entry-points) for the selected operation. Entry failure gives no result. A task or producer successfully returned can fail at await or request. Ending that particular work can fail independently. Neither later possibility is excluded by successful entry or by lack of an entry error. Apply the same [thread and transfer obligations](09-concurrency.md#8-external-operations) to every supplier.
 
 **What holds for native files on every target.** A native file is code of the platform. Its functions have the types of the platform that the target gives for the types in the declaration, and it uses nothing of the output.
 

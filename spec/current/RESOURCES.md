@@ -385,13 +385,13 @@ function f(w: owned<Tx | K | null>, b: boolean): void {
   No implicit conversion from a borrowed object. Identity, not an allocation
   address, is the observable relation.
 - `handle.weak()` creates a `Weak<T>`. `weak.upgrade()` returns an owned
-  `Shared<T> | null` under the [last strong release rule](lld/00-core-and-program.md#results).
+  `Shared<T> | null` under the [last strong release rule](lld/program/checked-program.md#results).
   A concurrent upgrade acquires first or fails. Weak
 
   bookkeeping can outlive the payload. Strong cycles require design with weak links,
   without an implicit collector or finalization promise.
 - Mutation through read access is restricted to contracted primitives.
-  For `Atomic` use [the base operations](lld/00-core-and-program.md#results). Device storage has separate
+  For `Atomic` use [the base operations](lld/program/checked-program.md#results). Device storage has separate
 
   [atomic operations](GPU.md#two-threads-at-one-place) supplied by a library. No unsynchronized view
   of its cell. `Mutex<T>` owns its payload; it does not bestow authority
@@ -421,7 +421,7 @@ even if the last field access occurred earlier. No unlock on failed entry,
 escaping loan, moved guard or second grant through an alias.
 
 Statically reject a nested acquisition of a definitely held identity.
-For dynamic reentry and synchronization apply [Lock](lld/00-core-and-program.md#results).
+For dynamic reentry and synchronization apply [Lock](lld/program/checked-program.md#results).
 The owner is the current synchronous execution on its thread, including
 nested callbacks. It cannot migrate with a live guard. There is no
 guarantee against multi-lock deadlock. Detection applies only to a lock

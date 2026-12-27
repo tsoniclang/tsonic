@@ -140,7 +140,7 @@ The callee is evaluated before the arguments and is held until the call. It is a
 
 CALL01 is at a callee that is not a function, CALL02 at a wrong number of arguments.
 
-`ValueTarget.callee` is a `Taken` ([part 0](00-core-and-program.md)). When it is a slot, the `Call` uses that slot. So `verify` sees all loans of the captures at every call, and a changed place gives LOAN02 at the next call.
+`ValueTarget.callee` is a `Taken` ([part 0](program/checked-program.md)). When it is a slot, the `Call` uses that slot. So `verify` sees all loans of the captures at every call, and a changed place gives LOAN02 at the next call.
 
 A declared function as a value is a `CallableConstant`. Only a function with one declaration and without type parameters is a value. Another one is BODY05, also if the expected type would leave one choice. An arrow that calls it takes its place, as in `n => format(n)`.
 
@@ -173,7 +173,7 @@ For each position record who is kept, through which destination and for how long
 
 For each capture the operation before is a `Borrow`, a `Copy` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
 
-The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, a `Copy` of an eligible value, or a `Move`. Whether the environment can lie in the frame that made it is no fact in core. JavaScript has no choice and does not ask. For other targets `Program` answers it for each `ClosureBuild` ([Core and Program](00-core-and-program.md), section 7).
+The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, a `Copy` of an eligible value, or a `Move`. Whether the environment can lie in the frame that made it is no fact in core. JavaScript has no choice and does not ask. For other targets `Program` answers it for each `ClosureBuild` ([Core and Program](program/checked-program.md), section 7).
 
 A closure releases its owned captures, the last one first (03, section 3). A type that contains a function has a release with an empty `Cleanup`, because only the value knows what it owns. `evaluate` has all operations already.
 

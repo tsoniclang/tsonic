@@ -1,6 +1,6 @@
 # 0. Building and reading the checked program
 
-[Part 0](00-core-and-program.md) defines every published row and its meaning. This chapter assigns implementation responsibilities, including [release verification](00-releases.md), and defines optional views. A view cannot introduce an operation, owner, exemption or execution path.
+[Part 0](checked-program.md) defines every published row and its meaning. This chapter assigns implementation responsibilities, including [release verification](releases.md), and defines optional views. A view cannot introduce an operation, owner, exemption or execution path.
 
 ## Files
 
@@ -19,11 +19,11 @@
 | core/operations/build | Value construction, unpacking, widening and compile-time syntax | native layout |
 | core/operations/call | Calls and selected targets, including unresolved template calls | selection |
 | core/operations/control | Structured control, suspension and traversal | |
-| core/operations/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](08-failure.md#2-which-operations-can-fail) |
+| core/operations/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](../08-failure.md#2-which-operations-can-fail) |
 | core/storage/block | `Block`: operations in order | |
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/bodies/builder | helpers of lowering that write common rows | |
-| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
+| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](../details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
 | core/bodies/inputs | Single visit of the operands of an operation, including address inputs | access rights |
 | core/bodies/uses | Ordered uses of operations and cleanup actions from their operands and destinations | support and duration |
 | core/bodies/element-uses | the one access that directly follows its bound, for a target that joins both | how a target writes it |
@@ -126,11 +126,11 @@ Prove unchanged observation, support and compatible simultaneous uses through th
 
 ### Order, selection and support
 
-**Published body forms.** `Instance.form` and `Closure.form` record whether the body waits or yields. Only a constructor names its construction slot. A synchronous `@finish` method has `terminalForm` with neither wait nor yield and no construction slot. Its owned receiver is input zero. Every other ordinary method has `ordinaryForm` even when it takes the same receiver by ownership. Closures have no terminal duty. Use the resolved finish decorator for [the terminal receiver rule](03-ownership.md) in checking and publication. Replay needs this distinction because only the terminal method discharges the receiver by ending its fields. A missing whole end cannot prove that the method is terminal.
+**Published body forms.** `Instance.form` and `Closure.form` record whether the body waits or yields. Only a constructor names its construction slot. A synchronous `@finish` method has `terminalForm` with neither wait nor yield and no construction slot. Its owned receiver is input zero. Every other ordinary method has `ordinaryForm` even when it takes the same receiver by ownership. Closures have no terminal duty. Use the resolved finish decorator for [the terminal receiver rule](../03-ownership.md) in checking and publication. Replay needs this distinction because only the terminal method discharges the receiver by ending its fields. A missing whole end cannot prove that the method is terminal.
 
 **Numbers and order.** `BodyList` gives instances and closures one number, and `SlotSpace` gives each slot of each body one. The result slots of a body share the number of its result. `Outline` numbers the blocks of a body: the root is 0, and a block has a larger number than the one around it. `written(rows, root)` lists the operations in the order of the source.
 
-**Selection and links.** Store the project’s library root module ids in `ProgramRows` before discovering entries and aliases. An application has no library roots. Use this membership even for a root whose exports supply no entries or aliases. `select(program, choices)` in [part 24](24-native-targets.md#2-selection) supplies demand for instances, closures, constants and external applications. Code rows identify the body at its defining home. Link rows preserve cross-module uses. Follow calls, function values, interface implementations, module constants and ends. Each owned outward result creates end demand from its exporting root. A borrowed result transfers no ownership. Include ends of elements discarded by built-in calls, even without a separate collection end.
+**Selection and links.** Store the project’s library root module ids in `ProgramRows` before discovering entries and aliases. An application has no library roots. Use this membership even for a root whose exports supply no entries or aliases. `select(program, choices)` in [part 24](../24-native-targets.md#2-selection) supplies demand for instances, closures, constants and external applications. Code rows identify the body at its defining home. Link rows preserve cross-module uses. Follow calls, function values, interface implementations, module constants and ends. Each owned outward result creates end demand from its exporting root. A borrowed result transfers no ownership. Include ends of elements discarded by built-in calls, even without a separate collection end.
 
 **Grouping by module.** A writer groups the selected functions and module constants by defining module. It can include another module for an export or a struct. Keep module and member order from the program. The writer chooses how to write constructors, closures, names and files. Grouping reads demand without discovering dependencies again.
 
@@ -181,7 +181,7 @@ An edge without a place comes from an operation that names no place. It is `same
 | a release of a function value | the capture that owns its value | `released` of its type | a part |
 | a release of a value of an interface | `released` of the interface | `released` of the class | a part |
 
-A function value can also come from outside or go to an outside caller. For every closed function type that crosses in either direction according to [part 24](24-native-targets.md), join its inputs and result with `outside` in both directions, once per type. This includes a function in another value and the inputs and result of a function that crosses. Every backend uses these nodes. Neither caller can know which body a value of this type will name. A type used only inside the program keeps just its local connections.
+A function value can also come from outside or go to an outside caller. For every closed function type that crosses in either direction according to [part 24](../24-native-targets.md), join its inputs and result with `outside` in both directions, once per type. This includes a function in another value and the inputs and result of a function that crosses. Every backend uses these nodes. Neither caller can know which body a value of this type will name. A type used only inside the program keeps just its local connections.
 
 A call through an interface can reach an implementation from outside. When there is no delivery in the program, its member inputs and result use `outside`. With a delivery, a missing member is an internal error. If `Outside.gives` also holds for the interface, a loan passed as an argument can go to both destinations and a borrowed result has both sources. The receiver is the object of the interface value.
 
@@ -233,9 +233,9 @@ A local source query and a whole-selection demand query are projections of the s
 
 ### What only a native target asks
 
-Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](24-native-targets.md).
+Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](../24-native-targets.md).
 
-**Start and end of a program.** For uncaught errors use the [results in part 0](00-core-and-program.md#results). The [entry and task rules](00-core-and-program.md#where-targets-may-differ) determine how long the platform runs.
+**Start and end of a program.** For uncaught errors use the [results in part 0](checked-program.md#results). The [entry and task rules](checked-program.md#where-targets-may-differ) determine how long the platform runs.
 
 ## What each stage uses
 
@@ -251,9 +251,9 @@ Who reaches the loop of the thread or a constant that is made once, what can lie
 ## Tests
 
 1. A test client writes bodies by hand through the builder. Lowering is not needed for it. Verify is tested with the smallest body for each rule, and a backend with the smallest body for each operation.
-2. Independently corrupt each class of evidence in the [publication obligations](00-core-and-program.md#well-formedness). Include an invalid step, a mismatched version, an impossible arrival, a missing empty boundary and a failing end with the wrong suffix. Publication must reject each mutation.
+2. Independently corrupt each class of evidence in the [publication obligations](checked-program.md#well-formedness). Include an invalid step, a mismatched version, an impossible arrival, a missing empty boundary and a failing end with the wrong suffix. Publication must reject each mutation.
 
    A test constructs the expected order and destinations independently of the implementation. Test-only comparisons never authorize publication.
-3. Compare bodies in the [executable subset](00-core-and-program.md#execution) against independent expectations both in the evaluator and as emitted JavaScript. Use native tests for the remaining obligations.
+3. Compare bodies in the [executable subset](checked-program.md#execution) against independent expectations both in the evaluator and as emitted JavaScript. Use native tests for the remaining obligations.
 
-See the [release cases](00-releases.md#independent-tests) for independent expectations at suspension, loss and partial construction.
+See the [release cases](releases.md#independent-tests) for independent expectations at suspension, loss and partial construction.

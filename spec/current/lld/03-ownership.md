@@ -1,6 +1,6 @@
 # 3. Classes, ownership and borrows
 
-[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Functions and scalar values](02-functions.md)
+[Design index](README.md) · [Core and Program](program/checked-program.md) · [Functions and scalar values](02-functions.md)
 
 A project with classes can run: construction, fields, methods, moves, copies, borrows, results with origins, and cleanup with `@drop` and `@finish`. Sections 1–6 describe verification. Sections 7–9 describe the source, lowering and publication.
 
@@ -145,7 +145,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 
 **What a condition says.** The rule is in [RESOURCES](../RESOURCES.md#a-union-with-a-mandatory-member): the duty has the same knowledge as the type. Typing keeps the true and the false way of a condition apart until the branch that asks for it (`Fork` in `typing/context/narrowing`). In core a condition is a tree of choices that write a temporary, and after such a choice the state of the walk is that of both ways together. So `verify/places/conditions` keeps for the answer of a condition what typing keeps: for each of the two ways, whether control can get there, and a list of places with what the value in them can need at most.
 
-Use the same condition rules with two inputs. Verification reads the course of the routine being checked. [Validation](00-core-and-program.md#evidence-for-a-branch) runs the search afresh on the finished body. Neither its incoming ownership states nor its earlier search results are inputs to validation.
+Use the same condition rules with two inputs. Verification reads the course of the routine being checked. [Validation](program/checked-program.md#evidence-for-a-branch) runs the search afresh on the finished body. Neither its incoming ownership states nor its earlier search results are inputs to validation.
 
     t1 = Test(w, null)                    // t1: yes { w: nothing }, no { }
     Choose(t1) { t2 = b } { t2 = false }  // t2: yes { w: nothing }, no { }
@@ -225,7 +225,7 @@ At ordinary block end put FINISH02, FIELD01 and MOVE02 on the closing brace wher
 
 ## 3. Releases
 
-For an owned part read the checked [end kind](00-core-and-program.md#7-declarations-values-and-entry-points). NoEnd has no release. Storage has a plain release. Cleanup follows its ordered plan. A loan relinquishes its right. Ordinary storage within a scope is ordered as follows.
+For an owned part read the checked [end kind](program/checked-program.md#7-declarations-values-and-entry-points). NoEnd has no release. Storage has a plain release. Cleanup follows its ordered plan. A loan relinquishes its right. Ordinary storage within a scope is ordered as follows.
 
 1. Named owners in reverse order of declaration. A write or a move does not change this order. It is the order of the slots in the body.
 2. Temporaries of a scope are released before its named owners. A temporary belongs to the scope of its full expression. Temporaries are released in reverse order of acquisition. This is the order of the last operation that fills each, in the order of the walk. A temporary that both arms of a choice fill comes after the ones inside the arms.
@@ -354,7 +354,7 @@ The value of an arithmetic operand is captured before later operands run. In `x 
 
 A prepared place has a root and a run of steps in the body pool. Evaluate a computed root once. Map fields to `FieldStep(position, type)`. Follow a stored loan with a `TargetStep(type)` exactly when the source use goes through it. A read or transfer uses the origin of that use. A `Borrow` into a named loan uses the declaration as the related site for later diagnostics.
 
-- A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](00-core-and-program.md) what is around the last field or element.
+- A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](program/checked-program.md) what is around the last field or element.
 - A compound assignment borrows the destination for change in the scope of the full expression. Read the old value once through that temporary, as the selected operator takes its first input: a copy for a number or a text, a loan for an operator of a class that borrows. Evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it, so it [waits](details/03-loans.md#a-loan-that-waits) until the write. The loan ends on leaving the scope. `x += x` is accepted. `x += change(x)` is not, although `x = x + change(x)` is, because a simple assignment does not hold the whole destination.
 - `replace(p, v)` borrows the place for change into a temporary, evaluates the value, and then calls the built-in operation `replace value` with both. The loan [waits](details/03-loans.md#a-loan-that-waits) until this call, as every loan for change that is an input. For verify the call is one step with a row of its own: exactly the loans of the old value go to the result, and exactly those of the new one into the place, by the rules of a `Write`. Nothing is released, and no hook runs. What the result owes is what the declared type says, or what `view` says if that is less. An ignored result is released, or refused if it has to be finished, as for every call.
 - For a method, evaluate the receiver before the written arguments. An input for change is lent at its turn, also if later ones read the place: the loan waits for the call. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
