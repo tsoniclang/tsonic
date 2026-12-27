@@ -68,7 +68,7 @@ through a reference to a compiler-generated temporary.
    A mutable or compared place cannot be replaced by a private copy.
 2. Keep a value local when its entire native use fits the activation. A stack slot is stable only until its activation ends.
    Retain one stable native cell when the backing must outlive that slot.
-   In a frame preserve the live parts, supports, parents, cursor and
+   For each crossing preserve the live parts, supports, parents, cursor and
    evaluated indices. Use stable storage wherever stableAddress requires
    it. Reproject only the supplied steps from retained backing. A call,
    subscript expression or check may never run twice. Part 5 owns timing.

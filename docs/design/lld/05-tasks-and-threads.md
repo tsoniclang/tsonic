@@ -97,11 +97,12 @@ in the frame. Save current positions separately with LivePlace.indices,
 their paths and backing for both continuation and disposal. Restore outer
 before inner. In `for(const x of xs){try{await f()}finally{use(x)}}`
 reproject `xs[at]` for the finalizer even on close. Using next would
-read the wrong element. A borrowed input or a user Indexed delivery has
-no such permission. Only use the checked live loop loans.
-For `use(new P(1),await f())` preserve `state.p=MakeP(1);` and the
-child. Close follows the checked ends. This permission for prepared
-storage never grants permission for another source loan across await.
+read the wrong element. Use the same frame rule for each checked
+crossing, including a named local, temporary or reassigned view.
+For both `const p=new P(1); use(p,await f())` and the inline construction
+keep `state.p=MakeP(1);` and the child. Save the actual incoming path
+and parent rights through their last use on success, failure and close.
+Part 9 §5 proves support and exclusion. Never grant a crossing here.
 
 The generated method receives ordinary inputs. Its wrapper builds the
 closed `Execution<T, Policy>`, installs the slots and attaches the managed
