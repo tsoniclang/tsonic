@@ -90,7 +90,7 @@ Protect native yield only where close needs a distinct path. A normal next or in
 
 ## 8. Async sequences
 
-For waiting Produce use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Advance source for the iterator. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
+For waiting Produce use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Advance source for the iterator. Expand the request as in part 4 when a rejected next must select outer work before the body can run. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
 
 For this native async iterator action only, if the body and close both fail, bind the body error to the failure route's error slot. On break or return use the close error. Keep later cleanup, loss of any pending result and the destination. A subsequent failure has its own route. Even with explicit iteration keep this same precedence.
 

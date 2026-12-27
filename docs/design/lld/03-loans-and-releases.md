@@ -16,8 +16,9 @@ Read P0 “Slots and places”, “Control, releases and failure” and “Verif
 | emit/releases/release | native statement for a retained action or type end | action order and effects |
 | emit/frame/source | access to P0 starts, actions, ordered uses and flags | deriving new control |
 | emit/releases/flags | the variables of flags, and the assignments on their edges | |
+| emit/releases/routes | case and waiting bindings shared by native edges and catches | deriving the destination or remaining work |
 | emit/releases/tails | shared JS syntax for identical remaining work in one lexical environment | deciding which work remains |
-| emit/control/scope | protected intervals, native branches and storage for a case selector | selecting the checked answer |
+| emit/control/scope | protected intervals and native branches | selecting the checked answer |
 | emit/releases/handler | catch, finally and in-place emission | handler eligibility and failed-end paths |
 | emit/releases/unwind | the release function of a type, and the step of one whose values can own each other ([section 9](#9-deep-structures)) | who calls it |
 | runtime/release.mjs | the loop over the pending work | |
@@ -111,7 +112,7 @@ Whole invokes the supplied cleanup once. Fields with ReverseAcquisition read the
 
 Use P0 “Which releases can fail”. A nonthrowing `end(slot)` or `end(place)` can omit a catch for that occupant. A present null closure has no environment. A present closure names its proved environment. Absent proof keeps the full effect. NeverFails permits a direct call. ReleaseFailureOnly still needs the cleanup escape. WrittenFailurePossible preserves direct and cleanup paths at their respective cuts.
 
-Use nested finally when it implements the actions. Share code only for matching bindings, changes and continuations. Otherwise keep the current error and a selector for the given suffix. On failure continue at `FailedEnd` after consumption with closing intact. Finish a detached range from its saved cursor. Keep the last error.
+Use nested finally when it implements the actions. Share code only for matching bindings, changes and continuations. Otherwise catch at the failing action. Index the supplied `FailedEnd` starts by action. Set the outer case and waiting bindings from that start, with closing intact. Run its local suffix and rethrow. A later error leaves instead. Read every crossed interval in order. An empty interval cannot hide a later loss in the same scope. Finish a detached range from its saved cursor. Keep the last error.
 
 For `try { return file } finally { work() }` keep the owned result pending. A handled error inside work preserves it. An escaping error can lead to Lose. Protect that end in turn with its own failure answer. Preserve the displaced payload up to the exact loss boundary in P0 “A result that nobody gets”. [Part 4](04-functions.md#8-control-flow) maps destinations. The only special collision is P0 asynchronous iteration.
 ## 9. Deep structures
