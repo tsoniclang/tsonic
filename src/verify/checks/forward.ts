@@ -206,7 +206,7 @@ export class Forward<K, V> {
             this.graph.finished(id);
             rule.record(this.graph.record(false, false));
             if (!rule.skips(id) && !rule.give(this.facts, id, reports)) return false;
-            if (spills) {
+            if (spills && !suspends(operation)) {
                 const success = this.graph.here;
                 this.graph.here = source;
                 const failed = new Passage(new Edge(id, wayFailed), null, false, true);
@@ -221,11 +221,10 @@ export class Forward<K, V> {
     // The way with an item is the first arm, and has no operations of its own.
     private advance<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, form: Advance,
         rule: mut<R>, reports: mut<Reports>): boolean {
-        const operation = form;
         const outcome = outcomeOf(course, form);
         exchangeRow(this.outcomes, id.position, outcome);
         if (outcome.fails && !this.branch(course, new Passage(new Edge(id, wayFailed), null, false, false), rule, reports)) return false;
-        if (suspends(operation) && !this.branch(course, new Passage(new Edge(id, wayClosed), null, true, false), rule, reports)) return false;
+        if (suspends(form) && !this.branch(course, new Passage(new Edge(id, wayClosed), null, true, false), rule, reports)) return false;
         appendRow<Frame<K, V>>(this.frames, new ChooseFrame<K, V>(id, this.at.next(), form.end, this.facts.mark(), this.graph.here));
         this.graph.finished(id);
         rule.record(this.graph.record(false, false));
@@ -234,13 +233,22 @@ export class Forward<K, V> {
     }
 
     // An edge that goes out from here, while control also goes on.
-    private branch<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, way: Passage,
+    private branch<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, edge: Passage | Spilling,
         rule: mut<R>, reports: mut<Reports>): boolean {
         const mark = this.facts.mark();
-        const depth = rowCount(this.frames);
+        const depth = is<Spilling>(edge) ? edge.depth : rowCount(this.frames);
         const source = this.graph.here;
-        if (way.failedEnd) this.graph.failed(0);
+        const way = is<Spilling>(edge) ? edge.way : edge;
+        const close = way.edge.way.same(wayClosed) && rule.spills(null, way.edge.operation);
+        if (way.failedEnd) this.graph.failed(is<Spilling>(edge) ? edge.scope.position + 1 : 0);
         else this.graph.leave(way.edge);
+        if (close) {
+            const closed = this.graph.here;
+            this.graph.failed(0);
+            if (!this.depart(course, way.released(), depth, rule, reports)) return false;
+            this.facts.undo(mark);
+            this.graph.here = closed;
+        }
         if (!this.depart(course, way, depth, rule, reports)) return false;
         this.facts.undo(mark);
         this.graph.here = source;
@@ -314,7 +322,7 @@ export class Forward<K, V> {
         this.graph.failed(rootScope().position + 1);
         rule.record(this.graph.record(true, way.closing));
         const failed = way.released().edge;
-        if (!rule.leave(this.facts, rootScope(), failed, reports)) return false;
+        if (!this.lose(course, rootScope(), way.released(), rule, reports)) return false;
         this.graph.exit(failed);
         return true;
     }
@@ -395,7 +403,8 @@ export class Forward<K, V> {
         const spills = rule.spills(scope, operation);
         if (!rule.forget(this.facts, scope, frame.operation, reports)) return false;
         const failed = new Passage(new Edge(operation, wayFailed), null, false, true);
-        if (spills && !this.branch(course, failed, rule, reports)) return false;
+        const depth = rowCount(this.frames);
+        if (spills && !this.branch(course, new Spilling(scope, failed, depth), rule, reports)) return false;
         this.graph.finished(frame.operation);
         return true;
     }

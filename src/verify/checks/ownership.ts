@@ -4,14 +4,14 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { ArrayBuild, Begin, ClosureBuild, Complete } from "../../core/operations/build.js";
 import { Call, elementUse } from "../../core/operations/call.js";
-import { Background, Leave, Advance, Produce, Yield } from "../../core/operations/control.js";
+import { Background, Await, Leave, Advance, Produce, Yield } from "../../core/operations/control.js";
 import { type Edge, wayClosed, wayCompleted, wayLeft } from "../../core/bodies/edge.js";
 import type { Fillers } from "../../core/bodies/fillers.js";
 import { type OperationInputs, resultOf, returnedTo, partSlots } from "../../core/bodies/inputs.js";
 import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
-import { ArmStep, FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
+import { ArmStep, FieldStep, type Place, type PlaceId, type Taken, type Step } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Move, Write } from "../../core/operations/transfer.js";
@@ -154,6 +154,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
         else if (is<Background>(row)) delivered(this.records, this.body, row.value, operation);
         else if (is<Yield | Advance>(row)) this.deliver(row, operation);
+        const outstanding: Taken | null = is<Await>(row) ? row.task : is<Yield>(row) ? row.value : is<Advance>(row) ? row.source : null;
+        if (is<Id<Slot>>(outstanding) && this.fallible.slot(outstanding)) {
+            this.fallible.note(null, operation, this.records.recording.point);
+        }
         return true;
     }
 
@@ -449,12 +453,18 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft) && !edge.way.same(wayClosed)) return;
         if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
         this.fallible.note(scope, edge.operation, this.records.recording.point);
+        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing);
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;
     }
 
-    spills(scope: ScopeId | null, operation: OperationId): boolean { return this.spilling; }
+    spills(scope: ScopeId | null, operation: OperationId): boolean {
+        if (scope === null && is<Await | Yield | Advance>(this.body.row(operation).operation)) {
+            return this.fallible.atPoint(scope, operation, this.records.recording.point);
+        }
+        return this.spilling;
+    }
 
     // From here on a hole is a new finding, also on an edge that has another one.
     record(this: mut<Ownership>, recording: Recording): void {

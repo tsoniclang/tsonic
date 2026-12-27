@@ -70,8 +70,8 @@ export function waitingReason(body: Body, item: Departing): Reason {
     if (!is<ReturnExit>(exit)) throw new Error("Waiting throw without failure");
     const value = exit.value;
     if (value === null) return new Returning(new Void());
-    const result = body.result;
-    if (result === null) throw new Error("Unexpected return payload");
+    // Inferred result arms can still differ during the template walk.
+    const result = body.slot(value);
     return new Returning(new Value(value, result.type, result.content));
 }
 
