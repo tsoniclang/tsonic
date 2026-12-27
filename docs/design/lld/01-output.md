@@ -6,7 +6,7 @@ From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, 
 
 ## 1. Directory structure
 
-Each folder holds at most 20 direct units. Files sharing a stem, including `.rules.json` and `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines. Functions have at most five explicit inputs and span at most 60 lines.
+Each folder holds at most 20 direct units. Files sharing a stem, including `.rules.json` and `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines. Prefer 500 and split by subject. Generated `unicode.mojo` has long rows. Functions have at most five explicit inputs and span at most 60 lines.
 
 This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any. A folder marked `(fixtures)` also admits test inputs and answers ending in `.ts`, `.mojo`, `.json` or `.txt` below it. List its drivers and helpers individually.
 
@@ -275,7 +275,13 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
         structure.test.mjs
-      output/output.test.mjs         the text of small bodies
+      output/
+        output.test.mjs       the text of small bodies
+        client.ts
+        generate.mjs
+        lower.mjs
+        shape.mjs
+        shape.py
       selection/selection.test.mjs      selected entries, output paths and programmatic links
       runtime/                Mojo tests of runtime operations (fixtures)
         runtime.test.mjs        builds and runs the tests of the runtime
@@ -332,11 +338,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         program.mjs           compiles the sources of a folder and writes the output
         signatures.mjs        small libraries with each kind of type in each place of a signature
 
-No authored file is longer than 600 lines, and 500 is preferred. A file is split by its subjects and not at a number of lines. `unicode.mojo` is generated and has its data in few long rows.
-
 ## 2. Imports
-
-The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules.
+The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules. [Section 9](#9-files-of-a-build) gives the build order.
 
 The following list specifies the public files of each TypeScript or
 JavaScript module. A relative import, including a type import or
@@ -384,10 +387,7 @@ forms one package from its source folders as described in section 7.
 - Test program operations by id and role. Compare text only for the specified native name, path, directive and link contracts. Never recognize a package by source spelling to change an operation.
 - `tree/intrinsic` owns prelude names that bindings can hide. The runtime catalog owns names imported from `tsonic_runtime`. The printer owns fixed syntax.
 
-The order of the folders is that of what one may use. The steps of a build run in another order, which is in [section 9](#9-files-of-a-build).
-
 ## 3. What is read from Program
-
 Follow `nextReached` for dependencies, `reached` in written order and `allOperations` for shape alone. Local printing indices use scoped ids. Pass ById and ByName requests in caller order, including repeated names. Use Selection.index for membership and Selection.demand for order, reasons and sites. Visit only Selection.attributes. Command and test callers use the same selection.
 
 | Consumer | Shared input | Mojo decision |
