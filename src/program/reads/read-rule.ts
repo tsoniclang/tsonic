@@ -11,7 +11,7 @@ import { Compare, Test } from "../../core/operations/compute.js";
 import { Choose, Loop, Scope, Protect } from "../../core/operations/control.js";
 import { Borrow, Copy, Write } from "../../core/operations/transfer.js";
 import { roleImplicitCopy } from "../../core/storage/origin.js";
-import { FieldStep, type Place, type PlaceId, selector, TargetStep } from "../../core/storage/place.js";
+import { ElementStep, FieldStep, type Place, type PlaceId, selector, TargetStep } from "../../core/storage/place.js";
 import { Pool } from "../../core/storage/pool.js";
 import type { Run } from "../../core/storage/run.js";
 import { InputSlot, type Slot, SlotUse, constantSlot, isTemporary } from "../../core/storage/slot.js";
@@ -148,7 +148,7 @@ export class Sources {
             const step = body.steps.at(body.pool.at(view.steps, i));
             if (i === 0) {
                 if (!is<TargetStep>(step)) return false;
-            } else if (!is<FieldStep>(step) && !(read && is<TargetStep>(step))) return false;
+            } else if (!is<FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) return false;
         }
         return true;
     }

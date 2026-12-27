@@ -249,7 +249,7 @@ test("closing an await ends the outstanding request even when its result require
 
 test("reading a sibling preserves an incoming field, while a later change requires the snapshot", async () => {
     const trace = await runner();
-    const observe = (await client).readsFirstField;
+    const observe = (await client).readsOriginalArgument;
     const measure = "function measure(s: string, n: uint32): uint32 { return s.byteCount + n; } ";
     for (const field of ["source: string", "readonly source: borrow<string, source>"]) {
         const receiver = `class View { ` + field + `; at: uint32;
@@ -266,4 +266,20 @@ test("reading a sibling preserves an incoming field, while a later change requir
         function grow(x: mut<View>): uint32 { x.source += "cd"; return x.source.byteCount; }
         export function run(x: mut<View>): uint32 { return measure(x.source, grow(x)); }`;
     assert.equal(trace(change, observe), false);
+});
+
+test("an incoming element uses the saved index and requires a stable list through the call", async () => {
+    const trace = await runner();
+    const observe = (await client).readsOriginalArgument;
+    const source = `function read(s: string, n: uint32): uint32 { return s.byteCount + n; }
+        function shift(i: mut<uint32>): uint32 { i += 1; return i; }
+        function index(i: uint32): uint32 { return i; }
+        export function run(xs: string[], i: uint32): uint32 {
+            let j: uint32 = i;
+            return read(xs[index(j)], shift(j));
+        }`;
+    assert.equal(trace(source, observe), true);
+    assert.equal(trace(source.replace("xs[index(j)]", "copy(xs[index(j)])"), observe), false);
+    const changed = source.replace("xs: string[]", "xs: mut<string[]>").replace("shift(j)", "grow(xs)");
+    assert.equal(trace("function grow(xs: mut<string[]>): uint32 { xs.add(\"next\"); return xs.count; } " + changed, observe), false);
 });

@@ -575,7 +575,7 @@ export function closesRequest(program: Program): boolean {
     return owner !== null && owner.same(task) && is<Always>(release.when) && !release.plain;
 }
 
-export function readsFirstField(program: Program): boolean {
+export function readsOriginalArgument(program: Program): boolean {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     const choices = nesting(code, late);
     for (let i: uint32 = code.body.rows.operations.count(); i !== 0; i -= 1) {
