@@ -36,7 +36,7 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
 | `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
-| `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
+| `limits` | the limits that matter, by dimension | the shared case budgets in `read.mjs`, including 10000 diagnostics |
 
 Keep each subject together within the file limit in section 10 of the high-level design. Write short calls, places and lists together on a line. Source lines in a list remain separate strings so that their line breaks and offsets are exact.
 
@@ -94,18 +94,15 @@ For each constant check the added text belongs to the first root. Use the same e
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](../20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace`, `ast` or an attribute directive in [part 27](../target-access/27-attributes.md), needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. Compare both texts of a module key as in [part 11](../11-interface.md). If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. If it is LINK01 at an import, 0.2.0 may have stopped at a module that it cannot read. Then the first new form of the syntax in another module of the case is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. Only the comparison with 0.2.0 omits `expectedSource`, `actualSource` and `reason`, which that interface lacks. A case with named native operations, a target form, a described library, an ambient module or a form such as an array or `Index` that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+Derive the expectation from the rule under test. Keep the source bytes, module keys, calls and positions of every case. Compare both texts of the module key as in [part 11](../11-interface.md), including for generated text. Compare diagnostics in order, including the related places, applications and the specified details. Exercise the full current input, including native facts, descriptions, ambient modules and target forms. No earlier spelling, shifted position, alternative diagnostic or internal error can stand in for the expected outcome.
 
 ## 4. The command
 
 ```sh
 node test/cases/run.mjs current [NAME ...]
-node test/cases/run.mjs released PACKAGE [NAME ...]
 ```
 
-A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0. An entry with the text of an error explains only this internal error of 0.2.0, and an entry without one explains no internal error.
-
-`npm test` runs `cases.test.mjs`. A case that does not agree with the compiler yet is committed together with the change that makes it agree.
+A name selects a case, a file or a group. Without a name run them all. Print each difference and counts of agreements and differences by group. Report call coverage separately. Exit with status 1 on any difference or internal error. `npm test` runs `cases.test.mjs` and checks the required evaluation of each call. Keep the case and the correction that makes it agree together.
 
 ### A case with a text added
 

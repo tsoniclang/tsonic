@@ -98,9 +98,7 @@ the contract bytes and the digest of each existing generation.
 
 ## 4. Measurement
 
-The commands of `test/comparisons/run.mjs` measure ([part 12](12-cases.md)): `compare` gives the time of check and emission for the released and the current compiler, each in a process of its own, `time` gives the time by stage for the current one, and `scale` shows how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
-
-A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md#11-proof), section 11, point 5).
+Use the [whole project catalog](12-cases.md#6-whole-projects) to measure the current compiler. Record checking time, emission time and output size. `time` separates stages and `scale` measures growth with input size. Peak memory is the largest resident size of the process. Record the commit, machine, inputs and results with each run. A regression on the same inputs needs an explanation and unnecessary work must be removed. Keep the architectural guarantees of [HLD section 11](../HLD.md#11-proof).
 
 ## 5. Handbook
 

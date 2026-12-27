@@ -203,7 +203,7 @@ A function keeps inputs of every mode (section 8). Taking an unfinished value in
 - `test/cases/corpus/closures/callbacks/persistent.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.
-- `test/comparisons`: random programs with closures, run against the reference ([group `closures`](12-cases.md#6-whole-projects)). Changing a rule on purpose has to fail a test.
+- `test/comparisons` checks the [1,000 programs with closures](12-cases.md#6-whole-projects) against their expected dispositions and call results. Changing a rule on purpose has to fail a test.
 
 ## Required results
 

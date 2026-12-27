@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Interface of the compiler](11-interface.md) · [High-level design](../HLD.md)
 
-A case is a program and what the language says about it: accepted, refused with these diagnostics, stopped by this limit, or not a valid project. A case is data. It does not use any object of a compiler, so the same case runs with the released compiler 0.2.0 and with the compiler of this repository.
+A case is a program and what the language says about it: accepted, refused with these diagnostics, stopped by this limit, or not a valid project. A case is data, independent of any compiler representation. Check the same complete input and expectation in shared and on each applicable target.
 
 The platform test of the pair index checks ordered keys and unchanged values across growth, collisions, duplicate insertion, removal of a suffix and reuse of the vacated positions.
 
@@ -53,11 +53,8 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/runner.mjs` | [all cases with a target](#all-cases-with-a-target) | what the target writes and how it runs |
 | `test/support/reference.mjs` | [all cases with a target](#all-cases-with-a-target) | save and compare emitted files for shared cases, generated programs and library clients without running them |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
-| `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/uses.tsonic.ts` | [declarations used by a library client](#declarations-used-by-a-library-client) in its checked program | deciding which declarations the library promises |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
-| `test/cases/comparison/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. `reasonOf` says for both commands whether an outcome of 0.2.0 is the listed one. | differences that nobody decided |
-| `test/cases/comparison/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
 | `test/cost/basics.ts` | integer chains, recursion, checked division, a floating series and text formatting | target timing |
 | `test/cost/lists.ts` | sieve, matrix multiplication, heapsort, points, words, map counts and spreading a list | target storage |
@@ -75,9 +72,9 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
 | `test/cases/bytes.mjs` | the compiler of this repository with texts in UTF-8: a copy of the frontend or of a target with the frontend whose runtime text functions count bytes | |
 | `test/cases/units.test.mjs` | the test: this compiler gives the same rows and the same program for every case with a character beyond ASCII, and with `EVERY_CASE` set for all cases. Both give modules, findings and wanted names in the same order. A number in UTF-16 is charged where the text is walked through, a pass walks through each text once, and a question for wanted modules only through the files that still want one ([part 1](01-source-to-signatures.md#2-base-and-source)) | |
-| `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, every case agrees with the current compiler and every call has its required outcome in the interpreter. No list names the cases, so a new one cannot be left out. | |
+| `test/cases/cases.test.mjs` | the test: every file is well formed, every case agrees with the current compiler and every call has its required outcome in the interpreter. No list names the cases, so a new one cannot be left out. | |
 
-The comparison with the released compiler uses `check(project)` and `call(project, calls)` of `released.mjs` and `current.mjs`. Only these files need to know the two compiler interfaces. `current` checks a case without a backend. `compiler(api, emit)` of `current.mjs` also takes the function that emits a program. Checking once gives both the outcome for comparison and the program for emission. The program belongs to this project and this check. A check at a lower limit or with an added text cannot replace it.
+`current` checks a case without a backend. `compiler(api, emit)` of `current.mjs` also takes the function that emits a program. Checking once gives both the outcome for comparison and the program for emission. The program belongs to this project and this check. A check at a lower limit or with an added text cannot replace it.
 
 ### Building and checking test programs
 
@@ -439,39 +436,35 @@ The following files have these particular obligations. The check of each branch 
 
 ## 6. Whole projects
 
-The reference for comparison is the released `@tsonic/javascript` 0.2.0. Keep every case of the reference release in the comparison inventory, including the ownership codes and positions, closure group, failure programs, concurrency probes and interface input cases. In particular the reference reports IN01 for a project copy and for a missing or malformed project. Judge these against the current input contract as intended differences. Keep the named cases and reasons even when the owning chapter states only the current rule.
+The case and project runners check the same current language. Preserve every corpus source, call and expectation, including ownership codes and positions, closure programs, failure order, concurrency and invalid inputs. A missing or malformed project uses the contract of [part 11](11-interface.md). A compiler failure can never satisfy a refusal. Each backend owns its recorded command projects, settings, clients and expected outcomes. Run those with the backend suite. Shared does not interpret another repository’s corpus.
 
 Pair acceptance with refusal, destination with ordered effects and normal execution with failed release and close. Include missing-case mutations in tests of verification and a wrong destination in a consumer test. Keep the expected trace independent of the implementation under test.
 
-The cases compare what the language says about small programs. A second command compares two compilers on whole projects: 0.2.0, and a compiler with the present interface and a backend. It also measures them. It is used until no comparison with 0.2.0 is needed.
-
-Both the comparison and the separate measurement of the compiler read their inputs through the same catalog. A project can supply the form of its sources and bindings that 0.2.0 requires. The catalog returns it for the released compiler. Without such a form, it returns the ordinary project if 0.2.0 can read it and no reference otherwise. The present compiler always gets the ordinary project.
+Read the same sources, roots, libraries and contracts for verification and measurement. Each named project has one form. Verification compares the frontend outcome with the expected case before checking output and clients. Measurement alone cannot certify a result.
 
 ### Files
 
 | File in `test/comparisons` | Owns | Excludes |
 | --- | --- | --- |
 | `run.mjs` | the command and its arguments | |
-| `catalog.mjs` | the groups of projects, choosing by name and compiler | the contents of a project |
-| `cases.mjs`, `recorded.mjs`, `samples.mjs`, `compilers.mjs` | the projects of one group | compiling |
+| `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
+| `cases.mjs`, `samples.mjs`, `compilers.mjs` | the projects of one group | compiling |
 | `shapes.mjs` | programs that are written in any size | |
 | `variants.mjs` | changes to source positions, byte budgets and module order | new outcomes inferred from a run |
-| `observations.mjs` | checks of the present compiler against a case and its calls, independent of the other compiler | interpretation of language rules |
+| `observations.mjs` | checks of the current result against a case and its calls | interpretation of language rules |
 | `interactions/*.json` | cases that compare two forms of a computation, using the format of section 2 | |
 | `libraries/*.json`, `libraries/*.LICENSE`, `libraries/README.md` | small adaptations, their notices, versions, source hashes and input domains | third-party dependencies |
 | `libraries.mjs`, `libraries/domains.mjs`, `libraries/sequences.mjs` | clients, independent calculations and the recorded digests of upstream results | network access |
-| `closures.mjs` | random programs with closures, each selected by a number | |
+| `closures.mjs`, `closure-results.json` | the generated source by seed, its required disposition and the expected answers for the four calls of each accepted seed | deriving expectations in a test run |
 | `providers.mjs` | named functions and providers in the form of a project | |
-| `command.mjs` | a project from the arguments and files of the command of a backend | |
-| `released.mjs`, `current.mjs` | compiling a project with one kind of compiler: outcome, output, times | running the output |
+| `current.mjs` | compiling a project with one kind of compiler: outcome, output, times | running the output |
 | `execution/worker.mjs` | one process that compiles projects and runs their output, one line of JSON for each | comparing |
 | `execution/workers.mjs` | starting it, and going on after a project that ended the process | |
 | `execution/output.mjs` | the folder of a project, and the runs in it | |
 | `execution/profile.mjs` | time by stage from the samples of the profiler | |
-| `judge.mjs` | two results: agree, intended, differ, not comparable, no reference | |
-| `intended.mjs` | names of projects with an intended difference and the reason. Names of `test/cases/comparison/intended.mjs` count as well. | |
+| `judge.mjs` | compare one project against its expected outcome, report a missing run or a compiler failure | alternative outcomes |
 | `execution/report.mjs` | tables | |
-| `runner.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
+| `runner.test.mjs` | catalog, present compiler, required outcomes and deliberate changes to them, measurement and execution controls | running the whole catalog |
 
 ### Errors on the way out
 
@@ -501,10 +494,9 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | Group | Projects |
 | --- | --- |
 | `cases` | every case of the corpus. Its calls are one run. |
-| `recorded` | the programs in `test/replay/corpus` of the backend, with their clients. A client of 0.2.0 reads `entries` from its manifest. For the current compiler, change only that access to `exports`. |
 | `examples/main` | the program of `docs/examples`. Each handbook example is checked by the [handbook runner](10-self-build.md#5-handbook). |
-| `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
-| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. The 0.2.0 form of the project supplies explicit declarations for the language names that release requires by import. The run checks a small program with the compiler that came out, and the backend translates it. |
+| `closures` | Keep all 1,000 fixed seeds, including nested closures that read, change and take values. Require the expected acceptance or refusal per seed. For each accepted program compare all four calls, including changes through mutable inputs. |
+| `compilers` | `frontend` and `backend` build the compiler alone or with the backend using current declarations. The built compiler must accept the sum program and diagnose the wrong operand. With the backend check the result of the translated sum. |
 
 ### Groups selected by name
 
@@ -517,42 +509,29 @@ These four groups run only when named. Neither the ordinary case reader nor `npm
 | `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
 | `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/comparisons/libraries/README.md), including sequence closure at every prefix. |
 
-A variant is made only from a case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the reason for any intended difference of its original case. The one-byte-short project has its own expectation.
+A variant is made only from a case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the expectation of its original case with the specified changes of position. The one-byte-short project has its own expectation.
 
-The catalog supplies an observation for these projects. During comparison the present compiler must satisfy it even when the two compilers agree or the original case has an intended difference. The case comparison checks the output of the frontend and the results of calls. Each additional library client must also finish successfully. Measurement does not run the clients.
+The catalog supplies an observation for every case, variant, budget, interaction and library client. Check each outcome, the results of calls in order and successful completion of every additional client. Time and scale do not run clients.
 
 ### The commands
 
 ```sh
-node test/comparisons/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
+node test/comparisons/run.mjs check [--list] CURRENT [NAME ...]
 node test/comparisons/run.mjs time CURRENT [NAME ...]
 node test/comparisons/run.mjs scale CURRENT [SHAPE ...]
 ```
 
-`RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build.
+`CURRENT` is the folder of a backend after its build.
 
-**compare.** Both compilers run in their own process with the same limits. For each project these are compared, and the first difference counts:
+**check.** Run the selected projects in a worker. For a case check the full outcome of section 2. Require successful output for every executable project, check every requested run and compare the results with the project’s independent expectations. For `closures` keep the reviewed answers by seed outside the generator. Fail on a missing or surplus expectation. For the example require a successful start. The compilers check their own clients as described above. A crash or missing result is a difference. Report it by project and continue with the remaining projects. Exit with status 1 on any difference.
 
-1. The kind of the outcome: accepted, refused, limited, invalid.
-2. The findings: code, module, start, end and related places, in their order. For a limit its dimension, for an invalid project its code and field.
-3. Whether the backend makes an output, and otherwise its code.
-4. Each run: status, output, and the line that names an error.
-
-| Result | Meaning |
-| --- | --- |
-| agree | no difference |
-| intended | a difference that is listed, an internal error of 0.2.0 whose text is listed for the project, or a form that 0.2.0 does not have |
-| differ | any other difference, and every internal error of the new compiler |
-| not comparable | 0.2.0 failed with an error that is not listed for the project. A reason for another outcome does not count. |
-| no reference | the project has a form that 0.2.0 does not have, as in section 3 |
-
-The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs or is not comparable, or if no project was compiled by both. The command loads 0.2.0 once before the first project, so a wrong `RELEASED` ends it at once.
+Print counts by group and the time for checking and emission with the size of the output, including runtime files and excluding providers. `--list` includes each project. Keep the output for inspection.
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 
 `current(folder)` of `current.mjs` loads the package of a backend. `adapted(api, publish)` makes the same object from the functions of a compiler that was loaded in another way. The backend uses it to measure a compiler that wrote itself.
 
-**time.** Compiles the ten largest accepted projects, or the named ones, and prints the time by stage. It uses the profiler of Node: a sample belongs to the first folder of a stage on its stack, seen from the running function. So the time that `base` or `types` needs for `verify` counts to `verify`. Garbage collection is a row of its own. An output module does not name its source. It belongs to the source file that declares all functions and classes in it; `profile.mjs` looks for it, and an ambiguous one goes to the file with the fewest other names. A name that was taken has a number at its end, `same_1` or, in what 0.2.0 wrote, `same$1`. So the table is right for a compiler that wrote itself too. The result is a measurement, and nothing decides anything with it.
+**time.** Compiles the ten largest accepted projects, or the named ones, and prints the time by stage. It uses the profiler of Node: a sample belongs to the first folder of a stage on its stack, seen from the running function. So the time that `base` or `types` needs for `verify` counts to `verify`. Garbage collection is a row of its own. An output module does not name its source. It belongs to the source file that declares all functions and classes in it; `profile.mjs` looks for it, and an ambiguous one goes to the file with the fewest other names. A name that was taken has a number at its end, for example `same_1`. So the table is right for a compiler that wrote itself too. The result is a measurement, and nothing decides anything with it.
 
 **scale.** A shape is a function from a number to a program, for example `statements(n)`: one function with `n` statements. Each shape grows one dimension: modules, functions, statements, locals, branches, loops, nested calls, fields, methods, classes, instances, interface claims, union arms, loans, owned locals, constants, array elements, text, findings. Some grow two at once, for example `live(n)`: `n` locals that live across `n` branches. It is compiled with its own size and 2, 4 and 8 times of it. The table has the time for each size and the exponent of growth between the last two: 1 means that the time grows like the input. Above 1.3 the row is marked, and the stages with an exponent above 1.3 are named. Times below 20 ms are not judged.
 
@@ -596,11 +575,11 @@ The structure check uses the same subject and size rules for source and test mod
 | `test/escapes/threads` | transfer of values to threads | See the tests of the corresponding rule. |
 | `test/escapes/unions` | ownership of the live arm under tests and writes | See the tests of the corresponding rule. |
 | `test/verify/random` | generated bodies compared with the ownership model | `test/verify/random/loans.test.mjs`, `test/verify/random/owners.test.mjs`, `test/verify/random/protected.test.mjs`, `test/verify/random/suspensions.test.mjs` |
-| `test/cases/comparison` | expected calls, refusals, limits and differences with the release | Case runner table above |
+| `test/cases/comparison` | expected calls, refusals, limits and differences from case expectations | Case runner table above |
 | `test/comparisons/execution` | processes, output, profiling and reports for project comparisons | Project comparison table above |
 | `test/cost` | Tsonic inputs for timed pairs on every target | Section 1 |
 | `test/applications` | application runner and its shared console declaration | See the tests of the corresponding rule. |
 
 ## Regression checks
 
-- Treat any difference from the release baseline in acceptance, diagnostic code or position as a defect until the intended difference is recorded with its owning rule and test. Use the comparison inventory to identify the baseline and the recorded exceptions.
+- Any change to acceptance, a diagnostic code or its position must agree with the owning rule and have an independent regression case. Never regenerate the expectation from the implementation under test.

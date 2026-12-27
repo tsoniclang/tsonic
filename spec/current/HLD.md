@@ -340,9 +340,9 @@ For example, [coalescing](../../src/lowering/expressions/coalesce.ts) keeps the 
 
 Exercise every operation outcome, including an empty action and an absent required answer. Test paired legal and illegal inputs and compare order, ownership and destination traces against independent expectations. Corrupt a candidate state and an emitted destination separately to show that each boundary is checked.
 
-[Part 12](lld/12-cases.md#6-whole-projects) defines the reference and comparison inventory. Neither the compiler nor any backend depends on the reference.
+[Part 12](lld/12-cases.md#6-whole-projects) defines the shared cases and whole projects. Each has one expectation derived from the current language. An earlier compiler can build the first generation but has no authority over the result of a case.
 
-1. Every whole-program case in both repositories has the required language outcome. After name translation, allow only the listed differences on comparable programs. Write an independent expected result for programs outside the reference coverage.
+1. Check every program in the shared and target suites against its independent expectation. Preserve acceptance, diagnostics and their positions, resource limits, calls, failures and effects. A difference requires a correction to the program, its expectation or the implementation under the owning rule.
 2. Compare the cases, recorded projects, handbook and compiler itself. Tsumo’s own tests build it and compare every generated site file with Hugo’s output.
 3. Every rule of the language has an owner and a case.
 4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
