@@ -151,6 +151,9 @@ starts another. Call a Rust export without an installed loop.
 Measure release costs with link-time optimization off. Small runtime checks,
 accessors and numeric operators carry `#[inline]` so callers in another crate
 can optimize the success path. Failure constructors stay cold and out of line.
+Inline the strong and weak handle clones and the short path through
+`release`, `try_release` and `finish` of Shared across the crate boundary.
+The final claim still calls the stored release function exactly once.
 Execute each Bound per part 0, including test builds.
 
 Compare release output with handwritten Rust using the same algorithm, input, checks and observable result. Keep correctness, conformance and readable source.
