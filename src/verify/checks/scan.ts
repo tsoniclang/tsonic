@@ -36,6 +36,7 @@ import { Suppliers } from "../effects/suppliers.js";
 import { waits } from "../releases/suspension.js";
 import type { Departing } from "../effects/waiting.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { combinesGrants } from "./handoffs.js";
 import { compareAccess, compareParent, compareRetained, compareTransfer, Request } from "../places/demands.js";
 import type { Records } from "../places/records.js";
 
@@ -170,9 +171,11 @@ function transferRequest(course: Course, point: uint32, id: SlotId, requests: mu
     const slot = course.body.slot(id);
     if (slot.content.read()) return;
     const count = course.evidence.loanCount(slot.type);
-    if (count === 0) return;
-    // A partial store can leave two grants together in one position.
-    appendRow(requests, new Request(point, id.position, id.position, compareRetained));
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (!combinesGrants(course.evidence, slot, i)) continue;
+        appendRow(requests, new Request(point, id.position, id.position, compareRetained));
+        break;
+    }
     if (count > 1) appendRow(requests, new Request(point, id.position, id.position, compareTransfer));
 }
 
