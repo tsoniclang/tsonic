@@ -128,7 +128,8 @@ function resultProviders(program: Program, external: External): List<uint32> {
         if (source.fieldCount() !== 0) continue;
         const parameter = source.parameter;
         const offset: uint32 = signature.receiver ? 1 : 0;
-        appendRow(result, parameter === null ? 0 : parameter + offset);
+        const position: uint32 = parameter === null ? 0 : parameter + offset;
+        appendRow(result, position);
     }
     return move(result);
 }
