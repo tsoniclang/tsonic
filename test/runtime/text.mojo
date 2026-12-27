@@ -69,6 +69,12 @@ def more(mut r: Report):
     r.same(textfrombytes(viewlist(data)).value(), "ä")
     var texts: List[String] = ["a", "", "bc"]
     r.same(jointexts(viewlist(texts), ", "), "a, , bc")
+    var list = List[String]()
+    r.same(jointexts(viewlist(list), "ä"), "")
+    list.append("初")
+    r.same(jointexts(viewlist(list), "ä"), "初")
+    list.append("😀")
+    r.same(jointexts(viewlist(list), "ä"), "初ä😀")
 
 def main():
     var r = Report()

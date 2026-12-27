@@ -1,15 +1,16 @@
-import { Id } from "@base/id";
-import type { ExternalKey } from "@core/key";
-import type { ClassLayout } from "@core/layout";
+import { Id } from "@base/identity/id";
+import type { ExternalKey } from "@core/storage/key";
+import { ClassLayout } from "@core/storage/layout";
 import { type ImplicitlyCopyable, is, move, type uint32 } from "@platform/core";
-import { appendRow, createList, type List } from "@platform/list";
-import type { External } from "@program/boundary";
-import type { Program } from "@program/program";
-import { kindArray, kindList, kindSlice, kindTask } from "@types/domains";
-import type { TypeId } from "@types/type-rows";
-import { foreign } from "../layout/release.js";
-import { typeName } from "../layout/shape.js";
-import { onlyArm, scalarUnion } from "../layout/union.js";
+import { appendRow, createList, type List, rowAt } from "@platform/list";
+import type { External } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import { kindArray, kindCallable, kindError, kindList, kindSlice, kindTask, kindUnknown } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { foreignClassName } from "../layout/release.js";
+import { nativeCount, typeName } from "../layout/shape.js";
+import { loanForm, loanMaybe, loanPointer } from "../layout/loan.js";
+import { onlyArm } from "../layout/union.js";
 import { concat, decimal } from "../platform/format.js";
 import { RuntimeName } from "../runtime/catalog.js";
 
@@ -18,7 +19,14 @@ export class ExternalInput implements ImplicitlyCopyable {
     readonly convention: string;
     readonly type: string;
 
-    constructor(convention: string, type: string) {
+    readonly callback: boolean;
+    readonly listOfCallbacks: boolean;
+    readonly projected: boolean;
+
+    constructor(convention: string, type: string, callback: boolean, listOfCallbacks: boolean, projected: boolean) {
+        this.projected = projected;
+        this.listOfCallbacks = listOfCallbacks;
+        this.callback = callback;
         this.convention = convention;
         this.type = type;
     }
@@ -31,8 +39,11 @@ export class ExternalSite {
     readonly source: string;
     readonly start: uint32;
     readonly name: string;
+    readonly declaringClass: string | null;
+    readonly constructs: boolean;
     // Whether the first input is the object of a method.
     readonly method: boolean;
+    readonly intrinsic: boolean;
     // Whether an error is expected.
     readonly fails: boolean;
     inputs: List<ExternalInput>;
@@ -46,21 +57,84 @@ export class ExternalSite {
         this.source = module.name;
         this.start = program.site(external.origin).start;
         this.name = external.name;
+        const owner = external.declaringClass;
+        this.declaringClass = owner === null ? null : program.rows.nameOfDeclaration(owner);
+        this.constructs = external.constructs();
+        const device = external.rules.effects.device;
+        const role = device === null ? "" : device.role ?? "";
+        this.intrinsic = role === "fail" || role === "has";
         this.method = signature.receiver;
         this.fails = external.rules.effects.mayFail;
         this.inputs = createList<ExternalInput>();
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
             const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+            const first: uint32 = signature.receiver ? 1 : 0;
+            if (position >= first && rowAt(external.rules.inputs.parameters, position - first).calls.kernel) {
+                appendRow(this.inputs, new ExternalInput("imm", "Kernel", true, false, false));
+                continue;
+            }
+            if (device !== null && position >= first && encodedField(program, input.type) !== null) {
+                appendRow(this.inputs, new ExternalInput("imm", nativeClass(program, external, input.type, "DeviceType"), false, false, true));
+                continue;
+            }
+            if (input.content.mutable() && program.types.kind(input.type).same(kindSlice)) {
+                const item = signatureType(program, external, program.types.argument(input.type, 0));
+                appendRow(this.inputs, new ExternalInput("imm", around("MutSpan", item), false, false, false));
+                continue;
+            }
             const owned = input.content.owned();
             const convention = owned ? "var" : input.content.mutable() ? "mut" : "imm";
-            appendRow(this.inputs, new ExternalInput(convention, owned || lent(program, input.type) ? nativeType(program, input.type) : ""));
+            if (program.types.kind(input.type).same(kindCallable)) {
+                const kind = device === null ? "Callback" : "DeviceCallback";
+                const available = device !== null || nativeCallback(program, input.type);
+                appendRow(this.inputs, new ExternalInput(owned ? "var" : "imm", available ? kind : "", true, false, false));
+                continue;
+            }
+            const callbacks = program.types.kind(input.type).same(kindList) && program.types.kind(program.types.argument(input.type, 0)).same(kindCallable);
+            const text = input.content.read() ? readType(program, external, input.type) : signatureType(program, external, input.type);
+            appendRow(this.inputs, new ExternalInput(convention, text, false, callbacks, false));
         }
-        this.result = new ExternalInput(signature.content.owned() ? "" : "ref", nativeType(program, signature.result));
+        if (device !== null && device.place) appendRow(this.inputs, new ExternalInput("imm", "UInt32", false, false, false));
+        const callback = program.types.kind(signature.result).same(kindCallable);
+        const span = program.types.kind(signature.result).same(kindSlice);
+        const reference = !span && !signature.content.owned();
+        const result = span && signature.content.mutable()
+            ? around("MutSpan", signatureType(program, external, program.types.argument(signature.result, 0)))
+            : signatureType(program, external, signature.result);
+        this.result = new ExternalInput(reference ? "ref" : "", result, callback, false, false);
+    }
+}
+
+// A host wrapper can expose one encoded field to a native device operation.
+export function encodedField(program: Program, type: TypeId): string | null {
+    const layout = program.rows.classLayout(type);
+    if (layout === null || layout.form.external !== null) return null;
+    let found: string | null = null;
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        const field = program.rows.fields.at(program.rows.pool.at(layout.fields, i));
+        const part = program.rows.classLayout(field.type);
+        if (part === null || !part.form.encoded) continue;
+        if (found !== null) return null;
+        found = field.name;
+    }
+    return found;
+}
+
+// A public field promised by a class declaration, at the field's own site.
+export class ExternalField implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly type: string;
+    readonly start: uint32;
+
+    constructor(name: string, type: string, start: uint32) {
+        this.name = name;
+        this.type = type;
+        this.start = start;
     }
 }
 
 // A class without bodies.
-export class ExternalType implements ImplicitlyCopyable {
+export class ExternalType {
     readonly id: string;
     readonly instance: string;
     readonly source: string;
@@ -68,6 +142,9 @@ export class ExternalType implements ImplicitlyCopyable {
     readonly name: string;
     // How many type arguments it has.
     readonly parameters: uint32;
+    readonly identity: boolean;
+    readonly receiver: string;
+    fields: List<ExternalField>;
 
     constructor(program: Program, id: string, layout: ClassLayout) {
         const site = program.site(layout.origin);
@@ -78,30 +155,100 @@ export class ExternalType implements ImplicitlyCopyable {
         this.start = site.start;
         this.name = layout.name;
         this.parameters = program.types.argumentCount(layout.type);
+        this.identity = layout.form.compares;
+        this.receiver = nativeClass(program, layout, layout.type, layout.name);
+        this.fields = createList<ExternalField>();
+        for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+            const field = program.rows.fields.at(program.rows.pool.at(layout.fields, i));
+            if (field.restricted) continue;
+            const origin = field.origin;
+            const start = origin === null ? site.start : program.site(origin).start;
+            appendRow(this.fields, new ExternalField(field.name, signatureType(program, layout, field.type), start));
+        }
     }
 }
 
-// Whether a loan of a value of this type is a loan of the same type in Mojo.
-function lent(program: Program, type: TypeId): boolean { return onlyArm(program, type) === null || scalarUnion(program, type); }
+// A native trait cannot refer to a generated type or to the frame of an asynchronous result.
+function nativeCallback(program: Program, type: TypeId): boolean {
+    const result = program.types.resultType(type);
+    if (program.types.kind(result).same(kindTask) || signatureType(program, null, result) === "") return false;
+    for (let position: uint32 = 0; position < program.types.parameterCount(type); position += 1) {
+        const input = program.types.input(type, position).type;
+        if (program.types.kind(input).same(kindTask) || signatureType(program, null, input) === "") return false;
+    }
+    return true;
+}
+
+// A nullable loan carries the address of the arm, never a copy of its owner.
+function readType(program: Program, external: External, type: TypeId): string {
+    const arm = onlyArm(program, type);
+    if (arm === null || !loanForm(program, type, false).same(loanMaybe)) return signatureType(program, external, type);
+    if (!loanForm(program, arm, false).same(loanPointer)) return "";
+    const name = signatureType(program, external, arm);
+    return name === "" ? "" : concat(concat("Optional[Pointer[", name), ", ImmUnsafeAnyOrigin]]");
+}
 
 function around(name: string, inside: string): string { return inside === "" ? "" : concat(concat(concat(name, "["), inside), "]"); }
 
-// `List[Optional[Int32]]`, or an empty text for a type that only the output has.
-function nativeType(program: Program, type: TypeId): string {
+// A program type can pass through a native generic without a name in its source.
+// Only the same closed argument may stand for it at another position.
+type NativeOwner = External | ClassLayout;
+
+function actual(program: Program, external: NativeOwner, type: TypeId): boolean {
+    const owner = is<ClassLayout>(external) ? external.type : external.application.owner;
+    if (owner !== null) {
+        for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+            if (type.same(program.types.argument(owner, i))) return true;
+        }
+    }
+    if (is<ClassLayout>(external)) return false;
+    const actuals = external.application.actuals;
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        if (type.same(program.rows.pool.at(actuals, i))) return true;
+    }
+    return false;
+}
+
+function argumentName(type: TypeId): string { return concat("Argument", decimal(type.position)); }
+
+function nativeClass(program: Program, external: NativeOwner | null, type: TypeId, name: string): string {
+    const count = program.types.argumentCount(type);
+    if (count === 0) return name;
+    let text = concat(name, "[");
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (i !== 0) text = concat(text, ", ");
+        const part = program.types.argument(type, i);
+        const value = nativeCount(program, part);
+        const known = value === null ? signatureType(program, external, part) : decimal(value);
+        text = concat(text, known === "" ? argumentName(part) : known);
+    }
+    return concat(text, "]");
+}
+
+// Keep the same application through every container. A callback trait has no such parameters.
+function signatureType(program: Program, external: NativeOwner | null, type: TypeId): string {
+    const known = nativeType(program, external, type);
+    if (known !== "" || external === null || !actual(program, external, type)) return known;
+    const count = nativeCount(program, type);
+    return count === null ? argumentName(type) : decimal(count);
+}
+
+function nativeType(program: Program, external: NativeOwner | null, type: TypeId): string {
     const kind = program.types.kind(type);
     const name = typeName(program, type);
-    if (name !== null) return is<RuntimeName>(name) ? "" : name.name;
-    if (foreign(program, type)) {
-        const layout = program.rows.classLayout(type);
-        return layout === null ? "" : layout.name;
+    if (name !== null) {
+        if (is<RuntimeName>(name)) return kind.same(kindUnknown) || kind.same(kindError) ? name.name : "";
+        return name.name;
     }
+    const externalName = foreignClassName(program, type);
+    if (externalName !== null) return nativeClass(program, external, type, externalName);
     const arm = onlyArm(program, type);
-    if (arm !== null) return around("Optional", nativeType(program, arm));
-    if (kind.same(kindList)) return around("List", nativeType(program, program.types.argument(type, 0)));
-    if (kind.same(kindTask)) return around("Pending", nativeType(program, program.types.argument(type, 0)));
-    if (kind.same(kindSlice)) return around("Span", nativeType(program, program.types.argument(type, 0)));
-    if (!kind.same(kindArray)) return "";
-    const inside = nativeType(program, program.types.argument(type, 0));
+    if (arm !== null) return around("Optional", signatureType(program, external, arm));
+    if (!kind.same(kindList) && !kind.same(kindTask) && !kind.same(kindSlice) && !kind.same(kindArray)) return "";
+    const inside = signatureType(program, external, program.types.argument(type, 0));
+    if (kind.same(kindList)) return around("List", inside);
+    if (kind.same(kindTask)) return around("Pending", inside);
+    if (kind.same(kindSlice)) return around("Span", inside);
     const size = program.types.size(program.types.extent(type));
     return inside === "" || size === null ? "" : around("Array", concat(concat(inside, ", "), decimal(size)));
 }

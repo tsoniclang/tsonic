@@ -1,0 +1,42 @@
+{
+  "rules": [
+    {
+      "rule": "a value of an open type that is replaced or ends is asked for in the instance",
+      "cases": [
+        {
+          "name": "the-first-value-of-a-local",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Bad { n: int32; constructor() { this.n = 3; } @drop end(this: mut<Bad>): void { const t = start(); } }",
+            "function f<T extends Copyable>(b: owned<T>): T { const tx = new Tx(); let a: T; a = move(b); move(tx).end(); return move(a); }",
+            "export function run(): int32 { try { const s = f<Shared<Bad>>(new Shared<Bad>(new Bad())); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "the-old-value-has-its-error-caught",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "type Logs = Shared<Log>;",
+            "function add(log: Logs, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class K { log: Logs; d: int32; constructor(log: Logs, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { add(this.log, this.d); } }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Bad { log: Logs; constructor(log: Logs) { this.log = copy(log); } @drop end(this: mut<Bad>): void { add(this.log, 1); const t = start(); } }",
+            "function f<T extends Copyable>(a: owned<T>, b: owned<T>, log: Logs): void { try { a = move(b); add(log, 9); } catch { add(log, 2); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); try { f<Shared<Bad>>(new Shared<Bad>(new Bad(log)), new Shared<Bad>(new Bad(log)), log); } catch { add(log, 3); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1213 }]
+        }
+      ]
+    }
+  ]
+}

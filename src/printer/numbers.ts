@@ -19,7 +19,6 @@ export function integerText(value: IntegerLiteral): string { return integerDigit
 // The shortest digits that give the same number. Without a point or an exponent Mojo would read an integer.
 export function floatText(value: FloatLiteral): string {
     const digits = binaryDigits(value.high, value.low, value.single);
-    if (digits === "0" && floatStrength(value) === unaryStrength) return "-0.0";
     if (findUnits(digits, ".", 0) !== null || findUnits(digits, "e", 0) !== null) return digits;
     return concat(digits, ".0");
 }

@@ -1,7 +1,7 @@
-import type { Id } from "@base/id";
-import { IdList } from "@base/id-list";
-import { TextIndex } from "@base/text-index";
-import { Uint32Vector, zeros } from "@base/uint32-vector";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { TextIndex } from "@base/text/text-index";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";

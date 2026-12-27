@@ -1,7 +1,7 @@
-import type { BodyList } from "@program/body-list";
-import type { Program } from "@program/program";
-import { SharedOwners } from "@program/shared-owners";
-import type { TypeId } from "@types/type-rows";
+import type { BodyList } from "@program/rows/body-list";
+import type { Program } from "@program/rows/program";
+import { SharedOwners } from "@program/targets/shared-owners";
+import type { TypeId } from "@types/rows/type-rows";
 
 // Decides how the owners of a `Shared` are counted.
 export class Threads {

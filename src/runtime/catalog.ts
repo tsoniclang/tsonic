@@ -1,51 +1,47 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 
-class RuntimeFile implements ImplicitlyCopyable {
-    readonly name: string;
-
-    constructor(name: string) { this.name = name; }
-    same(other: RuntimeFile): boolean { return this.name === other.name; }
-}
+import {
+    faultFile,
+    armFile,
+    numberFile,
+    numberTextFile,
+    textFile,
+    positionFile,
+    blockFile,
+    placeFile,
+    listFile,
+    sliceFile,
+    mapFile,
+    objectFile,
+    sharedFile,
+    mutexFile,
+    loopFile,
+    frameFile,
+    unknownFile,
+    patternFile,
+    patternCreateFile,
+    patternMatchesFile,
+} from "./files.js";
 
 // A function, a type or a constant of the runtime.
 class RuntimeName implements ImplicitlyCopyable {
-    readonly file: RuntimeFile;
+    readonly module: string;
     readonly name: string;
     // Whether its last input is the place in the source, which it needs for a failure.
     readonly placed: boolean;
 
-    constructor(file: RuntimeFile, name: string, placed: boolean) {
-        this.file = file;
+    constructor(module: string, name: string, placed: boolean) {
+        this.module = module;
         this.name = name;
         this.placed = placed;
     }
 }
 
-export type { RuntimeFile, RuntimeName };
-
-const faultFile = new RuntimeFile("fault");
-const armFile = new RuntimeFile("arm");
-const numberFile = new RuntimeFile("number");
-const numberTextFile = new RuntimeFile("number_text");
-const textFile = new RuntimeFile("text");
-const positionFile = new RuntimeFile("position");
-const blockFile = new RuntimeFile("block");
-const placeFile = new RuntimeFile("place");
-const listFile = new RuntimeFile("list");
-const sliceFile = new RuntimeFile("slice");
-const mapFile = new RuntimeFile("map");
-const objectFile = new RuntimeFile("object");
-const sharedFile = new RuntimeFile("shared");
-const mutexFile = new RuntimeFile("mutex");
-const loopFile = new RuntimeFile("loop");
-const taskFile = new RuntimeFile("task");
-const frameFile = new RuntimeFile("frame");
-const unknownFile = new RuntimeFile("unknown");
-const patternFile = new RuntimeFile("pattern");
-const patternCreateFile = new RuntimeFile("pattern_create");
-const patternMatchesFile = new RuntimeFile("pattern_matches");
+export type { RuntimeName };
 
 export const runtimeFailure = new RuntimeName(faultFile, "Failure", false);
+export const runtimeMakefailure = new RuntimeName(faultFile, "makefailure", false);
+export const runtimeFromnative = new RuntimeName(faultFile, "fromnative", false);
 export const runtimeHanded = new RuntimeName(faultFile, "handed", false);
 export const runtimeNoclass = new RuntimeName(faultFile, "noclass", false);
 export const runtimeReport = new RuntimeName(faultFile, "report", false);
@@ -61,6 +57,7 @@ export const runtimeWordsin = new RuntimeName(armFile, "wordsin", false);
 export const runtimeOptionalof = new RuntimeName(armFile, "optionalof", false);
 export const runtimeUnionarm = new RuntimeName(armFile, "unionarm", false);
 export const runtimePutarm = new RuntimeName(armFile, "putarm", false);
+export const runtimePutbits = new RuntimeName(armFile, "putbits", false);
 export const runtimeTakearm = new RuntimeName(armFile, "takearm", false);
 export const runtimeDroparm = new RuntimeName(armFile, "droparm", false);
 export const runtimeUnionLoan = new RuntimeName(armFile, "UnionLoan", false);
@@ -75,6 +72,11 @@ export const runtimeMaybewide = new RuntimeName(armFile, "maybewide", false);
 export const runtimeWidemaybe = new RuntimeName(armFile, "widemaybe", false);
 export const runtimeNarrowloan = new RuntimeName(armFile, "narrowloan", false);
 
+export const runtimeHalfBits = new RuntimeName(numberFile, "halfBits", false);
+export const runtimeBfloatBits = new RuntimeName(numberFile, "bfloatBits", false);
+export const runtimeToHalf = new RuntimeName(numberFile, "toHalf", false);
+export const runtimeToBfloat = new RuntimeName(numberFile, "toBfloat", false);
+export const runtimeRemainder16 = new RuntimeName(numberFile, "remainder16", false);
 export const runtimeNan32 = new RuntimeName(numberFile, "nan32", false);
 export const runtimeNan64 = new RuntimeName(numberFile, "nan64", false);
 export const runtimeInfinity32 = new RuntimeName(numberFile, "infinity32", false);
@@ -85,6 +87,17 @@ export const runtimeDivide = new RuntimeName(numberFile, "divide", true);
 export const runtimeModulo = new RuntimeName(numberFile, "modulo", true);
 export const runtimeRemainder32 = new RuntimeName(numberFile, "remainder32", false);
 export const runtimeRemainder64 = new RuntimeName(numberFile, "remainder64", false);
+export const runtimeTryplus = new RuntimeName(numberFile, "tryplus", false);
+export const runtimeTryminus = new RuntimeName(numberFile, "tryminus", false);
+export const runtimeTrytimes = new RuntimeName(numberFile, "trytimes", false);
+export const runtimeTrypower = new RuntimeName(numberFile, "trypower", false);
+export const runtimeTrynegative = new RuntimeName(numberFile, "trynegative", false);
+export const runtimeTryleft = new RuntimeName(numberFile, "tryleft", false);
+export const runtimeTryright = new RuntimeName(numberFile, "tryright", false);
+export const runtimeTrylogical = new RuntimeName(numberFile, "trylogical", false);
+export const runtimeTryleftchecked = new RuntimeName(numberFile, "tryleftchecked", false);
+export const runtimeTrynarrow = new RuntimeName(numberFile, "trynarrow", false);
+export const runtimeTrywhole = new RuntimeName(numberFile, "trywhole", false);
 export const runtimePlus = new RuntimeName(numberFile, "plus", true);
 export const runtimeMinus = new RuntimeName(numberFile, "minus", true);
 export const runtimeTimes = new RuntimeName(numberFile, "times", true);
@@ -98,6 +111,7 @@ export const runtimeLeftChecked = new RuntimeName(numberFile, "leftchecked", tru
 export const runtimeNarrow = new RuntimeName(numberFile, "narrow", true);
 export const runtimeWhole = new RuntimeName(numberFile, "whole", true);
 
+export const runtimeTextof16 = new RuntimeName(numberTextFile, "textof16", false);
 export const runtimeTextof32 = new RuntimeName(numberTextFile, "textof32", false);
 export const runtimeTextof64 = new RuntimeName(numberTextFile, "textof64", false);
 export const runtimeParsenumber = new RuntimeName(numberTextFile, "parsenumber", false);
@@ -166,7 +180,6 @@ export const runtimeTakefrom = new RuntimeName(placeFile, "takefrom", false);
 export const runtimeFillplace = new RuntimeName(placeFile, "fillplace", false);
 export const runtimeExchangeplace = new RuntimeName(placeFile, "exchangeplace", false);
 export const runtimeTakeOption = new RuntimeName(placeFile, "takeoption", false);
-export const runtimeFlatoption = new RuntimeName(placeFile, "flatoption", false);
 export const runtimeEndvalue = new RuntimeName(placeFile, "endvalue", false);
 export const runtimeForget = new RuntimeName(placeFile, "forget", false);
 export const runtimeValueas = new RuntimeName(placeFile, "valueas", false);
@@ -196,7 +209,10 @@ export const runtimeChanged = new RuntimeName(listFile, "changed", false);
 export const runtimeViewlist = new RuntimeName(sliceFile, "viewlist", false);
 export const runtimeViewarray = new RuntimeName(sliceFile, "viewarray", false);
 export const runtimeReadview = new RuntimeName(sliceFile, "readview", false);
+export const runtimeCheckedelement = new RuntimeName(sliceFile, "checkedelement", true);
 export const runtimeCheckindex = new RuntimeName(sliceFile, "checkindex", true);
+export const runtimePartbounds = new RuntimeName(sliceFile, "partbounds", false);
+export const runtimeSafepart = new RuntimeName(sliceFile, "safepart", false);
 export const runtimePartof = new RuntimeName(sliceFile, "partof", true);
 export const runtimePartfrom = new RuntimeName(sliceFile, "partfrom", true);
 export const runtimeSplitcheck = new RuntimeName(sliceFile, "splitcheck", true);
@@ -208,10 +224,8 @@ export const runtimeNothingleft = new RuntimeName(mapFile, "nothingleft", false)
 export const runtimeOrderedMap = new RuntimeName(mapFile, "OrderedMap", false);
 export const runtimeNeedentry = new RuntimeName(mapFile, "needentry", true);
 export const runtimeGetcopy = new RuntimeName(mapFile, "getcopy", false);
-export const runtimeLookvalue = new RuntimeName(mapFile, "lookvalue", false);
 export const runtimePutentry = new RuntimeName(mapFile, "putentry", false);
 export const runtimePutplanned = new RuntimeName(mapFile, "putplanned", false);
-export const runtimeReplaceentry = new RuntimeName(mapFile, "replaceentry", false);
 export const runtimeStepmap = new RuntimeName(mapFile, "stepmap", false);
 export const runtimeClearentries = new RuntimeName(mapFile, "clearentries", false);
 export const runtimeClearmap = new RuntimeName(mapFile, "clearmap", false);
@@ -234,13 +248,16 @@ export const runtimeSharedvalue = new RuntimeName(sharedFile, "sharedvalue", fal
 export const runtimeWeakof = new RuntimeName(sharedFile, "weakof", false);
 export const runtimeUpgradeweak = new RuntimeName(sharedFile, "upgradeweak", false);
 export const runtimeReleaseshared = new RuntimeName(sharedFile, "releaseshared", false);
+export const runtimeStartshared = new RuntimeName(sharedFile, "startshared", false);
 export const runtimeStepshared = new RuntimeName(sharedFile, "stepshared", false);
 
 export const runtimeMutex = new RuntimeName(mutexFile, "Mutex", false);
 export const runtimeGuard = new RuntimeName(mutexFile, "Guard", false);
 export const runtimeLockmutex = new RuntimeName(mutexFile, "lockmutex", true);
 
+export const runtimeEndprogram = new RuntimeName(loopFile, "endprogram", false);
 export const runtimeLoop = new RuntimeName(loopFile, "Loop", false);
+export const runtimeCallbacks = new RuntimeName(loopFile, "callbacks", false);
 export const runtimeState = new RuntimeName(loopFile, "state", false);
 
 
@@ -260,6 +277,7 @@ export const runtimeRunframe = new RuntimeName(frameFile, "runframe", false);
 export const runtimeCloseframe = new RuntimeName(frameFile, "closeframe", false);
 export const runtimeWaits = new RuntimeName(frameFile, "waits", false);
 export const runtimeAsks = new RuntimeName(frameFile, "asks", false);
+export const runtimeBackground = new RuntimeName(frameFile, "background", false);
 export const runtimeReceived = new RuntimeName(frameFile, "received", false);
 export const runtimeArrived = new RuntimeName(frameFile, "arrived", false);
 export const runtimeTakeitem = new RuntimeName(frameFile, "takeitem", false);
@@ -307,27 +325,3 @@ export const runtimeNamedend = new RuntimeName(patternFile, "namedend", true);
 export const runtimeCreatepattern = new RuntimeName(patternCreateFile, "createpattern", true);
 export const runtimeMatches = new RuntimeName(patternMatchesFile, "Matches", false);
 export const runtimeFindall = new RuntimeName(patternMatchesFile, "findall", false);
-
-// All files that a file imports, directly or through others, with a blank between them. A test compares this with the files.
-export function filesFor(file: RuntimeFile): string {
-    if (file.same(armFile)) return "fault place";
-    if (file.same(numberFile)) return "fault";
-    if (file.same(numberTextFile)) return "fault text unicode";
-    if (file.same(textFile)) return "fault unicode";
-    if (file.same(positionFile)) return "fault text unicode";
-    if (file.same(blockFile)) return "count fault place";
-    if (file.same(listFile)) return "fault place slice";
-    if (file.same(sliceFile)) return "fault place";
-    if (file.same(mapFile)) return "block count fault place";
-    if (file.same(objectFile)) return "block count fault place";
-    if (file.same(sharedFile)) return "block count fault place";
-    if (file.same(unknownFile)) return "block count fault place";
-    if (file.same(mutexFile)) return "fault place";
-    if (file.same(loopFile)) return "block count fault frame inbox place poller pool task";
-    if (file.same(taskFile)) return "block count fault frame inbox loop place poller pool";
-    if (file.same(frameFile)) return "block count fault inbox loop place poller pool task";
-    if (file.same(patternFile)) return "fault pattern_search pattern_steps place position text unicode";
-    if (file.same(patternCreateFile)) return "arm block count fault list map number pattern pattern_reader pattern_search pattern_steps place position slice text unicode";
-    if (file.same(patternMatchesFile)) return "block count fault frame inbox loop pattern pattern_search pattern_steps place poller pool position task text unicode";
-    return "";
-}

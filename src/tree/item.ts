@@ -1,8 +1,8 @@
-import type { Id } from "@base/id";
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Expression } from "./expression.js";
-import type { Routine } from "./routine.js";
+import type { Deprecation, Routine } from "./routine.js";
 import type { Run } from "./run.js";
 import type { Convention, Type } from "./type.js";
 
@@ -26,6 +26,16 @@ export class FunctionItem implements ImplicitlyCopyable {
     constructor(binding: Id<Binding>, routine: Routine) {
         this.binding = binding;
         this.routine = routine;
+    }
+}
+
+export class AliasItem implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly target: Id<Binding>;
+
+    constructor(binding: Id<Binding>, target: Id<Binding>) {
+        this.binding = binding;
+        this.target = target;
     }
 }
 
@@ -84,6 +94,17 @@ export class StructEnd implements ImplicitlyCopyable {
     }
 }
 
+// A conformance with its associated element type.
+export class ElementTrait implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly element: Id<Type>;
+
+    constructor(name: Id<Binding>, element: Id<Type>) {
+        this.name = name;
+        this.element = element;
+    }
+}
+
 // What stands in the head of a struct.
 export class StructForm implements ImplicitlyCopyable {
     // It contains loans for reading, or for change.
@@ -92,15 +113,15 @@ export class StructForm implements ImplicitlyCopyable {
     readonly copies: CopyForm;
     // Null if Mojo releases the values by itself.
     readonly end: StructEnd | null;
-    // The trait of the runtime for a frame, or null.
-    readonly frame: Id<Binding> | null;
+    // The runtime trait of a frame or the native trait of a callback wrapper.
+    readonly trait: Id<Binding> | ElementTrait | null;
 
-    constructor(reads: boolean, changes: boolean, copies: CopyForm, end: StructEnd | null, frame: Id<Binding> | null) {
+    constructor(reads: boolean, changes: boolean, copies: CopyForm, end: StructEnd | null, trait: Id<Binding> | ElementTrait | null) {
         this.reads = reads;
         this.changes = changes;
         this.copies = copies;
         this.end = end;
-        this.frame = frame;
+        this.trait = trait;
     }
 }
 
@@ -120,14 +141,28 @@ export class Method implements ImplicitlyCopyable {
     }
 }
 
+export class StructLabels implements ImplicitlyCopyable {
+    readonly alignment: uint32 | null;
+    readonly message: string | null;
+    readonly notes: Run<Deprecation>;
+
+    constructor(alignment: uint32 | null, message: string | null, notes: Run<Deprecation>) {
+        this.alignment = alignment;
+        this.message = message;
+        this.notes = notes;
+    }
+}
+
 // A struct without `__init__` has the constructor that takes every field.
 export class StructItem implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly form: StructForm;
     readonly fields: Run<StructField>;
     readonly methods: Run<Method>;
+    readonly labels: StructLabels | null;
 
-    constructor(binding: Id<Binding>, form: StructForm, fields: Run<StructField>, methods: Run<Method>) {
+    constructor(binding: Id<Binding>, form: StructForm, fields: Run<StructField>, methods: Run<Method>, labels: StructLabels | null) {
+        this.labels = labels;
         this.binding = binding;
         this.form = form;
         this.fields = fields;
@@ -135,4 +170,4 @@ export class StructItem implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Import | FunctionItem | ConstantItem | StructItem;
+export type Item = Import | Deprecation | FunctionItem | ConstantItem | AliasItem | StructItem;

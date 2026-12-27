@@ -1,7 +1,7 @@
-import { Arena } from "@base/arena";
-import { Id } from "@base/id";
-import type { IdList } from "@base/id-list";
-import { Uint32Vector } from "@base/uint32-vector";
+import { Arena } from "@base/identity/arena";
+import { Id } from "@base/identity/id";
+import type { IdList } from "@base/identity/list";
+import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ImplicitlyCopyable, mut, origins, uint32 } from "@platform/core";
 import { Run } from "./run.js";
 

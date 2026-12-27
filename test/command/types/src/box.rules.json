@@ -1,0 +1,9 @@
+{
+    "Box": {"category": "owner", "release": "platform", "types": [{"takes":"any"}]},
+    "Box.constructor": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "Box.push": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps":true}], "receiver": {"escapes":"no","writes":["contents","none"]}},
+    "Box.read": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes":"result"}},
+    "Box.echo": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps":false,"escapes":"result"}], "receiver": {"escapes":"no"}},
+    "Key": {"category": "handle", "identity": true},
+    "Key.constructor": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+}

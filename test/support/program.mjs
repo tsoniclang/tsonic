@@ -42,7 +42,7 @@ export function compileFolder(source, { library = false, functions = [] } = {}) 
     if (diagnostic !== null) throw new Error(diagnostic.code + " " + diagnostic.message);
     const out = scratch("program");
     for (const { path, text } of project.files) write(out, path, text);
-    for (const name of project.runtime) write(out, "tsonic_runtime/" + name + ".mojo", readFileSync(join(runtime, name + ".mojo")));
+    cpSync(runtime, join(out, "tsonic_runtime"), { recursive: true });
     for (const file of readdirSync(source)) if (file.endsWith(".mojo")) cpSync(join(source, file), join(out, file));
     return { folder: out, ...project };
 }

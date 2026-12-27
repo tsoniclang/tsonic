@@ -18,8 +18,7 @@ const wanted = ["a", "a", "b", "value", "a_1", "a_2", "value_1", "t_1", null, nu
     "$x", "λ", "𝒳", "ʼn", "__init__", "pass", "Int32_1"];
 const texts = ["", "plain", "\"quoted\" 'text' {x}", "\\ \n \r \t \b \f \v \0", "\u2028\u007f\u0001\u001f", "𝒳 λ é", "`tick`", "\x001"];
 
-export function generate(seed) {
-    const r = random(seed);
+function generator(r) {
     let budget = 20 + r.below(150);
     const declare = () => ({ wanted: r.pick(wanted) });
     const type = () => r.pick(types);
@@ -72,6 +71,12 @@ export function generate(seed) {
         }
     }
 
+    return { declare, type, expression, block };
+}
+
+export function generate(seed) {
+    const r = random(seed);
+    const { declare, type, expression, block } = generator(r);
     const kinds = Array.from({ length: 1 + r.below(6) }, () => r.pick(["function", "function", "constant", "import"]));
     const bindings = kinds.map(declare);
     return kinds.map((kind, index) => {

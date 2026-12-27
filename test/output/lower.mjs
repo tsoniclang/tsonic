@@ -1,5 +1,5 @@
 // Turns the plain objects of generate.mjs into a Tree of the compiler and prints it.
-export function print(api, items) {
+function lower(api) {
     const b = api.createBuilder(), bindings = new Map();
     const name = binding => {
         if (!bindings.has(binding)) bindings.set(binding, api.nameBinding(b, binding.wanted));
@@ -47,6 +47,11 @@ export function print(api, items) {
         return api.takeBlock(b);
     }
 
+    return { b, block, expression, name };
+}
+
+export function print(api, items) {
+    const { b, block, expression, name } = lower(api);
     for (const row of items) switch (row.kind) {
         case "function": {
             const body = block(row.body);

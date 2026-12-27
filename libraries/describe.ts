@@ -2,13 +2,13 @@
 // Not here: the calls of the shared command (`command/describe`), what one overload is in Tsonic (`overloads`).
 // Design: LLD 06 sections 4 to 6.
 import { DocFunction, DocModule, documentOf } from "./document";
-import { find, versionOf } from "./find";
+import { find, Installation } from "./find";
 import { Omission } from "./forms";
 import { freeName, functionId } from "./homes";
-import { NativeLink } from "./links";
+import { Before, NativeLink } from "./links";
 import { Overload, overloadsOf } from "./overloads";
 import { needsNothing, pinned } from "./standard";
-import { contentOf, documentation, searched } from "./tool";
+import { contentOf, searched } from "./tool";
 
 // A function: its text in Tsonic, whether it can fail, which inputs it changes, and what a program has to acknowledge, or `null`.
 export class DescribedFunction {
@@ -20,14 +20,16 @@ export class DescribedFunction {
     readonly changes: boolean[];
     readonly condition: string | null;
 
-    constructor(id: string, name: string, native: string, text: string, fails: boolean, changes: owned<boolean[]>, condition: string | null) {
-        this.id = id;
-        this.name = name;
-        this.native = native;
-        this.text = text;
-        this.fails = fails;
+    constructor(home: string, row: DocFunction, overload: Overload, version: string) {
+        this.id = functionId(home, row.signature, overload.form);
+        this.name = freeName(row.name);
+        this.native = `${home}.${row.name}`;
+        this.text = `export declare function ${this.name}${overload.text};`;
+        this.fails = row.raises;
+        let changes: boolean[] = [];
+        for (const change of overload.changes) changes.add(change);
         this.changes = move(changes);
-        this.condition = condition;
+        this.condition = needsNothing(home, row.signature, version) ? null : condition(home, row, version);
     }
 }
 
@@ -70,17 +72,25 @@ export class NotFound {
     constructor(reason: string) { this.reason = reason; }
 }
 
-// A package that was read.
-class Library {
-    readonly path: string;
+// The identity of a package in the manifest.
+export class PackageIdentity implements ImplicitlyCopyable {
+    readonly name: string;
     readonly version: string;
     readonly content: string;
-    readonly modules: DocModule[];
 
-    constructor(path: string, version: string, content: string, modules: owned<DocModule[]>) {
-        this.path = path;
+    constructor(name: string, version: string, content: string) {
+        this.name = name;
         this.version = version;
         this.content = content;
+    }
+}
+
+class Library {
+    readonly identity: PackageIdentity;
+    readonly modules: DocModule[];
+
+    constructor(identity: PackageIdentity, modules: owned<DocModule[]>) {
+        this.identity = identity;
         this.modules = move(modules);
     }
 
@@ -138,22 +148,31 @@ export class Reader {
         this.described = new Set<string>();
     }
 
+    // Once per path, in the order the packages were read.
+    packages(): PackageIdentity[] {
+        let result: PackageIdentity[] = [];
+        for (const entry of this.libraries) result.add(entry.value.identity);
+        return move(result);
+    }
+
     // The module that a program imports, with the names that it uses and that were not asked for before.
-    read(this: mut<Reader>, folder: string, specifier: string, names: string[]): DescribedModule | NotFound {
+    read(this: mut<Reader>, folder: string, specifier: string, names: string[], installation: Installation): DescribedModule | NotFound {
         const folders = searched(folder);
         const found = find(specifier, folders);
         if (found === null) return new NotFound(folders.count === 0 ? "There is no environment of pixi here." : `No package in ${folders.join(", ")} has this name.`);
         if (!this.libraries.has(found.path)) {
-            const own = found.name === "std" ? pinned : versionOf(folder, found.name);
+            const own = found.name === "std" ? pinned : installation.version(found.name);
             try {
-                this.libraries.set(found.path, new Library(found.path, own, contentOf(found.path), documentOf(documentation(folder, found.path, ""))));
+                const identity = new PackageIdentity(found.name, own, contentOf(found.path));
+                this.libraries.set(found.path, new Library(identity, documentOf(folder, found.path, "")));
             } catch (error) {
                 return new NotFound(`Mojo cannot read ${found.path}. ${error.message}`);
             }
         }
         const library: borrow<Library> = this.libraries[found.path];
         if (!library.has(specifier)) return new NotFound(`The package ${found.path} has no module ${specifier}.`);
-        let module = new DescribedModule(library.version === "" ? found.name : `${found.name}@${library.version}`, specifier, library.content);
+        const id = library.identity;
+        let module = new DescribedModule(id.version === "" ? id.name : `${id.name}@${id.version}`, specifier, id.content);
         for (const name of names) {
             if (this.described.add(`${specifier}#${name}`)) describe(library, specifier, name, module, this.links);
         }
@@ -172,31 +191,28 @@ function describe(library: Library, specifier: string, name: string, module: mut
     const home: borrow<DocModule> = library.modules[homes[0]];
     // By the types of the inputs: the row that is described. One without a conversion comes first.
     let known = new Set<string>();
+    let omitted = new Map<string, uint32>();
     for (const converts of [false, true]) {
         for (const row of home.functions) {
             if (row.name !== name) continue;
             const overloads = overloadsOf(row);
             if (is<Omission>(overloads)) {
-                if (!converts) module.omissions.add(new DescribedOmission(functionId(home.path, row.signature, "omitted"), freeName(name), overloads.reason, overloads.apart ? row.inputs.count : null));
+                if (converts) continue;
+                const first = functionId(home.path, row.signature, "omitted");
+                const number: uint32 = omitted.has(first) ? omitted[first] + 1 : 1;
+                omitted.set(first, number);
+                const id = number === 1 ? first : `${first}#${number}`;
+                module.omissions.add(new DescribedOmission(id, freeName(name), overloads.reason, overloads.apart ? row.inputs.count : null));
                 continue;
             }
             for (const overload of overloads) {
                 if (overload.converts() !== converts || !known.add(overload.form)) continue;
-                add(library, home.path, row, overload, module, links);
+                const described = new DescribedFunction(home.path, row, overload, library.identity.version);
+                let link = new NativeLink(described.id, home.path, "", row, new Before(0, false, ""));
+                for (const conversion of overload.conversions) link.conversions.add(conversion);
+                module.functions.add(move(described));
+                links.add(move(link));
             }
         }
     }
-}
-
-function add(library: Library, home: string, row: DocFunction, overload: Overload, module: mut<DescribedModule>, links: mut<NativeLink[]>): void {
-    const id = functionId(home, row.signature, overload.form);
-    const safe = needsNothing(home, row.signature, library.version);
-    const name = freeName(row.name);
-    let changes: boolean[] = [];
-    for (const change of overload.changes) changes.add(change);
-    let conversions: string[] = [];
-    for (const conversion of overload.conversions) conversions.add(conversion);
-    module.functions.add(new DescribedFunction(id, name, `${home}.${row.name}`, `export declare function ${name}${overload.text};`, row.raises,
-        move(changes), safe ? null : condition(home, row, library.version)));
-    links.add(new NativeLink(id, home, "", row.name, move(conversions), row.raises, false, ""));
 }

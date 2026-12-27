@@ -2,13 +2,10 @@
 // Not here: what a package contains (`document`).
 // Design: LLD 06 section 2.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
-import { ObjectValue, TextValue, jsonOf } from "./json";
+import { join } from "node:path";
+import { jsonOf } from "@command/package/metadata";
 
 const own = ".pixi/envs/default";
-// Where a package of pixi has its sources in Tsonic, below the folder of the environment.
-const sources = "share/tsonic";
-
 export class MojoPackage {
     readonly name: string;
     // The folder with `__init__.mojo`, or the file `name.mojoc`.
@@ -34,72 +31,22 @@ export function find(specifier: string, folders: string[]): MojoPackage | null {
     return null;
 }
 
-// What pixi installed: one file for each package, with its name, its version and what it depends on.
-class Installation {
-    private readonly folder: string;
-    private readonly rows: Map<string, ObjectValue>;
+// Every native package in the project uses the same Pixi environment.
+export class Installation {
+    private readonly versions: Map<string, string>;
 
     constructor(folder: string) {
-        this.folder = folder;
-        let rows = new Map<string, ObjectValue>();
-        const records = join(folder, "conda-meta");
+        let versions = new Map<string, string>();
+        const records = join(folder, own, "conda-meta");
         if (existsSync(records)) {
             for (const file of readdirSync(records)) {
                 if (!file.endsWith(".json")) continue;
                 const row = jsonOf(readFileSync(join(records, file), "utf8"));
-                const name = row.text("name");
-                rows.set(name, move(row));
+                versions.set(row.text("name"), row.text("version"));
             }
         }
-        this.rows = move(rows);
+        this.versions = move(versions);
     }
 
-    version(name: string): string { return this.rows.has(name) ? this.rows[name].text("version") : ""; }
-
-    // The names without the conditions on the versions.
-    depends(name: string): string[] {
-        let result: string[] = [];
-        if (!this.rows.has(name)) return move(result);
-        const row: borrow<ObjectValue> = this.rows[name];
-        for (const value of row.list("depends")) if (is<TextValue>(value)) result.add(value.text.split(" ")[0]);
-        return move(result);
-    }
-
-    // Each package that has sources in Tsonic, with its version, then their folder.
-    places(names: string[]): string[] {
-        let result: string[] = [];
-        for (const name of names) {
-            const place = join(this.folder, sources, name);
-            if (!this.rows.has(name) || !existsSync(place)) continue;
-            result.add(`${name}@${this.version(name)}`);
-            result.add(place);
-        }
-        return move(result);
-    }
-}
-
-// The version of a package that the application in `folder` uses. Empty if pixi did not install it.
-export function versionOf(folder: string, name: string): string { return new Installation(join(folder, own)).version(name); }
-
-// The names below `[dependencies]` in `pixi.toml`.
-function wanted(text: string): string[] {
-    let names: string[] = [];
-    let open = false;
-    for (const line of text.split("\n")) {
-        const row = line.trim();
-        if (row.startsWith("[")) open = row === "[dependencies]";
-        else if (open && row.contains("=") && !row.startsWith("#")) names.add(row.split("=")[0].trim().split("\"").join(""));
-    }
-    return move(names);
-}
-
-// The direct dependencies of the package in `folder`: for each one its name with its version, and its folder.
-export function dependencies(folder: string, application: boolean): string[] {
-    if (!application) {
-        const installed = new Installation(join(folder, "../../.."));
-        return installed.places(installed.depends(basename(folder)));
-    }
-    const path = join(folder, "pixi.toml");
-    if (!existsSync(path)) return [];
-    return new Installation(join(folder, own)).places(wanted(readFileSync(path, "utf8")));
+    version(name: string): string { return this.versions.get(name) ?? ""; }
 }

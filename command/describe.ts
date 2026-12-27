@@ -4,6 +4,8 @@
 import { Answer, OmittedInput } from "@command/project/answer";
 import { Question } from "@command/project/question";
 import { DescribedFunction, DescribedModule, DescribedOmission, NotFound, Reader } from "../libraries/describe";
+import { Installation } from "../libraries/find";
+import { requirements } from "../libraries/requirements";
 import { has } from "../libraries/homes";
 import { pinned } from "../libraries/standard";
 import { version } from "../libraries/tool";
@@ -12,9 +14,14 @@ import { version } from "../libraries/tool";
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
     const installed = version(question.folder);
     if (installed !== pinned) {
-        return answer.refuse("MOJO_VERSION", installed === "" ? `There is no Mojo here. This target needs ${pinned}.`
-            : `This target needs Mojo ${pinned}, and ${installed} is installed.`);
+        const reason = installed === "" ? `There is no Mojo here. This target needs ${pinned}.`
+            : `This target needs Mojo ${pinned}, and ${installed} is installed.`;
+        answer.refuse("MOJO_VERSION", `${reason} Run pixi add mojo==${pinned}. See https://tsonic.org/handbook/mojo/build/`);
+        return;
     }
+    const installation = new Installation(question.folder);
+    const problem = requirements(question.libraries, installation);
+    if (problem !== null) return answer.refuse("MOJO_DEPENDENCY", `Native requirements: https://tsonic.org/handbook/mojo/build/\n${problem}`);
     let specifiers: string[] = [];
     let names = new Map<string, string[]>();
     for (const use of question.uses) {
@@ -27,7 +34,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     let instances = new Map<string, string>();
     let missing = new Map<string, string>();
     for (const specifier of specifiers) {
-        const found = reader.read(question.folder, specifier, names[specifier]);
+        const found = reader.read(question.folder, specifier, names[specifier], installation);
         if (is<NotFound>(found)) {
             missing.set(specifier, found.reason);
             continue;

@@ -2,12 +2,9 @@
 
 What is open, in which order it is written, and how it is checked. The design does not depend on this page, which goes away when the work ends.
 
-## 1. How to go on
+## 1. Checks and historical plan
 
-1. Take the first row of [section 2](#2-open-files).
-2. If the design needs a change, change it first.
-3. Write the code. The backend refuses nothing that the shared compiler accepts, so a part that is missing is a defect and not a message.
-4. Test after a large piece of work, not after each change.
+The original implementation plan is complete. Follow the [current design](design/HLD.md) for target-specific checks and refusals. For example, an attribute accepted by the shared compiler can require a Mojo refusal at its declaration.
 
 | Command | What it does |
 | --- | --- |
@@ -18,14 +15,20 @@ What is open, in which order it is written, and how it is checked. The design do
 | `node --test test/runtime.test.mjs` | each file of the runtime, optimized and with the address checker. `--test-name-pattern=text` takes one of them. |
 | `node --test test/command.test.mjs` | type-checks and builds `command` and `libraries` with `tsonic-js`, and builds a package with the result |
 | `TSONIC_SELF=1 node --test test/self.test.mjs` | builds the finished command, lets it compile itself and compares the output |
-| `node scripts/unicode.mjs` | writes `src/runtime/unicode.mojo` |
+| `node scripts/unicode.mjs` | writes `src/runtime/text/unicode.mojo` |
 | `npm test` | the suite without the two self tests. Use `TSONIC_SELF=1 npm test` to include them. |
 
-`TSONIC_MOJO` names the program `mojo` if it is not in the path. The [README](../README.md#requirements) names the repositories that have to be beside this one, with their commits. `test/platform` has what the command itself needs of `node:` on Mojo; it is no library for programs.
+For a self build set `TSONIC_JS_ROOT` to the absolute path of the built
+JavaScript target. Set `TSONIC_SELF_REVISIONS` to a file listing each
+source directory name and its full Git commit, separated by a space,
+one per line. Include `tsonic`, `tsonic-js`, `tsonic-mojo`, `node-mojo`
+and `globals-mojo` from the build.
+
+`TSONIC_MOJO` names the program `mojo` if it is not in the path. The [README](../README.md#requirements) names the repositories that have to be beside this one. `test/platform` has what the command itself needs of `node:` on Mojo; it is no library for programs.
 
 The files of `src` are written in the language that the released compiler knows: lists are `List<T>` with `appendRow` and `rowAt`, and imports of this repository end with `.js`. The files of `libraries` and `command` are written in the language of today: `T[]`, `for…of`, imports without an ending.
 
-**The state.** All slices are done. The compiler compiles itself with this backend. The self test compares the output to that of the compiler on Node. What comes next are the libraries `globals-mojo` and `node-mojo` ([section 7](#7-points-for-every-target)).
+**The state.** Section 3 records the earlier build. Recheck the whole shared corpus and self-compilation on the current revisions. Both the JavaScript and Mojo compilers must produce the same output on the two hosts over two generations.
 
 ## 2. Open files
 
@@ -120,7 +123,7 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 | Mojo's own compiler fails on unusual output, as `mojo doc` did once | output stays plain: no parameters except origins, no nested functions except closures for libraries |
 | Compile time: 41,000 lines need 28 to 33 s, and 12 s after a change of one function (P13). The compiler itself, 14 MB of Mojo, needs 232 to 274 s and 8.1 to 9.1 GB with `-O3`. | tests join many cases into one program; `-O3` needs less time and memory than `-O0`, and `--num-threads` limits the memory |
 | A finished program needs four shared libraries of Mojo | Whether they can be linked into the program, and what their license allows, has to be read before a release. It does not change the design. |
-| ARM and macOS: the data of `pthread` has another size there | a table for each platform in `runtime/loop` and `runtime/mutex`; until it is tested only Linux x64 is named as supported |
+| `pthread` layout differs on Linux x64 and macOS on Apple silicon | Select the [native mutex and condition layout](design/lld/05-tasks-and-threads.md) at compile time and exercise both hosts |
 
 ## 7. Points for every target
 

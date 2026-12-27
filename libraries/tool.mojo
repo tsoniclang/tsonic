@@ -1,26 +1,23 @@
 # What `tool.ts` declares, for the finished command. Its files are `share/tsonic-mojo` beside the folder of the program: `version`, and
 # `mojo` with the runtime.
 from std.os import listdir
-from std.os.path import dirname, exists, isdir, join, realpath
+from std.os.path import exists, isdir, join
 from std.pathlib import Path
 from std.subprocess import run
 from std.tempfile import TemporaryDirectory
 
 from .digest import Digest
+from .installation import directory, versionof
 
 comptime environment = ".pixi/envs/default"
 
 
-def own(name: String) raises -> String:
-    return join(dirname(dirname(realpath("/proc/self/exe"))), "share/tsonic-mojo", name)
-
-
 def program() raises -> String:
-    return String("tsonic-mojo ", Path(own("version")).read_text().strip())
+    return versionof("tsonic-mojo")
 
 
 def runtime() raises -> String:
-    return own("mojo")
+    return directory("tsonic-mojo", "mojo")
 
 
 struct Printed(Movable):

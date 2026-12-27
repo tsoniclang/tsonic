@@ -1,41 +1,120 @@
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { execFile, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Mojo from the environment of pixi or from `TSONIC_MOJO`.
 const mojo = process.env.TSONIC_MOJO ?? "mojo";
 const cores = 6, seconds = 600;
 const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=8G", "-p", "MemorySwapMax=0", "-p", "TasksMax=400",
-    "taskset", "-c", "0-" + (cores - 1), "timeout", String(seconds)];
+    "-p", "RuntimeMaxSec=" + seconds, "taskset", "-c", "0-" + (cores - 1)];
 
-// The options of a build for a user. `programs.test.mjs` compares them with those of an output.
-export const production = ["--fp-mode", "contract=off", "-D", "TSONIC_BUILD"];
+// Keep parallel clients inside their shared user scope. A new systemd scope would escape that budget.
+function launcher() {
+    if (process.platform === "darwin") return [process.execPath, join(import.meta.dirname, "darwin.mjs"), String(seconds), "8192"];
+    if (process.env.TSONIC_MOJO_SCOPE !== "inherit") return ["systemd-run", ...limits];
+    const group = readFileSync("/proc/self/cgroup", "utf8").trim().split("::")[1];
+    const read = name => readFileSync(join("/sys/fs/cgroup", group, name), "utf8").trim();
+    const cpus = readFileSync("/proc/self/status", "utf8").match(/^Cpus_allowed_list:\s*(.+)$/m)[1].split(",").reduce((n, range) => {
+        const [first, last = first] = range.split("-").map(Number);
+        return n + last - first + 1;
+    }, 0);
+    const quota = read("cpu.max").split(" ").map(Number);
+    if (!(Number(read("memory.max")) <= 14 * 2 ** 30 && read("memory.swap.max") === "0"
+        && Number.isFinite(Number(read("pids.max"))) && (cpus <= 8 || quota[0] <= 8 * quota[1]))) {
+        throw new Error("TSONIC_MOJO_SCOPE=inherit needs a bounded scope with swap off and at most 8 cores and 14 GiB");
+    }
+    return ["timeout", "--kill-after=16s", String(seconds)];
+}
+
+const [launch, ...guard] = launcher();
+
+// A checked program keeps its own exit status and both streams. Darwin
+// checks leaks in a second execution, only for a successful first exit.
+export function memoryCheck(...extra) {
+    if (process.platform === "linux") {
+        return { name: "address", flags: ["-O1", ...extra, "--sanitize", "address", "-D", "TSONIC_SANITIZER_TEST"], leaks: false };
+    }
+    if (process.platform === "darwin") {
+        return { name: "leaks", flags: ["-O1", ...extra], leaks: true };
+    }
+    throw new Error("No memory checker for " + process.platform);
+}
+
+export function threadCheck() {
+    const flags = ["-O1", "--sanitize", "thread"];
+    if (process.platform !== "darwin") return { name: "thread", flags: [...flags, "-D", "TSONIC_SANITIZER_TEST"] };
+    const object = join(scratch("thread"), "blocks.o");
+    const source = join(import.meta.dirname, "blocks.c");
+    const { code, errors } = limited("cc", ["-O2", "-DTSONIC_THREAD_CHECK", "-c", source, "-o", object]);
+    if (code !== 0) throw new Error("Building the Darwin thread allocator failed\n" + errors);
+    // Darwin ignores accesses from interceptors by default, including free.
+    return { name: "thread", flags: [...flags, "-Xlinker", object], env: { TSAN_OPTIONS: "ignore_interceptors_accesses=0" } };
+}
+
+function requireClean(result) {
+    if (result.code !== 0) throw new Error("Darwin leak check failed\n" + result.out + result.errors);
+}
 
 // A new folder for the files of a test.
 export function scratch(name) {
-    mkdirSync(resolve(".temp"), { recursive: true });
-    return mkdtempSync(resolve(".temp", name + "-"));
+    const root = fileURLToPath(new URL("../../.temp", import.meta.url));
+    mkdirSync(root, { recursive: true });
+    return mkdtempSync(join(root, name + "-"));
 }
 
-export function limited(command, args, options = {}) {
-    const child = spawnSync("systemd-run", [...limits, command, ...args], { encoding: "utf8", maxBuffer: 1 << 28, ...options });
+const capture = { encoding: "utf8", maxBuffer: 1 << 28 };
+
+// Keep the event loop free for a server which the program under test calls.
+export async function limitedAsync(command, args, cwd, check) {
+    const result = await new Promise((resolve, reject) => {
+        execFile(launch, [...guard, command, ...args], { ...capture, cwd }, (error, out, errors) => {
+            if (error && (typeof error.code !== "number" || error.signal || error.killed)) return reject(error);
+            resolve({ code: error?.code ?? 0, out, errors });
+        }).stdin.end();
+    });
+    if (check?.leaks && result.code === 0) requireClean(await limitedAsync("--leaks", [command, ...args], cwd));
+    return result;
+}
+
+export function limited(command, args, options = {}, check) {
+    const env = check?.env ? { ...(options.env ?? process.env), ...check.env } : options.env;
+    const child = spawnSync(launch, [...guard, command, ...args], { ...capture, ...options, env });
     if (child.error) throw child.error;
+    if (check?.leaks && child.status === 0) requireClean(limited("--leaks", [command, ...args], options));
     return { code: child.status, out: child.stdout, errors: child.stderr };
 }
 
 // What the source itself can say: a value that is stored and never read, a constant condition, and an operand behind one.
-export const said = /constant value on (left|right) side of|unreachable code after|assignment to '.*' was never used|condition always evaluates to|expression of '.*' is dead|self recursive call will cause/;
+const said = /constant value on (left|right) side of|unreachable code after|condition always evaluates to|expression of '.*' is dead|self recursive call will cause/;
+
+function sourceWarning(line, source) {
+    if (!line.includes(": warning: ")) return false;
+    if (/assignment to '.*' was never used/.test(line)) {
+        if (/^\s*except\s+\w+:/.test(source)) return false;
+        // A function passed to a call is read, even if the result of the call is discarded.
+        return !/^\s*(?:var\s+)?[^\s:=]+\s*[:=]\s*Function_[a-f0-9]{8}(?:[a-f0-9]{8})?\b/.test(source);
+    }
+    return said.test(line);
+}
 
 // Builds a program and gives its path. Every other warning fails.
-export function buildMojo(source, options = []) {
+export function buildMojo(source, options = [], expected = []) {
     const program = source.replace(/\.mojo$/, "");
     const { code, errors } = limited(mojo, ["build", "-j", String(cores), ...options, source, "-o", program]);
-    const warnings = errors.split("\n").filter(line => line.includes(": warning: ") && !said.test(line));
+    const missing = new Set(expected);
+    const remaining = errors.split("\n").filter((line, i, lines) => !missing.delete(line) && !sourceWarning(line, lines[i + 1]));
+    const warnings = remaining.filter(line => line.includes(": warning: "));
+    if (code === 0) for (const line of missing) warnings.push(line.replace(": warning: ", ": error: missing warning: "));
     if (code === 0 && warnings.length === 0) return program;
-    const parts = errors.split(/\n(?=\S*Imported from)/).filter(part => part.includes(": error: ")).join("\n") || errors;
-    const failure = new Error("mojo build " + source + " (" + code + ")\n" + (code === 0 ? warnings.join("\n") : parts).slice(0, 12000));
-    // All of it, for a caller that finds out which file is wrong.
-    failure.output = code === 0 ? warnings.join("\n") : errors;
+    const details = code === 0 ? warnings.join("\n") : remaining.join("\n");
+    // The supervisor can report a resource limit after thousands of compiler warnings.
+    const reason = code === 125 && errors.split("\n").findLast(line =>
+        /^(Resident memory exceeded|Cannot measure resident memory|Output exceeded|caffeinate ended before)/.test(line));
+    const parts = reason || errors.split(/\n(?=\S*Imported from)/).filter(part => part.includes(": error: ")).join("\n") || errors;
+    const failure = new Error("mojo build " + source + " (" + code + ")\n" + (code === 0 ? details : parts).slice(0, 12000));
+    // Keep the full report for case attribution without printing it a second time in node:test.
+    Object.defineProperty(failure, "output", { value: details });
     throw failure;
 }
 

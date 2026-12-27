@@ -5,7 +5,7 @@ from tsonic_runtime.frame import (
     Answer, AsyncSequence, Base, Keep, Step, Stepped, Suspended, Task, answers, arrived, asks, closed, closeframe, endsequence, finish, makeframe, nextitem,
     received, runframe, stepends, stepitem, stepwaits, takeitem, waits,
 )
-from tsonic_runtime.loop import Loop
+from tsonic_runtime.loop import Loop, endprogram
 
 
 struct Mark(Movable, not Deinitable else "planned"):
@@ -172,6 +172,31 @@ def all(mut loop: Loop, n: Int32, stop: Int32) -> Task[Int32]:
     return Task[Int32](at)
 
 
+struct Item(Movable):
+    var releases: Pointer[Int, MutUntrackedOrigin]
+
+    def __init__(out self, releases: Pointer[Int, MutUntrackedOrigin]):
+        self.releases = releases
+
+    def __deinit__(deinit self):
+        self.releases[] += 1
+
+
+struct Waiting(Stepped):
+    var base: Base[Item]
+    var releases: Pointer[Int, MutUntrackedOrigin]
+
+    def __init__(out self, releases: Pointer[Int, MutUntrackedOrigin]):
+        self.base = Base[Item]()
+        self.releases = releases
+
+    def step(mut self) raises Failure -> Step:
+        if self.base.head.closing:
+            raise closed()
+        self.base.value.fill(Item(self.releases))
+        return stepitem
+
+
 struct Count(Stepped):
     var base: Base[Int]
     var i: Keep[Int]
@@ -221,6 +246,17 @@ def closeframes(at: Address, mut loop: Loop) raises Failure:
 def main() raises:
     var loop = Loop(stepframes, closeframes)
     try:
+        # Deliver the timer but close the enclosing task before its ready frame can run.
+        var queued = pause(loop, "queued")
+        var delivered: Bool
+        try:
+            delivered = loop.turn()
+        except failure:
+            queued^.release(loop)
+            raise failure^
+        queued^.release(loop)
+        if not delivered or loop.turn():
+            raise Failure("a cancelled frame remained ready", "queued")
         print(finish(pause(loop, "a"), loop, "main:1:1"))
         print(finish(all(loop, 3, 9), loop, "main:1:1"))
         print(finish(all(loop, 3, 2), loop, "main:1:1"))
@@ -237,5 +273,13 @@ def main() raises:
         _ = nextitem[Count](other)
         print(takeitem[Int](other))
         endsequence[Count](other)
+        var releases = 0
+        var pending = makeframe(Waiting(Pointer(to=releases).unsafe_origin_cast[MutUntrackedOrigin]()), 0)
+        if nextitem[Waiting](pending) is None or releases != 0:
+            raise Failure("the item was not waiting", "untaken")
+        endsequence[Waiting](pending)
+        if releases != 1:
+            raise Failure("the untaken item must end once", "untaken")
+        endprogram(loop^)
     except failure:
-        print("failed", failure.text, failure.place)
+        endprogram(loop^, failure^)

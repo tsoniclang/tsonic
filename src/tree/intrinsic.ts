@@ -25,6 +25,9 @@ export const intrinsicUInt8 = new Intrinsic("UInt8");
 export const intrinsicUInt16 = new Intrinsic("UInt16");
 export const intrinsicUInt32 = new Intrinsic("UInt32");
 export const intrinsicUInt64 = new Intrinsic("UInt64");
+export const intrinsicError = new Intrinsic("Error");
+export const intrinsicFloat16 = new Intrinsic("Float16");
+export const intrinsicBFloat16 = new Intrinsic("BFloat16");
 export const intrinsicFloat32 = new Intrinsic("Float32");
 export const intrinsicFloat64 = new Intrinsic("Float64");
 export const intrinsicString = new Intrinsic("String");
@@ -59,14 +62,17 @@ export const numberUInt8 = new NumberName("uint8");
 export const numberUInt16 = new NumberName("uint16");
 export const numberUInt32 = new NumberName("uint32");
 export const numberUInt64 = new NumberName("uint64");
+export const numberFloat16 = new NumberName("float16");
+export const numberBFloat16 = new NumberName("bfloat16");
 export const numberFloat32 = new NumberName("float32");
 export const numberFloat64 = new NumberName("float64");
 
 // Whether a binding with this name hides the one of Mojo.
 export function intrinsicName(name: string): boolean {
     return name === "Bool" || name === "Int8" || name === "Int16" || name === "Int32" || name === "Int64" || name === "UInt8"
-        || name === "UInt16" || name === "UInt32" || name === "UInt64" || name === "Float32" || name === "Float64"
-        || name === "String" || name === "StaticString" || name === "Never" || name === "DType"
+        || name === "UInt16" || name === "UInt32" || name === "UInt64"
+        || name === "Float16" || name === "BFloat16" || name === "Float32" || name === "Float64"
+        || name === "String" || name === "StaticString" || name === "Error" || name === "Never" || name === "DType"
         || name === "Optional" || name === "List" || name === "Array" || name === "Span" || name === "Pointer" || name === "NoneType"
         || name === "len" || name === "Int" || name === "ImmUnsafeAnyOrigin" || name === "MutUnsafeAnyOrigin" || name === "ImmStaticOrigin"
         || name === "ImmOrigin" || name === "MutOrigin" || name === "Movable" || name === "Copyable" || name === "ImplicitlyCopyable"

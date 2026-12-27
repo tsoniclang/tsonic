@@ -1,30 +1,64 @@
 # tsonic-mojo
 
-The target Mojo of the language [Tsonic](https://github.com/tsoniclang/tsonic). The shared compiler checks a program and gives it as rows. This repository turns them into modules of Mojo, which `mojo build` makes into a native program.
+Compile a [Tsonic](https://github.com/tsoniclang/tsonic) program to a native
+executable with Mojo. The resulting program runs without Node.js.
 
-The [high-level design](docs/design/HLD.md) says what the backend is, and its [section 6](docs/design/HLD.md#6-state) what exists. [work.md](docs/work.md) has the commands and the open points.
+Mojo is one of the [four targets in Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use). It supports
+raw pointers, CPU vectors and unfilled storage. [GPU execution](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/gpu/first.md)
+requires compatible hardware on Linux.
+
+## Install and run a program
+
+Tsonic 0.3.0 uses npm to install the compiler and Pixi to install
+the platform tools and libraries. For Linux x64 with glibc 2.38 or later or macOS 13.5 or later on Apple silicon,
+run these commands in an empty project after installing Node 26.13.1 and Pixi.
+
+```sh
+pixi init -c https://conda.modular.com/max/ -c conda-forge
+pixi add "mojo==1.3.0"
+pixi run mojo --version
+npm init -y
+npm install --save-dev tsonic @tsonic/mojo
+npx tsonic new mojo
+```
+
+First check the program in `src/main.ts` and generate the Mojo files.
+
+```sh
+pixi run npx tsonic check
+pixi run npx tsonic build
+```
+
+Then run the printed Mojo command inside Pixi and start the executable.
+
+```sh
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o app
+./app
+```
+
+The starter program exits without printing anything. The
+[Mojo handbook](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/mojo/build.md)
+explains where Tsonic writes the files and how to distribute a program.
+Install Tsonic libraries with npm. Pixi supplies the native dependencies.
 
 ## Requirements
 
-- Mojo 1.3.0. The path of the program `mojo` is taken from `PATH`, or from the variable `TSONIC_MOJO`.
-- Node 22.18 or newer, for building and testing this repository. The finished command does not need it.
-- These repositories beside this one. The command uses the shared compiler’s `Answer.refuse`. Use these revisions together.
-
-| Repository | Commit | For |
-| --- | --- | --- |
-| [tsonic](https://github.com/tsoniclang/tsonic) | `102016064` | the shared compiler and the shared cases |
-| [tsonic-js](https://github.com/tsoniclang/tsonic-js) | `00bc5c0` | the tests build the command with it, so that it runs on Node |
-| [node-js](https://github.com/tsoniclang/node-js) | `8fc1ffb` | `node:` for that command |
+Place matching checkouts of `tsonic`, `tsonic-js` and `node-js` beside this
+repository. Use Node 26.13.1 and Mojo 1.3.0. Make `mojo` available on
+`PATH` or set `TSONIC_MOJO` to its path.
 
 ## Build and test
 
-In an empty folder:
+Run these commands from the repository root.
 
-    git clone https://github.com/tsoniclang/tsonic && git -C tsonic checkout 102016064
-    git clone https://github.com/tsoniclang/tsonic-js && git -C tsonic-js checkout 00bc5c0
-    git clone https://github.com/tsoniclang/node-js && git -C node-js checkout 8fc1ffb
-    git clone https://github.com/tsoniclang/tsonic-mojo
-    for name in tsonic tsonic-js node-js; do (cd $name && npm ci && npm run build --if-present); done
-    cd tsonic-mojo
-    npm ci
-    npm test
+```sh
+(cd ../tsonic && npm ci --ignore-scripts && npm run build)
+(cd ../node-js && npm ci --ignore-scripts)
+(cd ../tsonic-js && npm ci --ignore-scripts && npm run build)
+npm ci --ignore-scripts
+npm run build
+npm test
+```
+
+See the [command design](docs/design/lld/07-command.md#release-archives)
+for the native build and npm archive checks.

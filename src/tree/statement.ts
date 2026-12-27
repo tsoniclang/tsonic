@@ -1,4 +1,4 @@
-import type { Id } from "@base/id";
+import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Block } from "./block.js";
@@ -75,10 +75,10 @@ export class While implements ImplicitlyCopyable {
 
 // What gets an error, under the name of `error`.
 export class Handler implements ImplicitlyCopyable {
-    readonly error: Id<Binding>;
+    readonly error: Id<Binding> | null;
     readonly body: Block;
 
-    constructor(error: Id<Binding>, body: Block) {
+    constructor(error: Id<Binding> | null, body: Block) {
         this.error = error;
         this.body = body;
     }
@@ -97,19 +97,6 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-// The build ends with the message if the user did not define the name with `-D`. `defined` is the function of Mojo that tells.
-export class Requirement implements ImplicitlyCopyable {
-    readonly defined: Id<Binding>;
-    readonly name: string;
-    readonly message: string;
-
-    constructor(defined: Id<Binding>, name: string, message: string) {
-        this.defined = defined;
-        this.name = name;
-        this.message = message;
-    }
-}
-
 class Jump implements ImplicitlyCopyable {
     readonly text: string;
 
@@ -123,5 +110,28 @@ export type { Jump };
 export const jumpBreak = new Jump("break");
 export const jumpContinue = new Jump("continue");
 
-export type Statement = Evaluate | Variable | Assign | Return | Raise | If | While | Protect | Requirement
-    | Jump;
+// A nested nullary function capturing the values it uses.
+export class Capturing implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly body: Block;
+
+    constructor(binding: Id<Binding>, body: Block) {
+        this.binding = binding;
+        this.body = body;
+    }
+}
+
+// A variable or reference whose type follows from its initializer.
+export class Inferred implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly value: Id<Expression>;
+    readonly reference: boolean;
+
+    constructor(binding: Id<Binding>, value: Id<Expression>, reference: boolean) {
+        this.reference = reference;
+        this.binding = binding;
+        this.value = value;
+    }
+}
+
+export type Statement = Capturing | Inferred | Evaluate | Variable | Assign | Return | Raise | If | While | Protect | Jump;

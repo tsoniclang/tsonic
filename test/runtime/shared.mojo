@@ -1,10 +1,11 @@
 # Values with several owners, locks, and both on several threads. The thread checker runs it too.
 from std.sys import exit
+from tsonic_runtime.block import placeat
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Loop
 from tsonic_runtime.mutex import Mutex, cell, lockmutex
-from tsonic_runtime.place import Planned, endvalue
-from tsonic_runtime.shared import Shared, Weak, releaseshared, sharedvalue, upgradeweak, weakof
+from tsonic_runtime.place import Planned, endvalue, takefrom
+from tsonic_runtime.shared import Shared, Weak, releaseshared, sharedvalue, startshared, upgradeweak, weakof
 from tsonic_runtime.task import Pending, Work
 
 
@@ -64,6 +65,31 @@ def owners(mut checks: Checks):
     checks.that(fails(other^) and ends == 1, "the last owner ends the value, and its error arrives")
 
 
+def failingpayload(mut checks: Checks):
+    var ends = 0
+    var owner = Shared[Loud, False](Loud(ends))
+    var weak = weakof(owner)
+    checks.that(startshared(owner.copy(), 7) is None, "one strong owner remains")
+    var work = startshared(owner^, 7)
+    if work is None:
+        checks.that(False, "missing release")
+        return
+    ref releases = work.unsafe_value()
+    var again = upgradeweak(weak)
+    checks.that(again is None, "promotion closed before payload release")
+    again^.deinit_assert_empty()
+    try:
+        takefrom(placeat[Loud](releases.at)).release()
+    except failure:
+        releases.fail(failure^)
+    checks.that(not releases.advance() and ends == 1, "failure still ends the payload")
+    try:
+        releases.finish()
+        checks.that(False, "lost failure")
+    except failure:
+        checks.that(failure.text == "loud", "failure survives block release")
+
+
 def locks(mut checks: Checks) raises Failure:
     var mutex = Mutex[Int32](4)
     var held = lockmutex(mutex, "a")
@@ -91,6 +117,44 @@ struct State(Movable):
 
     def __deinit__(deinit self):
         _ = cell(sharedvalue(self.ends)[]).fetch_add(1)
+
+
+# Meet at the same point with the last two owners, one on each thread.
+struct Last(Work):
+    comptime Result = Int
+    var state: Shared[State, True]
+    var ready: Shared[Int64, True]
+
+    def __init__(out self, var state: Shared[State, True], ready: Shared[Int64, True]):
+        self.state = state^
+        self.ready = ready.copy()
+
+    def run(deinit self) -> Int:
+        _ = cell(sharedvalue(self.ready)[]).fetch_add(1)
+        while cell(sharedvalue(self.ready)[]).load() != 2:
+            pass
+        var work = startshared(self.state^, 17)
+        if work is None:
+            return 0
+        ref releases = work.unsafe_value()
+        endvalue(takefrom(placeat[State](releases.at)))
+        if releases.advance() or releases.step != 17:
+            return -1
+        return 1
+
+
+def lastowners(mut checks: Checks, mut loop: Loop) raises Failure:
+    for _ in range(1000):
+        var ends = Shared[Int64, True](Int64(0))
+        var state = Shared[State, True](State(ends))
+        var weak = weakof(state)
+        var ready = Shared[Int64, True](Int64(0))
+        var pending = loop.work(Last(state.copy(), ready))
+        var here = Last(state^, ready).run()
+        var there = loop.finish(pending^, "last owners")
+        checks.that(here + there == 1, "one traversal")
+        checks.that(upgradeweak(weak) is None, "no promotion after last release")
+        checks.that(cell(sharedvalue(ends)[]).load() == 1, "one payload release")
 
 
 struct Adds(Work):
@@ -157,15 +221,25 @@ def gone(var pending: Pending[Int]):
     """The list is empty, so nobody calls it."""
     var loop = Loop()
     pending^.close(loop)
+    try:
+        loop^.end()
+    except failure:
+        print(failure.text)
 
 
 def main():
     var checks = Checks()
     var loop = Loop()
     owners(checks)
+    failingpayload(checks)
     try:
         locks(checks)
         threads(checks, loop)
+        lastowners(checks, loop)
+    except failure:
+        checks.that(False, failure.text)
+    try:
+        loop^.end()
     except failure:
         checks.that(False, failure.text)
     print(checks.count, "checks")

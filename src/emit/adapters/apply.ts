@@ -1,0 +1,126 @@
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import { emptyField } from "../../layout/class.js";
+import { runtimeAddressof, runtimeCheckedelement, runtimeLend, runtimeLendmaybe, runtimeLendmaybebox, runtimeLendmut, runtimeLendstate,
+    type RuntimeName, runtimeObjectof, runtimePlaceas, runtimePlaceat, runtimeSharedvalue, runtimeUnionarm, runtimeViewarray, runtimeViewlist } from "../../runtime/catalog.js";
+import { type Expression, Invoke, Load, Member, Subscript, Receiver, Reference, Specialize } from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
+import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, named, reference, typeValue } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { valueType, whichType } from "../types/typing.js";
+
+// name[T](input)
+export function applied(link: mut<Link>, name: RuntimeName, type: Id<Type>, input: ExpressionId): ExpressionId {
+    const binding = link.runtime(name);
+    let types = new IdList<Type>();
+    types.append(type);
+    const run = link.tree.types.run(types);
+    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    return invoke1(link.tree, callee, input);
+}
+
+// name[T]()
+export function appliedTo(link: mut<Link>, name: RuntimeName, type: Id<Type>): ExpressionId {
+    const binding = link.runtime(name);
+    let types = new IdList<Type>();
+    types.append(type);
+    const run = link.tree.types.run(types);
+    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const inputs = new IdList<Expression>();
+    return invoke(link.tree, callee, inputs);
+}
+
+// name[T](first, second)
+export function applied2(link: mut<Link>, name: RuntimeName, type: Id<Type>, first: ExpressionId, second: ExpressionId): ExpressionId {
+    const binding = link.runtime(name);
+    let types = new IdList<Type>();
+    types.append(type);
+    const run = link.tree.types.run(types);
+    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    return invoke2(link.tree, callee, first, second);
+}
+
+// Follow projections back to storage. A conversion to the type of a loan would lend a temporary.
+export function requirePlace(link: Link, input: ExpressionId): void {
+    let at = input;
+    while (true) {
+        const row = link.tree.expressions.at(at);
+        if (is<Reference>(row) && !link.text(row.binding)) return;
+        if (is<Receiver>(row) || is<Load>(row)) return;
+        if (is<Subscript>(row)) { at = row.value; continue; }
+        if (is<Member>(row)) {
+            at = row.value;
+            continue;
+        }
+        if (!is<Invoke>(row)) break;
+        if (row.byReference || link.calls(at, runtimePlaceat) || link.calls(at, runtimeCheckedelement)) return;
+        const callee = link.tree.expressions.at(row.callee);
+        if (is<Specialize>(callee) && link.staticPlace(callee.callee)) return;
+        if (link.calls(at, runtimeUnionarm) || link.calls(at, runtimePlaceas)) {
+            at = link.tree.expressions.item(row.inputs, 0);
+            continue;
+        }
+        if (!is<Member>(callee)) break;
+        const name = callee.name;
+        if (name !== "at" && name !== "unsafe_get" && name !== "unsafe_value" && name !== "keyat" && name !== "valueat") break;
+        at = callee.value;
+    }
+    throw new Error("A Mojo loan needs a place with storage");
+}
+
+export function requireLoanType(link: mut<Link>, actual: TypeId, wanted: TypeId): void {
+    if (actual.same(wanted)) return;
+    const given = valueType(link, actual);
+    const needed = valueType(link, wanted);
+    if (!given.same(needed)) throw new Error("A Mojo loan cannot convert its place to another type");
+}
+
+export function runtimeCall(link: mut<Link>, name: RuntimeName, input: ExpressionId): ExpressionId {
+    const called = name.name;
+    if (called === runtimeLend.name || called === runtimeLendmut.name || called === runtimeLendstate.name
+        || called === runtimeLendmaybe.name || called === runtimeLendmaybebox.name || called === runtimeObjectof.name
+        || called === runtimeViewlist.name || called === runtimeViewarray.name || called === runtimeAddressof.name
+        || called === runtimeSharedvalue.name) requirePlace(link, input);
+    const binding = link.runtime(name);
+    const callee = reference(link.tree, binding);
+    return invoke1(link.tree, callee, input);
+}
+
+export function runtimeCall2(link: mut<Link>, name: RuntimeName, first: ExpressionId, second: ExpressionId): ExpressionId {
+    const binding = link.runtime(name);
+    const callee = reference(link.tree, binding);
+    return invoke2(link.tree, callee, first, second);
+}
+
+export function runtimeCall3(link: mut<Link>, name: RuntimeName, first: ExpressionId, second: ExpressionId, third: ExpressionId): ExpressionId {
+    const binding = link.runtime(name);
+    const callee = reference(link.tree, binding);
+    return invoke3(link.tree, callee, first, second, third);
+}
+
+export function runtimeCalls(link: mut<Link>, name: RuntimeName, inputs: IdList<Expression>): ExpressionId {
+    const binding = link.runtime(name);
+    const callee = reference(link.tree, binding);
+    return invoke(link.tree, callee, inputs);
+}
+
+// Which[1](), the first input of every constructor except the first one of its class.
+export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId {
+    const type = whichType(link, number);
+    const callee = typeValue(link.tree, type);
+    return invoke0(link.tree, callee);
+}
+
+// Point(x=a, y=b), an object with all its fields
+export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
+    let inputs = move(fields);
+    if (inputs.count() === 0) {
+        const nothing = integer(link.tree, 0);
+        inputs.append(named(link.tree, emptyField, nothing));
+    }
+    const form = valueType(link, type);
+    const callee = typeValue(link.tree, form);
+    return invoke(link.tree, callee, inputs);
+}

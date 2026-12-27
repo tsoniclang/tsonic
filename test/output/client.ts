@@ -1,14 +1,11 @@
-import { Id } from "@base/id";
-import { IdList } from "@base/id-list";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
 import { move, type mut, type uint32 } from "tsonic/core";
 import { Error } from "tsonic/resources";
-import { rowAt, rowCount } from "@platform/list";
 import { MojoFile } from "../../src/project/files.js";
 import { MojoExport } from "../../src/project/manifest.js";
-import { buildOptions } from "../../src/project/options.js";
 import { Entrance, startModule } from "../../src/project/start.js";
 import { printModule } from "../../src/printer/module.js";
-import { RuntimeFiles } from "../../src/runtime/files.js";
 import { Binding } from "../../src/tree/binding.js";
 import type { Block } from "../../src/tree/block.js";
 import { Binary, Choice, Invoke, Reference, Unary, type Expression } from "../../src/tree/expression.js";
@@ -19,12 +16,12 @@ import { type BinaryOperator, type UnaryOperator, operatorAdd, operatorAnd, oper
     operatorDivide, operatorEqual, operatorFloorDivide, operatorGreater, operatorGreaterEqual, operatorLess, operatorLessEqual, operatorModulo,
     operatorMultiply, operatorNegate, operatorNot, operatorNotEqual, operatorOr, operatorShiftLeft, operatorShiftRight,
     operatorSubtract } from "../../src/tree/operator.js";
-import { Parameter, Routine } from "../../src/tree/routine.js";
+import { Routine } from "../../src/tree/routine.js";
 import { Rows } from "../../src/tree/rows.js";
 import type { Run } from "../../src/tree/run.js";
 import { Assign, Evaluate, If, jumpBreak, jumpContinue, Handler, Protect, Raise, Return, Variable, While, type Statement } from "../../src/tree/statement.js";
 import { Tree } from "../../src/tree/tree.js";
-import { type Convention, conventionChange, conventionOwn, conventionRead, Outcome, Type } from "../../src/tree/type.js";
+import { Parameter, type Convention, conventionChange, conventionOwn, conventionRead, Outcome, Type } from "../../src/tree/type.js";
 
 // Builds a tree from plain numbers and texts, so that the tests can generate any tree.
 // A list is gathered first and taken by the next row that needs it.
@@ -150,7 +147,7 @@ function takeValues(builder: mut<Builder>): Run<Expression> {
 }
 export function invoke(builder: mut<Builder>, callee: uint32): uint32 {
     const items = takeValues(builder);
-    return builder.tree.expressions.add(new Invoke(expression(callee), items)).position;
+    return builder.tree.expressions.add(new Invoke(expression(callee), items, false)).position;
 }
 
 function add(builder: mut<Builder>, row: Statement): uint32 { return builder.tree.addStatement(row).position; }
@@ -195,7 +192,7 @@ export function structItem(builder: mut<Builder>, name: uint32): void {
     const run = builder.tree.fields.run(builder.fields);
     builder.fields.clear();
     const methods = builder.tree.methods.run(new IdList<Method>());
-    builder.tree.items.add(new StructItem(binding(name), new StructForm(false, false, copyNever, null, null), run, methods));
+    builder.tree.items.add(new StructItem(binding(name), new StructForm(false, false, copyNever, null, null), run, methods, null));
 }
 // The error is a binding, because every error of the output is a type of the runtime.
 export function functionItem(builder: mut<Builder>, name: uint32, result: string | null, error: uint32 | null, body: uint32): void {
@@ -207,19 +204,17 @@ export function functionItem(builder: mut<Builder>, name: uint32, result: string
         const none = builder.tree.types.run(new IdList<Type>());
         failure = builder.tree.types.add(new Type(binding(error), none));
     }
-    const routine = new Routine(run, new Outcome(given, failure), block(builder, body), false);
+    const routine = new Routine(run, new Outcome(given, failure), block(builder, body), false, null);
     builder.tree.items.add(new FunctionItem(binding(name), routine));
 }
 
 // The module that starts a program, with the runtime files that it needs.
 class Start {
     readonly file: MojoFile;
-    runtime: RuntimeFiles;
 
     constructor(module: string, name: string, fails: boolean) {
-        this.runtime = new RuntimeFiles();
-        const main = new MojoExport("main", module, name, fails);
-        this.file = startModule(this.runtime, new Entrance(main, false, false, false, "main.ts:1:1"));
+        const main = new MojoExport("main", module, name, fails, false);
+        this.file = startModule(new Entrance(main, false, false, "main.ts:1:1"));
     }
 }
 
@@ -229,7 +224,3 @@ export function start(module: string, name: string, fails: boolean): Start {
 }
 export function startPath(made: Start): string { return made.file.path; }
 export function startText(made: Start): string { return made.file.text; }
-export function runtimeCount(made: Start): uint32 { return made.runtime.count(); }
-export function runtimeName(made: Start, position: uint32): string { return made.runtime.at(position); }
-export function optionCount(): uint32 { return rowCount(buildOptions()); }
-export function optionAt(position: uint32): string { return rowAt(buildOptions(), position); }

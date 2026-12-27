@@ -1,0 +1,99 @@
+import { Error, type mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import { type LoanForm, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
+import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
+import { runtimeArmof, runtimeCopymaybe, runtimeMaybearm, runtimeNoarm, runtimeOptionalof } from "../../runtime/catalog.js";
+import { Evaluate } from "../../tree/statement.js";
+import { Choice } from "../../tree/expression.js";
+import { absent } from "../../tree/literal.js";
+import { applied2, runtimeCall } from "../adapters/apply.js";
+import { type ExpressionId, integer, invoke0, invoke1, method0, reference, typeValue } from "../frame/expression.js";
+import { bare, type Frame } from "../frame/frame.js";
+import type { Link } from "../frame/link.js";
+import { armType, valueType } from "../types/typing.js";
+
+// Union_a1b2c3d4(parts)
+export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
+    const type = valueType(link, union);
+    const callee = typeValue(link.tree, type);
+    return invoke1(link.tree, callee, parts);
+}
+
+// A loan containing the arm itself needs no conversion. Other loans must supply the stored payload.
+export function copiedArm(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    if (form.same(loanMaybe)) return runtimeCall(link, runtimeCopymaybe, value);
+    if (form.same(loanUnion) || form.same(loanWide)) return inUnion(link, type, value);
+    return value;
+}
+
+export function noArm(link: mut<Link>): ExpressionId {
+    const binding = link.runtime(runtimeNoarm);
+    const callee = reference(link.tree, binding);
+    return invoke0(link.tree, callee);
+}
+
+export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId { return integer(link.tree, armTag(link.program, arm)); }
+
+// An owned value of one arm, or of another union, as a value of the union.
+export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    const narrow = onlyArm(link.program, to);
+    if (absence(link.program, from)) {
+        if (narrow !== null) return value;
+        const none = noArm(link);
+        return inUnion(link, to, none);
+    }
+    if (tagged(link.program, from)) {
+        const parts = method0(link.tree, value, "open");
+        if (narrow === null) return inUnion(link, to, parts);
+        const type = armType(link, narrow);
+        const tag = typedNumber(link, narrow);
+        return applied2(link, runtimeOptionalof, type, parts, tag);
+    }
+    const only = onlyArm(link.program, from);
+    if (only !== null) {
+        if (narrow !== null) throw new Error("Expected a tagged union when widening an optional value");
+        const type = armType(link, only);
+        const tag = typedNumber(link, only);
+        const parts = applied2(link, runtimeMaybearm, type, value, tag);
+        return inUnion(link, to, parts);
+    }
+    const type = armType(link, from);
+    let inside = value;
+    if (link.layout.boxes.has(from)) {
+        const callee = typeValue(link.tree, type);
+        inside = invoke1(link.tree, callee, value);
+    }
+    if (narrow !== null) {
+        // Mojo makes one conversion from a literal and not two.
+        if (!bare(link, inside)) return inside;
+        const union = valueType(link, to);
+        const callee = typeValue(link.tree, union);
+        return invoke1(link.tree, callee, inside);
+    }
+    const tag = typedNumber(link, from);
+    const parts = applied2(link, runtimeArmof, type, inside, tag);
+    return inUnion(link, to, parts);
+}
+
+// A value as the union with `null` that has it.
+export function someValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    const given = from.same(to) ? value : widenValue(link, from, to, value);
+    return onlyArm(link.program, to) !== null && !from.same(to) ? inUnion(link, to, given) : given;
+}
+
+// `null` as this union.
+export function missingValue(link: mut<Link>, to: TypeId): ExpressionId {
+    const none = onlyArm(link.program, to) !== null ? link.tree.expressions.add(absent) : noArm(link);
+    return inUnion(link, to, none);
+}
+
+// The value of a union with `null`, or absence: Optional[T](value) if there else Optional[T](None).
+export function maybeValue(frame: mut<Frame>, from: TypeId, to: TypeId, there: ExpressionId, value: ExpressionId): ExpressionId {
+    if (absence(frame.link.program, to)) {
+        frame.statement(new Evaluate(there, false));
+        return frame.link.tree.expressions.add(absent);
+    }
+    const given = someValue(frame.link, from, to, value);
+    const missing = missingValue(frame.link, to);
+    return frame.link.tree.expressions.add(new Choice(there, given, missing));
+}

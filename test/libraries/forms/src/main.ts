@@ -11,10 +11,11 @@ function same(name: string, found: string, wanted: string): void {
 
 function failure(work: () => string): string {
     try {
-        return work();
+        work();
     } catch (error) {
         return error.message;
     }
+    throw new Error("The conversion succeeded unexpectedly");
 }
 
 function texts(): void {
@@ -40,20 +41,23 @@ function numbers(): void {
     same("named", unsafe(() => named(4, "ada")), "ada4");
     same("named", unsafe(() => named(null, null)), "nobody0");
     same("flip", `${unsafe(() => flip(true))}`, "false");
+    const small: float16 = 0;
+    const wideExponent: bfloat16 = 0;
+    same("small exponentials", `${unsafe(() => exp(small))} ${unsafe(() => exp(wideExponent))}`, "1 1");
     same("exp", `${unsafe(() => exp(0.0))}`, "1");
 }
 
 function standard(): void {
     same("atol", `${atol("-42")} ${atol("ff", 16)} ${atol("9223372036854775807")}`, "-42 255 9223372036854775807");
-    if (failure(() => `${atol("")}`) === "0") throw new Error("atol of nothing");
-    if (failure(() => `${atol("7", 99)}`) === "7") throw new Error("atol with a wrong base");
+    failure(() => `${atol("")}`);
+    failure(() => `${atol("7", 99)}`);
     same("atof", `${atof("2.25")} ${atof("-1e3")}`, "2.25 -1000");
-    if (failure(() => `${atof("hi")}`) === "0") throw new Error("atof of a word");
+    failure(() => `${atof("hi")}`);
     same("b16decode", `${b16decode("00FF").count}`, "2");
-    if (failure(() => `${b16decode("0").count}`) === "0") throw new Error("b16decode of half a byte");
+    failure(() => `${b16decode("0").count}`);
     same("b64decode", `${b64decode("AAEC").count} ${b64decode("").count}`, "3 0");
-    if (failure(() => `${b64decode("A").count}`) === "0") throw new Error("b64decode of a part");
-    if (failure(() => `${b64decode("????").count}`) === "3") throw new Error("b64decode of other characters");
+    failure(() => `${b64decode("A").count}`);
+    failure(() => `${b64decode("????").count}`);
 }
 
 export function main(): void {

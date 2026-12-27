@@ -1,0 +1,15 @@
+{
+  "rules": [
+    {
+      "rule": "Nothing lent lives across a wait, except in a loop over a value that the function owns",
+      "cases": [
+        {
+          "name": "waiting-and-leaving",
+          "source": "export async function run(items: owned<int32[]>, task: owned<Task<void>>): Task<void> { for (const item of items) { await move(task); break; } }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

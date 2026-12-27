@@ -1,0 +1,94 @@
+// The operations of `Shared`, `Weak`, `Atomic` and `Mutex`, and the text of an error.
+import type { Call } from "@core/operations/call";
+import type { OperationId } from "@core/operations/operation";
+import { Error, type mut } from "@platform/core";
+import { kindBoolean } from "@types/domains/domains";
+import { builtAtomic, builtErrorText, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade,
+    builtWeaken } from "@types/builtins/operations";
+import type { TypeId } from "@types/rows/type-rows";
+import { runtimeLendstate, runtimeLockmutex, type RuntimeName, runtimeUpgradeweak, runtimeWeakof } from "../../runtime/catalog.js";
+import { intrinsicUInt8 } from "../../tree/intrinsic.js";
+import { operatorNotEqual } from "../../tree/operator.js";
+import { runtimeCall } from "../adapters/apply.js";
+import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, typeValue } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import { input, inputType, plainCall } from "../slots/operand.js";
+import type { Source } from "../frame/source.js";
+import { valueType } from "../types/typing.js";
+
+// failure.text
+function errorText(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+    const error = input(frame, source, operation, 0);
+    return member(frame.link.tree, error, "text");
+}
+
+// Shared[P, atomic](value), or Mutex[P](value): the type of the result with the value.
+function made(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+    const value = input(frame, source, operation, 0);
+    const result = operation.result;
+    if (result === null) throw new Error("Expected a result for a resource constructor");
+    const type = valueType(frame.link, source.slot(result).type);
+    const callee = typeValue(frame.link.tree, type);
+    return invoke1(frame.link.tree, callee, value);
+}
+
+function truths(source: Source, payload: TypeId): boolean { return source.program.types.kind(payload).same(kindBoolean); }
+
+// The number for a truth value, which is what Mojo changes in one step.
+function asNumber(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    const type = frame.link.plain(intrinsicUInt8);
+    const callee = typeValue(frame.link.tree, type);
+    return invoke1(frame.link.tree, callee, value);
+}
+
+// Atomic[Int32](value)
+function atomic(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+    const value = input(frame, source, operation, 0);
+    const result = operation.result;
+    if (result === null) throw new Error("Expected a result for an atomic constructor");
+    const type = source.slot(result).type;
+    const given = truths(source, source.program.types.argument(type, 0)) ? asNumber(frame, value) : value;
+    const form = valueType(frame.link, type);
+    const callee = typeValue(frame.link.tree, form);
+    return invoke1(frame.link.tree, callee, given);
+}
+
+// x.load(), or x.load() != 0 for a truth value
+function loaded(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+    const payload = source.program.types.argument(inputType(source, operation, 0), 0);
+    const place = input(frame, source, operation, 0);
+    const value = method0(frame.link.tree, place, "load");
+    if (!truths(source, payload)) return value;
+    const zero = integer(frame.link.tree, 0);
+    return binary(frame.link.tree, operatorNotEqual, value, zero);
+}
+
+// lendstate(x)[].store(value): the program has a loan for reading, and Mojo asks for one for change.
+function stored(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+    const payload = source.program.types.argument(inputType(source, operation, 0), 0);
+    const place = input(frame, source, operation, 0);
+    const value = input(frame, source, operation, 1);
+    const given = truths(source, payload) ? asNumber(frame, value) : value;
+    const pointer = runtimeCall(frame.link, runtimeLendstate, place);
+    const target = load(frame.link.tree, pointer, true);
+    return method1(frame.link.tree, target, "store", given);
+}
+
+// The operations that are one call of the runtime with the same inputs.
+function runtimeOf(operation: BuiltIn): RuntimeName | null {
+    if (operation.same(builtLock)) return runtimeLockmutex;
+    if (operation.same(builtWeaken)) return runtimeWeakof;
+    return operation.same(builtUpgrade) ? runtimeUpgradeweak : null;
+}
+
+// An operation of a resource of the language.
+export function resourceCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, built: BuiltIn): ExpressionId {
+    const name = runtimeOf(built);
+    if (name !== null) return plainCall(frame, source, id, operation, name);
+    if (built.same(builtErrorText)) return errorText(frame, source, operation);
+    if (built.same(builtShared) || built.same(builtMutex)) return made(frame, source, operation);
+    if (built.same(builtAtomic)) return atomic(frame, source, operation);
+    if (built.same(builtLoad)) return loaded(frame, source, operation);
+    if (built.same(builtStore)) return stored(frame, source, operation);
+    throw new Error("An operation that does not belong here");
+}

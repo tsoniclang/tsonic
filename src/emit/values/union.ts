@@ -1,0 +1,118 @@
+import type { Widen } from "@core/operations/build";
+import type { Test } from "@core/operations/compute";
+import { Error, type mut, type uint32 } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import { loanForm, type LoanForm, loanMaybe, loanUnion, loanValue, loanWide } from "../../layout/loan.js";
+import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
+import { runtimeArmloan, runtimeLoanmaybe, runtimeMaybeloan, runtimeMaybewide, runtimeNarrowloan, runtimePartsof, runtimeWidearm,
+    runtimeWidemaybe } from "../../runtime/catalog.js";
+import { intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { Evaluate } from "../../tree/statement.js";
+import { absent } from "../../tree/literal.js";
+import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
+import { applied, applied2, runtimeCall } from "../adapters/apply.js";
+import { inUnion, typedNumber, widenValue } from "./arm.js";
+import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, truth, typeValue } from "../frame/expression.js";
+import { type Frame, Result } from "../frame/frame.js";
+import type { Link } from "../frame/link.js";
+import { give, stored } from "../slots/operand.js";
+import { placeSpot } from "./place.js";
+import type { Source } from "../frame/source.js";
+import { loanType } from "../types/typing.js";
+import type { Variables } from "../slots/variable.js";
+
+// x is not None, or x is None if absence is the arm.
+function presence(link: mut<Link>, union: ExpressionId, arm: TypeId): ExpressionId {
+    const none = link.tree.expressions.add(absent);
+    return binary(link.tree, absence(link.program, arm) ? operatorIs : operatorIsNot, union, none);
+}
+
+function testArm(frame: mut<Frame>, source: Source, operation: Test, tag: ExpressionId, position: uint32): ExpressionId {
+    const arm = source.code.body.rows.pool.at(operation.arms, position);
+    const number = integer(frame.link.tree, armTag(source.program, arm));
+    return binary(frame.link.tree, operatorEqual, tag, number);
+}
+
+export function test(frame: mut<Frame>, source: Source, variables: Variables, operation: Test): void {
+    const spot = placeSpot(frame, source, operation.place);
+    // A known answer can still have a nested operand that must run now.
+    if (operation.arms.count === 0 || operation.arms.count === source.program.types.memberCount(spot.type)) {
+        if (!frame.late) frame.statement(new Evaluate(spot.value, false));
+        const known = truth(frame.link.tree, operation.arms.count !== 0);
+        return give(frame, source, variables, operation.result, new Result(known, true));
+    }
+    if (onlyArm(source.program, spot.type) !== null) {
+        const arm = source.code.body.rows.pool.at(operation.arms, 0);
+        const value = presence(frame.link, spot.value, arm);
+        return give(frame, source, variables, operation.result, new Result(value, false));
+    }
+    let tag = member(frame.link.tree, spot.value, "tag");
+    if (operation.arms.count > 1) {
+        const type = frame.link.plain(intrinsicUInt32);
+        tag = frame.keep(tag, type);
+    }
+    let result = testArm(frame, source, operation, tag, 0);
+    for (let position: uint32 = 1; position < operation.arms.count; position += 1) {
+        const one = testArm(frame, source, operation, tag, position);
+        result = binary(frame.link.tree, operatorOr, result, one);
+    }
+    give(frame, source, variables, operation.result, new Result(result, false));
+}
+
+// The form of the loan of a union that is wanted, from the loan of one arm or of another union.
+function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    const wanted = loanForm(link.program, to, false);
+    const given = loanForm(link.program, from, false);
+    if (wanted.same(loanValue)) {
+        if (given.same(loanValue)) return widenValue(link, from, to, value);
+        // A test can leave only scalar arms or a callable beside null. The source is still a loan.
+        if (onlyArm(link.program, to) !== null) return betweenLoans(link, given, to, loanMaybe, value);
+        const loan = given.same(loanWide) ? runtimeCall(link, runtimeNarrowloan, value) : value;
+        const parts = runtimeCall(link, runtimePartsof, loan);
+        return inUnion(link, to, parts);
+    }
+    if (absence(link.program, from)) return wanted.same(loanMaybe) ? value : noLoan(link, to, wanted);
+    if (tagged(link.program, from)) {
+        // A union of numbers is stored, and its loan is a copy.
+        const lent = given.same(loanValue) ? method0(link.tree, value, "lent") : value;
+        const form = given.same(loanValue) ? loanUnion : given;
+        return betweenLoans(link, form, to, wanted, lent);
+    }
+    const only = onlyArm(link.program, from);
+    if (wanted.same(loanMaybe)) return value;
+    const wide = wanted.same(loanWide);
+    const arm = only ?? from;
+    const type = loanType(link, arm, false);
+    const tag = typedNumber(link, arm);
+    if (only !== null) return applied2(link, wide ? runtimeMaybewide : runtimeMaybeloan, type, value, tag);
+    return applied2(link, wide ? runtimeWidearm : runtimeArmloan, type, value, tag);
+}
+
+function betweenLoans(link: mut<Link>, given: LoanForm, to: TypeId, wanted: LoanForm, value: ExpressionId): ExpressionId {
+    if (wanted.same(loanMaybe)) {
+        const arm = onlyArm(link.program, to);
+        if (arm === null) throw new Error("Expected a union with one arm");
+        const type = loanType(link, arm, false);
+        return applied(link, given.same(loanWide) ? runtimeWidemaybe : runtimeLoanmaybe, type, value);
+    }
+    if (given.same(wanted)) return value;
+    if (given.same(loanWide)) return runtimeCall(link, runtimeNarrowloan, value);
+    const type = loanType(link, to, false);
+    const callee = typeValue(link.tree, type);
+    return invoke1(link.tree, callee, value);
+}
+
+function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
+    const type = loanType(link, to, false);
+    const callee = typeValue(link.tree, type);
+    const zero = integer(link.tree, 0);
+    return wanted.same(loanWide) ? invoke1(link.tree, callee, zero) : invoke2(link.tree, callee, zero, zero);
+}
+
+export function widen(frame: mut<Frame>, source: Source, variables: Variables, operation: Widen): void {
+    const content = source.slot(operation.result).content;
+    // What gave a `null` ran before, and the union only says that there is nothing.
+    const given = absence(source.program, operation.from) ? frame.link.tree.expressions.add(absent) : stored(frame, source, operation.value, operation.from, content);
+    const value = content.owned() ? widenValue(frame.link, operation.from, operation.to, given) : widenLoan(frame.link, operation.from, operation.to, given);
+    give(frame, source, variables, operation.result, new Result(value, false));
+}

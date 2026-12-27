@@ -1,6 +1,7 @@
 // The form of a type of Mojo in Tsonic, for an input and for a result, with the conversion that it needs.
 // Not here: whether a function can be described at all (`describe`), the call (`src/emit/library`).
 // Design: LLD 06 section 5.
+import { DocParameter } from "./document";
 import { has } from "./homes";
 import { TypeText } from "./signatures";
 
@@ -28,7 +29,7 @@ export class Omission {
 }
 
 export const wholeNumbers: string[] = ["Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64"];
-export const floats: string[] = ["Float32", "Float64"];
+export const floats: string[] = ["Float16", "BFloat16", "Float32", "Float64"];
 
 function noForm(type: TypeText): Omission { return new Omission(`the type ${type.text()} has no form in Tsonic`, true); }
 
@@ -60,13 +61,28 @@ function counted(type: TypeText): Form | null {
     return type.name === "UInt" ? new Form("uint64", "UInt") : null;
 }
 
+// The binding of a span is read. Only the origin determines which elements can be changed.
+// Mojo doc leaves out an inferred underscore. An explicit parameter must have the right bound.
+export function acceptsSpan(type: TypeText, parameters: DocParameter[], mutable: boolean): boolean {
+    const alias = mutable ? "MutSpan" : "ImmSpan";
+    if (type.name !== "Span" && type.name !== alias) return false;
+    if (type.inputs.count === 1) return !mutable || type.name === alias;
+    if (type.inputs.count !== 2) return false;
+    const origin = type.inputs[1].name;
+    if (origin === (mutable ? "MutUnsafeAnyOrigin" : "ImmUnsafeAnyOrigin")) return true;
+    for (const parameter of parameters) {
+        if (parameter.name === origin) return parameter.inferred && parameter.bound === (mutable ? "MutOrigin" : "ImmOrigin");
+    }
+    return false;
+}
+
 // `convention` is that of `DocInput`.
-export function inputForm(type: TypeText, convention: string): Form | Omission {
+export function inputForm(type: TypeText, convention: string, parameters: DocParameter[]): Form | Omission {
     if (convention !== "imm" && convention !== "mut" && convention !== "var") return new Omission(`the input is ${convention}`, false);
     const number = counted(type);
     if (number !== null) return convention === "mut" ? noForm(type) : move(number);
     if (convention === "imm" && type.name === "StringSpan") return new Form("string", "StringSpan");
-    if (convention === "imm" && (type.name === "Span" || type.name === "ImmSpan")) {
+    if (convention === "imm" && acceptsSpan(type, parameters, false)) {
         const item = same(type.inputs[0]);
         return item === null ? noForm(type) : new Form(`Slice<${item}>`, "");
     }
@@ -77,9 +93,7 @@ export function inputForm(type: TypeText, convention: string): Form | Omission {
     return new Form(lent || plain(type) ? text : `owned<${text}>`, "");
 }
 
-// An empty name is no result.
-export function resultForm(type: TypeText | null): Form | Omission {
-    if (type === null) return new Form("void", "");
+export function resultForm(type: TypeText): Form | Omission {
     const number = counted(type);
     if (number !== null) return move(number);
     if (type.name === "NoneType") return new Form("void", "");

@@ -1,10 +1,10 @@
-import { Id } from "@base/id";
-import { type Uint32Vector, zeros } from "@base/uint32-vector";
-import type { DeliveryKey } from "@core/key";
+import { Id } from "@base/identity/id";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { DeliveryKey } from "@core/storage/key";
 import type { uint32 } from "@platform/core";
-import type { Program } from "@program/program";
-import { kindSlice } from "@types/domains";
-import type { TypeId } from "@types/type-rows";
+import type { Program } from "@program/rows/program";
+import { kindSlice } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 
 export const releaseName = "release";

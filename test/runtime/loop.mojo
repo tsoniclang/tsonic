@@ -1,9 +1,9 @@
 # The loop: times, descriptors, threads, handlers, what is kept.
 
 from std.ffi import external_call
-from std.sys import exit
+from std.sys import CompilationTarget, exit
 from tsonic_runtime.fault import Failure
-from tsonic_runtime.loop import Handler, Loop, Timer, state
+from tsonic_runtime.loop import Handler, Loop, Moment, Timer, state
 from tsonic_runtime.task import Pending, Signal, Work
 
 
@@ -46,6 +46,9 @@ struct Beat(Handler):
         self.left = left
         self.trace = trace
 
+    def end(deinit self, mut loop: Loop) raises Failure:
+        pass
+
     def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
         self.trace[].append(self.left)
         self.left -= 1
@@ -54,6 +57,55 @@ struct Beat(Handler):
         if self.left < 0:
             raise Failure("the handler failed", "loop.mojo:1:1")
         return UInt64(1000)
+
+
+@fieldwise_init
+struct Restart(Handler):
+    var timer: Pointer[Timer, MutUntrackedOrigin]
+    var trace: Pointer[List[Int], MutUntrackedOrigin]
+
+    def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
+        self.trace[].append(1)
+        if len(self.trace[]) == 1:
+            loop.refresh(self.timer[], 1_000_000_000)
+            loop.refresh(self.timer[], 0)
+            # A nested wait must not collect this handler.
+            loop.finish(loop.sleep(0), "nested")
+            return UInt64(1_000_000_000)
+        if len(self.trace[]) == 2:
+            loop.refresh(self.timer[], 0)
+        return None
+
+    def end(deinit self, mut loop: Loop) raises Failure:
+        self.trace[].append(2)
+
+
+def restarts(mut checks: Checks, mut loop: Loop) raises Failure:
+    var trace = List[Int]()
+    var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
+    var timer = loop.call(0, Beat(1, at))
+    for i in range(1_000_000):
+        loop.refresh(timer, UInt64(i))
+    checks.that(len(loop.times) == 1 and loop.waiting == 1, "one million restarts keep one time")
+    loop.refresh(timer, 0)
+    loop.collect()
+    loop.refresh(timer, 2_000_000_000)
+    _ = loop.turn()
+    checks.that(len(trace) == 0 and len(loop.times) == 1, "collected time superseded")
+    loop.cancel(timer)
+    var old = timer
+    timer = loop.call(0, Restart(Pointer(to=timer).unsafe_origin_cast[MutUntrackedOrigin](), at))
+    loop.refresh(old, 1_000_000_000)
+    _ = loop.turn()
+    checks.that(trace == [1] and len(loop.times) == 1, "nested wait does not reenter")
+    var other = loop.call(100_000_000, Beat(1, at))
+    _ = loop.turn()
+    checks.that(loop.valid(other.token) and trace == [1, 1], "restart overrides interval")
+    loop.cancel(other)
+    _ = loop.turn()
+    checks.that(trace == [1, 1, 1, 2], "restart overrides last call and releases once")
+    loop.refresh(timer, 0)
+    checks.that(len(loop.times) == 0 and not loop.turn(), "completed timer stays ended")
 
 
 struct Own(Handler):
@@ -66,9 +118,133 @@ struct Own(Handler):
         self.timer = timer
         self.text = String("a text of the handler that needs a block of its own")
 
+    def end(deinit self, mut loop: Loop) raises Failure:
+        pass
+
     def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
         loop.cancel(self.timer[])
         return UInt64(self.text.byte_length())
+
+
+struct Retained(Handler, not Deinitable):
+    var trace: Pointer[List[Int], MutUntrackedOrigin]
+    var n: Int
+
+    def __init__(out self, trace: Pointer[List[Int], MutUntrackedOrigin], n: Int):
+        self.trace = trace
+        self.n = n
+
+    def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
+        self.trace[].append(self.n)
+        if self.n == 2:
+            raise Failure("call failed", "test")
+        return None
+
+    def end(deinit self, mut loop: Loop) raises Failure:
+        self.trace[].append(-self.n)
+        if self.n == 3:
+            _ = loop.call(0, Retained(self.trace, 4))
+        if self.n == 5:
+            raise Failure("end failed", "test")
+
+
+@fieldwise_init
+struct Observed(Handler, not Deinitable):
+    var timer: Pointer[Timer, MutUntrackedOrigin]
+    var trace: Pointer[List[Int], MutUntrackedOrigin]
+
+    def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
+        var call = len(self.trace[]) + 1
+        self.trace[].append(call)
+        if call == 1:
+            loop.refresh(self.timer[], 1_000_000_000)
+            loop.refresh(self.timer[], 0)
+            loop.finish(loop.sleep(0), "nested")
+        if call == 3:
+            return UInt64(0)
+        if call == 4:
+            loop.refresh(self.timer[], 0)
+            loop.cancel(self.timer[])
+            self.trace[].append(5)
+            return UInt64(0)
+        return None
+
+    def end(deinit self, mut loop: Loop) raises Failure:
+        self.trace[].append(-1)
+
+
+def registered(mut checks: Checks) raises Failure:
+    var trace = List[Int]()
+    var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
+    var loop = Loop()
+    try:
+        var timer = loop.register(Retained(at, 6))
+        checks.that(loop.waiting == 0 and not loop.turn(), "idle registration")
+        loop.cancel(timer)
+        loop.cancel(timer)
+        var old = timer
+        timer = loop.register(Observed(Pointer(to=timer).unsafe_origin_cast[MutUntrackedOrigin](), at))
+        loop.refresh(old, 0)
+        checks.that(not loop.turn() and trace == [-6], "idle cancel and stale refresh")
+        trace.clear()
+        loop.refresh(timer, 0)
+        loop.collect()
+        loop.refresh(timer, 1_000_000_000)
+        loop.refresh(timer, 0)
+        checks.that(loop.turn() and len(trace) == 0 and loop.waiting == 1, "one replacement for a collected deadline")
+        checks.that(loop.turn() and trace == [1] and loop.waiting == 1, "own refresh on return of None")
+        checks.that(loop.turn() and trace == [1, 2] and loop.waiting == 0, "return to idle")
+        checks.that(not loop.turn(), "idle after delivery")
+        loop.refresh(timer, 0)
+        checks.that(loop.turn() and trace == [1, 2, 3] and loop.waiting == 1, "interval")
+        checks.that(loop.turn() and trace == [1, 2, 3, 4, 5, -1], "end once after self cancellation")
+        checks.that(not loop.turn() and not loop.valid(timer.token), "no time left")
+        timer = loop.register(Retained(at, 2))
+        loop.refresh(timer, 0)
+        try:
+            _ = loop.turn()
+            checks.that(False, "failed registration")
+        except failure:
+            checks.that(failure.text == "call failed" and not loop.valid(timer.token), "failure detaches")
+        timer = loop.register(Retained(at, 7))
+        loop.refresh(timer, 1_000_000_000)
+        loop.cancel(timer)
+        checks.that(loop.waiting == 0 and not loop.turn(), "scheduled cancel")
+        _ = loop.register(Retained(at, 8))
+    finally:
+        loop^.end()
+    checks.that(trace == [1, 2, 3, 4, 5, -1, 2, -2, -7, -8], "each registration ended once")
+    _ = trace^
+
+
+def retained(mut checks: Checks) raises Failure:
+    var trace = List[Int]()
+    var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
+    var loop = Loop()
+    try:
+        var timer = loop.call(0, Retained(at, 1))
+        loop.cancel(timer)
+        loop.cancel(timer)
+        checks.that(len(trace) == 0, "no user code from cancel")
+        _ = loop.turn()
+        checks.that(trace == [-1], "one end on the next turn")
+        _ = loop.call(0, Retained(at, 2))
+        try:
+            _ = loop.turn()
+        except failure:
+            checks.that(failure.text == "call failed", "call failure")
+        checks.that(trace == [-1, 2, -2], "end after throw")
+        loop.cancel(loop.call(0, Retained(at, 5)))
+        try:
+            _ = loop.turn()
+            checks.that(False, "an end failure must escape the turn")
+        except failure:
+            checks.that(failure.text == "end failed", "end failure")
+        _ = loop.call(0, Retained(at, 3))
+    finally:
+        loop^.end()
+    checks.that(trace == [-1, 2, -2, -5, -3, -4], "end all registrations without calls")
+    _ = trace^
 
 
 struct Counts(Defaultable, Movable):
@@ -95,7 +271,7 @@ def ended[number: Int]() -> Ended[number]:
     return Ended[number]()
 
 
-def ends(mut checks: Checks):
+def ends(mut checks: Checks) raises Failure:
     """The states of the libraries end first, the last one first, and then the constants."""
     var trace = List[Int]()
     var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
@@ -105,9 +281,30 @@ def ends(mut checks: Checks):
     state[Ended[3]](loop, 2)[].trace = at
     loop.keep(1, ended[4])[].trace = at
     state[Ended[5]](loop, 7)[].trace = at
-    _ = loop^
+    loop^.end()
     checks.that(trace == [5, 3, 1, 4, 2], "states end before constants, the last one first")
     _ = trace^
+
+
+struct Shutdown(Work):
+    def __init__(out self):
+        pass
+
+    comptime Result = Int
+
+    def run(deinit self) raises -> Int:
+        var trace = List[Int]()
+        var at = Pointer(to=trace).unsafe_origin_cast[MutUntrackedOrigin]()
+        var loop = Loop()
+        state[Ended[6]](loop, 0)[].trace = at
+        _ = loop.call(0, Retained(at, 2))
+        _ = loop.call(0, Retained(at, 5))
+        try:
+            loop^.end()
+        except failure:
+            if failure.text == "end failed" and trace == [-5, -2, 6]:
+                return 1
+        return 0
 
 
 def table() -> List[String]:
@@ -140,9 +337,16 @@ def gone[T: Deinitable & Movable](var pending: Pending[T]):
     """The list is empty, so nobody calls it."""
     var loop = Loop()
     pending^.close(loop)
+    try:
+        loop^.end()
+    except failure:
+        print(failure.text)
 
 
 def times(mut checks: Checks, mut loop: Loop) raises Failure:
+    var earlier = Moment(7, 1, 2)
+    var later = Moment(7, 2, 1)
+    checks.that(earlier.before(later) and not later.before(earlier), "equal deadlines follow registration order")
     # So late that no machine is slow enough to see it.
     var first = loop.sleep(3_600_000_000_000)
     var second = loop.sleep(1_000_000)
@@ -216,11 +420,65 @@ def descriptors(mut checks: Checks, mut loop: Loop) raises:
     must(loop, waits(loop, False, pipe[0]), none)
     _ = external_call["close", Int32](pipe[0])
     _ = external_call["close", Int32](pipe[1])
-    var path = String("/proc/self/exe\0")
+    var path = String("/bin/sh\0")
     var file = external_call["open", Int32](path.unsafe_ptr(), Int32(0))
     must(loop, waits(loop, False, file), none)
     _ = external_call["close", Int32](file)
     checks.that(refuses(loop, file) == "The descriptor is not open" and loop.waiting == 0, "a closed descriptor")
+
+
+def deliverone(mut checks: Checks, mut loop: Loop):
+    try:
+        checks.that(loop.turn(), "a queued answer")
+    except failure:
+        checks.that(False, failure.text)
+
+
+def interrupting(mut checks: Checks, mut loop: Loop):
+    loop.interrupt(-1)
+    var pair = Array[Int32, 2](fill=0)
+    # AF_UNIX, SOCK_STREAM. Both directions are on the same descriptor.
+    _ = external_call["socketpair", Int32](Int32(1), Int32(1), Int32(0), Pointer(to=pair))
+    var reading = waits(loop, False, pair[0])
+    var writing = waits(loop, True, pair[0])
+    loop.interrupt(pair[0])
+    loop.interrupt(pair[0])
+    checks.that(len(loop.woken) == 2 and not reading.ready(loop) and not writing.ready(loop), "interrupt queues each direction once")
+    must(loop, reading^, none)
+    must(loop, writing^, none)
+    # Only the writer closed. The live reader tries again, before any byte arrives.
+    reading = waits(loop, False, pair[0])
+    var byte: UInt8 = 11
+    _ = external_call["write", Int](pair[1], Pointer(to=byte), UInt64(1))
+    loop.collect()
+    var count = len(loop.answers)
+    loop.interrupt(pair[0])
+    checks.that(count == 1 and len(loop.woken) == 0, "an answer already collected is not repeated")
+    must(loop, reading^, none)
+    byte = 0
+    _ = external_call["read", Int](pair[0], Pointer(to=byte), UInt64(1))
+    checks.that(byte == 11, "the reader can wait again")
+    reading = waits(loop, False, pair[0])
+    loop.interrupt(pair[0])
+    var first = pair[0]
+    _ = external_call["close", Int32](pair[0])
+    _ = external_call["close", Int32](pair[1])
+    _ = external_call["pipe", Int32](Pointer(to=pair))
+    checks.that(first == pair[0], "the number is reused before delivery")
+    var next = waits(loop, False, pair[0])
+    reading^.close(loop)
+    deliverone(checks, loop)
+    checks.that(not next.ready(loop) and refuses(loop, pair[0]) == "The descriptor has a wait of this kind already", "closing the old wait cannot detach the new one")
+    loop.interrupt(pair[0])
+    next^.close(loop)
+    var again = waits(loop, False, pair[0])
+    deliverone(checks, loop)
+    checks.that(not again.ready(loop), "stale interruption for a reused slot")
+    _ = external_call["write", Int](pair[1], Pointer(to=byte), UInt64(1))
+    must(loop, again^, none)
+    _ = external_call["close", Int32](pair[0])
+    _ = external_call["close", Int32](pair[1])
+    checks.that(loop.waiting == 0, "no wait after interrupt")
 
 
 def refuses(mut loop: Loop, descriptor: Int32) -> String:
@@ -232,16 +490,30 @@ def refuses(mut loop: Loop, descriptor: Int32) -> String:
 
 
 def threads(mut checks: Checks, mut loop: Loop) raises Failure:
+    comptime if CompilationTarget.is_linux():
+        var saved = Array[UInt64, 2](fill=0)
+        checks.that(external_call["getrlimit", Int32](Int32(6), Pointer(to=saved)) == 0, "read task limit")
+        var limit: Array[UInt64, 2] = [1, saved[1]]
+        checks.that(external_call["setrlimit", Int32](Int32(6), Pointer(to=limit)) == 0, "limit tasks")
+        for _ in range(6):
+            var text = String()
+            try:
+                _ = loop.finish(loop.work(Text("must not run", 0)), "start")
+            except failure:
+                text = failure.text
+            checks.that(text == "The system has no thread left", "missing worker error: " + text)
+        _ = loop.finish(loop.sleep(1000), "timer")
+        checks.that(loop.waiting == 0, "a failed worker left a wait")
+        checks.that(external_call["setrlimit", Int32](Int32(6), Pointer(to=saved)) == 0, "restore task limit")
+    checks.that(loop.finish(loop.work(Shutdown()), "worker") == 1, "worker cleans after failed end")
     var all = List[Pending[String]]()
     for i in range(200):
         all.append(loop.work(Text(String(i), 10)))
-    var right = 0
     while len(all) > 0:
         var number = len(all) - 1
         var text = must(loop, all.pop(), empty)
-        right += 1 if text == String(number) + ", a text that is too long to be stored in place" else 0
+        checks.that(text == String(number) + ", a text that is too long to be stored in place", "result " + String(number))
     all^.deinit_with(gone[String])
-    checks.that(right == 200, "two hundred results")
     var error = String()
     try:
         _ = loop.finish(loop.work(Text("bad", 0)), "main.ts:1:2")
@@ -305,13 +577,23 @@ def main() raises:
         signals(checks, loop)
         threads(checks, loop)
         handlers(checks, loop)
+        restarts(checks, loop)
+        registered(checks)
+        retained(checks)
+        ends(checks)
+        interrupting(checks, loop)
     except failure:
         checks.that(False, failure.text)
-    descriptors(checks, loop)
-    ends(checks)
+    try:
+        descriptors(checks, loop)
+    except error:
+        checks.that(False, String(error))
     # Work that still runs when the loop ends.
     loop.work(Text("late", 20000)).close(loop)
-    _ = loop^
+    try:
+        loop^.end()
+    except failure:
+        checks.that(False, failure.text)
     _ = external_call["usleep", Int32](UInt32(40000))
     print(checks.count, "checks")
     if checks.wrong != 0:

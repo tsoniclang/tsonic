@@ -1,4 +1,4 @@
-import type { Id } from "@base/id";
+import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Intrinsic, NumberName } from "./intrinsic.js";
@@ -71,18 +71,43 @@ export class Outcome implements ImplicitlyCopyable {
     }
 }
 
-// The type of the address of a function.
-export class Signature implements ImplicitlyCopyable {
-    readonly parameters: Run<SignatureInput>;
+export class Parameter implements ImplicitlyCopyable {
+    readonly convention: Convention;
+    readonly binding: Id<Binding>;
+    readonly type: Id<Type>;
+
+    constructor(convention: Convention, binding: Id<Binding>, type: Id<Type>) {
+        this.convention = convention;
+        this.binding = binding;
+        this.type = type;
+    }
+}
+
+// The method's parameter run and outcome, with an explicit receiver for its thin function type.
+export class MethodType implements ImplicitlyCopyable {
+    readonly receiver: SignatureInput;
+    readonly parameters: Run<Parameter>;
     readonly outcome: Outcome;
 
-    constructor(parameters: Run<SignatureInput>, outcome: Outcome) {
+    constructor(receiver: SignatureInput, parameters: Run<Parameter>, outcome: Outcome) {
+        this.receiver = receiver;
         this.parameters = parameters;
         this.outcome = outcome;
     }
 }
 
-export type TypeName = Intrinsic | NumberName | CountName | TruthName | TextName | OriginName | ComputedName | Signature | Id<Binding>;
+// A type supplied by another type, such as the device representation of a native value.
+export class Associated implements ImplicitlyCopyable {
+    readonly owner: Id<Type>;
+    readonly name: string;
+
+    constructor(owner: Id<Type>, name: string) {
+        this.owner = owner;
+        this.name = name;
+    }
+}
+
+export type TypeName = Associated | MethodType | Intrinsic | NumberName | CountName | TruthName | TextName | OriginName | ComputedName | Id<Binding>;
 
 // A type of Mojo, such as `Int32` or `List[Int32]`. The inputs stand in brackets.
 export class Type implements ImplicitlyCopyable {

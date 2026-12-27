@@ -3,6 +3,7 @@ from std.sys import argv, exit
 
 from tsonic_runtime.pattern import RegExp, beyond, searched
 from tsonic_runtime.pattern_steps import patternsteps
+from tsonic_runtime.pattern_search import checklength
 
 
 def everything(pattern: RegExp, text: String) -> String:
@@ -44,6 +45,10 @@ def large() -> Int:
 
 
 def main() raises:
+    checklength((1 << 31) - 1)
+    if argv()[1] == "too-long":
+        checklength(1 << 31)
+        return
     var rows = open(argv()[1], "r").read()
     var checks = 0
     var wrong = large()

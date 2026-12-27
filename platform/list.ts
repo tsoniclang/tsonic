@@ -18,6 +18,10 @@ export function appendRow<Value>(list: mut<List<Value>>, item: owned<Value>): vo
 // The item goes behind the last row, changes places with the old one, and that one is taken away.
 export function exchangeRow<Value>(list: mut<List<Value>>, position: uint32, item: owned<Value>): origins<Value, list> {
     const last = list.rows.count;
+    if (position >= last) {
+        const _unused: Value[] = [move(item)];
+        throw new Error("Invalid list position");
+    }
     list.rows.add(move(item));
     list.rows.exchange(position, last);
     return list.rows.remove(last);

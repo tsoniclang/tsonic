@@ -1,46 +1,40 @@
 // The text of `manifest.json`, field by field. It tells a caller what the output has and how it is built.
-import { List, rowAt, rowCount } from "@platform/list";
-import { MojoExport, MojoManifest } from "../src/project/manifest";
+import { listed, quoted, texts } from "@command/output/json";
+import { rowAt, rowCount } from "@platform/list";
+import { MojoExport, MojoManifest, MojoType } from "../src/project/manifest";
+import { PackageIdentity } from "../libraries/describe";
 
-function digit(value: uint32): string { return "0123456789abcdef".split("")[value]; }
-
-// A text of JSON.
-export function quoted(text: string): string {
-    let parts: string[] = [];
-    for (const code of text) {
-        if (code === "\"".code) parts.add("\\\"");
-        else if (code === "\\".code) parts.add("\\\\");
-        else if (code >= 32) parts.add(string.fromCode(code) ?? "");
-        else parts.add(`\\u00${code >= 16 ? "1" : "0"}${digit(code % 16)}`);
-    }
-    return `"${parts.join("")}"`;
-}
-
-function texts(rows: List<string>): string {
-    let parts: string[] = [];
-    for (let position: uint32 = 0; position < rowCount(rows); position += 1) parts.add(quoted(rowAt(rows, position)));
-    return `[${parts.join(", ")}]`;
-}
-
-function listed(rows: Slice<string>): string { return rows.count === 0 ? "[]" : `[\n    ${rows.join(",\n    ")}\n  ]`; }
-
-// `program` is the program with its version, and `mojo` the version that it is made for.
-export function manifestText(manifest: MojoManifest, program: string, mojo: string): string {
+// The reader gives the packages and the command supplies both versions.
+export function manifestText(manifest: MojoManifest, program: string, mojo: string, packages: Slice<PackageIdentity>): string {
     let entries: string[] = [];
     for (let position: uint32 = 0; position < rowCount(manifest.exports); position += 1) {
         const row: borrow<MojoExport> = rowAt(manifest.exports, position);
-        entries.add(`{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, "fails": ${row.fails ? "true" : "false"} }`);
+        const flags = `"fails": ${row.fails ? "true" : "false"}, "waits": ${row.waits ? "true" : "false"}`;
+        entries.add(`{ "module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "symbol": ${quoted(row.symbol)}, ${flags} }`);
+    }
+    let types: string[] = [];
+    for (let position: uint32 = 0; position < rowCount(manifest.types); position += 1) {
+        const row: borrow<MojoType> = rowAt(manifest.types, position);
+        const site = row.origin;
+        const origin = site === null ? "null" : quoted(site);
+        const names = `"module": ${quoted(row.module)}, "name": ${quoted(row.name)}, "aliases": ${texts(row.aliases)}`;
+        const shape = `"kind": ${quoted(row.kind)}, "parts": ${texts(row.parts)}, "origin": ${origin}`;
+        types.add(`{ ${names}, ${shape}, "extended": ${row.extended ? "true" : "false"} }`);
+    }
+    let sources: string[] = [];
+    for (const row of packages) {
+        sources.add(`{ "name": ${quoted(row.name)}, "version": ${quoted(row.version)}, "content": ${quoted(row.content)} }`);
     }
     const start = manifest.start ? quoted("start.mojo") : "null";
     return `{
   "target": "mojo",
   "program": ${quoted(program)},
   "mojo": ${quoted(mojo)},
-  "options": ${texts(manifest.options)},
   "start": ${start},
   "files": ${texts(manifest.files)},
   "exports": ${listed(entries)},
-  "packages": []
+  "types": ${listed(types)},
+  "packages": ${listed(sources)}
 }
 `;
 }

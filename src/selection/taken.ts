@@ -1,5 +1,5 @@
-import { PairIndex } from "@base/pair-index";
-import { TextIndex } from "@base/text-index";
+import { PairIndex } from "@base/identity/pair-index";
+import { TextIndex } from "@base/text/text-index";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 
@@ -18,6 +18,11 @@ export class TakenNames {
         const word = this.words.intern(name);
         if (word === null) throw new Error("Too many names");
         return this.taken.insert(place, word, 0) === null;
+    }
+
+    has(place: uint32, name: string): boolean {
+        const word = this.words.lookup(name);
+        return word !== null && this.taken.lookup(place, word) !== null;
     }
 
     // The wanted name, or the first one with a number that is free there.

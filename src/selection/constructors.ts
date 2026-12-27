@@ -1,20 +1,21 @@
-import { Id } from "@base/id";
-import { type Uint32Vector, zeros } from "@base/uint32-vector";
-import type { Body } from "@core/body";
-import { Begin } from "@core/build";
-import { AggregateConstant, type Constant } from "@core/constant";
-import type { InstanceId, InstanceKey } from "@core/key";
-import type { OperationRow } from "@core/operation";
-import { isResult, type SlotId } from "@core/slot";
-import type { Verified } from "@core/verified";
+import { Id } from "@base/identity/id";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { Body } from "@core/bodies/body";
+import { Begin } from "@core/operations/build";
+import { AggregateConstant, type Constant } from "@core/storage/constant";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
+import type { OperationRow } from "@core/operations/operation";
+import { isResult, type SlotId } from "@core/storage/slot";
+import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, type uint32 } from "@platform/core";
-import type { Program } from "@program/program";
-import type { Reach } from "@program/reach";
-import type { TypeId, TypeRow } from "@types/type-rows";
+import type { Program } from "@program/rows/program";
+import type { Reach } from "@program/targets/reach";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // A constructor begins the object that it gives.
 export function constructed(body: Body): SlotId | null {
-    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+    const allOperations = body.rows.operations.count();
+    for (let position: uint32 = 0; position < allOperations; position += 1) {
         const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
         if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) return operation.result;
     }

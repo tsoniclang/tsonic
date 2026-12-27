@@ -1,11 +1,11 @@
-import { Circles } from "@base/circles";
-import { Graph } from "@base/graph";
-import { Id } from "@base/id";
-import type { ClassLayout } from "@core/layout";
+import { Circles } from "@base/order/circles";
+import { Graph } from "@base/order/graph";
+import { Id } from "@base/identity/id";
+import type { ClassLayout } from "@core/storage/layout";
 import { move, type uint32 } from "@platform/core";
-import type { Program } from "@program/program";
-import { kindArray, kindAtomic, kindMutex, kindRecord, kindUnion } from "@types/domains";
-import type { TypeId, TypeRow } from "@types/type-rows";
+import type { Program } from "@program/rows/program";
+import { kindArray, kindAtomic, kindMutex, kindRecord, kindUnion } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // From each type to the types whose values have a value of it in place, and not in a block.
 export function placesOf(program: Program): Graph {

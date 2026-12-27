@@ -1,11 +1,11 @@
-import type { Graph } from "@base/graph";
-import { Id } from "@base/id";
-import { type Uint32Vector, zeros } from "@base/uint32-vector";
+import type { Graph } from "@base/order/graph";
+import { Id } from "@base/identity/id";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
-import type { Program } from "@program/program";
-import { type Kind, kindAtomic, kindMutex, kindSlice, kindUnion } from "@types/domains";
-import type { TypeId, TypeRow } from "@types/type-rows";
-import { foreign } from "./release.js";
+import type { Program } from "@program/rows/program";
+import { type Kind, kindAtomic, kindMutex, kindSlice, kindUnion } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { foreignClassName } from "./release.js";
 import { absence, dispatched, onlyArm, scalar, scalarUnion } from "./union.js";
 
 // What a loan is in Mojo.
@@ -68,7 +68,7 @@ export class Loans {
             const type = new Id<TypeRow>(position);
             if (program.types.open(type)) continue;
             const kind = program.types.kind(type);
-            if (kind.same(kindAtomic) || kind.same(kindMutex) || foreign(program, type)) this.kept.replace(position, 1);
+            if (kind.same(kindAtomic) || kind.same(kindMutex) || foreignClassName(program, type) !== null) this.kept.replace(position, 1);
         }
         places.spread(this.kept);
     }

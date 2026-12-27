@@ -1,20 +1,20 @@
-import { Id } from "@base/id";
-import { type Uint32Vector, zeros } from "@base/uint32-vector";
-import type { Block } from "@core/block";
-import type { BodyRows } from "@core/body";
-import { Call } from "@core/call";
-import { Advance, Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/control";
-import type { InstanceKey } from "@core/key";
-import type { OperationId, OperationRow } from "@core/operation";
-import type { ScopeExit } from "@core/release";
-import type { Verified } from "@core/verified";
+import { Id } from "@base/identity/id";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { Block } from "@core/storage/block";
+import type { BodyRows } from "@core/bodies/body";
+import { Call } from "@core/operations/call";
+import { Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
+import type { InstanceKey } from "@core/storage/key";
+import type { OperationId, OperationRow } from "@core/operations/operation";
+import type { ScopeExit } from "@core/bodies/release";
+import type { Verified } from "@core/bodies/verified";
 import { is, type mut, type uint32 } from "@platform/core";
-import type { BodyList } from "@program/body-list";
-import { Exits } from "@program/exits";
-import { Outline } from "@program/outline";
-import type { Program } from "@program/program";
-import { Releases } from "@program/releases";
-import type { TypeRow } from "@types/type-rows";
+import type { BodyList } from "@program/rows/body-list";
+import { Exits } from "@program/targets/exits";
+import { Outline } from "@program/rows/outline";
+import type { Program } from "@program/rows/program";
+import { Releases } from "@program/targets/releases";
+import type { TypeRow } from "@types/rows/type-rows";
 import type { Releasing } from "./release.js";
 
 // Which operations and bodies can end with an error with the closed types of the program, also of a release. The facts of a body
@@ -32,7 +32,8 @@ export class Raising {
         let total: uint32 = 0;
         for (let body: uint32 = 0; body < list.count; body += 1) {
             this.bases.replace(body, total);
-            total += list.code(program, body).body.rows.operations.count();
+            const allOperations = list.code(program, body).body.rows.operations.count();
+            total += allOperations;
         }
         this.marks = zeros(total);
         let some = false;
@@ -52,8 +53,7 @@ export class Raising {
 
     // What fails by itself. A call of a body of the program has the answer of that body.
     private known(this: mut<Raising>, code: Verified, body: uint32): void {
-        for (let position: uint32 = 0; position < code.body.rows.operations.count(); position += 1) {
-            const id = new Id<OperationRow>(position);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (code.facts.operations.at(id).fails && instanceOf(code.body.rows, id) === null) this.raise(body, id);
         }
     }
@@ -61,8 +61,7 @@ export class Raising {
     // Whether the body raises now, and did not before.
     private follow(this: mut<Raising>, program: Program, list: BodyList, body: uint32): boolean {
         const code = list.code(program, body);
-        for (let position: uint32 = 0; position < code.body.rows.operations.count(); position += 1) {
-            const id = new Id<OperationRow>(position);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const callee = instanceOf(code.body.rows, id);
             // The error of a body that waits comes with its result.
             if (callee === null || this.bodies.at(callee) === 0 || suspends(program, list, callee)) continue;
@@ -83,8 +82,7 @@ export class Raising {
         const outline = new Outline(code.body);
         const lists = new Releases(code, releasing.owners, zeros(code.facts.releases.count()));
         const exits = new Exits(code, program.types, releasing.owners, lists, outline);
-        for (let position: uint32 = 0; position < code.body.rows.operations.count(); position += 1) {
-            const id = new Id<OperationRow>(position);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (exits.replacedThrows(id) || exits.shortensThrows(id)) this.raise(body, id);
         }
         for (let position: uint32 = 0; position < code.facts.exits.count(); position += 1) {
@@ -116,7 +114,6 @@ export class Raising {
         if (is<Scope>(operation)) return this.block(code, body, operation.body);
         if (is<Choose>(operation)) return this.block(code, body, operation.yes) || this.block(code, body, operation.no);
         if (is<Loop>(operation)) return this.block(code, body, operation.body) || this.block(code, body, operation.step);
-        if (is<Advance>(operation)) return this.block(code, body, operation.end);
         if (!is<Protect>(operation)) return false;
         const handler = operation.handler;
         const finalizer = operation.finalizer;

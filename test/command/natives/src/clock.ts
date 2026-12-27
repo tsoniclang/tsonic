@@ -13,3 +13,4 @@ export declare class Meter {
 export declare function mark(text: string): void;
 export declare function reset(meter: mut<Meter>): void;
 export declare function counted(meter: mut<Meter>, label: string): void;
+export declare function change(buffer: mut<Slice<uint8>>): void;

@@ -1,5 +1,8 @@
 # Every pair of a set of values with the limits of each type, against exact arithmetic in 128 bits.
+from std.memory import bitcast
 from std.sys import exit
+from tsonic_runtime.number_text import textof16, parsenumber
+from tsonic_runtime.number import (_device_remainder, toBfloat, toHalf, bfloatBits, halfBits, remainder16)
 from std.math import copysign, isnan
 from std.sys.info import bit_width_of
 from std.utils.numerics import inf, nan
@@ -28,9 +31,9 @@ def values[D: DType]() -> List[Scalar[D]]:
 def inside[D: DType](value: Int128) -> Bool: return exact(Scalar[D].min) <= value <= exact(Scalar[D].max)
 
 # The exact result or a failure of this text.
-def same[D: DType](mut r: Report, name: StaticString, made: Scalar[D], fault: String, wanted: Int128, fits: Bool, text: String):
-    if fits: r.expect(name, fault == "" and exact(made) == wanted)
-    else: r.expect(name, fault == text)
+def same[D: DType](mut r: Report, name: StaticString, made: Scalar[D], fault: String, expected: Tuple[Int128, Bool]):
+    if expected[1]: r.expect(name, fault == "" and exact(made) == expected[0])
+    else: r.expect(name, fault == "The result does not fit the type")
 
 def toward(a: Int128, b: Int128) -> Int128:
     var q = abs(a) // abs(b)
@@ -44,23 +47,23 @@ def pairs[D: DType](mut r: Report):
         var fault = String("")
         try: made = negative(a, "p")
         except e: fault = e.text
-        same(r, "negative", made, fault, -x, inside[D](-x), "The result does not fit the type")
+        same(r, "negative", made, fault, (-x, inside[D](-x)))
         for b in values[D]():
             var y = exact(b)
             made = 0; fault = ""
             try: made = plus(a, b, "p")
             except e: fault = e.text
-            same(r, "plus", made, fault, x + y, inside[D](x + y), "The result does not fit the type")
+            same(r, "plus", made, fault, (x + y, inside[D](x + y)))
             made = 0; fault = ""
             try: made = minus(a, b, "p")
             except e: fault = e.text
-            same(r, "minus", made, fault, x - y, inside[D](x - y), "The result does not fit the type")
+            same(r, "minus", made, fault, (x - y, inside[D](x - y)))
             made = 0; fault = ""
             # The product of two uint64 can need all 128 bits, so it is tested by division.
             var fits = inside[D](x * y) if bits < 64 or not D.is_unsigned() else y == 0 or a <= Scalar[D].max // b
             try: made = times(a, b, "p")
             except e: fault = e.text
-            same(r, "times", made, fault, x * y, fits, "The result does not fit the type")
+            same(r, "times", made, fault, (x * y, fits))
             made = 0; fault = ""
             try: made = divide(a, b, "p")
             except e: fault = e.text
@@ -77,7 +80,7 @@ def pairs[D: DType](mut r: Report):
             try: made = dividechecked(a, b, "p")
             except e: fault = e.text
             if b == 0: r.expect("checked divide by zero", fault == "Division by zero")
-            else: same(r, "checked divide", made, fault, toward(x, y), inside[D](toward(x, y)), "The result does not fit the type")
+            else: same(r, "checked divide", made, fault, (toward(x, y), inside[D](toward(x, y))))
         for count in range(bits + 3):
             made = 0; fault = ""
             try: made = left(a, UInt32(count), "p")
@@ -88,7 +91,7 @@ def pairs[D: DType](mut r: Report):
             try: made = leftchecked(a, UInt32(count), "p")
             except e: fault = e.text
             if count >= bits: r.expect("checked left", fault == "The shift count is out of range")
-            else: same(r, "checked left", made, fault, x * (Int128(1) << Int128(count)), inside[D](x * (Int128(1) << Int128(count))) if x >= 0 or count < 64 else False, "The result does not fit the type")
+            else: same(r, "checked left", made, fault, (x * (Int128(1) << Int128(count)), inside[D](x * (Int128(1) << Int128(count))) if x >= 0 or count < 64 else False))
             made = 0; fault = ""
             try: made = right(a, UInt32(count), "p")
             except e: fault = e.text
@@ -100,7 +103,7 @@ def narrowed[To: DType, From: DType](mut r: Report):
         var fault = String("")
         try: made = narrow[To](a, "p")
         except e: fault = e.text
-        same(r, "narrow", made, fault, exact(a), inside[To](exact(a)), "The result does not fit the type")
+        same(r, "narrow", made, fault, (exact(a), inside[To](exact(a))))
 
 def cut[To: DType, From: DType](mut r: Report):
     var power = Scalar[From](UInt64(1) << UInt64(bit_width_of[To]() - 1))
@@ -131,8 +134,45 @@ def rounded[F: DType](mut r: Report, value: Int64):
     while abs(Int128(value)) >= unit << Int128(bits): unit *= 2
     r.expect("round", error * 2 < unit or (error * 2 == unit and ((made.cast[DType.int128]() // unit) & 1) == 0) or error == 0)
 
+def small[D: DType](mut r: Report):
+    comptime infinity = 0x7C00 if D == DType.float16 else 0x7F80
+    for i in range(65536):
+        var bits = UInt16(i)
+        var value = bitcast[D](bits)
+        var text = textof16(value)
+        if i & 0x7FFF >= infinity:
+            var expected = "NaN" if i & 0x7FFF > infinity else "-Infinity" if i >= 0x8000 else "Infinity"
+            r.expect("nonfinite", text == expected)
+        else:
+            var read = parsenumber[D](text)
+            r.expect("round trip", read and bitcast[.uint16](read.value()) == bits)
+            comptime if D == DType.float16:
+                r.expect("float16", bitcast[.uint16](toHalf(Float64(value))) == bits)
+            else:
+                r.expect("bfloat16", bitcast[.uint16](toBfloat(Float64(value))) == bits)
+
+
+def edges(mut r: Report):
+    r.expect("binary tie", toHalf(Float64(1.00048828125)) == 1)
+    r.expect("binary above", toHalf(Float64(1.0004882812500002)) == halfBits(0x3C01))
+    r.expect("big integer", toBfloat(Int64(0x4040000000000001)) == bfloatBits(0x5E81))
+    r.expect("unsigned", toBfloat(UInt64.max) == bfloatBits(0x5F80))
+    r.expect("exact decimal", parsenumber[.float16]("1.000488281250000000001").value() == halfBits(0x3C01))
+    r.expect("out of range", not parsenumber[.float16]("65520"))
+    r.expect("shortest", textof16(halfBits(0x3C01)) == "1.001" and textof16(bfloatBits(1)) == "9e-41")
+    r.expect("small remainder", remainder16(Float16(-5.5), Float16(2)) == -1.5)
+    r.expect("tiny remainder", _device_remainder[.uint16, 7, 8](bfloatBits(3), bfloatBits(2)) == bfloatBits(1))
+    r.expect("device negative", _device_remainder[.uint32, 23, 8](Float32(-5.5), Float32(2)) == -1.5)
+    r.expect("device signed zero", copysign(Float64(1), _device_remainder[.uint64, 52, 11](Float64(-4), Float64(2))) == -1)
+    r.expect("device zero divisor", isnan(_device_remainder[.uint32, 23, 8](Float32(2), Float32(0))))
+    r.expect("device infinite", _device_remainder[.uint32, 23, 8](Float32(3), infinity32) == 3)
+
+
 def main():
     var r = Report()
+    small[.float16](r)
+    small[.bfloat16](r)
+    edges(r)
     all[DType.int8](r); all[DType.int16](r); all[DType.int32](r); all[DType.int64](r)
     all[DType.uint8](r); all[DType.uint16](r); all[DType.uint32](r); all[DType.uint64](r)
     r.expect("float remainder", remainder64(5.5, -2.0) == 1.5 and remainder64(-5.5, 2.0) == -1.5 and remainder32(5.5, -2.0) == 1.5)

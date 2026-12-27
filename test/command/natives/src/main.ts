@@ -1,10 +1,15 @@
-import { Meter, count, counted, last, later, mark, parse, reset, sleep, twice } from "./clock";
+import { Meter, change, count, counted, last, later, mark, parse, reset, sleep, twice } from "./clock";
 import { kind } from "./files";
 import { depth } from "./files/deep";
 import { greeting } from "greeter";
 
 function same(name: string, found: string, wanted: string): void {
     if (found !== wanted) throw new Error(`${name}: ${found} and not ${wanted}`);
+}
+
+function checked(text: string): string {
+    if (text === "") throw new Error("empty input");
+    return text;
 }
 
 function failure(work: () => string): string {
@@ -68,9 +73,14 @@ export async function main(): Task<void> {
     }
     same("twice", failed, "no label");
     same("count", `${count("x")} ${count("y")} ${await twice("x")} ${count("x")}`, "1 1 3 4");
+    same("checked input", `${parse(checked("31"))}`, "31");
+    same("argument failure", failure(() => `${parse(checked(""))}`), "empty input");
     same("parse", `${parse("12") + parse("30")} ${failure(() => `${parse("x")}`) === "" ? "" : "fails"}`, "42 fails");
     const texts: string[] = ["a", `${1}b`];
     const numbers: int32[] = [1, 2, 3];
+    let bytes: uint8[] = [1, 2, 3, 4];
+    change(bytes.slice(1, 4));
+    same("slice", `${bytes[0]} ${bytes[1]} ${bytes[2]} ${bytes[3]}`, "1 2 9 4");
     same("last", `${last(texts)} ${last(numbers)}`, "1b 3");
     meters();
     same("kind", `${kind()} ${depth()}`, "files 2");

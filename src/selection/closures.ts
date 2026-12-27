@@ -1,11 +1,11 @@
-import { Id } from "@base/id";
-import type { Closure } from "@core/function";
-import type { ClosureId, ClosureKey } from "@core/key";
+import { Id } from "@base/identity/id";
+import type { Closure } from "@core/bodies/function";
+import type { ClosureId, ClosureKey } from "@core/storage/key";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "@platform/list";
-import type { BodyList } from "@program/body-list";
-import type { Program } from "@program/program";
-import type { Reach } from "@program/reach";
+import { appendRow, createList, exchangeRow, type List, rowAt } from "@platform/list";
+import type { BodyList } from "@program/rows/body-list";
+import type { Program } from "@program/rows/program";
+import type { Reach } from "@program/targets/reach";
 import type { ModuleId } from "@source/project";
 import { concat } from "../platform/format.js";
 import type { TakenNames } from "./taken.js";
@@ -30,7 +30,6 @@ export class ClosureNames {
     // By closure. Null if the output does not have it.
     private rows: List<ClosureName | null>;
 
-    // `owners` has the name of the function of each body, or of the class that it makes.
     constructor(program: Program, reach: Reach, bodies: BodyList, names: mut<TakenNames>) {
         this.rows = createList<ClosureName | null>();
         for (let position: uint32 = 0; position < program.rows.closures.count(); position += 1) appendRow<ClosureName | null>(this.rows, null);
@@ -47,9 +46,6 @@ export class ClosureNames {
             exchangeRow<ClosureName | null>(this.rows, id.position, new ClosureName(module, name, environment));
         }
     }
-
-    count(): uint32 { return rowCount(this.rows); }
-    has(id: ClosureId): boolean { return rowAt(this.rows, id.position) !== null; }
 
     at(id: ClosureId): ClosureName {
         const row = rowAt(this.rows, id.position);

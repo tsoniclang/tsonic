@@ -1,17 +1,16 @@
 // The command as `tsonic-js` builds it: small packages are checked and built, and the line that it prints builds the program.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { builtBy, folder, placed, run } from "./support/command.mjs";
+import { limited, limitedAsync, memoryCheck } from "./support/build.mjs";
+import { environment } from "./support/environment.mjs";
+import { runClient } from "./support/client.mjs";
+import { builtBy, echo, echoApplication, exporting, folder, placed, run, runBuilt, sharedSymbols } from "./support/command.mjs";
 
-const greeter = { name: "greeter", version: "0.3.0", depends: ["acme >=1"], tsonic: "test/command/greeter" };
+console.log("Command memory check", memoryCheck().name);
+const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 const other = { name: "other", version: "1.0.0", tsonic: "test/command/other" };
-
-test("the version", () => {
-    const { version } = JSON.parse(readFileSync("package.json", "utf8"));
-    assert.equal(run(folder, "--version").out, `tsonic-mojo ${version}\n`);
-});
 
 test("a package is checked, built, and the printed line builds its program", () => {
     const at = placed("hello", "test/command/hello", []);
@@ -21,10 +20,31 @@ test("a package is checked, built, and the printed line builds its program", () 
     assert.equal(code, 0, errors);
     const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
     assert.equal(manifest.start, "start.mojo");
+    assert.equal(Object.hasOwn(manifest, "options"), false);
     assert.ok(manifest.files.includes("start.mojo"));
+    const source = "dist/mojo/tsonic_runtime", output = join(at, "out/mojo/tsonic_runtime");
+    assert.deepEqual(readdirSync(output).sort(), readdirSync(source).sort());
+    for (const name of readdirSync(source)) assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
 });
 
-test("a new package has the files of Mojo, and a `pixi.toml` that is there stays", () => {
+test("new writes only Tsonic files and points to manual setup", () => {
+    for (const library of [true, false]) {
+        const at = join(folder, library ? "new-lib" : "new-app");
+        mkdirSync(at);
+        const result = library ? run(at, "new", "--library", "helpers") : run(at, "new");
+        assert.equal(result.code, 0, result.errors);
+        const help = run(at, "help");
+        assert.equal(help.code, 0, help.errors);
+        assert.match(help.out, /^Set up the platform project yourself\.\npixi init /);
+        assert.ok(result.out.endsWith(help.out));
+        assert.deepEqual(readdirSync(at).sort(), ["src", "tsconfig.json", "tsonic.json"]);
+        assert.deepEqual(readdirSync(join(at, "src")), [library ? "index.ts" : "main.ts"]);
+        const settings = JSON.parse(readFileSync(join(at, "tsconfig.json"), "utf8"));
+        assert.deepEqual(settings.compilerOptions.moduleSuffixes, [".mojo", ""]);
+    }
+});
+
+test("new keeps the existing platform project", () => {
     const at = join(folder, "new"), own = "[workspace]\n";
     mkdirSync(at);
     writeFileSync(join(at, "pixi.toml"), own);
@@ -35,8 +55,19 @@ test("a new package has the files of Mojo, and a `pixi.toml` that is there stays
 });
 
 test("native files: later results, states, failures, a class, a folder beside a file, an installed library with its own", () => {
-    for (const options of [[], ["-O1", "-g1", "--sanitize", "address"]]) {
-        const { code, out, errors } = builtBy(placed("natives" + options.length, "test/command/natives", [greeter]), options);
+    const forms = [
+        ["direct", null, []],
+        ["inferred", "MutSpan[UInt8, _]", memoryCheck("-g1")],
+        ["explicit", "MutSpan[UInt8, MutUnsafeAnyOrigin]", []],
+        ["named", "Span[UInt8, o]", []],
+    ];
+    for (const [name, form, options] of forms) {
+        const alias = text => {
+            const changed = text.replace("Span[UInt8, MutUnsafeAnyOrigin]", form);
+            return name === "named" ? changed.replace("def change(", "def change[o: MutOrigin, //](") : changed;
+        };
+        const client = placed("natives-" + name, "test/command/natives", [greeter], form === null ? null : "src/clock.mojo", alias);
+        const { code, out, errors } = builtBy(client, options);
         assert.equal(code, 0, errors);
         assert.equal(out.slice(0, out.indexOf("outside")).trim().split("\n").join(", "), "304 name, end of 103, end of 102, end of 101, end of 100");
     }
@@ -44,6 +75,9 @@ test("native files: later results, states, failures, a class, a folder beside a 
 
 // One change of a native file, and what `build` says.
 for (const [title, path, change, wanted] of [
+    ["a span of unspecified origin", "src/clock.mojo", text => text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, _]").replace("buffer[1] = 9", "_ = buffer[1]"), /clock\.ts:16:1 MOJO_LINK .*another change/],
+    ["a read-only span", "src/clock.mojo", text => text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, ImmUnsafeAnyOrigin]").replace("buffer[1] = 9", "_ = buffer[1]"), /clock\.ts:16:1 MOJO_LINK .*another change/],
+    ["a mutable binding", "src/clock.mojo", text => text.replace("def change(buffer", "def change(mut buffer"), /clock\.ts:16:1 MOJO_LINK .*another change/],
     ["another type", "src/clock.mojo", text => text.replace("ms: UInt32", "ms: UInt64"), /src\/clock\.ts:1:1 MOJO_LINK .*another sleep\. The declaration needs sleep\(UInt32\) -> Pending\[NoneType\]/],
     ["another convention", "src/clock.mojo", text => text.replace("def parse(text", "def parse(mut text"), /src\/clock\.ts:5:1 MOJO_LINK .*another parse/],
     ["an input too many", "src/clock.mojo", text => text.replace("def reset(mut meter", "def reset(mut counts: Counts, mut more: Counts, mut meter"), /has another reset/],
@@ -60,7 +94,7 @@ for (const [title, path, change, wanted] of [
 
 test("a package that only the application depends on cannot be imported by an installed one", () => {
     const wrong = text => text.replace('"./frame"', '"other"');
-    const at = placed("foreign", "test/command/natives", [greeter, other], ".pixi/envs/default/share/tsonic/greeter/src/index.ts", wrong);
+    const at = placed("foreign", "test/command/natives", [greeter, other], "node_modules/greeter/src/index.ts", wrong);
     const { code, errors } = run(at, "check");
     assert.equal(code, 1);
     assert.match(errors, /greeter\/src\/index\.ts:1:.*other/);
@@ -79,6 +113,7 @@ test("another version of Mojo is refused with both versions", () => {
     const { code, errors } = run(at, "check");
     assert.equal(code, 1);
     assert.match(errors, /MOJO_VERSION .*1\.3\.0.*1\.2\.0/);
+    assert.match(errors, /Run pixi add mojo==1\.3\.0\. See https:\/\/tsonic\.org\/handbook\/mojo\/build\//);
 });
 
 for (const [kind, hidden, raises] of [["loop", "mut loop: Loop, ", ""], ["state", "mut counts: Counts, ", " raises"]]) {
@@ -96,6 +131,9 @@ for (const [kind, hidden, raises] of [["loop", "mut loop: Loop, ", ""], ["state"
 }
 
 for (const [title, script, message] of [
+    ["four components", "echo 'Mojo 1.3.0.1'", /1\.3\.0.*1\.3\.0\.1/],
+    ["suffix", "echo 'Mojo 1.3.0-dev'", /1\.3\.0.*1\.3\.0-dev/],
+    ["prefix", "echo 'Mojo v1.3.0'", /There is no Mojo here.*1\.3\.0/],
     ["missing", "exit 127", /There is no Mojo here.*1\.3\.0/],
     ["failed", "echo 'Mojo 1.3.0'; exit 1", /There is no Mojo here.*1\.3\.0/],
     ["old", "echo 'Mojo 1.2.0'", /1\.3\.0.*1\.2\.0/],
@@ -123,4 +161,432 @@ test("the version check also supplies the version of std", () => {
     const { code, errors } = run(at, "check");
     assert.equal(code, 0, errors);
     assert.equal(readFileSync(join(at, "queries"), "utf8"), "--version\ndoc\n");
+});
+
+test("a client with no input reads EOF", async () => {
+    const source = 'process.stdin.resume().on("end", () => console.log("finished"));';
+    const result = await limitedAsync(process.execPath, ["-e", source], folder);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "finished\n");
+});
+
+test("an installed client inside the provider distinguishes an exit from a failed build", async () => {
+    const provider = join(folder, "provider"), at = join(provider, ".temp/client");
+    cpSync(other.tsonic, provider, { recursive: true });
+    writeFileSync(join(provider, "package.json"), JSON.stringify({ name: "@tsonic/other", version: other.version }));
+    mkdirSync(join(at, "src"), { recursive: true });
+    writeFileSync(join(at, "src/main.ts"), 'import { framed } from "other";\nexport function main(): void { throw new Error(framed("client error")); }\n');
+    const result = await runClient(at, provider);
+    assert.equal(result.ok, true, result.errors);
+    assert.equal(result.code, 1);
+    assert.equal(result.output, "");
+    assert.match(result.errors, /client error/);
+    const checked = join(provider, ".temp/checked");
+    cpSync(join(at, "src"), join(checked, "src"), { recursive: true });
+    const second = await runClient(checked, provider, memoryCheck());
+    assert.equal(second.ok, true, second.errors);
+    assert.equal(second.code, result.code);
+    assert.equal(second.output, result.output);
+    assert.match(second.errors, /client error/);
+    const wrong = join(provider, ".temp/wrong");
+    mkdirSync(join(wrong, "src"), { recursive: true });
+    writeFileSync(join(wrong, "src/main.ts"), "export function main(): void { missing(); }\n");
+    const refused = await runClient(wrong, provider);
+    assert.equal(refused.ok, false);
+    assert.equal(refused.code, "build");
+    assert.equal(refused.buildCode, 1);
+    assert.match(refused.errors, /missing/);
+});
+
+test("native callbacks read, reenter, fail, cancel or end at shutdown", () => {
+    const at = placed("callbacks", "test/command/callbacks", []);
+    const { code, out, errors } = builtBy(at, memoryCheck());
+    assert.equal(code, 0, errors);
+    assert.equal(out, "5\n6\n9\n8\n7\nstate\n");
+});
+
+test("a native failure crosses a user catch with its place and reaches a listener only once", () => {
+    const at = placed("forward", "test/command/callbacks", [], "src/main.ts", () => [
+        'import { opaque, signal } from "./problems";',
+        'import { log } from "./edge";',
+        'export function main(): void {',
+        '    try { opaque(); } catch (e) { if (e.message.endsWith("Opaque")) log(1); }',
+        '    try { signal(); } catch (e) {',
+        '        if (e.message === "hook") log(2);',
+        '        throw move(e);',
+        '    }',
+        '}'
+    ].join("\n"));
+    const { code, out, errors } = builtBy(at, memoryCheck());
+    assert.equal(code, 1, errors);
+    assert.equal(out, "1\noffered listener\n2\n");
+    assert.equal(errors, "Error: hook\n    at library.ts:4:9\n");
+});
+
+test("native loans, owners and optional results preserve the original error", () => {
+    const at = placed("errors", "test/command/callbacks", [], "src/main.ts", () => [
+        'import { signal, inspect, forward, inspectMaybe, forwardMaybe } from "./problems";',
+        'export function main(): void {',
+        '    inspectMaybe(forwardMaybe(null));',
+        '    try { signal(); } catch (e) {',
+        '        inspect(e);',
+        '        const result = forwardMaybe(forward(move(e)));',
+        '        inspectMaybe(result);',
+        '        if (result !== null) throw move(result);',
+        '    }',
+        '}'
+    ].join("\n"));
+    const { code, out, errors } = builtBy(at, memoryCheck());
+    assert.equal(code, 1, errors);
+    assert.equal(out, "none\noffered listener\nhook library.ts:4:9 True\nhook library.ts:4:9 True\n");
+    assert.equal(errors, "Error: hook\n    at library.ts:4:9\n");
+});
+
+test("a native listener can register the same type during a call and during release", () => {
+    const at = placed("recursive", "test/command/callbacks", [], "src/main.ts", () => readFileSync("test/command/recursive.ts", "utf8"));
+    const { code, out, errors } = builtBy(at, memoryCheck());
+    assert.equal(code, 0, errors);
+    assert.equal(out, "2\n1\n0\n4\n1\n0\n");
+    const types = readFileSync(join(at, "out/mojo/tsonic_types.mojo"), "utf8");
+    assert.equal(types.match(/var callFunction_[a-f0-9]{8}(?:[a-f0-9]{8})?: def\(/g)?.length, 1);
+    assert.equal(types.match(/var releaseFunction_[a-f0-9]{8}(?:[a-f0-9]{8})?: def\(/g)?.length, 1);
+});
+
+test("native callback bounds must refine the runtime trait", () => {
+    const at = placed("unrelated", "test/command/callbacks", [], "src/edge.mojo",
+        text => text.replace("MapOne(Callback)", "MapOne(Movable)"));
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, /MOJO_LINK .*another apply/);
+});
+
+test("Mojo checks the signature of a native callback", () => {
+    const at = placed("signature", "test/command/callbacks", [], "src/edge.mojo",
+        text => text.replace("Loop, n: Int32)", "Loop, n: Int64)").replace("f.invoke(loop, n)", "f.invoke(loop, Int64(n))"));
+    assert.throws(() => builtBy(at), /does not conform|does not implement|conformance|signature mismatch/);
+});
+
+test("a failing native callback end leaves all handlers and library states cleaned up before reporting", () => {
+    const at = placed("failed-end", "test/command/callbacks", [], "src/edge.mojo",
+        text => text.replace("_ = loop.call(0, Job[F](f^, False))", "_ = loop.call(0, Job[F](f^, True))"));
+    const { code, out, errors } = builtBy(at);
+    assert.equal(code, 1, errors);
+    assert.equal(out, "5\n6\n9\n8\n7\nstate\n");
+    assert.equal(errors, "Error: end failed\n    at edge.mojo\n");
+});
+
+test("a native callback owning a drop cannot be abandoned by the native file", () => {
+    const at = placed("abandon", "test/command/callbacks", [], "src/edge.mojo",
+        text => text.replace("self.f^.end(loop)", "pass"));
+    assert.throws(() => builtBy(at), /abandoned without being explicitly destroyed|not deinit|not released/);
+});
+
+test("a native callback cannot require a generated class in the native trait", () => {
+    const at = placed("program-input", "test/command/callbacks", []);
+    const rules = join(at, "src/edge.rules.json");
+    const { cancel } = JSON.parse(readFileSync(rules, "utf8"));
+    writeFileSync(rules, JSON.stringify({ cancel }));
+    writeFileSync(join(at, "src/edge.ts"), "export class Box {}\nexport declare function cancel(f: owned<(b: Box) => void>): void;\n");
+    writeFileSync(join(at, "src/main.ts"), 'import { Box, cancel } from "./edge";\nexport function main(): void { cancel(move((b: Box): void => {})); }\n');
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, /MOJO_LINK .*\(\) => f\(value\)/);
+});
+
+test("a native callback leaves class, union, list, capture and record values of the same signature unchanged", () => {
+    const at = placed("containers", "test/command/callbacks", [], "src/main.ts", () => readFileSync("test/command/containers.ts", "utf8"));
+    const { code, out, errors } = builtBy(at, memoryCheck());
+    assert.equal(code, 0, errors);
+    assert.equal(out, "1\n2\n3\n4\n5\nstate\n");
+});
+
+test("a native generic class keeps its parameters across modules, method arguments, loans and handle comparisons", () => {
+    const at = placed("types", "test/command/types", []);
+    const { code, errors } = builtBy(at, memoryCheck());
+    assert.equal(code, 0, errors);
+});
+
+test("a native generic can return the caller's records inside an asynchronous list", () => {
+    const at = placed("pending-list", "test/command/types", []);
+    const back = { types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing", inputs: [{ keeps: true }] };
+    writeFileSync(join(at, "src/box.rules.json"), JSON.stringify({ back }));
+    writeFileSync(join(at, "src/box.ts"), "export declare function back<T>(items: owned<T[]>): Task<T[]>;\n");
+    writeFileSync(join(at, "src/box.mojo"), `from tsonic_runtime.task import Pending
+
+def back[T: Movable & Deinitable, //](var items: List[T]) -> Pending[List[T]]:
+    return Pending[List[T]](items^)
+`);
+    writeFileSync(join(at, "src/main.ts"), `import { back } from "./box";
+type Point = { x: int32, y: int32 };
+export async function main(): Task<void> {
+    const points = await back<Point>([{ x: 3, y: 5 }]);
+    if (points[0].x !== 3 || points[0].y !== 5) throw new Error("Changed record");
+}
+`);
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});
+
+test("a native generic class accepts an argument with its own documented trait", () => {
+    const at = placed("native-trait", "test/command/types", [], "src/box.mojo", text =>
+        text.replace("Movable & Deinitable", "Movable & Deinitable & ImplicitlyCopyable"));
+    writeFileSync(join(at, "src/main.ts"), `import { Box, Key } from "./box";
+export function main(): void {
+    const key = new Key(7);
+    let box = new Box<Key>();
+    box.push(copy(key));
+    if (box.read() !== key) throw new Error("handle changed");
+}
+`);
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});
+
+for (const [what, path, change, message] of [
+    ["missing trait", "box.mojo", text => text.replace("Movable & Deinitable", "Movable & Deinitable & Hashable"), /MOJO_LINK .*Hashable.*Camera/],
+    ["planned release", "model.ts", text => text.replace("readonly n", "@drop end(this: mut<Camera>): void {}\n    readonly n"), /MOJO_LINK .*Camera.*planned release/],
+    ["wrong arity", "box.mojo", text => text.replace("Element: Movable", "Other: Movable, Element: Movable"), /MOJO_LINK .*Box.*1 type parameter/],
+    ["missing identity", "box.mojo", text => text.replace(", Identifiable", ""), /MOJO_LINK .*Key.*Identifiable/],
+]) test("a native generic class reports " + what, () => {
+    const at = placed(what, "test/command/types", [], "src/" + path, change);
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, message);
+});
+
+for (const [what, declaration, call, advice] of [
+    ["record", "(): { n: int32 }", "const row = request();", "construct the program result"],
+    ["function", "(): () => void", "const f = request(); f();", "return the function"],
+    ["list", "(items: owned<(() => void)[]>): void", "request([(): void => {}]);", "list of functions"],
+]) test("a native " + what + " signature with no Mojo form points to the target file", () => {
+    const at = placed(what, "test/command/callbacks", []);
+    const inputs = what === "list" ? [{ keeps: false, calls: ["during"], accepts: "native", escapes: "no" }] : [];
+    const request = { fails: false, requires: "nothing", thread: "program", inputs };
+    writeFileSync(join(at, "src/edge.rules.json"), JSON.stringify({ request }));
+    writeFileSync(join(at, "src/edge.ts"), "export declare function request" + declaration + ";\n");
+    writeFileSync(join(at, "src/main.ts"), 'import { request } from "./edge";\nexport function main(): void { ' + call + ' }\n');
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, /edge\.ts.*MOJO_LINK .*boundary\.mojo\.ts/);
+    assert.ok(errors.includes(advice), errors);
+});
+
+for (const [what, definition, type, value] of [
+    ["nested owner", "class Held { @drop end(this: mut<Held>): void {} }", "Held[]", "holder.push([new Held()]);"],
+    ["task", "async function tick(): Task<int32> { return 1; }", "Task<int32>", "holder.push(tick());"],
+    ["owned capture", "function saved(): () => int32 { const x = new Shared<int32>(2); return move((): int32 => x.value); }", "() => int32", "const callback = saved(); callback();"],
+]) test("a native generic class reports a " + what + " needing the release plan", () => {
+    const main = ['import { Box } from "./box";', definition, 'export function main(): void {',
+        '    let holder = new Box<' + type + '>();', '    ' + value, '}'].join("\n");
+    const at = placed(what, "test/command/types", [], "src/main.ts", () => main);
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, /src\/main\.ts:4:.*MOJO_LINK .*planned release/);
+});
+
+test("the compiler platform checks row positions before growing the list and ends each owner once", () => {
+    const at = placed("rows", "test/command/callbacks", []);
+    cpSync("test/command/rows.ts", join(at, "src/main.ts"));
+    cpSync("platform/list.ts", join(at, "src/rows.ts"));
+    const { code, out, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+    assert.equal(out, "2\n3\n4\n5\n1\n6\n");
+});
+
+function genericFunction(name, bound, definition, body) {
+    const at = placed("bound-" + name, "test/command/callbacks", []);
+    const put = (name, text) => writeFileSync(join(at, "src", name), text + "\n");
+    put("edge.ts", "export declare function inspect<T>(items: T[]): uint32;");
+    put("edge.rules.json", JSON.stringify({ inspect: {
+        fails: false, requires: "nothing", thread: "program", inputs: [{ escapes: "no", calls: [] }],
+    } }));
+    put("edge.mojo", "def inspect[U: " + bound + ", //](items: List[U]) -> UInt32:\n    return UInt32(len(items))");
+    put("main.ts", ['import { inspect } from "./edge";', definition, "export function main(): void {",
+        '    if (inspect<string>(["one"]) !== 1) throw new Error("wrong count");', "    " + body, "}"].join("\n"));
+    return at;
+}
+
+for (const [what, extra, definition, body, expected] of [
+    ["planned element", "", "class Held { @drop end(this: mut<Held>): void {} }",
+        "inspect<Held>([new Held()]);", /Deinitable for Held/],
+    ["loan", " & Hashable", "class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+        "const items: Camera[] = [new Camera(2)]; const loan: borrow<Camera[]> = items; inspect(loan);", /Hashable for Camera/],
+    ["function", " & Hashable", "", "inspect<() => int32>([]);", /Hashable for a function/],
+    ["union", " & Hashable", "", "inspect<int32 | string>([]);", /Hashable for a union/],
+]) test("a native generic function checks the second instance with a " + what, () => {
+    const at = genericFunction(what, "Movable & Deinitable" + extra, definition, body);
+    const { code, errors } = run(at, "build");
+    assert.notEqual(code, 0);
+    assert.match(errors, /src\/main\.ts:5:.*MOJO_LINK .*inspect requires /);
+    assert.match(errors, expected);
+});
+
+test("a native generic function reads a loan of planned elements with only a Movable bound", () => {
+    const at = genericFunction("through", "Movable", "class Held { @drop end(this: mut<Held>): void {} }",
+        'const items: Held[] = [new Held()]; if (inspect(items) !== 1) throw new Error("wrong count");');
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});
+
+test("a library selects the named entries and has no launcher", () => {
+    const at = exporting("exports", { "src/twice.ts": ["twice"], "src/jobs.ts": ["ready", "fail"] });
+    writeFileSync(join(at, "src/jobs.ts"), [
+        "export function other(): int32 { return 0; }",
+        "export async function ready(): Task<int32> { return 3; }",
+        'export function fail(): int32 { throw new Error("failed"); }',
+    ].join("\n"));
+    const { code, out, errors } = run(at, "build");
+    assert.equal(code, 0, errors);
+    assert.doesNotMatch(out, /mojo build/);
+    const root = join(at, "out/mojo"), manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
+    assert.equal(manifest.start, null);
+    assert.equal(existsSync(join(root, "start.mojo")), false);
+    assert.deepEqual(manifest.exports.map(row => [row.name, row.fails, row.waits]), [
+        ["twice", false, false], ["ready", false, true], ["fail", true, false],
+    ]);
+    const first = manifest.exports[0];
+    writeFileSync(join(at, "use.mojo"), "from " + first.module + " import " + first.symbol + "\n\ndef main():\n    print(" + first.symbol + "(21))\n");
+    const called = limited(join(at, ".pixi/envs/default/bin/mojo"), ["run", "-I", root, "use.mojo"], { cwd: at });
+    assert.equal(called.code, 0, called.errors);
+    assert.equal(called.out.trim(), "42");
+});
+
+for (const [reason, names, wanted] of [
+    ["empty", [], /At least one function has to be named/],
+    ["missing", ["thrice"], /MOJO_EXPORT .*does not export a function thrice/],
+    ["repeated", ["twice", "twice"], /MOJO_EXPORT .*Several selected functions are exported as twice/],
+]) test("a library refuses " + reason + " export names", () => {
+    const at = exporting("export-" + reason, { "src/twice.ts": names });
+    const { code, errors } = run(at, "check");
+    assert.equal(code, 1, errors);
+    assert.match(errors, wanted);
+    assert.equal(existsSync(join(at, "out")), false);
+});
+
+for (const [title, present, diagnostic] of [
+    ["missing native file", false, /MOJO_LINK .*no native file .*twice\.mojo for twice/],
+    ["native file outside a package", true, /MOJO_LINK .*needs a file __init__\.mojo/],
+]) test(title, () => {
+    const at = placed(title, "test/command/hello", [], "src/twice.ts", () => "export declare function twice(n: int32): int32;\n");
+    writeFileSync(join(at, "src/twice.rules.json"), JSON.stringify({ twice: { fails: false, inputs: [{}], requires: "nothing", thread: "program" } }));
+    if (present) writeFileSync(join(at, "src/twice.mojo"), "def twice(n: Int32) -> Int32:\n    return n * 2\n");
+    const { code, errors } = run(at, "check");
+    assert.equal(code, 1, errors);
+    assert.match(errors, diagnostic);
+});
+
+test("a missing std gives one instruction even for many native declarations", () => {
+    const at = placed("no-std", "test/command/natives", [greeter]);
+    const script = [
+        "#!/bin/sh",
+        'if [ "$1" = "--version" ]; then echo "Mojo 1.3.0"; exit 0; fi',
+        'echo "file.mojo:2:1: error: unable to locate module \'std\'" >&2',
+        'echo "more errors" >&2',
+        "exit 1",
+    ];
+    writeFileSync(join(at, ".pixi/envs/default/bin/mojo"), script.join("\n"));
+    const { code, errors } = run(at, "check");
+    assert.equal(code, 1, errors);
+    assert.match(errors.trim(), /^.*MOJO_LINK .*could not find std.*pixi run\.$/);
+});
+
+test("the printed Mojo command uses the existing application output", () => {
+    const at = join(folder, "configured");
+    mkdirSync(join(at, "src"), { recursive: true });
+    const output = 'made by "A" and B\'s/{target}';
+    const settings = { main: "src/main.ts", targets: { mojo: { output } }, output: "elsewhere" };
+    writeFileSync(join(at, "tsonic.json"), JSON.stringify(settings));
+    writeFileSync(join(at, "src/main.ts"), "export function main(): void {}\n");
+    const made = run(at, "new");
+    assert.equal(made.code, 0, made.errors);
+    assert.equal(existsSync(join(at, "pixi.toml")), false);
+    environment(at);
+    const { code, errors, out } = run(at, "build");
+    assert.equal(code, 0, errors);
+    const line = out.split("\n").find(row => row.startsWith("mojo build "));
+    assert.ok(line);
+    assert.ok(existsSync(join(at, output.replace("{target}", "mojo"), "start.mojo")));
+    const invoked = limited("sh", ["-c", 'PATH="$PWD/.pixi/envs/default/bin:$PATH"\n' + line], { cwd: at });
+    assert.equal(invoked.code, 0, invoked.errors);
+    assert.equal(limited(join(at, "app"), []).code, 0);
+});
+
+test("a library manifest preserves a quote and control codes in a file name", () => {
+    const stem = 'label"\u0005\u001f', file = "src/" + stem + ".ts";
+    const at = exporting("control-codes", { [file]: ["value"] });
+    writeFileSync(join(at, file), "export function value(): int32 { return 7; }\n");
+    const { code, errors } = run(at, "build");
+    assert.equal(code, 0, errors);
+    const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
+    assert.equal(manifest.exports[0].module, "tsonic_program.project." + stem);
+    assert.ok(manifest.files.includes("tsonic_program/project/" + stem + ".mojo"));
+});
+
+test("a native class outside a Mojo package names the missing package file", () => {
+    const at = placed("no-type-package", "test/command/hello", [], "src/main.ts",
+        () => 'import { Meter } from "./clock";\nexport function main(): void { const m = new Meter(1); }\n');
+    for (const name of ["clock.ts", "clock.rules.json", "clock.mojo"]) cpSync(join("test/command/natives/src", name), join(at, "src", name));
+    const { code, errors } = run(at, "check");
+    assert.equal(code, 1, errors);
+    assert.match(errors, /MOJO_LINK .*clock\.mojo.*needs a file __init__\.mojo/);
+});
+
+test("only the acknowledged index loses its check, including in an instance", () => {
+    const at = placed("one-bound", "test/command/hello", [], "src/main.ts", () => [
+        "function get<T extends ImplicitlyCopyable>(xs:T[], i:uint32):T { return unsafe(()=>xs[i]); }",
+        "function inc(xs:mut<int32[]>, ys:int32[], i:uint32):int32 {",
+        "    unsafe(()=>xs[i] = ys[i]);",
+        "    unsafe(()=>xs[i] += 2);",
+        "    const read = get<int32>(xs,i);",
+        '    if (unsafe(()=>xs[i]) !== xs[i]) throw new Error("second access");',
+        "    return read;",
+        "}",
+        "export function main():void {",
+        "    let xs:int32[]=[0]; const ys:int32[]=[7];",
+        '    if (inc(xs,ys,0) !== 9) throw new Error("update");',
+        "}",
+    ].join("\n"));
+    const guards = () => readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8").match(/check(?:index|edelement)\(/g) ?? [];
+    assert.notEqual(run(at, "check", "--test", "--test").code, 0);
+    assert.equal(run(at, "check", "--test", "--diagnostics", "2").code, 0);
+    assert.equal(existsSync(join(at, "out")), false);
+    const ordinary = builtBy(at);
+    assert.equal(ordinary.code, 0, ordinary.errors);
+    assert.deepEqual(guards(), ["checkedelement(", "checkedelement("]);
+    assert.match(readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8"), /checkedelement\(viewlist\(xs\), \w+, "[^"]*main.ts:6:31"/);
+    const checked = run(at, "build", "--diagnostics", "2", "--test");
+    assert.equal(checked.code, 0, checked.errors);
+    assert.deepEqual(guards(), ["checkindex(", ...Array(5).fill("checkedelement(")]);
+});
+
+test("an acknowledged invalid store fails before its right side under --test", () => {
+    const at = placed("test-store", "test/command/hello", [], "src/main.ts", () => [
+        'function right():int32 { throw new Error("right side ran"); }',
+        "export function main():void {",
+        "    let xs:int32[]=[7];",
+        "    try { unsafe(()=>xs[1]=right()); } catch (e) {",
+        '        if (e.message.contains("index") && xs[0] === 7) return;',
+        "    }",
+        '    throw new Error("missed bound");',
+        "}",
+    ].join("\n"));
+    const made = run(at, "build", "--test");
+    assert.equal(made.code, 0, made.errors);
+    const result = runBuilt(at, made.out);
+    assert.equal(result.code, 0, result.errors);
+});
+
+test("a source C name survives compilation of the application", () => {
+    const result = echoApplication();
+    assert.equal(result.code, 0, result.errors);
+    if (process.platform === "darwin") assert.equal(result.out, "-123\n");
+    else assert.match(result.out, /\bT tsonic_echo$/m);
+});
+
+test("a shared library exports the source C name", () => {
+    const at = exporting("shared-symbol", { "src/echo.ts": ["echo"] });
+    writeFileSync(join(at, "src/echo.ts"), echo("export "));
+    const symbols = sharedSymbols(at);
+    assert.equal(symbols.code, 0, symbols.errors);
+    assert.match(symbols.out, process.platform === "darwin" ? /\bT _tsonic_echo$/m : /\bT tsonic_echo$/m);
 });

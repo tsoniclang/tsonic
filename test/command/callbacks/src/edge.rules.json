@@ -1,0 +1,6 @@
+{
+    "apply": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{"escapes":"no", "calls":["during"], "accepts":"passes"}, {}]},
+    "cancel": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps":true, "calls":["later"], "accepts":"native"}]},
+    "submit": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps":true, "calls":["later"], "accepts":"native"}]},
+    "log": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

@@ -1,7 +1,7 @@
 import type { uint32 } from "@platform/core";
-import type { Program } from "@program/program";
-import { type Kind, kindAbsence, kindBoolean, kindCallable, kindEntry, kindIndex, kindInterface, kindUnion } from "@types/domains";
-import type { TypeId } from "@types/type-rows";
+import type { Program } from "@program/rows/program";
+import { type Kind, kindAbsence, kindBoolean, kindCallable, kindEntry, kindIndex, kindInterface, kindUnion } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
 
 // Mojo gets the value itself of such a type, and nobody sees an address of it.
 export function scalar(kind: Kind): boolean { return kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry); }

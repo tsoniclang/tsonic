@@ -78,4 +78,5 @@ struct Digest(Movable):
         for word in self.state:
             for i in range(7, -1, -1):
                 text.append(digits[Int((word >> UInt32(i * 4)) & 15)])
+        # The digest alphabet contains only ASCII bytes.
         return String(unsafe_from_utf8=text)

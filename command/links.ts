@@ -1,28 +1,29 @@
 // The functions and structs of Mojo behind the declarations without a body, as links of the backend.
 // Not here: the comparison of one declaration (`libraries/native`), whether each function has one link (`src/selection/links`).
 // Design: LLD 07 section 4, LLD 06 sections 7 and 8.
-import { List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/program";
+import { appendRow, createList, List, rowAt, rowCount } from "@platform/list";
+import type { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { shown } from "@command/package/sources";
 import { Plan } from "@command/project/plan";
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
-import { externalClasses, externals, linkClass, linkFunction, linkNeeds, linkValue } from "../src/index";
+import { externalClasses, externals, linkBound, linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkTrait, linkValue } from "../src/index";
 import { ExternalSite, ExternalType } from "../src/selection/native";
 import { MojoOptions } from "../src/selection/options";
 import { Reader } from "../libraries/describe";
 import { DocModule, documentOf } from "../libraries/document";
-import { modulePath } from "../libraries/homes";
+import { has, modulePath } from "../libraries/homes";
 import { NativeLink } from "../libraries/links";
-import { Declaration, Expected, implement } from "../libraries/native";
-import { documentation, runtime } from "../libraries/tool";
+import { Declaration, Expected, fieldProblem, implement, Member, structOf } from "../libraries/native";
+import { runtime } from "../libraries/tool";
 
 const code = "MOJO_LINK";
 
 function supply(options: mut<MojoOptions>, row: NativeLink): void {
     linkFunction(options, row.id, row.module, row.owner, row.name);
     for (const conversion of row.conversions) linkValue(options, conversion);
+    for (const callback of row.callbacks) linkCallback(options, callback.input, callback.module, callback.trait);
     linkNeeds(options, row.raises, row.looped, row.state);
 }
 
@@ -32,19 +33,11 @@ export function link(program: Program, plan: Plan, options: mut<MojoOptions>, re
     const classes = externalClasses(program);
     for (let position: uint32 = 0; position < rowCount(classes); position += 1) files.type(rowAt(classes, position), plan, options, output);
     const sites = externals(program);
-    for (let position: uint32 = 0; position < rowCount(sites); position += 1) files.site(rowAt(sites, position), plan, options, output);
-}
-
-// `Box` and `fill` in the id of a member, `…#Box.fill`. The first one is empty for a function of the module.
-class Member {
-    readonly owner: string;
-    readonly name: string;
-
-    constructor(site: ExternalSite) {
-        const parts = site.id.split("#");
-        const names = parts[parts.count - 1].split("(")[0].split(".");
-        this.owner = names.count === 2 ? names[0] : "";
-        this.name = names.count === 2 && names[1] === "constructor" ? "__init__" : site.name;
+    for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
+        const site = rowAt(sites, position);
+        if (site.intrinsic) continue;
+        const found = files.site(site, plan, output);
+        if (found !== null) files.supply(found, position, options);
     }
 }
 
@@ -64,7 +57,7 @@ class NativePackage {
         this.failure = null;
         if (!existsSync(join(folder, "__init__.mojo"))) return;
         try {
-            this.modules = documentOf(documentation(project, folder, runtime()));
+            this.modules = documentOf(project, folder, runtime());
         } catch (error) {
             this.failure = error.message;
         }
@@ -103,7 +96,10 @@ class Natives {
     }
 
     // Finds the module of a native file, or writes what is wrong with it.
-    private find(this: mut<Natives>, instance: string, source: string, start: uint32, name: string, plan: Plan, output: mut<Output>): string | null {
+    private find(this: mut<Natives>, site: ExternalType | ExternalSite, name: string, plan: Plan, output: mut<Output>): string | null {
+        const instance = site.instance;
+        const source = site.source;
+        const start = site.start;
         const native = plan.native(instance, source);
         if (native === null) return null;
         const path = fileOf(native);
@@ -116,8 +112,12 @@ class Natives {
         const files: borrow<NativePackage> = this.packages[instance];
         const failure = files.failure;
         if (failure !== null) return this.refuse(instance, source, start, `Mojo cannot read the native files of this package. ${failure}`, output);
-        if (files.module(path) !== null) return path;
-        return this.refuse(instance, source, start, `The folder of ${shown(path)} is no package of Mojo. It needs a file __init__.mojo, which can be empty.`, output);
+        return path;
+    }
+
+    private missing(this: mut<Natives>, site: ExternalType | ExternalSite, path: string, output: mut<Output>): null {
+        const message = `The folder of ${shown(path)} is no package of Mojo. It needs a file __init__.mojo, which can be empty.`;
+        return this.refuse(site.instance, site.source, site.start, message, output);
     }
 
     private refuse(this: mut<Natives>, instance: string, source: string, start: uint32, sentence: string, output: mut<Output>): null {
@@ -126,33 +126,71 @@ class Natives {
     }
 
     type(this: mut<Natives>, row: ExternalType, plan: Plan, options: mut<MojoOptions>, output: mut<Output>): void {
-        const path = this.find(row.instance, row.source, row.start, row.name, plan, output);
+        const path = this.find(row, row.name, plan, output);
         if (path === null) return;
-        if (row.parameters > 0) {
-            this.refuse(row.instance, row.source, row.start, `A native file of Mojo cannot implement ${row.name}, because it has type parameters.`, output);
+        const module = this.packages[row.instance].module(path);
+        if (module === null) {
+            this.missing(row, path, output);
             return;
         }
+        const struct = structOf(module, row.name);
+        if (struct === null) {
+            this.refuse(row.instance, row.source, row.start, `The native file ${shown(path)} has no struct ${row.name}.`, output);
+            return;
+        }
+        if (row.identity && !has(struct.traits, "Identifiable")) {
+            this.refuse(row.instance, row.source, row.start, `The handle ${row.name} with identity needs Identifiable in Mojo.`, output);
+            return;
+        }
+        if (struct.parameters.count !== row.parameters) {
+            this.refuse(row.instance, row.source, row.start, `The native struct ${row.name} needs ${row.parameters} type parameters.`, output);
+            return;
+        }
+        for (let i: uint32 = 0; i < rowCount(row.fields); i += 1) {
+            const field = rowAt(row.fields, i);
+            const problem = fieldProblem(struct, row.receiver, field.name, field.type);
+            if (problem !== null) {
+                this.refuse(row.instance, row.source, field.start, problem, output);
+                return;
+            }
+        }
+        for (let i: uint32 = 0; i < row.parameters; i += 1) {
+            for (const trait of struct.parameters[i].bound.split(" & ")) linkBound(options, row.id, i, trait);
+        }
+        for (const trait of struct.traits) linkTrait(options, row.id, trait);
         linkClass(options, row.id, this.packages[row.instance].path(path), row.name);
     }
 
-    site(this: mut<Natives>, row: ExternalSite, plan: Plan, options: mut<MojoOptions>, output: mut<Output>): void {
-        const member = new Member(row);
-        const path = this.find(row.instance, row.source, row.start, member.owner === "" ? row.name : member.owner, plan, output);
-        if (path === null || !this.known.add(row.id)) return;
+    site(this: mut<Natives>, row: ExternalSite, plan: Plan, output: mut<Output>): NativeLink | null {
+        const path = this.find(row, row.declaringClass ?? row.name, plan, output);
+        if (path === null) return null;
         const files: borrow<NativePackage> = this.packages[row.instance];
         const module: borrow<DocModule | null> = files.module(path);
-        if (module === null) return;
-        const found = implement(declarationOf(row, member), module, files.path(path));
-        if (is<NativeLink>(found)) return supply(options, found);
-        this.refuse(row.instance, row.source, row.start, `The native file ${shown(path)} ${found}.`, output);
+        if (module === null) return this.missing(row, path, output);
+        const found = implement(declarationOf(row), module, files.path(path));
+        if (is<NativeLink>(found)) return move(found);
+        return this.refuse(row.instance, row.source, row.start, `The native file ${shown(path)} ${found}.`, output);
+    }
+
+    supply(this: mut<Natives>, found: NativeLink, position: uint32, options: mut<MojoOptions>): void {
+        if (this.known.add(found.id)) supply(options, found);
+        for (const requirement of found.required) {
+            let path = createList<uint32>();
+            for (const index of requirement.path) appendRow(path, index);
+            for (const trait of requirement.bound.split(" & ")) linkParameter(options, position, requirement.input, path, trait);
+            if (requirement.explicit !== null) linkExplicit(options, position, requirement.explicit);
+        }
     }
 }
 
-function declarationOf(row: ExternalSite, member: Member): Declaration {
+function declarationOf(row: ExternalSite): Declaration {
     let inputs: Expected[] = [];
     for (let position: uint32 = 0; position < rowCount(row.inputs); position += 1) {
         const input = rowAt(row.inputs, position);
-        inputs.add(new Expected(input.convention, input.type));
+        inputs.add(new Expected(input.convention, input.type, input.callback, input.listOfCallbacks, input.projected));
     }
-    return new Declaration(row.id, member.owner, member.name, row.method, row.fails, move(inputs), new Expected(row.result.convention, row.result.type));
+    const result = new Expected(row.result.convention, row.result.type, row.result.callback, false, false);
+    const name = row.constructs ? "__init__" : row.name;
+    const member = new Member(row.id, row.declaringClass ?? "", name);
+    return new Declaration(member, row.method, row.fails, move(inputs), move(result));
 }

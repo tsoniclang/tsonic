@@ -38,8 +38,9 @@ def truncateWide(value: Float64) -> Optional[Wide]:
         shift -= 32
     var high = trunc(rest / 4294967296.0)
     var low = UInt32(rest - high * 4294967296.0)
-    var words = List[UInt32]()
-    for _ in range(Int(shift // 32)):
+    var zeros = Int(shift // 32)
+    var words = List[UInt32](capacity=zeros + 3)
+    for _ in range(zeros):
         words.append(0)
     words.append(low)
     var top = trunc(high / 4294967296.0)
@@ -164,12 +165,10 @@ def giveback(mut rest: List[UInt32], by: List[UInt32], at: Int):
 # Knuth, volume 2, 4.3.1, algorithm D. `by` has at least two words, and its highest one is not zero.
 def dividedbywords(value: List[UInt32], by: List[UInt32]) -> Divided:
     var shift = UInt32(count_leading_zeros(by[len(by) - 1]))
+    # The shift is below one word. Keep the extra carry of the dividend, drop the zero carry of the divisor.
     var divisor = shiftedleft(by, shift)
-    while divisor[len(divisor) - 1] == 0:
-        _ = divisor.pop()
+    _ = divisor.pop()
     var rest = shiftedleft(value, shift)
-    while len(rest) <= len(value):
-        rest.append(0)
     var count = len(divisor)
     var first = UInt64(divisor[count - 1])
     var second = UInt64(divisor[count - 2])
@@ -267,7 +266,9 @@ def invertWide(value: Wide) -> Wide:
 
 
 def shiftedleft(value: List[UInt32], count: UInt32) -> List[UInt32]:
-    var result = List[UInt32](length=Int(count // 32), fill=0)
+    var zeros = Int(count // 32)
+    var result = List[UInt32](capacity=zeros + len(value) + 1)
+    result.resize(zeros, UInt32(0))
     var bits = count % 32
     var carry = UInt32(0)
     for i in range(len(value)):
@@ -278,9 +279,10 @@ def shiftedleft(value: List[UInt32], count: UInt32) -> List[UInt32]:
 
 
 def shiftedright(value: List[UInt32], count: UInt32) -> List[UInt32]:
-    var result = List[UInt32]()
+    var start = Int(count // 32)
+    var result = List[UInt32](capacity=max(len(value) - start, 0))
     var bits = count % 32
-    for i in range(Int(count // 32), len(value)):
+    for i in range(start, len(value)):
         var above = value[i + 1] if i + 1 < len(value) else UInt32(0)
         result.append((value[i] >> bits) | (UInt32(0) if bits == 0 else above << (32 - bits)))
     return result^

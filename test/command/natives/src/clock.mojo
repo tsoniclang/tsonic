@@ -91,3 +91,7 @@ def reset(mut meter: Meter):
 def counted(mut counts: Counts, mut meter: Meter, label: String):
     counts.of[label] = counts.of.get(label, 0) + 1
     meter.sum += counts.of.get(label, 0)
+
+
+def change(buffer: Span[UInt8, MutUnsafeAnyOrigin]):
+    buffer[1] = 9

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { compileClient } from "@tsonic/host/build";
 import { target } from "../scripts/target.mjs";
 import { binary, generate, random } from "./output/generate.mjs";
 import { print } from "./output/lower.mjs";
 import { expected, floatValue, integerValue, parsed } from "./output/shape.mjs";
-import { buildMojo, join, limited, runMojo, scratch } from "./support/build.mjs";
+import { join, runMojo, scratch } from "./support/build.mjs";
 
 const api = await compileClient("test/output/client.ts", { contracts: target.contracts });
 const integer = low => ({ kind: "integer", high: 0, low, signed: false });
@@ -130,24 +130,23 @@ test("Mojo reads names, texts and numbers as they are meant", () => {
     assert.deepEqual(out.split("\n").slice(0, -1), wanted, errors);
 });
 
-test("the start module calls the program and needs the options", () => {
-    const folder = scratch("start"), options = ["-I", folder, ...Array.from({ length: api.optionCount() }, (_, index) => api.optionAt(index))];
+test("the start module calls the program with only the import folder", () => {
+    const folder = scratch("start"), options = ["-I", folder];
     mkdirSync(join(folder, "app"));
     writeFileSync(join(folder, "app", "__init__.mojo"), "");
     const start = (fails, body) => {
         const made = api.start("app.main", "run", fails);
         writeFileSync(join(folder, "app", "main.mojo"), body);
         writeFileSync(join(folder, api.startPath(made)), api.startText(made));
-        return { path: join(folder, api.startPath(made)), runtime: Array.from({ length: api.runtimeCount(made) }, (_, index) => api.runtimeName(made, index)) };
+        return join(folder, api.startPath(made));
     };
     const good = start(false, "def run():\n    print(\"good\")\n");
-    assert.deepEqual(good.runtime, []);
-    assert.deepEqual(runMojo(good.path, options), { code: 0, out: "good\n", errors: "" });
-    assert.throws(() => buildMojo(good.path, ["-I", folder]), /Build with the command/);
+    cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
+    assert.doesNotMatch(api.startText(api.start("app.main", "run", false)), /tsonic_runtime/);
+    assert.deepEqual(runMojo(good, options), { code: 0, out: "good\n", errors: "" });
     const bad = start(true, "from tsonic_runtime.fault import Failure\n\n\ndef run() raises Failure:\n    raise Failure(\"broken\", \"main.ts:3:9\")\n");
-    assert.deepEqual(bad.runtime, ["fault"]);
-    limited("ln", ["-s", join(process.cwd(), "dist/mojo/tsonic_runtime"), join(folder, "tsonic_runtime")]);
-    assert.deepEqual(runMojo(bad.path, options), { code: 1, out: "", errors: "Error: broken\n    at main.ts:3:9\n" });
+    assert.match(api.startText(api.start("app.main", "run", true)), /from tsonic_runtime.fault import report/);
+    assert.deepEqual(runMojo(bad, options), { code: 1, out: "", errors: "Error: broken\n    at main.ts:3:9\n" });
 });
 
 test("struct field runs stay separate and may reference later structs", () => {

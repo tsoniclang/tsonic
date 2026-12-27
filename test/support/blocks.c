@@ -1,34 +1,69 @@
-// Stands in front of the two functions of Mojo's runtime that allocate and free, and counts.
+// Intercept the two Mojo allocation hooks for block counts or for the Darwin thread checker.
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 
-static long made, open_blocks;
+#ifdef TSONIC_THREAD_CHECK
+// KGEN normally allocates through TCMalloc. Use the system hooks so the checker sees each lifetime.
+void *KGEN_CompilerRT_AlignedAlloc(size_t alignment, size_t size) {
+    if (!alignment) alignment = 16;
+    if (!size) size = 1;
+    void *block;
+    if (alignment <= _Alignof(max_align_t)) {
+        block = malloc(size);
+        if (!block) abort();
+    } else if (posix_memalign(&block, alignment, size)) {
+        abort();
+    }
+    return block;
+}
+
+void KGEN_CompilerRT_AlignedFree(void *block) { free(block); }
+#else
+static _Atomic long made, open_blocks;
 
 void *KGEN_CompilerRT_AlignedAlloc(size_t alignment, size_t size) {
     static void *(*next)(size_t, size_t);
     if (!next) next = (void *(*)(size_t, size_t))dlsym(RTLD_NEXT, "KGEN_CompilerRT_AlignedAlloc");
-    __sync_fetch_and_add(&made, 1);
-    __sync_fetch_and_add(&open_blocks, 1);
+    made++;
+    open_blocks++;
     return next(alignment, size);
 }
 
 void KGEN_CompilerRT_AlignedFree(void *block) {
     static void (*next)(void *);
     if (!next) next = (void (*)(void *))dlsym(RTLD_NEXT, "KGEN_CompilerRT_AlignedFree");
-    if (block) __sync_fetch_and_sub(&open_blocks, 1);
+    if (block) open_blocks--;
     next(block);
 }
 
 long tsonic_blocks_made(void) { return made; }
 long tsonic_blocks_open(void) { return open_blocks; }
 
-// The last line of the error output, if it is asked for.
+static long nanos(void) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) abort();
+    return now.tv_sec * 1000000000L + now.tv_nsec;
+}
+
+// A detached worker may still be releasing its share of the pool. Only the test waits.
 __attribute__((destructor)) static void report(void) {
-    if (getenv("TSONIC_BLOCKS")) fprintf(stderr, "blocks %ld\n", open_blocks);
+    if (!getenv("TSONIC_BLOCKS")) return;
+    const long until = nanos() + 2000000000L;
+    long count;
+    while ((count = open_blocks) != 0) {
+        long left = until - nanos();
+        if (left <= 0) break;
+        struct timespec step = {0, left < 1000000L ? left : 1000000L};
+        nanosleep(&step, NULL);
+    }
+    fprintf(stderr, "blocks %ld\n", count);
 }
 
 // The optimizer does not know that this is the same number.
 long tsonic_unknown(long value) { return value; }
+#endif

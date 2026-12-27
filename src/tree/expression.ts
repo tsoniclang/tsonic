@@ -1,4 +1,4 @@
-import type { Id } from "@base/id";
+import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Intrinsic } from "./intrinsic.js";
@@ -28,9 +28,13 @@ export class Invoke implements ImplicitlyCopyable {
     readonly callee: Id<Expression>;
     readonly inputs: Run<Expression>;
 
-    constructor(callee: Id<Expression>, inputs: Run<Expression>) {
+    // A native call whose declaration returns a place by reference.
+    readonly byReference: boolean;
+
+    constructor(callee: Id<Expression>, inputs: Run<Expression>, byReference: boolean) {
         this.callee = callee;
         this.inputs = inputs;
+        this.byReference = byReference;
     }
 }
 
@@ -92,9 +96,22 @@ export class Member implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly name: string;
 
-    constructor(value: Id<Expression>, name: string) {
+    readonly inputs: Run<Type> | null;
+
+    constructor(value: Id<Expression>, name: string, inputs: Run<Type> | null) {
         this.value = value;
         this.name = name;
+        this.inputs = inputs;
+    }
+}
+
+export class Subscript implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly index: Id<Expression>;
+
+    constructor(value: Id<Expression>, index: Id<Expression>) {
+        this.value = value;
+        this.index = index;
     }
 }
 
@@ -136,4 +153,4 @@ export class TypeValue implements ImplicitlyCopyable {
 }
 
 export type Expression = Reference | Receiver | Intrinsic | TextLiteral | TruthLiteral | IntegerLiteral | FloatLiteral | AbsentLiteral | ListLiteral
-    | Invoke | Specialize | TypeValue | Unary | Binary | Choice | Take | Member | Load | Named;
+    | Invoke | Specialize | TypeValue | Unary | Binary | Choice | Take | Member | Load | Subscript | Named;

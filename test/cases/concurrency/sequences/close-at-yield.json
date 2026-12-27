@@ -1,0 +1,101 @@
+{
+  "rules": [
+    {
+      "rule": "a suspended parent closes the child before its own finalizer and cleanup",
+      "cases": [
+        {
+          "name": "suspended-parent-cancellation-and-delivery",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "export function make(n: int32): Token { return new Token(n); }",
+            "export function end(owner: owned<Token>): void {}",
+            "async function child(t: owned<Token>): Task<Token> {",
+            "    note(1);",
+            "    await later();",
+            "    return move(t);",
+            "}",
+            "export async function outer(v: owned<Token>): Task<int32> {",
+            "    const local = new Token(3);",
+            "    try {",
+            "        const result = await child(move(v));",
+            "        note(4);",
+            "        return result.id;",
+            "    } finally { note(2); }",
+            "}",
+            "export async function take(v: owned<Token>): Task<Token> { return move(v); }",
+            "export function cancel(): void { const pending = outer(make(7)); note(8); }",
+            "export async function live(): Task<int32> { return await outer(make(8)); }",
+            "export function abandon(): void { const pending = take(make(9)); note(8); }",
+            "export async function delivered(): Task<void> {",
+            "    const result = await take(make(10));",
+            "    note(8);",
+            "    end(move(result));",
+            "}",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "cancel"},
+            {"call": "events", "gives": [1, 8, 7, 2, 3]},
+            {"call": "live", "gives": 8},
+            {"call": "events", "gives": [1, 4, 8, 2, 3]},
+            {"call": "abandon"},
+            {"call": "events", "gives": [8, 9]},
+            {"call": "delivered"},
+            {"call": "events", "gives": [8, 10]}
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "a moved closure carries transferable state in a task frame until delivery or cancellation",
+      "cases": [
+        {
+          "name": "moved-closure-carries-state-until-delivery-or-cancel",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token {",
+            "    id: int32;",
+            "    constructor(n: int32) { this.id = n; }",
+            "    @drop dispose(this: mut<Token>): void { note(this.id); }",
+            "}",
+            "export function make(n: int32): Token { return new Token(n); }",
+            "export function end(owner: owned<Token>): void {}",
+            "function read(t:Token):int32 { return t.id; }",
+            "async function step():Task<int32> { await later(); return 2; }",
+            "export async function run(t:owned<Token>):Task<int32> {",
+            "    const cb = move(():int32 => read(t));",
+            "    const n = await step();",
+            "    return cb()+n;",
+            "}",
+            "export async function complete(): Task<int32> { return await run(make(40)); }",
+            "export function cancel(): void { const pending = run(make(9)); note(8); }",
+            "export function events(): int32[] { return notes(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {"call": "events", "gives": []},
+            {"call": "complete", "gives": 42},
+            {"call": "events", "gives": [40]},
+            {"call": "cancel"},
+            {"call": "events", "gives": [8, 9]}
+          ],
+          "boundary": true
+        }
+      ]
+    }
+  ]
+}

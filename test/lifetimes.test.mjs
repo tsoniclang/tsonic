@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { cpSync } from "node:fs";
+import test from "node:test";
+import { engine, runAll } from "./support/adapter.mjs";
+import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "./support/build.mjs";
+import { functions } from "./support/natives.mjs";
+import { compileFolder, write } from "./support/program.mjs";
+
+const fromHost = path => import(new URL("../test/" + path + ".mjs", import.meta.resolve("@tsonic/host/build")));
+const { combinations, compareCombinations } = await fromHost("cases/generated/combinations");
+const { runSet } = await fromHost("cases/generated/run");
+const { printing } = await fromHost("applications/run");
+
+test("a direct call reads the function only when it needs an environment", () => {
+    const folder = scratch("direct");
+    write(folder, "main.ts", `function twice(f: (n: int32) => int32): int32 { return f(f(1)); }
+export function main(): void {
+    const direct = (n: int32): int32 => n + 1;
+    const step: int32 = 2;
+    const captured = (n: int32): int32 => n + step;
+    const indirect = (n: int32): int32 => n + 3;
+    if (direct(40) !== 41 || captured(40) !== 42 || twice(indirect) !== 7) throw new Error("call");
+}
+`);
+    const output = compileFolder(folder);
+    const text = output.files.find(file => file.path.endsWith("/main.mojo")).text;
+    assert.doesNotMatch(text, /\bvar direct\b/);
+    const program = buildMojo(join(output.folder, "start.mojo"), ["-I", output.folder]);
+    const { code, errors } = limited(program, []);
+    assert.equal(code, 0, errors);
+});
+
+test("a failed constructor releases each initialized field without a hook", async () => {
+    const cases = [
+        ["string", "name", "pair.data === name"],
+        ["int32[]", "[divisor, 10]", "pair.data[0] === divisor"],
+        ["Label", "new Label(name)", "pair.data.text === name"],
+    ].map(([type, initial, check]) => ({
+        name: "partial construction with " + type,
+        source: `class Label {
+    text: string;
+    constructor(text: string) { this.text = text; }
+}
+class Pair {
+    data: ${type};
+    value: int32;
+    constructor(name: string, divisor: int32) {
+        this.data = ${initial};
+        this.value = 10 / divisor;
+    }
+}
+export function run(divisor: int32): int32 {
+    let count: int32 = 0;
+    for (let i: int32 = 0; i < 1024; i += 1) {
+        const name = \`A constructor copies this long name into storage outside the string object \${i}\`;
+        try {
+            const pair = new Pair(name, divisor);
+            if (${check}) count += pair.value;
+        } catch (error) {
+            if (error.message === "Division by zero") count += 1;
+        }
+    }
+    return count;
+}`,
+        calls: [{ call: "run", with: [0], gives: 1024 }, { call: "run", with: [2], gives: 5120 }],
+    }));
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 3, refused: 0, calls: 6 });
+});
+
+for (const thread of [false, true]) {
+    test(thread ? "the six transfer boundaries" : "holders through control flow and suspension", async context => {
+        const counts = await compareCombinations(engine(), thread, { runAll });
+        context.diagnostic(JSON.stringify(counts));
+    });
+}
+
+test("leaving the scope closes a pending task before it creates the holder", async context => {
+    const close = "export function cancel(): void { const pending = run(); note(7); }";
+    const cases = combinations(false).filter(row => row.name.endsWith(" / task")).map(row => ({
+        ...row,
+        source: row.source + "\n" + close,
+        calls: [{ call: "events", gives: [] }, { call: "cancel" }, { call: "events", gives: [7] }],
+    }));
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 6, refused: 0, calls: 18 });
+    context.diagnostic(JSON.stringify(counts));
+});
+
+// The ordinary shared thread cases check transfer at the type boundary. Run the
+// admitted forms on a worker as well, with the same loop and job types as a package.
+function workerSource(name) {
+    const folder = scratch("holder");
+    cpSync("test/programs/" + name, folder, { recursive: true });
+    if (name === "holders") {
+        for (const file of ["later.ts", "later.mojo"]) cpSync("test/programs/loops/" + file, join(folder, file));
+    } else {
+        write(folder, "console.ts", printing);
+        cpSync("test/programs/console.mojo", join(folder, "console.mojo"));
+    }
+    return compileFolder(folder, { functions, library: true }).folder;
+}
+
+const output = {
+    // The units digit counts the releases of the worker's token.
+    holders: "41\n51\n61\n71\n81\n91\n",
+    transfer: "released ticket with a heap-backed name 12\nreceived ticket with a heap-backed name 37\nreleased ticket with a heap-backed name 37\ndone on worker\n",
+};
+
+const thread = threadCheck();
+for (const [name, expected] of Object.entries(output)) {
+    test(name + " on another thread", async context => {
+        const root = workerSource(name), blocks = join(root, "blocks.o");
+        assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
+        for (const options of [["-O0"], ["-O3", "-Xlinker", blocks], memoryCheck(), thread]) {
+            await context.test(options[0] === "-O3" ? "-O3" : options.name ?? options.join(" "), () => {
+                const app = buildMojo(join(root, "use.mojo"), ["-I", root, ...(options.flags ?? options)]);
+                const counted = options[0] === "-O3";
+                const { code, out, errors } = limited(app, [], counted ? { env: { ...process.env, TSONIC_BLOCKS: "1" } } : {}, options);
+                assert.equal(code, 0, errors);
+                assert.equal(out, expected);
+                assert.equal(errors, counted ? "blocks 0\n" : "");
+            });
+        }
+    });
+}

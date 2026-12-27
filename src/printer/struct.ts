@@ -1,5 +1,5 @@
-import type { mut } from "@platform/core";
-import type { StructForm } from "../tree/item.js";
+import { is, type mut } from "@platform/core";
+import { ElementTrait, type StructForm } from "../tree/item.js";
 import { originChange, type OriginName, originRead } from "../tree/type.js";
 import type { TypePrinter } from "./types.js";
 
@@ -21,9 +21,9 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
     text.out.text("(");
     const end = form.end;
     const planned = end === null ? null : end.trait;
-    const trait = planned ?? form.frame;
+    const trait = planned ?? form.trait;
     if (trait === null) text.intrinsic("Movable");
-    else text.name(trait);
+    else text.name(is<ElementTrait>(trait) ? trait.name : trait);
     const copies = form.copies.trait;
     if (copies !== null) {
         text.out.text(", ");
@@ -35,6 +35,13 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
         text.out.text(" else \"a defect of the compiler: a value that is not released\"");
     }
     text.out.text("):");
+    if (is<ElementTrait>(trait)) {
+        text.out.depth += 1;
+        text.out.line();
+        text.out.text("comptime T = ");
+        text.type(trait.element);
+        text.out.depth -= 1;
+    }
     if (end === null || planned === null) return;
     text.out.depth += 1;
     text.out.line();

@@ -1,19 +1,19 @@
-import { Id } from "@base/id";
-import { type Uint32Vector, zeros } from "@base/uint32-vector";
-import type { ClassLayout } from "@core/layout";
-import { move, type uint32 } from "@platform/core";
-import type { BodyList } from "@program/body-list";
-import type { Program } from "@program/program";
-import { Releasing as Owners } from "@program/releasing";
-import type { TypeContents } from "@program/type-contents";
-import { kindGuard, kindInterface, kindShared, kindWeak, produces } from "@types/domains";
-import type { TypeId, TypeRow } from "@types/type-rows";
+import { Id } from "@base/identity/id";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { ClassLayout } from "@core/storage/layout";
+import { type borrow, move, type uint32 } from "@platform/core";
+import type { BodyList } from "@program/rows/body-list";
+import type { Program } from "@program/rows/program";
+import { Releasing as Owners } from "@program/targets/releasing";
+import type { TypeContents } from "@program/types/type-contents";
+import { kindGuard, kindInterface, kindShared, kindWeak, produces } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Environments } from "./environment.js";
 
 // A type of a Mojo library.
-export function foreign(program: Program, type: TypeId): boolean {
-    const layout = program.rows.classLayout(type);
-    return layout !== null && layout.form.external !== null;
+export function foreignClassName(program: Program, type: TypeId): string | null {
+    const layout: borrow<ClassLayout | null> = program.rows.classLayout(type);
+    return layout !== null && layout.form.external !== null ? layout.name : null;
 }
 
 // By type: one for a `Shared<T>` of a program that has a `Weak<T>`, which sees when the last owner ends.
@@ -41,10 +41,6 @@ function countedTypes(program: Program, environments: Environments): Uint32Vecto
         const kind = program.types.kind(type);
         if (kind.same(kindGuard) || kind.same(kindInterface) || produces(kind) || environments.owned(type)) own.replace(position, 1);
     }
-    for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
-        const layout = program.rows.classes.at(new Id<ClassLayout>(position));
-        if (layout.form.external !== null) own.replace(layout.type.position, 1);
-    }
     return move(own);
 }
 
@@ -54,6 +50,8 @@ export class Releasing {
     readonly owners: Owners;
     // By type: one if its destructor is right, and the plan says when it runs.
     private readonly own: Uint32Vector;
+    // A native container can call a destructor, but has no way to run a release of the program.
+    private readonly needsPlan: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, contents: TypeContents, environments: Environments) {
         let own = countedTypes(program, environments);
@@ -65,19 +63,31 @@ export class Releasing {
         }
         contents.owned().spread(deep);
         for (let position: uint32 = 0; position < deep.count(); position += 1) if (deep.at(position) !== 0) own.replace(position, 1);
+        // Native destructors are scheduled by the plan when Tsonic owns the value. They do not
+        // require the plan when the containing value belongs to a native library.
+        for (let position: uint32 = 0; position < deep.count(); position += 1) {
+            const type = new Id<TypeRow>(position);
+            if (first.has(type)) deep.replace(position, 1);
+        }
+        for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
+            const layout = program.rows.classes.at(new Id<ClassLayout>(position));
+            if (layout.form.external !== null) own.replace(layout.type.position, 1);
+        }
         const owners = new Owners(program, bodies, own);
         let ended = zeros(program.types.count());
         const seen = watched(program);
         for (let position: uint32 = 0; position < ended.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             const whole = seen.at(position) !== 0 && !owners.has(program.types.argument(type, 0));
-            if (whole || foreign(program, type)) ended.replace(position, 1);
+            if (whole || foreignClassName(program, type) !== null) ended.replace(position, 1);
         }
+        this.needsPlan = move(deep);
         this.own = move(ended);
         this.owners = move(owners);
     }
 
     has(type: TypeId): boolean { return this.owners.has(type); }
+    requiresPlan(type: TypeId): boolean { return this.needsPlan.at(type.position) !== 0 && !this.whole(type); }
     // Whether the destructor of Mojo does the release, at the moment that the plan says.
     whole(type: TypeId): boolean { return this.own.at(type.position) !== 0; }
     // Whether it can end with an error. Then what follows it has to be protected.

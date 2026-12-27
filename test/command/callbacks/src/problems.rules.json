@@ -1,0 +1,8 @@
+{
+    "opaque": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "signal": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": []},
+    "inspect": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes":"no"}]},
+    "forward": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "inspectMaybe": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes":"no"}]},
+    "forwardMaybe": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

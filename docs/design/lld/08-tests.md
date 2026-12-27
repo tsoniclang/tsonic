@@ -7,72 +7,272 @@ The tests run after a piece of work is written, not after each change.
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `<group>.test.mjs` | one group of section 2 | |
-| a folder with the name of the group | its programs, expected results, packages | |
-| `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
+| folders under `test` | programs, expected results and packages for the groups that use fixtures |
+| `architecture/rules.ts` | folder order, dependencies and the inventory in [part 1](01-output.md#1-directory-structure) | the disk |
+| `architecture/functions.mjs` | input count and line count in Mojo definitions | TypeScript checks |
+| `support/adapter` | entries of a checked program and links of the shared tests | expected results |
+| `support/boundary` | native operations used by shared cases and their links | outcomes and user libraries |
+| `support/target` | a Tsonic target file for a boundary operation that uses a program type or returns a function | calls, outcomes, case names |
 | `support/build` | `mojo build` with the limits of section 7 | |
+| `support/darwin` | shared macOS slots, the process group and its limits | selection of tests |
 | `support/program` | compiles the sources of a folder and writes the output | `mojo build` |
-| `support/natives` | the functions of the native files in `programs`, as the reader of descriptions gives them | the reader |
+| `support/natives` | hand-written facts and links for the native files of test programs | the package reader |
+| `support/client` | installation, build and execution of a library client, section 8 | clients and expectations |
+| `support/handbook` | assembling and running handbook projects, section 9 | reading pages |
 | `support/command` | the command, built once, and packages that it builds | |
-| `support/environment` | a folder as pixi makes it, with Mojo and packages | pixi |
-| `support/emission` | every accepted case with its outputs, that it has no entry, or why the emission failed | Mojo |
-| `support/entries` | the libraries without an entry of which the shared case does not say what they export | the shared cases |
+| `support/environment` | installed npm sources and native Pixi packages in a project | running installers |
+| `support/emission` | outputs, missing entries and emission failures for accepted cases | building Mojo |
+| `support/cases` | reporting the emission results, optionally for one prefix | running calls |
+| `support/entries` | the groups of entries that a single output can export | what the shared case expects |
 | `support/signatures` | the kinds of types, the places of a signature, and which pairs the language refuses | the emission |
 | `support/join` | many cases as one program | |
-| `support/turns` | the change of the runtime for the shared cases: a body that waits always goes on in a later turn | |
-| `support/patterns` | patterns, texts and what Node finds, for `runtime/pattern.mojo` | |
-| `support/blocks.c` | counts blocks of the heap | |
+| `support/immediate` | exact results when an ended task is awaited on Mojo | cases that need a pending task |
+| `support/patterns` | patterns, texts and what Node finds, for `test/runtime/pattern.mojo` | |
+| `support/blocks.c` | counts live heap blocks or routes macOS thread checks through the system allocator | |
 
 ## 2. Groups
 
 | Group | Proves | How |
 | --- | --- | --- |
 | structure | section 5 | reads files |
-| output | the text of small bodies, one for each row of the tables in the design; codes of refusals with their places | compares texts |
-| runtime | each file of the runtime at its limits | programs in Mojo, with `-O3`, and with `-O1` and the address checker. Those with threads also run with the thread checker. |
-| programs | whole programs: output, error output, exit code, order of releases, no block left | `mojo build`, section 4 |
+| selection | only selected functions require links, distinct module paths, native representations, requirements and refusals | calls the public emission API with checked programs |
+| output | operator grouping, stack depth, literals, escaped names, fields, imports, constructors and the launcher | compare generated text and build selected examples with Mojo |
+| runtime | native operations and process events, including status, output and error text | build every program in `test/runtime` at `-O3` and with the [host memory check](#memory-checks). Run `loop` and `shared` with `-O1 --sanitize thread` too. |
+| programs | shared applications with native printing, tests of the loop and the foreign interface, checks for live blocks and sanitizer errors | `mojo build`, section 4 |
+| lifetimes | holder and control path combinations, frame and worker lifetimes | section 10 |
 | cases | the results of the shared cases | section 3 |
-| libraries | descriptions, calls, the list for Mojo's own library | small packages in the folder |
+| libraries | package discovery, origins, declarations, omissions, calls and the list for Mojo's own library | small packages and recorded tool responses for incomplete or unsupported signatures |
+| contract | the shared command cases with the invented target, and new applications and libraries with the real command | the command built for Node |
 | command | what the command writes and says | runs the command in packages |
-| self | the compiler that Mojo built compiles itself, and its output is that of the compiler on Node, byte for byte; it works without Node | [part 7](07-command.md#6-how-the-command-is-built). The command needs `node:fs`, `node:path` and `node:process` on Mojo. `test/platform` has the few functions that it uses, so the test needs no library of another repository. Only with `TSONIC_SELF=1`, because it takes 9 GB and many minutes. |
+| self | native compiler platform, repeated self-builds, source literals and independence from Node | [part 7](07-command.md#6-how-the-command-is-built). The platform check always runs. `TSONIC_SELF=1` adds the self-builds and the JavaScript target on the native host. `test/platform` supplies the compiler’s subset of `node:fs`, `node:path` and `node:process`. |
 | cost | time and number of blocks against Mojo written by hand | section 6 |
 
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.
 
 ## 3. Shared cases
 
-- **Every accepted case with an entry has an output**, also without a call: a case in which something is only declared shows forms that no call needs. A case that exports two functions under one name is compiled once for each of them, because both together are refused ([part 1](01-output.md#8-selection)). Mojo builds the outputs without a call. The test counts apart what it did not do: a library whose main modules export no function without type parameters has no entry, and its output is refused with MOJO_EXPORT. The shared case expects this, or `support/entries` names it, and a difference in either direction fails; a case with functions of a library gets links with invented names, and is only emitted.
+The Mojo client in `cases/concurrency/async/task-name.json` waits for a task returned by another task. JavaScript reports JS_ASYNC02 on this program. The shared client places the child in a record and checks the results of both waits.
+
+- **Every accepted case with an entry has an output**, also without a call: a case in which something is only declared shows forms that no call needs. A case that exports two functions under one name is compiled once for each of them, because both together are refused ([part 1](01-output.md#8-selection)). Mojo builds the outputs without a call. The test counts apart what it did not do: a library whose main modules export no function without type parameters has no entry, and its output is refused with MOJO_EXPORT. The shared case states an empty list of exports. The adapter checks every stated list against the entries in order. It refuses a library with no entries unless the case states that explicitly. Uncalled projects with external sites outside the supplied boundary and turn modules get stand-in links for emission only.
+- **Library attributes.** The shared declaration fixture `test/cases/attributes.mjs` supplies a marker that has no Mojo implementation. The selection test requires shared acceptance, then MOJO_ATTRIBUTE at the actual request with the marker and subject names and no output. The shared execution corpus retains all of its emission and execution requirements.
 - **Each kind of type in each place of a signature.** `support/signatures` writes small libraries: a number, a text, classes with and without a hook, an interface with and without a class, a union, a list and so on, each as input, result, field, item of a sequence, result of a task, and input and result of a function value and of an interface. Nobody calls them. Each has to be accepted by the shared compiler, emitted and built. The table names the pairs that the language refuses.
-- The cases of the shared compiler that have calls are compiled, and their results compared. All of them run twice: as a user builds them, and with `-O1` and the address checker. No call may leave a block of the heap behind.
-- A case that Mojo refuses is taken out of the program with its first error, and the others are built again. So one run shows every failure.
-- Many cases are joined into one program, because each build takes 3 s before it compiles anything (P13). Each case has its own folder of modules in it. Records and unions of each case are in a module of that folder.
-- Both programs are built with the options of [part 1](01-output.md#9-files-of-a-build), which `support/build` has for every test.
+- The cases of the shared compiler that have calls are compiled, and their results compared. Compare every call in the ordinary build and in the build with the [host memory check](#memory-checks). No call may leave a block of the heap behind.
+- In both builds reject a warning about an unused assignment of a generated function value. Require each requested deprecation warning once at its specified file, line and column with its exact message. Compare by case name so reordering the corpus leaves the expectations unchanged. Missing, duplicate and unexpected warnings fail.
+- For a build error or unexpected warning that identifies a case, record the first message for that case, omit its calls and rebuild the rest. Fail the test on every recorded case. If no further case can be identified, report the build failure immediately.
+- Many cases are joined into one program, to share fixed build costs (P13). Each case has its own folder of modules in it. The caller resolves aliases of the prelude in input and result types back to their names in the prelude. An alias is local to the module that imports it. Records and unions of each case are in a module of that folder. Rename only the module in an import and the type at its use in the driver. Write each argument character once, escaping control characters, quotes and backslashes. Neither naming nor escaping can change program text or argument values.
+- Build both programs as in [part 1](01-output.md#9-files-of-a-build). Choose common floating-point examples whose results are independent of contraction.
 - **No list of exceptions.** A refusal, a failure of `mojo build` and a wrong result always fail.
-- **When a waiting body goes on.** Mojo goes on at once if the task has ended ([part 5](05-tasks-and-threads.md)), and the language leaves this to the platform. In the shared cases nothing else than a task of the program is waited for. So with the runtime of a user no task of a case would be closed while it waits, and the cases that expect the errors of its cleanup would show nothing. `support/turns` changes the copy of `frame.mojo` for these cases: `waits` puts the body into the queue once also if the task has ended. So every point of a case is left and entered again. The programs and the tests of the runtime use the runtime as it is.
+- **Native callback isolation.** Use one function type inside a class, a union, a list, a record and a capture beside a native call with that signature. The aggregate representation remains the same. A retained native owner must be consumed even on failure.
+- **The boundary module.** Select its target file before the ordinary check of a project. Keep the public names, callers, calls and expectations of the shared suite. The Tsonic bodies in `boundary.mojo.ts` implement the operations whose declared shapes only the program can name. They link the same native operations for observed effects. The remaining operations use native links directly, including operations on handles, methods, state, generic classes and callback inputs.
+- **A pending task.** The [shared adapter contract](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#the-adapter-of-a-target) gives the declaration of `later`. The adapter links it to a native function taking the current loop and returning `loop.sleep(0)` as a `Pending[NoneType]`. Completion requires a later turn. No order is assumed between independent waits. Every test uses the shipped runtime unchanged.
+- **Native calls.** `support/boundary` links each used declaration of the shared boundary module. Its native file declares a trait for the integer callback, just as a package would. A read invokes the function directly. A kept function runs in a zero-delay handler that gives its result to the waiting caller and ends the function on both exits. Use the generated type of a transaction. The two overloads, receiver, constructor and method all use ordinary links.
+- **State between calls.** For several calls of a case using the boundary module, share one loop. Its state records numbers in order. `notes` moves the list out and leaves an empty one. `drain` takes the same list and adds its numbers. Compare all results and check the heap after the last call releases the loop. Other cases keep the per-call heap check. Print fixed arrays in the same order and format as lists.
+- **List arguments.** The shared call supplies nested lists as arrays. Write the items in order with the element type of the declared `List`, recursively. An empty list still has its declared type. Give a mutable argument a variable of its declared type. For a list of owners that the call empties, let Mojo require explicit disposal of the list, and fail if any item remains. Reject a list where another input type is required.
+- **Calls that fail before returning an object.** The driver must be able to call the function and report the failure even when the type of a normal result has no representation in the case format. A fallback printer reports an unsupported result only if it receives one. No printed result can count as an exception. Do not choose the printer from the expected outcome.
+- **An ended task.** Mojo continues at once ([part 5](05-tasks-and-threads.md)). A failure in the finalizer is already held by the task. Dropping that task cannot run its finalizer again. `support/immediate` covers a task in a hook, a task in a container, replacement, a handler reached only on close, other drops during a failure, return or construction, a finalizer before release of the result, a return in a finalizer and the close of a suspended sequence beside an ended task. Check the exact value, error and release trace in both builds, and count blocks after every call.
+- **Generated sets.** Use the shared generators, including signatures. Measure each set before including it. Choose a fixed seed and an ordinary sample that keep the complete suite on the reference machine within about 25 minutes. The release run can increase the sample. Record counts of programs, calls and refusals. The adapter selects entries and links for each checked program. It joins the outputs for each batch, decodes one result per call in order and reports the first diagnostic of each rejected output. Neither a missing output nor a failed build can count as a language error.
+- **Loop exits.** Observe release order through break, return, throw, continue to an outer loop, failing advance and close, and a break across nested loops. Keep an owner live outside the inner loop. Compare synchronous and asynchronous sequences.
+- **Early close inside a handler's protected body.** Exercise a return across a handler with a fallible release outside it. Close at a wait or yield before the return. Count the releases through nested finalizers, check the last failure and ensure the handler never runs on close. Also exercise the ordinary return.
+- **Loop exits and close.** Run the shared `ownership/control/early-ends` and `ownership/control/jump-transfers` cases. Include two intervening loops, moves before a break or continue, a field, a refill, a failing call, suspension in a task or generator and a direct exit. Check that the direct exit still uses a local. In `test/cases/concurrency/waiting/pending-ends.json` end a pending task at a catch or finalizer, then check every release and the last error. The memory check covers the same calls.
+- **Closure environments.** Run the shared cases for a completed task, a real wait, repeated waits, handover to an awaited call, an object field and both kinds of generator. Include automatic text in a loop, a straight line and a branch with the call outside it. Compare the optimized result with the result of the memory check. Substituting a temporary for the enclosing place must stop emission.
+- **Four forms of a generic function.** `cases.test.mjs` takes the first eight seeds, including the refusal at seven and the closure release at eight. `TSONIC_FULL=1` takes all 37 seeds. Each accepted program runs at both optimization levels with the same comparisons as the corpus. Repeat the forms that release a running task with the original task in the hook and the same trace comparison.
+- **Construction of an error.** Check the out-of-line call with a literal and a computed message. Run the generated program and compare the message and original place. Inspect optimized loops on successful input for writes of the failure fields. Compare all cost pairs with their handwritten controls.
+- **Shared release.** Inspect the entry for an optional shared snapshot of a list of shared owners. Absence ends immediately. A nonfinal release creates no traversal. The last owner starts at the payload and retains the block through failure. Exercise both kinds of count and weak promotion. In `test/runtime/shared.mojo` synchronize two threads holding the last two owners repeatedly. Require exactly one payload release per round under the thread checker.
+- **Nested releases and chains.** The ordinary run takes the first twelve nested release seeds, the first two tree seeds and both orders of the direct chain and the outside-first order for shared values, mutexes, interfaces and closures. The release run with `TSONIC_FULL=1` takes all 80 nested programs, 24 tree seeds and 18 chains. Both runs use the full depth of each chain. Run each set twice with the same seeds and expected results. The shared form releases a sequence after the boundary operation `started` takes one item. The Mojo form releases a task waiting for the next turn.
+- **Loans of constants.** Compare each shared case in the optimized build and with the memory check.
+- **Applications and commands.** For a complete program build the files with the linked native operations and pass the arguments to the resulting application. Return the exit code and both streams. For the [shared command cases](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#10-tests) provide the command with the invented target and the actual command with its environment and printed build line. The shared steps check the files, findings and recovery. Tests of the form of Mojo packages, the native files and the command building itself belong here.
+
+### Evidence for the backend
+
+Run every shared rule and the common check of the forms reached from calls in [part 12](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). The adapter does not sample the corpus. The exact pending list must be empty before release.
+
+Collect Node line and branch coverage of the emitter over the target tests, including files that no test loaded. Account for generated emitter positions at their authored source. For the Mojo runtime use line and branch coverage when the pinned tools support it. Otherwise require every runtime function to be used by the output of at least one program that runs. A file included in the build or a declaration alone does not count.
+
+Check each boundary in its existing suite. Selection rejects entry numbers outside the unsigned 32-bit range. A recorded declaration of a read span with an extra type argument gives no form. The cost tests inspect the four checks of a nested list update with arithmetic in the subscript and the moves of two spread prefixes, including elements with cleanup. A call taking two loans and returning a slice must remain in the spread, even when its arguments start with a full slice of the destination. A local object that holds a slice of the destination cannot prove its data disjoint. Each process hook may be installed once. The runtime test attempts a second registration in its own process and checks the termination and its reason.
+
+Each gap needs an exercising program, removal of the unused code, or a recorded location and invariant showing why only a compiler defect can reach it. A missing reason or a stale entry fails. An aggregate percentage cannot satisfy this check. Verify the check with an unused runtime function.
 
 ## 4. Native runs
 
+The command on Node emits the Mojo compiler. Build that output with Mojo, run the resulting compiler on the same package and build the output again. Run this second compiler once more. Give each generation a fresh output directory. Compare each relative path, the raw bytes of files including the manifest and the runtime, and the targets of native symbolic links with the reference. A missing, additional or different entry fails the test.
+
+The self-build test also builds the JavaScript target with this host. The executable runs the JavaScript command cases with `TSONIC_JS_NATIVE`. The checks compare both generations file by file. They normalize platform paths, source-map comments and tag numbers for the comparison with the installed compiler modules, and compare messages for a source with characters of different widths. With an empty tool path pure Tsonic still builds and a native JavaScript file gives one error naming the file.
+
 | Programs | Built with |
 | --- | --- |
-| all of `programs` | `-O0` and `-O3`, with the options of part 1. Results and traces must be equal. |
-| those with loans or releases | also `-O1` with `--sanitize address` |
-| those with threads | also `--sanitize thread` |
+| shared applications and local programs in `programs.test.mjs`, and `holders` and `transfer` in `lifetimes.test.mjs` | `-O0` and `-O3`, with native arithmetic. Check each result against its expectation and count live blocks at `-O3`. |
+| all of these except `primes`, `nulls`, `early` and `fault` | also the [host memory check](#memory-checks) |
+| `tasks`, `loops`, `holders` and `transfer` | also `-O1 --sanitize thread` |
 
-- The address checker reported no lost block by itself (P6). So `blocks.c` replaces the two functions of Mojo's own runtime that allocate and free, and counts. `malloc` would show nothing, because Mojo does not use it.
-- A program is refused if `mojo build` warns, except for the three warnings of [part 1](01-output.md#5-printer).
+- `blocks.c` intercepts `KGEN_CompilerRT_AlignedAlloc` and `KGEN_CompilerRT_AlignedFree` to count allocations and live blocks. It counts allocations through those two functions only. The address checker alone does not establish that all blocks have been freed.
+- At program exit the test reads the count atomically. [Workers can still be releasing storage](05-tasks-and-threads.md). While the count is nonzero the test reads it again every millisecond for at most two seconds. It requires zero. A program that deliberately keeps one block checks that the test reports it. The loop itself never waits for workers at exit.
+- With Mojo 1.3.0, `--sanitize address` missed the loan of an ended stack value in [P32](../measurements.md). Check the input of each address operation on the output tree as it is built for cases, generated sets and libraries. It must be a name with storage, a receiver, a part of a place or the place behind a pointer. Its Mojo type must already be the type being lent. A mismatch is an internal compiler error, as an implicit conversion would make a temporary. A literal, a conversion or a call returning a value has no such storage. A temporary may be read within a call if its loan ends there.
+- `buildMojo` rejects warnings except the categories listed in [part 1](01-output.md#5-printer).
 
 ## 5. Structure
 
-- The list of part 1 and the disk agree in both directions.
-- A folder imports only from earlier ones, no file imports in a circle, and nothing is declared without a use. These rules, and the limits for functions (60 lines, five inputs, eight for `src/index.ts`), are those of the shared compiler. Functions should have less than 40 lines.
+- Check the list of part 1 against the disk in both directions. A folder listed without contents admits files without individual entries. Reject duplicate entries and check the installed runtime imports, Unicode tables and owners of loan creation.
+- Check TypeScript source dependencies and unused declarations under `src`. Allow imports within one layer or into an earlier layer. Reject file cycles. Check cross-folder imports against the public entries in [part 1 §2](01-output.md#2-imports). Require a row for each source module and an existing file for each named entry. Count at most 20 direct units per folder with the same helper as JavaScript, including every same-stem companion in its unit. Check JavaScript, TypeScript and Mojo functions for 60 lines and five inputs. The whole-tree pass uses the full name `src/index.ts`, so the shared checker’s exception for the exact name `index.ts` does not apply. Prefer fewer than 40 lines.
 - No authored file has more than 600 lines: TypeScript, JavaScript, Mojo and C, also in `test`. A last line without a line break counts once. The number replaces no review of what a file owns.
-- Every link between the pages of `docs` leads to a page and a section that exist, and no page has more than 600 lines.
+- Check the local Markdown links and anchors in `README.md` and `docs`. Limit each page to 600 lines.
 
 ## 6. Cost
 
-- The limit is 1.1 times for numbers, loops, calls and lists, 1.2 times for a sort by exchanges, whose positions are checked twice, 1.5 times for the items of a sequence and for maps, and 1.5 times for five nested awaits. The sequence is compared with a struct whose `next` is a call, because a sequence can leave its function; a struct that stays in its loop is 2.5 times faster still. The awaits are compared with frames that are written by hand, one block for each.
-- The number of blocks must not be larger than by hand, except for the frame of one sequence or task, which the optimizer removes from the program by hand.
-- Each function runs 15 times and the best time counts. The inputs come from outside, so that Mojo cannot compute the result while it builds.
+Each backend times the same function in Tsonic and by hand in the target language, with the same checks. Read the five shared inputs from the [compiler cost suite](https://github.com/tsoniclang/tsonic/tree/main/test/cost). Keep the native controls and limits with the target. Report each ratio as generated time divided by hand time. Apply the [shared cost rule](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target). The default is 1.1. The exceptions below apply only to these Mojo comparisons. A ratio above its own limit is a defect. Check results and allocations even when timing passes.
+
+- For scalar unions check the two assignments of the implicit copy. For a tagged union of a small struct, a scalar and absence, and for nested bitwise copies, check that Mojo supplies the copy. Neither form needs an explicit destructor. For two further text-bearing arms, count the tests for copying, copying a loan, lending and ending.
+- The cost suite counts the emitted release steps and the size of the body per failure site for 10, 20 and 40 owners. A run cannot place a release tail inside a Mojo `finally`. The shared program fails after each of 40 acquisitions and checks the complete release order and which failure arrives. See the [build measurements](../measurements.md#4-release-runs-in-a-fetch-client).
+- Extend a local text and a field by ten bytes ten million times each. Compare the byte count, the allocations and the time against the same loops in Mojo. The time limit is 1.2 times for each. Check the emitted writes separately so that a regression cannot run a quadratic benchmark.
+- Use 1.1 for the basic operations, lists and sequences. Keep 1.2 for the index checks in sorting by exchanges and for the two text growth tests that include reallocation. Compare a sequence with a struct whose `next` stays a call. Compare five nested awaits with hand-written frames, one block for each. Allow 1.5 for the nested calls because they also run the scheduler and propagate cancellation and failure through each frame.
+- Allow no extra blocks in the timed comparisons except one extra block for `items` or `nested`.
+- For the [paired functions](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#cost-on-each-target), compare the best of 15 times on each side and the result and allocation count of the final iteration. Pass integer inputs through an external function. Separately compare a 100 MB spread with allocation and `memcpy`. Check equal bytes in all 15 rounds and require the best spread time to be at most 1.1 times the best native time.
+
+- The `operations` pair in `test/cost` measures a call through an interface, a function taking a closure, joining 100,000 parts, finding and cutting text in short inputs and in one million bytes, comparing text, spelling a number, a list of records, counting words, removing map entries, a union, an optional, a caught error and a shared owner. `lists/counted` already measures number keys. Use the same operations, inputs and answer with ordinary Mojo traits, closures, collections, `Variant`, `Optional`, errors and `ArcPointer`. Build at `-O3` and compare answers before timing and allocation limits. Repeatedly choose a shared owner by the preceding result so that the calculation cannot reduce to multiplication.
+- For a labelled break, copy one shared owner per row and use it in an inner loop. Vary the stop across all cells and past the last cell. Release the owner on the jump and on ordinary completion. Compare with a hand loop that leaves both loops with a flag. The `Space` for the owner must add no allocation. The time limit is 1.1.
+- Keep 1.5 for map removals, which preserve insertion order and maintain the gaps in the entry arrays. Use 1.5 for short cuts where each position keeps the source text and the byte index. Compare the long cut with a hand version that keeps both texts and checks that both positions belong to equal text and are in order. Also report the time against the raw byte offsets and check that answer. The raw loop does not incur the two retains and releases of the texts, so the checked function sets the limit. Use 1.1 for the remaining operations.
+- For a size comparison build each operation twice at `-O3` with the same driver and one implementation at a time. Print the result. Record the byte counts of both executables alongside time and allocation counts. Use the same link options. The timed pair in one executable cannot give the size of either program on its own.
+
+The [CPU vector measurements](../measurements.md#5-cpu-vectors) use
+the library runner. All seven Mojo comparisons have the 1.1 limit.
 
 ## 7. Limits of a run
 
-Every build and every program runs with a limit for memory (8 GB), without swap, with a limit for processes and processors, and with a limit of time. A program that is stopped by one of them has failed.
+The default Linux test launcher caps each child at 600 seconds, six logical processors, 8 GiB of memory and 400 tasks with swap disabled. The inherited scope in section 8 can share its limits across clients. A limit must fail the run.
+
+On Darwin the Mojo and library tests use one supervisor,
+`test/support/darwin.mjs SECONDS MiB COMMAND ARG...`. Start an isolated
+process group. Sample its aggregate resident memory every 100 ms.
+Bound its elapsed time, resident memory and combined standard output
+and error (256 MiB). On crossing a bound, stop the whole group and
+report the first failure and keep its exit status. If the leader exits
+while descendants still run, keep the deadline and the slot until the
+last live descendant exits, even if it redirected both streams. Ignore
+zombies when counting live processes and resident memory. Check that
+a timeout gives one diagnostic and status 124 whether the leader waits
+or exits first. On a normal exit preserve the command's output and status.
+Use 600 seconds and 8192 MiB by default.
+
+Admit at most two simultaneous native builds and six runs of finished
+programs across all worktrees on one Mac. A direct `build` subcommand
+takes a build slot. For a build through another command, give `--build`
+before the command. Keep the shared slot files under `~/tsoniclang/tools/slots`.
+Acquire an exclusive descriptor lock before spawning the process group.
+Waiting for admission does not count against the command's limit.
+Release the lock when the group has ended, even after an interruption.
+Leave the slot files in place. Run `caffeinate -i -s -w <supervisor PID>`
+while the group occupies its slot, retry missed samples and report status
+125 if 30 seconds pass without a measurement.
+
+### Thread checks
+
+The groups in sections 2 and 4 use `threadCheck` in `test/support/build.mjs`
+to build with `-O1 --sanitize thread`. On Linux use the ordinary allocator.
+On macOS Mojo 1.3 uses TCMalloc. The Apple thread checker can see two
+workers writing to an address without seeing the release and allocation
+between them. For macOS thread checks only, compile `blocks.c` with
+`TSONIC_THREAD_CHECK`. The two allocation hooks in section 4 then call
+`malloc` or `posix_memalign` and `free`, preserving the requested alignment.
+Set `TSAN_OPTIONS=ignore_interceptors_accesses=0` so the checker also
+observes accesses by `free`. Keep every report enabled.
+
+In the macOS program tests, run the same check on two faulty controls.
+Require a nonzero exit and the specific thread diagnostic in each case.
+Two unsynchronized writes to one block must report a data race.
+A worker reading the block after its release must report a heap use after free.
+
+### Memory checks
+
+`memoryCheck` in `test/support/build.mjs` selects the check for the host.
+`test/support/client.mjs` exports the same function for library runners.
+The runtime, shared cases, native programs, command tests and
+installed library clients use it. Report which check runs. Keep the
+ordinary checks of output, exit status, release order and live blocks.
+The thread checks in sections 2 and 4 remain separate.
+
+- On Linux build with `-O1 --sanitize address`. Run programs that deliberately
+  make an invalid access only on Linux and say so in the test output.
+  Require the checker to diagnose the invalid access.
+- On macOS the Apple address sanitizer runtime is incompatible with the
+  one Mojo expects. Build with `-O1` and run the program directly under
+  the supervisor. Keep the status and both streams from this first run.
+  Only if it exits with status zero, run it again with `--leaks` before
+  its name in the supervisor command. Use a run slot and the same group
+  limits. The supervisor runs `/usr/bin/leaks -quiet --atExit --` with
+  `MallocScribble` and `MallocStackLogging` set to 1. Require a successful
+  exit and a report of zero leaked blocks and bytes. A missing report
+  fails the check. A program expected to exit with a nonzero status
+  still has its status and output checked, without a leak report.
+
+The Mac check detects unreachable allocations at exit. Overwriting freed
+storage and recording allocation stacks help diagnose failures. These
+checks cannot establish that every read and write stayed in bounds.
+
+## 8. Clients of installed libraries
+
+The reference package owns the clients, data, servers and comparisons in `test/support/run.mjs` and its helpers. Each provider’s `test/support/language.mjs` supplies the driver and provider paths together as `TSONIC_DRIVER` and `TSONIC_PROVIDER`. Run every shared client in the group. Any unexpected result or build failure fails the group. The driver knows no client names.
+
+- `await runClient(folder, provider, options = [])` takes two absolute paths and optional arguments for the printed Mojo build line. The ordinary build needs none. For a memory check use the [same selection as the runtime](#memory-checks) in a second fresh folder. The runner has written `src/main.ts` and the data of the client in a fresh folder. The driver writes the package description and creates an environment there with `support/environment`. It installs the provider by its npm name and version under `node_modules`, including `package.json`, `tsonic.json`, `src` and any `pixi.toml`. Native tools and package records belong to the Pixi environment. A client can live under the provider's own temporary folder.
+- For a group of clients, `TSONIC_MOJO_COMMAND` names the absolute path to the command built once for the group. On Linux under `TSONIC_MOJO_SCOPE=inherit` all child processes stay in the same guarded user scope, sharing its processor, memory, process and time limits. Require at most 14 GiB, zero swap, a finite task limit and either an affinity or a quota of at most eight logical processors. Each child also has the time limit of section 7. Without these settings the driver builds its command and gives each child its own scope.
+
+- The driver uses the command of `support/command`, built once. It runs `build`, the build line that the command prints and the resulting application in the client's folder. These steps are asynchronous so a local server in the runner can answer the client. Each has the limits of section 7.
+- The result has `ok`, `code`, `output` and `errors`. A successful build also gives `command`, the absolute application path in an argument list for another run of that installed client. A normal exit gives `ok: true`, the numeric exit code, standard output and standard error, including line breaks. A build failure gives `ok: false`, code `"build"`, the numeric exit status of the failed command in `buildCode` and the diagnostics. Failure to execute or a limit also fails the run. Only an application exit can satisfy a test of an error exit.
+- Before choosing the number of concurrent builds, measure elapsed time and peak memory of one client at low optimization and at `-O3`. Keep simultaneous builds within the available memory. Run the affected group during work and the complete set at the end of the group.
+
+The command fixtures exercise imports from installed npm packages with
+native files and reject dependencies visible only to the application.
+The library fixtures check target selection, native version comparisons,
+unsupported ranges with source locations and one ordered `pixi add` command
+for missing or incompatible packages. An unused library contributes no
+requirements.
+
+## 9. Handbook examples
+
+The shared compiler owns the handbook, fences and outcomes in [part 10 §5](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/10-self-build.md#5-handbook). Its checker with `--target=mojo` calls `test/support/handbook.mjs` in this checkout. Use the client environment, command and printed build line of section 8. The shared checker supplies the Tsonic caller for a page, with each project's files unchanged in a separate folder. It checks each value of a list of calls separately, takes a task at each `await` and compares an error by its message. Run a program that prints, a project with its own commands or a check of acceptance or refusal in its own folder. The checker compares the exit status, output and diagnostic codes. The driver runs the printed build with `-j 1 -O1`. It implements the supported Pixi command sequences in the prepared environment. The real npm and Pixi trial is separate ([part 7](07-command.md#release-archives)).
+
+Use the GPU package's `test/support/install.mjs` with the Mojo target
+for examples importing `gpu:`. It installs `@tsonic/gpu` and its dependency
+`@tsonic/simd` and
+prepares the native dependencies for the Mojo target. Other packages follow the
+ordinary client path. In the test environment, link
+`std.mojoc` from the selected compiler and `max.mojoc` from the same
+folder when present. A compiler installation without MAX can still run
+the ordinary handbook projects. The GPU examples use the installation
+with MAX and share the card lock with the kernel tests.
+
+## 10. Combinations and lifetimes
+
+**Where a value is held.** Run both sets of the shared `generated/combinations`
+with the adapter of section 3. A function that borrows, one that owns, a loan,
+an owner, an interface value and a guard each occur in an `if` arm, a `switch`,
+a loop with `break` and `continue`, a `try` with `catch` and `finally`, across
+`await`, across `yield`, in a task and at a thread boundary. Check all 48 pairs.
+An owner, an owning closure or an interface can stay in the frame. For the
+other three, check the refusal to cross and use a separate value on each side.
+Check six refusals across suspensions and five at the thread boundary. For each of the six task programs, close the pending task on leaving the scope and check that it never constructs the holder. A program in
+`test/programs` also runs the legal forms on a worker with its own loop.
+Only the input and the result cross threads. Compare the values and the
+observed releases, including a second lock after releasing a guard.
+
+**What Mojo cannot check.** Use the [rules of part 3](03-loans-and-releases.md#5-rules-for-loans)
+and [frame layout](05-tasks-and-threads.md#2-the-frame). For each rule name
+the operation, its owner and a program with a result, trace or refusal that
+distinguishes a broken implementation. Reuse existing programs. Spread the
+different storage layouts over the pairs and the lifetime tests.
+
+- Check wildcard origins through local and projected places, weakened access,
+  disjoint inputs, optional and tagged loans, a captured loan and a call
+  through an interface. A conflicting write, escape or overlapping loan must
+  fail in the shared compiler.
+- A move through a pointer leaves an empty place. Fill it, then check that
+  both owners end exactly once and in order. Exercise `placeas` on a struct
+  with origins and a frame that resumes or closes. Check both the value behind
+  the loan and the cleanup of its owner, including an unreceived result.
+- Check a loan of an unnamed input across a real wait, and a named loan
+  refused there. Observe the last use of an environment after a branch or a
+  wait. Drop a pending task or sequence only in a Mojo test. For a background
+  task check the refusal of a caller's loan, normal return from the entry
+  before completion and release of the result by the loop.
+
+Run the accepted cases as in section 3 and the programs as in section 4.
+A diagnostic, an exact release trace and the count of live blocks cover
+errors the address checker alone can miss, in particular P18 and P32.

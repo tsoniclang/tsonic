@@ -7,6 +7,9 @@ struct Stop(Handler):
     def __init__(out self):
         pass
 
+    def end(deinit self, mut loop: Loop) raises Failure:
+        pass
+
     def call(mut self, mut loop: Loop) raises Failure -> Optional[UInt64]:
         raise Failure("timer failed", "later.mojo")
 

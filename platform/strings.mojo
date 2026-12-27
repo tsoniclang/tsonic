@@ -26,6 +26,7 @@ def sliceUnits(text: String, start: UInt32, end: UInt32) -> Optional[String]:
         return None
     if (start < count and not begins(text, Int(start))) or (end < count and not begins(text, Int(end))):
         return None
+    # The compiler supplies byte offsets at UTF-8 character boundaries.
     return String(unsafe_from_utf8=text.as_bytes()[Int(start) : Int(end)])
 
 

@@ -61,7 +61,7 @@ function overload(row: DocFunction, number: string, inputs: DocInput[], count: u
     for (let position: uint32 = 0; position < count; position += 1) {
         const type = typeOf(row, inputs[position].type, number);
         if (is<Omission>(type)) return move(type);
-        const form = inputForm(type, inputs[position].convention);
+        const form = inputForm(type, inputs[position].convention, row.parameters);
         if (is<Omission>(form)) return move(form);
         words.add(`${freeName(inputs[position].name)}: ${form.text}`);
         forms.add(form.text);

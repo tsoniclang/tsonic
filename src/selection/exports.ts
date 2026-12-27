@@ -1,8 +1,8 @@
 import { appendRow, createList, type List } from "@platform/list";
 import { is, move, type mut, type uint32 } from "@platform/core";
-import { Entry } from "@program/boundary";
-import type { Program } from "@program/program";
-import { Refusal, siteOf } from "@program/refusal";
+import { Entry } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { concat } from "../platform/format.js";
 import type { MojoOptions } from "./options.js";
 import { TakenNames } from "./taken.js";

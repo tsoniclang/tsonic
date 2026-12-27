@@ -1,0 +1,75 @@
+{
+  "rules": [
+    {
+      "rule": "a release runs only what the arms do that nobody has to finish",
+      "cases": [
+        {
+          "name": "a-failure-in-the-other-arm",
+          "source": [
+            "class Ty { constructor() {} @finish end(this: owned<Ty>): void {} }",
+            "async function none(): Task<void> {}",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Bad { constructor() {} @drop close(this: mut<Bad>): void { const t = start(); } }",
+            "class Tx { b: Bad; constructor() { this.b = new Bad(); } @finish end(this: owned<Tx>): void {} }",
+            "class K { constructor() {} @drop close(this: mut<K>): void {} }",
+            "function done(x: owned<Tx>): void { try { move(x).end(); } catch {} }",
+            "export function run(x: owned<Tx | K>): void { const t = new Ty(); if (is<Tx>(x)) done(move(x)); else x = new K(); move(t).end(); }"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "what is known about a union counts on the way of a failed release, and for the caller",
+      "cases": [
+        {
+          "name": "after-a-test-only-the-arms-that-are-left",
+          "source": [
+            "async function none(): Task<void> {}",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "class Bad { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Bad>): void { const t = start(); } }",
+            "type U = Tx | Bad | null;",
+            "function q(x: owned<U>): void { if (is<Tx>(x)) { move(x).end(); } else if (is<Bad>(x)) { try { const y = move(x); } catch { } } }",
+            "export function run(): int32 { const tx = new Tx(); q(null); move(tx).end(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "an-arm-whose-error-is-caught",
+          "source": [
+            "async function none(): Task<void> {}",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "class Bad { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Bad>): void { const t = start(); } }",
+            "type U = Tx | Bad | null;",
+            "function q(): void { try { let x: U = new Bad(); } catch { } }",
+            "export function run(): int32 { const tx = new Tx(); q(); move(tx).end(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "a-lost-result-that-is-null",
+          "source": [
+            "async function none(): Task<void> {}",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }",
+            "class Bad { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Bad>): void { const t = start(); } }",
+            "type U = Tx | Bad | null;",
+            "function q(): U { try { const t = start(); return null; } catch { return null; } }",
+            "function w(): void { const u = q(); if (is<Tx>(u)) { move(u).end(); } else if (u === null) { } else { try { const y = move(u); } catch { } } }",
+            "export function run(): int32 { const tx = new Tx(); w(); move(tx).end(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

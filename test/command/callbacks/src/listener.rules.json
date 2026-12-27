@@ -1,0 +1,3 @@
+{
+    "listen": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{"keeps":true, "calls":["later"], "accepts":"native"}]}
+}

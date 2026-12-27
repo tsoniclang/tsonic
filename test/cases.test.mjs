@@ -1,27 +1,52 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as api from "@tsonic/mojo";
-import { emittedCases, projectsOf } from "./support/emission.mjs";
-import { refusedByMojo, runJoined } from "./support/join.mjs";
+import { emittedCases, localCases, projectsOf } from "./support/emission.mjs";
+import { engine as compiler, runAll } from "./support/adapter.mjs";
+import { immediate } from "./support/immediate.mjs";
+import { refusedByMojo } from "./support/join.mjs";
 import { signatures } from "./support/signatures.mjs";
 
 // The cases and their runner belong to the repository of the shared compiler.
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
-const [{ compiler }, { calledCases, runCalls }] = await Promise.all(["current.mjs", "runner.mjs"].map(load));
-
-function emit(program, root, names) {
-    const options = api.createOptions(), wanted = new Set(names);
-    api.programEntries(program).forEach(({ name }, position) => { if (wanted.has(name)) api.selectEntry(options, position); });
-    const { project, diagnostic } = api.emitMojo(program, options);
-    return diagnostic === null ? { files: project.files, exports: project.manifest.exports } : { failed: diagnostic.code + " " + diagnostic.message };
-}
+const { calledCases, runCalls } = await load("runner.mjs");
+const { checkForms } = await load("evidence/check.mjs");
 
 test("the output of every shared case gives the results of its calls", async context => {
-    const runAll = rows => runJoined(rows.map(({ output, calls }) => ({ ...output, calls })));
-    const { ran, wrong } = await runCalls(compiler(api, emit), await calledCases(), { runAll });
+    const cases = await calledCases();
+    const warnings = new Map([
+        // The source replaces b with the second result of make() before its first call.
+        ["records/part-calls:an-assignment", ["app/entry.mojo:8:89: warning: assignment to 'b' was never used; assign to '_' instead?"]],
+        ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:12: warning: Try double"]],
+        ["modules/attributes/places:members-and-constructor", [
+            "app/entry.mojo:14:14: warning: Use Counter",
+            "app/entry.mojo:14:20: warning: Use Counter",
+            "app/entry.mojo:14:23: warning: use create",
+            "app/entry.mojo:15:12: warning: read",
+            "app/entry.mojo:20:15: warning: Use Counter",
+        ]],
+    ]);
+    for (const name of warnings.keys()) assert.ok(cases.some(row => row.name === name), name);
+    const { ran, wrong } = await runCalls(compiler(), cases, { runAll: rows => runAll(rows, warnings) });
     context.diagnostic(ran + " cases ran");
     assert.equal(wrong.length, 0, wrong.map(text => JSON.stringify(text) + ",").join("\n"));
+    assert.equal(ran, cases.length);
+    context.diagnostic(checkForms(cases));
+});
+
+test("tasks and sequences end with their owners on Mojo", async context => {
+    const cases = (await localCases()).filter(row => row.content.calls !== undefined);
+    const { ran, wrong } = await runCalls(compiler(), cases, { runAll });
+    context.diagnostic(ran + " cases ran");
+    assert.equal(wrong.length, 0, wrong.join("\n"));
+    assert.equal(ran, cases.length);
     assert.ok(ran > 0);
+});
+
+test("a completed task continues in the same turn in each release context", async () => {
+    const cases = immediate([...await calledCases(), ...await localCases()]);
+    const { ran, wrong } = await runCalls(compiler(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 9);
 });
 
 // Builds the outputs of all rows { name, projects }, and gives for each failure a line of text.
@@ -47,4 +72,175 @@ test("Mojo accepts each kind of type in each place of a signature", context => {
     const { count, wrong } = refusals(signatures.map(({ name, source }) => ({ name, ...projectsOf({ source, library: true }) })));
     context.diagnostic(count + " libraries built");
     assert.equal(wrong.length, 0, wrong.join("\n"));
+});
+
+// Every seed has a Bad hook. The task fixture preserves its original close and handover sites.
+const closing = {
+    start: 'async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }',
+    close: "const t = start();",
+    await: () => "",
+};
+// Compile the large generated programs in two batches. The comparison still
+// sees all four forms of every function in their original order.
+async function runForms(rows) {
+    const half = Math.ceil(rows.length / 2);
+    const first = await runAll(rows.slice(0, half));
+    return first.concat(await runAll(rows.slice(half)));
+}
+
+for (const [kind, fixture] of [["sequence"], ["task", closing]]) {
+    test(`four forms of each generic function agree and release all values (${kind})`, async context => {
+        const { compareForms } = await load("generated/forms/programs.mjs");
+        const size = process.env.TSONIC_FULL === "1" ? 37 : 8;
+        const counts = await compareForms(compiler(), size, { runAll: runForms }, fixture);
+        assert.equal(counts.programs, size * 4);
+        assert.equal(counts.refused, 4);
+        assert.equal(counts.calls, (size - 1) * 4);
+        context.diagnostic(JSON.stringify(counts));
+    });
+}
+
+// Repeat the same release comparisons with Mojo's immediate close of a suspended task.
+const tasks = {
+    modules: { turn: true },
+    source: `import { later as none } from "./turn";
+async function fail(id: owned<int32>): Task<void> { try { await none(); } finally { throw new Error(\`\${id}\`); } }
+async function wait(log: owned<Shared<Log>>, id: owned<int32>, bad: owned<boolean>): Task<void> {
+    try { await none(); } finally { note(log, id); if (bad) throw new Error(\`\${id}\`); }
+}
+class Wait { task: Task<void>; constructor(log: owned<Shared<Log>>, id: int32, bad: boolean) { this.task = wait(move(log), id, bad); } }`,
+};
+
+for (const [kind, fixture] of [["sequence"], ["task", tasks]]) {
+    test(`nested values are released once and the last error arrives (${kind})`, async context => {
+        const { compareReleases } = await load("generated/releases.mjs");
+        const size = process.env.TSONIC_FULL === "1" ? 80 : 12;
+        context.diagnostic(JSON.stringify(await compareReleases(compiler(), size, { runAll }, fixture)));
+    });
+
+    test(`long chains and random trees are released in order (${kind})`, async context => {
+        const { chains, compareChains, compareTrees } = await load("generated/chains.mjs");
+        const full = process.env.TSONIC_FULL === "1", engine = compiler();
+        const sample = chains.filter(({ name, outside }) => name === "next" || (outside && ["shared", "cell", "view", "call"].includes(name)));
+        context.diagnostic(JSON.stringify(await compareChains(engine, full ? chains : sample, { runAll }, fixture)));
+        context.diagnostic(JSON.stringify(await compareTrees(engine, full ? 24 : 2, { runAll }, fixture)));
+    });
+}
+
+test("choices of constants survive another call and a wait", async context => {
+    const { compareConstants } = await load("generated/constants.mjs");
+    context.diagnostic(JSON.stringify(await compareConstants(compiler(), { runAll })));
+});
+
+test("awaiting a completed task continues in this turn", async () => {
+    const source = [
+        'import { record, notes } from "./boundary";',
+        'async function step(): Task<int32> { return 9; }',
+        'async function body(): Task<void> { try { record(await step()); } finally { record(7); } }',
+        'export function cancel(): void { const pending = body(); record(8); }',
+        'export function events(): int32[] { return notes(); }',
+    ];
+    const calls = [{ call: "cancel" }, { call: "events", gives: [9, 7, 8] }];
+    const row = { name: "completed task", content: { source, calls, boundary: true, library: true, accepted: true } };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
+test("an applied array extent is a number with no runtime call", () => {
+    const source = [
+        "function twice(n: uint32): uint32 { return n * 2; }",
+        "function make<N extends comptime<uint32>>(): void { const width = twice(N); new int32[width](); }",
+        "export function run(): void { make<4>(); }",
+    ];
+    const { projects } = projectsOf({ source, library: true, accepted: ["run"] });
+    const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
+    assert.match(text, /Array\[Int32, 8\]\(\)/);
+    assert.doesNotMatch(text, /twice/);
+});
+
+test("a class constant supplies the array extent with no runtime call", () => {
+    const source = [
+        "function twice(n: uint32): uint32 { return n * 2; }",
+        "class Ring<N extends comptime<uint32>> {",
+        "    static readonly size = twice(N);",
+        "    make(): int32[Ring.size] { return new int32[Ring.size](); }",
+        "}",
+        "export function run(): int32[8] { return new Ring<4>().make(); }",
+    ];
+    const { projects } = projectsOf({ source, library: true, accepted: ["run"] });
+    const code = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
+    assert.match(code, /Array\[Int32, 8\]\(\)/);
+    assert.doesNotMatch(code, /twice|Ring\.size/);
+});
+
+test("two methods of one application read one array constant", () => {
+    const source = [
+        "class Table<N extends comptime<uint32>> {",
+        "    static readonly items: uint32[2] = [N, N + 1];",
+        "    first(): uint32 { return Table.items[0]; }",
+        "    last(): uint32 { return Table.items[1]; }",
+        "}",
+        "export function run(): uint32 { const r = new Table<4>(); return r.first() + r.last(); }",
+    ];
+    const { projects } = projectsOf({ source, library: true, accepted: ["run"] });
+    const code = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
+    assert.equal(code.match(/\[4, 5\]/g)?.length, 1);
+});
+
+test("a branch inside nested loops resumes with both counters and the accumulated value", async () => {
+    const source = [
+        'import { later } from "./turn";',
+        "export async function run(): Task<int32> {",
+        "    let total: int32 = 0;",
+        "    for (let outer: int32 = 0; outer < 3; outer += 1) {",
+        "        for (let inner: int32 = 0; inner < 2; inner += 1) {",
+        "            if (outer === inner) { await later(); total += outer + inner; }",
+        "            else { await later(); total += 10; }",
+        "        }",
+        "    }",
+        "    return total;",
+        "}",
+    ];
+    const { projects } = projectsOf({ source, library: true, turn: true, accepted: ["run"] });
+    const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
+    for (const field of ["total", "outer", "inner"]) assert.match(text, new RegExp("var " + field + ": Keep\\[Int32\\]"));
+    const waits = [...text.matchAll(/if waits\(\w+\.base\.head, (\d+)\):\s+return stepwaits/g)].map(match => match[1]);
+    assert.equal(new Set(waits).size, 2);
+    assert.equal(waits.length, 2);
+    for (const point of waits) assert.match(text, new RegExp("resume == " + point + "\\b"));
+    const calls = [{ call: "run", gives: 42 }];
+    const row = { name: "nested loops", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
+    const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
+test("each spare text input reads its field without a copy", async () => {
+    const outputs = new Map();
+    for await (const row of emittedCases("ownership/transfers/spare-text:")) {
+        assert.equal(row.failed, undefined);
+        outputs.set(row.name.split(":")[1], row.projects.flatMap(p => p.files.map(file => file.text)).join("\n"));
+    }
+    const fields = outputs.get("unchanged-fields");
+    assert.equal([...fields.matchAll(/\bthis\.source\b/g)].length, 4);
+    const copy = /\bvar\s+\w+\s*:\s*String\s*=\s*this\.source\b/;
+    assert.doesNotMatch(fields, copy);
+    assert.match(outputs.get("changed-by-a-later-argument"), copy);
+});
+
+test("a spare element keeps the address computed before the next argument", () => {
+    const source = [
+        "function read(s: string, n: uint32): uint32 { return s.byteCount + n; }",
+        "function shift(i: mut<uint32>): uint32 { i += 1; return i; }",
+        "function index(i: uint32): uint32 { return i; }",
+        "export function run(xs: string[], i: uint32): uint32 {",
+        "    let j: uint32 = i;",
+        "    return read(xs[index(j)], shift(j));",
+        "}",
+    ].join("\n");
+    const { projects } = projectsOf({ source, accepted: ["run"], library: true });
+    const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /index\(j\)[\s\S]*ref (\w+) = \w+\[\]\s+return .*\(\1, shift\(j\)\)/);
+    assert.doesNotMatch(text, /var \w+: String =/);
 });

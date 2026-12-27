@@ -17,7 +17,10 @@ struct Sum(Work):
     def run(deinit self) raises -> Int32:
         var loop = newloop()
         try:
-            return finish(sum(loop, self.count), loop, "use.mojo")
+            try:
+                return finish(sum(loop, self.count), loop, "use.mojo")
+            finally:
+                loop^.end()
         except failure:
             raise Error(failure.text)
 
@@ -40,5 +43,9 @@ def main():
         both(loop)
         var names: List[String] = ["only one"]
         print(finish(wrong(loop, names), loop, "use.mojo"))
+    except failure:
+        print(failure.text, "at", failure.place)
+    try:
+        loop^.end()
     except failure:
         print(failure.text, "at", failure.place)

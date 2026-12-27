@@ -1,7 +1,8 @@
 # Places, lists, slices, maps, blocks, positions and functions of the runtime, with owners that count their releases.
+from std.hash import Hasher
 from std.memory import ArcPointer
 from std.sys import exit
-from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, takearm, unionarm, widearm
+from tsonic_runtime.arm import armloan, armof, droparm, loanarm, loanwide, putarm, putbits, takearm, unionarm, widearm
 from tsonic_runtime.block import Box, Releases, freeblock, makeblock
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.list import clearplanned, poplast, removeat, resizelist, shrinkplanned, spentlist, tailof, takeelement
@@ -9,7 +10,7 @@ from tsonic_runtime.map import (OrderedMap, Present, clearmap, excludekey, getco
     releasemap)
 from tsonic_runtime.place import *
 from tsonic_runtime.position import *
-from tsonic_runtime.slice import exchangeat, firstpart, partfrom, partof, secondpart, splitcheck, viewlist
+from tsonic_runtime.slice import checkedelement, exchangeat, firstpart, partfrom, partof, secondpart, splitcheck, readview, viewarray, viewlist
 from tsonic_runtime.text import (characterat, comparetexts, containstext, countbytes, countcharacters, endstext, jointexts, splittext, startstext,
     textbytes, textfromcode)
 from tsonic_runtime.unknown import absentvalue, handlevalue, numbervalue, unknownabsent, unknownnumber, unknowntext
@@ -65,6 +66,14 @@ def places(mut r: Report):
     r.text(loanarm[Pointer[String, Read]](loan)[], "other")
     r.same(loanwide[Int64](widearm(Int64(-9), 1)), -9)
     var words = Array[UInt64, 3](fill=0)
+    var nine = Array[UInt8, 9](fill=37)
+    putbits(words, lend(nine))
+    r.same(unionarm[Array[UInt8, 16]](words)[8], UInt8(37))
+    r.same(unionarm[Array[UInt8, 16]](words)[9], UInt8(0))
+    var one = UInt8(42)
+    putbits(words, lend(one))
+    r.same(unionarm[UInt8](words), UInt8(42))
+    r.same(unionarm[Array[UInt8, 16]](words)[1], UInt8(37))
     putarm(words, String("in the words of a union, longer than the small form"))
     r.text(unionarm[String](words), "in the words of a union, longer than the small form")
     droparm[String](words)
@@ -74,7 +83,24 @@ def places(mut r: Report):
     r.text(space.take(), "in a space that is filled later than its declaration.")
 
 def lists(mut r: Report) raises Failure:
+    var fixed: Array[Int32, 2] = [1, 2]
+    checkedelement(viewarray(fixed), 1, "fixed:1") = 17
+    r.same(readview(viewarray(fixed))[1], 17)
+    r.same(fixed[1], 17)
+    try:
+        exchangeat(viewarray(fixed), 2, 2, "fixed:2")
+        r.same(True, False)
+    except failure:
+        r.text(failure.text, "The index is out of range")
+        r.text(String(failure.place), "fixed:2")
     var numbers: List[Int32] = [1, 2, 3, 4, 5]
+    try:
+        checkedelement(viewlist(numbers), 5, "numbers:5") = 12
+        r.same(True, False)
+    except failure:
+        r.text(failure.text, "The index is out of range")
+        r.text(String(failure.place), "numbers:5")
+    r.same(checkedelement(readview(viewlist(numbers)), 4, "numbers:4"), 5)
     r.same(poplast(numbers).value(), 5)
     r.same(removeat(numbers, 1, "p"), 2)
     resizelist(numbers, 5, Int32(9))
@@ -106,6 +132,117 @@ def lists(mut r: Report) raises Failure:
     var pair: Array[Quiet, 2] = [Quiet(1, r), Quiet(2, r)]
     releasearray(pair^)
     r.ordered("2 1 ")
+
+# The source cases close tasks through the loop. A native owner can fail without a loop too.
+def failedreleases(mut r: Report) raises Failure:
+    var items = List[Owner]()
+    for i in range(1, 5): items.append(Owner(Int32(i), r))
+    try:
+        shrinkplanned(items, 1)
+        r.same(True, False)
+    except failure: r.text(failure.text, "three")
+    r.same(len(items), 1)
+    r.ordered("4 3 2 ")
+    items.append(Owner(3, r))
+    try:
+        releaselist(items^)
+        r.same(True, False)
+    except failure: r.text(failure.text, "three")
+    r.ordered("3 1 ")
+    var fixed: Array[Owner, 3] = [Owner(2, r), Owner(3, r), Owner(4, r)]
+    try:
+        releasearray(fixed^)
+        r.same(True, False)
+    except failure: r.text(failure.text, "three")
+    r.ordered("4 3 2 ")
+    var values = OrderedMap[Int32, Owner]()
+    try:
+        putplanned(values, 1, Owner(3, r))
+        try:
+            putplanned(values, 1, Owner(7, r))
+            r.same(True, False)
+        except failure: r.text(failure.text, "three")
+        r.ordered("3 ")
+        var at = values.find(1)
+        r.same(at >= 0, True)
+        if at >= 0: r.same(values.valueat(at).id, 7)
+    finally:
+        releasemap(values^)
+    r.ordered("7 ")
+
+@fieldwise_init
+struct Collision(Hashable, Equatable, TrivialRegisterPassable):
+    var id: Int
+
+    def __eq__(self, other: Self) -> Bool:
+        return self.id == other.id
+
+    def __hash__[H: Hasher](self, mut hasher: H):
+        Int(0).__hash__(hasher)
+
+
+def collisions(mut r: Report):
+    var map = OrderedMap[Collision, Int]()
+    var keys = OrderedMap[Collision, Present]()
+    r.same(hash(Collision(0)), hash(Collision(1)))
+    # Six reserved rows fit in eight slots. The unreserved set doubles
+    # its table with its columns on insertion of the fifth row.
+    map.reserve(6)
+    for i in range(6):
+        r.same(map.replace(Collision(i), i) is None, True)
+        r.same(includekey(keys, Collision(i)), True)
+        if i == 3: r.same(len(keys.table), 8)
+        if i == 4: r.same(len(keys.table), 16)
+    r.same(len(map.table), 8)
+    r.same(map.replace(Collision(6), 6) is None, True)
+    r.same(includekey(keys, Collision(6)), True)
+    r.same(len(map.table), 16)
+    r.same(map.take(Collision(1)).value(), 1)
+    r.same(excludekey(keys, Collision(1)), True)
+    r.same(map.replace(Collision(6), 16).value(), 6)
+    r.same(includekey(keys, Collision(6)), False)
+    r.same(map.replace(Collision(1), 11) is None, True)
+    r.same(includekey(keys, Collision(1)), True)
+    for i in range(2, 6):
+        r.same(map.take(Collision(i)).value(), i)
+        r.same(excludekey(keys, Collision(i)), True)
+    # The next insertion closes the gaps without growing the table.
+    r.same(map.replace(Collision(7), 17) is None, True)
+    r.same(includekey(keys, Collision(7)), True)
+    r.same(map.gaps, 0)
+    r.same(len(map.table), 16)
+    r.same(len(keys.table), 16)
+    var expected: List[Int] = [0, 6, 1, 7]
+    var entry = map.first()
+    for id in expected:
+        r.same(map.keyat(entry).id, id)
+        r.same(map.find(Collision(id)), entry)
+        r.same(keys.find(Collision(id)), entry)
+        r.same(map.valueat(entry), 0 if id == 0 else id + 10)
+        entry = map.following(entry)
+    r.same(entry, -1)
+
+
+def refill(mut r: Report):
+    var map = OrderedMap[Int32, Quiet]()
+    for i in range(1, 9):
+        putplanned(map, Int32(i), Quiet(Int32(i), r))
+    var capacity = map.values.capacity()
+    for i in range(1, 7):
+        takeoption(map.take(Int32(i))).release()
+    r.ordered("1 2 3 4 5 6 ")
+    # Reclaim the six gaps before appending to the full columns.
+    putplanned(map, 9, Quiet(9, r))
+    r.same(map.values.capacity(), capacity)
+    r.same(map.gaps, 0)
+    r.number(map.count(), 3)
+    for i in range(10, 16):
+        putplanned(map, Int32(i), Quiet(Int32(i), r))
+    putplanned(map, 9, Quiet(90, r))
+    r.ordered("9 ")
+    releasemap(map^)
+    r.ordered("15 14 13 12 11 10 90 8 7 ")
+
 
 def maps(mut r: Report) raises Failure:
     var map = OrderedMap[String, Int32]()
@@ -143,7 +280,25 @@ def maps(mut r: Report) raises Failure:
     except failure: r.text(failure.text, "three")
     r.ordered("5 4 3 2 1 ")
 
+def widths(mut r: Report) raises Failure:
+    var text = String("aä中😀!")
+    var bytes: List[Int] = [0, 1, 3, 6, 10, 11]
+    var units: List[UInt32] = [0, 1, 2, 3, 5, 6]
+    var position = textstart(text)
+    for i in range(len(bytes)):
+        r.same(position.at, bytes[i])
+        r.number(offset16(text, position, "p"), units[i])
+        r.same(place16(text, units[i]).value().at, bytes[i])
+        if i + 1 < len(bytes):
+            position = nextplace(position).value()
+    r.same(nextplace(position) is None, True)
+    r.same(place16(text, 4) is None, True)
+    r.same(place16(text, 7) is None, True)
+    r.same(nextplace(textstart("")) is None, True)
+
+
 def positions(mut r: Report) raises Failure:
+    widths(r)
     var text = String("äb😀c")
     var second = nextplace(textstart(text)).value()
     r.same(second.at, 2)
@@ -157,6 +312,11 @@ def positions(mut r: Report) raises Failure:
     r.same(findlastplace("abab", "ab").value().at, 2)
     r.same(findplace("abab", "ba").value().at, 1)
     r.same(findplace("abab", "bb") is None, True)
+    r.same(findplacefrom(text, "😀", second, "p").value().at, 3)
+    r.same(findplacefrom(text, "ä", second, "p") is None, True)
+    r.same(findplacefrom(text, "", textend(text), "p").value().at, 8)
+    r.same(findplace("", "").value().at, 0)
+    r.same(findplacefrom("abab", "ab", Position("abab", 1), "p").value().at, 2)
     r.same(sameplace(second, second, "p"), True)
     r.same(compareplaces(textstart(text), second, "p") < 0, True)
 
@@ -219,7 +379,7 @@ def blocks(mut r: Report):
 def main():
     var r = Report()
     try:
-        places(r); lists(r); maps(r); positions(r); texts(r); unknowns(r); blocks(r)
+        places(r); lists(r); failedreleases(r); maps(r); collisions(r); refill(r); positions(r); texts(r); unknowns(r); blocks(r)
     except failure:
         print("failed", failure.text, failure.place)
         r.wrong += 1

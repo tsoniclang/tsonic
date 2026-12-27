@@ -1,12 +1,13 @@
-import { Id } from "@base/id";
-import { type Uint32Vector, zeros } from "@base/uint32-vector";
-import type { ClosureKey, InstanceKey } from "@core/key";
+import type { Graph } from "@base/order/graph";
+import { Id } from "@base/identity/id";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { move, type uint32 } from "@platform/core";
-import { BodyList } from "@program/body-list";
-import { Callers, type Reached, requirementAt } from "@program/callers";
-import type { Program } from "@program/program";
-import { TypeContents } from "@program/type-contents";
-import type { TypeId, TypeRow } from "@types/type-rows";
+import { BodyList } from "@program/rows/body-list";
+import { Callers, type Reached } from "@program/targets/callers";
+import type { Program } from "@program/rows/program";
+import { TypeContents } from "@program/types/type-contents";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
@@ -35,6 +36,7 @@ export class Layout {
     // function or an interface value.
     private readonly read: Uint32Vector;
     readonly boxes: Boxes;
+    readonly places: Graph;
     readonly environments: Environments;
     readonly releasing: Releasing;
     readonly steps: Steps;
@@ -54,11 +56,12 @@ export class Layout {
         this.contents = new TypeContents(program);
         this.read = lending(program, this.contents);
         const boxes = new Boxes(places);
-        const bits = new Bits(program, places, boxes);
+        const bits = new Bits(program, bodies, places, boxes);
         this.boxes = move(boxes);
         const releasing = new Releasing(program, bodies, this.contents, environments);
-        environments.planned(program, releasing.owners);
+        environments.planned(program, bodies, releasing.owners);
         this.loans = new Loans(program, places);
+        this.places = move(places);
         this.views = new Views(program);
         this.threads = new Threads(program, bodies);
         const callers = new Callers(program, bodies);
@@ -76,6 +79,9 @@ export class Layout {
 
     reads(type: TypeId): boolean { return this.read.at(type.position) !== 0; }
 
+    // Neither copying the words nor ending the union calls an operation for these values.
+    bitsOnly(type: TypeId): boolean { return this.bits.whole(type) && !this.releasing.has(type); }
+
     // What a call of the body gives.
     result(program: Program, body: uint32): TypeId {
         const first = this.bodies.instances;
@@ -89,7 +95,7 @@ export class Layout {
     // The same for a call of a value of this function type, and of a function that an interface asks for.
     valueLooped(type: TypeId): boolean { return this.tasks.value(type) || this.kept.value(type); }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
-        const id = requirementAt(program, type, position);
+        const id = program.rows.requirementAt(type, position);
         return this.tasks.requirement(id) || this.kept.requirement(id);
     }
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }

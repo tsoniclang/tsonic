@@ -1,15 +1,15 @@
-import type { Id } from "@base/id";
-import type { IdList } from "@base/id-list";
+import type { Id } from "@base/identity/id";
+import type { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
 import type { Expression } from "./expression.js";
 import type { Item, Method, StructField } from "./item.js";
-import type { Parameter } from "./routine.js";
 import { Rows } from "./rows.js";
+import type { Deprecation } from "./routine.js";
 import { Run } from "./run.js";
 import type { Statement } from "./statement.js";
-import type { SignatureInput, Type } from "./type.js";
+import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
@@ -18,10 +18,10 @@ export class Tree {
     parameters: Rows<Parameter>;
     fields: Rows<StructField>;
     methods: Rows<Method>;
-    signatures: Rows<SignatureInput>;
     types: Rows<Type>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
+    notes: Rows<Deprecation>;
 
     constructor() {
         this.bindings = new Rows<Binding>();
@@ -29,10 +29,10 @@ export class Tree {
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
         this.methods = new Rows<Method>();
-        this.signatures = new Rows<SignatureInput>();
         this.types = new Rows<Type>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
+        this.notes = new Rows<Deprecation>();
     }
 
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> { return this.statements.add(statement); }
