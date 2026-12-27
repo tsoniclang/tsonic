@@ -65,7 +65,7 @@ A public entry has no caller-supplied static bindings. Check it with the
 empty environment even if a call inside the program supplies a known function.
 
 A device instance key consists of the closed body id (hence the instance key
-with all type, value and quotation arguments, or the closure of that instance),
+with all type, value and quotation arguments, or the closure of that instance)
 and the ordered bindings of static functions. The instance has its own
 identity in the device table. The answers to device tests in force select
 a variant at launch. They do not duplicate the checked body or its instance. The CPU
@@ -193,8 +193,10 @@ A test and its negation keep their meaning across a transfer of the value.
 A launch records the distinct tests. A requirement carries the conjunction
 of enclosing test outcomes, including those around calls. The empty guard
 always applies. An inconsistent guard contributes nothing. An operation
-on a device type requires the feature of that type. Atomic floating-point
-and 64-bit integer operations additionally require their own feature.
+on a device type requires the feature of that type. Both 64-bit integer
+types require `int64`. The types `float16`, `bfloat16` and `float64`
+require the feature of the same name. Other numeric types need no feature
+by themselves.
 
 The first receiver type argument of an `atomic` or `atomicBits` operation
 must be int32, uint32, int64 or uint64. The role `atomic` also accepts
