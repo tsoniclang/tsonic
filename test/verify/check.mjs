@@ -70,27 +70,34 @@ export const waits = (answer, { id }) => count(client.waitCount(answer, id), i =
     client.waitSlot(answer, id, i) - 1].join(" ")).sort();
 export const count = (length, make) => Array.from({ length }, (_, i) => make(i));
 
-export function steps(answer, list) {
+export function steps(answer, list, actions) {
     return count(client.stepCount(list), i => {
         const flag = client.stepFlag(answer, list, i);
+        let step;
         if (client.isEither(answer, list, i)) {
-            return { flag, first: steps(answer, client.firstSteps(answer, list, i)), second: steps(answer, client.secondSteps(answer, list, i)) };
+            const first = steps(answer, client.firstSteps(answer, list, i), actions);
+            const second = steps(answer, client.secondSteps(answer, list, i), actions);
+            step = { flag, first, second };
+        } else {
+            const fields = count(client.releasedDepth(answer, list, i), depth => client.releasedField(answer, list, i, depth));
+            step = { flag, plain: client.isPlain(answer, list, i), place: [client.releasedSlot(answer, list, i), ...fields] };
         }
-        const fields = count(client.releasedDepth(answer, list, i), depth => client.releasedField(answer, list, i, depth));
-        return { flag, plain: client.isPlain(answer, list, i), place: [client.releasedSlot(answer, list, i), ...fields] };
+        actions?.set(step, client.stepAction(list, i));
+        return step;
     });
 }
 
 // The facts as the reference reads them.
 export function plain(answer, body) {
-    const exits = exitsOf(answer, body);
+    const exits = exitsOf(answer, body), actions = new Map();
     const changes = (flag, value) => count(client.changeCount(answer, flag, value), i => ({
         value, operation: client.changeOperation(answer, flag, value, i), way: client.changeWay(answer, flag, value, i),
         unless: client.changeUnless(answer, flag, value, i),
     }));
     return {
-        exit: (...key) => steps(answer, exits.get(key.join(" "))),
-        previous: operation => steps(answer, client.previousSteps(answer, operation)),
+        action: step => actions.get(step),
+        exit: (...key) => steps(answer, exits.get(key.join(" ")), actions),
+        previous: operation => steps(answer, client.previousSteps(answer, operation), actions),
         flags: count(client.flags(answer), flag => ({
             scope: client.flagScope(answer, flag), start: client.flagStart(answer, flag), changes: [...changes(flag, true), ...changes(flag, false)],
         })),

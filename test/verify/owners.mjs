@@ -167,29 +167,34 @@ function sooner(a, b, slots, filler) {
 }
 
 const compareTexts = (a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1;
-const select = (steps, flags) => steps.flatMap(step => {
-    if (step.first !== undefined) return select(flags[step.flag] ? step.first : step.second, flags);
-    return step.flag === null || flags[step.flag] ? [[step.plain ? "plain" : "release", ...step.place]] : [];
+// A change belongs to the action that consumed its part. A later
+// selection on the same route sees the new flags, including in a shared tail.
+const select = (answer, steps, flags) => steps.flatMap(step => {
+    if (step.first !== undefined) return select(answer, flags[step.flag] ? step.first : step.second, flags);
+    if (step.flag !== null && !flags[step.flag]) return [];
+    changeFlags(answer, flags, answer.action(step), "end");
+    return [[step.plain ? "plain" : "release", ...step.place]];
 });
 function judge(ctx, steps, state, wanted, where) {
-    const got = select(steps, state.flags);
+    const got = select(ctx.answer, steps, [...state.flags]);
     const sorted = items => [items.filter(([kind]) => kind !== "plain"), items.filter(([kind]) => kind === "plain").sort(compareTexts)];
     const left = JSON.stringify(sorted(got)), right = JSON.stringify(sorted(wanted));
     if (left !== right) ctx.wrong.push(where + ": " + left + " instead of " + right + " in " + JSON.stringify(state));
 }
 
-// The flags change on an edge. Conditions look at the values from before.
+// Changes at the same site all consult its incoming flags.
+function changeFlags(answer, flags, operation, way) {
+    const before = [...flags];
+    answer.flags.forEach(({ changes }, flag) => {
+        for (const change of changes) {
+            if (change.operation !== operation || change.way !== way || (change.unless !== null && before[change.unless])) continue;
+            flags[flag] = change.value;
+        }
+    });
+}
 function pass(ctx, states, row, way) {
     if (ctx.answer === null) return states;
-    return eachState(states, state => {
-        const before = [...state.flags];
-        ctx.answer.flags.forEach(({ changes }, flag) => {
-            for (const change of changes) {
-                if (change.operation !== row.id || change.way !== way || (change.unless !== null && before[change.unless])) continue;
-                state.flags[flag] = change.value;
-            }
-        });
-    });
+    return eachState(states, state => changeFlags(ctx.answer, state.flags, row.id, way));
 }
 function enter(ctx, states, scope) {
     if (ctx.answer === null) return states;

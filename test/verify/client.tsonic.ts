@@ -315,6 +315,7 @@ export function liveSlot(answer: Answer, operation: uint32, position: uint32): u
     return root.position;
 }
 export function stepCount(steps: Steps): uint32 { return steps.steps.count(); }
+export function stepAction(steps: Steps, position: uint32): uint32 { return steps.steps.at(position).position; }
 
 function work(answer: Answer, steps: Steps, position: uint32): Work {
     return facts(answer).actions.at(steps.steps.at(position)).work;
