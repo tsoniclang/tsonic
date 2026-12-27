@@ -6,7 +6,7 @@ import { wholeSlot } from "../../core/bodies/fillers.js";
 import { ordinaryForm } from "../../core/bodies/function.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { type BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
-import { appends } from "../../types/builtins/operations.js";
+import { appends, builtClear } from "../../types/builtins/operations.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Background, Start, Yield } from "../../core/operations/control.js";
 import type { Edge } from "../../core/bodies/edge.js";
@@ -245,8 +245,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         while (rowCount(this.moved) !== 0) popRow(this.moved);
     }
 
-    // The operation puts something into a list, takes something out of it, releases something in it or lets elements change
-    // places. What they hold can be in each of them then.
     private elements(this: mut<Loans>, held: mut<Lending>, row: Call, target: BuiltInTarget, operation: OperationId): void {
         const list = inputOf(this.body, row, 0);
         const type = this.ledger.evidence.inside(target.type);
@@ -254,6 +252,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const reach = this.ledger.elements(held, list, type);
         const use = target.operation.effect.elements;
         if (use.releases) this.discard(held, reach, operation);
+        // Clear installs an empty container. Installation replaces loans only for one exact destination.
+        if (target.operation.same(builtClear)) appendRow(this.targets, this.ledger.behind(held, list));
         if (use.takes || use.mixes) this.gather(held, reach);
         if (!use.adds && !use.mixes) return;
         if (use.takes) this.handOut();
