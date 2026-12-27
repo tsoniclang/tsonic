@@ -96,7 +96,8 @@ export class Headers {
     refuseAnswer(this: mut<Headers>, node: NodeId): void { this.declarations.refuseAnswer(node); }
     unanswered(node: NodeId): boolean { return this.declarations.unanswered(node); }
 
-    annotationMark(): uint32 { return this.formation.mark(); }
+    hasAnnotationWork(): boolean { return this.formation.hasWork(); }
+    annotationMark(): uint32 { return this.hasAnnotationWork() ? this.formation.mark() : 0; }
     rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark, this.table); }
     inputs(root: NodeId): uint32 { return this.formation.inputs(root); }
     input(root: NodeId, position: uint32): NodeId { return this.formation.input(root, position); }
@@ -144,7 +145,7 @@ export class Headers {
         if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) return null;
         const count = typeParameterCount(syntax, target.site);
         const template = this.typeAt(target.site);
-        if (count === 0 || template === null || !this.formation.work().kinds.takesTypes(target.owner)) return null;
+        if (count === 0 || template === null || !this.table.bounds.takesTypes(target.owner)) return null;
         return this.table.constructorType(target.owner, count, template);
     }
 

@@ -12,6 +12,7 @@ const openEntry: uint32 = 0xffff_ffff;
 
 export class TypeBounds {
     private kinds: PairIndex;
+    private nonTypes: PairIndex;
     // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
     private entries: PairIndex;
     private staticDomains: PairIndex;
@@ -30,6 +31,7 @@ export class TypeBounds {
 
     constructor() {
         this.kinds = new PairIndex();
+        this.nonTypes = new PairIndex();
         this.entries = new PairIndex();
         this.staticDomains = new PairIndex();
         this.sends = null;
@@ -42,6 +44,11 @@ export class TypeBounds {
         this.defaulted = new PairIndex();
         this.defaults = new PairIndex();
     }
+
+    // A static or constructor parameter prevents use as a constructor of ordinary types.
+    declareNonType(this: mut<TypeBounds>, owner: DeclarationId): void { this.nonTypes.insert(owner.position, 0, 0); }
+
+    takesTypes(owner: DeclarationId): boolean { return this.nonTypes.lookup(owner.position, 0) === null; }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
         if (arity === 0 || this.kinds.insert(owner.position, position, arity) !== null) throw new Error("Invalid kind binder");

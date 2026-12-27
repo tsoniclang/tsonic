@@ -41,6 +41,8 @@ export class Header {
 }
 export class Headers {
     private constructor(); private readonly brand: void;
+    hasAnnotationWork(): boolean;
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null;
     types(): borrow<Types>;
     at(id: DeclarationId): Header | null;
     typeAt(node: NodeId): TypeId | null;
