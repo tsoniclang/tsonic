@@ -157,8 +157,21 @@ export class Writer {
         return append.count;
     }
 
-    // Only an immediate operation can use a temporary as a name for a
-    // place. A retained loan always has its own address and lifetime.
+    // A computed argument already lives in a stable slot. Later arguments
+    // cannot name that single-use owner. Keep their evaluations in order.
+    private computed(tree: Tree, program: Program, code: Verified, loan: Borrow): boolean {
+        if (!loan.access.read() || this.frame.waits || this.frame.yields) return false;
+        const path = code.body.rows.places.at(loan.place);
+        const root = path.root;
+        if (path.steps.count !== 0 || !is<Id<Slot>>(root)) return false;
+        const slot = code.body.rows.slots.at(root);
+        if (!isTemporary(slot) || !slot.content.owned() || this.frame.uses.at(root.position) !== 1) return false;
+        if (this.frame.building(root) || tree.bindings.at(this.frame.name(root)).manual) return false;
+        const call = this.frame.uses.consumer(code, loan.result.position);
+        return call !== null && consuming(program, code, call, loan);
+    }
+
+    // A retained loan always has its own address and lifetime.
     private direct(tree: mut<Tree>, program: Program, code: Verified, block: Block, loan: Borrow): boolean {
         if (block.count < 2 || this.ending.needed(code.body.rows.operation(block, 0))) return false;
         const slot = code.body.rows.slots.at(loan.result);
@@ -172,7 +185,7 @@ export class Writer {
         }
         const uses = this.frame.uses.at(loan.result.position);
         if (uses === 0 || uses > 2) return false;
-        if (!immediate(program, code, block, loan, uses)) return false;
+        if (!immediate(program, code, block, loan, uses) && !this.computed(tree, program, code, loan)) return false;
         // Use the ordinary loan conversion, including interface unboxing.
         // Only the address itself may disappear, never an arm or view adapter.
         const assignment = transfer(tree, this.frame, program, code, loan);
@@ -430,27 +443,29 @@ function fallsThrough(code: Verified, block: Block): boolean {
     return block.count === 0 || code.facts.operations.at(code.body.rows.operation(block, block.count - 1)).completes;
 }
 
+function consuming(program: Program, code: Verified, next: Call, loan: Borrow): boolean {
+    const target = next.target;
+    if (is<Id<InstanceKey>>(target)) {
+        const form = program.rows.instances.at(target).form;
+        if (form.waits || form.yields) return false;
+    } else if (is<BuiltInTarget>(target)) {
+        if (target.operation.effect.lends || target.operation.same(builtLock)) return false;
+    } else if (!is<Id<ExternalKey>>(target)) return false;
+    for (let i: uint32 = 0; i < next.inputs.count; i += 1) {
+        const input = code.body.rows.taken.at(code.body.rows.pool.at(next.inputs, i));
+        if (!is<Id<Slot>>(input) || !input.same(loan.result)) continue;
+        if (is<Id<ExternalKey>>(target)) {
+            const external = program.rows.externals.at(target);
+            if (external.rules.input(i).retained || lendsInput(program, external.signature, i)) return false;
+        }
+        return !returnsInput(program, code, next, i);
+    }
+    return false;
+}
+
 function immediate(program: Program, code: Verified, block: Block, loan: Borrow, uses: uint32): boolean {
     const next = code.body.rows.operations.at(code.body.rows.operation(block, 1)).operation;
-    if (is<Call>(next) && uses === 1) {
-        const target = next.target;
-        if (is<Id<InstanceKey>>(target)) {
-            const form = program.rows.instances.at(target).form;
-            if (form.waits || form.yields) return false;
-        } else if (is<BuiltInTarget>(target)) {
-            if (target.operation.effect.lends || target.operation.same(builtLock)) return false;
-        } else if (!is<Id<ExternalKey>>(target)) return false;
-        for (let i: uint32 = 0; i < next.inputs.count; i += 1) {
-            const input = code.body.rows.taken.at(code.body.rows.pool.at(next.inputs, i));
-            if (!is<Id<Slot>>(input) || !input.same(loan.result)) continue;
-            if (is<Id<ExternalKey>>(target)) {
-                const external = program.rows.externals.at(target);
-                if (external.rules.input(i).retained || lendsInput(program, external.signature, i)) return false;
-            }
-            return !returnsInput(program, code, next, i);
-        }
-        return false;
-    }
+    if (is<Call>(next) && uses === 1) return consuming(program, code, next, loan);
     if (!is<Copy>(next)) return false;
     const read = code.body.rows.places.at(next.place);
     const root = read.root;

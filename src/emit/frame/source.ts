@@ -1,4 +1,5 @@
-import type { Operation } from "@core/operations/operation";
+import { Id } from "@base/identity/id";
+import type { Operation, OperationRow } from "@core/operations/operation";
 import { localViews } from "./joined.js";
 import type { Program } from "@program/rows/program";
 import { Call, BuiltInTarget } from "@core/operations/call";
@@ -15,6 +16,7 @@ import { is, type borrow, move, type uint32 } from "@platform/core";
 export class Uses {
     readonly elements: ElementUses;
     private readonly counts: Uint32Vector;
+    private readonly calls: Uint32Vector;
     private readonly pairs: Uint32Vector | null;
 
     private readonly views: Uint32Vector | null;
@@ -35,6 +37,7 @@ export class Uses {
         let cuts = false;
         let copy = false;
         let counts = zeros(code.body.rows.slots.count());
+        let calls = zeros(counts.count());
         let inputs = new Inputs();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
@@ -47,13 +50,22 @@ export class Uses {
             inputs.read(code.body.rows, op);
             for (let j: uint32 = 0; j < inputs.count(); j += 1) {
                 const slot = inputs.at(j).slot;
+                if (is<Call>(op)) calls.replace(slot.position, id.position + 1);
                 const count = counts.at(slot.position);
                 if (count < 0xffff_ffff) counts.replace(slot.position, count + 1);
             }
         }
         this.views = synchronous && (joins || cuts) ? localViews(program, code, counts, joins, cuts) : null;
         this.counts = move(counts);
+        this.calls = move(calls);
         this.pairs = copy ? lending(program, code) : null;
+    }
+
+    consumer(code: Verified, position: uint32): Call | null {
+        const at = this.calls.at(position);
+        if (at === 0 || this.counts.at(position) !== 1) return null;
+        const op = code.body.rows.operations.at(new Id<OperationRow>(at - 1)).operation;
+        return is<Call>(op) ? op : null;
     }
 
     pair(position: uint32): uint32 {

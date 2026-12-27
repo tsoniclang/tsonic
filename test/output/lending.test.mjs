@@ -322,3 +322,19 @@ export function twice(s: string): string { let result = s; result += result; ret
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /Clone::clone[^;]+;\s*tsonic_runtime::words::extend/);
 });
+
+test("computed vectors keep their call order and pass the three results by reference", () => {
+    const { project, diagnostic } = emit(`
+class Vector {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    combine(b: Vector, c: Vector): int32 { return this.n + b.n + c.n; }
+}
+function load(n: int32): Vector { return new Vector(n); }
+export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    const loaded = [...text.matchAll(/(_v\d+) = crate::m0::f\d+\(\((\d+)u64 as i32\)\)/g)];
+    assert.deepEqual(loaded.map(match => match[2]), ["1", "2", "3"]);
+    assert.ok(text.includes("(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
+});
