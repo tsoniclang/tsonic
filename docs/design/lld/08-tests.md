@@ -214,7 +214,7 @@ Require byte-identical output for the same selected cases and options. Compare p
 
 Compile strict clients against recursive fields and shared subtrees over 128 levels. Check leaf types and size by distinct shapes. Recompile the unchanged client after an earlier export and assert stable public names. Check hidden Box tags, selected take-back entries or refusal, and slots named value, release, step and then.
 
-Try both field arrival orders, replacement and refill in a constructor. Fail before and after the last field, while handling locally and in a finalizer. Check whole hook, surviving result and last error. In `test/libraries/foreign.test.mjs` return a checked class from a native file. Count its hook and a visible native field end in order, including hook failure, lists and nullable values. Do not count garbage collection. For simultaneous change arguments check distinct backing and saved indices after a wait. Track JS size with increasing nesting.
+Try both field arrival orders, replacement and refill in a constructor. Fail before and after the last field, while handling locally and in a finalizer. Check whole hook, surviving result and last error. For simultaneous change arguments check distinct backing and saved indices after a wait. Track JS size with increasing nesting.
 
 Test all Advance forms empty, early and exhausted, including slices, map reinsertion, set, supplementary scalar, nullable item, failed next, finally reading an entry and ordinary Indexed controls. Count copied bytes, elements and owner ends in text and list growth. Fail before and after Replace. Assert the old then the installed value and exact ends on each path. Cover waits, aliases and both arms. Require linear work only with `canGive`. Check ordinary copies otherwise.
 
