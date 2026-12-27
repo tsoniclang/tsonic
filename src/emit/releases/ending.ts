@@ -17,7 +17,7 @@ import type { Operation, OperationId, OperationRow } from "@core/operations/oper
 import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { passage, type Passage } from "../control/finalizer.js";
-import { failure, Exits } from "@program/targets/exits";
+import { failure, Exits, type ExitId } from "@program/targets/exits";
 import { Releases } from "@program/targets/releases";
 import { Collect, OnError, Attempt, Pair, Pause, Return, Assign, Branch, Destroy, Store, Initialize, Evaluate, Guarded, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -97,6 +97,19 @@ export class Ending {
         return true;
     }
 
+    // A failed jump can stop at a catch before the next finalizer. The
+    // return paths for outer scopes are still present in the shared plan
+    // because the same jump could have reached them on success.
+    private includes(code: Verified, route: Passage, exit: ExitId, handler: uint32 | null): boolean {
+        const row = code.facts.exits.at(exit);
+        if (!route.includes(this.outline, row.scope)) return false;
+        const from = route.from;
+        const target = handler === null && from !== null && route.edge.way.same(wayReleased)
+            ? this.handler(code, route, this.outline.spot(from).block) : handler;
+        if (target === null || target === 0 || this.exits.abandons(code.facts, exit)) return true;
+        return this.handler(code, route, this.outline.scope(row.scope)) === target;
+    }
+
     // A release that fails during a return can abandon the result. The
     // verifier supplies this list separately from the ordinary scope exit.
     private steps(tree: mut<Tree>, program: Program, code: Verified, route: Passage, out: mut<IdList<Statement>>): boolean {
@@ -109,7 +122,7 @@ export class Ending {
             const row = code.facts.exits.at(exit);
             const resumed = behind && row.edge.way.same(wayLeft);
             if (!resumed && (!row.edge.way.same(way) || (behind && this.exits.abandons(code.facts, exit)))) continue;
-            if (!route.includes(this.outline, row.scope)) continue;
+            if (!this.includes(code, route, exit, null)) continue;
             if (!this.list(tree, program, code, this.lists.of(row.releases), out)) return false;
             if (resumed && !this.list(tree, program, code, this.lists.of(this.exits.late(code.facts, exit)), out)) return false;
         }
@@ -125,7 +138,7 @@ export class Ending {
             const row = code.facts.exits.at(exit);
             const resumed = behind && row.edge.way.same(wayLeft);
             if (!resumed && (!row.edge.way.same(way) || (behind && this.exits.abandons(code.facts, exit)))) continue;
-            if (!route.includes(this.outline, row.scope)) continue;
+            if (!this.includes(code, route, exit, null)) continue;
             if (this.lists.throws(this.lists.of(row.releases))) return true;
             if (resumed && this.lists.throws(this.lists.of(this.exits.late(code.facts, exit)))) return true;
         }
@@ -144,11 +157,7 @@ export class Ending {
                 // the successful jump never crossed. Follow every failure
                 // exit here, including an abandoned return value.
                 if (!this.exits.matters(exit) || !row.edge.way.same(wayReleased)) continue;
-                if (!path.includes(this.outline, row.scope)) continue;
-                // A later segment of the jump can fail outside this catch.
-                // Its outward releases must not consume owners before a retry.
-                if (handler !== null && handler !== 0 && !this.exits.abandons(code.facts, exit)
-                    && this.handler(code, route, this.outline.scope(row.scope)) !== handler) continue;
+                if (!this.includes(code, path, exit, handler)) continue;
                 if (!this.list(tree, program, code, this.lists.of(row.releases), extra)) return null;
             }
         } else if (!failed && !this.steps(tree, program, code, path, extra)) return null;

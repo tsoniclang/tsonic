@@ -561,7 +561,7 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /&raw const \(\*[^;]*\.field0\)/);
+    assert.match(text, / = &\(\*\(\*_v\d+\)\.field0\);/);
     assert.match(text, /\.call_0\(/);
 });
 
