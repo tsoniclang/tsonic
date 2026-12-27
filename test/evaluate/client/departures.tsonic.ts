@@ -4,14 +4,15 @@ import { PairIndex } from "../../../src/base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { Edge, type EdgeWay, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
-import { Action, type ActionId, FirstStore, Flag, FlagChange, Install, type LivePlace, Occupied, Release,
-    RemainingParts, type ReplacementId, reverseDeclaration, RunEnd, Select, Whole, type Work } from "../../../src/core/bodies/release.js";
+import { Action, type ActionId, descendingIndex, EndRemaining, FirstStore, Flag, FlagChange, Install, type LivePlace, Occupied, Release,
+    Range, RemainingParts, type ReplacementId, reverseDeclaration, RunEnd, Select, Whole, type Work } from "../../../src/core/bodies/release.js";
 import { Facts, OperationFacts, Outcome, type Use, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
 import { BlockWalk, type Occurrence } from "../../../src/core/bodies/walk.js";
 import { AfterLoop, type Answer, Breaking, Caller, CallerError, Completed, Continuing, type Destination, Empty,
     EnterBody, FailedEnd, Finalizer, First, Handler, Impossible, LoopBody, LoopStep, Next, Normal, NoSuchOutcome, Possible,
-    Raising, type Reason, Replace, ResumeWaiting, Returning, Route, type Site, Start, Value, Void,
+    Raising, type Reason, Replace, ResumeWaiting, Returning, Route, Shorten, type Site, Start, Value, Void,
     Waiting, type WaitingId } from "../../../src/core/bodies/ways.js";
+import { Call, elementUse } from "../../../src/core/operations/call.js";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import { Write } from "../../../src/core/operations/transfer.js";
@@ -142,7 +143,7 @@ class Fixture {
     private action(this: mut<Fixture>, scope: ScopeId, work: Work, tail: Tail, event: Event): ActionId {
         const id = new Id<Action>(this.facts.actions.count());
         let failure: Answer;
-        if (is<RunEnd>(work)) {
+        if (is<RunEnd | EndRemaining>(work)) {
             const start = this.register(new FailedEnd(id), event.failed(), tail.failure, null);
             this.boundaries.add(scope.position, start);
             failure = this.facts.answers.at(start);
@@ -184,7 +185,7 @@ class Fixture {
     }
 
     private failed(this: mut<Fixture>, event: Event, scope: ScopeId, path: Route): Route {
-        const work = this.group(scope, event);
+        const work = this.group(scope, new Event(event.operation, "lost", event.waiting));
         const first = this.sequence(work, scope, new Tail(path.first, path), event);
         return new Route(path.reason, first, path.to);
     }
@@ -195,7 +196,7 @@ class Fixture {
         const reason = new Raising(this.error);
         const outside = parent === null ? directed(reason, new CallerError(this.error))
             : this.depart(parent, event.failed(), reason, event.waiting);
-        const failure = is<Returning>(path.reason) ? this.failed(event.failed(), mark, outside) : outside;
+        const failure = is<Returning>(path.reason) ? this.failed(event, mark, outside) : outside;
         const work = this.sequence(group, mark, new Tail(path.first, failure), event);
         return new Route(path.reason, work, path.to);
     }
@@ -239,6 +240,8 @@ class Fixture {
     private depart(this: mut<Fixture>, block: Id<Block>, event: Event, reason: Reason, active: WaitingId | null): Route {
         const item = rowAt(this.blocks, block.position);
         if (item.owner === 0) {
+            if (is<Breaking>(reason)) return directed(reason, new AfterLoop(reason.loop));
+            if (is<Continuing>(reason)) return directed(reason, new LoopStep(reason.loop));
             const caller: Destination = is<Raising>(reason) ? new CallerError(this.error)
                 : new Caller(is<Returning>(reason) ? reason.result : new Void());
             return this.atEnd(rootScope(), null, event, directed(reason, caller));
@@ -287,6 +290,21 @@ class Fixture {
         this.sites.add(id.position, start);
     }
 
+    private shorten(this: mut<Fixture>, here: Visit, id: OperationId, op: Call): void {
+        const target = elementUse(op.target);
+        if (target === null || !target.operation.effect.elements.releases) return;
+        const source = this.body.taken(this.body.at(op.inputs, 0));
+        if (!is<Id<Slot>>(source)) throw new Error("No collection for the range");
+        const parts = this.facts.parts.add(new RemainingParts(source, new Range(id), descendingIndex));
+        const event = new Event(id, "shorten", here.waiting);
+        const reason = new Raising(this.error);
+        const failed = this.depart(here.block, event.failed(), reason, here.waiting);
+        const action = this.action(here.scope, new EndRemaining(parts), new Tail(null, failed), event);
+        const path = new Route(new Normal(), action, new Completed(id));
+        const start = this.register(new Shorten(id), event, path, null);
+        this.sites.add(id.position, start);
+    }
+
     private childBlock(this: mut<Fixture>, visit: Visit, id: OperationId, side: uint32, scope: ScopeId): Id<Block> {
         const block = this.child(id, side);
         appendRow(this.pending, new Visit(block, visit.waiting, scope));
@@ -304,6 +322,7 @@ class Fixture {
             return;
         }
         if (is<Write>(op)) this.replacement(visit, id, op);
+        if (is<Call>(op)) this.shorten(visit, id, op);
         if (is<Scope>(op)) this.childBlock(visit, id, 0, op.mark);
         else if (is<Protect>(op)) {
             this.childBlock(visit, id, 0, visit.scope);

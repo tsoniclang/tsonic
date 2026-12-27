@@ -5,7 +5,11 @@ import { Log } from "./log.mjs";
 
 before(load);
 
-// The cost of a body, without its `Leave` and its frame.
+// The checked body adds a current error slot for operations that can fail,
+// including checked integer arithmetic. It is absent from the written slots.
+const errorSlot = 16;
+
+// The cost of a body, without its `Leave` and the frame for its written slots.
 function cost(write) {
     const program = new Program(), code = program.code();
     const setup = write(code, program), evaluation = program.evaluate(code.done("start"));
@@ -37,7 +41,7 @@ function closed(code, type) {
 
 function valueActionCases() {
     return {
-        "a number": [code => code.compute(code.temporary(code.program.int32), "Add", 1, 2), 1, 0],
+        "a number": [code => code.compute(code.temporary(code.program.int32), "Add", 1, 2), 1, errorSlot],
         "a text": [code => code.writeConstant([code.local(code.program.text)], code.program.textValue("long text")), 1, 0],
         "an object": [(code, program) => made(code, point(program)), 4 + 1, 32 + 32],
         "a copy of an object": [(code, program) => { const type = point(program), it = made(code, type); code.copy(code.temporary(type), [it]); }, 4 + 1 + 2 + 2, 64 + 64],
@@ -85,7 +89,7 @@ function flowActionCases() {
                 code.choose([code.compare(code.temporary(truth), "equal", [rounds], 3)], () => code.break(mark));
                 code.write([rounds], code.compute(code.temporary(int32), "Add", [rounds], 1));
             });
-        }, 1 + 1 + 3 * 4 + 3 + 3, 0],
+        }, 1 + 1 + 3 * 4 + 3 + 3, errorSlot],
         "a call": [(code, program) => {
             const inner = program.code(), it = inner.input(program.int32), out = inner.output(program.int32);
             inner.leave(out, inner.copy(inner.temporary(program.int32), [it]));
@@ -96,7 +100,7 @@ function flowActionCases() {
             for (const _ of slots) body.captured(program.int32);
             code.close(code.temporary(type), body.doneClosure(), slots.map(it => [code.copy(code.temporary(program.int32), [it]), [it]]));
         }, 5, 32 + 32],
-        "an error": [(code, program) => { const type = program.failure(); code.raise(code.builtIn("error", type, [{ constant: program.textValue("x") }], code.temporary(type))); }, 2, 32 + 8],
+        "an error": [(code, program) => { const type = program.failure(); code.raise(code.builtIn("error", type, [{ constant: program.textValue("x") }], code.temporary(type))); }, 2, errorSlot + 32 + 8],
         "a release with a hook": [(code, program) => { closed(code, closing(program)); }, 3 + 3, 48 + 80],
         "releases of parts": [(code, program) => {
             const type = closing(program), pair = program.record("Pair", { first: type, second: type }), it = code.temporary(pair);
@@ -123,7 +127,7 @@ function flowActionCases() {
             code.write([own], closed(code, type));
             code.close(code.temporary(call), body.doneClosure(), [[code.move(code.temporary(type), [own]), [own]]]);
         }, 6 + 1 + 3, 48 + 48 + 80],
-        "a fault": [code => code.compute(code.temporary(code.program.int32), "Divide", 2, 0), 1, 32 + 8],
+        "a fault": [code => code.compute(code.temporary(code.program.int32), "Divide", 2, 0), 1, errorSlot + 32 + 8],
     };
 }
 

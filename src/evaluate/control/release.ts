@@ -238,7 +238,8 @@ export function release(machine: mut<Machine>, source: Source, account: mut<Acco
     const code = codeOf(source, machine.frame().code);
     const action = code.action(id);
     const work = action.work;
-    if (draining.cursor === 0 && !account.takeSteps(1)) return;
+    // An Install is the store of the Write already charged by the machine.
+    if (draining.cursor === 0 && !is<Install>(work) && !account.takeSteps(1)) return;
     if (is<Select>(work)) {
         const arm = machine.isSet(work.flag) ? work.yes : work.no;
         machine.pass(id);

@@ -216,7 +216,7 @@ test("a result that was stored is released if a release fails after the return",
         const exits = Array.from({ length: mark + 1 }, () => []);
         exits[mark].push([end, "left", [{ place: [slot], type: broken }]]);
         if (mark !== 0) exits[0].push([end, "left", []]);
-        exits[region === "protected" ? mark : 0].push([end, "released", [{ place: [out], type: log.owner }]]);
+        exits[mark].push([end, "lost", [{ place: [out], type: log.owner }]]);
         code.facts({ exits });
         const inner = code.done("inner", out, log.owner);
         assert.deepEqual(log.events((outer, at) => {

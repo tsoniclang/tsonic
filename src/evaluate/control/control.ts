@@ -107,6 +107,9 @@ function caller(machine: mut<Machine>, source: Source, account: mut<Account>, to
     const code = codeOf(source, machine.frame().code);
     const failure = is<CallerError>(to) ? errorIn(machine, code, to.error) : null;
     const result = is<Caller>(to) ? to.result : null;
+    if (failure === null && !is<Value>(result) && code.body.result !== null) {
+        throw new Error("Missing result at the end of the root block");
+    }
     const value = resultCell(machine, source, is<Value>(result) ? result.slot : null);
     while (true) {
         const frame = machine.pop();
