@@ -334,7 +334,7 @@ The folders have one order: tree, runtime, printer, layout, selection, emit, pro
 
 `src` and `libraries` do not know each other. `command` knows both.
 
-Inside of the crate `tsonic_runtime` the table of [section 7](#7-runtime) says what each module needs. Nothing outside of `async` needs the loop, except the sequence of `text/pattern_matches`.
+In `tsonic_runtime`, [section 7](#7-runtime) assigns the main dependencies. Keep the executor in `async`. The task and sequence contracts also serve guarded provider calls and pattern matches. Host abandonment routes an unhandled release error to the program reporter.
 
 ### Common module names
 
@@ -380,7 +380,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 ## 5. Printer
 
-- Indentation of four spaces, one statement on a line, parentheses only where they are needed. `rustfmt` is not run: it would add a tool to step 1 and changes nothing in the meaning.
+- Indentation of four spaces, one statement on a line, parenthesize binary groups to preserve nesting. `rustfmt` is not run: it would add a tool to step 1 and changes nothing in the meaning.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
 - **A loan of what is behind a pointer** is written with its reference: `(&*p).len()`. Rust refuses the silent form (R3).
 - **Warnings.** Deny unsafe operations outside explicit unsafe blocks even in unsafe functions. Allow generated naming, unused bindings, assignments, labels, mutability, unsafe blocks, parentheses and results, dead and unreachable code at the root. Allow uncommon code points only for exports that need them. Limit deprecation allowances to internal use and re-export, and unconditional recursion to routines returning Infallible. Tests reject other warnings.
@@ -404,45 +404,48 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 
 **Why no copy in the output.** The types of the runtime stand in the signatures of native files. With a copy in each output, a library would have the text of another crate than the program.
 
-| File | Owns | Needs |
+| File | Owns | Main dependencies |
 | --- | --- | --- |
 | `fault` | `Failure` holds report, source site and reporting status. Close belongs to the frame and route in part 5. | `text` for its text |
-| `place` | `inside` for an `Option`; `at` and `at_mut` for an element that is checked already; `take`, `fill` and `exchange` for a place that Rust does not follow | |
-| `space` | `Space`: storage of a variable that is empty on some ways | |
-| `function` | `Function`, `Code` and `Held` for the full native ownership interval | `fault` |
-| `guard` | `native`: guard native calls, future polls, iterator steps and destruction; `Sent`: a value whose way to another thread is proved; `Fixed`: a constant that Rust would not take as `static` | |
-| `unknown` | `Unknown` and its questions | `text` |
+| `place` | project from the original base, take and fill, address checked elements and Option payloads | |
+| `space` | incomplete Space and Fields, Borrowed views, Fixed storage and empty arrays | releases, fault |
+| `function` | Function, Code and Held for the native ownership interval | releases, steps, fault |
+| `guard` | guard native calls, future polls, iterator steps and destruction against panic | task, sequence, releases |
+| `unknown` | Unknown and its questions | text, small |
 | `number` | conversions with a check, checked arithmetic, powers, shifts | `fault` |
 | `small` | scalar formats with 16 bits | |
-| `number_text` | floats as text, `parse` | `text` |
+| `number_text` | format floats and parse numbers | small, text |
 | `unicode` | tables of Unicode 17.0: white space, case, properties | |
 | `text` | static or counted UTF-8, comparison, join and extension | |
-| `words` | trim, upper and lower, counts, bytes, characters | `text`, `unicode` |
-| `split` | split, join, also with numbers as parts, replaceAll with a text | `text`, `number_text`, `fault` |
-| `position` | `Position` and its functions | `text`, `fault` |
+| `needle` | search by one scalar or a text | text |
+| `words` | trim, case, counts, bytes and characters | text, needle, unicode, list |
+| `split` | split, separated join and text replacement | text, needle, list, fault |
+| `position` | source-relative Position and search | text, needle, list, fault |
 | `pattern`, `pattern_steps`, `pattern_search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
-| `pattern_matches` | the sequence of `findAll` | `pattern`, `sequence` |
+| `pattern_matches` | the sequence of findAll | pattern, task, sequence |
 | `pattern_create` | `new RegExp` | `pattern`, `pattern_reader` |
 | `pattern_reader` | This backend compiles the shared pattern reader into the only added file, `pattern_reader.rs`. The build and archive checker use the same pure function `stagedRoot` in `scripts/pattern-reader.mjs` to derive the exact staged `lib.rs` from its source. All other Rust sources and `Cargo.toml` stay byte-identical. | the crate itself |
-| `block` | `Block`: a block with one owner that a loan can point into | |
-| `releases` | planned release trait, recursive steps | `block`, `fault` |
+| `block` | one allocation with a stable payload address | releases, steps |
+| `steps` | nonrecursive release work stack | releases, fault |
+| `releases` | Release, TryRelease, Owned and release error precedence | fault, start |
 | `atomic` | native integer and boolean atomics, sequentially consistent load and store | |
 | `count` | plain or atomic strong and weak counts | |
-| `shared` | `Shared`, `Weak` | `block`, `count` |
-| `mutex` | lock, guard, the failure if the owner locks again | `fault` |
-| `list` | append of copies and of moved elements, remove, resize, taking elements out for a pattern, release of planned elements | `fault`, `place` |
-| `slice` | the check of an index, checked part, split, exchange | `fault`, `place` |
-| `map` | `Map`, `Set` and live entry iterators | `fault`, `place` |
-| `task` | the block of a task, its `Waker`, start, result, close | `fault` |
-| `sequence` | `Sequence`, `AsyncSequence`, the cell for an item | `task` |
-| `turns` | the loop of a thread: tasks that can go on, background tasks, the end | `task`, `inbox`, `poller`, `times`, `pool`, `events` |
-| `inbox` | what arrives from other threads | `task` |
-| `poller` | waiting for readiness on Linux and macOS | `inbox` |
-| `times` | the heap of the times that are waited for | |
-| `pool` | the threads for blocking work | `inbox` |
-| `wait` | `readable`, `writable`, `interrupt`, `sleep`, `work`, `signal`, `handler` for native files | `turns` |
-| `events` | registered provider events | `turns` |
-| `start` | an entry from its call to the exit code | `turns`, `events` |
+| `shared` | Shared and Weak, last strong and last weak release | count, releases, steps |
+| `mutex` | a lock, its guard and the failure on recursive acquisition | fault, releases, steps |
+| `list` | length, append, remove, resize, spread and planned ends | slice, releases |
+| `slice` | checked index, part, split and exchange | list, space, fault |
+| `map` | Map, Set and live entry iterators | fault, place, list, releases, steps |
+| `task` | task frame, first poll, delivery, wait and close | turns, releases, fault |
+| `sequence` | producer frames, request and item handoff, AsyncSequence | task, releases |
+| `traversal` | direct, erased and unopened synchronous producers | sequence, task |
+| `turns` | thread loop, ready queue, outstanding work and shutdown | inbox, poller, times, events |
+| `inbox` | cross-thread wake queue | poller |
+| `poller` | readiness on Linux and macOS | turns, fault |
+| `times` | heap of timer deadlines | fault |
+| `pool` | worker threads for blocking jobs | turns, guard |
+| `wait` | native readiness, sleep, timer, Signal and blocking work interface | turns, poller, times, pool |
+| `events` | provider events, exit status and unhandled reports | guard, start, turns |
+| `start` | application entry to exit code and hosted entry | task, turns, events |
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
