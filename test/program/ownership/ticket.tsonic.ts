@@ -33,6 +33,7 @@ import { Lines } from "../../../src/source/position.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindBoolean, kindError, kindNominal, kindList, kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
+import { validateBody } from "../../../src/verify/checks/coverage.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
 import { Call } from "../../../src/core/operations/call.js";
@@ -341,7 +342,9 @@ function contextOf(f: Facts, w: WaitingId | null): Context {
 
 function startAt(f: mut<Facts>, start: Start, route: RouteId | null): Id<Start> {
     const id = f.starts.add(start);
-    if (route === null) f.answers.append(new Impossible(f.proofs.add(new ResolvedEffect())));
+    const site = start.site;
+    if (is<FailedEnd>(site)) f.answers.append(f.actions.at(site.action).failure);
+    else if (route === null) f.answers.append(new Impossible(f.proofs.add(new ResolvedEffect())));
     else f.answers.append(new Possible(route));
     f.replaced.append(null);
     return id;
@@ -565,6 +568,7 @@ export function ticketCandidate(): Program {
 export function ticketTrace(): boolean {
     const program = ticketCandidate();
     const code: borrow<Verified> = program.rows.instances.at(new Id<InstanceKey>(0)).code;
+    if (!validateBody(code)) return false;
     if (!code.fails(op(8)) || !code.fails(op(11)) || code.fails(op(10)) || code.completes(op(6))) return false;
     if (code.continuations(op(0)).count !== 3 || code.facts.blocks.count() !== 12) return false;
     const pause = code.facts.pool.at(code.starts(op(11)), 3);
