@@ -5,10 +5,11 @@ import { domainBFloat16, domainFloat16, domainFloat32, domainInt16, domainInt32,
     type NumericDomain } from "@names/declarations/standard";
 import { Error, is, type mut } from "@platform/core";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
-    opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, shift } from "@syntax/tokens/operators";
+    opShiftLeft, opShiftRightUnsigned, opSubtract, shift } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
-import { modeChecked, NumericOperation, type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess,
+import type { Arithmetic, Unary } from "@core/operations/compute";
+import { modeChecked, type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "@types/domains/operators";
 import { numberType } from "../../layout/shape.js";
 import { runtimeDivide, runtimeDivideChecked, runtimeLeft, runtimeLeftChecked, runtimeMinus, runtimeModulo, type RuntimeName, runtimeNarrow,
@@ -94,7 +95,7 @@ function symbol(operator: NumericOperator): BinaryOperator {
     throw new Error("Expected an operator that all numbers have");
 }
 
-function decimalNumber(link: mut<Link>, operation: NumericOperation, left: ExpressionId, right: ExpressionId): ExpressionId {
+function decimalNumber(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opRemainder)) {
         if (domain.same(domainFloat16) || domain.same(domainBFloat16)) return runtime(link, runtimeRemainder16, left, right, null);
@@ -104,7 +105,7 @@ function decimalNumber(link: mut<Link>, operation: NumericOperation, left: Expre
 }
 
 // `//` and `%` of Mojo round down, which is the same as toward zero without a sign.
-function divided(link: mut<Link>, operation: NumericOperation, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
+function divided(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
     const domain = operation.domain;
     const rest = operation.operator.same(opRemainder);
     if (place === null && !signedInteger(domain)) return operands(link, domain, rest ? operatorModulo : operatorFloorDivide, left, right);
@@ -123,32 +124,39 @@ function unsigned(domain: NumericDomain): NumericDomain {
 }
 
 // `>>>` fills with zeros: Mojo does that for an unsigned type.
-function filled(link: mut<Link>, operation: NumericOperation, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
+function filled(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
     const domain = operation.domain;
     const other = unsigned(domain);
     const typedLeft = typed(link, domain, left);
     const bits = converted(link, other, typedLeft);
-    const shift = new NumericOperation(opShiftRight, other, operation.policy);
-    const result = shifted(link, shift, bits, right, place);
+    const result = rightShift(link, other, bits, right, place);
     return converted(link, domain, result);
 }
 
-function shifted(link: mut<Link>, operation: NumericOperation, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
-    const domain = operation.domain;
-    if (signedInteger(domain) && operation.operator.same(opShiftRightUnsigned)) return filled(link, operation, left, right, place);
-    const up = operation.operator.same(opShiftLeft);
+function rightShift(link: mut<Link>, domain: NumericDomain, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
     if (place !== null) {
         const first = typed(link, domain, left);
-        if (!up) return runtime(link, runtimeRight, first, right, place);
+        return runtime(link, runtimeRight, first, right, place);
+    }
+    const count = literal(link.tree, right) || domain.same(domainUInt32) ? right : converted(link, domain, right);
+    return operands(link, domain, operatorShiftRight, left, count);
+}
+
+function shifted(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
+    const domain = operation.domain;
+    if (signedInteger(domain) && operation.operator.same(opShiftRightUnsigned)) return filled(link, operation, left, right, place);
+    if (!operation.operator.same(opShiftLeft)) return rightShift(link, domain, left, right, place);
+    if (place !== null) {
+        const first = typed(link, domain, left);
         return runtime(link, operation.policy.same(modeChecked) ? runtimeLeftChecked : runtimeLeft, first, right, place);
     }
     // Mojo wants the count in the type of the value.
     const count = literal(link.tree, right) || domain.same(domainUInt32) ? right : converted(link, domain, right);
-    return operands(link, domain, up ? operatorShiftLeft : operatorShiftRight, left, count);
+    return operands(link, domain, operatorShiftLeft, left, count);
 }
 
 // The result of an operation with two operands. `place` is null if it cannot fail.
-export function arithmetic(link: mut<Link>, operation: NumericOperation, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
+export function arithmetic(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
     const operator = operation.operator;
     if (floating(operation.domain)) return decimalNumber(link, operation, left, right);
     if (operator.same(opPower)) {
@@ -163,7 +171,7 @@ export function arithmetic(link: mut<Link>, operation: NumericOperation, left: E
     return runtime(link, name, first, right, place);
 }
 
-export function single(link: mut<Link>, operation: NumericOperation, operand: ExpressionId, place: ExpressionId | null): ExpressionId {
+export function single(link: mut<Link>, operation: Unary, operand: ExpressionId, place: ExpressionId | null): ExpressionId {
     if (operation.operator.same(opPositive)) return operand;
     const value = typed(link, operation.domain, operand);
     if (!operation.operator.same(opNegate)) return unary(link.tree, operatorComplement, value);

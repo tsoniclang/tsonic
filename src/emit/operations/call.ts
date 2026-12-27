@@ -1,8 +1,8 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { BuiltInTarget, type Call, OpenTarget, SlotTarget, ValueTarget } from "@core/operations/call";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
+import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
+import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { builtError, builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
@@ -121,7 +121,6 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
 
 export function call(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
     const target = operation.target;
-    if (is<OpenTarget>(target)) throw new Error("A body of an instance has a call of a template");
     if (is<BuiltInTarget>(target)) {
         const value = builtIn(frame, source, id, operation, target);
         if (value !== null) finish(frame, source, variables, id, value);
@@ -134,5 +133,6 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         const value = direct(frame, source, operation, target);
         return finish(frame, source, variables, id, value);
     }
+    if (!is<Id<ExternalKey>>(target)) throw new Error("Expected a closed call target");
     libraryCall(frame, source, variables, id, operation);
 }

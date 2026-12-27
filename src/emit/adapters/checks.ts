@@ -9,7 +9,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { opDivide } from "@syntax/tokens/operators";
 import { kindBoolean } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
-import { modeChecked, NumericOperation } from "@types/domains/operators";
+import { modeChecked } from "@types/domains/operators";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression } from "../../tree/expression.js";
@@ -133,8 +133,7 @@ export function division(frame: mut<Frame>, source: Source, op: Arithmetic, firs
     const empty = binary(frame.link.tree, operatorEqual, right, zero);
     const record = noted(frame.link, origin, 2, "");
     const failure = block(frame.link, new Evaluate(record, true));
-    const operation = new NumericOperation(op.operator, op.domain, op.policy);
-    const value = arithmetic(frame.link, operation, left, right, null);
+    const value = arithmetic(frame.link, op, left, right, null);
     let valid = block(frame.link, new Assign(result, value));
     const invalid = overflow(frame.link, op, left, right, type);
     if (invalid !== null) {

@@ -1,12 +1,12 @@
 import { Id } from "@base/identity/id";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "@core/operations/compute";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, Unary } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import type { Constant } from "@core/storage/constant";
 import type { SlotId } from "@core/storage/slot";
 import { NumericDomain } from "@names/declarations/standard";
 import { Error, is, type mut } from "@platform/core";
 import { opDivide, opRemainder } from "@syntax/tokens/operators";
-import { compareIdentity, compareText, NumericOperation, PlainSubject, positions } from "@types/domains/operators";
+import { compareIdentity, compareText, PlainSubject, positions } from "@types/domains/operators";
 import { runtimeCompareplaces, runtimeSameobject, runtimeSameplace } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicStaticString } from "../../tree/intrinsic.js";
@@ -79,10 +79,10 @@ function compared(frame: mut<Frame>, source: Source, id: OperationId, operation:
 }
 
 export function compute(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Compute): void {
-    if (is<OpenCompute>(operation)) throw new Error("A body of an instance has an operation of a template");
     if (is<Bound>(operation)) return bound(frame, source, id, operation);
     if (is<Test>(operation)) return test(frame, source, variables, operation);
     if (is<Find>(operation)) return find(frame, source, variables, id, operation);
+    if (!is<Arithmetic | Unary | Compare | Not | Convert>(operation)) throw new Error("Expected a closed computation");
     simple(frame, source, variables, id, operation);
 }
 
@@ -115,7 +115,7 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId, operation: 
         const right = operand(frame, source, operation.right);
         if (device && operation.fails) return division(frame, source, operation, left, right);
         const place = placeOf(frame, source, id, operation.fails);
-        return arithmetic(frame.link, new NumericOperation(operation.operator, operation.domain, operation.policy), left, right, place);
+        return arithmetic(frame.link, operation, left, right, place);
     }
     if (is<Convert>(operation)) {
         if (device && operation.fails) return deviceNumber(frame, source, id, operation);
@@ -126,5 +126,5 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     if (device && operation.fails) return deviceNumber(frame, source, id, operation);
     const value = operand(frame, source, operation.operand);
     const place = placeOf(frame, source, id, operation.fails);
-    return single(frame.link, new NumericOperation(operation.operator, operation.domain, operation.policy), value, place);
+    return single(frame.link, operation, value, place);
 }
