@@ -243,7 +243,12 @@ function castExpression(symbols: Symbols, value: Cast): string {
 
 function binaryExpression(symbols: Symbols, value: Binary): string {
     const first = operand(symbols, value.left);
-    if (value.text) return `(Text.Compare(${first}, ${operand(symbols, value.right)}) ${value.operator} 0)`;
+    if (value.text) {
+        const other = operand(symbols, value.right);
+        if (value.operator === "==") return `Text.Equal(${first}, ${other})`;
+        if (value.operator === "!=") return `!Text.Equal(${first}, ${other})`;
+        return `(Text.Compare(${first}, ${other}) ${value.operator} 0)`;
+    }
     if (value.operator === "same" || value.operator === "different") {
         const prefix = value.operator === "same" ? "" : "!";
         return `${prefix}${first}.Same(${operand(symbols, value.right)})`;

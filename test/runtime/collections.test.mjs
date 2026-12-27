@@ -11,6 +11,7 @@ static class Messages { internal const string Bounds="index", Order="order", Key
 const policy = `
 struct Key : KeyPolicy<int>
 {
+    public static bool Releases => true;
     public static uint Hash(int k) { ++Probe.lookups; return 1; }
     public static bool Equal(int a, int b) => a % 10 == b % 10;
     public static void End(ref int key) { Probe.trace += "K" + key; key = 0; }
@@ -277,6 +278,7 @@ class Probe
     static MapBlock<int,int,Counted,PlainItems<int>> map;
     struct Counted : KeyPolicy<int>
     {
+        public static bool Releases => false;
         [ThreadStatic] public static int calls;
         public static uint Hash(int key) { ++calls; return (uint)key; }
         public static bool Equal(int a, int b) => a == b;

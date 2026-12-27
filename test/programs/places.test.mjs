@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { application, moduleSource } from "../support/project.mjs";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -84,7 +84,10 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     if (table["one"] !== 2) throw new Error("stale entry");
     table.set("one", 1);
     let order: int32 = 0;
-    for (const entry of table) order = order * 10 + entry.value;
+    for (const entry of table) {
+        if (entry.key !== "two" && entry.key !== "one") throw new Error("wrong key");
+        order = order * 10 + entry.value;
+    }
     let rows: int32[] = [3,4];
     let total: int32 = 0;
     for (const x of rows) {
@@ -96,11 +99,14 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     let last: uint32 = 0;
     for (const c of "a😀") last = c;
     if (total !== 11 || last !== 128512) throw new Error("traversal");
-    while (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) {}
+    if (first === null || first !== 1 || second === null || second !== 3 || order !== 21 || table["one"] !== 1 || table.has("three")) throw new Error("wrong order or value");
 }
 `);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const code = moduleSource(cwd);
+    assert.match(code, /!Text\.Equal\(/);
+    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    assert.match(types, /AggressiveInlining\)\]\s+internal static T\d+ From\(int\? value\)/);
     assert.doesNotMatch(code, /uint link\d+|\.Get\([^;]+, out /);
     assert.match(code, /\.TryNextLive\(ref scan/);
     assert.match(code, /\.TryNextScalar\(ref scan/);

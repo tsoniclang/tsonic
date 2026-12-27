@@ -84,6 +84,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
         const name = item.type.keyword;
         const armIndex = item.tags[0];
         const field = typeName(item.fields[0]);
+        lines.add("    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
         lines.add(`    internal static ${name} From(${field}? value) => value.HasValue`);
         lines.add(`        ? new ${name} { Tag = ${armIndex}U, Data = new Payload { a${armIndex} = value.Value } } : default;`);
     }

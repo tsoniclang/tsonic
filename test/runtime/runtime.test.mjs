@@ -120,6 +120,12 @@ class Probe
         source.End();
         if (!part.Counted || Text.Code(at) != 65536 || Text.CharacterCount(part) != 1) throw new Exception();
         if (Text.Offset16(Text.Literal("β𐀀"), at) != 1) throw new Exception();
+        if (!Text.Equal(part, Text.Literal("𐀀")) || Text.Equal(part, Text.Literal("𐀁")) ||
+            Text.Equal(part, Text.Literal("𐀀!")) || !Text.Equal(empty, default(Text))) throw new Exception();
+        var foreign = Text.Start(Text.Literal("δ𐀀"));
+        try { Text.Equal(at, foreign); throw new Exception(); }
+        catch (Fault error) when (error.Message == Messages.Foreign) {}
+        foreign.End();
         try { Text.Offset16(part, at); throw new Exception(); }
         catch (Fault error) when (error.Message == Messages.Foreign) {}
         var bytes = Text.ToBytes(part);
@@ -166,7 +172,12 @@ class Probe
             !map.TryNextLive(ref scan, out uint second) || map.KeyAt(second) != 90) throw new Exception();
         map.ValueAt(map.Require(1)) = 22;
         if (map.Get(1) != 22 || map.Get(2) != null) throw new Exception();
+        map.Clear();
+        if (map.Count() != 0 || map.Get(1) != null) throw new Exception();
+        map.Put(1, 17);
+        if (map.Get(1) != 17) throw new Exception();
         map.End();
+        if (map.HasStorage) throw new Exception();
     }
 }`);
 });

@@ -43,7 +43,7 @@ internal struct MapBlock<K, V, Policy, Values>
     internal void End()
     {
         if (!HasStorage) return;
-        try { Clear(); }
+        try { if (Policy.Releases || Values.Releases) Clear(); }
         finally
         {
             unsafe

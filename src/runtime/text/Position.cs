@@ -43,14 +43,12 @@ internal partial struct Text
 
     internal static uint Offset16(Text value, Position at)
     {
-        Text other = at.Source;
-        unsafe
-        {
-            if (value.units != other.units || (value.Data != other.Data && Compare(value, other) != 0))
-                throw new Fault(Messages.Foreign);
-        }
+        if (!Equal(value, at.Source)) throw new Fault(Messages.Foreign);
         return at.Offset;
     }
+
+    internal static bool Equal(Position left, Position right) =>
+        left.Offset == Offset16(left.Source, right);
 
     internal static int Compare(Position left, Position right) =>
         left.Offset.CompareTo(Offset16(left.Source, right));

@@ -1,10 +1,24 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
 
 // Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool Equal(Text first, Text second)
+    {
+        if (first.units != second.units) return false;
+        unsafe
+        {
+            if (first.Data == second.Data) return true;
+            if (first.units > int.MaxValue) return Compare(first, second) == 0;
+            int size = (int)first.units;
+            return new ReadOnlySpan<char>(first.Data, size).SequenceEqual(new ReadOnlySpan<char>(second.Data, size));
+        }
+    }
+
     internal static int Compare(Text left, Text right)
     {
         uint common = Math.Min(left.units, right.units);
