@@ -40,7 +40,7 @@ export class Builder {
     blocks: Rows<Block>;
 
     constructor() {
-        this.tree = new Tree();
+        this.tree = new Tree("main.ts");
         this.values = new IdList<Expression>();
         this.fields = new IdList<FieldValue>();
         this.parameters = new IdList<Binding>();
@@ -97,7 +97,7 @@ function unaryOperator(text: string): UnaryOperator {
 export function createBuilder(): Builder { return new Builder(); }
 export function print(builder: Builder): PrintedModule { return printModule(builder.tree); }
 // What is added from now on comes from this place, or from none for zero.
-export function mark(builder: mut<Builder>, line: uint32, column: uint32): uint32 { return builder.tree.mark(new Mark(line, column)); }
+export function mark(builder: mut<Builder>, line: uint32, column: uint32, source: string): uint32 { return builder.tree.mark(new Mark(source, line, column)); }
 export function from(builder: mut<Builder>, number: uint32): void { builder.tree.from(number); }
 
 export function gatherValue(builder: mut<Builder>, id: uint32): void { builder.values.append(expression(id)); }
@@ -308,7 +308,7 @@ export function start(entry: string, name: string, waits: boolean): Project {
     let made = new Project();
     const main = new JavaScriptExport(entry, null, name, createList<string>(), "Direct");
     const file = startModule(main, waits);
-    appendRow(made.files, file);
+    appendRow(made.files, move(file));
     return move(made);
 }
 export function useRuntime(project: mut<Project>): void {

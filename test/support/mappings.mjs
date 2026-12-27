@@ -21,7 +21,7 @@ function numbers(segment) {
 
 // For each line of the output its segments { column, source }. `source` is [line, column], or null for a segment without one.
 export function decoded(mappings) {
-    let line = 0, column = 0;
+    let index = 0, line = 0, column = 0;
     return mappings.split(";").map(row => {
         let at = 0;
         return row === "" ? [] : row.split(",").map(segment => {
@@ -30,11 +30,12 @@ export function decoded(mappings) {
             assert.ok(at + parts[0] >= at, "a segment before the last one");
             at += parts[0];
             if (parts.length === 1) return { column: at, source: null };
-            assert.equal(parts[1], 0, "one source");
+            index += parts[1];
+            assert.ok(index >= 0);
             line += parts[2];
             column += parts[3];
             assert.ok(line >= 0 && column >= 0);
-            return { column: at, source: [line, column] };
+            return { column: at, index, source: [line, column] };
         });
     });
 }

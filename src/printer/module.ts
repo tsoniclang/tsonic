@@ -1,4 +1,5 @@
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import type { List } from "@platform/list";
+import { move, type owned, is, type mut, type uint32 } from "@platform/core";
 import { ConstantItem, Export, FunctionItem, Import, NamedDeprecation, Reexport, type ModuleItem } from "../tree/module.js";
 import type { Tree } from "../tree/tree.js";
 import { Code } from "./code.js";
@@ -25,11 +26,13 @@ function source(out: mut<Writer>, specifier: string): void {
 }
 
 // A module as text, and the field `mappings` of its source map.
-export class PrintedModule implements ImplicitlyCopyable {
+export class PrintedModule {
+    sources: List<string> | null;
     readonly text: string;
     readonly mappings: string;
 
-    constructor(text: string, mappings: string) {
+    constructor(text: string, mappings: string, sources: owned<List<string> | null>) {
+        this.sources = move(sources);
         this.text = text;
         this.mappings = mappings;
     }
@@ -82,5 +85,5 @@ export function printModule(tree: Tree): PrintedModule {
     }
     const text = code.out.finish();
     const mappings = code.out.mappings();
-    return new PrintedModule(text, mappings);
+    return new PrintedModule(text, mappings, code.out.paths());
 }

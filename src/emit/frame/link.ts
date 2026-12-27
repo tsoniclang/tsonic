@@ -126,10 +126,10 @@ export class Link {
     private problemAt: Origin | null;
 
     constructor(program: Program, links: Links, file: uint32) {
-        this.tree = new Tree();
         this.links = links;
         this.id = links.modules.at(file).module;
         this.module = program.module(links.modules.at(file).module);
+        this.tree = new Tree(this.module.path);
         this.imports = createList<Import>();
         this.items = createList<ModuleItem>();
         this.runtimeNames = new TextIndex(0xffff_fff0);
@@ -184,12 +184,13 @@ export class Link {
         this.from(program, origin);
     }
 
-    // What is added to the tree from now on comes from this place. An operation can come from another module, and then the place stays.
+    // What is added to the tree from now on comes from this place. Resolve the path and position in the same module.
     from(this: mut<Link>, program: Program, origin: Origin): void {
         const site = program.site(origin);
-        if (!site.module.same(this.id)) return;
+        const module = site.module.same(this.id) ? this.module : program.module(site.module);
+        if (module.language()) return this.tree.from(0);
         const position = program.position(site.module, site.start);
-        const number = this.tree.mark(new Mark(position.line, position.column));
+        const number = this.tree.mark(new Mark(module.path, position.line, position.column));
         this.tree.from(number);
     }
 

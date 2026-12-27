@@ -134,7 +134,7 @@ export function emitModule(program: Program, layout: Layout, links: Links, file:
     if (refused !== null) return refused;
     link.needs(runtime);
     link.finish();
-    const empty = new Tree();
+    const empty = new Tree("");
     const tree = move(link.tree);
     link.tree = move(empty);
     return move(tree);

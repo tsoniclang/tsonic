@@ -14,6 +14,7 @@ import type { Statement } from "./statement.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
+    readonly home: string;
     bindings: Rows<Binding>;
     private deprecated: PairIndex;
     private messages: Rows<string>;
@@ -29,7 +30,8 @@ export class Tree {
     private ofExpressions: RowMarks;
     private ofStatements: RowMarks;
 
-    constructor() {
+    constructor(home: string) {
+        this.home = home;
         this.bindings = new Rows<Binding>();
         this.deprecated = new PairIndex();
         this.messages = new Rows<string>();

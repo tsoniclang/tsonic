@@ -22,6 +22,8 @@ import { JavaScriptFile } from "./files.js";
 import { bindingRows, exportRows, type JavaScriptBinding, type JavaScriptExport } from "./manifest.js";
 import { startModule, startPath } from "./start.js";
 
+export { JavaScriptFile } from "./files.js";
+
 // The thread that the output is for, and the file that starts an application.
 export class Startup implements ImplicitlyCopyable {
     readonly profile: string;
@@ -83,9 +85,10 @@ function translate(program: Program, layout: Layout, links: Links, runtime: mut<
         const tree = emitModule(program, layout, links, file, runtime);
         if (is<Refusal>(tree)) return tree;
         if (is<InternalError>(tree)) return move(tree);
-        const printed = printModule(tree);
-        const module = program.module(links.modules.at(file).module);
-        appendRow(files, new JavaScriptFile(links.modules.at(file).path, printed.text, module.language() ? null : module.path, printed.mappings));
+        let printed = printModule(tree);
+        const sources = move(printed.sources);
+        printed.sources = null;
+        appendRow(files, new JavaScriptFile(links.modules.at(file).path, printed.text, move(sources), printed.mappings));
     }
     return move(files);
 }

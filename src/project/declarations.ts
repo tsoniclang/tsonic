@@ -124,7 +124,7 @@ function signature(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: J
 }
 
 function root(d: mut<Declaration>, types: PublicTypes, module: OutputModule, entries: List<Entry>, rows: List<JavaScriptExport>): string {
-    d.out = new Writer();
+    d.out = new Writer("");
     aliases(d, types, module);
     let hasDefault = false;
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {

@@ -1,18 +1,17 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import { move, type owned } from "@platform/core";
+import type { List } from "@platform/list";
 
-// A generated file of the output. The runtime files are copied by the caller.
-export class JavaScriptFile implements ImplicitlyCopyable {
+// Only mapped output has a source list. The indices are those in mappings.
+export class JavaScriptFile {
     readonly path: string;
     readonly text: string;
-    // The path of the source file, as messages show it, or null for a text that comes from none.
-    readonly source: string | null;
-    // The field of that name of a source map with this one source.
+    readonly sources: List<string> | null;
     readonly mappings: string;
 
-    constructor(path: string, text: string, source: string | null, mappings: string) {
+    constructor(path: string, text: string, sources: owned<List<string> | null>, mappings: string) {
         this.path = path;
         this.text = text;
-        this.source = source;
+        this.sources = move(sources);
         this.mappings = mappings;
     }
 }

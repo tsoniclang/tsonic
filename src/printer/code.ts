@@ -37,7 +37,7 @@ export class Code {
     constructor(tree: Tree) {
         this.tree = tree;
         this.names = new Names(tree.bindings.count());
-        this.out = new Writer();
+        this.out = new Writer(tree.home);
         this.spine = new IdList<Expression>();
         this.wrapped = new Uint32Vector(0xffff_ffff);
         this.repeats = new Repeats();
@@ -101,7 +101,7 @@ export class Code {
             if (wrap) this.out.text("(");
             const next = this.first(row);
             if (next === null) {
-                this.called(mark);
+                if (is<Reference>(row) || is<Intrinsic>(row)) this.called(mark);
                 this.leaf(current);
                 if (wrap) this.out.text(")");
                 break;
@@ -385,6 +385,7 @@ export class Code {
         this.out.line();
         if (!again) return;
         const text = this.out.recorded();
+        if (text === null) return;
         this.repeats.keep(id, new Kept(text, this.out.row - before, 1, row.rest));
     }
 
@@ -449,6 +450,8 @@ export class Code {
             this.out.text(" else ");
             const only = no.count === 1 ? this.tree.statement(no, 0) : null;
             if (only === null || !is<If>(only)) return this.block(no);
+            const second = this.tree.identity(no, 0);
+            this.fromStatement(second);
             row = only;
         }
     }

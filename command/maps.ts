@@ -1,12 +1,17 @@
-// Source maps: a file beside each module, and the line of the module that names it.
+// A map beside each module, and the line that names it.
 import { quoted } from "@command/output/json";
+import { List, rowAt, rowCount } from "@platform/list";
+import { pathTo } from "./reader";
 
 export function mapPath(module: string): string { return `${module}.map`; }
 
-// Both files are in the same folder.
 export function mapComment(module: string): string { return `//# sourceMappingURL=${mapPath(module)}\n`; }
 
-// `source` is the path of the source from the folder of the map, as a URL. The text of the source is not in the map.
-export function mapText(source: string, mappings: string): string {
-    return `{ "version": 3, "sources": [${quoted(source)}], "names": [], "mappings": "${mappings}" }\n`;
+export function mapText(folder: string, sources: List<string>, mappings: string): string {
+    let paths = "";
+    for (let i: uint32 = 0; i < rowCount(sources); i += 1) {
+        if (i !== 0) paths += ", ";
+        paths += quoted(pathTo(folder, rowAt(sources, i)));
+    }
+    return `{ "version": 3, "sources": [${paths}], "names": [], "mappings": "${mappings}" }\n`;
 }

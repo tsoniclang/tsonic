@@ -1,6 +1,6 @@
 // The target `js`.
 import type { InputBytes } from "@platform/input";
-import { rowAt, rowCount } from "@platform/list";
+import { List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
@@ -16,13 +16,13 @@ import { Installed, Target } from "@command/target";
 import { join } from "node:path";
 import type { JavaScriptRequest } from "../src/selection/request";
 import { createChoices, createOptions, emitJavaScript, prepareJavaScript, selectEntry, selectName } from "../src/index";
-import { JavaScriptProject } from "../src/project/emission";
+import { JavaScriptFile, JavaScriptProject } from "../src/project/emission";
 import type { InternalError } from "../src/selection/diagnostic";
 import { describe } from "./describe";
 import { link } from "./links";
 import { manifestText } from "./manifest";
 import { mapComment, mapPath, mapText } from "./maps";
-import { Reader, input, pathTo, program, runtime } from "./reader";
+import { Reader, input, program, runtime } from "./reader";
 import { configure } from "./settings";
 
 export class JavaScript implements Target {
@@ -104,18 +104,18 @@ npx tsonic new js`;
 function write(project: JavaScriptProject, output: mut<Output>, folder: string): void {
     const real = realFolder(folder);
     for (let i: uint32 = 0; i < rowCount(project.declarations); i += 1) {
-        const file = rowAt(project.declarations, i);
+        const file: borrow<JavaScriptFile> = rowAt(project.declarations, i);
         output.text(file.path, file.text);
     }
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
-        const file = rowAt(project.files, position);
-        const source = file.source;
-        if (source === null) {
+        const file: borrow<JavaScriptFile> = rowAt(project.files, position);
+        const sources: borrow<List<string> | null> = file.sources;
+        if (sources === null) {
             output.text(file.path, file.text);
             continue;
         }
         output.text(file.path, file.text + mapComment(file.path));
-        output.text(mapPath(file.path), mapText(pathTo(real, source), file.mappings));
+        output.text(mapPath(file.path), mapText(real, sources, file.mappings));
     }
     for (let position: uint32 = 0; position < rowCount(project.runtime); position += 1) {
         const name = rowAt(project.runtime, position);

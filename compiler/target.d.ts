@@ -23,8 +23,8 @@ export interface ExternalSite {
     readonly locations: boolean;
     readonly arity: number;
 }
-// `source` is the path of the source file as messages show it, and `mappings` the field of a source map with this one source.
-export interface JavaScriptFile { readonly path: string; readonly text: string; readonly source: string | null; readonly mappings: string }
+// The paths in source-index order, or null for a file without a source map.
+export interface JavaScriptFile { readonly path: string; readonly text: string; readonly sources: readonly string[] | null; readonly mappings: string }
 export interface TakeBack {
     readonly entry: number;
     readonly parameter: number;

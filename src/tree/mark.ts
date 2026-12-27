@@ -1,17 +1,19 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 
-// A place in the source file of the module. The line and the column begin with 0, and a column counts units of UTF-16.
+// A place in one of the source files. The line and the column begin with 0, and a column counts units of UTF-16.
 export class Mark implements ImplicitlyCopyable {
+    readonly source: string;
     readonly line: uint32;
     readonly column: uint32;
 
-    constructor(line: uint32, column: uint32) {
+    constructor(source: string, line: uint32, column: uint32) {
+        this.source = source;
         this.line = line;
         this.column = column;
     }
 
-    same(other: Mark): boolean { return this.line === other.line && this.column === other.column; }
+    same(other: Mark): boolean { return this.source === other.source && this.line === other.line && this.column === other.column; }
 }
 
 // The number of the mark of each row of one table. Rows are only added, so a number counts for all rows up to the next change.

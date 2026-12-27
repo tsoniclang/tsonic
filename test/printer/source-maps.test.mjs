@@ -48,9 +48,14 @@ function calls(seed) {
     return { items, marks };
 }
 
+let printer;
+function client() {
+    return printer ??= compileClient("test/output/client.ts", { contracts: target.contracts });
+}
+
 test("each call and each throw has its place, for a reader of the standard and for Node", async () => {
     // 0.2.0 compiles the client, and runs only on its own Node. The other tests of this file run on each one.
-    const api = await compileClient("test/output/client.ts", { contracts: target.contracts });
+    const api = await client();
     let found = 0;
     for (let seed = 1; seed <= 400; seed += 1) {
         const { items, marks } = calls(seed), { text, mappings } = printed(api, items), rows = decoded(mappings);
@@ -70,6 +75,48 @@ test("each call and each throw has its place, for a reader of the standard and f
         }
     }
     assert.ok(found > 5000);
+});
+
+test("foreign paths use only reported marks and put home first even after a foreign call", async () => {
+    const api = await client();
+    for (const withHome of [false, true]) {
+        const binding = { wanted: "check" };
+        const call = path => ({
+            kind: "invoke", callee: { kind: "reference", binding }, inputs: [], mark: [1, 7, path],
+        });
+        const paths = ["a.ts", "b.ts", "a.ts", ...withHome ? ["main.ts", "b.ts"] : []];
+        const body = paths.map(path => ({ kind: "evaluate", value: call(path) }));
+        body.push({ kind: "return", value: { kind: "text", value: "end", mark: [0, 0, "unused.ts"] } });
+        const { sources, text, mappings } = printed(api, [{ kind: "function", binding, star: false, parameters: [], body }]);
+        assert.deepEqual(sources, withHome ? ["main.ts", "a.ts", "b.ts"] : ["a.ts", "b.ts"]);
+        const rows = decoded(mappings);
+        const map = new SourceMap({ version: 3, sources, names: [], mappings });
+        const calls = [...text.matchAll(/^ +check\(/gm)];
+        assert.equal(calls.length, paths.length);
+        for (const [i, item] of calls.entries()) {
+            const [line, column] = placeAt(text, item.index + item[0].indexOf("check"));
+            const segment = rows[line].findLast(part => part.column <= column);
+            assert.deepEqual([sources[segment.index], segment.source], [paths[i], [1, 7]]);
+            assert.equal(map.findEntry(line, column).originalSource, paths[i]);
+        }
+    }
+});
+
+test("a repeated tail preserves marked calls and ends a preceding mapped range", async () => {
+    const api = await client(), binding = { wanted: "check" };
+    const call = mark => ({ kind: "evaluate", value: { kind: "invoke", callee: { kind: "reference", binding }, inputs: [], mark } });
+    const blank = { kind: "evaluate", value: { kind: "text", value: "blank" } };
+    const tail = { kind: "tail", statement: call([3, 7]), rest: { kind: "tail", statement: blank, rest: blank } };
+    const body = Array.from({ length: 6 }, () => [call([2, 1]), tail]).flat();
+    const { text, mappings } = printed(api, [{ kind: "function", binding, star: false, parameters: [], body }]);
+    const rows = decoded(mappings);
+    const calls = [...text.matchAll(/^ +check\(/gm)];
+    assert.equal(calls.length, 12);
+    for (const [index, match] of calls.entries()) {
+        const [line, column] = placeAt(text, match.index + match[0].indexOf("check"));
+        assert.deepEqual(sourceOf(rows, line, column), index % 2 ? [3, 7] : [2, 1]);
+        if (index % 2) assert.equal(rows[line + 1][0].source, null);
+    }
 });
 
 // `program` ends with an error. The answer has the lines "function file:line" of its stack.
@@ -172,7 +219,11 @@ export function main(): void {
 });
 
 test("a map names its source from its own folder, and nothing else names the map", () => {
-    const { cwd } = compile({ "main.ts": "export function main(): void {}" }), read = file => readFileSync(join(cwd, "out", file), "utf8");
+    const empty = compile({ "main.ts": "export function main(): void {}" });
+    const blank = JSON.parse(readFileSync(join(empty.cwd, "out/module0.mjs.map"), "utf8"));
+    assert.deepEqual(blank.sources, []);
+    assert.equal(blank.mappings, "");
+    const { cwd } = compile({ "main.ts": 'export function main(): void { throw new Error("test"); }' }), read = file => readFileSync(join(cwd, "out", file), "utf8");
     const map = JSON.parse(read("module0.mjs.map"));
     assert.deepEqual(Object.keys(map), ["version", "sources", "names", "mappings"]);
     assert.deepEqual([map.version, map.sources, map.names], [3, ["../main.ts"], []]);
@@ -218,7 +269,7 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     }
     const expected = files(node);
     assert.deepEqual(files(bytes), expected);
-    const { text, mappings } = expected.find(file => file.source !== null);
+    const { text, mappings } = expected.find(file => file.sources !== null);
     assert.ok(text.includes('"é漢😀\\u2028a\\u2029b\\n\\x01c"'), text);
     const at = text.indexOf("π漢𝒳()", text.indexOf("é漢😀"));
     assert.ok(at > text.indexOf("é漢😀"), text);
@@ -227,4 +278,40 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     const errors = structuredClone(check(node, bad).diagnostics);
     assert.equal(errors[0].site.start, bad.indexOf("missing"));
     assert.deepEqual(structuredClone(check(bytes, bad).diagnostics), errors);
+});
+
+test("nested calls retain their own columns across a saved input, an indirect call and an else if", async () => {
+    const api = await client();
+    const [f, g, h, x, saved] = ["f", "g", "h", "x", "saved"].map(wanted => ({ wanted }));
+    const ref = binding => ({ kind: "reference", binding });
+    const invoke = (callee, column, ...inputs) => ({ kind: "invoke", callee, inputs, mark: [7, column] });
+    for (const keep of [false, true]) {
+        const first = invoke(ref(g), 14, ref(x)), last = invoke(ref(h), 20);
+        const body = [
+            { kind: "if", test: ref(x), yes: [], mark: [1, 0], no: [
+                { kind: "if", test: ref(x), yes: [], no: null, mark: [2, 6] },
+            ] },
+            { kind: "evaluate", value: invoke({ kind: "element", object: ref(f), index: ref(x) }, 32, ref(x)) },
+            { kind: "evaluate", value: invoke({ kind: "arrow", parameters: [], body: [] }, 41) },
+        ];
+        if (keep) body.push({ kind: "constant", binding: saved, value: first });
+        body.push({ kind: "return", value: invoke(ref(f), 12, keep ? ref(saved) : first, last), mark: [7, 5] });
+        const { text, mappings, sources } = printed(api, [{ kind: "function", binding: { wanted: "run" }, star: false, parameters: [f, g, h, x], body }]);
+        const rows = decoded(mappings), map = new SourceMap({ version: 3, names: [], mappings, sources });
+        const at = (term, expected, skip = 0) => {
+            const start = text.indexOf(term);
+            assert.notEqual(start, -1, text);
+            const [line, column] = placeAt(text, start + skip);
+            assert.deepEqual(sourceOf(rows, line, column), expected, text);
+            const entry = map.findEntry(line, column);
+            assert.deepEqual([entry.originalLine, entry.originalColumn], expected, text);
+        };
+        at("else if", [2, 6], 5);
+        at("f[x](", [7, 32], 4);
+        at(")()", [7, 41], 1);
+        at("return ", [7, 5]);
+        at("return f(", [7, 12], 7);
+        at("g(x)", [7, 14]);
+        at("h()", [7, 20]);
+    }
 });

@@ -1,5 +1,5 @@
 // Turns the plain objects of generate.mjs into a Tree of the compiler and prints it. The answer has the text and the mappings.
-// An expression or a statement can have its place in the source as `mark: [line, column]`.
+// An expression or a statement can have its place in the source as `mark: [line, column, optional path]`.
 function once(map, key, make) {
     if (!map.has(key)) map.set(key, make());
     return map.get(key);
@@ -30,7 +30,7 @@ function routine(state, row) {
 // Rows inside of others have marks of their own, so the one of this row counts again after them.
 function within(state, row, add) {
     const before = state.current;
-    state.current = row.mark === undefined ? 0 : state.api.mark(state.b, ...row.mark);
+    state.current = row.mark === undefined ? 0 : state.api.mark(state.b, row.mark[0], row.mark[1], row.mark[2] ?? "main.ts");
     state.api.from(state.b, state.current);
     const id = add(state, row);
     state.current = before;

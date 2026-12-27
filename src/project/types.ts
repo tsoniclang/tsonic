@@ -35,12 +35,12 @@ export class Declaration {
 
     constructor(count: uint32, prefix: string) {
         this.prefix = prefix;
-        this.out = new Writer();
+        this.out = new Writer("");
         this.labels = zeros(count);
         this.pending = new IdList<TypeRow>();
         this.expanding = false;
         this.branded = zeros(count);
-        this.brands = new Writer();
+        this.brands = new Writer("");
         this.hasBrands = false;
     }
 

@@ -1,4 +1,7 @@
-import { type ImplicitlyCopyable, Error, type mut, type uint32 } from "@platform/core";
+import { TextIndex } from "@base/text/text-index";
+import { appendRow, createList, type List } from "@platform/list";
+import { concat } from "../platform/format.js";
+import { type ImplicitlyCopyable, move, Error, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
 import { appendText, createText, finishText, type TextPieces } from "@platform/unicode";
 import type { Mark } from "../tree/mark.js";
@@ -33,12 +36,23 @@ export class Mapping {
     // Whether the line has a segment.
     private begun: boolean;
     // The place of the last segment that has one.
+    private readonly home: string;
+    private usedHome: boolean;
+    private foreign: TextIndex;
+    private source: uint32;
+    // Before the first source delta, only if a foreign segment precedes home.
+    private head: string | null;
     private sourceLine: uint32;
     private sourceColumn: uint32;
     // The number of the mark of the last segment, or zero if it has no place in the source.
     private last: uint32;
 
-    constructor() {
+    constructor(home: string) {
+        this.home = home;
+        this.usedHome = false;
+        this.foreign = new TextIndex(0xffff_fff0);
+        this.source = 0;
+        this.head = null;
         this.out = createText();
         this.line = 0;
         this.column = 0;
@@ -65,14 +79,41 @@ export class Mapping {
         this.begun = true;
         this.last = number;
         if (mark === null) return;
-        // There is one source.
-        appendText(this.out, "A");
+        this.path(mark.source);
         const line = difference(this.sourceLine, mark.line);
         this.write(line);
         const column = difference(this.sourceColumn, mark.column);
         this.write(column);
         this.sourceLine = mark.line;
         this.sourceColumn = mark.column;
+    }
+
+    // Reserve index zero for home. With no home, every foreign index
+    // decreases by one, so just the first delta changes.
+    private path(this: mut<Mapping>, path: string): void {
+        let next: uint32 = 0;
+        if (path === this.home) this.usedHome = true;
+        else {
+            const index = this.foreign.intern(path);
+            if (index === null) throw new Error("Too many source paths");
+            next = index + 1;
+        }
+        if (!this.usedHome && this.source === 0) {
+            this.head = finishText(this.out);
+            this.out = createText();
+        } else {
+            const delta = difference(this.source, next);
+            this.write(delta);
+        }
+        this.source = next;
+    }
+
+    paths(): List<string> | null {
+        if (this.home === "" && this.foreign.count() === 0) return null;
+        let paths = createList<string>();
+        if (this.usedHome) appendRow(paths, this.home);
+        for (let i: uint32 = 0; i < this.foreign.count(); i += 1) appendRow(paths, this.foreign.key(i));
+        return move(paths);
     }
 
     // Groups of five bits, the lowest first.
@@ -88,6 +129,9 @@ export class Mapping {
     // Node does not see a segment without a source if it is the last thing.
     finish(this: mut<Mapping>): string {
         if (this.last === 0 && this.begun) appendText(this.out, ";");
-        return finishText(this.out);
+        const text = finishText(this.out);
+        const head = this.head;
+        if (head === null) return text;
+        return concat(concat(head, this.usedHome ? "C" : "A"), text);
     }
 }
