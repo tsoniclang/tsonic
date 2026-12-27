@@ -50,7 +50,8 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | test/command/exports.test.mjs | static resolution of defining bindings, stars, cycles and class methods | |
 | test/command/command.test.mjs | the cases in `command/contract` of `tsonic`, failures while writing, builds at the same time, limits of settings | |
 | test/command/declarations.test.mjs | library declarations, emitted calls and strict TypeScript clients through package and direct imports | |
-| test/command/command-js.test.mjs, with `command/` | the actual command, JSDoc on functions, parameters, fields and erased types, comment escaping, marker refusals, adjacent acknowledged and ordinary bounds checks with and without `--test`, the JavaScript cases in `test/command/js` and the command that builds itself. The shared fault injector belongs to part 21 of the frontend. | |
+| test/command/command-js.test.mjs, with `command/` | the actual command, JSDoc on functions, parameters, fields and erased types, comment escaping, marker refusals, adjacent acknowledged and ordinary bounds checks with and without `--test`, and the JavaScript cases in `test/command/js`. The shared fault injector belongs to part 21 of the frontend. | |
+| test/self/self.test.mjs | The compiler builds its own command. Two further generations reproduce the same output. | ordinary command cases |
 | test/architecture/install.test.mjs | checkout packages from `npm pack`, installed without network outside of the repository, and started there | |
 | test/libraries/describe.test.mjs | the steps for an answer and for the links, with a stand-in for the command | |
 | test/libraries/node-types.test.mjs | the description of every export and member of Node at once, checked by the frontend | |
@@ -141,12 +142,14 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/runtime/sharing` | `test/runtime/sharing/mutex.test.mjs`, `test/runtime/sharing/shared.test.mjs`, `test/runtime/sharing/sharing.test.mjs`, `test/runtime/sharing/thread.test.mjs`, `test/runtime/sharing/worker-locks.test.mjs` |
 | `test/runtime/text` | `test/runtime/text/letters.test.mjs`, `test/runtime/text/values.test.mjs` |
 | `test/selection` | `test/selection/exports.test.mjs`, `test/selection/loading.test.mjs`, `test/selection/selection.test.mjs` |
+| `test/self` | `test/self/self.test.mjs` |
 | `test/support` | `test/support/adapter.mjs`, `test/support/boundary.mjs`, `test/support/calls.mjs`, `test/support/failure-texts.mjs`, `test/support/foreign.mjs`, `test/support/generated.mjs`, `test/support/magnitude.c`, `test/support/mappings.mjs`, `test/support/packages.mjs`, `test/support/project.mjs`, `test/support/recorder.mjs`, `test/support/run-text.mjs`, `test/support/standin.mjs`, `test/support/trace.mjs`, `test/support/uses.mjs` |
 
 ## 2. Groups
 
 | Group | Proves | How |
 | --- | --- | --- |
+| self | `npm run test:self` after the build, only in the complete run | Use `TSONIC_SELF=1`. Compare all three generated trees, including maps, byte for byte. Report file, byte and link counts. Compare the installed modules separately and check the native command when supplied. |
 | structure | section 5 | reads files |
 | printer | [part 1, section 10](01-output.md#10-tests) | printed text is parsed and evaluated |
 | runtime | each file of the runtime at its limits, the catalog, the texts of the failures | directly in Node, with two threads where a file needs them |
