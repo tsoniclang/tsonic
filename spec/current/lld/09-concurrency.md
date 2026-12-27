@@ -80,7 +80,7 @@ The checker projects the following questions from the selected bodies, types and
 
 ## 3. Tasks and sequences
 
-1. A function, method or arrow with `async` or `*` is an ordinary function for a caller. A call gives an owned `Task` or `Sequence`. It cannot fail and always completes: an error of the body arrives at `await` or at the advance. `Effects` answers this from the form of the body.
+1. A function, method or arrow with `async` or `*` is an ordinary function for a caller. A call gives an owned `Task`, `Sequence` or `AsyncSequence`. It cannot fail and always completes: an error of the body arrives at `await` or at the advance. `Effects` answers this from the form of the body.
 2. `await` takes an owned `Task<T>` and gives a `T`. A name needs `move` (BODY04). `await` can fail. After an `await` of `Task<never>` nothing is reached.
 3. `yield` takes an owned value of the element type. It is a statement.
 4. SUSPEND02 is at the `await` or the `yield`, with the function or the arrow around it, if the form does not allow it. It is at the operand of `await`, with the word `async`, if that is not a task.
@@ -115,7 +115,7 @@ Count every possible supplier of a function at the use or release, including the
     function swap(g: owned<() => void>): void { g = () => {}; } // ending the first value can fail
     function go(g: owned<() => void>): void { g(); g = () => {}; } // the first value was called
 
-`Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 asks for it. `fails` includes the releases. Both come from one walk along all edges ([part 8, section 5](08-failure.md#5-effects)): a `throw` in a handler that only a release leads to is a written failure. A body that catches the error of a release, or that only passes the value on, does not fail by it.
+In `verify/effects/effects`, `Effect.escaped.written` records failure by a source operation in this body or a callee. DROP03 asks for it. `Effect.escaped.fails` includes the releases. Both come from one walk along all edges ([part 8, section 5](08-failure.md#5-effects)): a `throw` in a handler that only a release leads to is a written failure. A body that catches the error of a release, or that only passes the value on, does not fail by it.
 
 The errors of a task or a sequence stay inside of it, so nothing of this passes from such a body to its callers.
 
@@ -327,20 +327,21 @@ While a guard lives, a change or a move of the mutex is LOAN02 at the change, wi
 
 ## 8. External operations
 
-A contract gives, for the operation: may fail, independent, reentrant, a condition in words. For each input: what is changed after success and after an error, whether it is kept, whether a function is called during the call or kept, and a condition on the value.
+Read the [contract of part 14](14-descriptions.md#4-facts). Keep the receiver distinct from the numbered inputs. The two changes, retention, callbacks and any condition apply to the indicated place.
 
 | Fact | Used by |
 | --- | --- |
-| may fail | `outcomeOf`, `scan` |
+| entry failure | `outcomeOf`, `scan` |
+| failure of execution or close | `executionMayFail` and `closeMayFail` for the returned work |
 | change `None`, `Contents`, `Replace`, for each of the two ends | typing: facts of the place after the call and at the handler. verify: `replaces`, for either end |
 | kept | `verify/releases/retention` |
 | independent | `verify/obligations/threads` |
 | condition | `ExternalUse.permitted` |
-| reentrant, called during the call | the row in `Program`. A function that is passed can be called in any case, so no check depends on it. |
+| reentry and repetition | Check their form. Use the conservative case for the program. A target may keep its own facts by operation id as in [part 14](14-descriptions.md#4-facts). |
 
 After `Contents`, what is known about the place itself stays and what is known about anything below it ends. After `Replace` both end. After `None` nothing changes, although the parameter is `mut`. Both columns start from the facts after the arguments and their moves. A change of a value that a test has narrowed leaves the tag around it.
 
-**Acknowledgement.** An operation with a condition, on itself or on an input, has to be the direct body of `unsafe(() => …)`:
+**Acknowledgement.** A call with a condition on the operation, receiver or input must be the direct body of `unsafe(() => …)`. A [device barrier](25-kernels.md#checking-the-closed-instances) permits this acknowledgement independently.
 
 | Finding | Where | Related |
 | --- | --- | --- |
@@ -356,14 +357,14 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 
 **Facts at the two ends.** The change of a `mut` input is applied when the call is finished. From the facts after the arguments, the column for an error is applied and goes to `routeError` if the operation may fail. Then the facts are put back and the column for success is applied. A call of an external operation that cannot fail is no edge of failure.
 
-**An operation that ends later.** Its result is a `Task<T>`, an `AsyncSequence<T>`, or contains one. No fact says so, because no rule of the check depends on it. Two duties hold for every such operation of a library and of a native file, on every target:
+**An operation that ends later.** Its result can be or contain a task or a sequence. Apply the separate entry, execution and close effects of [part 14](14-descriptions.md#4-facts). Two duties hold for every such operation of a library and of a native file, on every target:
 
 - It gives a result or an error once: once for each task, and once for each step of a sequence that is waited for. Beside that a sequence has one close, also when a loop leaves it early. An error at the call itself is an error of the call, and one that comes later is an error of the task.
 - It keeps no loan of an input after the call. What it needs later is an `owned` input or a copy. Nobody can check this in a native file, so it is a duty of its author. If a type of the platform shows such a loan, the reader leaves the operation out.
 
 [Ending ownership of a task](#ending-ownership-of-a-task) governs late results and cleanup. A library may offer explicit cancellation. The loss of an owner alone makes no portable promise that the external operation stops.
 
-**In the program.** A template is read with its own demand, so its external operations have ids of their own. When an instance is formed, each one is looked up in the demand of the closed program. `ProgramRows.externals` has one row for each application of an operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
+**In the program.** A template is read with its own demand, so its external operations have ids of their own. When an instance is formed, each one is looked up in the demand of the closed program. `ProgramRows.externals` has one row for each application of an operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation refuses an external call unless it is an [ast operation](07-evaluation.md#7-what-may-not-run), and refuses a lock or a call of a suspended body. `evaluate/control/call` keeps the trail for CONST03.
 
 ## 9. Retention
 
