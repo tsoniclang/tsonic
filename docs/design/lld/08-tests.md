@@ -224,8 +224,8 @@ Run each release check inside an outer job with a memory limit of at most 8 GB, 
 
 ## 8. Clients of installed libraries
 
-The library runner supplies a fresh folder with `src/main.ts`. Import `runClient(folder, provider, options = [])` from `test/libraries/client.mjs`. Install the provider package files and prepared runtime into this client. Use the installed Cargo package name and path. Create the client manifests and lock offline, then invoke the Rust command, Cargo and the program. The ordinary optimized run uses release. `memoryCheck()` requests both Miri models with identical observations.
-Return `ok`, `code`, `output` and `errors`. On a build failure use `ok: false`, `code: "build"` and the failing status in `buildCode`. Preserve both streams. Timeout, signal or a failed interpreter check fails the test. The client, servers and expected results belong to the library.
+The library runner supplies a fresh folder with `src/main.ts`. Import `runClient(folder, provider, options = [])` from `test/libraries/client.mjs`. Install the provider package files and prepared runtime into this client. Use the installed Cargo package name and path. Create the client manifests and lock offline. As in the shared handbook client, use only the command’s exact missing-feature request for this installed path. Each retry must add a new feature of this crate offline. Preserve every other failure. Give each case its own binary even in a shared Cargo target directory. Invoke the Rust command, Cargo and the program asynchronously so a server in the library runner can answer during another case. The ordinary optimized run uses release. `memoryCheck()` requests both Miri models with identical observations.
+Return `ok`, `code`, `output` and `errors`. A native run also returns `command`, the argument vector for repeating this case in its own folder. On a build failure use `ok: false`, `code: "build"` and the failing status in `buildCode`. Preserve both streams. Timeout, signal or a failed interpreter check fails the test. The client, servers and expected results belong to the library.
 
 ## 9. Handbook examples
 
