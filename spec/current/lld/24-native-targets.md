@@ -302,6 +302,8 @@ The exact recursion group gives the group of bodies that call each other so that
 
 Read `frame(start)` for the exact pause. `live(operation)` is the union over possible contexts. Keep only the required live places, support, indices, progress, pending transfers and flags for this arrival. A wait owns its outstanding task or producer in the frame alone. A Yield frame has a single offer with mutable occupancy.
 
+Apply the [storage-only rule](09-concurrency.md#5-what-lives-across-a-suspension) to the occupant at this suspension. If its storage was reclaimed by the pause, a retained plain action at a later exit discharges the logical obligation without reading the slot or freeing it again. On a path that bypassed the wait, or after a fresh installation in that slot, the same exit can still owe physical reclamation. A storage request never makes a dead occupant live.
+
 A live place carries its required backing, access interval and stability demand through cleanup, callback and close. The target keeps a valid reference, uses stable storage, or recomputes the same path from preserved keys without repeating source evaluation.
 
 In `use(rows()[at], await step())` preserve the base and the evaluated index. Follow the checked support chain, including required parent rights. A writer can reproject a stable path without repeating the source evaluation. Apply the [same crossing proof](09-concurrency.md#5-what-lives-across-a-suspension) to a named local and an unnamed temporary.
@@ -317,7 +319,7 @@ The rest follows from the facts by two rules, and needs no answer:
 
 **Remaining owners and parts**
 
-The exits in the facts give this for every value that owns something, also for the edge `closed` of each suspension: the release stands in the list, and if it depends on the way, a flag says so. A release that only gives storage back is there too, with `plain`.
+The exits in the facts give this for every value that owns something, also for the edge `closed` of each suspension: the release stands in the list, and if it depends on the way, a flag says so. A release that only gives storage back is there too, with `plain`. At a shared exit follow the [suspension rule](#7-what-lives-across-a-suspension) for that occupant.
 
 **A value that is copied implicitly has no release,** for example a `string` or a record of numbers. A platform on which such a value owns storage keeps it in a form that releases itself: a local variable of the platform, and in a frame a field that is empty at first, such as an empty text or an optional value. **Reason:** nobody can see when the storage of a text ends, so no order has to be kept. A list of these values at each way out would make the facts of every program longer for something that the platform does itself.
 
