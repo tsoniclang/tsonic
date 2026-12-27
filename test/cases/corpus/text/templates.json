@@ -151,7 +151,7 @@
       ]
     },
     {
-      "rule": "A single carriage return gives one line feed in a template. A high surrogate cannot precede that line feed or an escape for an ordinary letter.",
+      "rule": "Each physical line break gives one line feed in a template. An escaped scalar keeps its value. A high surrogate cannot precede that line feed or an escape for an ordinary letter.",
       "cases": [
         {
           "name": "template-carriage-return",
@@ -159,6 +159,28 @@
           "source": "export function run(): string { return `a\rb`; }",
           "accepted": ["run"],
           "calls": [{"call": "run", "gives": "a\nb"}]
+        },
+        {
+          "name": "template-line-separator",
+          "library": true,
+          "source": [
+            "const n: int32 = `\u2028` === \"\\n\" ? 1 : 0;",
+            "const v: int32 = 1 / n;",
+            "export function run(): string { return `x\u2028${v}\u2028\\u2028`; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "x\n1\n\u2028"}]
+        },
+        {
+          "name": "template-paragraph-separator",
+          "library": true,
+          "source": [
+            "const n: int32 = `\u2029` === \"\\n\" ? 1 : 0;",
+            "const v: int32 = 1 / n;",
+            "export function run(): string { return `x\u2029${v}\u2029\\u2029`; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": "x\n1\n\u2029"}]
         },
         {
           "name": "high-surrogate-before-carriage-return",
