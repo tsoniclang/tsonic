@@ -300,11 +300,19 @@ all views. A new list beginning with its sole spread reserves the exact
 final size including extra. Fill the appended range once in order.
 Move the resulting descriptor into the held input. Follow Install once,
 including its tag and any failure suffix. Keep all other projected work.
-For `s=s+"!"` use `h.Set(Text.Extend(ref s,h.Take()));`
+For `s=s+"!"` use `Text.Extend(ref s,h.Take()); h=s.Take();`
 before installing h. For a list use `xs.AppendOwned(0,h.Take()); h.Set(xs.Take());`.
 Both leave the old descriptor empty for the existing release and Install.
 The held suffix is already text. Copy its units once and end its claim.
 An empty suffix can still own storage and must release that claim.
+For nonempty input use the source block at its saved offset and the
+private destination block at offset zero after any growth.
+For `s += piece` with untagged text, a granted first Copy and `here`
+for both Copies into Join and Join into Write, omit the three temporary
+homes if Replace leads straight to Install. At that Install emit
+`Text.Extend(ref s,piece.Copy());`. Keep the suffix claim through the
+copy of its units, including when the two texts share a block.
+Use the ordinary held input for a choice or any intervening work.
 Charge linear native units and elements only for the permitted chain,
 including the initial size and a private copy on renewed sharing.
 
