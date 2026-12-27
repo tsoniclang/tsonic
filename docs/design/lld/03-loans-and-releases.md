@@ -17,6 +17,7 @@ Read P0 “Slots and places”, “Control, releases and failure” and “Verif
 | emit/frame/source | access to P0 starts, actions, ordered uses and flags | deriving new control |
 | emit/releases/flags | the variables of flags, and the assignments on their edges | |
 | emit/releases/routes | case and waiting bindings shared by native edges and catches | deriving the destination or remaining work |
+| emit/releases/chain | common continuation of a straight run of ends in one interval | inferring a failure route from another end |
 | emit/releases/tails | shared JS syntax for identical remaining work in one lexical environment | deciding which work remains |
 | emit/control/scope | protected intervals and native branches | selecting the checked answer |
 | emit/releases/handler | catch, finally and in-place emission | handler eligibility and failed-end paths |
@@ -116,6 +117,10 @@ Use P0 “Which releases can fail”. A nonthrowing `end(slot)` or `end(place)` 
 
 Use nested finally when it implements the actions. Share code only for matching bindings, changes and continuations. Otherwise catch at the failing action. Index the supplied `FailedEnd` starts by action. Set the outer case and waiting bindings from that start, with closing intact. Run its local suffix and rethrow. A later error leaves instead. Read every crossed interval in order. An empty interval cannot hide a later loss in the same scope. Finish a detached range from its saved cursor. Keep the last error.
 
+**One copy of a common suffix.** In one scope interval, write a straight run of ends once when every failing end has the very same next action on success and failure, including absence, and the failure routes agree on destination, error home, waiting and closing contexts and the cut of the interval. Compare checked ids, never the text of the ends. Do not join through a Select arm, Install, Lose, a change of bindings or a different rule for error priority.
+
+Catch only the end that can fail. Apply its own FailedEnd changes and select its outer cases only on failure. Keep one saved error with a separate presence bit, even for a thrown undefined. A later failure replaces it. After the run throw the saved error if present. Otherwise continue the original transfer. A differing suffix follows its own route as above.
+
 For `try { return file } finally { work() }` keep the owned result pending. A handled error inside work preserves it. An escaping error can lead to Lose. Protect that end in turn with its own failure answer. Preserve the displaced payload up to the exact loss boundary in P0 “A result that nobody gets”. [Part 4](04-functions.md#8-control-flow) maps destinations. The only special collision is P0 asynchronous iteration.
 ## 9. Deep structures
 
@@ -176,3 +181,4 @@ The collector reclaims storage. For `const x = [1, 2]` with Storage alone, print
 2. **Loans.** Section 5.
 3. **Long chains.** `test/emit/releases/chains.test.mjs`: 1,000,000 nodes of a class, 200,000 nodes through a union, a list, an array, a map, a `Shared`, a `Mutex`, a closure and an interface, each with a hooked field declared before or after the recursive field, and with two releases in the middle that fail: every hook runs once, in the order of the plan, and the last error arrives. Random values of a class with several such fields are compared with the order of the plan and its last error.
 4. `test/emit/releases/nested-releases.test.mjs`, `test/emit/control/pairs.test.mjs`, `test/emit/releases/given-away.test.mjs`, `test/emit/frame/bodies.test.mjs` and `test/emit/control/conditions.test.mjs` compare programs with releases with a model of the language ([part 8](08-tests.md#2-groups)).
+5. `test/emit/releases/chains.test.mjs` counts emitted end calls in one straight exit for 10, 20 and 40 fallible owners. The count grows linearly. Check the order and last error with no failure, one and several, including a pending return.
