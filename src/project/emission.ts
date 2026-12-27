@@ -179,10 +179,13 @@ function entriesOf(root: mut<Tree>, program: Program, layout: Layout, manifest: 
     else {
         const entries: borrow<List<Entry>> = layout.selection.entries;
         let functions = new Spellings();
-        for (let i: uint32 = 0; i < rowCount(entries); i += 1) functions.add(rowAt(entries, i).name);
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            const alias = functions.get(entry.name, program.module(entry.root).name);
+            functions.add(entry.name, program.module(entry.root));
+        }
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+            const entry = rowAt(entries, i);
+            const alias = functions.get(entry.name, program.module(entry.root));
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return item;
             root.items.add(item);

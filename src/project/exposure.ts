@@ -3,6 +3,7 @@ import { zeros } from "@base/identity/uint32-vector";
 import { TextIndex } from "@base/text/text-index";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import type { Module } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { TypeNames } from "@program/types/public-names";
 import type { TypeId } from "@types/rows/type-rows";
@@ -14,7 +15,7 @@ import { structName } from "../layout/class.js";
 import { viewName } from "../layout/view.js";
 import { tagged, unionName, loanName, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
-import { arrowName, publicIdentifier, qualified } from "../selection/names.js";
+import { arrowName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { PublicName } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -22,13 +23,13 @@ import { RustPublicType } from "./manifest.js";
 
 class Projection {
     readonly type: TypeId;
-    readonly path: string;
+    readonly home: Module | null;
     readonly source: string;
     readonly target: string;
     readonly category: string;
-    constructor(type: TypeId, path: string, source: string, target: string, category: string) {
+    constructor(type: TypeId, home: Module | null, source: string, target: string, category: string) {
         this.type = type;
-        this.path = path;
+        this.home = home;
         this.source = source;
         this.target = target;
         this.category = category;
@@ -41,28 +42,28 @@ function projection(program: Program, names: TypeNames, type: TypeId): Projectio
     if (nominal !== null || view !== null) {
         const suffix = program.types.argumentCount(type) === 0 ? "" : concat("_", names.code(type));
         if (nominal !== null) {
-            const path = program.module(program.site(nominal.origin).module).name;
-            return new Projection(type, path, concat(nominal.name, suffix), structName(type), "class");
+            const home = program.module(program.site(nominal.origin).module);
+            return new Projection(type, home, concat(nominal.name, suffix), structName(type), "class");
         }
         if (view !== null) {
-            const path = program.module(program.site(view.origin).module).name;
-            return new Projection(type, path, concat(view.name, suffix), viewName(type), "interface");
+            const home = program.module(program.site(view.origin).module);
+            return new Projection(type, home, concat(view.name, suffix), viewName(type), "interface");
         }
     }
     if (program.types.kind(type).same(kindMap)) return null;
     const alias = names.alias(type);
-    const path = alias === null ? "" : program.module(program.site(alias.origin).module).name;
+    const home = alias === null ? null : program.module(program.site(alias.origin).module);
     const code = names.code(type);
     if (program.types.kind(type).same(kindSequence) || program.types.kind(type).same(kindAsyncSequence)) {
-        return new Projection(type, path, alias === null ? concat("Sequence_", code) : alias.name, "", "sequence");
+        return new Projection(type, home, alias === null ? concat("Sequence_", code) : alias.name, "", "sequence");
     }
     if (program.types.kind(type).same(kindCallable)) {
-        return new Projection(type, path, alias === null ? concat("Function_", code) : alias.name, arrowName(type), "function");
+        return new Projection(type, home, alias === null ? concat("Function_", code) : alias.name, arrowName(type), "function");
     }
     if (tagged(program, type)) {
-        return new Projection(type, path, alias === null ? concat("Union_", code) : alias.name, unionName(type), "union");
+        return new Projection(type, home, alias === null ? concat("Union_", code) : alias.name, unionName(type), "union");
     }
-    return new Projection(type, path, alias === null ? concat("Record_", code) : alias.name, structName(type), "record");
+    return new Projection(type, home, alias === null ? concat("Record_", code) : alias.name, structName(type), "record");
 }
 
 function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustPublicType>): void {
@@ -100,19 +101,30 @@ export class Spellings {
         this.seen = new TextIndex(0xffff_fff0);
         this.repeated = new TextIndex(0xffff_fff0);
     }
-    add(this: mut<Spellings>, name: string): void {
+    add(this: mut<Spellings>, name: string, home: Module | null): void {
+        this.note(name);
+        // A qualified path contains :: and cannot be a source identifier.
+        if (home !== null) this.note(qualified(home.name, publicIdentifier(name)));
+    }
+    private note(this: mut<Spellings>, name: string): void {
         if (this.seen.lookup(name) !== null) this.repeated.intern(name);
         else this.seen.intern(name);
     }
-    get(name: string, path: string): string {
-        const word = publicIdentifier(name);
-        return this.repeated.lookup(name) === null ? word : qualified(path, word);
+    private spelling(name: string, home: Module | null, word: string): string {
+        if (this.repeated.lookup(name) === null) return word;
+        if (home === null) return qualified("", word);
+        const path = qualified(home.name, word);
+        if (this.repeated.lookup(qualified(home.name, publicIdentifier(name))) === null) return path;
+        return concat("ts0_package_", concat(publicWord(home.packageInstance), concat("::", path)));
     }
-    helper(name: string, path: string, suffix: string): string {
+    get(name: string, home: Module | null): string {
+        return this.spelling(name, home, publicIdentifier(name));
+    }
+    helper(name: string, home: Module | null, suffix: string): string {
         const proposed = concat(name, suffix);
         const used = this.seen.lookup(proposed) !== null;
         const chosen = used ? concat("ts0_helper_", publicIdentifier(proposed)) : publicIdentifier(proposed);
-        return this.repeated.lookup(name) === null ? chosen : qualified(path, chosen);
+        return this.spelling(name, home, chosen);
     }
 }
 
@@ -134,22 +146,23 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
         const type = i < structs.exposed ? structs.types.at(i) : structs.sequences.at(i - structs.exposed);
         const row = projection(program, names, type);
         if (row === null) continue;
-        spellings.add(row.source);
+        spellings.add(row.source, row.home);
         for (let j: uint32 = 0; j < counts.at(type.position); j += 1) {
             const index = aliases.lookup(type.position, j);
             if (index === null) continue;
             const alias = program.alias(index);
-            if (alias.name !== row.source) spellings.add(alias.name);
+            if (alias.name !== row.source) spellings.add(alias.name, program.module(alias.root));
         }
         appendRow(rows, move(row));
     }
     let result = createList<RustPublicType>();
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
-        const name = spellings.get(row.source, row.path);
+        const name = spellings.get(row.source, row.home);
         const representation = row.target === "" ? valueType(root, new Forms(program, layout), row.type) : null;
         root.publicNames.add(new PublicName(row.target, name, representation));
-        let item = new RustPublicType(name, row.category, row.path);
+        const home = row.home;
+        let item = new RustPublicType(name, row.category, home === null ? "" : home.name);
         item.extended = names.collided(row.type);
         parts(program, names, row.type, item);
         for (let j: uint32 = 0; j < counts.at(row.type.position); j += 1) {
@@ -157,13 +170,13 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
             if (index === null) continue;
             const alias = program.alias(index);
             if (alias.name === row.source) continue;
-            const second = spellings.get(alias.name, program.module(alias.root).name);
+            const second = spellings.get(alias.name, program.module(alias.root));
             if (second === name) continue;
             root.publicNames.add(new PublicName(row.target, second, representation));
             appendRow(item.aliases, second);
         }
-        if (layout.sliced(row.type)) root.publicNames.add(new PublicName(concat(row.target, "_Read"), spellings.helper(row.source, row.path, "_Read"), null));
-        if (tagged(program, row.type)) root.publicNames.add(new PublicName(loanName(row.type), spellings.helper(row.source, row.path, "_Loan"), null));
+        if (layout.sliced(row.type)) root.publicNames.add(new PublicName(concat(row.target, "_Read"), spellings.helper(row.source, row.home, "_Read"), null));
+        if (tagged(program, row.type)) root.publicNames.add(new PublicName(loanName(row.type), spellings.helper(row.source, row.home, "_Loan"), null));
         appendRow(result, move(item));
     }
     return move(result);

@@ -499,3 +499,37 @@ fn main() {
     library::closeWork(library::make());
 }`);
 });
+
+test("equal module paths in different packages qualify only the repeated public items", () => {
+    const source = sourceProject(false);
+    for (const [instance, path, value] of [["alpha", "common", 10], ["beta", "common", 20], ["alpha", "other", 30]]) {
+        const extra = value === 10 ? "export function unique(): int32 { return 1; }" : "";
+        api.addModule(source, instance, path, Buffer.from(`
+export class Box { n: int32; constructor(n: int32) { this.n = n; } }
+export function read(b: Box): int32 { return b.n; }
+export function main(): int32 { return ${value}; }
+${extra}`));
+        api.addRoot(source, instance, path);
+    }
+    const { program, diagnostics } = api.checkSource(source);
+    assert.ok(program, JSON.stringify(diagnostics));
+    const ids = [...api.programEntries(program).keys()];
+    for (const order of [ids, ids.toReversed()]) {
+        const options = api.createOptions();
+        for (const i of order) api.selectEntry(options, i);
+        const { project, diagnostic } = api.emitRust(program, options);
+        assert.equal(diagnostic, null);
+        assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
+            "other::main", "other::read", "ts0_package_alpha::common::main", "ts0_package_alpha::common::read",
+            "ts0_package_beta::common::main", "ts0_package_beta::common::read", "unique",
+        ]);
+        runClient(project, `
+use library::{types, ts0_package_alpha::common as a, ts0_package_beta::common as b};
+fn main() {
+    let _: fn(&types::ts0_package_alpha::common::Box) -> i32 = a::read;
+    let _: fn(&types::ts0_package_beta::common::Box) -> i32 = b::read;
+    let _: fn(&types::other::Box) -> i32 = library::other::read;
+    assert_eq!((a::main(), b::main(), library::other::main(), library::unique()), (10, 20, 30, 1));
+}`);
+    }
+});
