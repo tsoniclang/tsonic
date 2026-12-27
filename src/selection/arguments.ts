@@ -30,7 +30,7 @@ export function metadata(type: Type): string {
 function ownerName(program: Program, layout: Layout, id: TypeId): string | null {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
     if (row === null || !identifier(row.name)) return null;
-    const owner = layout.nativeModules.get(program.site(row.origin).module.position);
+    const owner = layout.shapes.owners.get(program.site(row.origin).module.position);
     if (owner === null) return null;
     const name = `${owner}.@${row.name}`;
     let types: string[] = [];

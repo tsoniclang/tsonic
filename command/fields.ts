@@ -2,7 +2,6 @@ import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { CSharpProject } from "../src/project/emission";
 import type { Adapter, Transport } from "../src/tree/binding";
-import { resolveOwners } from "../src/project/emission";
 import type { Program } from "@program/rows/program";
 import { siteOf, type SourceSite } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
@@ -62,7 +61,7 @@ function nativeType(adapter: Adapter, slot: Transport): string {
     return slot.native;
 }
 
-function contract(adapter: Adapter, names: OutputNames): string {
+function contract(adapter: Adapter): string {
     const instance = adapter.access === "instance";
     const construct = adapter.name.startsWith("new ");
     const receiver = instance ? adapter.inputs[0].native : construct ? adapter.result.native : "";
@@ -81,7 +80,7 @@ function contract(adapter: Adapter, names: OutputNames): string {
         fields.add("function-pointer");
         fields.add("function-pointer");
     }
-    return resolveOwners(fields.join("\t"), names.owners);
+    return fields.join("\t");
 }
 
 export class FieldChecks {
@@ -125,7 +124,7 @@ export class FieldChecks {
         }
     }
 
-    operations(this: mut<FieldChecks>, program: Program, names: OutputNames, project: CSharpProject): void {
+    operations(this: mut<FieldChecks>, program: Program, project: CSharpProject): void {
         // Closed provider arguments can nest runtime carriers around generated ones.
         if (project.adapters.count !== 0) {
             for (const name of project.runtime) this.paths.add(join(runtime(), name));
@@ -136,7 +135,7 @@ export class FieldChecks {
         for (const adapter of project.adapters) {
             const row = program.external(new Id<ExternalKey>(adapter.id));
             if (row.rules.described) continue;
-            this.rows.add(contract(adapter, names));
+            this.rows.add(contract(adapter));
             this.sites.add(siteOf(program, row.origin));
             this.labels.add(row.name);
         }

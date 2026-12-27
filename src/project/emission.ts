@@ -72,8 +72,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const selected: borrow<Selection> = selection.selected;
     const links = selectLinks(program, selected, options.names);
     if (is<Refusal>(links)) return refused(links);
-    const table = prepareShapes(program, selected);
-    const shapes = new Shapes(program, table, selected);
+    const table = prepareShapes(program, selected, options.names.owners);
+    const shapes = new Shapes(program, table, selected, options.names.owners);
     const exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries) : [];
     if (is<Refusal>(exports)) return refused(exports);
     let layout = new Layout(shapes, options.test, options.sourceRoot);
@@ -119,9 +119,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
             name = hash === null ? `Module${source}` : "M_" + hash(row.packageInstance + "\u0000" + row.name);
         }
         if (part.index !== 0) name += `_${part.index}`;
-        project.files.add(new CSharpFile("generated/" + name + ".cs", resolveOwners(part.text(), layout.nativeModules)));
+        project.files.add(new CSharpFile("generated/" + name + ".cs", part.text()));
     }
-    if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", resolveOwners(printTypes(types, layout.widths), layout.nativeModules)));
+    if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
     if (main === null && !options.internalOnly) publish(project, options, exports, layout.hosted, new Notices(tree, types));
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
@@ -142,23 +142,6 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, exports: P
         project.exports.add(new Exported(item, space + "." + item.owner));
     }
     project.files.add(new CSharpFile("generated/Exports.cs", library(space, exports, hosted, notices)));
-}
-
-// Generic supplier types nest inside other type spellings before linking.
-// Quoted source text escapes control characters, so only type references
-// contain this delimiter. Resolve each reference from the same owner table
-// as ordinary calls, without interpreting a package instance identifier.
-export function resolveOwners(text: string, owners: Map<uint32, string>): string {
-    if (!text.contains("\u0001")) return text;
-    let names = new Map<string, string>();
-    for (const pair of owners) names.set(`${pair.key}`, pair.value);
-    let parts = text.split("\u0001");
-    for (let i: uint32 = 1; i < parts.count; i += 2) {
-        const name = names.get(parts[i]);
-        if (name === null) throw new Error("Missing native module " + parts[i]);
-        parts[i] = name;
-    }
-    return parts.join("");
 }
 
 function publicRuntime(exports: Publication[], used: mut<Runtime>): void {

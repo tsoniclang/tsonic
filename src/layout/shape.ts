@@ -53,11 +53,11 @@ export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || 
 
 export function nativeBlock(kind: Kind): boolean { return kind.same(kindUnknown) || produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
 
-export function prepareShapes(program: Program, selected: Selection): ShapeTable {
+export function prepareShapes(program: Program, selected: Selection, owners: Map<uint32, string>): ShapeTable {
     let table = new ShapeTable(program);
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
-    const shapes = new Shapes(program, table, selected);
+    const shapes = new Shapes(program, table, selected, owners);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) continue;
@@ -134,8 +134,9 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     if (opaqueValue(program, id)) {
         const row: borrow<ClassLayout | null> = program.classLayout(id);
         if (row === null) return null;
-        const module = program.site(row.origin).module.position;
-        const name = `\u0001${module}\u0001.${className(row.name)}`;
+        const owner = shapes.owners.get(program.site(row.origin).module.position);
+        if (owner === null) return null;
+        const name = `${owner}.${className(row.name)}`;
         let args: string[] = [];
         for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
             const part = elementType(shapes, program.types.argument(id, i));
@@ -151,9 +152,10 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
     if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || is<Cleanup>(program.cleanup(arg))) return null;
-    const module = program.site(row.origin).module.position;
+    const owner = shapes.owners.get(program.site(row.origin).module.position);
+    if (owner === null) return null;
     const storage = count === null ? "" : wide(shapes, id) ? ", nint" : `, V${count}<${item.keyword}>`;
-    let result = new Type(`\u0001${module}\u0001.${className(row.name)}<${item.keyword}${storage}>`);
+    let result = new Type(`${owner}.${className(row.name)}<${item.keyword}${storage}>`);
     result.retained = wide(shapes, id);
     result.smallElement = item.small();
     return result;

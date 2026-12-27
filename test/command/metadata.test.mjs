@@ -78,3 +78,13 @@ export function main(): void {
         assert.match(build(cwd, source(order.join("\n"), "x.n = 8;"), 1), /CSHARP_ATTRIBUTE/);
     }
 });
+
+test("a control character in a source path cannot be a native module reference", { skip: process.platform === "win32" }, () => {
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    const worker = "wo\u0001rker";
+    writeFileSync(join(cwd, "src", worker + ".ts"), "export function value(): int32 { return other(); } function other(): int32 { return 5; }");
+    build(cwd, `import { value } from "./${worker}"; export function main(): void { if (value() !== 5) throw new Error("value"); }`);
+    const { files } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    const units = files.filter(file => file.startsWith("generated/M_")).map(file => readFileSync(join(cwd, "out/csharp", file), "utf8"));
+    assert.ok(units.some(text => text.includes(worker + ".ts")));
+});

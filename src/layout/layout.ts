@@ -17,7 +17,6 @@ import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, han
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
     declarations: Map<string, string>;
-    nativeModules: Map<uint32, string>;
     readonly releasing: Releasing;
     readonly sourceRoot: string;
     readonly test: boolean;
@@ -37,7 +36,6 @@ export class Layout {
         this.sourceRoot = sourceRoot;
         this.test = test;
         this.declarations = new Map<string, string>();
-        this.nativeModules = new Map<uint32, string>();
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -125,8 +123,6 @@ export class Layout {
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
         if (handle.keyword === "Managed") return handle;
         if (opaqueValue(program, type)) {
-            const row: borrow<ClassLayout | null> = program.classLayout(type);
-            if (row === null || !this.nativeModules.has(program.site(row.origin).module.position)) return null;
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
                 if (this.select(program, program.types.argument(type, i)) === null) return null;
             }

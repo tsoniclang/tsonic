@@ -51,7 +51,6 @@ export function selectLinks(program: Program, selected: Selection, names: Output
 
 export function buildAdapters(program: Program, layout: mut<Layout>, names: OutputNames, bindings: Link[]): Adapter[] | Refusal {
     for (const row of names.declarations) layout.declarations.set(row.key, row.value);
-    for (const row of names.owners) layout.nativeModules.set(row.key, row.value);
     let result: Adapter[] = [];
     let requests = zeros(program.externals());
     for (const binding of bindings) {

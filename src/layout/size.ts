@@ -44,7 +44,9 @@ export class Shapes {
     readonly program: borrow<Program, program>;
     readonly table: borrow<ShapeTable, table>;
     readonly selected: borrow<Selection, selected>;
-    constructor(program: Program, table: ShapeTable, selected: Selection) {
+    readonly owners: borrow<Map<uint32, string>, owners>;
+    constructor(program: Program, table: ShapeTable, selected: Selection, owners: Map<uint32, string>) {
+        this.owners = owners;
         this.selected = selected;
         this.program = program;
         this.table = table;
