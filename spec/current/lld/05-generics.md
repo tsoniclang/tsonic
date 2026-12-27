@@ -405,6 +405,8 @@ Only a verified body can supply an instance. Use the body and discard the open p
 
 Ways records which operations may be reached, complete or fail and which structural departures may have failing ends, including disposal of an undelivered result. For each possible point include every context allowed by the bounds. A finding in this extra walk cannot decide the template or an instance. Each instance is verified in full.
 
+Every removal renumbers the retained operations and their `Ways` together. This includes the second selection during substitution, when an idle transfer of a void or never result or a Background of a non-task disappears. Use the same retained positions for the body and the proof, including skipped positions and the first possible failing exit of each scope. Compare every surviving closed operation against its corresponding template row. A count mismatch is an internal error.
+
 **What may be omitted.** Keep a handler if any operation or cleanup in any applicable context can reach it. A scope-wide approximation may include extra failing ways. It must cover every actual way, including Empty and the resumption of a waiting exit. Only an exclusion proved for every permitted substitution can remove a way before specialization. For `try { const x=make<T>(); } catch { recover(); }` the end of x can be the sole reason to retain recover. Select the actual failing action and handler only on the closed body.
 
 "Reached" is a fact of its own, and does not follow from the ways. A call of a function that neither fails nor returns is reached, and no way leads on from it. What stands behind it is not reached.
