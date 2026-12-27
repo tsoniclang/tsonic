@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
-import { filled, wholeSlot } from "../../core/bodies/fillers.js";
+import { behind, filled, wholeSlot } from "../../core/bodies/fillers.js";
 import { Inputs } from "../../core/bodies/inputs.js";
 import { type Action, Occupied, Select, Possible, Replace, Shorten } from "../../core/bodies/release.js";
 import { Arm, Direct, type Facts, Prefix, type PrefixSource, type Subject, type Use, useRead, useLend,
@@ -195,13 +195,18 @@ class Passage {
         }
     }
 
-    private stable(body: Body, facts: Facts, place: PlaceId, id: OperationId): boolean {
+    next(id: OperationId): OperationId | null {
+        const step = this.after.at(id.position);
+        return step === 0 ? null : new Id<OperationRow>(step - 1);
+    }
+
+    stable(body: Body, facts: Facts, place: PlaceId, id: OperationId): boolean {
         const row = facts.operations.at(id);
         if (!row.outcome.reached) return true;
         return !changes(body, facts, place, row.uses) && !cleanupChanges(body, facts, place, id);
     }
 
-    private nested(body: Body, facts: Facts, place: PlaceId, op: Operation): boolean {
+    nested(body: Body, facts: Facts, place: PlaceId, op: Operation): boolean {
         let pending = blocksOf(op);
         while (rowCount(pending) !== 0) {
             const block = popRow(pending);
@@ -215,20 +220,6 @@ class Passage {
             }
         }
         return true;
-    }
-
-    unchanged(body: Body, facts: Facts, place: PlaceId, read: OperationId, write: OperationId): boolean {
-        if (!facts.operations.at(read).outcome.completes || cleanupChanges(body, facts, place, read)) return false;
-        let next = this.after.at(read.position);
-        while (next !== 0) {
-            const id = new Id<OperationRow>(next - 1);
-            if (id.same(write)) return true;
-            if (!this.stable(body, facts, place, id)) return false;
-            const op = body.row(id).operation;
-            if (is<Choose | Scope | Protect | Loop | Advance>(op) && !this.nested(body, facts, place, op)) return false;
-            next = this.after.at(id.position);
-        }
-        return false;
     }
 }
 
@@ -371,6 +362,67 @@ class Links {
         return is<Borrow>(source) && source.access.read() ? source.place : null;
     }
 
+    // Compound assignment holds the destination through a temporary loan.
+    private original(body: Body, place: PlaceId): PlaceId {
+        const slot = behind(body, place);
+        if (slot === null || !isTemporary(body.slot(slot))) return place;
+        const id = this.source(slot);
+        if (id === null) return place;
+        const op = body.row(id).operation;
+        return is<Borrow>(op) ? op.place : place;
+    }
+
+    private supplier(body: Body, pending: mut<IdList<OperationRow>>, slot: SlotId | null): void {
+        if (slot === null || !isTemporary(body.slot(slot))) return;
+        const id = this.source(slot);
+        if (id !== null) pending.append(id);
+    }
+
+    // Follow only the value supplied as another part. An independent call
+    // can observe the old place and finish before this construction takes it.
+    private repeated(body: Body, facts: Facts, place: PlaceId, op: Operation): boolean {
+        if (!is<Join>(op) && !(is<Call>(op) && is<BuiltInTarget>(op.target) && op.target.operation.same(builtAppend))) return false;
+        let pending = new IdList<OperationRow>();
+        if (is<Join>(op)) {
+            for (let i: uint32 = 1; i < op.parts.count; i += 1) this.supplier(body, pending, input(body, op.parts, i));
+        } else if (is<Call>(op)) this.supplier(body, pending, input(body, op.inputs, 2));
+        const source = this.original(body, place);
+        while (pending.count() !== 0) {
+            const part = body.row(pending.pop()).operation;
+            const from = is<Copy>(part) ? part.place : is<Borrow>(part) ? part.place : is<Move>(part) ? part.place : null;
+            if (from !== null) {
+                if (sameStorage(body, this.original(body, from), source)) return true;
+                this.supplier(body, pending, wholeSlot(body, from));
+            } else if (is<Choose>(part)) {
+                const yes = store(body, facts, part.yes);
+                const no = store(body, facts, part.no);
+                if (yes !== null) pending.append(yes);
+                if (no !== null) pending.append(no);
+            } else if (is<Call>(part)) {
+                const target = part.target;
+                if (is<BuiltInTarget>(target) && target.operation.same(builtPart)) {
+                    this.supplier(body, pending, input(body, part.inputs, 0));
+                }
+            } else if (is<Write | Widen>(part)) this.supplier(body, pending, forwards(body, part));
+        }
+        return false;
+    }
+
+    unchanged(body: Body, facts: Facts, place: PlaceId, read: OperationId, write: OperationId): boolean {
+        if (!facts.operations.at(read).outcome.completes || cleanupChanges(body, facts, place, read)) return false;
+        let id = this.passage.next(read);
+        while (id !== null) {
+            if (id.same(write)) return true;
+            if (!this.passage.stable(body, facts, place, id)) return false;
+            const op = body.row(id).operation;
+            if (is<Choose | Scope | Protect | Loop | Advance>(op) && !this.passage.nested(body, facts, place, op)) return false;
+            // Only the linked construction on this arm can take this prefix.
+            if (this.seen.at(id.position) === write.position + 1 && this.repeated(body, facts, place, op)) return false;
+            id = this.passage.next(id);
+        }
+        return false;
+    }
+
     private gives(body: Body, facts: Facts, id: OperationId, write: OperationId): boolean {
         const op = body.row(id).operation;
         const place = is<Copy>(op) && body.row(id).origin.role.same(roleImplicitCopy) ? op.place
@@ -378,7 +430,7 @@ class Links {
         if (place === null) return false;
         const dest = body.row(write).operation;
         if (!is<Write>(dest) || !sameStorage(body, place, dest.place) || !occupied(facts, write)) return false;
-        return this.passage.unchanged(body, facts, place, id, write);
+        return this.unchanged(body, facts, place, id, write);
     }
 
     link(this: mut<Links>, body: Body, facts: mut<Facts>, write: OperationId, value: Taken): Run<Prefix> {

@@ -105,6 +105,51 @@ test("only a supplying read of an unchanged destination can give storage at Repl
     assert.deepEqual(failures, []);
 });
 
+test("a later part from the destination blocks just its own prefix, a finished observation does not", async () => {
+    const trace = await runner();
+    const both = "[join:copy copy ][join:copy copy ][choose:yes:no write:join write:join join:copy join:copy ";
+    const text = statement => trace('export function f(b:boolean):string { let s="x"; ' + statement + '; return s; }');
+    const checks = [
+        ['s=s+s', "[join:copy copy ]"],
+        ['s+=s', "[join:copy copy ]"],
+        ['s=s+(b?s:"!")', "[join:copy copy ]"],
+        ['s=b?s+"!":s+s', both + "copy+ copy ]"],
+        ['s=b?s+s:s+"!"', both + "copy copy+ ]"],
+        ['s=b?s+"!":s+"?"', both + "copy+ copy+ ]"],
+        ['s=s+"x"+"y"', "[join:copy copy+ ]"],
+        ['s=`${s}.`', "[join:copy copy+ ]"],
+        ['s=s+(s===""?"":", ")+"item"', "[join:copy copy+ ]"],
+    ];
+    for (const [statement, expected] of checks) assert.equal(text(statement), expected, statement);
+    const pair = body => trace('export function f(x:mut<{s:string,t:string}>):void { ' + body + '; }');
+    assert.equal(pair('x.s+=x.s'), "[join:copy copy ]");
+    assert.equal(pair('x.s+=x.t'), "[join:copy copy+ ]");
+    const read = 'function read(v:string):string { return v; }';
+    assert.equal(trace(read + 'export function f():void { let s=""; s=s+read(s); }'), "[join:copy copy+ ]");
+});
+
+test("a later spread can read the same list, including through a slice", async () => {
+    const trace = await runner();
+    const list = statement => trace('export function f():void { let xs:int32[]=[1]; ' + statement + '; }');
+    const end = ":build:part build part:borrow borrow ]";
+    assert.equal(list("xs=[...xs,...xs]"), "[append:append append" + end);
+    assert.equal(list("xs=[...xs,...xs.slice(1)]"), "[append:append append" + end);
+    assert.equal(list("xs=[...xs,1,...xs,2]"), "[add:append append:add add:append append" + end);
+    assert.equal(list("let ys:int32[]=[2]; xs=[...xs,...ys]"), "[append:append append+" + end);
+    assert.equal(list("let a:int32[]|null=[1]; if(a!==null) a=[...a,2]"), "[widen:add add:append append+" + end);
+    const next = 'function next(v:int32[]):int32 { return v[0]; }';
+    assert.equal(trace(next + 'export function f():void { let xs:int32[]=[1]; xs=[...xs,next(xs)]; }'),
+        "[add:append append+" + end);
+});
+
+test("a repeated indexed write needs the same saved index", async () => {
+    const trace = await runner();
+    const loop = statement => trace('export function f(b:boolean):void { let a:string[]=["a","b"]; const i:uint32=0; while(b) ' + statement + '; }');
+    assert.equal(loop('a[i]+="!"'), "[join:copy copy+ ]");
+    assert.equal(loop('a[i]=a[i]+"!"'), "[join:copy copy ]");
+    assert.equal(loop('a[0]=a[1]+"!"'), "[join:copy copy ]");
+});
+
 test("walks preserve point numbers and comparisons keep their immediate obligations", async () => {
     const api = await compileClient("test/verify/random/placement.tsonic.ts");
     assert.equal(api.distinctQuestions(), true);
