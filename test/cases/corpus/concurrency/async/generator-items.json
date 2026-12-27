@@ -9,7 +9,11 @@
         },
         {
           "name": "it-may-have-to-be-finished", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 215, "end": 233, "related": [{ "at": "return null;", "start": 234, "end": 246 }] }]
+          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 215, "end": 233, "related": [{ "at": "return move(item);", "start": 215, "end": 233 }] }]
+        },
+        {
+          "name": "only-the-return-with-an-item-can-lose-it", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "return move(item);", "start": 261, "end": 279, "related": [{ "at": "return move(item);", "start": 261, "end": 279 }] }]
         },
         {
           "name": "a-plain-sequence-can-hold-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "evaluation": "CONST03" }]
