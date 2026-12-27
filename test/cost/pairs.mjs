@@ -10,7 +10,7 @@ import { compile, text as sourceText } from "../support/project.mjs";
 
 const rounds = 15;
 // Measured costs and the work behind these exceptions are in design part 8.
-const limits = new Map([["cuts", 1.5], ["largeCut", 1.5], ["countedWords", 1.5], ["removals", 1.5], ["depth12", 1.5]]);
+const limits = new Map([["cuts", 1.5], ["largeCut", 1.5], ["countedWords", 1.5], ["removals", 1.5], ["tree", 1.25], ["depth12", 1.5]]);
 const text = "a name of some length", longText = "abc{xyz}xy".repeat(100_000);
 export const groups = {
     basics: {
