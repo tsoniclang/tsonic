@@ -406,8 +406,16 @@ carry the lifetimes of its actual borrowed fields with elision where possible, i
 For a read union with multiple payloads wrap the entire loan enum when
 any arm carries an address. Keep scalar unions by value and use
 `Option<&T>` for a single nullable pointer. A consuming parameter transfers the wrapper.
-A read parameter borrows it and projects the value for the call. If the
-result depends on that input, its lifetime cannot exceed this borrow.
+For a stored aggregate loan, borrow its wrapper for Read or Change.
+For example, `make(a): origins<View,a>` gives a Rust value that
+`inc(v: mut<View>)` takes as `&mut Borrowed<'_, View>`. The adapter
+projects the value under that borrow. Use unsafe `Borrowed::project_mut`
+only with the checked right to change this value and preserve its
+internal loans. With planned release project the contained `Owned`
+through unsafe `get_mut` under the same obligations. Never transfer or
+replace either wrapper to obtain access. If the result depends on
+that input, its lifetime cannot exceed this borrow. Test two changes
+through one public wrapper and exactly one end of a planned owner.
 Map Leaf to its result position, Common to the named common origin and Subtree to every affected descendant. Apply carried and inputDepth at the named input prefix. Map the receiver separately before numbering other inputs. Never end backing through a view.
 For `origins<V,{left:a,right:b}>` use `View<'a,'b>` with each field bound separately. A common lifetime is sufficient only when it preserves every use.
 
