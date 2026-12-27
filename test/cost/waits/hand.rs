@@ -53,3 +53,84 @@ pub fn continued(count: i32) -> i64 {
     }
     sum
 }
+
+fn numbers(count: i32) -> impl Iterator<Item = i32> {
+    (0..count).filter(|i| i % 3 != 0)
+}
+
+struct Stream(std::ops::Range<i32>);
+
+impl Stream {
+    async fn next<const WAIT: bool>(&mut self) -> Option<i32> {
+        for i in self.0.by_ref() {
+            if WAIT && i & 1023 == 0 { generated::clock::tick().await.unwrap(); }
+            if i % 3 != 0 { return Some(i); }
+        }
+        None
+    }
+}
+
+pub async fn async_ready(count: i32) -> i64 {
+    let mut items = Stream(0..count);
+    let mut sum = 0;
+    while let Some(item) = items.next::<false>().await { sum += i64::from(item); }
+    sum
+}
+
+pub async fn async_waiting(count: i32) -> i64 {
+    let mut items = Stream(0..count);
+    let mut sum = 0;
+    while let Some(item) = items.next::<true>().await { sum += i64::from(item); }
+    sum
+}
+
+pub async fn body_waiting(count: i32) -> i64 {
+    let mut sum = 0;
+    for item in numbers(count) {
+        if item & 1023 == 0 { generated::clock::tick().await.unwrap(); }
+        sum += i64::from(item);
+    }
+    sum
+}
+
+fn through(count: i32) -> impl Iterator<Item = i32> { numbers(count) }
+
+pub fn delegated(count: i32) -> i64 { through(count).map(i64::from).sum() }
+
+fn branch(lo: i32, hi: i32, each: &mut impl FnMut(i32)) {
+    if hi - lo <= 64 {
+        for item in lo..hi { if item % 3 != 0 { each(item); } }
+    } else {
+        let mid = lo + ((hi - lo) >> 1);
+        branch(lo, mid, each);
+        branch(mid, hi, each);
+    }
+}
+
+pub fn tree(count: i32) -> i64 {
+    let mut sum = 0;
+    branch(0, count, &mut |n| sum += i64::from(n));
+    sum
+}
+
+fn consume(items: impl Iterator<Item = i32>) -> i64 { items.map(i64::from).sum() }
+
+pub fn passed(count: i32) -> i64 { consume(numbers(count)) }
+
+struct Holder<I> { items: I }
+
+pub fn stored(count: i32) -> i64 {
+    let holder = Holder { items: numbers(count) };
+    let Holder { items } = holder;
+    items.map(i64::from).sum()
+}
+
+pub fn repeated(count: i32) -> i64 {
+    let mut sum = 0;
+    for item in numbers(count) {
+        if item > count >> 1 { break; }
+        sum += i64::from(item);
+    }
+    for item in numbers(count) { sum += i64::from(item); }
+    sum
+}

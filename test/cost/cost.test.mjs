@@ -11,6 +11,7 @@ import { execute } from "../support/build.mjs";
 const file = path => fileURLToPath(new URL(path, import.meta.url));
 const runtime = file("../../runtime");
 const sample = "100_003";
+const turnsSample = "100_000";
 const name = "&name";
 const pairs = {
     basics: {
@@ -26,21 +27,44 @@ const pairs = {
         methods: [sample, "17"], captures: [sample, "17"], joined: ["10_000", name], cuts: [sample, name],
         largeCut: ["2000", "&text"], compared: [sample, name], spelling: [sample], records: [sample],
         countedWords: [sample, name], removals: [sample], choices: [sample], optional: [sample],
-        caught: [sample], owners: [sample, "17"], floatText: ["12345.625f64"],
+        caught: [sample], owners: [sample, "17"], labelledBreak: [sample, "17"], floatText: ["12345.625f64"],
     },
-    waits: { items: [sample], early: [sample], nested: [sample], returned: [sample], throwing: [sample], continued: [sample] },
+    waits: {
+        items: [sample], early: [sample], nested: [sample], returned: [sample], throwing: [sample], continued: [sample],
+        asyncReady: [turnsSample], asyncWaiting: [turnsSample], bodyWaiting: [turnsSample],
+        delegated: [turnsSample], tree: [turnsSample], passed: [turnsSample], stored: [turnsSample], repeated: [turnsSample],
+    },
 };
-const checked = new Set(["divisions", "sieve", "matrix", "sorted", "points", "middle", "cuts", "largeCut", "countedWords", "owners"]);
+const checked = new Set(["divisions", "sieve", "matrix", "sorted", "points", "middle", "cuts", "largeCut", "countedWords", "owners", "labelledBreak"]);
 const repeats = { spread: 512, transfer: 512, middle: 512, copyWords: 32, floatText: 4096 };
 const limits = {
     joined: 1.5, // Each list element claims and releases a Text. The Rust client borrows.
     cuts: 3.0, // Part 8. Positions keep their sources and check both against the receiver before the order check.
 };
 
+const turns = { asyncReady: 0, asyncWaiting: 98, bodyWaiting: 65 };
+
+const sharedCost = name => readFileSync(new URL("../test/cost/" + name, import.meta.resolve("@tsonic/host/build")), "utf8");
+
+function clock(source) {
+    const declaration = sharedCost("clock.ts");
+    const { tick } = JSON.parse(sharedCost("clock.rules.json"));
+    assert.deepEqual(tick, { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] });
+    api.addModule(source, "project", "clock.ts", Buffer.from(declaration));
+    api.nameItems(source, "project", "clock.ts", declaration);
+    api.nameItem(source, "tick", "clock#tick");
+    api.stateFact(source, "clock#tick", "whole", 0, "fails", "no");
+    api.stateFact(source, "clock#tick", "whole", 0, "reenters", "no");
+    api.stateRequires(source, "clock#tick", "whole", 0, "nothing", null);
+    api.stateThread(source, "clock#tick", "any", 0);
+}
+
 function compile(group, selected) {
     const source = sourceProject(false);
-    const input = readFileSync(file(group + "/main.ts"));
-    api.addModule(source, "project", "main.ts", input);
+    const controls = group === "waits" ? readFileSync(file("waits/main.ts"), "utf8") : "";
+    const input = sharedCost(group + ".ts") + "\n" + controls;
+    api.addModule(source, "project", "main.ts", Buffer.from(input));
+    if (group === "waits") clock(source);
     api.addRoot(source, "project", "main.ts");
     const result = api.checkSource(source);
     assert.ok(result.program, JSON.stringify(result.diagnostics));
@@ -51,8 +75,17 @@ function compile(group, selected) {
         if (selected.includes(entry.name)) api.selectEntry(options, index);
     });
     assert.deepEqual(names.sort(), Object.keys(pairs[group]).sort());
+    if (group === "waits" && selected.some(name => turns[name] > 0)) {
+        api.linkFunction(options, "clock#tick", "crate::clock::tick");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", "failure", null, "safe");
+    }
     const emitted = api.emitRust(result.program, options);
     assert.equal(emitted.diagnostic, null, JSON.stringify(emitted.diagnostic));
+    if (group === "waits") {
+        const root = emitted.project.files.find(file => file.path === "lib.rs");
+        root.text += `\n#[path = ${JSON.stringify(file("waits/clock.rs"))}] pub mod clock;\n`;
+    }
     return emitted.project;
 }
 
@@ -60,6 +93,21 @@ function line(group, entry) {
     const { name, symbol, fails, waits } = entry;
     const args = pairs[group][name].map(arg => "black_box(" + arg + ")").join(", ");
     const functionName = name.replace(/[A-Z]/g, c => "_" + c.toLowerCase());
+    if (turns[name] !== undefined) {
+        const expected = turns[name];
+        const drive = call => `|| {
+            let sum = tsonic_runtime::start::finish(async { Ok(${call}) }).unwrap();
+            assert_eq!(generated::clock::take_turns(), ${expected});
+            assert_eq!(sum, 3333266667i64);
+            sum
+        }`;
+        const hand = drive(`hand::${functionName}(${args}).await`);
+        const actual = drive(`match generated::${symbol}(${args})?.wait().await {
+            tsonic_runtime::task::Delivery::Delivered(sum) => sum,
+            _ => panic!("unexpected termination of generator client"),
+        }`);
+        return `    measure::pair("${name}", 1, ${hand}, ${actual});`;
+    }
     const wrap = (call, check) => (waits ? "measure::ready(" + call + ")" : call) + (check ? ".unwrap()" : "");
     const hand = wrap("hand::" + functionName + "(" + args + ")", checked.has(name));
     const invoked = "generated::" + symbol + "(" + args + ")" + (fails ? ".unwrap()" : "");
@@ -98,13 +146,14 @@ use std::hint::black_box;
 use tsonic_runtime::Text;
 fn main() {
     tsonic_runtime::start::enter(|| { compare(); Ok(()) }).unwrap();
+${project.manifest.exports.filter(e => turns[e.name] !== undefined).map(e => emit(group, e)).join("\n")}
 }
 fn compare() {
     let name = Text::literal("alpha-λ");
     let text = Text::from(format!("{}{{abc}}", "prefix".repeat(2048)).as_str());
     let bytes = vec![17u8; 65536];
     let words = vec![Text::from("counted text"); 4096];
-${project.manifest.exports.map(entry => emit(group, entry)).join("\n")}
+${project.manifest.exports.filter(e => turns[e.name] === undefined).map(entry => emit(group, entry)).join("\n")}
 }
 `);
     return dir;

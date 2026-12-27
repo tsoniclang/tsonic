@@ -136,3 +136,20 @@ pub fn owners(count: i32, seed: i32) -> Option<i32> {
 
 // The timed corpus uses exactly representable non-midpoints in fixed notation.
 pub fn float_text(x: f64) -> Text { Text::from(x.to_string().as_str()) }
+
+pub fn labelled_break(count: i32, seed: i32) -> Option<i32> {
+    let items = [Rc::new(seed), Rc::new(seed.wrapping_add(2))];
+    let mut sum = 0i32;
+    for i in 0..count {
+        let stop = i.wrapping_add(seed) & 15;
+        'rows: for r in 0..3 {
+            let part = items.get(((sum >> 3) & 1) as usize)?.clone();
+            for c in 0..4 {
+                sum = sum.wrapping_add((*part).wrapping_add(c) & 15);
+                if r * 4 + c == stop { break 'rows; }
+            }
+            sum = sum.wrapping_add(r);
+        }
+    }
+    Some(sum)
+}
