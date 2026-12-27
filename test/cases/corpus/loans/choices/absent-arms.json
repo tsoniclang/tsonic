@@ -132,6 +132,15 @@
           "refused": [{ "code": "ACCESS03", "at": "x", "start": 223, "end": 224, "related": [{ "at": "x", "start": 206, "end": 207 }] }]
         },
         {
+          "name": "the-lent-place-in-the-second-arm",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): borrow<int32, a> { return a; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null || !flag) pair((flag ? other : x) ?? 0, x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 224, "end": 225, "related": [{ "at": "x", "start": 215, "end": 216 }] }]
+        },
+        {
           "name": "place-without-the-payload-4",
           "source": [
             "function pair(a: int32, b: mut<int32 | null>): void {}",

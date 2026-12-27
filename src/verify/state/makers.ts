@@ -34,7 +34,19 @@ export class Makers {
         }
     }
 
+    // Lending the payload changes the grant, but its acquisition
+    // is still the arm that supplied the original place.
+    inherit(this: mut<Makers>, cell: RegionId, entry: Entry, source: RegionId, parent: Entry): void {
+        const prior = this.key(parent);
+        const maker = this.known.lookup(source.position, prior);
+        if (maker === null) return;
+        const key = this.key(entry);
+        this.known.record(cell.position, key, maker);
+    }
+
     broken(this: mut<Makers>, cell: RegionId, operation: uint32, entry: Entry): void {
+        // Unpin knows the precise destination. A pin cannot be transferred.
+        if (entry.access.pins) return;
         const key = this.key(entry);
         // A parent grant can break in its original temporary, before
         // any transfer has copied a witness into this holder.

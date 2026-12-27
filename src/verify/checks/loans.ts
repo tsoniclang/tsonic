@@ -35,7 +35,7 @@ import type { Evidence } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import type { Handover } from "../releases/handover.js";
 import { Misuse } from "../places/journal.js";
-import { chosen, fill, fresh, install } from "../obligations/installing.js";
+import { chosen, fill, fresh, install, reborrow } from "../obligations/installing.js";
 import { admissionFits, admissionIndependent, admissionInternal, Installation, Origins } from "../places/origins.js";
 import { divide, shares } from "../obligations/parts.js";
 import { hold } from "../places/pins.js";
@@ -393,6 +393,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         // Lowering gives a loan for change no other view than the stored type.
         const narrowed = !row.view.same(reach.type);
         if (narrowed) this.ledger.keep(reach, row.view);
+        reborrow(this.ledger, held, row, operation);
         let support = noSupport();
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
