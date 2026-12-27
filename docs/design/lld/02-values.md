@@ -6,13 +6,13 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `layout/shape` | the type of Rust for each closed type | |
-| `layout/class` | fields of a class or a record in their order, what is derived, the byte of a class without fields | functions of the struct |
-| `layout/union` | native spelling for the selected payload and other arms | deriving the optional payload |
+| `layout/shape`, `emit/types/typing` | scalar types and their composition into the Rust type of a closed value | |
+| `layout/class` | class identity, native owners and field names | functions of the struct |
+| `layout/union` | native spelling of each part for the manifest, value and loan | deriving the optional payload |
 | `layout/box` | physical indirection on selected inline edges | ownership groups |
 | `selection/arguments`, `emit/types/typing` | Send and Sync bounds and the selected owner representation | granting source transfers |
 | `layout/layout` | the answers of all files of the folder | |
-| `emit/types/struct` | the struct of a class or a record with its release | layouts |
+| `emit/types/struct`, `printer/struct` | fields in order, derives, private identity byte, getters and release | layouts |
 | `emit/types/variant` | enum and loan arms, conversions using part 3 projections | forming raw addresses |
 | `emit/body`, `emit/values/array`, `emit/values/constant` | making objects, arrays and constants | |
 | `emit/values/union` | tests of an arm, `Widen` | |
@@ -235,7 +235,7 @@ Use `number_text` for Join and Parse under part 0, Results. Keep the original nu
 
 **`Shared` and `Weak`.** One block holds two counts and the payload. Both count types implement the same last-owner protocol from part 0, Results. Keep the implicit weak claim until the payload end finishes, including on failure.
 
-Use `selection.contents` payload crossing once per closed type (part 24, Structure). Select `Plain(Cell<usize>)` for confined Shared and Weak, `Atomic(AtomicUsize)` otherwise. Never derive this from sendable or shareable. Check Rust Send and Sync independently.
+Use `SharedOwners(program, selection).cross(payload)` from part 24 once per closed payload type. Select `Plain(Cell<usize>)` for confined Shared and Weak, `Atomic(AtomicUsize)` otherwise. Never derive this from sendable or shareable. Check Rust Send and Sync independently.
 
 Use std atomics for the selected integer width or AtomicBool for truth. Emit SeqCst load and store. Refuse a missing native atomic capability with RUST_LINK at the use unless an equivalent implementation is available.
 
@@ -274,15 +274,14 @@ For a reachable module place the crate stores one `VALUE_n` in
 its thread safety. Only a type containing a function value or a raw address
 needs the transparent `Fixed<T>` wrapper and a read through `get()`. Decide
 this once from the storage structure, including every arm and element.
-Only verified immutable constants may use its unsafe constructor. A nested
-list, function adapter or pattern requires first-use initialization of
-the containing value. A write to a constant place cannot be emitted.
+Only verified immutable constants may use its unsafe constructor. A list, function adapter, pattern or allocated block requires first-use
+initialization of the containing value. A write to a constant place cannot be emitted.
 
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
-| number, truth value, `null` | written in place; `pub const LIMIT: i32 = 10;` if it has a name | the value |
-| text, array, class, record or union of numbers and texts | `pub static NAMES: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&raw const NAMES` |
-| one with a list inside. A map or a set cannot be a constant. | `pub static WORDS: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&raw const *WORDS` |
+| number, truth value, `null` | written in place or `pub(crate) static VALUE_0: i32 = 10;` for a module place | the value |
+| text, array, class, record or union of numbers and texts | `pub(crate) static VALUE_1: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&raw const VALUE_1` |
+| one with a list inside. A map or a set cannot be a constant. | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&raw const *VALUE_2` |
 | function | a function value with the code and no environment | the value |
 | pattern | static `LazyLock<RegExp>` owning an Arc table on first use ([part 4](04-functions.md#13-regular-expressions)) | borrow the initialized value |
 
@@ -291,7 +290,14 @@ the containing value. A write to a constant place cannot be emitted.
 - A constant without a name in the source, such as `comptime(names())` as an input, gets a `static` with a name of its own in the module that lends it.
 - Rust wants every type in a `static` to be `Sync`. `Text`, `Block` and the other types of the runtime say so if their content is. The two pointers of a function value are not, and neither is a class with such a field. A constant with one stands in `Fixed<T>` of the runtime, which says `Sync`: nothing in a constant can change, and its functions have no environment.
 - Static storage stays allocated. Follow all actions on claims taken from it.
-- A large array whose elements are mostly equal is written as `{ let mut a = [0; 1000]; a[3] = 7; a }`, which Rust computes while it builds.
+
+For a sparse `FilledArray`, emit the repeated zero once. Apply each
+changed position in ascending order with `core::mem::replace` and wrap
+the displaced zero in `ManuallyDrop`. Each position occurs once. Zeros
+are numbers, false, absence or arrays of zeros, so none owns storage.
+This keeps a sparse array of nullable text in a static initializer.
+Rust cannot evaluate the destructor of an overwritten Option<Text>
+there even when its value is None.
 
 ## 12. Sizes
 
@@ -337,7 +343,7 @@ under the same checks and platform features, with 1.1 times as the goal.
 
 ### Shared inputs and current limits
 
-Read arguments and sites from Program.attributes. Reject class alignment above 536870912 bytes
+Resolve `selection.attributes` in order. Read their arguments and sites from `Program.attributes`. Reject class alignment above 536870912 bytes
 and unsupported record alignment. Reserve C names across closed instances
 and native inputs. Require a non-generic synchronous infallible function
 with C-compatible arguments and result. The reader collects no_mangle and export_name from the inspected
@@ -374,11 +380,3 @@ files. The shared reader reports unknown imports and invalid marker sites.
 ### Unknown values
 
 Keep the closed tag and exact payload, including signed zero and handle identity. Apply part 0, Results, for every projection including builtAsNumber across numeric tags.
-
-For a sparse `FilledArray`, emit the repeated zero once. Apply each
-changed position in ascending order with `core::mem::replace` and wrap
-the displaced zero in `ManuallyDrop`. Each position occurs once. Zeros
-are numbers, false, absence or arrays of zeros, so none owns storage.
-This keeps a sparse array of nullable text in a static initializer.
-Rust cannot evaluate the destructor of an overwritten Option<Text>
-there even when its value is None.
