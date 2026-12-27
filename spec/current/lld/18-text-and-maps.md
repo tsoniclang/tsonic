@@ -160,7 +160,7 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 **`set`** uses [builtPut](00-core-and-program.md#steps-of-built-in-calls) for both installation paths, including failure of the old end.
 
-**Evaluation.** The evaluator follows the same checked sequence. For a recursive map end values before retained keys, including every descendant, then continue with the preceding live entry in reverse insertion order. Use a cursor for pending key work on success and failure. No traversal of gaps can duplicate a duty.
+**Evaluation.** Follow the [container rule in part 0](00-core-and-program.md#5-control-releases-and-failure), including its rule for keys in the evaluator. No traversal of gaps can duplicate a duty.
 
 | Mistake | Report |
 | --- | --- |
