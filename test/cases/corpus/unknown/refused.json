@@ -97,7 +97,7 @@
           "name": "text",
           "source": "export function f(a: Unknown): string { return a + \"x\"; }",
           "library": true,
-          "refused": [{ "code": "BODY03", "at": "a", "start": 47, "end": 48, "expected": "Numeric", "actual": "Unknown" }]
+          "refused": [{ "code": "BODY03", "at": "a", "start": 47, "end": 48, "related": [{ "at": "\"x\"", "start": 51, "end": 54 }], "expected": "String", "actual": "Unknown" }]
         },
         {
           "name": "template",

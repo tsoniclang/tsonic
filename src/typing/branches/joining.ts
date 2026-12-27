@@ -11,13 +11,16 @@ import { invalidOperand, term } from "../places/findings.js";
 // Whether `+` joins these two. A wrong other side is reported with the text as the reason.
 export function joins(context: Context, left: TypedExpression, right: TypedExpression): boolean {
     const types = context.headers.types();
-    return types.kind(left.type).same(kindString) || (types.kind(right.type).same(kindString) && types.kind(left.type).same(kindNever));
+    return types.kind(left.type).same(kindString) || types.kind(right.type).same(kindString);
 }
 
 export function sound(context: Context, left: TypedExpression, right: TypedExpression, reports: mut<Reports>): boolean {
-    const kind = context.headers.types().kind(right.type);
+    const types = context.headers.types();
+    const first = types.kind(left.type).same(kindString);
+    const other = first ? right : left;
+    const kind = types.kind(other.type);
     if (kind.same(kindString) || kind.same(kindNever)) return true;
-    invalidOperand(context, right, term(context, context.headers.types().existingPrimitive(kindString)), left.node, reports);
+    invalidOperand(context, other, term(context, types.existingPrimitive(kindString)), first ? left.node : right.node, reports);
     return false;
 }
 

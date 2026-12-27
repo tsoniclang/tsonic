@@ -110,8 +110,15 @@
           "source": "export function run(count: int32): string { return count + \" pages\"; }",
           "library": true,
           "refused": [
-            { "code": "BODY03", "at": "\" pages\"", "start": 59, "end": 67, "related": [{ "at": "count", "start": 51, "end": 56 }], "expected": "Int32", "actual": "String" }
+            { "code": "BODY03", "at": "count", "start": 51, "end": 56, "related": [{ "at": "\" pages\"", "start": 59, "end": 67 }], "expected": "String", "actual": "Int32" }
           ]
+        },
+        {
+          "name": "numbers-on-both-sides",
+          "source": "export function run(count: int32): int32 { return count + 1; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [7], "gives": 8 }]
         },
         {
           "name": "adding-a-number",
