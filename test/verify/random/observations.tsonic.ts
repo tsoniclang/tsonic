@@ -323,12 +323,12 @@ export function circularFunction(): boolean {
 
 import { IdList } from "../../../src/base/identity/list.js";
 import { Body } from "../../../src/core/bodies/body.js";
-import { Returning, Void } from "../../../src/core/bodies/ways.js";
+import { Breaking, ClosingBody, Continuing, Returning, Void } from "../../../src/core/bodies/ways.js";
 import { after, enterStep } from "../../../src/core/bodies/walk.js";
-import { Loop } from "../../../src/core/operations/control.js";
+import { BreakExit, ContinueExit, type Exit, Loop } from "../../../src/core/operations/control.js";
 import { Block } from "../../../src/core/storage/block.js";
 import type { LoopMark } from "../../../src/core/storage/marks.js";
-import { Continuations } from "../../../src/verify/checks/continuations.js";
+import { Continuations, waitingReason } from "../../../src/verify/checks/continuations.js";
 import { afterOperation, emptyBlock } from "../../../src/verify/state/recording.js";
 
 function looping(): Body {
@@ -355,8 +355,21 @@ export function emptyRoutes(jumping: boolean): boolean {
     return target === step && graph.points.phase(target) === emptyBlock;
 }
 
-import { Edge, wayClosed } from "../../../src/core/bodies/edge.js";
+import { Departing } from "../../../src/verify/effects/waiting.js";
+import { Edge, wayClosed, wayLeft } from "../../../src/core/bodies/edge.js";
 
+export function closingJump(kind: uint32): boolean {
+    let rows = new BodyRows();
+    const loop = new Id<LoopMark>(2);
+    const exit: Exit = kind === 0 ? new BreakExit(loop) : kind === 1 ? new ContinueExit(loop) : new ReturnExit(null);
+    const id = rows.operations.add(new OperationRow(at(0), new Leave(exit)));
+    const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, new Block(0, 0));
+    const edge = new Edge(id, kind === 3 ? wayClosed : wayLeft);
+    const reason = waitingReason(body, new Departing(edge, null, false, true, true));
+    if (kind === 0) return is<Breaking>(reason) && reason.loop.same(loop);
+    if (kind === 1) return is<Continuing>(reason) && reason.loop.same(loop);
+    return kind === 2 ? is<Returning>(reason) : is<ClosingBody>(reason);
+}
 export function closeContexts(): boolean {
     const body = looping();
     let graph = new Continuations(body);

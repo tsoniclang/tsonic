@@ -424,6 +424,7 @@ test("a local jump restores the waiting return and preserves the outer close", a
     const api = await client;
     assert.equal(api.closeInsideReturn(), true);
     assert.equal(api.closeContexts(), true);
+    for (const reason of [0, 1, 2, 3]) assert.equal(api.closingJump(reason), true);
 });
 
 test("a sibling assignment keeps the tested arm, a parent or the same field resets it", async () => {

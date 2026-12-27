@@ -55,7 +55,11 @@ export function routeOf(edge: Edge | null): uint32 {
 
 export function waitingReason(body: Body, item: Departing): Reason {
     const edge = item.edge;
-    if (item.closing) return new ClosingBody(item.failing ? item.slot : null);
+    // The cut and the transfer being saved are independent. A jump out of
+    // a closing finalizer still has to arrive at its own loop.
+    if (item.closing && (item.failing || edge === null || !edge.way.same(wayLeft))) {
+        return new ClosingBody(item.failing ? item.slot : null);
+    }
     if (item.failing) {
         const error = item.slot;
         if (error === null) throw new Error("Waiting error has no slot");
