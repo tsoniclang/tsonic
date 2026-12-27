@@ -27,7 +27,7 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/printer` |
 | `src/layout/model` | shapes, places and memory offsets of values | — | `memory.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/layout/model` |
 | `src/layout/loans` | JavaScript addresses and keys for loans of the checked program | `src/layout/model` | `addresses.ts`, `place.ts` | 3 | `test/layout/loans` |
-| `src/layout` | closed storage, shared owner counts and the combined layout | `src/layout/loans`, `src/layout/model` | `counts.ts`, `layout.ts` | 2, 3 | `test/layout` |
+| `src/layout` | closed storage, sharing of unchanged objects, shared owner counts and the combined layout | `src/layout/loans`, `src/layout/model` | `counts.ts`, `fixed.ts`, `layout.ts` | 2, 3 | `test/layout` |
 | `src/selection` | native entry checks, published roots, module names and native links | — | `async.ts`, `conversion.ts`, `diagnostic.ts`, `entries.ts`, `exports.ts`, `library.ts`, `links.ts`, `modules.ts`, `native.ts`, `options.ts`, `owners.ts` | 1 | `test/selection` |
 | `src/emit/frame` | tree construction state and bindings of referenced modules | — | `closed.ts`, `expression.ts`, `frame.ts`, `link.ts`, `source.ts` | 4 | `test/emit/frame` |
 | `src/emit/values` | the expression for each concrete operand and access to its representation | `src/emit/frame` | `array.ts`, `constant.ts`, `lock.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `slice.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` | 2 | `test/emit/values` |
@@ -83,7 +83,7 @@ This is the complete inventory of source, command, build and example files, incl
 | `src/emit/releases` | `src/emit/releases/flags.ts`, `src/emit/releases/handler.ts`, `src/emit/releases/release.ts`, `src/emit/releases/routes.ts`, `src/emit/releases/tails.ts`, `src/emit/releases/unwind.ts` |
 | `src/emit/slots` | `src/emit/slots/actions.ts`, `src/emit/slots/homes.ts`, `src/emit/slots/levels.ts`, `src/emit/slots/literal.ts`, `src/emit/slots/plan.ts`, `src/emit/slots/result.ts`, `src/emit/slots/variable.ts` |
 | `src/emit/values` | `src/emit/values/array.ts`, `src/emit/values/constant.ts`, `src/emit/values/lock.ts`, `src/emit/values/number.ts`, `src/emit/values/pattern.ts`, `src/emit/values/place.ts`, `src/emit/values/shared.ts`, `src/emit/values/slice.ts`, `src/emit/values/text.ts`, `src/emit/values/union.ts`, `src/emit/values/unknown.ts`, `src/emit/values/view.ts` |
-| `src/layout` | `src/layout/counts.ts`, `src/layout/layout.ts` |
+| `src/layout` | `src/layout/counts.ts`, `src/layout/fixed.ts`, `src/layout/layout.ts` |
 | `src/layout/loans` | `src/layout/loans/addresses.ts`, `src/layout/loans/forms.ts`, `src/layout/loans/place.ts` |
 | `src/layout/model` | `src/layout/model/input.ts`, `src/layout/model/memory.ts`, `src/layout/model/place.ts`, `src/layout/model/shape.ts`, `src/layout/model/union.ts`, `src/layout/model/view.ts` |
 | `src/printer` | `src/printer/code.ts`, `src/printer/mapping.ts`, `src/printer/module.ts`, `src/printer/names.ts`, `src/printer/numbers.ts`, `src/printer/repeats.ts`, `src/printer/strength.ts`, `src/printer/words.ts`, `src/printer/writer.ts` |
