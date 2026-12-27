@@ -60,6 +60,30 @@ export function run(flag: boolean, task: owned<Task<void>>): int32 {
 `);
     for (const body of range(api.bodyCount(program))) {
         for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+        assert.equal(api.individual(program, body), null);
+    }
+});
+
+test("storage requests and protected intervals are bounded by the selected body", () => {
+    const program = compile(`
+class P { x: int32; constructor(n: int32) { this.x = n; } }
+export function empty(): void {}
+export function run(flag: boolean, t: owned<Task<void>>): int32 {
+    let a = new P(1);
+    const b = new P(2);
+    if (flag) a = move(b);
+    try { if (flag) return a.x; }
+    finally { const s = move(t); }
+    return 0;
+}
+`);
+    assert.ok(api.bodyCount(program) >= 2);
+    for (const body of range(api.bodyCount(program))) {
+        assert.equal(api.individual(program, body), null);
+        for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+        for (const past of [api.pastType, api.pastPlace, api.pastParts, api.pastAction]) {
+            assert.throws(() => past(program, body), /retained/i);
+        }
     }
 });
 
@@ -70,10 +94,14 @@ test("in every shared case the projection preserves every departure with and wit
         if (content.accepted === undefined) continue;
         const { program } = api.checkSource(build(api, projectOf(content)));
         assert.ok(program, name);
-        for (const body of range(api.bodyCount(program))) for (const all of [false, true]) {
-            const text = api.wrongIn(program, body, all);
-            if (text !== null) wrong.push(`${name} ${body} ${all}: ${text}`);
-            bodies += 1;
+        for (const body of range(api.bodyCount(program))) {
+            for (const all of [false, true]) {
+                const text = api.wrongIn(program, body, all);
+                if (text !== null) wrong.push(`${name} ${body} ${all}: ${text}`);
+                bodies += 1;
+            }
+            const individual = api.individual(program, body);
+            if (individual !== null) wrong.push(`${name} ${body} individual: ${individual}`);
         }
     }
     assert.deepEqual(wrong.slice(0, 20), []);
