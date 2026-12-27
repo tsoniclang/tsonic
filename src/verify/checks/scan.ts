@@ -1,5 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
+import { Leave, ReturnExit } from "../../core/operations/control.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Build } from "../../core/operations/build.js";
 import { bodyOfTarget, Call } from "../../core/operations/call.js";
@@ -159,6 +160,12 @@ function carrier(evidence: Evidence, slot: Slot): boolean {
     return !slot.content.owned() || evidence.loanCount(slot.type) !== 0 || evidence.openLoans(slot.type);
 }
 
+function transferRequest(course: Course, point: uint32, id: SlotId, requests: mut<List<Request>>): void {
+    const slot = course.body.slot(id);
+    if (slot.content.read() || course.evidence.loanCount(slot.type) <= 1) return;
+    appendRow(requests, new Request(point, id.position, id.position, compareTransfer));
+}
+
 // Derive demands from the reached operands, independently of the answers.
 // A single transfer can expose two positions of one carrier. Otherwise
 // only compare interacting inputs, in their original evaluation order.
@@ -169,14 +176,18 @@ function comparisons(course: Course, points: Points): List<Request> {
         if (points.phase(point) !== beforeOperation || points.incoming(point) === 0) continue;
         const id = new Id<OperationRow>(points.site(point));
         const operation = course.body.row(id).operation;
+        // A pending result still belongs to the departure through its finalizers.
+        // It is compared at handoff without consuming the slot as an input.
+        if (is<Leave>(operation) && is<ReturnExit>(operation.exit)) {
+            const resultSlot = operation.exit.value;
+            if (resultSlot !== null) transferRequest(course, point, resultSlot, result);
+        }
         const inputs = course.inputs.of(id);
         for (let i: uint32 = 0; i < inputs.count(); i += 1) {
             const input = inputs.at(i);
             const a = course.body.slot(input.slot);
             const left = input.slot.position;
-            if (input.taken && evidence.loanCount(a.type) > 1 && !a.content.read()) {
-                appendRow(result, new Request(point, left, left, compareTransfer));
-            }
+            if (input.taken) transferRequest(course, point, input.slot, result);
             const rights = carrier(evidence, a);
             const guard = evidence.guard(a.type);
             if (is<Borrow>(operation) && input.place !== null && rights) {
