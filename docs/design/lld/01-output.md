@@ -1,6 +1,6 @@
 # 1. Output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/00-core-and-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/checked-program/spec/current/lld/24-native-targets.md) supplies target queries.
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/24-native-targets.md) supplies target queries.
 
 From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
@@ -8,7 +8,7 @@ From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, 
 
 Each folder holds at most 20 direct units. Files sharing a stem, including `.rules.json` and `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines. Functions have at most five explicit inputs and span at most 60 lines.
 
-This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any.
+This is the complete list. `test/architecture/structure.test.mjs` compares it with the disk in both directions. A planned file has the mark at the end of its line, and the commit that adds the file takes the mark away. A folder without files in this list can contain any. A folder marked `(fixtures)` also admits test inputs and answers ending in `.ts`, `.mojo`, `.json` or `.txt` below it. List its drivers and helpers individually.
 
     src/
       index.ts                what a caller of the backend can use
@@ -37,7 +37,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         types.ts              types, conventions, the growing text with the names in it
         words.ts              reserved words, identifiers in backticks, quoting
         writer.ts             the growing text with its indentation
-      runtime/                the complete package copied into each output
+      runtime/                the complete package copied into each output (fixtures)
         catalog.ts            the list of all functions and types of the runtime
         fault.mojo            the error of the language
         files.ts              module names used by the catalog
@@ -275,18 +275,18 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
         structure.test.mjs
-      output/
-        output.test.mjs         the text of small bodies
+      output/output.test.mjs         the text of small bodies
       selection/selection.test.mjs      selected entries, output paths and programmatic links
-      runtime/                Mojo tests of runtime operations
+      runtime/                Mojo tests of runtime operations (fixtures)
         runtime.test.mjs        builds and runs the tests of the runtime
       self/self.test.mjs           the finished command compiles itself
-      programs/               one folder for each program: sources, expected output, order of releases
+      programs/               one folder for each program: sources, expected output, order of releases (fixtures)
         programs.test.mjs       whole programs
+        ticket/proof.mjs        release counts of the ticket program
         lifetimes.test.mjs      combinations, lifetime proofs and thread transfers
-      cases/                  cases whose results depend on Mojo task or sequence cleanup
+      cases/                  cases whose results depend on Mojo task or sequence cleanup (fixtures)
         cases.test.mjs          shared and target-specific cases
-      libraries/              small Mojo packages, their descriptions; calls at the limits for `standard.ts`
+      libraries/              small Mojo packages, their descriptions; calls at the limits for `standard.ts` (fixtures)
         libraries.test.mjs
         native-fields.test.mjs  native fields, public record aliases and the caller of a library
         kernels.test.mjs        device variants, captures, operations and queue recovery on the card

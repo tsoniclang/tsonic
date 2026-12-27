@@ -46,7 +46,7 @@ The tests run after a piece of work is written, not after each change.
 | libraries | package discovery, origins, declarations, omissions, calls and the list for Mojo's own library | small packages and recorded tool responses for incomplete or unsupported signatures |
 | contract | the shared command cases with the invented target, and new applications and libraries with the real command | the command built for Node |
 | command | what the command writes and says | runs the command in packages |
-| self | native compiler platform, repeated self-builds, source literals and independence from Node | [part 7](07-command.md#6-how-the-command-is-built). The platform check always runs. `TSONIC_SELF=1` adds the self-builds and the JavaScript target on the native host. `test/support/platform` supplies the compiler’s subset of `node:fs`, `node:path` and `node:process`. |
+| self | native compiler platform, repeated self-builds, source literals and independence from Node | [part 7](07-command.md#6-how-the-command-is-built). The platform check always runs. With `TSONIC_MOJO_PREBUILT` pointing to a finished native command also check literal bits and an isolated PATH without rebuilding it. `TSONIC_SELF=1` adds the self-builds and the JavaScript target on the native host. `test/support/platform` supplies the compiler’s subset of `node:fs`, `node:path` and `node:process`. |
 | cost | time and number of blocks against Mojo written by hand | section 6 |
 
 **What each kind of proof shows.** A test shows that a form works. That the design holds, and that a rule is checked in the right place, is shown by reading the source.

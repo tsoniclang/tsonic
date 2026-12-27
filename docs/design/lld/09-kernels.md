@@ -19,7 +19,7 @@ not require a device or a kernel launch.
 | `src/emit/adapters/kernel.ts` | Emit the struct, capture encoding and submission. |
 | `src/emit/routine.ts`, `src/emit/body.ts` | Emit the selected device routines using the ordinary value and control forms. |
 | `src/emit/frame/link.ts` | Keep distinct bindings for host routines and device instances. |
-| `test/libraries/kernels.test.mjs` | Inspect emitted code, build and run a real launch on supported hardware. |
+| `test/libraries/kernels.test.mjs` | Inspect emitted code, build and run a real launch on supported hardware. Include the provider’s alias rejection case `libs/gpu/test/host/aliases.ts` in the hardware group. |
 
 ## Submission
 
