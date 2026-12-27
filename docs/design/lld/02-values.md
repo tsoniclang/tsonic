@@ -182,6 +182,8 @@ Keep `runtime/text/text.rs` Text. Its bytes and byte length refer to static UTF-
 
 For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
 
+For `text.slice(a, b).byteCount`, require both sole-use placement grants from part 0, from slice to the read loan and from that loan to byteCount. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.
+
 ### Replacement of a prefix
 
 Read `prefix(write)` from part 0, Prefix links. Follow Direct or the executed Arm store through transfers and Widen. Keep the saved place, indices, active tag and all operand checks. Never repeat a condition. With no grant, emit ordinary Copy and Join or the ordinary list build at their stated steps.
