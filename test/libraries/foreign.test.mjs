@@ -280,3 +280,58 @@ test("an awaited provider rejection snapshots its message only on delivery, incl
         });
     `);
 });
+
+test("a checked hook on a native result runs once before its field ends even on failure", () => {
+    const header = `
+        export class Row {
+            id: int32;
+            items: Sequence<int32>;
+            constructor(id: int32, items: owned<Sequence<int32>>) { this.id = id; this.items = move(items); }
+            @drop end(this: mut<Row>): void { const guard = hook(this.id); }
+        }
+    `;
+    const native = `
+        export const events = [];
+        export class NativeRow {
+            constructor(id) {
+                this.id = id;
+                this.items = {
+                    next() { return { done: true }; },
+                    return() { events.push(-id); return { done: true }; },
+                    [Symbol.iterator]() { return this; }
+                };
+            }
+        }
+        export function open(id) { return new NativeRow(id); }
+        export function hook(id) {
+            events.push(id);
+            return {
+                next() { return { done: true }; },
+                return() { if (id === 2) throw new Error("hook"); return { done: true }; },
+                [Symbol.iterator]() { return this; }
+            };
+        }
+    `;
+    const out = foreign(`
+        import { open, Row } from "./foreign";
+        export function alone(id: int32): void { const row = open(id); }
+        export function list(): void { const rows = [open(1), open(2), open(3)]; }
+        export function maybe(id: int32): void { const row: Row | null = id === 0 ? null : open(id); }
+    `, ["alone", "list", "maybe"], [
+        { declaration: "open(id: int32): Row", rules: { inputs: [lent] } },
+        { declaration: "hook(id: int32): Sequence<int32>", rules: { inputs: [lent] } },
+    ], { header, native });
+    exercise(out, `
+        const { events } = await import("./foreign.mjs");
+        for (const run of [api.alone, api.maybe]) {
+            run(1);
+            assert.deepEqual(events.splice(0), [1, -1]);
+            assert.throws(() => run(2), /hook/);
+            assert.deepEqual(events.splice(0), [2, -2]);
+        }
+        api.maybe(0);
+        assert.deepEqual(events, []);
+        assert.throws(() => api.list(), /hook/);
+        assert.deepEqual(events, [3, -3, 2, -2, 1, -1]);
+    `);
+});
