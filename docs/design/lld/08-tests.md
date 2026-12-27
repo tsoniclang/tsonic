@@ -172,7 +172,11 @@ does not establish a C# self-build.
 ### Running the shared bridge
 
 The cases test compiles the checked frontend and target together with the
-pinned bootstrap in a fresh temporary directory. One SDK assembly can contain up to
+release JavaScript compiler in a fresh temporary directory.
+Read the manifest's `exports`, require Direct results and pass Direct inputs
+unchanged. For each Location pass the argument array and its original index.
+For `supplySerialSource(program, options, ...)` that index is 1.
+One SDK assembly can contain up to
 320 clients and 24 runtime profiles. Each profile has a distinct namespace.
 Clients share a runtime only for identical runtime file sets and message
 requirements. Each client gets a child namespace of its profile.
