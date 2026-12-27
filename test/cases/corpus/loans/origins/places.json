@@ -213,6 +213,25 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{"call":"run","with":[5],"gives":6}] },
+        { "name": "list-loan-excludes-map-of-same-values",
+          "source": [
+            "class H { a: (() => int32)[]; b: Map<int32, () => int32>; constructor() { this.a = []; this.b = new Map<int32, () => int32>(); } all(this: mut<H>): mut<(() => int32)[]> { return this.a; } }",
+            "export function run(): Map<int32, () => int32> { let h = new H(); const n = new Shared<int32>(1); let fresh: (() => int32)[] = [() => n.value]; replace(h.all(), move(fresh)); return replace(h.b, new Map<int32, () => int32>()); }"],
+          "library": true,
+          "accepted": ["run"] },
+        { "name": "list-loan-keeps-map-readable-after-the-list-capture-ends",
+          "source": [
+            "class H { a: (() => int32)[]; b: Map<int32, () => int32>; constructor() { this.a = []; this.b = new Map<int32, () => int32>(); } all(this: mut<H>): mut<(() => int32)[]> { return this.a; } }",
+            "export function run(): int32 { let h = new H(); { const n = new Shared<int32>(1); let fresh: (() => int32)[] = [() => n.value]; replace(h.all(), move(fresh)); } return h.b.count === 0 ? 0 : 1; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":0}] },
+        { "name": "list-loan-can-reach-either-matching-list",
+          "source": [
+            "class H { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<H>): mut<(() => int32)[]> { return this.a; } }",
+            "export function run(): (() => int32)[] { let h = new H(); const n = new Shared<int32>(1); let fresh: (() => int32)[] = [() => n.value]; replace(h.all(), move(fresh)); return replace(h.b, []); }"],
+          "library": true,
+          "refused": [{"code":"ORIGIN02","at":"replace(h.b, [])","start":329,"end":345,"related":[{"at":"const n = new Shared<int32>(1);","start":213,"end":244}]}] },
         { "name": "one-of-two-lists",
           "source": [
             "class T { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<T>): mut<(() => int32)[]> { return this.a; } }",
