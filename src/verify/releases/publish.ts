@@ -9,7 +9,8 @@ import { Action, type ActionId, type Always, always, ByFlag, Conditional, EndRem
     Select, Whole, type Work, descendingIndex, Frame, FrameDelivery, FrameDetails, frameError, frameExhausted, frameRequest,
     frameValue, type Answer, FailedEnd, Impossible, Paused, Possible, Replace, Route, Shorten, Start,
     type StartId } from "../../core/bodies/release.js";
-import { type Facts, OperationFacts, type Outcome, Use, UseDetails } from "../../core/bodies/verified.js";
+import { Widen } from "../../core/operations/build.js";
+import { Conversion, ConversionDetails, type Facts, OperationFacts, type Outcome, Use, UseDetails } from "../../core/bodies/verified.js";
 import { endUses, type OperandUse, orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
 import { ClosingBody, Raising, Value, NoSuchOutcome, ResolvedEffect } from "../../core/bodies/ways.js";
 import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
@@ -19,7 +20,7 @@ import { Pin, Write } from "../../core/operations/transfer.js";
 import { type ScopeId } from "../../core/storage/marks.js";
 import { ElementStep, EntryStep, FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
-import { ownedPassing } from "../../types/rows/type-rows.js";
+import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -61,6 +62,39 @@ function retainIndex(step: Step, seen: mut<PairIndex>, indices: mut<IdList<Slot>
     if (is<ElementStep>(step) && is<Id<Slot>>(step.index)) slot = step.index;
     if (is<EntryStep>(step)) slot = step.entry;
     if (slot !== null && seen.insert(slot.position, 0, 1) === null) indices.append(slot);
+}
+
+// Narrowing can remove alternatives before another Widen adds more.
+// Closed unions are flat and sorted by type id. Read each side once.
+function conversion(records: Records, facts: mut<Facts>, id: OperationId): Id<Conversion> | null {
+    const op = records.body.row(id).operation;
+    if (!is<Widen>(op)) return null;
+    const from = records.evidence.armCount(op.from);
+    const to = records.evidence.armCount(op.to);
+    let arms = new IdList<TypeRow>();
+    let absent = false;
+    let payload: TypeId | null = null;
+    let count: uint32 = 0;
+    let i: uint32 = 0;
+    let j: uint32 = 0;
+    const incoming: uint32 = from === 0 ? 1 : from;
+    const outgoing: uint32 = to === 0 ? 1 : to;
+    while (i < incoming && j < outgoing) {
+        const left = from === 0 ? op.from : records.evidence.arm(op.from, i);
+        const right = to === 0 ? op.to : records.evidence.arm(op.to, j);
+        if (left.position <= right.position) i += 1;
+        if (right.position <= left.position) j += 1;
+        if (!left.same(right)) continue;
+        arms.append(left);
+        if (records.evidence.isAbsence(left)) absent = true;
+        else {
+            count += 1;
+            payload = left;
+        }
+    }
+    const details = new ConversionDetails(count === 1 ? payload : null, absent, records.body.slot(op.result).content);
+    const possible = facts.pool.run(arms);
+    return facts.conversions.add(new Conversion(op.from, op.to, possible, details));
 }
 
 export class Publication {
@@ -502,7 +536,8 @@ export class Publication {
             const rows = orderedUses(this.records.body, id);
             const uses = this.uses(rights, id, rows);
             this.facts.operations.append(new OperationFacts(rowAt(this.outcomes, i), starts, live, waiting, uses));
-            this.facts.conversion.append(null);
+            const proof = conversion(this.records, this.facts, id);
+            this.facts.conversion.append(proof);
         }
         this.actions(rights);
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {

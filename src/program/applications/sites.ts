@@ -35,7 +35,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindString, kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { kindAbsence, kindString, kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
 import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
@@ -453,6 +453,7 @@ export class BodyEvidence implements Evidence {
         return formOf(is<Id<InstanceKey>>(self) ? this.demand.selected(self.position).header.suspension : this.demand.arrows.at(self).suspension);
     }
 
+    isAbsence(type: TypeId): boolean { return this.headers.types().kind(type).same(kindAbsence); }
     isNever(type: TypeId): boolean { return this.headers.types().kind(type).same(kindNever); }
 
     settles(type: TypeId): boolean { return !this.isNever(this.headers.types().argument(type, 0)); }

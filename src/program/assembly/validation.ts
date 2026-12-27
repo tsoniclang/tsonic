@@ -1,8 +1,10 @@
 import { bodyOfTarget, type Call, externalOfTarget, openTarget } from "../../core/operations/call.js";
+import { fits } from "../../base/order/range.js";
+import { Widen } from "../../core/operations/build.js";
 import { Choose, Protect } from "../../core/operations/control.js";
 import { type Place, stepType } from "../../core/storage/place.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { kindAsyncSequence, kindBoolean, kindError, kindNever, kindSequence, kindString, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
+import { kindAbsence, kindAsyncSequence, kindBoolean, kindError, kindNever, kindSequence, kindString, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { type ConditionFacts } from "../../verify/places/conditions.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
 import { TypeContents } from "../types/type-contents.js";
@@ -20,7 +22,7 @@ import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } fr
 import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { type ClosedOperations, validateBody } from "../../verify/checks/coverage.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
@@ -115,6 +117,44 @@ function errorHome(program: Program, body: Body, id: SlotId): boolean {
     return is<SlotUse>(role) && role.same(localSlot) && home.content.owned() && program.types.kind(home.type).same(kindError);
 }
 
+// Check the proof against both storage types, independently of the publication pass.
+export function matchesConversion(program: Program, code: Verified, id: OperationId, op: Widen): boolean {
+    const key = code.facts.conversion.at(id);
+    if (key === null || key.position >= code.facts.conversions.count()) return false;
+    const row = code.conversion(id);
+    if (!row.from.same(op.from) || !row.to.same(op.to) || row.access.mutable()) return false;
+    const output = code.body.slot(op.result);
+    if (!output.type.same(op.to) || !output.content.same(row.access)) return false;
+    const value = op.value;
+    if (is<Id<Slot>>(value)) {
+        const input = code.body.slot(value);
+        if (!input.type.same(op.from) || !input.content.same(row.access)) return false;
+    } else {
+        const input = storedType(program.value(value));
+        if (!row.access.owned()) return false;
+        if (input === null ? !program.types.kind(op.from).same(kindString) : !input.same(op.from)) return false;
+    }
+    const arms = row.possible;
+    if (!fits(arms.first, arms.count, code.facts.pool.count()) || arms.count === 0) return false;
+    const end = program.types.memberCount(op.to);
+    let j: uint32 = 0;
+    let used: uint32 = 0;
+    let absent = false;
+    let payload: TypeId | null = null;
+    for (let i: uint32 = 0; i < program.types.memberCount(op.from); i += 1) {
+        const type = program.types.member(op.from, i);
+        while (j < end && program.types.member(op.to, j).position < type.position) j += 1;
+        if (j === end || !program.types.member(op.to, j).same(type)) continue;
+        if (used >= arms.count || !code.at(arms, used).same(type)) return false;
+        if (program.types.kind(type).same(kindAbsence)) absent = true;
+        else payload = type;
+        used += 1;
+    }
+    if (used !== arms.count || absent !== row.absent) return false;
+    const sole = absent ? used === 2 : used === 1;
+    return sameTypeId(row.payload, sole ? payload : null);
+}
+
 class ClosedConditions implements ConditionFacts, ClosedOperations {
     readonly program: borrow<Program, program>;
     readonly contents: borrow<TypeContents, contents>;
@@ -129,6 +169,8 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         const row = body.row(id);
         this.program.site(row.origin);
         const op = row.operation;
+        if (is<Widen>(op)) return matchesConversion(this.program, this.code, id, op);
+        if (this.code.facts.conversion.at(id) !== null) return false;
         if (is<Choose>(op)) {
             const test = op.test;
             if (is<Id<Constant>>(test)) return this.truth(test) !== null;

@@ -72,6 +72,7 @@ class Answers implements Evidence {
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return ordinaryForm; }
     isNever(type: TypeId): boolean { return false; }
+    isAbsence(type: TypeId): boolean { return false; }
     settles(type: TypeId): boolean { return true; }
     mayFail(external: ExternalId): boolean { return true; }
     executionMayFail(external: ExternalId): boolean { return false; }
