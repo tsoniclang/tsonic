@@ -169,3 +169,55 @@ test("P3 a wait in a finalizer keeps just the loans needed on each arrival", () 
         [a.supports, b.supports] = [b.supports, a.supports];
     });
 });
+
+test("P1 checks an element on the same path, collection and index before use", () => {
+    const program = candidate(`
+        export function two(xs: int32[], i: uint32, j: uint32): int32 { return xs[i] + xs[j]; }
+        export function lists(xs: int32[], ys: int32[]): int32 { return xs[1] + ys[1]; }
+        export function same(xs: int32[]): int32 { return xs[1] + xs[1]; }
+        export function pattern(xs: int32[]): int32 { const [a, b = 5] = xs; return a + b; }
+        export function branch(xs: int32[], c: boolean): int32 { return c ? xs[1] : xs[1]; }
+        export function fixed(xs: int32[3], k: Index<3>, i: uint32): int32 { return xs[k] + xs[2] + xs[i]; }
+        export function loop(xs: int32[]): int32 { let sum = 0; for (const x of xs) sum += x; return sum; }
+    `);
+    function elements(rows) {
+        return rows.steps.rows.map(step => step.value).filter(step => step.bound !== undefined);
+    }
+    for (const wrong of [null, 0, "end", "earlier"]) {
+        damage(program, "two", rows => {
+            const [a, b] = elements(rows);
+            b.bound = wrong === "earlier" ? a.bound : wrong === "end" ? rows.operations.rows.length : wrong;
+        });
+    }
+    for (const name of ["lists", "branch"]) {
+        damage(program, name, rows => {
+            const [a, b] = elements(rows);
+            // Hold the index identity fixed to isolate collection identity and dominance.
+            b.index = a.index;
+            b.bound = a.bound;
+        });
+    }
+    damage(program, "same", rows => {
+        const [a, b] = elements(rows);
+        a.index = b.index;
+        a.bound = b.bound;
+    });
+    damage(program, "pattern", rows => {
+        const [first, second] = elements(rows);
+        assert.equal(second.bound, null);
+        const check = rows.operations.rows.find(row => row.operation.value.relation?.label === "less");
+        check.operation.value.left = first.index;
+    });
+    damage(program, "fixed", rows => {
+        const [finite, literal, dynamic] = elements(rows);
+        assert.equal(finite.bound, null);
+        assert.equal(literal.bound, null);
+        assert.notEqual(dynamic.bound, null);
+        dynamic.bound = null;
+    });
+    damage(program, "two", rows => {
+        const [, b] = elements(rows);
+        const second = rows.operations.rows[b.bound].operation.value;
+        second.comparison = { inclusive: true };
+    });
+});

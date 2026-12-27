@@ -70,7 +70,7 @@ function occupied(facts: Facts, write: OperationId): boolean {
     return found;
 }
 
-function equalStep(a: Step, b: Step): boolean {
+export function equalStep(a: Step, b: Step): boolean {
     if (is<FieldStep>(a)) return is<FieldStep>(b) && a.position === b.position;
     if (is<SharedStep>(a)) return is<SharedStep>(b) && a.name === b.name;
     if (is<ArmStep>(a)) return is<ArmStep>(b) && a.type.same(b.type);

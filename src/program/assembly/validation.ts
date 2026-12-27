@@ -1,9 +1,9 @@
+import { validPlaces } from "./bounds.js";
 import { bodyOfTarget, type Call, externalOfTarget, openTarget } from "../../core/operations/call.js";
 import { fits } from "../../base/order/range.js";
 import { Widen } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
-import { type Place, stepType } from "../../core/storage/place.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence,
     kindString, kindTask, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
@@ -146,19 +146,6 @@ function validDelivery(program: Program, delivery: Delivery): boolean {
     for (let i: uint32 = 0; i < functions.count; i += 1) {
         const id = rows.pool.at(functions, i);
         if (!matchesImplementation(program, layout, delivery.concrete, i, id)) return false;
-    }
-    return true;
-}
-
-// Every stored place, including an unused one, names an existing root.
-function validPlaces(program: Program, body: Body): boolean {
-    for (let i: uint32 = 0; i < body.rows.places.count(); i += 1) {
-        const place = body.place(new Id<Place>(i));
-        const root = place.root;
-        const base = is<Id<Slot>>(root) ? body.slot(root).type : program.constant(root).type;
-        const steps = place.steps;
-        const type = steps.count === 0 ? base : stepType(body.step(body.at(steps, steps.count - 1)));
-        if (!type.same(place.type)) return false;
     }
     return true;
 }
@@ -346,7 +333,7 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
     const error = body.error;
     if (error !== null && (!body.slot(error).scope.same(body.rootScope) || !errorHome(program, body, error))) return false;
     const closed = new ClosedConditions(program, contents, code, form);
-    if (!validPlaces(program, body) || !validateBody(code, closed)) return false;
+    if (!validateBody(code, closed) || !validPlaces(program, body)) return false;
     const receiver = form.receiver;
     const fields = receiver === null ? null : program.fieldsOf(code.body.slot(receiver).type);
     let duties = new ReplayDuties(code, form, fields === null ? 0 : fields.count);
