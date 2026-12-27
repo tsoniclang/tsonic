@@ -460,9 +460,12 @@ The project requests the runtime files for its selected forms. The [build output
    and selected attributes from this selection. Use `nextReached` for
    dependencies and `reached` in written order even without completion.
    Keep structural ids. Omit the language module only for empty packageInstance, name and displayPath together.
-3. Apply [device policy](09-kernels.md) before Supply. Use shared positions
-   in provider order for emitted domains. Part 6 checks each closed ABI.
-4. Reserve recursive layouts and signatures. Place definitions by module,
+3. Apply [device policy](09-kernels.md) before Supply. Gather file and
+   assembly providers. Bind each demanded external to its provider position
+   once with Supply. A missing or repeated provider stops here.
+4. Now compute aggregate shapes, public forms and ownership. Build the
+   adapters from the bound positions. Part 6 checks each closed ABI.
+   Reserve recursive layouts and signatures. Place definitions by module,
    including arrows in their defining home. Choose runtime files for these forms.
 5. Emit a typed tree of C# declarations, methods and statements for each
    unit. Validate references, visibility, labels, exits and unsafe contexts,

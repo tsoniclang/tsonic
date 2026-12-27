@@ -463,8 +463,9 @@ total using the clock frequency. Queue processing and handler execution
 do not count as idle.
 
 For the used applications in part 1 use part 24 `Supply` once. Report
-`repeated` or absent `at` as CSHARP_LINK at the first provider use. Use
-that one link per external id for all substitutions. A file handle without arguments
+`repeated` or absent `at` as CSHARP_LINK at the first provider use. Name
+the external id and ask for removal of duplicate suppliers or addition
+of a matching one. Use one link per id for all substitutions. A file handle without arguments
 uses a managed root. A noncopyable platform owner can have private
 representation fields. They are owned by its IDisposable provider.
 A borrowed text slice crosses as an independent array of strings.
