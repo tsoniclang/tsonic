@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { addedTo } from "./added.mjs";
+import { formOf } from "./comparison/forms.mjs";
 import { projectOf } from "./read.mjs";
 import { textOf } from "./text.mjs";
 
@@ -23,4 +25,18 @@ test("repeating a module preserves forms, source lines and declaration facts", (
         assert.equal(row.said, row.text);
         assert.deepEqual(row.named, [{ name: "f" + i, id: "m" + i + "#f" + i, facts: { fails: false, inputs: [] } }]);
     }
+});
+
+test("a comma in a module key cannot change the source of a finding", () => {
+    const a = ["p,q", "r"], b = ["p", "q,r"];
+    const text = "export function g(): int32 { switch (true) { default: return 1; } }";
+    const modules = [{ instance: a[0], module: a[1], text },
+        { instance: b[0], module: b[1], text: "export function f(): int32 { return missing; }" }];
+    const start = text.indexOf("switch");
+    const row = { code: "SYN06", module: b, start, end: start + 6, related: [] };
+    assert.equal(formOf(modules, { refused: [row] }, { accepted: [] }), null);
+    assert.match(formOf(modules, { refused: [{ ...row, module: a }] }, { refused: [row] }), /section 5/);
+    const project = projectOf({ modules: [{ ...modules[0], text: "export function g(): void {}" }, modules[1]], roots: [a, b] });
+    const outcome = { refused: [row] };
+    assert.deepEqual(addedTo({ check: () => outcome }).check(project), outcome);
 });

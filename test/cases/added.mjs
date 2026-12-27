@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
 
 // A module with a text that writes a type and uses a bound. Its code comes after the checks of the whole project.
@@ -28,7 +29,7 @@ function placed(project, outcome) {
     const root = rootOf(project);
     if (!outcome.refused || typeof root?.text !== "string") return outcome;
     const within = at => Math.min(at, root.text.length);
-    const back = place => String(place.module) === String([root.instance, root.module]) ? { ...place, start: within(place.start), end: within(place.end) } : place;
+    const back = place => isDeepStrictEqual(place.module, [root.instance, root.module]) ? { ...place, start: within(place.start), end: within(place.end) } : place;
     return { refused: outcome.refused.map(row => ({ ...back(row), related: row.related.map(back) })) };
 }
 

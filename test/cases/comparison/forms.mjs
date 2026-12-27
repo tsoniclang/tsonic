@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 // The forms of the language that 0.2.0 refuses because it does not have them. A difference has such a form as its reason only if
 // the first finding that 0.2.0 alone has stands exactly at the form. Each one names the sentence of the design that brings it.
 import ts from "typescript";
@@ -90,7 +91,7 @@ const forms = [
         says: "\"An import without an owner is LINK07 with the reason\" (low-level design 13, section 6)." },
 ];
 
-const same = (one, other) => one.code === other.code && one.start === other.start && one.end === other.end && String(one.module) === String(other.module);
+const same = (one, other) => one.code === other.code && one.start === other.start && one.end === other.end && isDeepStrictEqual(one.module, other.module);
 
 function* nodesAt(node, file, start) {
     if (node.getStart(file) > start || node.end <= start) return;
@@ -121,11 +122,11 @@ function unread(modules) {
 // The sentence for the difference between two outcomes of a project, or null. A finding has the key of its module.
 export function formOf(modules, released, current) {
     const alone = released.refused?.find(row => !(current.refused ?? []).some(other => same(row, other)));
-    const module = alone && modules.find(row => String([row.instance, row.module]) === String(alone.module));
+    const module = alone && modules.find(row => isDeepStrictEqual([row.instance, row.module], alone.module));
     if (!module) return null;
     const file = parsed(module);
     const nodes = [...nodesAt(file, file, alone.start)], found = forms.find(({ codes, now, at }) => codes.includes(alone.code)
-        && (now === undefined || current.refused?.some(row => row.code === now && row.start === alone.start))
+        && (now === undefined || current.refused?.some(row => row.code === now && row.start === alone.start && isDeepStrictEqual(row.module, alone.module)))
         && nodes.some(node => (node.getStart(file) === alone.start || isOpen(node) || isShort(node)) && at(node, file, alone.start)));
     return found?.says ?? (alone.code === "LINK01" ? unread(modules.filter(row => row !== module)) : null);
 }
