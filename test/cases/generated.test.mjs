@@ -67,6 +67,8 @@ check("constants", async () => (await load("generated/constants")).compareConsta
 check("unions", async () => (await load("generated/unions")).compareUnions(tool, options));
 check("immediate clear ends every pending task before the handler", async () =>
     (await load("generated/combinations")).compareImmediateClear(tool, options));
+check("closing stored tasks distinguishes execution errors from closing failures", async () =>
+    (await load("generated/combinations")).compareStoredTasks(tool, options));
 for (const thread of [false,true]) {
     check(thread ? "thread combinations" : "local combinations", async () =>
         (await load("generated/combinations")).compareCombinations(tool, thread, { runAll: rows => runAll(rows, thread) }));
