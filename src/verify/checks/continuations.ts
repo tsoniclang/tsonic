@@ -84,7 +84,6 @@ export class Continuations {
     private blocks: Blocks;
     points: Points;
     private sources: PairIndex;
-    private labels: PairIndex;
     private extents: PairIndex;
     here: uint32;
 
@@ -98,7 +97,6 @@ export class Continuations {
         this.blocks = move(blocks);
         this.points = move(points);
         this.sources = new PairIndex();
-        this.labels = new PairIndex();
         this.extents = new PairIndex();
     }
 
@@ -183,12 +181,7 @@ export class Continuations {
     // A local frame only depends on the departure site and the active
     // close. The enclosing continuations are parameters on matching edges.
     private extent(this: mut<Continuations>, outer: uint32): uint32 {
-        let point = this.here;
-        while (this.points.phase(point) === resuming) point = this.points.site(point);
-        const phase = this.points.phase(point);
-        const site = this.points.site(point);
-        const next = this.labels.count();
-        const label = this.labels.insert(site, phase, next) ?? next;
+        const label = this.points.label(this.points.origin(this.here));
         let close: uint32 = 0;
         let at = outer;
         while (at !== 0) {

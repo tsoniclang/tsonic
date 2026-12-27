@@ -333,10 +333,7 @@ export class Routes {
         return start;
     }
 
-    private abrupt(this: mut<Routes>, facts: mut<Facts>, point: uint32, start: StartId | null, way: uint32): void {
-        let source = point;
-        while (this.points.phase(source) === resuming) source = this.points.site(source);
-        const id = opAt(this.points.site(source));
+    private abrupt(this: mut<Routes>, facts: mut<Facts>, point: uint32, start: StartId | null, way: uint32, id: OperationId): void {
         const target = this.frames.next(point, way);
         const arrival = target === null ? base() : this.context(target);
         let reason: Reason = way === closedRoute ? new ClosingBody(null)
@@ -397,8 +394,8 @@ export class Routes {
         } else if (phase === departing) {
             const route = this.points.route(this.incoming(point));
             const start = this.exit(facts, point, id, route);
-            this.abrupt(facts, point, start, route);
-        } else if (phase === failedEnd) this.abrupt(facts, point, null, failedRoute);
+            this.abrupt(facts, point, start, route, id);
+        } else if (phase === failedEnd) this.abrupt(facts, point, null, failedRoute, id);
         else if (phase === afterOperation) {
             const next = this.tree.sibling.at(site);
             const to: Destination = next === 0 ? this.normal(this.tree.block.at(site), point) : new Next(opAt(next - 1));
@@ -445,10 +442,10 @@ export class Routes {
             this.route(facts, new Transfer(point, reason, new Completed(protect), context, null));
             return;
         }
-        let from = caller;
-        while (this.points.phase(from) === resuming) from = this.points.site(from);
+        const from = this.points.origin(caller);
         const way = this.points.phase(from) === failedEnd ? failedRoute : this.points.route(this.incoming(from));
-        this.abrupt(facts, point, null, way);
+        const id = opAt(this.points.site(from));
+        this.abrupt(facts, point, null, way, id);
     }
 
     private omitted(this: mut<Routes>, facts: mut<Facts>, id: OperationId, site: Site, proof: Proof): void {

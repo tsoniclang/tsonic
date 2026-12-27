@@ -130,8 +130,11 @@ test("a local error crosses an inner finalizer without ending the active close",
         const head = "function marker(): void {} " + first;
         const caught = head + " finally { try { " + nested + " } catch { marker(); } } }";
         const escaping = head + " finally { " + nested + " } }";
-        assert.equal(observed(caught, api.nestedFailure), "handler");
-        assert.equal(observed(escaping, api.nestedFailure), "closer");
+        assert.equal(observed(caught, program => api.nestedFailure(program, 1)), "handler");
+        assert.equal(observed(escaping, program => api.nestedFailure(program, 1)), "closer");
+        const deeper = "try { try { " + nested + " } finally { marker(); } } finally { marker(); }";
+        assert.equal(observed(caught.replace(nested, deeper), program => api.nestedFailure(program, 3)), "handler");
+        assert.equal(observed(escaping.replace(nested, deeper), program => api.nestedFailure(program, 3)), "closer");
     }
 });
 

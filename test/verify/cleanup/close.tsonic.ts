@@ -137,7 +137,7 @@ export function savedPlain(program: Program): boolean {
 
 // A failure inside cleanup first enters the local finalizer. The
 // saved route either enters a local catch or escapes to the closer.
-export function nestedFailure(program: Program): string {
+export function nestedFailure(program: Program, expected: uint32): string {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const start = new Id<Start>(i);
@@ -149,8 +149,20 @@ export function nestedFailure(program: Program): string {
         if (!is<Finalizer>(to) || !is<Raising>(route.reason)) continue;
         const pending = code.waiting(to.waiting);
         if (!is<Raising>(pending.reason) || pending.closing === null || !closing.same(pending.closing)) return "lost pending";
-        const saved = code.route(pending.resume);
-        const restored = code.arrival(pending.resume).closing;
+        let resume = pending.resume;
+        let depth: uint32 = 1;
+        while (depth < expected) {
+            const next = code.route(resume).to;
+            if (!is<Finalizer>(next)) return "lost finalizer";
+            const again = code.waiting(next.waiting);
+            const active = code.arrival(resume).closing;
+            if (!is<Raising>(code.route(resume).reason) || !is<Raising>(again.reason)
+                || active === null || !active.same(closing) || again.closing === null || !again.closing.same(closing)) return "lost nested error";
+            resume = again.resume;
+            depth += 1;
+        }
+        const saved = code.route(resume);
+        const restored = code.arrival(resume).closing;
         if (is<Handler>(saved.to) && is<Raising>(saved.reason) && restored !== null && restored.same(closing)) return "handler";
         const why = saved.reason;
         if (is<Closer>(saved.to) && is<ClosingBody>(why) && why.error !== null && restored === null) return "closer";

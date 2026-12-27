@@ -132,8 +132,18 @@ export class Points {
     }
 
     count(): uint32 { return this.points.count(); }
-    site(point: uint32): uint32 { return this.sites.leftAt(this.points.leftAt(point)); }
-    phase(point: uint32): uint32 { return this.sites.rightAt(this.points.leftAt(point)); }
+    // The local site and phase have the same label in every caller frame.
+    label(point: uint32): uint32 { return this.points.leftAt(point); }
+    site(point: uint32): uint32 { return this.sites.leftAt(this.label(point)); }
+    phase(point: uint32): uint32 { return this.sites.rightAt(this.label(point)); }
+
+    // A resume names its caller point. Follow the chain to the transfer it saved.
+    origin(point: uint32): uint32 {
+        let from = point;
+        while (this.phase(from) === resuming) from = this.site(from);
+        return from;
+    }
+
     frame(point: uint32): uint32 { return this.points.rightAt(point); }
 
     edge(this: mut<Points>, from: uint32, to: uint32, route: uint32, mate: uint32 | null): uint32 {
