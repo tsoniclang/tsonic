@@ -103,6 +103,8 @@ FINISH02 needs no new code: an exit of the `closed` edge lists what is still own
 
 **Failure of cleanup.** Check the actual occupied parts, hooks, task and producer close effects and unknown dynamic payloads. At each fallible action follow its own FailedEnd under the active waiting and closing context. This includes actions executing on an error path and before arrival at a jump. An escape replaces the error after accounting for any displaced value. A failed end can reach a handler to which no ordinary operation fails. Do not group these transfers by operation.
 
+Here `start()` supplies a task whose close can fail. When all possible suppliers have infallible close, leaving this scope does not lose `k`. The same rule applies to a sequence and to a task owned by a closure.
+
     const k = new Ticket();
     { const t = start(); }        // FINISH02: closing `t` can fail, and then `k` is lost
     move(k).end();
