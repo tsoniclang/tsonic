@@ -130,6 +130,8 @@ export function word(text: string): boolean {
 }
 ```
 
-A slash in a literal must be escaped or inside brackets. Use a literal dash outside a set. Escaped dashes outside sets, octal escapes, isolated surrogate halves, flags inside part of a pattern and repeated group names are refused. Repetition bounds must be in increasing order or equal. A pattern may nest groups 256 deep and have at most 32,767 groups.
+A slash in a literal must be escaped or inside brackets. Use a literal dash outside a set. Escaped dashes outside sets, octal escapes, flags inside part of a pattern and repeated group names are refused. Repetition bounds must be in increasing order or equal. A pattern may nest groups 256 deep and have at most 32,767 groups.
+
+A pattern may contain the escape `\uD83D`, but this isolated surrogate cannot match anything in a string. Strings contain whole characters, and raw surrogate halves cannot occur in the source either. The two escapes in `/\uD83D\uDE00/` together match `😀`.
 
 Some patterns can take a long time on particular inputs. Set limits on what a caller can supply before accepting patterns or long texts from outside the program.

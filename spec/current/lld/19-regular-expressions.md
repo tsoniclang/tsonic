@@ -31,8 +31,8 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 - The [text and pattern rules](00-core-and-program.md#language-faults) in part 0 determine the edition, mode, repetition bounds, flags and Unicode data. They govern alternative order, captures, references, assertions, character classes and escapes.
 - **What is newer is refused** on every platform, also if the engine knows it: flags for a part of a pattern, `(?i:…)`, and one name for groups in different alternatives. The names for `\p{…}` are those of the edition. `Katakana_Or_Hiragana` is not among them: no character has this value, and engines refuse the name.
 - For example, refuse `a{2147483648,2147483647}` even if a native engine clamps both numbers to the same limit.
-- **What programs for JavaScript lose:** escapes that only exist without `u`, such as `\-` outside of a set, octal escapes, halves of pairs, the set operations of `v`, and `\p{RGI_Emoji}`. The handbook lists them.
-- A text has whole characters. This is why the reader uses Unicode mode.
+- **What programs for JavaScript lose:** escapes that only exist without `u`, such as `\-` outside of a set, octal escapes, the set operations of `v`, and `\p{RGI_Emoji}`. The handbook lists them.
+- A text has whole characters. Raw surrogate halves cannot occur in source or input text. The Unicode grammar permits an escape such as `\uD83D` or `\u{DE00}` in a pattern. A lone surrogate cannot match any character of the input, even half of a supplementary character. Two adjacent four-digit escapes for a high and a low surrogate, as in `\uD83D\uDE00`, stand for one character, here `😀`.
 - Reject `u` as already active, `v` as a different meaning and `d` because positions are always available. Refuse `g` and `y` with a reason naming `findAll`, `replaceAll` and `find(text, from)`. For sticky matching compare `m.start` with the position from which the search began.
 - Use the [results in part 0](00-core-and-program.md#results) for search positions, empty matches, captures, replacement and division. For example, `/(?<=(a))b/` can capture before the start of the whole match.
 
