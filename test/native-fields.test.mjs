@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { limited } from "./support/build.mjs";
 import test from "node:test";
-import { placed, run } from "./support/command.mjs";
+import { builtBy, placed, run } from "./support/command.mjs";
 
 const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 
@@ -69,4 +69,38 @@ test("a Mojo caller imports a library by its public function and record aliases"
     const called = limited(join(at, ".pixi/envs/default/bin/mojo"), ["run", "-I", root, "use.mojo"], { cwd: at });
     assert.equal(called.code, 0, called.errors);
     assert.equal(called.out.trim(), "3");
+});
+
+test("a native union arm keeps its provider alignment through a loan and a move", () => {
+    const at = placed("aligned arm", "test/command/hello", [], "src/main.ts", () => [
+        'import { Meter } from "./meter";',
+        "function get(x: Meter | int32): uint32 { if (is<Meter>(x)) return x.total(); return 0; }",
+        "function use(x: owned<Meter | int32>): void {",
+        '    if (get(x) !== 42) throw new Error("wrong arm");',
+        "    if (is<Meter>(x)) { const item = move(x);",
+        '        if (item.total() !== 42) throw new Error("wrong move"); }',
+        "}",
+        "export function main(): void { use(new Meter(42)); }",
+    ].join("\n"));
+    writeFileSync(join(at, "src/meter.ts"), "export declare class Meter { constructor(n: uint32); total(): uint32; }\n");
+    writeFileSync(join(at, "src/__init__.mojo"), "");
+    writeFileSync(join(at, "src/meter.rules.json"), JSON.stringify({
+        Meter: { category: "owner", release: "platform" },
+        "Meter.constructor": { fails: false, requires: "nothing", inputs: [{}], thread: "program" },
+        "Meter.total": { fails: false, requires: "nothing", inputs: [], thread: "program", receiver: { escapes: "no" } },
+    }));
+    writeFileSync(join(at, "src/meter.mojo"), [
+        "@align(64)",
+        "struct Meter(Movable):",
+        "    var n: UInt32",
+        "    def __init__(out self, n: UInt32):",
+        "        self.n = n",
+        "    def total(self) -> UInt32:",
+        "        return self.n if Int(Pointer(to=self)) % 64 == 0 else 0",
+        "    def __deinit__(deinit self):",
+        '        print("end", self.n)',
+    ].join("\n") + "\n");
+    const { code, out, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+    assert.equal(out, "end 42\n");
 });

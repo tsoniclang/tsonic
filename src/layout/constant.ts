@@ -7,6 +7,7 @@ import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from 
 import type { Field } from "@core/storage/layout";
 import type { BodyList } from "@program/rows/body-list";
 import { LoanFlow } from "@program/loans/flow";
+import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -122,6 +123,12 @@ function simple(program: Program, type: TypeId): boolean {
     const kind = program.types.kind(type);
     if (kind.same(kindUnion) || kind.same(kindArray) || plainType(program, type)) return true;
     if (!ownStruct(program, type)) return false;
+    // A wider native alignment can put the arm in a block. It then needs a copy and an end.
+    const row = program.rows.classLayout(type);
+    if (row !== null) {
+        const request = program.attributes.find(row.origin, attrAlign);
+        if (request !== null && program.attributes.alignment(request) > 8) return false;
+    }
     const fields = program.rows.fieldsOf(type);
     // A type that no value of the running program has.
     if (fields === null) return false;

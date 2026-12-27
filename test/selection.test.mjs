@@ -288,11 +288,6 @@ for (const [reason, marker, body] of [
     ["non-scalar ABI", 'cname("read_text")', "export function run(x:string):string { return x; }"],
     ["escaping error", 'cname("fail")', 'export function run():void { throw new Error("failed"); }'],
     ["record alias", "align(64)", "type Pair = { x:int32 }; export function run(pair:Pair):int32 { return pair.x; }"],
-    ["tagged inline field", "align(64)", [
-        "class Cell { x:int32; constructor() { this.x=7; } }",
-        "class Holder { cell:Cell; constructor() { this.cell=new Cell(); } }",
-        "export function run(): Holder | int32 { return new Holder(); }",
-    ].join("\n")],
 ]) test("a Mojo attribute refusal names the marker site for " + reason, () => {
     const source = "attr(" + marker + ");\n" + body;
     const program = checked(source);
@@ -301,6 +296,18 @@ for (const [reason, marker, body] of [
     assert.equal(diagnostic?.code, "MOJO_ATTRIBUTE");
     assert.equal(diagnostic.site.start, source.indexOf(marker));
     assert.ok(diagnostic.message.includes("Mojo") && diagnostic.message.includes(marker.split("(")[0]));
+});
+
+test("a union can store a field with a larger alignment than its words", () => {
+    const program = checked([
+        "attr(align(64));",
+        "class Cell { x:int32; constructor() { this.x=7; } }",
+        "class Holder { cell:Cell; constructor() { this.cell=new Cell(); } }",
+        "export function run(): Holder | int32 { return new Holder(); }",
+    ].join("\n"));
+    const text = emit(program, select(program)).files.map(file => file.text).join("\n");
+    assert.match(text, /@align\(64\)/);
+    assert.match(text, /unionwords\[/);
 });
 
 test("native sites distinguish a static member from a constructor independently of link ids", () => {

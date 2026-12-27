@@ -1,15 +1,13 @@
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
-import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { uint32 } from "@platform/core";
 import { type Attribute, attrAlign, attrClass, attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindBFloat16, kindBoolean, kindFloat16, kindVoid } from "@types/domains/domains";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
-import { tagged } from "../layout/union.js";
 import { concat } from "../platform/format.js";
 import type { OutputNames } from "./names.js";
 
@@ -60,44 +58,8 @@ function symbols(program: Program, layout: Layout, names: OutputNames): Refusal 
     return null;
 }
 
-// Propagate the requesting class through in-place fields and elements only. A tagged arm lives in UInt64 words.
-function placements(program: Program, layout: Layout, names: OutputNames): Refusal | null {
-    let origins = zeros(program.types.count());
-    let pending = new Uint32Vector(0xffff_ffff);
-    for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
-        const type = names.structs.row(i).type;
-        const row = program.rows.classLayout(type);
-        if (row === null || row.form.reference) continue;
-        const request = program.attributes.find(row.origin, attrAlign);
-        if (request === null || program.attributes.alignment(request) <= 8) continue;
-        origins.replace(type.position, i + 1);
-        pending.append(type.position);
-    }
-    while (pending.count() !== 0) {
-        const from = pending.pop();
-        const source = origins.at(from);
-        for (let edge = layout.places.first(from); edge !== 0; edge = layout.places.next(edge)) {
-            const target = layout.places.target(edge);
-            const type = new Id<TypeRow>(target);
-            if (!names.structs.uses(type) || program.rows.shared(type)) continue;
-            if (tagged(program, type)) {
-                if (layout.boxes.has(new Id<TypeRow>(from))) continue;
-                const row = program.rows.classLayout(names.structs.row(source - 1).type);
-                if (row === null) continue;
-                const request = program.attributes.find(row.origin, attrAlign);
-                if (request !== null) return refuse(program, request, "An inline tagged union arm has only eight-byte alignment.");
-            }
-            if (origins.at(target) !== 0) continue;
-            origins.replace(target, source);
-            pending.append(target);
-        }
-    }
-    return null;
-}
-
 export function checkAttributes(program: Program, layout: Layout, names: OutputNames): Refusal | null {
     let exports = false;
-    let wide = false;
     for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
         const row = program.attributes.at(i);
         const marker = row.core;
@@ -105,12 +67,11 @@ export function checkAttributes(program: Program, layout: Layout, names: OutputN
         if (marker.same(attrCname)) exports = true;
         if (marker.same(attrAlign)) {
             if (!row.place.same(attrClass)) return refuse(program, row, "A structural record alias has no distinct layout.");
-            if (program.attributes.alignment(row) > 8) wide = true;
         }
     }
     if (exports) {
         const problem = symbols(program, layout, names);
         if (problem !== null) return problem;
     }
-    return wide ? placements(program, layout, names) : null;
+    return null;
 }

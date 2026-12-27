@@ -461,7 +461,7 @@ The package build collects the runtime sources by their module name across the s
 | `block` | `Block`: a value in a block that does not name its type. `Box`: a block with one owner; make, take, free. `Releases`: pending work for recursive types | `count`, `fault`, `place` |
 | `callback` | `Callback` and the block of a typed `Called` | `fault`, `loop`, `block` |
 | `place` | `lend`, `lendmut`, `lendstate`, `takefrom`, `fillplace`, `exchangeplace`. `Space` stores a variable that can be empty. `Planned` marks a type with a planned release. Helpers release optional values, lists and arrays of that type. `Which` marks a constructor. | |
-| `arm` | tagged union words, conversions, `UnionLoan` and `WideLoan` | `fault`, `place` |
+| `arm` | tagged union words, conversions, `UnionLoan` and `WideLoan` | `block`, `fault`, `place` |
 | `list` | append of copies and of moved elements, remove, resize, release of a list of planned elements, taking elements out for a pattern, an array with changes | `fault`, `place`, `slice` |
 | `slice` | arrays and lists as slices, the check of an index, checked part, split, exchange | `fault`, `place` |
 | `map` | `OrderedMap`, used by `Map` and `Set`, with its cursor | `block`, `fault`, `place` |
