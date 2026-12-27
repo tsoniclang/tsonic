@@ -27,7 +27,8 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | emit/values/lock | the operations of an `Atomic`, a `Mutex` and a guard, including the typed array of a shared atomic | which values can go to another thread |
 | emit/adapters/memory | the functions that load and store a type in shared memory | the lock, which is in the runtime |
 | emit/values/constant | constants as expressions, and constants of a module | |
-| runtime/array.mjs | `change` for a constant, `cutList`, `appendAll`, `resizeList`, `gaps`, `leaveOut` | |
+| runtime/size.mjs | `checkCount` for both list representations | |
+| runtime/array.mjs | `addItem`, `insertItem`, `change` for a constant, `cutList`, `appendAll`, `resizeList`, `gaps`, `leaveOut` | |
 | runtime/bytes.mjs | a list of `uint8`: make, add, take away, change the size, copy from and to a library | |
 | runtime/slice.mjs | the check of the two ends of a part, and `join` of a slice | |
 | runtime/text.mjs | what JavaScript does not have: order by characters, counts, `trim` by the rules of Unicode, numbers of `float16`, `bfloat16` and `float32`, reading numbers, UTF-8 | |
@@ -128,11 +129,11 @@ Apply P0 list and array calls. These fragments assume prepared inputs. `Bound`, 
 | element | `x[i]` | `x.data[i]` |
 | `[a, b]` | `[a, b]` | `makeBytes(new Uint8Array([a, b]))` |
 | `count` | `x.length` | `x.count` |
-| `add(v)` | `x.push(v)` | `addByte(x, v)` |
+| `add(v)` | `addItem(x, v)` checks count then pushes | `addByte(x, v)` |
 | `pop()` | `x.length ? x.pop() : null` with the selected present tag if needed | `popByte(x)` |
 | `remove(i)` | a test that calls `bounds`, then `x.splice(i, 1)[0]` | the same test, then `removeByte(x, i)` |
 | `exchange(i, j)` | Check both indices before the first write, then exchange the elements with a temporary. Use this form for whole arrays and lists where the storage is a name and both indices are names or literals. Other inputs use `exchange(x, 0, x.length, i, j, …)` | `exchange(x.data, 0, x.count, i, j, …)` |
-| `insert(i, v)` | `x.splice(i, 0, v)` after the earlier Through check | `insertByte(x, i, v)` |
+| `insert(i, v)` | `insertItem(x, i, v)` checks count then splices after Through | `insertByte(x, i, v)` |
 | append | loop over prepared parts, push copied or taken items | reserve from count and extra. Store one byte directly. For several use `set`, with `subarray` only for a proper part |
 | `clear()` | set length to zero if plain, otherwise detach and end the old range | `clearBytes(x)` |
 | `reserve(n)` | nothing, because JavaScript has no such operation. `n` is still computed. | `reserveBytes(x, n)` |
@@ -146,7 +147,7 @@ At each Write read P0 `prefix(write)` by `step`. Use `Direct` or the selected `A
 
 For `s = s + (p ? part() : ".")` use an engine string. Save the suffix. With `canGive` keep the native `s = s + suffix` at Replace for a local, using the saved base and key for a place. JS strings are immutable. A Copy already shares the prefix, and the engine can use its ordinary concatenation without a second spelling. A failing `part()` leaves the old string in the catch. Keep string storage and concatenation native.
 
-For `xs = [...xs, f()]` index the supplying append by operation id. When it can give, consume the full view at that step but omit copying its elements. The literal now holds only the prepared suffix. Later fills, other spreads and their ownership work stay in order. A mixed choice remembers whether its selected arm gave. Never repeat the test. At Replace transfer that suffix once to the original list and keep its occupied place, including any enclosing tag. Only the matching end and installation become this in-place update. Preserve flag changes. Use array push or the byte append above, with geometric growth.
+For `xs = [...xs, f()]` index the supplying append by operation id. When it can give, consume the full view at that step but omit copying its elements. The literal now holds only the prepared suffix. Pass the full view count as `prefix` to each subsequent fill on that chain of P0 `Direct` links. For `xs = [...xs, 1, f()]` check the count including `1` before calling `f`. Later fills, other spreads and their ownership work stay in order. A mixed choice remembers whether its selected arm gave. Never repeat the test. At Replace transfer that suffix once to the original list and keep its occupied place, including any enclosing tag. Only the matching end and installation become this in-place update. Preserve flag changes. Use array push or the byte append above, with geometric growth.
 
 JS list owners have private outer storage. Construction creates it, a list copy duplicates it, moves transfer it, and native boundaries copy or transfer the storage. Element claims can still be shared. P0 rules out live views at Replace. If storage can be shared, take one private copy and retain that storage until shared again. Permission alone does not prove uniqueness.
 
@@ -291,7 +292,7 @@ Decode Scalar halves and width including negative zero. Quote Text. Use checked 
 
 ## 12. Sizes
 
-Use an exact JS number for each uint32 index. Check growth with a wide sum before allocation (P0 assumptions). Terminate on count overflow. Use explicit work lists for deeply nested constants and type requests.
+Use exact JS numbers. Check the sum of prefix, stored count and incoming count at each add, insert or append before allocation, copy or mutation. Limit spare byte capacity to uint32. Extra capacity never counts as an incoming item. Check native byte lengths before copying or taking them. JS array lengths and resize inputs already fit. Native Map and Set run out of storage below that limit on supported Node. On count overflow send `SIGKILL` to this process through `node:process`, including from a worker. No host catch or cleanup can run. Follow §11 for constants and queue type requests.
 
 ## 13. Tests
 
