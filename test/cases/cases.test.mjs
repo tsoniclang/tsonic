@@ -41,11 +41,14 @@ test("the published C# entries answer every shared call", async context => {
     assert.deepEqual(wrong, []);
     assert.equal(ran, cases.length);
     assert.ok(ran > 0);
+    const { checkForms } = await load("evidence/check.mjs");
+    context.diagnostic(checkForms(cases));
 });
 
-test("the SDK compiles all additional shared roots as internal functions", async () => {
+test("the SDK compiles all additional shared roots as internal functions", async context => {
     const rows = [];
     const failures = [];
+    const uncalled = new Set();
     for (const row of await readCases()) {
         const { wrong } = await everyOutput(api, [row], {
             emit(program, positions) {
@@ -64,6 +67,7 @@ test("the SDK compiles all additional shared roots as internal functions", async
             check({ project, diagnostic }) {
                 if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
                 rows.push({ name: row.name, calls: [], output: project });
+                if (row.content.calls === undefined) uncalled.add(row.name);
                 return null;
             },
         });
@@ -72,6 +76,8 @@ test("the SDK compiles all additional shared roots as internal functions", async
     assert.ok(rows.length > 0);
     runAll(rows);
     assert.deepEqual(failures, []);
+    context.diagnostic(JSON.stringify({ projects: rows.length, uncalled: uncalled.size }));
+    assert.ok(uncalled.size > 0);
 });
 
 // The normal call runner selects only the entry points it invokes.
