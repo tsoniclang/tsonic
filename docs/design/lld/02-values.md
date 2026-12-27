@@ -251,8 +251,12 @@ the whole text and a boundary. Pointer and length equality suffice for a hit.
 Otherwise check contents before the range. Use span search on exact units.
 For strict UTF-8 conversion use bounded windows that fit the output count.
 Carry incomplete input across windows. Never split a scalar on encoding.
-For `s.slice(a,b).byteCount()` keep both checks at slice creation. Count
-directly over borrowed storage only with the placement and loan answers.
+For `s.slice(a,b).byteCount` keep both checks at slice creation. Count
+over borrowed storage only when part 24 permits both the sole read loan
+and its input here. For the same pair of grants on a Join of one integer,
+its signed decimal width is the UTF-8 byte count. Compute the count at
+the producer, preserving its failure edge. No temporary text is acquired.
+Keep a stored or reused text, its loan and all its ends.
 
 Use part 24 `unicode()` for casing, folds, context and sets. Generate
 read-only spans for demanded tables and compare to that query. Identifier
