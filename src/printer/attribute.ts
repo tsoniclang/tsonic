@@ -1,14 +1,43 @@
 import type { Tree } from "../tree/tree.js";
 import type { Struct } from "../tree/item.js";
-import type { Literal } from "../tree/expression.js";
+import { Literal, Reference, Binary, Cast, Negated, Invoke, type Expression } from "../tree/expression.js";
+import type { Routine } from "../tree/routine.js";
+import { Line, Else, End, Return, Unreachable, If, Assign } from "../tree/statement.js";
 import type { Attribute } from "../tree/attribute.js";
 import { numberText } from "./numbers.js";
 import { quoted } from "./words.js";
 
-function notation(row: Attribute): string {
-    if (row.name === "inline") {
-        return "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
+const hint = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
+
+// Give the JIT access to the discriminator or the terminating arm.
+// See the size trial in measurements.md for the assignment bound.
+export function automatic(row: Routine, scalarChoice: boolean): string {
+    if (row.attributes.count !== 0 || row.outcome !== null || row.result.storage() || row.result.address) return "";
+    if (!scalarChoice && !row.result.union) return "";
+    if (scalarChoice) for (const id of row.inputs) {
+        const slot = row.slots[id];
+        if (!slot.type.scalar || !slot.mode.isEmpty) return "";
     }
+    let branches: uint32 = 0;
+    let assignments: uint32 = 0;
+    let recursive = false;
+    for (const item of row.statements) {
+        if (is<Line | Else | End | Return | Unreachable>(item)) continue;
+        if (is<If>(item)) { branches += 1; continue; }
+        if (!is<Assign>(item)) return "";
+        const value: borrow<Expression> = item.value;
+        if (is<Invoke>(value)) {
+            if (!scalarChoice || !value.direct || value.native || value.callee !== null || value.method !== row.method) return "";
+            recursive = true;
+        } else if (scalarChoice && !is<Literal | Reference | Binary | Cast | Negated>(value)) return "";
+        assignments += 1;
+    }
+    if (scalarChoice && (!recursive || assignments > 16)) return "";
+    return branches === 1 ? hint + " " : "";
+}
+
+function notation(row: Attribute): string {
+    if (row.name === "inline") return hint;
     let inputs: string[] = [];
     for (const argument of row.arguments) {
         const value = argument.value;

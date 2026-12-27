@@ -228,3 +228,38 @@ export function main(): void {
     compile(`
     if (update(xs.slice(2), indices, 0, words, 0)) throw new Error("empty slice");`, ["--test"]);
 });
+
+test("a final scalar choice returns in each arm and only a short self-call earns a hint", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp final choice "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `
+function steps(n: int32): int32 { return n === 0 ? 1 : steps(n - 1) + 1; }
+function plain(n: int32, m: int32): int32 { return n > m ? n : m; }
+attr(inline);
+function explicit(n: int32, m: int32, a: int32): int32 {
+    return n === 0 ? a : explicit(n - 1, m, a + m);
+}
+function guarded(n: int32, mark: mut<int32>): int32 {
+    try { return n > 0 ? steps(n) : 0; }
+    finally { mark += 1; }
+}
+export function main(): void {
+    let mark: int32 = 0;
+    if (guarded(4,mark) !== 5 || guarded(0,mark) !== 0 || mark !== 2) throw new Error("guard");
+    if (plain(4,1) !== 4 || plain(1,4) !== 4 || explicit(4,3,2) !== 14) throw new Error("choice");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    const methods = moduleSource(cwd).match(/^[^\n]*internal static int F\d+\([^)]*\)\n[^]*?^    \}/gm);
+    assert.equal(methods.length, 4);
+    const find = parameters => methods.find(method => method.includes("(" + parameters + ")"));
+    const hint = /MethodImplOptions\.AggressiveInlining/g;
+    for (const [signature, hints] of [["int v0",1], ["int v0, int v1",0], ["int v0, int v1, int v2",1]]) {
+        const code = find(signature);
+        assert.equal((code.match(hint) ?? []).length, hints, code);
+        assert.match(code, /return v\d+;\s*\} else \{[^]*return v\d+;\s*\}/, code);
+    }
+    assert.doesNotMatch(find("int v0, ref int v1"), hint);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});

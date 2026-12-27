@@ -1,14 +1,14 @@
 import { callbacks } from "./callback.js";
 import { activation } from "./async.js";
 import { quoted } from "./words.js";
-import { attributes } from "./attribute.js";
+import { attributes, automatic } from "./attribute.js";
 import { work, policy } from "./work.js";
 import { type Expression, Invoke, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
 import { invocation, operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { Symbols, typeName, localsByType } from "./types.js";
 import { type Type } from "../tree/type.js";
-import { opensBlock, closesBlock, type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, Wait, RequestItem, Assign, Finalize } from "../tree/statement.js";
+import { opensBlock, closesBlock, If, Else, End, type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, Wait, RequestItem, Assign, Finalize } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { label, statement } from "./statement.js";
@@ -43,6 +43,45 @@ function wrapper(lines: mut<string[]>, row: Routine, result: Type, signature: st
     lines.add("    {");
 }
 
+// The only common continuation of these two arms is a plain return
+// and possibly the single scalar copy that prepares it. Print it twice.
+function finalTail(row: Routine): uint32 {
+    const count = row.statements.count;
+    if (count < 4 || row.outcome !== null || row.captures.count !== 0 || !row.result.scalar || row.result.address) return 0;
+    // As in body, line markers do not execute and a terminal return
+    // already makes the following unreachable sentinel redundant.
+    let stop = count;
+    while (stop > 0 && is<Line | Unreachable>(row.statements[stop - 1])) stop -= 1;
+    if (stop < 4) return 0;
+    const last: borrow<Statement> = row.statements[stop - 1];
+    if (!is<Return>(last) || last.slot === null) return 0;
+    stop -= 1;
+    while (stop > 0 && is<Line>(row.statements[stop - 1])) stop -= 1;
+    if (stop < 3) return 0;
+    const previous: borrow<Statement> = row.statements[stop - 1];
+    if (is<Assign>(previous)) {
+        const target: borrow<Reference | null> = previous.target;
+        const value: borrow<Expression> = previous.value;
+        if (target === null || target.slot !== last.slot || target.fields.count !== 0 || target.constant || target.address) return 0;
+        if (!is<Reference>(value) || value.constant || value.fields.count !== 0 || value.address || value.materialize !== null || value.arm !== null) return 0;
+        if (!row.slots[value.slot].type.scalar || !row.slots[value.slot].mode.isEmpty || row.omitted.has(target.slot)) return 0;
+        if (!row.slots[target.slot].mode.isEmpty || previous.install || previous.bind || previous.collect) return 0;
+        stop -= 1;
+        while (stop > 0 && is<Line>(row.statements[stop - 1])) stop -= 1;
+    }
+    if (stop < 3 || !is<End>(row.statements[stop - 1])) return 0;
+    let branch = false;
+    let other = false;
+    for (let i: uint32 = 0; i < stop - 1; i += 1) {
+        const item: borrow<Statement> = row.statements[i];
+        if (is<Line>(item)) continue;
+        if (is<If>(item) && !branch) { branch = true; continue; }
+        if (is<Else>(item) && branch && !other) { other = true; continue; }
+        if (!is<Assign>(item) || item.bind || item.install || item.collect) return 0;
+    }
+    return other ? count - stop : 0;
+}
+
 function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const symbol = row.symbol;
     if (symbol !== null) nativeSymbol(lines, row, symbol);
@@ -57,7 +96,8 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         const position: uint32 = row.captures.count === 0 ? args.count : args.count - 1;
         args.add(`${attributes(row.attributes, position)}${row.slots[id].mode}${typeName(row.slots[id].type)} v${id}`);
     }
-    lines.add(`    ${attributes(row.attributes, null)}internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
+    const tail = finalTail(row);
+    lines.add(`    ${automatic(row, tail !== 0)}${attributes(row.attributes, null)}internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
     lines.add("    {");
     const outcome = row.outcome;
     if (outcome !== null && row.immediate !== null) wrapper(lines, row, outcome, args.join(", "));
@@ -71,7 +111,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     }
     if (outcome === null || row.immediate !== null || row.directIterator) locals(symbols, lines, row, inputs);
     else activation(lines, row, outcome);
-    body(symbols, lines, row);
+    body(symbols, lines, row, tail);
     lines.add("#line default");
     if (outcome !== null && row.immediate === null && !row.directIterator) lines.add("        } finally { slots.End(); } }");
     lines.add("    }");
@@ -124,7 +164,7 @@ class Mapping {
     }
 }
 
-function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
+function body(symbols: Symbols, lines: mut<string[]>, row: Routine, tail: uint32): void {
     if (row.fallible) lines.add("        Fault? releaseError = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
@@ -137,7 +177,8 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     let terminal = false;
     let levels: string[] = ["        "];
     const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
-    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
+    const stop = row.statements.count - tail;
+    for (let i: uint32 = 0; i < stop; i += 1) {
         const item: borrow<Statement> = row.statements[i];
         if (is<Line>(item)) { mapping.site = item; continue; }
         const wait = pairs === null ? null : pairs.get(i);
@@ -155,6 +196,15 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         if (is<Assign>(item)) {
             const target: borrow<Reference | null> = item.target;
             if (target !== null && !target.constant && row.omitted.has(target.slot) && (item.bind || !row.directPlaces.has(target.slot))) continue;
+        }
+        if (tail !== 0 && is<Else | End>(item)) {
+            for (let j = stop; j < row.statements.count; j += 1) {
+                const part: borrow<Statement> = row.statements[j];
+                if (is<Line>(part)) { mapping.site = part; continue; }
+                if (is<Unreachable>(part)) continue;
+                mapping.write(lines, part);
+                lines.add(levels[levels.count - 1] + statement(symbols, row, part, false));
+            }
         }
         if (closesBlock(item)) levels.pop();
         const indent = levels[levels.count - 1];

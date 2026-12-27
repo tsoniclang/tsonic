@@ -1,9 +1,6 @@
 import { type List, rowAt, rowCount } from "@platform/list";
 import { neverFails } from "@core/bodies/verified";
 import type { ClassLayout } from "@core/storage/layout";
-import type { Routine } from "../tree/routine.js";
-import { Line, Else, End, Return, Unreachable, If, Assign } from "../tree/statement.js";
-import { Invoke } from "../tree/expression.js";
 import { identifier, qualified } from "./names.js";
 import { needsAddress } from "./properties.js";
 import { Id } from "@base/identity/id";
@@ -168,19 +165,6 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
     return true;
 }
 
-// Keep an inexpensive union constructor visible to the caller's tag test.
-// Do not encourage duplication of calls, loops or protected regions.
-function armBuilder(row: Routine): boolean {
-    if (!row.result.union || row.result.storage() || row.result.address || row.outcome !== null || row.attributes.count !== 0) return false;
-    let branches: uint32 = 0;
-    for (const item of row.statements) {
-        if (is<Line | Else | End | Return | Unreachable>(item)) continue;
-        if (is<If>(item)) { branches += 1; continue; }
-        if (!is<Assign>(item) || is<Invoke>(item.value)) return false;
-    }
-    return branches === 1;
-}
-
 export function applyAttributes(program: Program, options: CSharpOptions, layout: Layout, tree: mut<Tree>, types: mut<Struct[]>): Refusal | null {
     const requests: borrow<List<uint32>> = layout.shapes.selected.attributes;
     for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
@@ -207,9 +191,6 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
             const why = row.place.same(attrRecord) ? "has no distinct CLR type" : "has no compatible CLR " + row.place.name;
             return new Refusal("CSHARP_ATTRIBUTE", `${row.label} ${why} for ${row.marker}. Use a named class and a supported attribute target.`, siteOf(program, row.site));
         }
-    }
-    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
-        if (armBuilder(tree.methods[i])) tree.methods[i].attributes.add(new Attribute(null, "inline"));
     }
     return null;
 }
