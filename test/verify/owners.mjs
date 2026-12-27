@@ -121,12 +121,18 @@ function owned(state, scope, given, slots) {
 }
 
 // `abandons` is the slot of a return that waited in this scope. Another edge takes its place.
-function leave(ctx, states, scopes, row, way) {
+function edge(ctx, row, way) { return { operation: row.id, way, context: ctx.active }; }
+
+// A resumed transfer keeps the original reason and value. The completion of
+// the finalizer is the source of the next interval, including its waiting row.
+function leave(ctx, states, scopes, row, { way, source }) {
     const given = row.kind === "return" ? returned(ctx.body, row) : null, reported = [], unfinished = [];
     // Control does not leave with a value that is not there.
     const refused = given !== null && !ctx.body.building && states.all().some(state => state.slots[given] === null);
     for (const { mark, id, abandons = null } of scopes) {
-        ctx.exits.add([mark, row.id, way].join(" "));
+        const key = [mark, source.operation, source.way];
+        ctx.exits.add(key.join(" "));
+        const steps = ctx.answer?.exit(...key, source.context);
         for (const state of states.all()) {
             const found = { list: [], holes: [], unfinished: [] };
             if (given !== null && ctx.body.building && ctx.slots[given].scope === mark) lacks(ctx, state, given, row);
@@ -140,11 +146,11 @@ function leave(ctx, states, scopes, row, way) {
                 const where = way !== "completed" ? row.id : ctx.named(path[0]) ? "}" + id : ctx.filler.get(path[0]);
                 unfinished.push({ path, where, related: path.length > 1 ? ctx.fieldSite(path) : ctx.site.slot(path[0]) ?? ctx.filler.get(path[0]) });
             }
-            if (ctx.answer !== null) judge(ctx, ctx.answer.exit(mark, row.id, way), state, found.list, [mark, row.id, way].join(" "));
+            if (ctx.answer !== null) judge(ctx, steps, state, found.list, key.join(" "));
         }
         if (abandons !== null) states = eachState(states, state => {
             put(state, [abandons], null, ctx.slots);
-            for (const { flag, place } of ctx.answer?.exit(mark, row.id, way) ?? []) if (flag !== null && place?.[0] === abandons) state.flags[flag] = false;
+            for (const { flag, place } of steps ?? []) if (flag !== null && place?.[0] === abandons) state.flags[flag] = false;
         });
     }
     if (refused) return states;
@@ -205,10 +211,10 @@ function forget(states, scope, slots) {
 }
 
 // Goes outwards until the edge arrives or waits, or leaves the body. `goal` is a throw, a return or a jump.
-function depart(ctx, states, { row, way, open, goal }) {
+function depart(ctx, states, { row, way, open, goal, source = edge(ctx, row, way) }) {
     let segment = [], abandons = null, closing = goal.closing === true;
     const flush = () => {
-        states = leave(ctx, states, segment, row, way);
+        states = leave(ctx, states, segment, row, { way, source });
         for (const { mark } of segment) states = forget(states, mark, ctx.slots);
     };
     for (let position = open.length - 1; position >= 0; position -= 1) {
@@ -230,7 +236,7 @@ function depart(ctx, states, { row, way, open, goal }) {
             return;
         } else if (item.region.finalizer) {
             flush();
-            item.waits.push({ states, row, way, goal: { kind: goal.kind, mark: goal.mark, closing } });
+            item.waits.push({ states, row, way, source, goal: { kind: goal.kind, mark: goal.mark, closing } });
             return;
         }
     }
@@ -247,19 +253,28 @@ function protect(ctx, row, states, open) {
     if (!row.finalizer) return normal.length === 0 ? null : normal[0].with(normal[1] ?? null);
     item.part = "finalizer";
     let after = null;
-    for (const wait of [...item.waits, ...normal.map(states => ({ states }))]) {
+    for (const [index, end] of ends.entries()) {
+        if (end === null) continue;
+        const last = (index === 0 ? row.body : row.handler).at(-1);
+        item.waits.push({ states: end, source: edge(ctx, last, "completed") });
+    }
+    for (const wait of item.waits) {
         // The return that waits, if it is one.
         item.returned = wait.goal?.kind === "return" && !ctx.body.building ? returned(ctx.body, wait.row) : null;
         item.closing = wait.goal?.closing === true;
         const failing = wait.goal?.kind === "throw";
+        const outer = ctx.active;
+        if (ctx.answer !== null) ctx.active = ctx.answer.enter(row.id, wait.source);
         let end = run(ctx, row.finalizer, eachState(wait.states, state => {
             if (failing) put(state, [row.pending], make(failure), ctx.slots);
             if (item.closing) state.closing ??= row.id;
         }), inside);
+        const source = edge(ctx, row.finalizer.at(-1), "completed");
+        ctx.active = outer;
         if (end === null) continue;
         if (failing) end = eachState(end, state => put(state, [row.pending], null, ctx.slots));
         if (wait.row === undefined) after = end.with(after);
-        else depart(ctx, end, { row: wait.row, way: wait.way, open, goal: wait.goal });
+        else depart(ctx, end, { row: wait.row, way: wait.way, open, goal: wait.goal, source });
     }
     return after;
 }
@@ -310,7 +325,10 @@ function one(ctx, row, states, open) {
     if (row.kind === "scope") {
         let after = run(ctx, row.body, enter(ctx, states, row.mark), [...open, { scope: row.mark, id: row.id }]);
         if (after !== null) {
-            if (row.body.length !== 0) leave(ctx, after, [{ mark: row.mark, id: row.id }], row.body.at(-1), "completed");
+            if (row.body.length !== 0) {
+                const last = row.body.at(-1);
+                leave(ctx, after, [{ mark: row.mark, id: row.id }], last, { way: "completed", source: edge(ctx, last, "completed") });
+            }
             after = forget(after, row.mark, ctx.slots);
         }
         return settleOutcome(ctx, row, false, after);
@@ -377,7 +395,7 @@ function overwrite(ctx, states, row, place) {
         const found = { list: [], holes: [], unfinished: [] }, old = at(state, place);
         if (old !== null) release(old, place, found, ctx.body.terminal);
         if (found.unfinished.length !== 0) ctx.find("FINISH02", row.id, place.length > 1 ? ctx.fieldSite(place) : ctx.site.slot(place[0]) ?? row.id);
-        if (ctx.answer !== null) judge(ctx, ctx.answer.previous(row.id), state, found.list, row.id + " before");
+        if (ctx.answer !== null) judge(ctx, ctx.answer.previous(row.id, ctx.active), state, found.list, row.id + " before");
     }
     return false;
 }
@@ -438,7 +456,7 @@ export function owners(body, instances, answer = null) {
     const typeOf = ([slot, ...fields]) => fields.reduce((type, field) => types[type].fields[field], slots[slot].type);
     const fieldSite = place => site.field(typeOf(place.slice(0, -1)), place.at(-1));
     const find = (code, at, related) => finds.push([code, at, related ?? at].join(" "));
-    const context = { body, instances, answer, slots, finds, exits, outcomes, wrong, live, closings, named, filler, site, typeOf, fieldSite, find, steps: 0 };
+    const context = { body, instances, answer, slots, finds, exits, outcomes, wrong, live, closings, named, filler, site, typeOf, fieldSite, find, active: answer?.root, steps: 0 };
     const start = { slots: slots.map(({ kind, type }) => kind === "input" ? make(type) : null), order: [], flags: answer === null ? [] : answer.flags.map(() => false),
         waited: slots.map(() => []), closing: null };
     run(context, body.operations, enter(context, new States([start]), 0), [{ scope: 0, id: null }]);

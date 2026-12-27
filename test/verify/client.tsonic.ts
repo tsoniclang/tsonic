@@ -7,7 +7,7 @@ import { OperationRow } from "../../src/core/operations/operation.js";
 import { FieldStep, Place } from "../../src/core/storage/place.js";
 import { type Action, type ActionId, ByFlag, type Flag, type FlagChange, Install, type LivePlace, Lose, type Release, RunEnd,
     type ScopeExit, Select, FailedEnd, type Work, Finalizer, Possible, Replace, type Start,
-    type Waiting } from "../../src/core/bodies/release.js";
+    type Waiting, Context, ResumeWaiting } from "../../src/core/bodies/release.js";
 import { Edge } from "../../src/core/bodies/edge.js";
 import { ClosingBody, Raising, Returning, Value } from "../../src/core/bodies/ways.js";
 import { Groups } from "../../src/verify/releases/routes.js";
@@ -256,6 +256,50 @@ export function exitWay(answer: Answer, scope: uint32, position: uint32): string
     return way(edgeAt(answer, scope, position));
 }
 
+// The two local links of a start identify the interval for this execution.
+// A close starts from the context of the suspension, before entering the close.
+export function rootContext(): Context { return new Context(null, null); }
+export function waitingKey(current: Context): uint32 { return current.waiting === null ? 0 : current.waiting.position + 1; }
+export function closingKey(current: Context): uint32 { return current.closing === null ? 0 : current.closing.position + 1; }
+
+function matches(start: Start, current: Context): boolean {
+    const at = new Context(start.waiting, start.closing);
+    return waitingKey(at) === waitingKey(current) && closingKey(at) === closingKey(current);
+}
+
+export function exitContext(answer: Answer, scope: uint32, position: uint32): Context {
+    const start = facts(answer).starts.at(exitAt(answer, scope, position).start);
+    return new Context(start.waiting, start.closing);
+}
+
+// The interpreter chooses the source and the next protected statement itself.
+// Follow only the matching transfer to identify the published waiting row.
+export function finalizerContext(answer: Answer, operation: uint32, way: string, current: Context, protect: uint32): Context {
+    const rows: borrow<Facts> = facts(answer);
+    const starts = factsAt(answer, operation).starts;
+    let result: Context | null = null;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const id = rows.pool.at(starts, i);
+        const start = rows.starts.at(id);
+        const site = start.site;
+        if (!is<Edge>(site) || site.way.label !== way || !matches(start, current)) continue;
+        const outcome = rows.answers.at(id);
+        if (!is<Possible>(outcome)) throw new Error("Missing transfer to finalizer");
+        let target = rows.routes.at(outcome.route).to;
+        if (is<ResumeWaiting>(target)) {
+            if (start.waiting === null || !target.waiting.same(start.waiting)) throw new Error("Mismatched resume");
+            target = rows.routes.at(rows.waiting.at(target.waiting).resume).to;
+        }
+        if (!is<Finalizer>(target)) throw new Error("Expected a finalizer");
+        const waiting = rows.waiting.at(target.waiting);
+        if (waiting.protect.position !== protect) throw new Error("Entered a different finalizer");
+        if (result !== null) throw new Error("Duplicate transfer to finalizer");
+        result = new Context(target.waiting, waiting.closing);
+    }
+    if (result === null) throw new Error("No entry to the finalizer");
+    return result;
+}
+
 export class Steps {
     readonly steps: IdList<Action>;
 
@@ -281,15 +325,21 @@ export function exitSteps(answer: Answer, scope: uint32, position: uint32): Step
     return stepsOf(answer, exit.first, exit.after);
 }
 
-export function previousSteps(answer: Answer, operation: uint32): Steps {
+export function previousSteps(answer: Answer, operation: uint32, current: Context | null): Steps {
     const starts = factsAt(answer, operation).starts;
+    let result: Steps | null = null;
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const id = facts(answer).pool.at(starts, i);
-        if (!is<Replace>(facts(answer).starts.at(id).site)) continue;
+        const start = facts(answer).starts.at(id);
+        if (!is<Replace>(start.site)) continue;
+        if (current !== null && !matches(start, current)) continue;
         const outcome = facts(answer).answers.at(id);
-        if (is<Possible>(outcome)) return stepsOf(answer, facts(answer).routes.at(outcome.route).first, null);
+        if (!is<Possible>(outcome)) continue;
+        if (result !== null) throw new Error("Ambiguous replacement");
+        result = stepsOf(answer, facts(answer).routes.at(outcome.route).first, null);
     }
-    throw new Error("No possible replacement");
+    if (result === null) throw new Error("No possible replacement");
+    return move(result);
 }
 
 export function waitCount(answer: Answer, protect: uint32): uint32 { return factsAt(answer, protect).continuations.count; }
