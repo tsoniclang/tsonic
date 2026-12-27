@@ -21,6 +21,7 @@ export function selectCases(plan: Plan, start: StartId, routine: mut<Routine>): 
     const exits = plan.code.exits(start);
     for (let i: uint32 = 0; i < exits.count; i += 1) {
         const exit = plan.code.exit(plan.code.at(exits, i));
+        if (!routine.selectors.has(exit.scope.position)) continue;
         const region: borrow<Region | null> = plan.projection.region(exit.scope);
         if (region === null) continue;
         routine.statements.add(new SelectCase(exit.scope.position, number(region, start), false));

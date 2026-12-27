@@ -36,7 +36,7 @@ import type { Plan } from "./slots/plan.js";
 import { Frame } from "./frame/frame.js";
 import { append } from "./slots/append.js";
 import { declare } from "./releases/flags.js";
-import { before, edge, handler, enter, failed } from "./releases/handler.js";
+import { before, edge, handler, enter, failed, protects } from "./releases/handler.js";
 import { Assign, Cleanup, ReceiveItem, EndCondition } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
@@ -177,13 +177,13 @@ export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Rout
     const frame = new Frame(plan, mark);
     declare(frame.plan, mark, routine);
     const storage = openStorage(routine, mark.position);
-    if (mark.same(rootScope())) enter(frame, null, routine);
     const region = frame.plan.projection.region(mark);
-    if (region === null) {
+    if (region !== null && protects(plan, mark, region)) routine.selectors.add(mark.position);
+    if (mark.same(rootScope())) enter(frame, null, routine);
+    if (region === null || !routine.selectors.has(mark.position)) {
         const refused = writeStatements(frame, block, frame.plan.outline.scope(mark), routine);
         if (refused !== null) return refused;
     } else {
-        routine.selectors.add(mark.position);
         const prior = blockPart(frame, block, 0, region.first, routine);
         if (prior !== null) return prior;
         let start = new Try(null);

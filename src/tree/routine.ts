@@ -16,7 +16,7 @@ export class Routine {
     directIterator: boolean;
     attributes: Attribute[];
     flags: uint32[];
-    selectors: uint32[];
+    selectors: Set<uint32>;
     collecting: boolean;
     fallible: boolean;
     returns: Set<uint32>;
@@ -43,7 +43,7 @@ export class Routine {
         this.directIterator = false;
         this.attributes = [];
         this.flags = [];
-        this.selectors = [];
+        this.selectors = new Set<uint32>();
         this.inputs = [];
         this.collecting = false;
         this.fallible = false;

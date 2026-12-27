@@ -89,6 +89,20 @@ export function failed(frame: Frame, id: OperationId, routine: mut<Routine>): vo
     edge(frame, id, wayFailed, routine);
 }
 
+// A region may distinguish several destinations without a single
+// action here. Each start still emits its own transfer through arrive.
+// Only the native finally and its write-only selector can disappear.
+export function protects(plan: Plan, scope: ScopeId, region: Region): boolean {
+    for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
+        const exits = plan.code.exits(rowAt(region.cases, i).starts.at(0));
+        for (let j: uint32 = 0; j < exits.count; j += 1) {
+            const exit = plan.code.exit(plan.code.at(exits, j));
+            if (exit.scope.same(scope) && exit.first !== null) return true;
+        }
+    }
+    return false;
+}
+
 export function handler(frame: Frame, scope: ScopeId, region: Region, routine: mut<Routine>): void {
     routine.statements.add(new Cleanup(null));
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
