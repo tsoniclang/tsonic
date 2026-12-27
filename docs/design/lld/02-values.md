@@ -499,7 +499,7 @@ A list header, a loan cell and a weak handle cut layout recursion. A weak
 handle does not own the payload's release. An empty local delivery set
 does not exclude outside values. Use the rule in part 4.
 
-Keep unsigned counts. A synchronous span requires contiguous compatible storage and signed length. End the view before movement or release. A required span, CLR string or collection too large for the platform exhausts resources and terminates execution under part 0, Level and assumptions. There is no refusal or language exit. A retained address or unmanaged field cannot contain a span or managed reference.
+Keep unsigned counts. A synchronous span requires contiguous compatible storage and signed length. End the view before movement or release. A required span, CLR string or collection too large for the platform exhausts resources and terminates execution under part 0, Level and assumptions. Use Allocation.Length to narrow every required CLR span and collection count, including in generated adapters. Test a count above Int32.MaxValue with no backing access. There is no refusal or language exit. A retained address or unmanaged field cannot contain a span or managed reference.
 
 Use the actual inline carrier for constant extents. Index the carrier directly where its concrete type, address stability and C# escape scope permit this. Do not copy a readonly receiver to obtain a mutable reference. Zero extent, a generic storage parameter and wide backing retain their representations. Use no allocator, pool, boxing or pin to manufacture a temporary local reference.
 
