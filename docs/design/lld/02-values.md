@@ -272,8 +272,14 @@ list construction at their own steps. For `s=s+s` use two reads.
 For `s=s+indentOf(s)` finish the call first. Obey the supplied bit.
 Count any text claim retained by the call when testing uniqueness.
 
-With permission keep the snapshot in the occupied destination. Save the
-indices and active payload. Evaluate operands, check counts and prepare
+In `emit/slots/prefixes.ts` carry the grant through Direct and Arm links.
+Only mixed choices need a local flag. Set it on each decisive Arm store.
+A nested mixed arm leaves its own selected value in that flag.
+For a granted Copy the text temporary starts empty. Omit a granted first
+copying append. Subsequent operations prepare just the suffix in their
+ordinary slots. An immediate Join can omit its empty first part.
+Keep the snapshot in the occupied destination. Save the indices and
+active payload. Evaluate operands, check counts and prepare
 each suffix at its step, including element claims. Preserve these locals
 and their occupancy over waits. On failure or close before Replace leave
 the destination intact and run the indicated cleanup on prepared values.
@@ -289,7 +295,9 @@ all views. A new list beginning with its sole spread reserves the exact
 final size including extra. Fill the appended range once in order.
 Move the resulting descriptor into the held input. Follow Install once,
 including its tag and any failure suffix. Keep all other projected work.
-For `s=s+"!"` this is `var h=Extend(ref s,bang); s=Take(ref h);`.
+For `s=s+"!"` use `h.Set(Text.Extend(ref s,[Text.Part.Of(h.Take())]));`
+before installing h. For a list use `xs.AppendOwned(0,h.Take()); h.Set(xs.Take());`.
+Both leave the old descriptor empty for the existing release and Install.
 Charge linear native units and elements only for the permitted chain,
 including the initial size and a private copy on renewed sharing.
 

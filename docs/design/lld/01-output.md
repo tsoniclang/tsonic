@@ -41,6 +41,7 @@ this list against the checkout in both directions.
           places.ts
           operand.ts
           plan.ts
+          prefixes.ts
           variable.ts
         types/
           dispatch.ts
