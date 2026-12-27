@@ -232,7 +232,7 @@ Each interface has the same number and pointer convention. Example with two loca
 
 | Operation | Mojo |
 | --- | --- |
-| `Choose` | `if` and `else`. Two values with shared placement permission can use a conditional expression, `and` or `or` |
+| `Choose` | With only one possible edge, evaluate the condition once and enter that arm unconditionally with its projected work. Otherwise use `if` and `else`. Two values with shared placement permission can use a conditional expression, `and` or `or` |
 | chain of `Choose` in successive no blocks | walk the chain iteratively, construct and print a flat `elif` chain. Preserve each condition's preparation and boundary exits |
 | `Test` | evaluate the place and test its tag against arms, even when the comparison folds |
 | `Choose` with a value, of which one side leaves | `if` for the side that leaves; the other side goes on after it without a block |
