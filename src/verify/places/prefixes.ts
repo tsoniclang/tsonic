@@ -10,7 +10,7 @@ import { Arm, Direct, type Facts, Prefix, type PrefixSource, type Subject, type 
 import { BlockWalk, blocksOf, last } from "../../core/bodies/walk.js";
 import { ArrayBuild, Join, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { Advance, Choose, Leave, Loop, Protect, Scope } from "../../core/operations/control.js";
+import { Advance, Choose, Loop, Protect, Scope } from "../../core/operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
@@ -30,11 +30,17 @@ function input(body: Body, items: Run<Taken>, at: uint32): SlotId | null {
     return is<Id<Slot>>(value) ? value : null;
 }
 
-function store(body: Body, block: Block): OperationId | null {
+function delivers(facts: Facts, id: OperationId): boolean {
+    const outcome = facts.operations.at(id).outcome;
+    return outcome.reached && outcome.completes;
+}
+
+function store(body: Body, facts: Facts, block: Block): OperationId | null {
     let id = last(body, block);
     while (id !== null) {
         const op = body.row(id).operation;
-        if (!is<Scope>(op)) return is<Write>(op) ? id : null;
+        if (!is<Scope>(op)) return is<Write>(op) && delivers(facts, id) ? id : null;
+        if (!delivers(facts, id)) return null;
         id = last(body, op.body);
     }
     return null;
@@ -237,7 +243,7 @@ class Links {
     private seen: Uint32Vector;
     private todo: IdList<OperationRow>;
 
-    constructor(body: Body) {
+    constructor(body: Body, facts: Facts) {
         const count = body.rows.slots.count();
         this.passage = new Passage(body);
         this.fills = zeros(count);
@@ -266,7 +272,7 @@ class Links {
         for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
             const id = new Id<OperationRow>(i);
             const op = body.row(id).operation;
-            if (is<Choose>(op)) this.choice(body, id, op);
+            if (is<Choose>(op)) this.choice(body, facts, id, op);
         }
     }
 
@@ -276,15 +282,15 @@ class Links {
         return maker === 0 || maker === 0xffff_ffff ? null : new Id<OperationRow>(maker - 1);
     }
 
-    private choice(this: mut<Links>, body: Body, id: OperationId, op: Choose): void {
-        const yes = armSlot(body, store(body, op.yes));
-        const no = armSlot(body, store(body, op.no));
+    private choice(this: mut<Links>, body: Body, facts: Facts, id: OperationId, op: Choose): void {
+        const yes = armSlot(body, store(body, facts, op.yes));
+        const no = armSlot(body, store(body, facts, op.no));
         if (yes !== null && no !== null && !yes.same(no)) return;
         const slot = yes ?? no;
         if (slot === null || !isTemporary(body.slot(slot))) return;
         if (yes === null || no === null) {
             const other = last(body, yes === null ? op.yes : op.no);
-            if (other === null || !is<Leave>(body.row(other).operation)) return;
+            if (other === null || delivers(facts, other)) return;
         }
         this.makers.replace(slot.position, id.position + 1);
     }
@@ -323,8 +329,10 @@ class Links {
         const op = body.row(id).operation;
         let ids = new IdList<PrefixSource>();
         if (is<Choose>(op)) {
-            this.arm(facts, ids, id, true, store(body, op.yes));
-            this.arm(facts, ids, id, false, store(body, op.no));
+            const yes = store(body, facts, op.yes);
+            const no = store(body, facts, op.no);
+            this.arm(facts, ids, id, true, yes);
+            this.arm(facts, ids, id, false, no);
         } else if (is<Call>(op)) {
             const prior = this.previous.at(id.position);
             if (prior !== 0) this.direct(facts, ids, new Id<OperationRow>(prior - 1));
@@ -409,7 +417,7 @@ class Links {
 }
 
 export function fillPrefixes(body: Body, facts: mut<Facts>): void {
-    let links = new Links(body);
+    let links = new Links(body, facts);
     for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = body.row(id).operation;

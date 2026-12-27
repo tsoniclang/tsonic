@@ -60,6 +60,16 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ['export function f(v:string,b:boolean):string { let x = v; x = x + (b ? "a" : "b"); return x; }', "[join:copy copy+ ]"],
         ['export function f(v:string,b:boolean):string { let x = v; x = (b ? x : x) + "!"; return x; }',
             "[join:choose choose:yes:no write:copy write:copy copy+ copy+ ]"],
+        ['function stop(): never { throw new Error("x"); } ' +
+            'export function f(v:string,b:boolean):string { let x=v; x=(b ? x : stop())+"!"; return x; }',
+            "[join:choose choose:yes write:copy copy+ ]"],
+        ['function stop(): never { throw new Error("x"); } ' +
+            'export function f(v:string,b:boolean):string { let x=v; x=(b ? stop() : x)+"!"; return x; }',
+            "[join:choose choose:no write:copy copy+ ]"],
+        ['export function f(v:string):string { let x=v; x=(true ? x : v)+"!"; return x; }',
+            "[join:choose choose:yes write:copy copy+ ]"],
+        ['export function f(v:string):string { let x=v; x=(false ? v : x)+"!"; return x; }',
+            "[join:choose choose:no write:copy copy+ ]"],
         ['export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }',
             "[add:append append+:build:part build part:borrow borrow ]"],
         ['function value(b:boolean): string { if (b) throw new Error("end"); return "!"; } ' +
