@@ -141,6 +141,30 @@ function exactSteps(total, write) {
     }
 }
 
+test("each scalar operation costs one step before Leave", () => {
+    const index = (program, n) => ({ constant: program.number(n, "uint32") });
+    for (const write of [
+        (code, p) => code.computeOne(code.temporary(p.int32), "Negate", 1),
+        (code, p) => code.convert(code.temporary(p.uint32), "int32", "uint32", 1),
+        (code, p) => code.compare(code.temporary(p.truth), "equal", 1, 2),
+        (code, p) => code.negate(code.temporary(p.truth), { constant: p.truthValue(true) }),
+        (code, p) => code.bound(index(p, 0), index(p, 1)),
+    ]) exactSteps(2, write);
+});
+
+test("a loop that only copies and computes numbers spends no bytes beyond its frame", () => {
+    const program = new Program(), code = program.code(), n = code.local(program.int32);
+    code.writeConstant([n], program.number(0));
+    code.loop(() => {
+        const copy = code.copy(code.temporary(program.int32), [n]);
+        code.write([n], code.compute(code.temporary(program.int32), "Subtract", 1, [copy]));
+    });
+    const bytes = 64 + 16 * code.types.length + errorSlot;
+    const evaluation = program.evaluate(code.done("start"), { steps: 1000, bytes });
+    assert.equal(evaluation.run(), "refused: steps");
+    assert.deepEqual(evaluation.used(), [1000, 0, bytes]);
+});
+
 test("clear charges each removed element once even though disposal empties its cell first", () => {
     // ArrayBuild, Write, Borrow, Call, EndRemaining, two elements, Leave.
     exactSteps(8, (code, program) => {
