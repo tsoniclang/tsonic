@@ -220,8 +220,12 @@ a record of the checked inputs in the manifest.
 
 ## 5. Manifest
 
-Use part 1’s manifest, including `types`. Record checked reference origins,
-project or package, role, framework, runtime id, assembly identity and digest.
+Use part 1’s manifest, including `types`. Give the framework and `runtimeId`
+(empty for a portable build) once. Sort `references` by origin, role, identity
+and digest. Use the pack, package or project identity from the selected
+graph. Reuse each image's metadata and SHA-256 across roles. For example
+`{"origin":"package/Probe.Calls/1.0.0","role":"compile","identity":"Probe,1.0.0.0,,","digest":"…"}`
+uses a shortened digest here. Write all 64 hexadecimal digits.
 For linked Compile items record the project-relative source path, including
 `../` segments. Use the physical file for inspection and output protection.
 Separate compile and runtime rows. Include forwards, packs and selected
