@@ -2,6 +2,58 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function endTests(client, compile, types, range) {
+    const closures = `
+class Ticket { number: int32; constructor() { this.number = 1; } @drop close(this: mut<Ticket>): void {} }
+export function answer(): () => int32 { return (): int32 => 1; }
+function read(t: Ticket): int32 { return t.number; }
+export function projected(): () => int32 { const t = new Ticket(); return move((): int32 => t.number); }
+export function retained(): () => int32 { const t = new Ticket(); return move((): int32 => read(t)); }`;
+
+    function checkDuties(text, selected, expected) {
+        const api = client();
+        const program = compile({ "entry.ts": text });
+        const entries = [...api.programEntries(program)].map(row => row.name);
+        const ids = selected.map(name => entries.indexOf(name));
+        const selection = ids.length === 1 ? api.reachOf(program, ids[0]) : api.reachBoth(program, ...ids);
+        assert.deepEqual(ids.map((_, i) => api.resultDuty(program, selection, i)), expected);
+    }
+
+    test("a plain exported closure has no duty even with another closure of the same type unselected", () => {
+        checkDuties(closures, ["answer"], [false]);
+        checkDuties(closures, ["projected"], [false]);
+    });
+
+    test("a selected capture of an owner gives the callable a duty", () => {
+        checkDuties(closures, ["retained"], [true]);
+    });
+
+    test("selected results of the same callable type share one duty", () => {
+        checkDuties(closures, ["answer", "retained"], [true, true]);
+    });
+
+    test("an interface follows the selected owned implementations", () => {
+        const source = `
+interface Shown { show(): int32; }
+class Plain implements Shown { constructor() {} show(): int32 { return 1; } }
+class File implements Shown { constructor() {} show(): int32 { return 2; } @drop close(this: mut<File>): void {} }
+export function bare(): Shown { return new Plain(); }
+export function held(): Shown { return new File(); }`;
+        checkDuties(source, ["bare"], [false]);
+        checkDuties(source, ["held"], [true]);
+        checkDuties(source, ["held", "bare"], [true, true]);
+    });
+
+    test("an owned field follows selected captures and a callable from outside counts as unknown", () => {
+        const source = closures + `
+type Box = { callback: () => int32 };
+export function wrap(): Box { return { callback: answer() }; }
+export function keep(): Box { return { callback: retained() }; }
+export function received(f: owned<() => int32>): () => int32 { return move(f); }`;
+        checkDuties(source, ["wrap"], [false]);
+        checkDuties(source, ["keep"], [true]);
+        checkDuties(source, ["received"], [true]);
+    });
+
     test("an owned end reaches invisible storage through an arm and a field, independently of hooks", () => {
         const api = client();
         const program = compile({

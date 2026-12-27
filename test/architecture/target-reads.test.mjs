@@ -222,3 +222,10 @@ test("part 24 exposes the checked origin of each entry for reading only", () => 
     check(imports + 'function read(p: Program, e: Entry) {return [p.site(e.origin), p.site(p.entry(0).origin)];}');
     assert.throws(() => check(imports + 'function write(p: Program, e: Entry) {e.origin = p.entry(0).origin;}'), /write/);
 });
+
+test("a target reads the selected duty without recomputing it from shared seeds", () => {
+    const imports = 'import type { Selection } from "@program/targets/selection/selection"; import type { TypeId } from "@types/rows/type-rows";';
+    check(imports + 'function read(s: Selection, t: TypeId) {return s.hasDuty(t);}');
+    assert.throws(() => check(imports + 'function f(s: Selection, t: TypeId) {return s.contents.directDuty(t);}'), /directDuty/);
+    assert.throws(() => check(imports + 'function f(s: Selection) {return s.index.ownsDelivery;}'), /ownsDelivery/);
+});

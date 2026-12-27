@@ -28,10 +28,9 @@ import type { BodyList } from "../rows/body-list.js";
 import { inputCount, type LoanNodes } from "./nodes.js";
 import { LoanPlaces } from "./place.js";
 import { LoanTable } from "./table.js";
-import { Outside } from "../types/outside.js";
+import type { Outside } from "../types/outside.js";
 import type { Program } from "../rows/program.js";
 import type { DemandIndex } from "../rows/demand.js";
-import type { TypeContents } from "../types/type-contents.js";
 
 // One body, while its operations are read.
 class LoanBody {
@@ -362,9 +361,8 @@ class LoanProgram {
 }
 
 // Reads every operation of a program that makes, passes on or uses a loan. An entry has no call operation for its outside caller.
-export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes, contents: TypeContents, selected: DemandIndex | null): LoanTable {
+export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes, outside: Outside, selected: DemandIndex | null): LoanTable {
     let table = new LoanTable(known.count());
-    const outside = new Outside(program, bodies, contents, selected);
     let others = new LoanProgram(program, bodies, known);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         if (selected !== null && !selected.body(number)) continue;

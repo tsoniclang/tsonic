@@ -240,6 +240,7 @@ class Parts {
 }
 
 class Duties {
+    direct: Uint32Vector;
     finish: Uint32Vector;
     visible: Uint32Vector;
     hooks: Uint32Vector;
@@ -247,6 +248,7 @@ class Duties {
 
     constructor(program: Program, parts: Parts) {
         const count = program.types.count();
+        this.direct = zeros(count);
         this.finish = zeros(count);
         this.visible = zeros(count);
         this.hooks = zeros(count);
@@ -276,6 +278,10 @@ class Duties {
             if (program.instance(hook).code.effect().same(neverFails)) continue;
             this.hooks.replace(i, 1);
             this.failures.replace(i, 1);
+        }
+        // Keep the local seeds before unselected implementations or captures can contribute.
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (this.finish.at(i) !== 0 || this.visible.at(i) !== 0) this.direct.replace(i, 1);
         }
         parts.owned.spread(this.finish);
         parts.owned.spread(this.visible);
@@ -310,6 +316,7 @@ export class TypeContents {
     containsLoan(type: TypeId): boolean { return this.reads(type) || this.changes(type); }
     functions(type: TypeId): boolean { return this.found.functions.at(type.position) !== 0; }
     interfaces(type: TypeId): boolean { return this.found.interfaces.at(type.position) !== 0; }
+    directDuty(type: TypeId): boolean { return this.duties.direct.at(type.position) !== 0; }
     finish(type: TypeId): boolean { return this.duties.finish.at(type.position) !== 0; }
     visible(type: TypeId): boolean { return this.duties.visible.at(type.position) !== 0; }
     hookThrows(type: TypeId): boolean { return this.duties.hooks.at(type.position) !== 0; }

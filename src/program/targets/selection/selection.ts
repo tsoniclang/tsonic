@@ -1,4 +1,6 @@
-import type { Id } from "../../../base/identity/id.js";
+import { Graph } from "../../../base/order/graph.js";
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Id } from "../../../base/identity/id.js";
 import { type ImplicitlyCopyable, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
@@ -6,7 +8,10 @@ import { LoanFlow, LoanScope } from "../../loans/flow.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Entry } from "../../rows/boundary.js";
 import type { Program } from "../../rows/program.js";
-import { TypeContents } from "../../types/type-contents.js";
+import { kindCallable, kindInterface } from "../../../types/domains/domains.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import { Outside } from "../../types/outside.js";
+import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
 import { type Demand, DemandIndex } from "../../rows/demand.js";
 import { collectDemand, Context, SelectedKernels } from "./demand.js";
@@ -41,6 +46,31 @@ export class SelectionIssue implements ImplicitlyCopyable {
     }
 }
 
+// A hidden payload contributes only at a selected construction. A value that
+// can also arrive from outside has no such closed list of constructions.
+function duties(program: Program, bodies: BodyList, contents: TypeContents, index: DemandIndex, outside: Outside): Uint32Vector {
+    const count = program.types.count();
+    let marks = zeros(count);
+    let owners = new Graph(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.open(type)) continue;
+        const kind = program.types.kind(type);
+        const hidden = kind.same(kindCallable) || kind.same(kindInterface);
+        if (hidden ? outside.gives(type) : contents.directDuty(type)) marks.replace(i, 1);
+        for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
+            const edge = contents.edge(cursor);
+            const path = edge.path;
+            if (!edge.owned && !is<DeliveryPart>(path)) continue;
+            if (is<CapturePart>(path) && !index.body(bodies.closure(path.closure))) continue;
+            if (is<ImplementationPart>(path) && !index.ownsDelivery(path.delivery)) continue;
+            owners.connect(edge.type.position, i);
+        }
+    }
+    owners.spread(marks);
+    return move(marks);
+}
+
 export class Selection {
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
@@ -51,6 +81,7 @@ export class Selection {
     readonly names: TypeNames;
     readonly kernels: SelectedKernels;
     readonly attributes: List<uint32>;
+    private readonly obligations: Uint32Vector;
 
     constructor(program: Program, entries: owned<List<Entry>>) {
         const bodies = new BodyList(program);
@@ -62,13 +93,17 @@ export class Selection {
         const index = new DemandIndex(program, bodies, entries, demand);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
-        this.loans = new LoanFlow(program, new LoanScope(bodies, contents, index));
+        const outside = new Outside(program, bodies, contents, index);
+        this.obligations = duties(program, bodies, contents, index, outside);
+        this.loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
         this.index = move(index);
         this.kernels = move(kernels);
         this.contents = move(contents);
         this.bodies = move(bodies);
         this.entries = move(entries);
     }
+
+    hasDuty(type: TypeId): boolean { return this.obligations.at(type.position) !== 0; }
 }
 
 function resolve(program: Program, choice: Choice, position: uint32): Entry | SelectionIssue {

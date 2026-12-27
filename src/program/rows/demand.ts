@@ -85,8 +85,10 @@ export class DemandIndex {
             else if (is<Id<ClosureKey>>(id) && row.reason === "Code") this.code.replace(bodies.closure(id), 1);
             else if (is<Id<ExternalKey>>(id) && row.reason === "External") this.providers.replace(id.position, 1);
             else if (is<Id<Constant>>(id)) this.constants.replace(id.position, 1);
-            else if (is<Id<DeliveryKey>>(id)) this.deliveries.replace(id.position, 1);
-            else if (is<Id<TypeRow>>(id) && row.reason === "End") this.releases.replace(id.position, 1);
+            else if (is<Id<DeliveryKey>>(id)) {
+                if (row.reason === "Owned") this.deliveries.replace(id.position, 2);
+                else if (this.deliveries.at(id.position) === 0) this.deliveries.replace(id.position, 1);
+            } else if (is<Id<TypeRow>>(id) && row.reason === "End") this.releases.replace(id.position, 1);
         }
     }
 
@@ -95,5 +97,6 @@ export class DemandIndex {
     external(id: ExternalId): boolean { return this.providers.at(id.position) !== 0; }
     constant(id: ConstantId): boolean { return this.constants.at(id.position) !== 0; }
     delivery(id: DeliveryId): boolean { return this.deliveries.at(id.position) !== 0; }
+    ownsDelivery(id: DeliveryId): boolean { return this.deliveries.at(id.position) === 2; }
     release(type: TypeId): boolean { return this.releases.at(type.position) !== 0; }
 }

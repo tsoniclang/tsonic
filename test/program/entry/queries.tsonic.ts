@@ -188,6 +188,10 @@ export function reachBoth(program: Program, first: uint32, second: uint32): Sele
     return selected(program, choices);
 }
 
+export function resultDuty(program: Program, selection: Selection, entry: uint32): boolean {
+    return selection.hasDuty(program.instance(rowAt(selection.entries, entry).instance).signature.result);
+}
+
 export function demandsEnd(selection: Selection, type: uint32): boolean {
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
