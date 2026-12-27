@@ -24,7 +24,7 @@ export function selectNamed(options: mut<CSharpOptions>, root: uint32, name: str
     appendRow<Choice>(options.entries, new ByName(new Id<ModuleKey>(root), name));
 }
 
-export function emitCSharp(program: Program, options: CSharpOptions): CSharpEmission {
+export function emitCSharp(program: Program, options: owned<CSharpOptions>): CSharpEmission {
     const selected = selectProgram(program, options);
     if (is<Refusal>(selected)) return new CSharpEmission(null, selected);
     return emitProject(program, options, selected);
