@@ -75,6 +75,16 @@
           ]
         },
         {
+          "name": "unreachable-second-store-after-return",
+          "source": [
+            "class Q { readonly x: int32; constructor(n: int32) { this.x = n; return; this.x = 2; } }",
+            "export function run(n: int32): int32 { const q = new Q(n); return q.x; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
+        },
+        {
           "name": "readonly-field-once-each-path",
           "library": true,
           "source": [
