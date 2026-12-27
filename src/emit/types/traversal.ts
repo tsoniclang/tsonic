@@ -23,7 +23,7 @@ import type { Link } from "../frame/link.js";
 import { Source } from "../frame/source.js";
 import { writeStatements } from "../routine.js";
 import { inputName, inputSlot } from "../slots/incoming.js";
-import { Plan } from "../slots/plan.js";
+import { planBody } from "../slots/plan.js";
 import { captureCount, environmentPointer, settleCaptures } from "./environment.js";
 import { contentType, inputsType, loopParameter, valueType } from "./typing.js";
 
@@ -126,7 +126,7 @@ export function traversal(link: mut<Link>, program: Program, layout: Layout, bod
     const shell = take(frame.link.tree, saved);
     const forget = runtimeCall(frame.link, runtimeForget, shell);
     frame.statement(new Evaluate(forget, true));
-    const plan = new Plan(source);
+    const plan = planBody(source, frame.link);
     const item = valueType(frame.link, innerType(source));
     const consumer = new Consumer(frame.link, parameters, item);
     frame.loop = consumer.loop;

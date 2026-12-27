@@ -361,10 +361,10 @@ for (const [what, path, change, message] of [
     assert.match(errors, message);
 });
 
-for (const [what, declaration, call, advice] of [
-    ["record", "(): { n: int32 }", "const row = request();", "construct the program result"],
-    ["function", "(): () => void", "const f = request(); f();", "return the function"],
-    ["list", "(items: owned<(() => void)[]>): void", "request([(): void => {}]);", "list of functions"],
+for (const [what, declaration, call, column, advice] of [
+    ["record", "(): { n: int32 }", "const row = request();", 44, "construct the program result"],
+    ["function", "(): () => void", "const f = request(); f();", 42, "return the function"],
+    ["list", "(items: owned<(() => void)[]>): void", "request([(): void => {}]);", 32, "list of functions"],
 ]) test("a native " + what + " signature with no Mojo form points to the target file", () => {
     const at = placed(what, "test/command/callbacks", []);
     const inputs = what === "list" ? [{ keeps: false, calls: ["during"], accepts: "native", escapes: "no" }] : [];
@@ -374,7 +374,7 @@ for (const [what, declaration, call, advice] of [
     writeFileSync(join(at, "src/main.ts"), 'import { request } from "./edge";\nexport function main(): void { ' + call + ' }\n');
     const { code, errors } = run(at, "build");
     assert.notEqual(code, 0);
-    assert.match(errors, /edge\.ts.*MOJO_LINK .*boundary\.mojo\.ts/);
+    assert.match(errors, new RegExp(`^src/main\\.ts:2:${column} MOJO_LINK .*boundary\\.mojo\\.ts`, "m"));
     assert.ok(errors.includes(advice), errors);
 });
 

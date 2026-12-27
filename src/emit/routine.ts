@@ -19,7 +19,7 @@ import { Writer } from "./body.js";
 import { Frame, inputHeld } from "./frame/frame.js";
 import { Incoming, inputSlot } from "./slots/incoming.js";
 import type { Link } from "./frame/link.js";
-import { Plan } from "./slots/plan.js";
+import { type Plan, planBody } from "./slots/plan.js";
 import { Source } from "./frame/source.js";
 import { contentType } from "./types/typing.js";
 
@@ -66,7 +66,7 @@ export function bindInputs(frame: mut<Frame>, source: Source, incoming: Incoming
 
 // The function of the output for a body that does not wait. `output` is the type of its result in the source.
 export function writeBody(frame: mut<Frame>, source: mut<Source>, output: TypeId, extra: IdList<Parameter>): Routine {
-    const plan = new Plan(source);
+    const plan = planBody(source, frame.link);
     const incoming = new Incoming(frame.link, source, extra);
     bindInputs(frame, source, incoming);
     writeStatements(frame, source, plan);

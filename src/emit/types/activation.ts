@@ -30,7 +30,7 @@ import { Frame, heldAs, heldValue, holding, inputHeld } from "../frame/frame.js"
 import { Incoming, inputName, inputSlot } from "../slots/incoming.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { Plan } from "../slots/plan.js";
+import { type Plan, planBody } from "../slots/plan.js";
 import { inputField, traversal } from "./traversal.js";
 import { sourceRoutine, writeStatements } from "../routine.js";
 import { Source } from "../frame/source.js";
@@ -332,7 +332,7 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
     }
     const code: borrow<Verified> = layout.bodies.code(program, body);
     let source = new Source(program, layout, code, body);
-    const plan = new Plan(source);
+    const plan = planBody(source, link);
     const inner = innerType(source);
     let frame = new Frame(link, code.body.slotCount());
     const self = frame.link.tree.bindings.add(new Binding("frame"));

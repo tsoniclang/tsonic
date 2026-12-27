@@ -286,8 +286,8 @@ test("a spare element keeps the address computed before the next argument", asyn
     ].join("\n");
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    // The scalar read is saved because shift takes a mutable loan of j.
-    assert.match(text, /var (\w+): UInt32 = j\s+var (\w+): UInt32 = index\(\1\)\s+var (\w+): [^\n]*checkedelement\(viewlist\(xs\), \2,[^\n]*\s+ref (\w+) = \3\[\]\s+.*read.*\(\4, shift\(j\)\)/);
+    // The index and the address it selects must both be ready before shift mutates j.
+    assert.match(text, /var (\w+): UInt32 = index\(\w+\)\s+var (\w+): [^\n]*checkedelement\(viewlist\(xs\), \1,[^\n]*\s+ref (\w+) = \2\[\]\s+.*read.*\(\3, shift\(j\)\)/);
     assert.doesNotMatch(text, /var \w+: String =/);
     const calls = [{ call: "run", with: [["a", "long"], 0], gives: 2 }];
     const row = { name: "saved selector", content: { source, calls, library: true, accepted: ["run"] } };
