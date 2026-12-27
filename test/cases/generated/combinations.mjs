@@ -183,6 +183,55 @@ export function run(): int32[] {
     return counts;
 }
 
+// Stored tasks differ from background calls. Let the first two tasks finish
+// before the handle leaves scope. Close the third before its first resumption.
+export async function compareStoredTasks(compiler, options) {
+    const later = 'import { later } from "./turn";';
+    const pending = `async function pending(): Task<void> {
+    try { await later(); }
+    finally { throw new Error("close"); }
+}`;
+    const completed = `export async function run(): Task<string> {
+    try { const handle = make(); await later(); await later(); }
+    catch (error) { return error.message; }
+    return "done";
+}`;
+    const programs = [
+        {
+            name: "stored execution error",
+            source: `${later}
+async function make(): Task<int32> { throw new Error("execution"); }
+${completed}`,
+            turn: true, calls: [{ call: "run", gives: "done" }],
+        },
+        {
+            name: "release unread task result",
+            source: `${later}
+${pending}
+class Item {
+    constructor() {}
+    @drop end(this: mut<Item>): void { const handle = pending(); }
+}
+async function make(): Task<Item> { return new Item(); }
+${completed}`,
+            turn: true, calls: [{ call: "run", gives: "close" }],
+        },
+        {
+            name: "close pending task",
+            source: `${later}
+${pending}
+export function run(): string {
+    try { const handle = pending(); }
+    catch (error) { return error.message; }
+    return "done";
+}`,
+            turn: true, calls: [{ call: "run", gives: "close" }],
+        },
+    ];
+    const { counts } = await runSet(compiler, programs, options);
+    return counts;
+}
+
 // The binding and read vary together. The point of observation is identical for every holder.
 const keep = (bind, read) => `${bind}
     note(10 + ID);
