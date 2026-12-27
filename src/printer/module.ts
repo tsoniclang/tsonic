@@ -7,7 +7,7 @@ import { enumeration } from "./enum.js";
 import { attributes } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
-import { SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
+import { type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import { cursor } from "./cursor.js";
 import { Cursor, type Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
@@ -133,7 +133,8 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     const gate = row.gate;
     const site = gate.site;
     const fails = site !== null || row.fails;
-    out.text(gate.waits ? "pub async fn " : "pub fn ");
+    const direct = gate.waits && gate.mode === "value" && gate.release === 0;
+    out.text(gate.waits && !direct ? "pub async fn " : "pub fn ");
     out.text(name);
     out.text(gate.mode !== "value" ? "<'a>(" : "(");
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
@@ -144,6 +145,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         printType(out, tree, tree.types.at(tree.types.item(item.inputs, i)));
     }
     out.text(") -> ");
+    if (direct) out.text("impl ::core::future::Future<Output = ");
     if (fails) out.text("Result<");
     if (gate.mode === "bound") out.text("tsonic_runtime::Borrowed<'a, ");
     if (gate.release !== 0) out.text("tsonic_runtime::Owned<");
@@ -151,22 +153,32 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     if (gate.release !== 0) out.text(">");
     if (gate.mode === "bound") out.text(">");
     if (fails) out.text(", tsonic_runtime::Failure>");
+    if (direct) out.text(">");
     out.text(" { ");
     if (site !== null && !gate.waits) {
         out.text("tsonic_runtime::start::require(");
         quote(out, site);
         out.text(")?; ");
     }
-    out.text("let result = ");
-    if (gate.waits) out.text("tsonic_runtime::start::checked(async move { ");
+    if (!direct) out.text("let result = ");
+    if (gate.waits) out.text("tsonic_runtime::start::checked(move || ");
     if (gate.contract) out.text("unsafe { ");
     invokeEntry(out, tree, item);
     if (gate.contract) out.text(" }");
     if (site !== null && gate.waits) {
-        out.text(".await }, ");
+        out.text(", ");
         quote(out, site);
+        if (direct) {
+            out.text(") }");
+            return;
+        }
         out.text(").await?; ");
     } else out.text(row.fails ? "?; " : "; ");
+    exportResult(out, row, fails);
+}
+
+function exportResult(out: mut<Writer>, row: Boundary, fails: boolean): void {
+    const gate = row.gate;
     if (fails) out.text("::core::result::Result::Ok(");
     if (gate.mode === "bound") out.text("unsafe { tsonic_runtime::Borrowed::bind(");
     if (gate.mode === "optional") out.text("result.map(|pointer| unsafe { pointer.as_ref() })");

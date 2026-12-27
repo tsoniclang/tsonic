@@ -338,7 +338,7 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.equal(project.manifest.exports[0].waits, true);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /pub async fn /);
-    assert.match(code, /\.await\?/);
+    assert.match(code, /match _v\d+\.await \{ Ok\(value\) => value, Err\(error\) =>/);
     assert.doesNotMatch(code, /Box::pin/);
 });
 

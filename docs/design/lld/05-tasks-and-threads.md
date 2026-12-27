@@ -466,6 +466,15 @@ queues, return failures to the Rust caller and never inherit program hooks.
 
 **An exported async function** gives a future whose output is a `Result`. A program in Rust awaits it using `start::finish(future)` on a fresh loop, or in a task on the active loop. Polled on a thread without a loop, it gives the failure of section 5. If it is dropped before its end, it is closed, and an error of the close goes to `unhandled`, because `Drop` cannot give one.
 
+The caller evaluates the arguments in order before the public entry captures
+them in a `move` closure. On its first poll, `start::checked` checks the loop
+at the entry's source position, then calls the closure once inside `pin!`.
+Only then does ownership pass from the captured inputs to the child. Dropping
+an unpolled entry or failing the loop check releases the inputs without making
+the child. The entry returns the checked future directly unless it has to
+convert the result for Rust. A suspended child still gets its closing poll
+before its frame is dropped.
+
 ## 12. Tests
 
 | Proof | Group |

@@ -237,3 +237,51 @@ export function run():int32 {return new Count().get();}`);
     assert.equal(diagnostic, null);
     assert.equal(project.files.map(f => f.text).join("").match(/#\[inline\]/g)?.length, 1);
 });
+
+test("an exported future keeps its text input borrowed and stays on its loop thread", () => {
+    const { project, diagnostic } = emit(`
+        export async function bytes(s: string): Task<uint32> { return s.byteCount; }
+        export async function identity(n: int32): Task<int32> { return n; }
+    `);
+    assert.equal(diagnostic, null);
+    const dir = mkdtempSync(join(tmpdir(), "rust-future-"));
+    for (const file of project.files) {
+        const path = join(dir, file.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, file.text);
+    }
+    writeFileSync(join(dir, "Cargo.toml"), `[package]
+name = "exports"
+edition = "2024"
+version = "0.1.0"
+[lib]
+path = "lib.rs"
+[[bin]]
+name = "client"
+path = "main.rs"
+[dependencies]
+tsonic_runtime = { path = ${JSON.stringify(runtime)} }
+`);
+    const client = (code, action) => {
+        writeFileSync(join(dir, "main.rs"), code);
+        return execute(dir, "cargo", [action, "--bin", "client", "--offline", "--quiet"]);
+    };
+    const run = client(`
+fn main() {
+    let s = tsonic_runtime::Text::from("a😀");
+    assert_eq!(tsonic_runtime::start::finish(exports::bytes(&s)).unwrap(), 5);
+}`, "run");
+    assert.equal(run.status, 0, run.stderr);
+    const escaped = client(`
+fn main() {
+    let future = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s) };
+    drop(future);
+}`, "check");
+    assert.notEqual(escaped.status, 0);
+    assert.match(escaped.stderr, /E0597/);
+    const sent = client(`
+fn send<T: Send>(_: T) {}
+fn main() { send(exports::identity(3)); }`, "check");
+    assert.notEqual(sent.status, 0);
+    assert.match(sent.stderr, /E0277[\s\S]*cannot be sent between threads/);
+});
