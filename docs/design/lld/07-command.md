@@ -154,7 +154,10 @@ Never run build targets or infer evaluated values from raw XML.
    Never add or modify it. For `import { f } from "p"` bind `P.F()`
    only to the provider of the selected instance of p.
 2. Evaluate the SDK and target framework once per check or build, including
-   projects without imports. The MSBuild property query needs no restore.
+   projects without imports. For a source-only library inspect the framework
+   even on an empty question. No emit or restore. Both describe and emit
+   use the same setup remedies. A missing provider project reference is
+   CSHARP_PROJECT with both the reference and restore commands.
    For assembly imports `describe` reads the pack and assets and answers platform
    names from installed metadata. No compilation. A missing prerequisite for
    the whole question uses `answer.refuse`, including with no requested names.
