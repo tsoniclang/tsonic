@@ -343,6 +343,8 @@ The Rust index maps selected identities to paths, native bindings and Rust spell
 
 Pass ByName for project roots and ById for numbered entries to shared selection. Use the same selection for the command, native files and output. Resolve only Selection.attributes in order. Index Rust marks by their position in that list and read the subject and span at the supplied program position. Qualify local ids by body. Preserve ids across layout sharing.
 
+Attribute a refusal about an export to `Entry.origin` supplied by selection. For `export { run as execute }` the diagnostic belongs to the selected name. The body origin still owns a failing operation in run. Neither a same-named type nor another export of run may supply this site.
+
 Use OriginRole for attribution. Written, Acknowledged, Transfer, Temporary, Argument, Receiver, Result, Closing, Condition, Omitted and Suspension all retain the supplied span. ImplicitCopy also labels a prefix source. Only the permission at Write authorizes reuse. Acknowledged never overrides the Bound row.
 
 | Reader | Input and native work |
