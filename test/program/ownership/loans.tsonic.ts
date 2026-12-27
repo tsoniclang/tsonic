@@ -222,3 +222,7 @@ export function blockSize(program: Program, body: uint32, slot: uint32): uint32 
     const outline = new Outline(code);
     return outline.size(outline.scope(code.rows.slots.at(new Id<Slot>(slot)).scope));
 }
+
+export function onlyAlias(program: Program): string | null {
+    return program.aliases() === 1 ? program.alias(0).name : null;
+}

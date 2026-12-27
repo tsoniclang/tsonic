@@ -126,7 +126,7 @@ export function publishAliases(bindings: Bindings, headers: mut<Headers>, roots:
             const data = syntax.production(bindings.definition(target.owner));
             if (!is<TypeAlias>(data) || data.parameters !== null) continue;
             const header = headers.at(target.owner);
-            if (!is<AliasHeader>(header) || headers.types().open(header.target)) continue;
+            if (!is<AliasHeader>(header) || headers.types().open(header.target) || headers.leadsToAst(bindings, header.target)) continue;
             const site = bindings.exportSite(name) ?? target.site;
             const origin = new Origin(bindings.nameNode(target.owner), roleWritten);
             items.add(new ExportedAlias(root, file.parsed.rows.words.key(j), header.target, origin));
