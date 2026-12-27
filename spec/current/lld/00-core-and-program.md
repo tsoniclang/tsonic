@@ -832,8 +832,8 @@ An answer marked **may** includes every possible case. An answer marked **must**
     LivePlace { place: PlaceId, owner: boolean, parts: RemainingPartsId?,
                 supports: Run<SupportId>, indices: Run<SlotId>,
                 last: Run<StartId>, stableAddress: boolean }
-    DeliveryKind = Value | Error | Request | Exhausted
-    FrameDelivery { kind: DeliveryKind, start: StartId }
+    FrameSignal = Value | Error | Request | Exhausted
+    FrameDelivery { kind: FrameSignal, start: StartId }
     Frame { point: OperationId, live: Run<LivePlace>, waiting: WaitingId?,
             outstanding: SlotId?, ready: SlotId?, deliveries: Run<FrameDelivery>, close: StartId }
     Conversion { from: TypeId, to: TypeId, possible: Run<TypeId>,
