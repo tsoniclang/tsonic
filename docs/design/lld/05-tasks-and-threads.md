@@ -259,7 +259,14 @@ iterator can be disposed without running its body.
 
 Emit consumption from the Advance row in [part 4](04-functions.md#9-loops-over-values)
 for every producer. A synchronous CLR enumerator implements Request by
-MoveNext and reads Current only on success. For async producers one
+MoveNext and reads Current only on success. For synchronous Produce
+ask the cursor for its CLR reader at this request. When present inline
+its Step in one try. Commit success after Current has delivered the
+item. On exhaustion or failure the finally ends the cursor, which
+detaches the handle before disposing the enumerator. Use the same
+Step for a provider's reader. Other producers keep the request and
+reply of their frame. Never retain a reader over a wait or an item
+body, or infer a producer from a call site. For async producers one
 cursor registration pairs each request with a reply. Transfer a ready
 item once. A pending Advance owns the producer in its outstanding home.
 Never infer a loop by tracing a call result to a cursor.

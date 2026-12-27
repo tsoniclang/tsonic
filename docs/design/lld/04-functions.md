@@ -298,7 +298,9 @@ while (true) {
 }
 ```
 
-The synchronous Request takes the producer in place. It restores it
+For the synchronous Request use the cursor's actual representation
+at this Advance as in [part 5](05-tasks-and-threads.md#7-sequences).
+The request takes the producer in place. It restores it
 before filling x on success. Both forms consume it on exhaustion or
 failure. Test presence separately from a nullable item. Use part 5 for
 the outstanding request on actual suspension. Keep all pattern Borrows
