@@ -220,3 +220,16 @@ test("a number always selects the same program with closures", () => {
     assert.deepEqual(texts, texts.map((_, seed) => closureText(seed + 1)));
     for (const part of ["move((): void", "twice(", "with2(", "for (let", "s += eat(move("]) assert.ok(texts.filter(text => text.split("\n").at(-2).includes(part)).length > 20, part);
 });
+
+test("a recorded worker keeps each provider's source, calling convention and evidence", () => {
+    const input = { source: "main.ts", start: 4, revision: "r1", specifier: "./one", symbol: "f", evidence: { inert: true } };
+    const other = { ...input, start: 32, specifier: "./two", symbol: "g" };
+    const bindings = [{ ...input, convention: "Locations" }, { ...other, convention: "Values" }];
+    const files = { "main.ts": "", "links.json": JSON.stringify({ bindings }) };
+    const recorded = projectOfCommand(["--worker", "--providers", "links.json", "main.ts"], files);
+    assert.equal(recorded.worker, true);
+    assert.deepEqual(recorded.providers, [{ ...input, locations: true }, { ...other, locations: false }]);
+    const ordinary = projectOfCommand(["main.ts"], files);
+    assert.equal(ordinary.worker, false);
+    assert.deepEqual(ordinary.providers, []);
+});
