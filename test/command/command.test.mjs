@@ -1,7 +1,7 @@
 // The command as `tsonic-js` builds it: small packages are checked and built, and the line that it prints builds the program.
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { limited, limitedAsync, memoryCheck } from "../support/build.mjs";
 import { environment } from "../support/environment.mjs";
@@ -12,6 +12,13 @@ console.log("Command memory check", memoryCheck().name);
 const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 const other = { name: "other", version: "1.0.0", tsonic: "test/command/other" };
 
+test("an installed client finds Mojo and its standard library on PATH alone", () => {
+    const at = join(folder, "path-only");
+    const PATH = process.env.TSONIC_MOJO ? dirname(process.env.TSONIC_MOJO) : process.env.PATH;
+    const lib = environment(at, [], { env: { PATH } });
+    assert.ok(existsSync(join(lib, "std.mojoc")));
+    assert.equal(limited(join(at, ".pixi/envs/default/bin/mojo"), ["--version"]).code, 0);
+});
 test("a package is checked, built, and the printed line builds its program", () => {
     const at = placed("hello", "test/command/hello", []);
     assert.equal(run(at, "check").code, 0);

@@ -1,11 +1,23 @@
 // A client with Tsonic packages from npm and a local Pixi environment for native libraries.
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { accessSync, chmodSync, constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join, resolve } from "node:path";
 
-const tool = process.env.TSONIC_MOJO === undefined ? null : resolve(process.env.TSONIC_MOJO);
+function compiler(env) {
+    if (env.TSONIC_MOJO) return resolve(env.TSONIC_MOJO);
+    for (const directory of (env.PATH ?? "").split(delimiter)) {
+        const file = resolve(directory, "mojo");
+        try {
+            accessSync(file, constants.X_OK);
+            if (statSync(file).isFile()) return file;
+        } catch (error) {
+            if (!["ENOENT", "ENOTDIR", "EACCES"].includes(error.code)) throw error;
+        }
+    }
+    throw new Error("No executable mojo on PATH. Set TSONIC_MOJO to the compiler path.");
+}
 
 // Where Mojo has its own library: beside an environment of pixi, or in the package of Python.
-function standard() {
+function standard(tool) {
     const root = join(dirname(tool), "../lib"), own = join(root, "mojo/std.mojoc");
     if (existsSync(own)) return own;
     const python = readdirSync(root).find(name => name.startsWith("python"));
@@ -46,12 +58,13 @@ function fixture(root, library) {
     }
 }
 
-export function environment(folder, packages = [], { manifest = true } = {}) {
+export function environment(folder, packages = [], { manifest = true, env = process.env } = {}) {
+    const tool = compiler(env);
     const root = join(folder, ".pixi/envs/default"), libraries = join(root, "lib/mojo");
     for (const path of [join(root, "bin"), libraries, join(root, "conda-meta")]) mkdirSync(path, { recursive: true });
     writeFileSync(join(root, "bin/mojo"), `#!/bin/sh\nexec "${tool}" "$@"\n`);
     chmodSync(join(root, "bin/mojo"), 0o755);
-    const std = standard(), max = join(dirname(std), "max.mojoc");
+    const std = standard(tool), max = join(dirname(std), "max.mojoc");
     symlinkSync(std, join(libraries, "std.mojoc"));
     if (existsSync(max)) symlinkSync(max, join(libraries, "max.mojoc"));
     const file = join(folder, "package.json"), project = metadata(file);
