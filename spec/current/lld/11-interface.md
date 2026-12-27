@@ -68,7 +68,7 @@ The lists grow while the caller describes the project. `SourceProject` holds the
 | Class | Fields |
 | --- | --- |
 | `ModuleKey` | instance, module. Two keys are equal if both texts are equal. |
-| `SourceInput` | key, paths: `SourcePaths(logical, diagnostic)`, bytes: InputBytes |
+| `SourceInput` | key, paths: `SourcePaths(logical, physical, diagnostic)`, bytes: InputBytes |
 | `AmbientInput` | settings key, specifier and its start and end positions |
 | `DescribedInput` | key, native name or null for a file, content, and its items, references and omissions in the order of the caller |
 | `StatementInput` | id, name of the fact, and the `Statement` or null if the caller wrote something unknown |
@@ -84,8 +84,8 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 | --- | --- |
 | `createProject(application)` | a project without modules and limits |
 | `limitSource(project, modules, bytes, nodes, diagnostics)`, `limitAnalysis(project, depth, work, instances)`, `limitEvaluation(project, steps, frames, bytes)` | sets one group of limits |
-| `addModule(project, instance, module, bytes)` | adds a module. Both paths are the name of the module. |
-| `nameModule(project, logical, diagnostic)` | other paths for the last module |
+| `addModule(project, instance, module, bytes)` | adds a module. All three paths start as the name of the module. |
+| `nameModule(project, logical, physical, diagnostic)` | name the last module for lookup, relative imports and display, in that order. Check these labels in this order before the bytes. |
 | `addRoot(project, instance, module)` | adds a root. An application has exactly one. |
 | `mapModule(project, owner, specifier, instance, module)` | adds a mapping |
 

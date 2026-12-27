@@ -265,6 +265,7 @@ The package of the command is the instance `project`. One round answers every op
 | a name that several of them cover for this target | | `answerSeveral` with their names, so the frontend reports LINK02. No module is looked for. |
 | another name | | none in this round |
 
+- **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
 - **A library for several targets** uses shared Tsonic modules and rules (P6). A target-specific Tsonic file gives FILE02. Each backend checks the corresponding native implementation during emission.
 - **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.

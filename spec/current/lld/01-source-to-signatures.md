@@ -98,7 +98,7 @@ A place is converted where it leaves. Each pass that gives places away makes the
 
 The place of an entry of `ambient` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
 
-The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. A logical path resolves imports and the diagnostic path is displayed to the user. Neither substitutes for the key.
+The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. The logical path identifies the module within its package. Resolve relative imports from the physical file path under the source folder. Display the diagnostic path to the user. The key stays the same for every spelling of an import.
 
 ## 3. Diagnostics
 
