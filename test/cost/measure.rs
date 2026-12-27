@@ -25,6 +25,15 @@ pub fn pair<T: PartialEq + Debug>(name: &str, repeat: usize, mut hand: impl FnMu
 }
 
 // This pair only contains tasks that are already ready at every await.
+pub fn delivered<T: 'static>(task: tsonic_runtime::task::Task<T>) -> T {
+    use tsonic_runtime::task::Delivery::*;
+    match ready(task.wait()) {
+        Delivered(value) => value,
+        Failed(error) => panic!("ready task failed: {error:?}"),
+        Closed(_) => panic!("ready task closed before delivery"),
+    }
+}
+
 pub fn ready<F: Future>(future: F) -> F::Output {
     use std::task::{Context, Poll, Waker};
     let mut future = std::pin::pin!(future);

@@ -143,15 +143,30 @@ export async function main(): Task<void> { await left("one"); await right("two")
     const text = readFileSync(join(app, "out/rust/main.rs"), "utf8");
     for (const side of ["left", "right"]) assert.ok(text.includes("calc::" + side + "::" + side + "("));
     // Immediate failure and completion failure must be checked on opposite sides of task creation.
-    write(root + "src/right.rs", "pub fn right(_: &str) -> std::io::Result<impl std::future::Future<Output=std::io::Result<()>> + use<>> { Ok(std::future::ready(Ok(()))) }");
+    write(root + "src/right.rs", `pub fn right(_: &str) -> std::io::Result<impl std::future::Future<Output=std::io::Result<()>> + use<>> {
+        let at = std::env::var("FAIL_AT").unwrap_or_default();
+        if at == "entry" { return Err(std::io::Error::other("entry fault")); }
+        Ok(async move {
+            if at == "poll" { return Err(std::io::Error::other("poll fault")); }
+            Ok(())
+        })
+    }`);
     const missing = build();
     assert.equal(missing.status, 1);
     assert.match(missing.stderr, /undeclared failure/);
     write(root + "src/right.rules.json", JSON.stringify({ right: { fails: true, thread: "program", requires: "nothing", reenters: false, inputs: [{}] } }));
     const both = build();
     assert.equal(both.status, 0, both.stderr);
-    const emitted = readFileSync(join(app, "out/rust/main.rs"), "utf8");
-    assert.match(emitted, /calc::right::right\([^;]+map_err[^;]+\?;[^;]+native_future[^;]+await\?\.map_err/);
+    const client = readFileSync(join(app, "Cargo.toml"), "utf8")
+        .replace('path="out/rust/main.rs"', 'path="app/out/rust/main.rs"')
+        .replace('path="node_modules/provider"', 'path="app/node_modules/provider"')
+        .replace('path="node_modules/@tsonic/rust/runtime"', 'path=' + JSON.stringify(runtime));
+    writeFileSync(join(dir, "Cargo.toml"), client);
+    for (const at of ["", "entry", "poll"]) {
+        const run = execute(dir, "cargo", ["run", "--offline", "--quiet"], { FAIL_AT: at });
+        assert.equal(run.status, at ? 1 : 0, run.stderr);
+        if (at) assert.ok(run.stderr.includes(at + " fault"), run.stderr);
+    }
     write(root + "src/left.rs", "pub fn left(text: &str) -> impl std::future::Future<Output=()> + '_ { async move { let _ = text.len(); } }");
     const refused = build();
     assert.equal(refused.status, 1);

@@ -58,7 +58,8 @@ function line(group, entry) {
     const functionName = name.replace(/[A-Z]/g, c => "_" + c.toLowerCase());
     const wrap = (call, check) => (waits ? "measure::ready(" + call + ")" : call) + (check ? ".unwrap()" : "");
     const hand = wrap("hand::" + functionName + "(" + args + ")", checked.has(name));
-    const generated = wrap("generated::" + symbol + "(" + args + ")", fails);
+    const invoked = "generated::" + symbol + "(" + args + ")" + (fails ? ".unwrap()" : "");
+    const generated = waits ? "measure::delivered(" + invoked + ")" : invoked;
     return '    measure::pair("' + name + '", ' + (repeats[name] ?? 1) + ", || " + hand + ", || " + generated + ");";
 }
 
