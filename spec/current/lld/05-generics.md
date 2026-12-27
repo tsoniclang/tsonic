@@ -596,6 +596,12 @@ no closed alias. An alias neither creates a new type nor causes an instance
 to be reached. The same closed type can have several names. Selection and
 native spelling follow [part 24](24-native-targets.md#15-public-type-names).
 
+Before closing the layout tables, include the target of every published
+alias in layout demand. Expand its components with the same rules as a
+closed signature, including copy evidence for every laid-out arm. Do this
+even if no function mentions the alias. Multiple spellings of one type
+share its evidence. A layout alone selects no executable body or end.
+
 ## Required results
 
 - A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`.

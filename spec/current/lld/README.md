@@ -136,7 +136,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | program/targets | Determines which operations and storage a target must retain | rows targets/selection types | reach refusal releasing reliances shared-owners supply | callers | 00 09 24 | program/ownership |
 | program/targets/selection | Select entries and close their demands over checked rows | loans rows types | demand selection | — | 00 | program/ownership |
 | program/targets/control | Projects required work and destinations and proves where frames may live | rows | cases exits flags frames regions releases stays | — | 24 | program/ownership |
-| program/reads | Counts reads and writes of each slot and decides whether a target can defer a read | types | nesting | late-reads read-rule slot-access | 00 | program |
+| program/reads | Projects slot access, deferred reads and list pattern intervals | types | nesting pattern | late-reads read-rule slot-access | 00 24 | program |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | projection reads rows types | flow nodes promises sources table | place positions scan | 00 03 | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | loans projection rows types | demand entries instantiate pending requirements sites targets translation | — | 02 04 05 | program/entry |
 | program/templates | Determines which bodies and inputs have to be ready to check a template | applications projection rows targets | bonds dependencies groups initializers needs remaining requests templates | sources | 02 05 06 07 09 | program |
