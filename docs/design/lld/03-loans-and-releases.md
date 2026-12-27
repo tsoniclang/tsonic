@@ -348,7 +348,7 @@ For a chain with a text field and an optional next node the shape is
 - A list is an entry whose part is the number of elements that are left, from the last to the first. An array, a map, a union and a `Shared` work in the same way with functions of the runtime.
 - An entry is an address, the address of a step function and a part: 24 bytes. A step function can name itself, so no numbers are needed.
 - **An interface value or a function value** in a group has its step in its own table ([part 4](04-functions.md#6-function-values)).
-- **A part of another group or of none** is released by a call, as everywhere else. A release that a hook starts comes from outside of the group and has a list of its own.
+- **A part of another group or of none** is released by a call, as everywhere else. This includes a plain wrapper such as `class Wrap { head: Link; }`. Emit its selected Release and pass the work to its owned field. After the ordered language parts, end any remaining owned fields with selected storage work in native field order. A release that a hook starts comes from outside of the group and has a list of its own.
 - **A container of planned values**, such as a list of lists of values with a hook, gets the release function of its element: `release_list(list, Row::release)`. It needs no steps outside of a group.
 - **Closing a chain of tasks** is not a release of this kind. It runs bodies of the program, and each body is a call ([part 5](05-tasks-and-threads.md#6-closing)).
 
