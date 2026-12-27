@@ -341,7 +341,7 @@ Refuse the first uncovered duty with `JS_EXPORT` at `Entry.origin`, including a 
 
 **Output.** Assign files in module order from P24 `demand`. Keep each subject, reason, home and first origin. Serve every use, including hook-only dependencies from failures. Keep host and device demand distinct under `kernels`. Bind private JS helpers only where emitted.
 
-Keep the owning instance or closure with every operation. Locate its origin with `site` and `position`. Include the closed application in a refusal if several instances have the same span.
+Keep the owning instance or closure with every operation. Locate its origin with `site` and `position`. For a generic body, include `textOfInstance` in a refusal. More than one application can have the same span. Take the instance from the checked body or its closure owner. Retain the first demanding body with each provider use, and the requesting instance with each helper. Do not search by source offset.
 
 Use the supplied cross-module links for calls, constants and ends. Choose ES import names locally. Each module uses its own layout helpers.
 
