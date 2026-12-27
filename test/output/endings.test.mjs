@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { runClient } from "../support/build.mjs";
+import { emit } from "./source.mjs";
+
+const pending = `
+use tsonic_runtime::{Owned, TryRelease, task::{begin, Task}, native_future, fault};
+use std::{cell::RefCell, rc::Rc};
+fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>> {
+    let ends = ends.clone();
+    let wait = native_future(std::future::pending::<i32>(), move |_| {
+        ends.borrow_mut().push(n);
+        if !fail { return Ok(()); }
+        if n == 0 { Err(fault::bounds("first")) } else { Err(fault::wrongorder("other")) }
+    });
+    Owned::new(begin(wait, |_| Ok(()), "child").unwrap(), TryRelease::try_release)
+}`;
+
+test("one release per owner on the common suffix of a fallible exit", context => {
+    for (const count of [10, 20, 40]) {
+        const ids = Array.from({ length: count }, (_, i) => i);
+        const args = ids.map(i => `item${i}: owned<Task<int32>>`).join(", ");
+        const { project, diagnostic } = emit(`export function run(${args}): void {}`);
+        assert.equal(diagnostic, null);
+        const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+        const ends = code.match(/TryRelease::try_release\(/g)?.length ?? 0;
+        context.diagnostic(`${count} owners, ${ends} releases, ${code.split("\n").length} lines`);
+        assert.equal(ends, count);
+        if (count === 40) runClient(project, pending + `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(${ids.map(i => `pending(&ends, ${i}, true)`).join(", ")});
+        assert_eq!(result.unwrap_err().place(), "first");
+        assert_eq!(*ends.borrow(), (0..40).rev().collect::<Vec<_>>());
+        Ok(())
+    }).unwrap();
+}`);
+    }
+});
+
+test("a saved failure reaches the checked handler after every later end", () => {
+    const { project, diagnostic } = emit(`
+export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean): string {
+    try {
+        const first = move(a);
+        const second = move(b);
+        if (fail) throw new Error("body");
+    } catch (e) { return e.message; }
+    return "ok";
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, pending + `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        let first = fault::bounds("first").message();
+        let second = fault::wrongorder("other").message();
+        for fail in [true, false] {
+            for (a, b) in [(true, true), (false, true), (true, false), (false, false)] {
+                let ends = Rc::new(RefCell::new(Vec::new()));
+                let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail)?;
+                let expected = if a { first.as_str() } else if b { second.as_str() }
+                    else if fail { "body" } else { "ok" };
+                assert_eq!(text.as_str(), expected);
+                assert_eq!(*ends.borrow(), [1, 0]);
+            }
+        }
+        Ok(())
+    }).unwrap();
+}`);
+});

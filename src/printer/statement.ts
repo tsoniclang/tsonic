@@ -5,7 +5,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { decompose } from "./parts.js";
 import { quote } from "./words.js";
-import { PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -40,6 +40,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Group>(row)) return sequence(out, tree, row.body);
     if (is<CatchError>(row)) return caught(out, row);
     if (is<Offer | Request | Delivery>(row)) return suspension(out, tree, row);
+    if (is<Endings>(row)) return endings(out, tree, row);
     if (is<End>(row)) return end(out, tree, row);
     if (is<Finish>(row)) return finish(out, tree, row);
     if (is<Finalized>(row)) return finalized(out, tree, row);
@@ -304,6 +305,14 @@ function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
     }
 }
 
+function endings(out: mut<Writer>, tree: Tree, row: Endings): void {
+    out.text("let mut lastEnd = None;");
+    out.line();
+    sequence(out, tree, row.body);
+    out.text("if let Some(error) = lastEnd ");
+    block(out, tree, row.failed);
+}
+
 function end(out: mut<Writer>, tree: Tree, row: End): void {
     const value = row.value;
     const failed = row.failed;
@@ -315,6 +324,11 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
         out.text(")");
     }
     if (failed === null) out.text(".expect(\"infallible end\");");
+    else if (row.remember) {
+        out.text(" { ");
+        sequence(out, tree, failed);
+        out.text("lastEnd = Some(error); }");
+    }
     else {
         out.text(" ");
         block(out, tree, failed);

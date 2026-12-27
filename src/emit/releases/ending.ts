@@ -19,7 +19,7 @@ import type { Projection } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
 import { fieldName, identity, structPath } from "../../layout/class.js";
 import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
-import { Branch, CatchError, Destroy, End, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
+import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { failedEnd } from "../control/control.js";
 import { Arms, save } from "../control/finalizer.js";
@@ -57,11 +57,36 @@ class Position implements ImplicitlyCopyable {
     readonly context: Start | Context;
     readonly closed: boolean;
     readonly held: Held | null;
-    constructor(context: Start | Context, closed: boolean, held: Held | null) {
+    readonly joined: boolean;
+    constructor(context: Start | Context, closed: boolean, held: Held | null, joined: boolean) {
+        this.joined = joined;
         this.held = held;
         this.context = context;
         this.closed = closed;
     }
+}
+
+// Compare the identities needed at the Rust transfer. In particular, two
+// failures with the same remaining actions can still enter different catches.
+function sameExit(code: Verified, left: RouteId, right: RouteId): boolean {
+    const a = code.arrival(left);
+    const b = code.arrival(right);
+    const w = a.waiting;
+    const v = b.waiting;
+    if (w === null ? v !== null : v === null || !w.same(v)) return false;
+    const c = a.closing;
+    const d = b.closing;
+    if (c === null ? d !== null : d === null || !c.same(d)) return false;
+    const x = code.route(left).to;
+    const y = code.route(right).to;
+    if (is<CallerError>(x) && is<CallerError>(y)) return x.error.same(y.error);
+    if (is<Closer>(x) && is<Closer>(y)) {
+        const e = x.error;
+        const f = y.error;
+        return e !== null && f !== null && e.same(f);
+    }
+    if (is<Handler>(x) && is<Handler>(y)) return x.protect.same(y.protect) && x.error.same(y.error);
+    return is<Finalizer>(x) && is<Finalizer>(y) && x.waiting.same(y.waiting);
 }
 
 export class Ending {
@@ -135,7 +160,7 @@ export class Ending {
         const start = this.code.start(id);
         const site = start.site;
         const held = is<Replace>(site) ? this.freeze(tree, site, answer.route, out) : saved;
-        this.route(tree, answer.route, new Position(start, closed, held), out);
+        this.route(tree, answer.route, new Position(start, closed, held, false), out);
     }
 
     // Rust can move a local or a direct field. Through a loan or a
@@ -159,14 +184,47 @@ export class Ending {
         return null;
     }
 
+    private common(first: ActionId | null): RouteId | null {
+        let current = first;
+        let failure: RouteId | null = null;
+        let joins = false;
+        while (current !== null) {
+            const id = current;
+            const action = this.code.action(id);
+            current = action.then;
+            if (!this.plan.fails(id)) continue;
+            const answer = action.failure;
+            if (!is<Possible>(answer)) throw new Error("Missing checked end failure");
+            const next = this.code.route(answer.route).first;
+            if (current === null ? next !== null : next === null || !current.same(next)) return null;
+            if (current !== null) joins = true;
+            if (!sameExit(this.code, failure === null ? answer.route : failure, answer.route)) return null;
+            failure = answer.route;
+        }
+        return joins ? failure : null;
+    }
+
     private route(tree: mut<Tree>, id: RouteId, at: Position, out: mut<IdList<Statement>>): void {
-        const route = this.code.route(id);
-        const to = route.to;
-        this.actions(tree, route.first, at, out);
+        const first = this.code.route(id).first;
+        const failure = this.common(first);
+        if (failure === null) this.actions(tree, first, at, out);
+        else {
+            let rows = new IdList<Statement>();
+            let failed = new IdList<Statement>();
+            this.actions(tree, first, new Position(at.context, at.closed, at.held, true), rows);
+            this.destination(tree, failure, failed);
+            const ends = new Endings(tree.block(rows), tree.block(failed));
+            out.append(tree.addStatement(ends));
+        }
+        this.destination(tree, id, out);
+    }
+
+    private destination(tree: mut<Tree>, id: RouteId, out: mut<IdList<Statement>>): void {
+        const to = this.code.route(id).to;
         if (is<First | Next | Completed | Paused>(to)) return;
         if (is<ResumeWaiting>(to)) {
             const resume = this.code.waiting(to.waiting).resume;
-            return this.route(tree, resume, new Position(this.code.arrival(id), false, null), out);
+            return this.route(tree, resume, new Position(this.code.arrival(id), false, null, false), out);
         }
         if (is<Finalizer>(to)) out.append(tree.addStatement(save(this.code, to.waiting)));
         else if (is<AfterLoop>(to)) out.append(tree.addStatement(exitLoop(to.loop.position)));
@@ -230,8 +288,9 @@ export class Ending {
             if (is<Select>(work) && this.plan.work(id)) {
                 let yes = new IdList<Statement>();
                 let no = new IdList<Statement>();
-                this.actions(tree, work.yes, at, yes);
-                this.actions(tree, work.no, at, no);
+                const arm = new Position(at.context, false, at.held, false);
+                this.actions(tree, work.yes, arm, yes);
+                this.actions(tree, work.no, arm, no);
                 const test = this.flags.value(tree, work.flag);
                 const branch = new Branch(test, tree.block(yes), tree.block(no));
                 out.append(tree.addStatement(branch));
@@ -240,7 +299,7 @@ export class Ending {
                 const release = this.code.release(work.step);
                 const when = release.when;
                 const consume = at.closed && first !== null && first.same(id) && this.claim(at.context, release);
-                const step = new Position(at.context, consume, at.held);
+                const step = new Position(at.context, consume, at.held, at.joined);
                 if (is<ByFlag>(when)) {
                     let guarded = new IdList<Statement>();
                     this.run(tree, id, step, guarded);
@@ -327,14 +386,15 @@ export class Ending {
 
     private end(tree: mut<Tree>, id: ActionId, value: Id<Expression> | null, at: Position, out: mut<IdList<Statement>>): void {
         if (!this.plan.fails(id)) {
-            const statement: Statement = value === null || this.fallibleType(id) ? new End(value, null) : new Destroy(value, false);
+            const statement: Statement = value === null || this.fallibleType(id) ? new End(value, null, false) : new Destroy(value, false);
             out.append(tree.addStatement(statement));
             return;
         }
         const failed = failedEnd(this.code, id, at.context);
         let rows = new IdList<Statement>();
-        this.enter(tree, failed, false, rows, at.held);
+        if (at.joined) this.flags.on(tree, this.plan, failed, rows);
+        else this.enter(tree, failed, false, rows, at.held);
         const body = tree.block(rows);
-        out.append(tree.addStatement(new End(value, body)));
+        out.append(tree.addStatement(new End(value, body, at.joined)));
     }
 }

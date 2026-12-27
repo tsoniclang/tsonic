@@ -259,12 +259,25 @@ export class Finish implements ImplicitlyCopyable {
     }
 }
 
+export class Endings implements ImplicitlyCopyable {
+    readonly body: Block;
+    readonly failed: Block;
+
+    constructor(body: Block, failed: Block) {
+        this.body = body;
+        this.failed = failed;
+    }
+}
+
 export class End implements ImplicitlyCopyable {
     readonly value: Id<Expression> | null;
     readonly failed: Block | null;
-    constructor(value: Id<Expression> | null, failed: Block | null) {
+    readonly remember: boolean;
+
+    constructor(value: Id<Expression> | null, failed: Block | null, remember: boolean) {
         this.value = value;
         this.failed = failed;
+        this.remember = remember;
     }
 }
 
@@ -360,7 +373,7 @@ export class PinnedFrame implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {
