@@ -338,8 +338,8 @@ while (true) {
 ```
 
 **Synchronous consumer.** Construct part 24 Frames once per selection.
-Read walk for this Loop. Supply running only while delivering to a
-synchronous consumer. Use part 24 traversal at the making call. Only
+Use part 24 traversal with running false at the outer making call.
+This includes walk for the selected Loop. Only
 if it names this Loop and the maker emits a native iterator with
 a relay, give it the consuming delegate. For a parameter, a field,
 a maker without a relay or any other unknown placement use ordinary
@@ -347,7 +347,8 @@ requests. A dynamic choice captures the caller's locals on both paths
 even when the producer never takes the delegate.
 
 For the delegate require a scalar round with local bindings, no calls,
-no failing operations and an empty step. For `for(const n of xs)
+no failing operations and an empty step. An error in the consumer
+must never enter the producer’s iterator. For `for(const n of xs)
 sum += n;` write `bool Take(int n) { sum += n; return true; }` and
 `xs.Walk(Take);`. Preserve the Advance protection and end block.
 Deliver into the original slot. A normal round or continue completes
@@ -360,7 +361,7 @@ selector writes, close failure and remaining transfer in that order.
 Use ordinary requests if a callback would capture a byref, cross a
 protected jump or move a return, error, wait or cleanup over the
 producer end. In particular keep the caller's handler for a failing
-consumer. Never throw the consumer's error into a producer.
+consumer.
 
 Use relay only for its named Yield and only with the same running
 consumer. Pass that consumer unchanged into the child. Preserve the
