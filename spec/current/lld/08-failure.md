@@ -50,6 +50,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | any with a known result | the calculation has a result |
 | `/` and `%` on integers | the divisor is known and not 0. A checked signed `/` also needs a divisor other than -1. |
 | `<<` and `>>` | the count is known and less than the width. A checked `<<` also needs the count 0. |
+| `x ** n` on integers | the exponent is known to be 0 or 1, even under `checked` |
 | other arithmetic | it is not `checked` |
 | float to integer | the operand is known and in range |
 | integer to integer | it is not `checked`, or the target has every value of the source |
@@ -205,10 +206,10 @@ A jump out of a closing finalizer restores ordinary handler selection on arrival
 
 **What is not known yet.** The walks before the end of `solve` ask with `askEffects`. Two things follow:
 
-- A handler counts as reached if a call of a function is in the body, whether or not this function can fail. A task or a sequence does not count, since its errors stay inside until an `await`, a step or the closing. The error itself gets out only if the function can fail.
+- A call of an ordinary body can reach a handler before its answer is known. The error itself gets out only if the body can fail. A call that starts a task or a sequence cannot reach that handler through an error of its later execution or close.
 - A refused operation concludes nothing. It has its finding when the body is verified.
 
-The bodies of tasks and of sequences are not walked here, because their errors do not go to the caller. Verification walks every body in the end, with all answers, and finds the moves, loans, threads and demands on the same edges.
+Keep three effects apart. The caller sees only failure at entry. `solve` walks task and sequence bodies for failure during execution (delivered at an `await` or a step) and failure on close (delivered to the closer). An external has its own answer for each effect. Verification walks every body in the end, with all answers, and finds the moves, loans, threads and demands on the same edges.
 
 **`@drop`.** A hook that can let out an error of an operation of the source, by itself or in something that it calls, is DROP03 at its block, related to the method. This is `written` ([part 9](09-concurrency.md#4-closing-and-failing-releases)), and not `fails`: an error that comes only from a release, such as closing a task, may leave the hook. It is asked after `solve`, for each hook of the program in `program/search/bodies`, and for those of generic classes in their definition in `program/templates/templates`, whether or not somebody makes such an object. Both use `contained` of `program/templates/groups`. [Part 5](05-generics.md#what-a-definition-lets-out) says what the definition can know.
 
