@@ -76,14 +76,21 @@ export class Changes {
         }
         const index = this.flags.lookup(subject.position, 0);
         if (index !== null) this.add(facts, ids, new FlagChange(at, null, new Id<Flag>(index), true));
-        if (incomplete(row.before)) return;
-        let child = this.records.subjects.firstBelow(subject);
-        while (child !== null) {
-            const field = this.flags.lookup(child.position, 0);
-            if (field !== null && is<FieldSubject>(this.records.subjects.at(child))) {
-                this.add(facts, ids, new FlagChange(at, null, new Id<Flag>(field), true));
+        // A whole installation supplies every tracked field below it. An
+        // arrival bit records constructor order and is not a presence bit.
+        if (incomplete(row.before) || this.records.subjects.firstBelow(subject) === null) return;
+        let open = new IdList<Subject>();
+        open.append(subject);
+        while (open.count() !== 0) {
+            let child = this.records.subjects.firstBelow(open.pop());
+            while (child !== null) {
+                if (is<FieldSubject>(this.records.subjects.at(child))) {
+                    const field = this.flags.lookup(child.position, 0);
+                    if (field !== null) this.add(facts, ids, new FlagChange(at, null, new Id<Flag>(field), true));
+                    if (this.records.subjects.firstBelow(child) !== null) open.append(child);
+                }
+                child = this.records.subjects.next(child);
             }
-            child = this.records.subjects.next(child);
         }
     }
 

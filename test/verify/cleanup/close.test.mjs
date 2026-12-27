@@ -193,3 +193,32 @@ export function run(): void { const t = make(); }`);
     assert.equal(result("Task<void>", "return pending();"), "fails");
     assert.equal(observed(pending + "export function run(): void { const t = pending(); }"), "fails");
 });
+
+test("an inner close failure ends earlier root owners before losing a return", () => {
+    for (const code of [
+        "{ const it = start(); try { return new K(); } finally {} }",
+        "try {} finally { const it = start(); return new K(); }"
+    ]) {
+        assert.equal(observed(`
+class K { constructor() {} @drop end(this: mut<K>): void {} }
+export function run(start: () => Sequence<int32>): K {
+    const first = new K();
+    ${code}
+}`, api.orderedLoss), true, code);
+    }
+});
+
+test("installing a whole owner sets a nested field flag before a conditional move", () => {
+    assert.equal(observed(`
+class K { constructor() {} @drop end(this: mut<K>): void {} }
+class Has { k: K; constructor(k: owned<K>) { this.k = move(k); } }
+class Outer { h: Has; constructor(h: owned<Has>) { this.h = move(h); } }
+function take(k: owned<K>): void {}
+function look(k: K): void {}
+export function run(c: boolean): void {
+    let o = new Outer(new Has(new K()));
+    if (c) take(move(o.h.k));
+    o.h.k = new K();
+    if (!c) look(o.h.k);
+}`, api.nestedInstall), true);
+});
