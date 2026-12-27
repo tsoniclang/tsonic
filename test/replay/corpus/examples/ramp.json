@@ -1,17 +1,12 @@
 {
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "ramp.ts",
-    "--export",
-    "block128",
-    "--export",
-    "sampleAt"
+    "build"
   ],
   "files": {
-    "ramp.ts": "import { FixedArray, Fin } from \"tsonic/collections\";\n\nexport class Ramp {\n    position: float32;\n    step: float32;\n\n    constructor(position: float32, step: float32) {\n        this.position = position;\n        this.step = step;\n    }\n\n    next(this: mut<Ramp>): float32 {\n        const sample = this.position;\n        this.position += this.step;\n        return sample;\n    }\n}\n\nfunction render<N extends comptime<uint32>>(ramp: mut<Ramp>): FixedArray<float32, N> {\n    let block = new FixedArray<float32, N>();\n    for (let index: uint32 = 0; index < N; index += 1) {\n        block[index] = ramp.next();\n    }\n    return move(block);\n}\n\nexport function block128(ramp: mut<Ramp>): FixedArray<float32, 128> {\n    return render<128>(ramp);\n}\n\nexport function sampleAt(block: FixedArray<float32, 128>, index: uint32): float32 {\n    const bounded = Fin.from<128>(index);\n    if (bounded === null) return 0;\n    return block[bounded];\n}\n",
-    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { block128 } from \"./out/@entry\";\nimport { sampleAt } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const cursor = {position: 1, step: 0.5};\n    const block = block128(...given(\"block128\", cursor));\n    assert.equal(block.length, 128);\n    assert.equal(sampleAt(block, 0), 1);\n    assert.equal(sampleAt(block, 127), 64.5);\n    assert.equal(sampleAt(block, 128), 0);\n    assert.equal(cursor.position, 65);\n\n        "
+    "ramp.ts": "\n\nexport class Ramp {\n    position: float32;\n    step: float32;\n\n    constructor(position: float32, step: float32) {\n        this.position = position;\n        this.step = step;\n    }\n\n    next(this: mut<Ramp>): float32 {\n        const sample = this.position;\n        this.position += this.step;\n        return sample;\n    }\n}\n\nfunction render<N extends comptime<uint32>>(ramp: mut<Ramp>): float32[N]             {\n    let block = new float32[N]()            ;\n    for (let index: uint32 = 0; index < N; index += 1) {\n        block[index] = ramp.next();\n    }\n    return move(block);\n}\n\nexport function block128(ramp: mut<Ramp>): float32[128]             {\n    return render<128>(ramp);\n}\n\nexport function sampleAt(block: float32[128]            , index: uint32): float32 {\n    const bounded = Index.from<128>(index);\n    if (bounded === null) return 0;\n    return block[bounded];\n}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { block128 } from \"./out/@entry\";\nimport { sampleAt } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const cursor = {position: 1, step: 0.5};\n    const block = block128(...given(\"block128\", cursor));\n    assert.equal(block.length, 128);\n    assert.equal(sampleAt(block, 0), 1);\n    assert.equal(sampleAt(block, 127), 64.5);\n    assert.equal(sampleAt(block, 128), 0);\n    assert.equal(cursor.position, 65);\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"ramp.ts\":[\"block128\",\"sampleAt\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -21,19 +16,23 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "block128",
           "parameters": [
-            "Direct"
+            "Location"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -42,7 +41,9 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

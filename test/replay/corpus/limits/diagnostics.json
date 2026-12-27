@@ -1,17 +1,16 @@
 {
+  "rule": "JS 7. Report the reached compiler limit by dimension (diagnostics)",
   "arguments": [
+    "build",
     "--diagnostics",
-    "1",
-    "--out",
-    "out",
-    "--app",
-    "main.ts"
+    "1"
   ],
   "files": {
-    "main.ts": "export function main(): void {\n    const first: int32 = \"text\";\n    const second: int32 = \"text\";\n}\n"
+    "main.ts": "export function main(): void {\n    const first: int32 = \"text\";\n    const second: int32 = \"text\";\n}\n",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
+  "expected": {
     "result": "limited",
     "dimension": "diagnostics"
   }

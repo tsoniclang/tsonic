@@ -1,26 +1,18 @@
 {
+  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "magnitude",
-    "foreign.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"foreign.ts\",\"revision\":\"native-1\",\"text\":\"export declare function abs(x:int32):int32;\\n\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"ExcludeSignedMinimum\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "foreign.ts": "export declare function abs(x:int32):int32;\n",
-    "main.ts": "\n        import { abs } from \"./foreign.js\";\n        export function magnitude(x:int32):int32|null {\n            if (x === -2147483648) return null;\n            return unsafe(() => abs(x));\n        }\n    ",
+    "main.ts": "\n        import { abs } from \"./foreign.js\";\n        export function magnitude(x:int32):int32|null {\n            if (x === -2147483648) return null;\n            return unsafe(() => abs(x));\n        }\n",
     "provider.mjs": "\n        export let calls=0;\n        export function abs(x) {\n            calls++;\n            if (x === -2147483648) throw new Error(\"no such magnitude\");\n            return x < 0 ? -x : x;\n        }\n    ",
-    "providers.json": "{\"bindings\":[{\"source\":\"foreign.ts\",\"start\":0,\"revision\":\"native-1\",\"specifier\":\"../provider.mjs\",\"symbol\":\"abs\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"3079ab72647e1931a23ca66067c0fe6ba91972778b161620f3d46f09bc2c4e3f\",\"dependencyClosure\":\"a4266430831f5ac23d3c90855d81a9c4c43d219f2565e828c0c6a470e858d6f7\",\"profile\":\"Node\",\"inert\":true,\"importOnlyRun\":\"static+dynamic/v26.13.1/a4266430831f5ac23d3c90855d81a9c4c43d219f2565e828c0c6a470e858d6f7/6a3f4219af6a3a34edc7cbc852181b174c2851cdfa0d644a5ca5a57836762731\"}}]}",
     "run1.mjs": "import \"./out/module0.mjs\";",
     "run2.mjs": "await import(\"./out/module0.mjs\");",
-    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        import { calls } from \"./provider.mjs\";\n        assert.equal(api.magnitude(-2147483648),null);\n        assert.equal(calls,0);\n        assert.equal(api.magnitude(-42),42);\n        assert.equal(calls,1);\n        assert.equal(api.magnitude(2147483647),2147483647);\n        assert.equal(calls,2);\n    "
+    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        import { calls } from \"./provider.mjs\";\n        assert.equal(api.magnitude(-2147483648),null);\n        assert.equal(calls,0);\n        assert.equal(api.magnitude(-42),42);\n        assert.equal(calls,1);\n        assert.equal(api.magnitude(2147483647),2147483647);\n        assert.equal(calls,2);\n    ",
+    "foreign.rules.json": "{\"abs\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\",\"requires\":\"minimum\"}]}}",
+    "foreign.mjs": "export { abs } from \"./provider.mjs\";\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"magnitude\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -42,36 +34,30 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "magnitude",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "foreign.ts",
-          "start": 0,
-          "revision": "native-1",
-          "specifier": "../provider.mjs",
-          "symbol": "abs",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "3079ab72647e1931a23ca66067c0fe6ba91972778b161620f3d46f09bc2c4e3f",
-            "dependencyClosure": "a4266430831f5ac23d3c90855d81a9c4c43d219f2565e828c0c6a470e858d6f7",
-            "importOnlyRun": "static+dynamic/v26.13.1/a4266430831f5ac23d3c90855d81a9c4c43d219f2565e828c0c6a470e858d6f7/6a3f4219af6a3a34edc7cbc852181b174c2851cdfa0d644a5ca5a57836762731",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/foreign.ts#abs",
+          "name": "abs",
+          "specifier": "../foreign.mjs"
         }
       ]
     },

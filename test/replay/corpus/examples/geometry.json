@@ -1,15 +1,12 @@
 {
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "geometry.ts",
-    "--export",
-    "areaOf"
+    "build"
   ],
   "files": {
     "geometry.ts": "interface Shape {\n    area(): int32;\n}\n\nclass Square implements Shape {\n    side: int32;\n\n    constructor(side: int32) { this.side = side; }\n    area(): int32 { return this.side * this.side; }\n}\n\nclass Rectangle implements Shape {\n    width: int32;\n    height: int32;\n\n    constructor(width: int32, height: int32) {\n        this.width = width;\n        this.height = height;\n    }\n\n    area(): int32 { return this.width * this.height; }\n}\n\nfunction shape(width: owned<int32>, height: owned<int32>): Shape {\n    if (width === height) return new Square(width);\n    return new Rectangle(width, height);\n}\n\nfunction measure(value: Shape): int32 { return value.area(); }\n\nexport function areaOf(width: int32, height: int32): int32 {\n    const region = shape(width, height);\n    return measure(region);\n}\n",
-    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { areaOf } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    assert.equal(areaOf(7, 6), 42);\n    assert.equal(areaOf(7, 7), 49);\n\n        "
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { areaOf } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    assert.equal(areaOf(7, 6), 42);\n    assert.equal(areaOf(7, 7), 49);\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"geometry.ts\":[\"areaOf\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,12 +16,14 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "areaOf",
@@ -32,7 +31,9 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

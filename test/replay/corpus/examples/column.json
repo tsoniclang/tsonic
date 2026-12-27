@@ -1,15 +1,12 @@
 {
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "column.ts",
-    "--export",
-    "adjust"
+    "build"
   ],
   "files": {
-    "column.ts": "import { FixedArray } from \"tsonic/collections\";\n\nclass Column {\n    value: mut<int32>;\n\n    constructor(value: mut<int32>) { this.value = value; }\n\n    add(this: mut<Column>, amount: int32): void {\n        this.value += amount;\n    }\n}\n\nexport function adjust(row: mut<FixedArray<int32, 8>>, index: uint32, amount: int32): void {\n    let column = new Column(row[index]);\n    column.add(amount);\n}\n",
-    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { adjust } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const row = Array(8).fill(40);\n    adjust(...given(\"adjust\", row), 7, 2);\n    assert.equal(row[7], 42);\n    assert.throws(() => adjust(...given(\"adjust\", row), 8, 1), {category:\"Bounds\"});\n\n        "
+    "column.ts": "\n\nclass Column {\n    value: mut<int32>;\n\n    constructor(value: mut<int32>) { this.value = value; }\n\n    add(this: mut<Column>, amount: int32): void {\n        this.value += amount;\n    }\n}\n\nexport function adjust(row: mut<int32[8]            >, index: uint32, amount: int32): void {\n    let column = new Column(row[index]);\n    column.add(amount);\n}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { adjust } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const row = Array(8).fill(40);\n    adjust(...given(\"adjust\", row), 7, 2);\n    assert.equal(row[7], 42);\n    assert.throws(() => adjust(...given(\"adjust\", row), 8, 1), {category:\"Bounds\"});\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"column.ts\":[\"adjust\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,21 +16,25 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "adjust",
           "parameters": [
-            "Direct",
+            "Location",
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

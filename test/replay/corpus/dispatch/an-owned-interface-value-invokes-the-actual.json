@@ -1,21 +1,14 @@
 {
+  "rule": "JS 4 §7. Dispatch and cleanup use the delivered class",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--app",
-    "main.ts",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function tile(): void;\\nexport declare function unit(): void;\\n\",\"revision\":\"drops-1\",\"operations\":[{\"start\":0,\"parameters\":[],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null},{\"start\":38,\"parameters\":[],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export function tile() { console.log(\"tile\"); }\n        export function unit() { console.log(\"unit\"); }\n    ",
     "events.ts": "export declare function tile(): void;\nexport declare function unit(): void;\n",
-    "main.ts": "\n            import { tile, unit } from \"./events.js\";\n            interface Shape { area(): int32; }\n            class Tile implements Shape {\n                area(): int32 { return 4; }\n                @drop release(this: mut<Tile>): void { tile(); }\n            }\n            class Unit implements Shape {\n                area(): int32 { return 1; }\n                @drop release(this: mut<Unit>): void { unit(); }\n            }\n            function finish(s: owned<Shape>): void { s.area(); }\n            export function main(): void { finish(new Tile()); finish(new Unit()); }\n        ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"drops-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"tile\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058\",\"dependencyClosure\":\"004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058\",\"inert\":true,\"profile\":\"Node\"}},{\"source\":\"events.ts\",\"start\":38,\"revision\":\"drops-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"unit\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058\",\"dependencyClosure\":\"004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058\",\"inert\":true,\"profile\":\"Node\"}}]}"
+    "main.ts": "\n            import { tile, unit } from \"./events.js\";\n            interface Shape { area(): int32; }\n            class Tile implements Shape {\n                area(): int32 { return 4; }\n                @drop release(this: mut<Tile>): void { tile(); }\n            }\n            class Unit implements Shape {\n                area(): int32 { return 1; }\n                @drop release(this: mut<Unit>): void { unit(); }\n            }\n            function finish(s: owned<Shape>): void { s.area(); }\n            export function main(): void { finish(new Tile()); finish(new Unit()); }\n",
+    "events.rules.json": "{\"tile\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[]},\"unit\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[]}}",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -25,49 +18,32 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": "start.mjs",
-      "entries": [
+      "start": "start.mjs",
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "main",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "drops-1",
-          "specifier": "../events.mjs",
-          "symbol": "tile",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058",
-            "dependencyClosure": "004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#tile",
+          "name": "tile",
+          "specifier": "../events.mjs"
         },
         {
-          "source": "events.ts",
-          "start": 38,
-          "revision": "drops-1",
-          "specifier": "../events.mjs",
-          "symbol": "unit",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058",
-            "dependencyClosure": "004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/004ca11e06b7032582122fc41021c74defe8929322d2e5f541c40d1603a4a058",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#unit",
+          "name": "unit",
+          "specifier": "../events.mjs"
         }
       ]
     },

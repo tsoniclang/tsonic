@@ -1,26 +1,15 @@
 {
+  "rule": "JS 3 §2. An address is the original base and key",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "branch",
-    "--export",
-    "set",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "events.ts": "export declare function note(code: int32): void;\n",
-    "main.ts": "import { note } from \"./events.js\";\n\n        import { FixedArray } from \"tsonic/collections\";\n        function event(): boolean { note(1); return true; }\n        function fallback(): int32 { note(2); return 2; }\n        export function branch(flag: boolean, item: int32 | null): int32 {\n            if (flag && event()) note(3);\n            if (flag || event()) note(4);\n            return item ?? fallback();\n        }\n        class Buffer {\n            data: FixedArray<int32, 2>;\n            constructor() { this.data = new FixedArray<int32, 2>(10, 20); }\n        }\n        function base(b: mut<Buffer>, d: int32): mut<Buffer, b> {\n            note(1); const result = 1 / d; return b;\n        }\n        function index(i: uint32): uint32 { note(2); return i; }\n        function value(n: int32): int32 { note(3); return 12 / n; }\n        export function set(b: mut<Buffer>, i: uint32, d: int32, n: int32, add: boolean): void {\n            if (add) base(b, d).data[index(i)] += value(n);\n            else base(b, d).data[index(i)] = value(n);\n        }\n    ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"Node\"}}]}",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        assert.equal(api.branch(false, null), 2); events(1, 4, 2);\n        assert.equal(api.branch(true, 0), 0); events(1, 3, 4);\n        for (const add of [false, true]) {\n            const b = {data:new Int32Array([10, 20])};\n            const division = {category:\"ZeroDivisor\"};\n            assert.throws(() => api.set(b, 1, 0, 0, add), division); events(1);\n            assert.throws(() => api.set(b, 2, 1, 0, add), {category:\"Bounds\"}); events(1, 2);\n            assert.throws(() => api.set(b, 1, 1, 0, add), division); events(1, 2, 3);\n            assert.deepEqual([...b.data], [10, 20]);\n            api.set(b, 1, 1, 3, add); events(1, 2, 3);\n            assert.deepEqual([...b.data], [10, add ? 24 : 4]);\n        }\n    \n        assert.deepEqual(log, []);\n    "
+    "main.ts": "import { note } from \"./events.js\";\n\n\n        function event(): boolean { note(1); return true; }\n        function fallback(): int32 { note(2); return 2; }\n        export function branch(flag: boolean, item: int32 | null): int32 {\n            if (flag && event()) note(3);\n            if (flag || event()) note(4);\n            return item ?? fallback();\n        }\n        class Buffer {\n            data: int32[2]            ;\n            constructor() { this.data = [10, 20]                        ; }\n        }\n        function base(b: mut<Buffer>, d: int32): mut<Buffer, b> {\n            note(1); const result = 1 / d; return b;\n        }\n        function index(i: uint32): uint32 { note(2); return i; }\n        function value(n: int32): int32 { note(3); return 12 / n; }\n        export function set(b: mut<Buffer>, i: uint32, d: int32, n: int32, add: boolean): void {\n            if (add) base(b, d).data[index(i)] += value(n);\n            else base(b, d).data[index(i)] = value(n);\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        assert.equal(api.branch(false, null), 2); events(1, 4, 2);\n        assert.equal(api.branch(true, 0), 0); events(1, 3, 4);\n        for (const add of [false, true]) {\n            const b = {data:[10, 20]};\n            const division = {category:\"ZeroDivisor\"};\n            assert.throws(() => api.set([b], 0, 1, 0, 0, add), division); events(1);\n            assert.throws(() => api.set([b], 0, 2, 1, 0, add), {category:\"Bounds\"}); events(1, 2);\n            assert.throws(() => api.set([b], 0, 1, 1, 0, add), division); events(1, 2, 3);\n            assert.deepEqual([...b.data], [10, 20]);\n            api.set([b], 0, 1, 1, 3, add); events(1, 2, 3);\n            assert.deepEqual([...b.data], [10, add ? 24 : 4]);\n        }\n    \n        assert.deepEqual(log, []);\n    ",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"branch\",\"set\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -30,12 +19,14 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "branch",
@@ -43,36 +34,30 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "set",
           "parameters": [
-            "Direct",
+            "Location",
             "Direct",
             "Direct",
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "trace-1",
-          "specifier": "../events.mjs",
-          "symbol": "note",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "dependencyClosure": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
         }
       ]
     },

@@ -1,21 +1,13 @@
 {
+  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
   "arguments": [
-    "--worker",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "open",
-    "--export",
-    "pay",
-    "--export",
-    "available"
+    "build"
   ],
   "files": {
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
-    "main.ts": "import { Mutex } from \"tsonic/resources\";\n\nclass Account {\n    balance: int64;\n\n    constructor(initial: int64) {\n        this.balance = initial;\n    }\n}\n\nexport function open(initial: int64): Mutex<Account> {\n    return new Mutex<Account>(new Account(initial));\n}\n\nfunction withdraw(account: mut<Account>, amount: int64): boolean {\n    if (amount <= 0 || account.balance < amount) return false;\n    account.balance -= amount;\n    return true;\n}\n\nexport function pay(account: Mutex<Account>, amount: int64): boolean {\n    using guard = account.lock();\n    return withdraw(guard.value, amount);\n}\n\nexport function available(account: Mutex<Account>): int64 {\n    using guard = account.lock();\n    return guard.value.balance;\n}\n",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const balance = api.open(50n);\n        assert.ok(api.pay(balance, 8n));\n        assert.equal(api.pay(balance, 100n), false);\n        assert.equal(api.available(balance), 42n);\n    "
+    "main.ts": "\n\nclass Account {\n    balance: int64;\n\n    constructor(initial: int64) {\n        this.balance = initial;\n    }\n}\n\nexport function open(initial: int64): Mutex<Account> {\n    return new Mutex<Account>(new Account(initial));\n}\n\nfunction withdraw(account: mut<Account>, amount: int64): boolean {\n    if (amount <= 0 || account.balance < amount) return false;\n    account.balance -= amount;\n    return true;\n}\n\nexport function pay(account: Mutex<Account>, amount: int64): boolean {\n    using guard = account.lock();\n    return withdraw(guard.value, amount);\n}\n\nexport function available(account: Mutex<Account>): int64 {\n    using guard = account.lock();\n    return guard.value.balance;\n}\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const balance = api.open(50n);\n        assert.ok(api.pay(balance, 8n));\n        assert.equal(api.pay(balance, 100n), false);\n        assert.equal(api.available(balance), 42n);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"open\",\"pay\",\"available\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -25,19 +17,23 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "NodeWorker",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "open",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -46,7 +42,9 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -54,7 +52,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

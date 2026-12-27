@@ -1,30 +1,16 @@
 {
+  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "amend",
-    "--export",
-    "locate",
-    "--export",
-    "now",
-    "--export",
-    "later",
-    "foreign.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"foreign.ts\",\"revision\":\"native-1\",\"text\":\"export declare function write(x:mut<int32>, fail:boolean):void;\\nexport declare function address(x:mut<int32>):mut<int32>;\\nexport declare function call(cb:()=>int32):int32;\\nexport declare function register(cb:owned<()=>int32>):void;\\n\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"Replace\",\"failureWrite\":\"Replace\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null},{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"MayFail\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null},{\"start\":64,\"parameters\":[{\"normalWrite\":\"Contents\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null},{\"start\":122,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"DuringCall\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"MayFail\",\"affinity\":\"Independent\",\"reentrant\":true,\"obligation\":null},{\"start\":172,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":true,\"callback\":\"Retained\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "foreign.ts": "export declare function write(x:mut<int32>, fail:boolean):void;\nexport declare function address(x:mut<int32>):mut<int32>;\nexport declare function call(cb:()=>int32):int32;\nexport declare function register(cb:owned<()=>int32>):void;\n",
     "main.ts": "\n    import { write, address, call, register } from \"./foreign.js\";\n    class Pair {\n        a:int32; b:int32;\n        constructor() { this.a=0; this.b=0; }\n    }\n    function add(x:mut<int32>):void { x += 1; }\n    export function amend(box:mut<Pair>,fail:boolean):void { write(box.a,fail); }\n    export function locate(box:mut<Pair>):void { add(address(box.b)); }\n    export function now(x:int32):int32 { return call(() => x); }\n    export function later(x:owned<int32>):void { register(move(() => x)); }\n",
     "provider.mjs": "\n    export const error = new Error(\"provider failure\");\n    export let saved;\n    export function write(base,key,fail) { base[key] += 1; if(fail) throw error; }\n    export function address(base,key,out) { out[0]=key; return base; }\n    export function call(cb) { return cb(); }\n    export function register(cb) { saved=cb; }\n",
-    "providers.json": "{\"bindings\":[{\"source\":\"foreign.ts\",\"start\":0,\"revision\":\"native-1\",\"specifier\":\"../provider.mjs\",\"symbol\":\"write\",\"convention\":\"Locations\",\"evidence\":{\"artifact\":\"f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96\",\"dependencyClosure\":\"600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8\",\"profile\":\"Node\",\"inert\":true,\"importOnlyRun\":\"static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc\"}},{\"source\":\"foreign.ts\",\"start\":64,\"revision\":\"native-1\",\"specifier\":\"../provider.mjs\",\"symbol\":\"address\",\"convention\":\"Locations\",\"evidence\":{\"artifact\":\"f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96\",\"dependencyClosure\":\"600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8\",\"profile\":\"Node\",\"inert\":true,\"importOnlyRun\":\"static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc\"}},{\"source\":\"foreign.ts\",\"start\":122,\"revision\":\"native-1\",\"specifier\":\"../provider.mjs\",\"symbol\":\"call\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96\",\"dependencyClosure\":\"600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8\",\"profile\":\"Node\",\"inert\":true,\"importOnlyRun\":\"static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc\"}},{\"source\":\"foreign.ts\",\"start\":172,\"revision\":\"native-1\",\"specifier\":\"../provider.mjs\",\"symbol\":\"register\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96\",\"dependencyClosure\":\"600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8\",\"profile\":\"Node\",\"inert\":true,\"importOnlyRun\":\"static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc\"}}]}",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        import { saved,error } from \"./provider.mjs\";\n        const pair={a:40,b:4};\n        api.amend(pair,false); assert.deepEqual(pair,{a:41,b:4});\n        assert.throws(()=>api.amend(pair,true),e=>e===error);\n        assert.deepEqual(pair,{a:42,b:4});\n        api.locate(pair); assert.deepEqual(pair,{a:42,b:5});\n        assert.equal(api.now(7),7);\n        assert.equal(saved,undefined);\n        api.later(42);\n        assert.equal(saved(),42);\n        saved.release?.();\n    "
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        import { saved,error } from \"./provider.mjs\";\n        const pair={a:40,b:4};\n        api.amend([pair], 0,false); assert.deepEqual(pair,{a:41,b:4});\n        assert.throws(()=>api.amend([pair], 0,true),e=>e.cause === error && e.message === error.message);\n        assert.deepEqual(pair,{a:42,b:4});\n        api.locate([pair], 0); assert.deepEqual(pair,{a:42,b:5});\n        assert.equal(api.now(7),7);\n        assert.equal(saved,undefined);\n        api.later(42);\n        assert.equal(saved(),42);\n        saved.release?.();\n    ",
+    "foreign.rules.json": "{\"write\":{\"fails\":true,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\",\"writes\":[\"replace\",\"replace\"]},{\"escapes\":\"no\"}]},\"address\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"result\",\"writes\":[\"contents\",\"none\"]}]},\"call\":{\"fails\":true,\"reenters\":true,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\",\"calls\":[\"during\",\"repeated\"],\"accepts\":\"passes\"}]},\"register\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\",\"keeps\":true,\"calls\":[\"later\",\"repeated\"],\"accepts\":\"native\"}]}}",
+    "foreign.mjs": "export { write, address, call, register } from \"./provider.mjs\";\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"amend\",\"locate\",\"now\",\"later\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -34,28 +20,34 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "amend",
           "parameters": [
-            "Direct",
+            "Location",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "locate",
           "parameters": [
-            "Direct"
+            "Location"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -63,7 +55,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -71,69 +65,31 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "foreign.ts",
-          "start": 0,
-          "revision": "native-1",
-          "specifier": "../provider.mjs",
-          "symbol": "write",
-          "convention": "Locations",
-          "evidence": {
-            "artifact": "f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96",
-            "dependencyClosure": "600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8",
-            "importOnlyRun": "static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/foreign.ts#write",
+          "name": "write",
+          "specifier": "../foreign.mjs"
         },
         {
-          "source": "foreign.ts",
-          "start": 64,
-          "revision": "native-1",
-          "specifier": "../provider.mjs",
-          "symbol": "address",
-          "convention": "Locations",
-          "evidence": {
-            "artifact": "f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96",
-            "dependencyClosure": "600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8",
-            "importOnlyRun": "static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/foreign.ts#address",
+          "name": "address",
+          "specifier": "../foreign.mjs"
         },
         {
-          "source": "foreign.ts",
-          "start": 122,
-          "revision": "native-1",
-          "specifier": "../provider.mjs",
-          "symbol": "call",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96",
-            "dependencyClosure": "600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8",
-            "importOnlyRun": "static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/foreign.ts#call",
+          "name": "call",
+          "specifier": "../foreign.mjs"
         },
         {
-          "source": "foreign.ts",
-          "start": 172,
-          "revision": "native-1",
-          "specifier": "../provider.mjs",
-          "symbol": "register",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "f5b33057557d738b8631870659b0e8a4d4ce5c99701baa03db5d744a343bbc96",
-            "dependencyClosure": "600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8",
-            "importOnlyRun": "static+dynamic/v26.13.1/600af9063c9274f6eb3fefb43766dfa1dc00f4281357d77a8ea182b27753f2d8/35b7ae961336590591c56274a30379dbece1d451e9949be157622c009f2ba5dc",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/foreign.ts#register",
+          "name": "register",
+          "specifier": "../foreign.mjs"
         }
       ]
     },

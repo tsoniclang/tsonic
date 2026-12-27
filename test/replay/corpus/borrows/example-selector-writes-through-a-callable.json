@@ -1,15 +1,12 @@
 {
+  "rule": "JS 3 §2. An address is the original base and key",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "amplify"
+    "build"
   ],
   "files": {
     "main.ts": "export class Channel {\n    level: int32;\n\n    constructor(level: int32) { this.level = level; }\n}\n\nfunction apply(channel: mut<Channel>, select: (input: mut<Channel>) => mut<int32>, gain: int32): void {\n    let level: mut<int32> = select(channel);\n    level += gain;\n}\n\nexport function amplify(channel: mut<Channel>, gain: int32): void {\n    apply(channel, (input: mut<Channel>): mut<int32> => input.level, gain);\n}\n",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n        const channel = { level: 3 };\n        api.amplify(...given(\"amplify\", channel), 39);\n        assert.equal(channel.level, 42);\n    "
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n        const channel = { level: 3 };\n        api.amplify(...given(\"amplify\", channel), 39);\n        assert.equal(channel.level, 42);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"amplify\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,20 +16,24 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "amplify",
           "parameters": [
-            "Cell",
+            "Location",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

@@ -1,24 +1,15 @@
 {
+  "rule": "JS 5 §7. A failing end during close skips the enclosing handler. Ordinary failure enters it.",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "stream",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"Node\"}}]}",
     "events.ts": "export declare function note(code: int32): void;\n",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
-    "main.ts": "import { note } from \"./events.js\";\nimport { Sequence, Task } from \"tsonic/resources\";\nclass Token {\n    id: int32;\n    constructor(n: int32) { this.id = n; }\n    @drop dispose(this: mut<Token>): void { note(this.id); }\n}\nfunction fail(n: int32): int32 { return 1 / n; }\nexport function* stream(n: owned<int32>): Sequence<int32> {\n    const outer = new Token(1);\n    try {\n        try { yield 10; } finally { note(2); fail(n); }\n    } catch (error) { note(3); }\n    yield 20;\n    note(4);\n}\n",
-    "run1.mjs": "import { log } from \"./events.mjs\";\nimport * as api from \"./out/@entry\";\nfunction attempt(action) {\n    let end;\n    try { end = JSON.stringify(action() ?? null); } catch (error) { end = error.category ?? error.message; }\n    console.log(end, JSON.stringify(log.splice(0)));\n}\nfor (const n of [1, 0]) {\n    const closed = api.stream(n);\n    attempt(() => closed.next());\n    attempt(() => closed.return());\n    attempt(() => closed.next());\n    // Without closing the handler catches the error.\n    const finished = api.stream(n);\n    for (let i = 0; i < 3; i += 1) attempt(() => finished.next());\n}\n"
+    "main.ts": "import { note } from \"./events.js\";\n\nclass Token {\n    id: int32;\n    constructor(n: int32) { this.id = n; }\n    @drop dispose(this: mut<Token>): void { note(this.id); }\n}\nfunction fail(n: int32): int32 { return 1 / n; }\nexport function* stream(n: owned<int32>): Sequence<int32> {\n    const outer = new Token(1);\n    try {\n        try { yield 10; } finally { note(2); fail(n); }\n    } catch (error) { note(3); }\n    yield 20;\n    note(4);\n}\n",
+    "run1.mjs": "import { log } from \"./events.mjs\";\nimport * as api from \"./out/@entry\";\nfunction attempt(action) {\n    let end;\n    try { end = JSON.stringify(action() ?? null); } catch (error) { end = error.category ?? error.message; }\n    console.log(end, JSON.stringify(log.splice(0)));\n}\nfor (const n of [1, 0]) {\n    const closed = api.stream(n);\n    attempt(() => closed.next());\n    attempt(() => closed.return());\n    attempt(() => closed.next());\n    // Without closing the handler catches the error.\n    const finished = api.stream(n);\n    for (let i = 0; i < 3; i += 1) attempt(() => finished.next());\n}\n",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"stream\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -28,43 +19,37 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "stream",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "trace-1",
-          "specifier": "../events.mjs",
-          "symbol": "note",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "dependencyClosure": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
         }
       ]
     },
     "runs": [
       {
         "status": 0,
-        "output": "{\"value\":10,\"done\":false} []\n{\"done\":true} [2,1]\n{\"done\":true} []\n{\"value\":10,\"done\":false} []\n{\"value\":20,\"done\":false} [2]\n{\"done\":true} [4,1]\n{\"value\":10,\"done\":false} []\n{\"value\":20,\"done\":false} [2,3]\n{\"done\":true} [4,1]\n{\"value\":10,\"done\":false} []\n{\"value\":20,\"done\":false} [2,3]\n{\"done\":true} [4,1]\n",
+        "output": "{\"value\":10,\"done\":false} []\n{\"done\":true} [2,1]\n{\"done\":true} []\n{\"value\":10,\"done\":false} []\n{\"value\":20,\"done\":false} [2]\n{\"done\":true} [4,1]\n{\"value\":10,\"done\":false} []\nZeroDivisor [2,1]\n{\"done\":true} []\n{\"value\":10,\"done\":false} []\n{\"value\":20,\"done\":false} [2,3]\n{\"done\":true} [4,1]\n",
         "error": null
       }
     ]

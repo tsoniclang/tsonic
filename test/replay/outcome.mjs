@@ -13,9 +13,9 @@ async function manifest(folder) {
 }
 
 // The names of the output modules are free. They are numbered here in the order in which the entries name them.
-function numbered(written, list) {
-    const names = [...new Set(written[list].map(entry => entry.module))];
-    return { ...written, [list]: written[list].map(entry => {
+function numbered(written) {
+    const names = [...new Set(written.exports.map(entry => entry.module))];
+    return { ...written, exports: written.exports.map(entry => {
         const stem = "module" + names.indexOf(entry.module);
         const row = { ...entry, module: stem + ".mjs" };
         if (entry.types === entry.module.replace(/\.mjs$/, ".d.ts")) row.types = stem + ".d.ts";
@@ -36,12 +36,12 @@ function resolved(files, entries) {
 }
 
 // What the compiler with this command does with a case. The folder must not exist.
-export async function outcome({ arguments: words, files, runs }, command, folder, archived = false) {
+export async function outcome({ arguments: words, files, runs }, command, folder) {
     await mkdir(folder, { recursive: true });
     // Without this file Node reads the package.json of a folder around it.
     await writeFile(join(folder, "package.json"), '{"type":"module","private":true}');
     await store(folder, files);
-    const { status, error } = await node(folder, [command, ...words]);
+    const { status, error } = await node(folder, [command, ...words], {}, 60_000);
     if (status === 1) {
         const limit = dimension(error), rows = diagnostics(error);
         if (limit !== null) return { result: "limited", dimension: limit };
@@ -50,12 +50,12 @@ export async function outcome({ arguments: words, files, runs }, command, folder
     if (status !== 0) return failed(status === null ? "ended by a signal or the time limit" : "status " + status);
     const written = await manifest(folder);
     if (written === null) return failed("no manifest");
-    const list = archived ? "entries" : "exports";
-    await store(folder, resolved(files, written[list]));
+    await store(folder, resolved(files, written.exports));
     const rows = [];
     for (const { arguments: script, environment } of runs) {
         const run = await node(folder, script, environment);
+        if (run.status === null) return failed("client ended by a signal or the time limit");
         rows.push({ status: run.status, output: run.output, error: named(run.error) });
     }
-    return { result: "accepted", manifest: numbered(written, list), runs: rows };
+    return { result: "accepted", manifest: numbered(written), runs: rows };
 }

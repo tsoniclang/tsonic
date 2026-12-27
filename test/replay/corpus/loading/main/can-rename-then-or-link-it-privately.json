@@ -1,23 +1,15 @@
 {
+  "rule": "JS 1 §8. A public then export cannot intercept module loading",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "later",
-    "--export",
-    "call",
-    "--export",
-    "unrelated",
-    "leaf.ts"
+    "build"
   ],
   "files": {
     "leaf.ts": "import { finish } from \"./main.js\";export function then(): int32 { return finish(40); }",
-    "main.ts": "\n                import { then } from \"./leaf.js\";\n                export { then as later } from \"./leaf.js\";\n                export function finish(n: int32): int32 { return n + 2; }\n                export function call(): int32 { return then(); }\n                export function unrelated(): int32 { return 8; }\n            ",
+    "main.ts": "\n                import { then } from \"./leaf.js\";\n                export { then as later } from \"./leaf.js\";\n                export function finish(n: int32): int32 { return n + 2; }\n                export function call(): int32 { return then(); }\n                export function unrelated(): int32 { return 8; }\n",
     "run1.mjs": "import \"./out/module0.mjs\";\nimport \"./out/module1.mjs\";",
     "run2.mjs": "await import(\"./out/module0.mjs\");\nawait import(\"./out/module1.mjs\");",
-    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n            assert.equal(api.then, undefined);\n            assert.equal(api.unrelated(), 8);\n            assert.equal(api.call(), 42);\n            assert.equal(api.later(), 42);\n        "
+    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n            assert.equal(api.then, undefined);\n            assert.equal(api.unrelated(), 8);\n            assert.equal(api.call(), 42);\n            assert.equal(api.later(), 42);\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"later\",\"call\",\"unrelated\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -39,29 +31,37 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "later",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "call",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "unrelated",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

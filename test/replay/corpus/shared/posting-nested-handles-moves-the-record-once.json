@@ -1,52 +1,16 @@
 {
+  "rule": "JS 2 §9. A copied owner keeps its claim until the last release",
   "arguments": [
-    "--worker",
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "create",
-    "--export",
-    "duplicate",
-    "--export",
-    "transfer",
-    "--export",
-    "release",
-    "--export",
-    "observe",
-    "--export",
-    "acquire",
-    "--export",
-    "read",
-    "--export",
-    "write",
-    "--export",
-    "group",
-    "--export",
-    "nested",
-    "--export",
-    "dropGroup",
-    "--export",
-    "dropNested",
-    "--export",
-    "ref",
-    "--export",
-    "consume",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "events.ts": "export declare function note(code: int32): void;\n",
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
-    "main.ts": "import { note } from \"./events.js\";\n\n    import { Atomic, Shared, Weak } from \"tsonic/resources\";\n    class Item {\n        count: Atomic<int32>;\n        constructor(n: int32) { this.count = new Atomic<int32>(n); }\n        @drop close(this: mut<Item>): void { note(this.count.load()); }\n    }\n    export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }\n    export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }\n    export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }\n    export function release(s: owned<Shared<Item>>): void {}\n    export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }\n    export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }\n    export function read(s: Shared<Item>): int32 { return s.value.count.load(); }\n    export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }\n\n        class Group {\n            a: Shared<Item>;\n            b: Shared<Item>;\n            constructor(a: owned<Shared<Item>>, b: owned<Shared<Item>>) { this.a = move(a); this.b = move(b); }\n            @drop release(this:mut<Group>):void { note(3); }\n        }\n        @reference class Identity {}\n        class Ref {\n            marker: Identity;\n            constructor() { this.marker = new Identity(); }\n            @drop release(this:mut<Ref>):void { note(5); }\n        }\n        export function ref():Shared<Ref> { return new Shared<Ref>(new Ref()); }\n        export function consume(s:owned<Shared<Ref>>):void {}\n        export function group(): Group { return new Group(create(1),create(2)); }\n        export function nested(): Shared<Group> { return new Shared<Group>(group()); }\n        export function dropGroup(g:owned<Group>):void {}\n        export function dropNested(g:owned<Shared<Group>>):void {}\n    ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"NodeWorker/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"NodeWorker\"}}]}",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        import { Worker, workerData, parentPort } from \"node:worker_threads\";\n        import { once } from \"node:events\";\n        if (workerData) {\n            parentPort.once(\"message\", ({group, nested}) => {\n                api.dropGroup(group); events(3,2,1);\n                api.dropNested(nested); events(3,2,1);\n                parentPort.postMessage(\"released\");\n            });\n        } else {\n            const worker = new Worker(new URL(import.meta.url),{workerData:true});\n            const exit = once(worker, \"exit\");\n            const local = api.ref();\n            assert.throws(() => structuredClone(local), {name:\"DataCloneError\"});\n            assert.throws(() => worker.postMessage({nested:[local]}), {name:\"DataCloneError\"});\n            events();\n            api.consume(local); events(5);\n            const group = api.group();\n            const weak = api.observe(group.a);\n            const nested = api.nested();\n            const inner = api.observe(nested.value.a);\n            const message = once(worker,\"message\");\n            worker.postMessage({group,nested});\n            assert.deepEqual(await message,[\"released\"]);\n            assert.deepEqual(await exit,[0]);\n            assert.equal(api.acquire(weak), null);\n            assert.equal(api.acquire(inner), null);\n        }\n    \n        assert.deepEqual(log, []);\n    "
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Item {\n        count: Atomic<int32>;\n        constructor(n: int32) { this.count = new Atomic<int32>(n); }\n        @drop close(this: mut<Item>): void { note(this.count.load()); }\n    }\n    export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }\n    export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }\n    export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }\n    export function release(s: owned<Shared<Item>>): void {}\n    export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }\n    export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }\n    export function read(s: Shared<Item>): int32 { return s.value.count.load(); }\n    export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }\n\n        class Group {\n            a: Shared<Item>;\n            b: Shared<Item>;\n            constructor(a: owned<Shared<Item>>, b: owned<Shared<Item>>) { this.a = move(a); this.b = move(b); }\n            @drop release(this:mut<Group>):void { note(3); }\n        }\n        @reference class Identity {}\n        class Ref {\n            marker: Identity;\n            constructor() { this.marker = new Identity(); }\n            @drop release(this:mut<Ref>):void { note(5); }\n        }\n        export function ref():Shared<Ref> { return new Shared<Ref>(new Ref()); }\n        export function consume(s:owned<Shared<Ref>>):void {}\n        export function group(): Group { return new Group(create(1),create(2)); }\n        export function nested(): Shared<Group> { return new Shared<Group>(group()); }\n        export function dropGroup(g:owned<Group>):void {}\n        export function dropNested(g:owned<Shared<Group>>):void {}\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        import { Worker, workerData, parentPort } from \"node:worker_threads\";\n        import { once } from \"node:events\";\n        if (workerData) {\n            parentPort.once(\"message\", ({group, nested}) => {\n                api.dropGroup(group); events(3,2,1);\n                api.dropNested(nested); events(3,2,1);\n                parentPort.postMessage(\"released\");\n            });\n        } else {\n            const worker = new Worker(new URL(import.meta.url),{workerData:true});\n            const exit = once(worker, \"exit\");\n            const local = api.ref();\n            assert.throws(() => structuredClone(local), {name:\"DataCloneError\"});\n            assert.throws(() => worker.postMessage({nested:[local]}), {name:\"DataCloneError\"});\n            events();\n            api.consume(local); events(5);\n            const group = api.group();\n            const weak = api.observe(group.a);\n            const nested = api.nested();\n            const inner = api.observe(nested.value.a);\n            const message = once(worker,\"message\");\n            worker.postMessage({group,nested});\n            assert.deepEqual(await message,[\"released\"]);\n            assert.deepEqual(await exit,[0]);\n            assert.equal(api.acquire(weak), null);\n            assert.equal(api.acquire(inner), null);\n        }\n    \n        assert.deepEqual(log, []);\n    ",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"create\",\"duplicate\",\"transfer\",\"release\",\"observe\",\"acquire\",\"read\",\"write\",\"group\",\"nested\",\"dropGroup\",\"dropNested\",\"ref\",\"consume\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -56,19 +20,34 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "NodeWorker",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "create",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -76,7 +55,20 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -84,7 +76,20 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -92,7 +97,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -100,7 +107,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -108,7 +117,24 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": [
+                "Shared<Item>"
+              ]
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": [
+                "Shared<Item>"
+              ]
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -116,7 +142,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -125,19 +153,37 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "group",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 10,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
           "name": "nested",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 11,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -145,7 +191,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -153,13 +201,23 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "ref",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 13,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -167,24 +225,16 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "trace-1",
-          "specifier": "../events.mjs",
-          "symbol": "note",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "dependencyClosure": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1",
-            "importOnlyRun": "NodeWorker/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "inert": true,
-            "profile": "NodeWorker"
-          }
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
         }
       ]
     },

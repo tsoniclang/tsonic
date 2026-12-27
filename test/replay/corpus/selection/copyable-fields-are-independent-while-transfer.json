@@ -1,21 +1,14 @@
 {
+  "rule": "JS 2 §10. Copy mutable fields independently and transfer a moved owner",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "duplicate",
-    "--export",
-    "transfer",
-    "--export",
-    "scalar"
+    "build"
   ],
   "files": {
-    "main.ts": "\n        class Point implements ImplicitlyCopyable {\n            x: int32;\n            constructor(x: int32) { this.x = x; }\n        }\n        @reference class Camera {}\n        export function duplicate(): int32 {\n            const original = new Point(1);\n            let other = original;\n            other.x = 2;\n            return original.x * 10 + other.x;\n        }\n        export function transfer(camera: owned<Camera>): Camera { return move(camera); }\n        export function scalar(n: owned<int32>): int32 { return move(n); }\n    ",
+    "main.ts": "\n        class Point implements ImplicitlyCopyable {\n            x: int32;\n            constructor(x: int32) { this.x = x; }\n        }\n        @reference class Camera {}\n        export function duplicate(): int32 {\n            const original = new Point(1);\n            let other = original;\n            other.x = 2;\n            return original.x * 10 + other.x;\n        }\n        export function transfer(camera: owned<Camera>): Camera { return move(camera); }\n        export function scalar(n: owned<int32>): int32 { return move(n); }\n",
     "run1.mjs": "import \"./out/module0.mjs\";",
     "run2.mjs": "await import(\"./out/module0.mjs\");",
-    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const camera = {};\n        assert.equal(api.duplicate(), 12);\n        assert.equal(api.transfer(camera), camera);\n        assert.equal(api.scalar(17), 17);\n    "
+    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const camera = {};\n        assert.equal(api.duplicate(), 12);\n        assert.equal(api.transfer(camera), camera);\n        assert.equal(api.scalar(17), 17);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"duplicate\",\"transfer\",\"scalar\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -37,17 +30,21 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "duplicate",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -55,7 +52,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -63,7 +62,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

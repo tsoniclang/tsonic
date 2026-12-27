@@ -1,15 +1,12 @@
 {
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "levels.ts",
-    "--export",
-    "balance"
+    "build"
   ],
   "files": {
     "levels.ts": "export class Levels {\n    left: int32;\n    right: int32;\n\n    constructor(left: int32, right: int32) {\n        this.left = left;\n        this.right = right;\n    }\n}\n\nfunction quieter(levels: mut<Levels>): mut<int32> {\n    return levels.left < levels.right ? levels.left : levels.right;\n}\n\nexport function balance(levels: mut<Levels>, step: int32): void {\n    let channel: mut<int32> = quieter(levels);\n    channel += step;\n}\n",
-    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { balance } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const pair = {left: 40, right: 44};\n    balance(...given(\"balance\", pair), 2);\n    assert.deepEqual(pair, {left: 42, right: 44});\n\n        "
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { balance } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const pair = {left: 40, right: 44};\n    balance(...given(\"balance\", pair), 2);\n    assert.deepEqual(pair, {left: 42, right: 44});\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"levels.ts\":[\"balance\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,20 +16,24 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "balance",
           "parameters": [
-            "Direct",
+            "Location",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

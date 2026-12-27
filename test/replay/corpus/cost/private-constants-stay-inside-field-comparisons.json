@@ -1,19 +1,12 @@
 {
+  "rule": "JS 2 §10. Copies of a fixed object can share the same unchanged JS object",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "compare",
-    "--export",
-    "fresh",
-    "--export",
-    "through"
+    "build"
   ],
   "files": {
-    "main.ts": "\n        class Tag implements ImplicitlyCopyable {\n            readonly code: uint32;\n            constructor(code: uint32) { this.code = code; }\n            matches(other: Tag): boolean { return this.code === other.code; }\n            forward(other: Tag): Tag { return other; }\n        }\n        const value = new Tag(42);\n        export function compare(x: Tag, y: Tag): boolean { return x.matches(value) && y.matches(value); }\n        export function fresh(): Tag { return value; }\n        export function through(x: Tag): Tag { return x.forward(value); }\n    ",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const x = api.fresh();\n        const y = api.through(x);\n        assert.notEqual(x, y);\n        assert.equal(api.compare(x, y), true);\n        x.code = y.code = 0;\n        assert.equal(api.compare(x, y), false);\n        assert.equal(api.compare(api.fresh(), api.through(x)), true);\n        assert.equal(api.fresh().code, 42);\n        assert.equal(api.through(x).code, 42);\n    "
+    "main.ts": "\n        class Tag implements ImplicitlyCopyable {\n            readonly code: uint32;\n            constructor(code: uint32) { this.code = code; }\n            matches(other: Tag): boolean { return this.code === other.code; }\n            forward(other: Tag): Tag { return other; }\n        }\n        const value = new Tag(42);\n        export function compare(x: Tag, y: Tag): boolean { return x.matches(value) && y.matches(value); }\n        export function fresh(): Tag { return value; }\n        export function through(x: Tag): Tag { return x.forward(value); }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\nconst x = api.fresh();\nconst y = api.through(x);\nassert.equal(x, y);\nassert.equal(api.compare(x, y), true);\nassert.equal(api.compare(x, {code: 0}), false);\nassert.equal(api.fresh().code, 42);\nassert.equal(api.through(x).code, 42);\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"compare\",\"fresh\",\"through\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -23,12 +16,14 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "compare",
@@ -36,13 +31,17 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "fresh",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -50,7 +49,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

@@ -1,25 +1,12 @@
 {
+  "rule": "JS 2 §§3,9 and shared 24 Duty outside. Shared<Stereo> has neither a weak observer nor a visible payload end. Mutable calls replace the caller slot.",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "mix.ts",
-    "--export",
-    "mix",
-    "--export",
-    "silence",
-    "--export",
-    "addTrack",
-    "--export",
-    "snapshot",
-    "--export",
-    "samples",
-    "--export",
-    "close"
+    "build"
   ],
   "files": {
-    "mix.ts": "import { Shared } from \"tsonic/resources\";\n\nexport class Stereo {\n    left: float32;\n    right: float32;\n\n    constructor(left: float32, right: float32) {\n        this.left = left;\n        this.right = right;\n    }\n\n    static [operators.add](a: Stereo, b: Stereo): Stereo {\n        return new Stereo(a.left + b.left, a.right + b.right);\n    }\n\n    static [operators.add](a: Shared<Stereo>, b: Stereo): Shared<Stereo> {\n        return new Shared<Stereo>(a.value + b);\n    }\n}\n\nfunction accumulate(output: mut<Stereo>, sample: Stereo): void {\n    output += sample;\n}\n\nexport function mix(output: mut<Stereo>, left: float32, right: float32): void {\n    accumulate(output, new Stereo(left, right));\n}\n\nexport function silence(): Shared<Stereo> {\n    return new Shared<Stereo>(new Stereo(0, 0));\n}\n\nexport function addTrack(output: mut<Shared<Stereo>>, track: Stereo): void {\n    output += track;\n}\n\nexport function snapshot(output: Shared<Stereo>): Shared<Stereo> {\n    return copy(output);\n}\n\nexport function samples(output: Shared<Stereo>): Stereo {\n    return new Stereo(output.value.left, output.value.right);\n}\n\nexport function close(output: owned<Shared<Stereo>>): void {}\n",
-    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { mix } from \"./out/@entry\";\nimport { silence } from \"./out/@entry\";\nimport { addTrack } from \"./out/@entry\";\nimport { snapshot } from \"./out/@entry\";\nimport { samples } from \"./out/@entry\";\nimport { close } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const stereo = [{left: 1, right: 2}];\n    const base = given(\"mix\", stereo[0]);\n    mix(...base, 2, 3);\n    stereo[0] = base[0][0];\n    assert.deepEqual([stereo[0].left, stereo[0].right], [3, 5]);\n    const out = [silence()];\n    const original = snapshot(out[0]);\n    const place = given(\"addTrack\", out[0]);\n    addTrack(...place, stereo[0]);\n    out[0] = place[0][0];\n    assert.equal(samples(original).left, 0);\n    assert.equal(samples(out[0]).right, 5);\n    close(original);\n    close(out[0]);\n\n        "
+    "mix.ts": "\n\nexport class Stereo {\n    left: float32;\n    right: float32;\n\n    constructor(left: float32, right: float32) {\n        this.left = left;\n        this.right = right;\n    }\n\n    static [operators.add](a: Stereo, b: Stereo): Stereo {\n        return new Stereo(a.left + b.left, a.right + b.right);\n    }\n\n    static [operators.add](a: Shared<Stereo>, b: Stereo): Shared<Stereo> {\n        return new Shared<Stereo>(a.value + b);\n    }\n}\n\nfunction accumulate(output: mut<Stereo>, sample: Stereo): void {\n    output += sample;\n}\n\nexport function mix(output: mut<Stereo>, left: float32, right: float32): void {\n    accumulate(output, new Stereo(left, right));\n}\n\nexport function silence(): Shared<Stereo> {\n    return new Shared<Stereo>(new Stereo(0, 0));\n}\n\nexport function addTrack(output: mut<Shared<Stereo>>, track: Stereo): void {\n    output += track;\n}\n\nexport function snapshot(output: Shared<Stereo>): Shared<Stereo> {\n    return copy(output);\n}\n\nexport function samples(output: Shared<Stereo>): Stereo {\n    return new Stereo(output.value.left, output.value.right);\n}\n\nexport function close(output: owned<Shared<Stereo>>): void {}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { mix } from \"./out/@entry\";\nimport { silence } from \"./out/@entry\";\nimport { addTrack } from \"./out/@entry\";\nimport { snapshot } from \"./out/@entry\";\nimport { samples } from \"./out/@entry\";\nimport { close } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const stereo = [{left: 1, right: 2}];\n    const base = given(\"mix\", stereo[0]);\n    mix(...base, 2, 3);\n    stereo[0] = base[0][0];\n    assert.deepEqual([stereo[0].left, stereo[0].right], [3, 5]);\n    const out = [silence()];\n    const original = snapshot(out[0]);\n    const place = given(\"addTrack\", out[0]);\n    addTrack(...place, stereo[0]);\n    out[0] = place[0][0];\n    assert.equal(samples(original).left, 0);\n    assert.equal(samples(out[0]).right, 5);\n    close(original);\n    close(out[0]);\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"mix.ts\":[\"mix\",\"silence\",\"addTrack\",\"snapshot\",\"samples\",\"close\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -29,36 +16,44 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "mix",
           "parameters": [
-            "Cell",
+            "Location",
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "silence",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "addTrack",
           "parameters": [
-            "Cell",
+            "Location",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -66,7 +61,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -74,7 +71,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -82,7 +81,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

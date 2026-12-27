@@ -1,17 +1,14 @@
 {
+  "rule": "JS 1 §8. A public then export cannot intercept module loading",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "run"
+    "build"
   ],
   "files": {
-    "main.ts": "\n            class Value { then(): int32 { return 20; } }\n            export function then(): int32 { return 1; }\n            export function run(): int32 {\n                const then: int32 = 22;\n                const item = new Value();\n                return item.then() + then;\n            }\n        ",
+    "main.ts": "\n            class Value { then(): int32 { return 20; } }\n            export function then(): int32 { return 1; }\n            export function run(): int32 {\n                const then: int32 = 22;\n                const item = new Value();\n                return item.then() + then;\n            }\n",
     "run1.mjs": "import \"./out/module0.mjs\";",
     "run2.mjs": "await import(\"./out/module0.mjs\");",
-    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\nassert.equal(api.run(), 42); assert.equal(api.then, undefined);"
+    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\nassert.equal(api.run(), 42); assert.equal(api.then, undefined);",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -33,17 +30,21 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "run",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

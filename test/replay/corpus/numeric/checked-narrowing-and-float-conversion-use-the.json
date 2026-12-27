@@ -1,19 +1,12 @@
 {
+  "rule": "JS 4 §12. Constants and calls use the same checked widths and conversions",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "small",
-    "--export",
-    "wide",
-    "--export",
-    "roundTrip"
+    "build"
   ],
   "files": {
-    "main.ts": "\n        export function small(x: int64): int8 { return checked(int8(x)); }\n        export function wide(x: float64): uint64 { return uint64(x); }\n        export function roundTrip(x: uint64): uint32 { return uint32(x); }\n    ",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        assert.equal(api.small(-128n), -128);\n        assert.equal(api.small(127n), 127);\n        for (const n of [-129n, 128n, 4294967296n]) {\n            assert.throws(() => api.small(n), {category:\"Overflow\", operation:\"Convert\"});\n        }\n        for (const n of [Infinity, -Infinity, NaN, -1, 2 ** 64]) {\n            assert.throws(() => api.wide(n), {category:\"ConversionRange\", operation:\"Convert\"});\n        }\n        assert.equal(api.wide(-0.75), 0n);\n        assert.equal(api.wide(17.99), 17n);\n        assert.equal(api.roundTrip(9007199254740993n), 1);\n    "
+    "main.ts": "\n        export function small(x: int64): int8 { return checked(int8(x)); }\n        export function wide(x: float64): uint64 { return uint64(x); }\n        export function roundTrip(x: uint64): uint32 { return uint32(x); }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        assert.equal(api.small(-128n), -128);\n        assert.equal(api.small(127n), 127);\n        for (const n of [-129n, 128n, 4294967296n]) {\n            assert.throws(() => api.small(n), {category:\"Overflow\", operation:\"Convert\"});\n        }\n        for (const n of [Infinity, -Infinity, NaN, -1, 2 ** 64]) {\n            assert.throws(() => api.wide(n), {category:\"ConversionRange\", operation:\"Convert\"});\n        }\n        assert.equal(api.wide(-0.75), 0n);\n        assert.equal(api.wide(17.99), 17n);\n        assert.equal(api.roundTrip(9007199254740993n), 1);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"small\",\"wide\",\"roundTrip\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -23,19 +16,23 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "small",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -43,7 +40,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -51,7 +50,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

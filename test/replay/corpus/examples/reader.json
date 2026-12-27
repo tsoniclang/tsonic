@@ -1,15 +1,12 @@
 {
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "reader.ts",
-    "--export",
-    "total"
+    "build"
   ],
   "files": {
-    "reader.ts": "import { Shared, Atomic } from \"tsonic/resources\";\n\nfunction latest(source: Shared<Atomic<int32>>): int32 { return source.value.load(); }\n\nfunction reader(source: owned<Shared<Atomic<int32>>>): () => int32 {\n    return move(() => latest(source));\n}\n\nfunction sum(first: () => int32, second: () => int32): int32 {\n    return first() + second();\n}\n\nexport function total(value: int32, increment: int32): int32 {\n    const source = new Shared<Atomic<int32>>(new Atomic<int32>(value));\n    const read = reader(move(source));\n    return sum(read, () => increment);\n}\n",
-    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { total } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            assert.equal(total(40, 2), 42);\n        "
+    "reader.ts": "\n\nfunction latest(source: Shared<Atomic<int32>>): int32 { return source.value.load(); }\n\nfunction reader(source: owned<Shared<Atomic<int32>>>): () => int32 {\n    return move(() => latest(source));\n}\n\nfunction sum(first: () => int32, second: () => int32): int32 {\n    return first() + second();\n}\n\nexport function total(value: int32, increment: int32): int32 {\n    const source = new Shared<Atomic<int32>>(new Atomic<int32>(value));\n    const read = reader(move(source));\n    return sum(read, () => increment);\n}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { total } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            assert.equal(total(40, 2), 42);\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"reader.ts\":[\"total\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,12 +16,14 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "total",
@@ -32,7 +31,9 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

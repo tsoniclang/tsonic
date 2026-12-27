@@ -1,15 +1,14 @@
 {
+  "rule": "JS 7. Report the reached compiler limit by dimension (evaluationFrames)",
   "arguments": [
-    "--out",
-    "out",
-    "--app",
-    "main.ts"
+    "build"
   ],
   "files": {
-    "main.ts": "function deep(n: int32): int32 { return deep(n) + 1; }\nexport function main(): void { const x = comptime(deep(1)); }\n"
+    "main.ts": "function deep(n: int32): int32 { return deep(n) + 1; }\nexport function main(): void { const x = comptime(deep(1)); }\n",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
+  "expected": {
     "result": "limited",
     "dimension": "evaluationFrames"
   }

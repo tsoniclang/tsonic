@@ -1,24 +1,15 @@
 {
+  "rule": "JS 3 §§7–8. End owners once on the chosen exit",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "run",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "events.ts": "export declare function note(code: int32): void;\n",
-    "main.ts": "import { note } from \"./events.js\";\n\n    class Token {\n        id: int32;\n        constructor(id: int32) { this.id = id; }\n        @drop release(this: mut<Token>): void { note(this.id); }\n    }\n    function fail(d: int32): int32 { return 1 / d; }\n\n        class Transaction {\n            id: int32;\n            constructor(id: int32) { this.id = id; }\n            @finish commit(this: owned<Transaction>): void { note(1); fail(this.id); }\n            @finish rollback(this: owned<Transaction>): void { note(2); }\n        }\n        function relay<T>(value: owned<T>): T { return move(value); }\n        function save(tx: owned<Transaction>, accept: boolean): void {\n            if (accept) move(tx).commit();\n            else move(tx).rollback();\n        }\n        export function run(id: int32, accept: boolean): void {\n            save(relay(new Transaction(id)), accept);\n            note(3);\n        }\n    ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"Node\"}}]}",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const error = {category:\"ZeroDivisor\", operation:\"Divide\"};\n        api.run(1, true); events(1, 3);\n        api.run(0, false); events(2, 3);\n        assert.throws(() => api.run(0, true), error); events(1);\n    \n        assert.deepEqual(log, []);\n    "
+    "main.ts": "import { note } from \"./events.js\";\n\n    class Token {\n        id: int32;\n        constructor(id: int32) { this.id = id; }\n        @drop release(this: mut<Token>): void { note(this.id); }\n    }\n    function fail(d: int32): int32 { return 1 / d; }\n\n        class Transaction {\n            id: int32;\n            constructor(id: int32) { this.id = id; }\n            @finish commit(this: owned<Transaction>): void { note(1); fail(this.id); }\n            @finish rollback(this: owned<Transaction>): void { note(2); }\n        }\n        function relay<T>(value: owned<T>): T { return move(value); }\n        function save(tx: owned<Transaction>, accept: boolean): void {\n            if (accept) move(tx).commit();\n            else move(tx).rollback();\n        }\n        export function run(id: int32, accept: boolean): void {\n            save(relay(new Transaction(id)), accept);\n            note(3);\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const error = {category:\"ZeroDivisor\", operation:\"Divide\"};\n        api.run(1, true); events(1, 3);\n        api.run(0, false); events(2, 3);\n        assert.throws(() => api.run(0, true), error); events(1);\n    \n        assert.deepEqual(log, []);\n    ",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -28,12 +19,14 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "run",
@@ -41,24 +34,16 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "trace-1",
-          "specifier": "../events.mjs",
-          "symbol": "note",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "dependencyClosure": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
         }
       ]
     },

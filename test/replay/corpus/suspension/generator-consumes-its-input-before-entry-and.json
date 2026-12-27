@@ -1,26 +1,15 @@
 {
+  "rule": "JS 5. A suspended frame retains its live owners until delivery or close",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "make",
-    "--export",
-    "stream",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "events.ts": "export declare function note(code: int32): void;\n",
-    "main.ts": "import { note } from \"./events.js\";\n\n    import { Sequence, Task } from \"tsonic/resources\";\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n        export function* stream(t: owned<Token>, n: owned<int32>): Sequence<int32 | null> {\n            note(1);\n            const inner = new Token(2);\n            try {\n                yield t.id;\n                yield null;\n                yield 42 / n;\n            } finally { note(3); }\n        }\n    ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"Node\"}}]}",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const unopened = api.stream(api.make(5), 1);\n        events();\n        assert.deepEqual(unopened.return(), {done:true, value:undefined});\n        unopened.return();\n        events(5);\n        const short = api.stream(api.make(6), 1);\n        assert.deepEqual(short.next(), {done:false, value:6});\n        events(1);\n        short.return(); short.return(); events(3,2,6);\n        for (const n of [1,0]) {\n            const iterator = api.stream(api.make(7), n);\n            events();\n            assert.deepEqual(iterator.next(), {done:false,value:7});\n            events(1);\n            assert.deepEqual(iterator.next(), {done:false,value:null});\n            if (n === 0) assert.throws(() => iterator.next(), {category:\"ZeroDivisor\", operation:\"Divide\"});\n            else assert.deepEqual(iterator.next(), {done:false,value:42});\n            assert.deepEqual(iterator.next(), {done:true,value:undefined});\n            iterator.return(); events(3,2,7);\n        }\n    \n        assert.deepEqual(log, []);\n    "
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n        export function* stream(t: owned<Token>, n: owned<int32>): Sequence<int32 | null> {\n            note(1);\n            const inner = new Token(2);\n            try {\n                yield t.id;\n                yield null;\n                yield 42 / n;\n            } finally { note(3); }\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const unopened = api.stream(api.make(5), 1);\n        events();\n        assert.deepEqual(unopened.return(), {done:true, value:undefined});\n        unopened.return();\n        events(5);\n        const short = api.stream(api.make(6), 1);\n        assert.deepEqual(short.next(), {done:false, value:6});\n        events(1);\n        short.return(); short.return(); events(3,2,6);\n        for (const n of [1,0]) {\n            const iterator = api.stream(api.make(7), n);\n            events();\n            assert.deepEqual(iterator.next(), {done:false,value:7});\n            events(1);\n            assert.deepEqual(iterator.next(), {done:false,value:null});\n            if (n === 0) assert.throws(() => iterator.next(), {category:\"ZeroDivisor\", operation:\"Divide\"});\n            else assert.deepEqual(iterator.next(), {done:false,value:42});\n            assert.deepEqual(iterator.next(), {done:true,value:undefined});\n            iterator.return(); events(3,2,7);\n        }\n    \n        assert.deepEqual(log, []);\n    ",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"make\",\"stream\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -30,19 +19,29 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "make",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 1,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -51,24 +50,16 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "trace-1",
-          "specifier": "../events.mjs",
-          "symbol": "note",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "dependencyClosure": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
         }
       ]
     },

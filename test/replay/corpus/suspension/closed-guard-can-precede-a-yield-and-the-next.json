@@ -1,26 +1,16 @@
 {
+  "rule": "JS 5. A suspended frame retains its live owners until delivery or close",
   "arguments": [
-    "--worker",
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "sequence",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "events.ts": "export declare function note(code: int32): void;\n",
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
-    "main.ts": "import { note } from \"./events.js\";\n\n    import { Sequence, Task } from \"tsonic/resources\";\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n        import { Mutex } from \"tsonic/resources\";\n        export function* sequence():Sequence<int32> {\n            const m = new Mutex<int32>(41);\n            { using g = m.lock(); g.value += 1; }\n            yield 1;\n            let n: int32;\n            { using g = m.lock(); n = g.value; }\n            yield n;\n        }\n    ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"NodeWorker/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"NodeWorker\"}}]}",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        assert.deepEqual(Array.from(api.sequence()), [1,42]);\n    \n        assert.deepEqual(log, []);\n    "
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n\n        export function* sequence():Sequence<int32> {\n            const m = new Mutex<int32>(41);\n            { using g = m.lock(); g.value += 1; }\n            yield 1;\n            let n: int32;\n            { using g = m.lock(); n = g.value; }\n            yield n;\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        assert.deepEqual(Array.from(api.sequence()), [1,42]);\n    \n        assert.deepEqual(log, []);\n    ",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"sequence\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -30,17 +20,21 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "NodeWorker",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "sequence",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

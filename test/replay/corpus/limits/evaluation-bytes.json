@@ -1,16 +1,15 @@
 {
+  "rule": "JS 7. Report the reached compiler limit by dimension (evaluationSteps)",
   "arguments": [
-    "--out",
-    "out",
-    "--app",
-    "main.ts"
+    "build"
   ],
   "files": {
-    "main.ts": "function spin(): int32 {\n    let n: int32 = 0;\n    while (true) { n = 1 - n; }\n    return n;\n}\nexport function main(): void { const x = comptime(spin()); }\n"
+    "main.ts": "function spin(): int32 {\n    let n: int32 = 0;\n    while (true) { n = 1 - n; }\n    return n;\n}\nexport function main(): void { const x = comptime(spin()); }\n",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
+  "expected": {
     "result": "limited",
-    "dimension": "evaluationBytes"
+    "dimension": "evaluationSteps"
   }
 }

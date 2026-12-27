@@ -1,14 +1,12 @@
 {
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
   "arguments": [
-    "--out",
-    "out",
-    "--app",
-    "main.ts",
-    "tick.ts"
+    "build"
   ],
   "files": {
     "main.ts": "import { Pixel, tick } from \"./tick.js\";\n\nexport function main(): void {\n    let pixel = new Pixel(41);\n    tick(pixel);\n}\n",
-    "tick.ts": "export class Pixel {\n    red: int32;\n\n    constructor(red: int32) {\n        this.red = red;\n    }\n}\n\nfunction advance(target: mut<int32>): void {\n    target += 1;\n}\n\nexport function tick(pixel: mut<Pixel>): int32 {\n    advance(pixel.red);\n    return pixel.red;\n}\n"
+    "tick.ts": "export class Pixel {\n    red: int32;\n\n    constructor(red: int32) {\n        this.red = red;\n    }\n}\n\nfunction advance(target: mut<int32>): void {\n    target += 1;\n}\n\nexport function tick(pixel: mut<Pixel>): int32 {\n    advance(pixel.red);\n    return pixel.red;\n}\n",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -18,17 +16,20 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": "start.mjs",
-      "entries": [
+      "start": "start.mjs",
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "main",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "takeBack": []
         }
       ],
       "bindings": []

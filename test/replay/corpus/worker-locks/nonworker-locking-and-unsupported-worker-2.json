@@ -1,24 +1,32 @@
 {
+  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
   "arguments": [
-    "--worker",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
     "build"
   ],
   "files": {
-    "main.ts": "import { Mutex } from \"tsonic/resources\";export function build():Mutex<string> { return new Mutex<string>(\"name\"); }"
+    "main.ts": "                                         export function build():Mutex<string> { return new Mutex<string>(\"name\"); }",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"build\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
-    "result": "refused",
-    "diagnostics": [
-      {
-        "code": "JS_PROVIDER",
-        "place": "main.ts@88"
-      }
-    ]
+  "expected": {
+    "result": "accepted",
+    "runs": [],
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "NodeWorker",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "build",
+          "parameters": [],
+          "result": "Direct",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    }
   }
 }

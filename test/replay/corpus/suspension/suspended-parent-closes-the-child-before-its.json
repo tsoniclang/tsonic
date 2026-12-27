@@ -1,30 +1,15 @@
 {
+  "rule": "JS 5 §6. On active close observe an abandoned promise and end its late value once, after synchronous cleanup",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "make",
-    "--export",
-    "outer",
-    "--export",
-    "take",
-    "--export",
-    "end",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "events.ts": "export declare function note(code: int32): void;\n",
-    "main.ts": "import { note } from \"./events.js\";\n\n    import { Sequence, Task } from \"tsonic/resources\";\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n        async function child(t: owned<Token>): Task<Token> {\n            note(1);\n            return move(t);\n        }\n        export async function outer(v: owned<Token>): Task<int32> {\n            const local = new Token(3);\n            try {\n                const result = await child(move(v));\n                note(4);\n                return result.id;\n            } finally { note(2); }\n        }\n        export async function take(v: owned<Token>): Task<Token> { return move(v); }\n    ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"Node\"}}]}",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const pending = api.outer(api.make(7));\n        events(1);\n        pending.take(() => assert.fail(\"cancelled task delivered\"));\n        pending.close(); pending.close();\n        events(7,2,3);\n        await Promise.resolve();\n        events();\n        const live = api.outer(api.make(8));\n        events(1);\n        const completed = await new Promise(receive => live.take(receive));\n        assert.deepEqual(completed,{ok:true,value:8});\n        events(4,8,2,3);\n        live.close();\n        assert.throws(() => live.take(() => {}), /TaskConsumed/);\n        const abandoned = api.take(api.make(9));\n        abandoned.take(() => assert.fail(\"close lost the delivery gap\"));\n        abandoned.close(); events(9);\n        await Promise.resolve();\n        const owned = api.take(api.make(10));\n        const result = await new Promise(receive => owned.take(receive));\n        owned.close(); events();\n        assert.ok(result.ok);\n        api.end(result.value); events(10);\n    \n        assert.deepEqual(log, []);\n    "
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Token {\n        id: int32;\n        constructor(n: int32) { this.id = n; }\n        @drop dispose(this: mut<Token>): void { note(this.id); }\n    }\n    export function make(n: int32): Token { return new Token(n); }\n    export function end(owner: owned<Token>): void {}\n\n        async function child(t: owned<Token>): Task<Token> {\n            note(1);\n            return move(t);\n        }\n        export async function outer(v: owned<Token>): Task<int32> {\n            const local = new Token(3);\n            try {\n                const result = await child(move(v));\n                note(4);\n                return result.id;\n            } finally { note(2); }\n        }\n        export async function take(v: owned<Token>): Task<Token> { return move(v); }\n        export async function* suspend(v: owned<Token>): AsyncSequence<int32> {\n            const local = new Token(3);\n            try {\n                const pending = child(move(v));\n                yield 0;\n                const result = await move(pending);\n                note(4);\n                yield result.id;\n            } finally { note(2); }\n        }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const pending = api.suspend(api.make(7));\n        assert.deepEqual(await pending.next(),{done:false,value:0});\n        events(1);\n        await pending.return();\n        await pending.return();\n        await new Promise(setImmediate);\n        events(2,3,7);\n        const live = api.outer(api.make(8));\n        events(1);\n        assert.equal(await live,8);\n        events(4,8,2,3);\n        const abandoned = api.suspend(api.make(9));\n        await abandoned.return();\n        await abandoned.return();\n        events(9);\n        const owned = await api.take(api.make(10));\n        events();\n        api.end(owned); events(10);\n",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"make\",\"outer\",\"take\",\"end\",\"suspend\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -34,19 +19,44 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "make",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 1,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 4,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -54,7 +64,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -62,7 +74,38 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 1,
+              "parameter": 0,
+              "path": [
+                "delivery"
+              ]
+            },
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": [
+                "delivery"
+              ]
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": [
+                "delivery"
+              ]
+            },
+            {
+              "entry": 4,
+              "parameter": 0,
+              "path": [
+                "delivery"
+              ]
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -70,24 +113,26 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "suspend",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "trace-1",
-          "specifier": "../events.mjs",
-          "symbol": "note",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "dependencyClosure": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
         }
       ]
     },

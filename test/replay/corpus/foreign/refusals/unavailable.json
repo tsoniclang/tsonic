@@ -1,36 +1,33 @@
 {
+  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights (JS_PROVIDER)",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "amend",
-    "--export",
-    "locate",
-    "--export",
-    "now",
-    "--export",
-    "later",
-    "foreign.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"foreign.ts\",\"revision\":\"native-1\",\"text\":\"export declare function write(x:mut<int32>, fail:boolean):void;\\nexport declare function address(x:mut<int32>):mut<int32>;\\nexport declare function call(cb:()=>int32):int32;\\nexport declare function register(cb:owned<()=>int32>):void;\\n\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"Replace\",\"failureWrite\":\"Replace\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null},{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"MayFail\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null},{\"start\":64,\"parameters\":[{\"normalWrite\":\"Contents\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null},{\"start\":122,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"DuringCall\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"MayFail\",\"affinity\":\"Independent\",\"reentrant\":true,\"obligation\":null},{\"start\":172,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":true,\"callback\":\"Retained\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "foreign.ts": "export declare function write(x:mut<int32>, fail:boolean):void;\nexport declare function address(x:mut<int32>):mut<int32>;\nexport declare function call(cb:()=>int32):int32;\nexport declare function register(cb:owned<()=>int32>):void;\n",
     "main.ts": "\n    import { write, address, call, register } from \"./foreign.js\";\n    class Pair {\n        a:int32; b:int32;\n        constructor() { this.a=0; this.b=0; }\n    }\n    function add(x:mut<int32>):void { x += 1; }\n    export function amend(box:mut<Pair>,fail:boolean):void { write(box.a,fail); }\n    export function locate(box:mut<Pair>):void { add(address(box.b)); }\n    export function now(x:int32):int32 { return call(() => x); }\n    export function later(x:owned<int32>):void { register(move(() => x)); }\n",
-    "providers.json": "{\"bindings\":[]}"
+    "foreign.rules.json": "{\"write\":{\"fails\":true,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\",\"writes\":[\"replace\",\"replace\"]},{\"escapes\":\"no\"}]},\"address\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"result\",\"writes\":[\"contents\",\"none\"]}]},\"call\":{\"fails\":true,\"reenters\":true,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\",\"calls\":[\"during\",\"repeated\"],\"accepts\":\"passes\"}]},\"register\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\",\"keeps\":true,\"calls\":[\"later\",\"repeated\"],\"accepts\":\"native\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"amend\",\"locate\",\"now\",\"later\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
+  "expected": {
     "result": "refused",
     "diagnostics": [
       {
         "code": "JS_PROVIDER",
-        "place": "main.ts@272"
+        "place": "foreign.ts:1:1"
+      },
+      {
+        "code": "JS_PROVIDER",
+        "place": "foreign.ts:2:1"
+      },
+      {
+        "code": "JS_PROVIDER",
+        "place": "foreign.ts:3:1"
+      },
+      {
+        "code": "JS_PROVIDER",
+        "place": "foreign.ts:4:1"
       }
     ]
   }

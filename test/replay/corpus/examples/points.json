@@ -1,15 +1,12 @@
 {
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "points.ts",
-    "--export",
-    "shift"
+    "build"
   ],
   "files": {
     "points.ts": "export class Point implements ImplicitlyCopyable {\n    x: int32;\n    y: int32;\n\n    constructor(x: int32, y: int32) {\n        this.x = x;\n        this.y = y;\n    }\n}\n\nexport class Pair<T extends ImplicitlyCopyable> implements ImplicitlyCopyable {\n    first: origins<T, first>;\n    second: origins<T, second>;\n\n    constructor(first: T, second: T) {\n        this.first = first;\n        this.second = second;\n    }\n}\n\nexport function shift(line: Pair<Point>, dx: int32): Pair<Point> {\n    let shifted = line;\n    shifted.first.x += dx;\n    shifted.second.x += dx;\n    return move(shifted);\n}\n",
-    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { shift } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).entries;\n            // How a loan is passed: as the object, as the storage and its key, or in 0.2.0 as an array of one element.\n            const forms = { Direct: value => [value], Location: value => [[value], 0], Cell: value => [[value]] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const line = {first: {x: 40, y: 1}, second: {x: 50, y: 2}};\n    const next = shift(line, 2);\n    assert.deepEqual([next.first.x, next.second.x], [42, 52]);\n    assert.deepEqual([line.first.x, line.second.x], [40, 50]);\n\n        "
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { shift } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const line = {first: {x: 40, y: 1}, second: {x: 50, y: 2}};\n    const next = shift(line, 2);\n    assert.deepEqual([next.first.x, next.second.x], [42, 52]);\n    assert.deepEqual([line.first.x, line.second.x], [40, 50]);\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"points.ts\":[\"shift\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,12 +16,14 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "shift",
@@ -32,7 +31,9 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

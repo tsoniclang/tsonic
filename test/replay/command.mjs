@@ -1,9 +1,7 @@
 import { spawn } from "node:child_process";
 
-const limit = 20_000;
-
 // Runs Node in a folder. `status` is null if a signal ended the process, which the time limit does too.
-export function node(folder, words, environment = {}) {
+export function node(folder, words, environment = {}, limit = 15_000) {
     return new Promise((resolve, reject) => {
         const child = spawn(process.execPath, words, {
             cwd: folder, timeout: limit, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...environment },
@@ -31,8 +29,8 @@ export function diagnostics(text) {
     return rows;
 }
 
-// The dimension of the limit that an error output reports, or null. The first form is that of 0.2.0.
-export function dimension(text) { return text.match(/^(?:Frontend \S+ exceeded|The \S+) for (\S+) /)?.[1] ?? null; }
+// The dimension of the limit that an error output reports, or null.
+export function dimension(text) { return text.match(/^The \S+ for (\S+) /)?.[1] ?? null; }
 
 // The line of an error output that names an error. The others have paths and positions in the output.
 export function named(text) { return text.match(/^\S*Error\b.*$/m)?.[0] ?? null; }

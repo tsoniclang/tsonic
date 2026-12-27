@@ -1,15 +1,12 @@
 {
+  "rule": "JS 3 §2. An address is the original base and key",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "run"
+    "build"
   ],
   "files": {
-    "main.ts": "\n        class Token {\n            n: int32;\n            constructor(n: int32) { this.n = n; }\n        }\n        class Slot {\n            item: Token;\n            other: int32;\n            constructor() { this.item = new Token(41); this.other = 9; }\n        }\n        function place(slot: mut<Slot>): mut<Token> { return slot.item; }\n        function swap(slot: mut<Slot>, by: int32): void {\n            let current: mut<Token> = place(slot);\n            current = new Token(42);\n            const value = 1 / by;\n        }\n        export function run(slot: mut<Slot>, by: int32): int32 {\n            try { swap(slot, by); } catch (error) { return slot.item.n; }\n            return 0;\n        }\n    ",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        for (const by of [0, 1]) {\n            const before = {n:41};\n            const slot = {item:before, other:9};\n            assert.equal(api.run(slot, by), by === 0 ? 42 : 0);\n            assert.deepEqual(slot, {item:{n:42}, other:9});\n            assert.notEqual(slot.item, before);\n        }\n    "
+    "main.ts": "\n        class Token {\n            n: int32;\n            constructor(n: int32) { this.n = n; }\n        }\n        class Slot {\n            item: Token;\n            other: int32;\n            constructor() { this.item = new Token(41); this.other = 9; }\n        }\n        function place(slot: mut<Slot>): mut<Token> { return slot.item; }\n        function swap(slot: mut<Slot>, by: int32): void {\n            let current: mut<Token> = place(slot);\n            current = new Token(42);\n            const value = 1 / by;\n        }\n        export function run(slot: mut<Slot>, by: int32): int32 {\n            try { swap(slot, by); } catch (error) { return slot.item.n; }\n            return 0;\n        }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        for (const by of [0, 1]) {\n            const before = {n:41};\n            const slot = {item:before, other:9};\n            assert.equal(api.run([slot], 0, by), by === 0 ? 42 : 0);\n            assert.deepEqual(slot, {item:{n:42}, other:9});\n            assert.notEqual(slot.item, before);\n        }\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,20 +16,24 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "run",
           "parameters": [
-            "Direct",
+            "Location",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

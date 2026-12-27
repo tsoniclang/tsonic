@@ -1,38 +1,15 @@
 {
+  "rule": "JS 2 §9. A copied owner keeps its claim until the last release",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "create",
-    "--export",
-    "duplicate",
-    "--export",
-    "transfer",
-    "--export",
-    "release",
-    "--export",
-    "observe",
-    "--export",
-    "acquire",
-    "--export",
-    "read",
-    "--export",
-    "write",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"text\":\"export declare function note(code: int32): void;\\n\",\"revision\":\"trace-1\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
     "events.ts": "export declare function note(code: int32): void;\n",
-    "main.ts": "import { note } from \"./events.js\";\n\n    import { Atomic, Shared, Weak } from \"tsonic/resources\";\n    class Item {\n        count: Atomic<int32>;\n        constructor(n: int32) { this.count = new Atomic<int32>(n); }\n        @drop close(this: mut<Item>): void { note(this.count.load()); }\n    }\n    export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }\n    export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }\n    export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }\n    export function release(s: owned<Shared<Item>>): void {}\n    export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }\n    export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }\n    export function read(s: Shared<Item>): int32 { return s.value.count.load(); }\n    export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }\n",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"trace-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"note\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"dependencyClosure\":\"7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c\",\"inert\":true,\"profile\":\"Node\"}}]}",
-    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const first = api.create(41);\n        const weak = api.observe(first);\n        const moved = api.transfer(api.duplicate(first));\n        api.write(moved, 42);\n        assert.equal(api.read(first), 42);\n        const rescued = api.acquire(weak);\n        assert.notEqual(rescued, null);\n        api.release(first);\n        api.release(moved);\n        events();\n        assert.equal(api.read(rescued), 42);\n        const other = api.create(7);\n        api.release(rescued);\n        events(42);\n        assert.equal(api.acquire(weak), null);\n        api.release(other);\n        events(7);\n        assert.equal(api.acquire(weak), null);\n    \n        assert.deepEqual(log, []);\n    "
+    "main.ts": "import { note } from \"./events.js\";\n\n\n    class Item {\n        count: Atomic<int32>;\n        constructor(n: int32) { this.count = new Atomic<int32>(n); }\n        @drop close(this: mut<Item>): void { note(this.count.load()); }\n    }\n    export function create(n: int32): Shared<Item> { return new Shared<Item>(new Item(n)); }\n    export function duplicate(s: Shared<Item>): Shared<Item> { return copy(s); }\n    export function transfer(s: owned<Shared<Item>>): Shared<Item> { return move(s); }\n    export function release(s: owned<Shared<Item>>): void {}\n    export function observe(s: Shared<Item>): Weak<Item> { return s.weak(); }\n    export function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }\n    export function read(s: Shared<Item>): int32 { return s.value.count.load(); }\n    export function write(s: Shared<Item>, value: int32): void { s.value.count.store(value); }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        const first = api.create(41);\n        const weak = api.observe(first);\n        const moved = api.transfer(api.duplicate(first));\n        api.write(moved, 42);\n        assert.equal(api.read(first), 42);\n        const rescued = api.acquire(weak);\n        assert.notEqual(rescued, null);\n        api.release(first);\n        api.release(moved);\n        events();\n        assert.equal(api.read(rescued), 42);\n        const other = api.create(7);\n        api.release(rescued);\n        events(42);\n        assert.equal(api.acquire(weak), null);\n        api.release(other);\n        events(7);\n        assert.equal(api.acquire(weak), null);\n    \n        assert.deepEqual(log, []);\n    ",
+    "events.rules.json": "{\"note\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"}]}}",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"create\",\"duplicate\",\"transfer\",\"release\",\"observe\",\"acquire\",\"read\",\"write\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -42,19 +19,34 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "create",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -62,7 +54,20 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -70,7 +75,20 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": []
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -78,7 +96,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -86,7 +106,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -94,7 +116,24 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 2,
+              "parameter": 0,
+              "path": [
+                "Shared<Item>"
+              ]
+            },
+            {
+              "entry": 3,
+              "parameter": 0,
+              "path": [
+                "Shared<Item>"
+              ]
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -102,7 +141,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -111,24 +152,16 @@
             "Direct",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": [
         {
-          "source": "events.ts",
-          "start": 0,
-          "revision": "trace-1",
-          "specifier": "../events.mjs",
-          "symbol": "note",
-          "convention": "Values",
-          "evidence": {
-            "artifact": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "dependencyClosure": "7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c@v26.13.1",
-            "importOnlyRun": "Node/v26.13.1/static+dynamic/7f94d3c96bd2a03d18606bcb2b046bf29cd6aca3325a77a02f061bf676cf634c",
-            "inert": true,
-            "profile": "Node"
-          }
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
         }
       ]
     },

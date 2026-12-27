@@ -1,29 +1,20 @@
 {
+  "rule": "Shared 1. A return value cannot begin on the next line (SYN11)",
   "arguments": [
-    "--out",
-    "out",
-    "--app",
-    "main.ts"
+    "build"
   ],
   "files": {
-    "main.ts": "export function main():void {\n  \"a\\q\";\n}"
+    "main.ts": "export function main():void {\n  \"a\\q\";\n}",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
-    "result": "accepted",
-    "manifest": {
-      "profile": "Node",
-      "launcher": "start.mjs",
-      "entries": [
-        {
-          "module": "module0.mjs",
-          "name": "main",
-          "parameters": [],
-          "result": "Direct"
-        }
-      ],
-      "bindings": []
-    },
-    "runs": []
+  "expected": {
+    "result": "refused",
+    "diagnostics": [
+      {
+        "code": "SYN11",
+        "place": "main.ts:2:5"
+      }
+    ]
   }
 }

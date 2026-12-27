@@ -1,5 +1,4 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile, readdir } from "node:fs/promises";
 
 const corpus = new URL("./corpus/", import.meta.url);
 const file = name => new URL(name + ".json", corpus);
@@ -11,12 +10,6 @@ export async function caseNames() {
 }
 
 export async function readCase(name) { return JSON.parse(await readFile(file(name), "utf8")); }
-
-export async function writeCase(name, { arguments: words, files, runs, recorded }) {
-    const path = file(name);
-    await mkdir(dirname(path.pathname), { recursive: true });
-    await writeFile(path, JSON.stringify({ arguments: words, files, runs, recorded }, null, 2) + "\n");
-}
 
 // A name selects a case or a whole group.
 export function selected(names, choices) {

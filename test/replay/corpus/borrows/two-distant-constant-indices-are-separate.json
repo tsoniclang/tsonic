@@ -1,15 +1,12 @@
 {
+  "rule": "JS 3 §2. An address is the original base and key",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "change"
+    "build"
   ],
   "files": {
-    "main.ts": "\n        import { FixedArray } from \"tsonic/collections\";\n        function edit(a: mut<int32>, b: mut<int32>): void { a += 1; b += 2; }\n        export function change(a: mut<FixedArray<int32, 65536>>): void { edit(a[2], a[65000]); }\n    ",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const values = new Int32Array(65536);\n        api.change(values);\n        assert.equal(values[2], 1);\n        assert.equal(values[65000], 2);\n        assert.equal(values.reduce((sum, x) => sum + x, 0), 3);\n    "
+    "main.ts": "\n\n        function edit(a: mut<int32>, b: mut<int32>): void { a += 1; b += 2; }\n        export function change(a: mut<int32[65536]            >): void { edit(a[2], a[65000]); }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const values = new Array(65536).fill(0);\n        api.change([values], 0);\n        assert.equal(values[2], 1);\n        assert.equal(values[65000], 2);\n        assert.equal(values.reduce((sum, x) => sum + x, 0), 3);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"change\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,19 +16,23 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "change",
           "parameters": [
-            "Direct"
+            "Location"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

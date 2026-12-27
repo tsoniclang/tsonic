@@ -1,17 +1,16 @@
 {
+  "rule": "Shared 1. Reject invalid source bytes (IN05)",
   "arguments": [
-    "--out",
-    "out",
-    "--app",
-    "main.ts"
+    "build"
   ],
   "files": {
     "main.ts": {
       "base64": "/w=="
-    }
+    },
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
+  "expected": {
     "result": "refused",
     "diagnostics": [
       {

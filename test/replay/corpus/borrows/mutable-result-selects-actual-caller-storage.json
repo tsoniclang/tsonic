@@ -1,17 +1,12 @@
 {
+  "rule": "JS 3 §2. An address is the original base and key",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "run",
-    "--export",
-    "consume"
+    "build"
   ],
   "files": {
-    "main.ts": "\n        class Pair {\n            left: int32; right: int32;\n            constructor() { this.left = 40; this.right = 17; }\n            select(this: mut<Pair>, other: mut<int32>, take: boolean): mut<int32, this | other> {\n                if (take) return this.left;\n                return other;\n            }\n            read(): int32 { return this.left; }\n            consume(this: owned<Pair>): int32 { this.left += 1; return this.left; }\n        }\n        function child(x: mut<int32>): mut<int32> { return x; }\n        function add(x: mut<int32>): void { x += 1; }\n        export function run(a: mut<Pair>, b: mut<Pair>, take: boolean): int32 {\n            let parent: mut<int32> = a.select(b.right, take);\n            let part: mut<int32> = child(parent);\n            add(part);\n            parent += 1;\n            b.left += 1;\n            return a.read();\n        }\n        export function consume(): int32 { const p = new Pair(); return move(p).consume(); }\n    ",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        for (const take of [false, true]) {\n            const a = {left:40, right:17}, b = {left:4, right:10};\n            assert.equal(api.run(a, b, take), take ? 42 : 40);\n            assert.deepEqual(a, {left: take ? 42 : 40, right:17});\n            assert.deepEqual(b, {left:5, right:take ? 10 : 12});\n        }\n        assert.equal(api.consume(), 41);\n    "
+    "main.ts": "\n        class Pair {\n            left: int32; right: int32;\n            constructor() { this.left = 40; this.right = 17; }\n            select(this: mut<Pair>, other: mut<int32>, take: boolean): mut<int32, this | other> {\n                if (take) return this.left;\n                return other;\n            }\n            read(): int32 { return this.left; }\n            consume(this: owned<Pair>): int32 { this.left += 1; return this.left; }\n        }\n        function child(x: mut<int32>): mut<int32> { return x; }\n        function add(x: mut<int32>): void { x += 1; }\n        export function run(a: mut<Pair>, b: mut<Pair>, take: boolean): int32 {\n            let parent: mut<int32> = a.select(b.right, take);\n            let part: mut<int32> = child(parent);\n            add(part);\n            parent += 1;\n            b.left += 1;\n            return a.read();\n        }\n        export function consume(): int32 { const p = new Pair(); return move(p).consume(); }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        for (const take of [false, true]) {\n            const a = {left:40, right:17}, b = {left:4, right:10};\n            assert.equal(api.run([a], 0, [b], 0, take), take ? 42 : 40);\n            assert.deepEqual(a, {left: take ? 42 : 40, right:17});\n            assert.deepEqual(b, {left:5, right:take ? 10 : 12});\n        }\n        assert.equal(api.consume(), 41);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\",\"consume\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -21,27 +16,33 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "run",
           "parameters": [
-            "Direct",
-            "Direct",
+            "Location",
+            "Location",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
           "name": "consume",
           "parameters": [],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

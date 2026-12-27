@@ -1,24 +1,17 @@
 {
+  "rule": "Shared 7. No native effects in constant evaluation (CONST03)",
   "arguments": [
-    "--contracts",
-    "contracts.json",
-    "--providers",
-    "providers.json",
-    "--out",
-    "out",
-    "--app",
-    "main.ts",
-    "events.ts"
+    "build"
   ],
   "files": {
-    "contracts.json": "{\"modules\":[{\"source\":\"events.ts\",\"revision\":\"events-1\",\"text\":\"export declare function observe(red: int32, first: float32, second: float32, count: uint32): void;\\nexport declare function closed(): void;\\n\",\"operations\":[{\"start\":0,\"parameters\":[{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null},{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null},{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null},{\"normalWrite\":\"None\",\"failureWrite\":\"None\",\"retained\":false,\"callback\":\"Never\",\"condition\":\"None\",\"obligation\":null}],\"failure\":\"MayFail\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null},{\"start\":99,\"parameters\":[],\"failure\":\"Never\",\"affinity\":\"Independent\",\"reentrant\":false,\"obligation\":null}]}]}",
     "events.mjs": "export const events = [];\nexport const failure = new Error(\"observation failed\");\n\nfunction record(...event) {\n    events.push(event);\n    console.log(JSON.stringify(event));\n}\n\nexport function observe(red, first, second, count) {\n    record(\"observe\", red, first, second, count);\n    if (process.env.FAIL_OBSERVATION === \"1\") throw failure;\n}\n\nexport function closed() {\n    record(\"closed\");\n}\n",
     "events.ts": "export declare function observe(red: int32, first: float32, second: float32, count: uint32): void;\nexport declare function closed(): void;\n",
-    "main.ts": "\n                import { observe } from \"./events.js\";\n                function invoke(): int32 { observe(1, 0, 0, 0); return 42; }\n                function forward(): int32 { return invoke(); }\n                export function main(): void { comptime(forward()); }\n            ",
-    "providers.json": "{\"bindings\":[{\"source\":\"events.ts\",\"start\":0,\"revision\":\"events-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"observe\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"79141a6c35085e808cc757ba51654f38cd7c0e83a5f8ada5a4378b92056f9d5f\",\"dependencyClosure\":\"79141a6c35085e808cc757ba51654f38cd7c0e83a5f8ada5a4378b92056f9d5f@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/79141a6c35085e808cc757ba51654f38cd7c0e83a5f8ada5a4378b92056f9d5f\",\"inert\":true,\"profile\":\"Node\"}},{\"source\":\"events.ts\",\"start\":99,\"revision\":\"events-1\",\"specifier\":\"../events.mjs\",\"symbol\":\"closed\",\"convention\":\"Values\",\"evidence\":{\"artifact\":\"79141a6c35085e808cc757ba51654f38cd7c0e83a5f8ada5a4378b92056f9d5f\",\"dependencyClosure\":\"79141a6c35085e808cc757ba51654f38cd7c0e83a5f8ada5a4378b92056f9d5f@v26.13.1\",\"importOnlyRun\":\"Node/v26.13.1/static+dynamic/79141a6c35085e808cc757ba51654f38cd7c0e83a5f8ada5a4378b92056f9d5f\",\"inert\":true,\"profile\":\"Node\"}}]}"
+    "main.ts": "\n                import { observe } from \"./events.js\";\n                function invoke(): int32 { observe(1, 0, 0, 0); return 42; }\n                function forward(): int32 { return invoke(); }\n                export function main(): void { comptime(forward()); }\n",
+    "events.rules.json": "{\"observe\":{\"fails\":true,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"},{\"escapes\":\"no\"},{\"escapes\":\"no\"},{\"escapes\":\"no\"}]},\"closed\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[]}}",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
+  "expected": {
     "result": "refused",
     "diagnostics": [
       {

@@ -1,23 +1,18 @@
 {
+  "rule": "JS 1 §8. Select a reachable exported function once at the requested root (JS_EXPORT)",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "run",
-    "--export",
-    "local"
+    "build"
   ],
   "files": {
-    "main.ts": "export function run(): int32 { return 1; }function local(): int32 { return 2; }"
+    "main.ts": "export function run(): int32 { return 1; }function local(): int32 { return 2; }",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\",\"local\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [],
-  "recorded": {
+  "expected": {
     "result": "refused",
     "diagnostics": [
       {
-        "code": "JS_ROOT",
+        "code": "JS_EXPORT",
         "place": null
       }
     ]

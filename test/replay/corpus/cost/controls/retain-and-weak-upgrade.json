@@ -1,17 +1,12 @@
 {
+  "rule": "JS 8 §6. Generated operations agree with checked native controls",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "shared.ts",
-    "--export",
-    "retain",
-    "--export",
-    "upgrade"
+    "build"
   ],
   "files": {
     "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n            assert.equal(api.retain(100), 100);\n            assert.equal(api.upgrade(100), 100);\n        ",
-    "shared.ts": "import { Atomic, Shared } from \"tsonic/resources\";\n\nfunction closeCopy(s: owned<Shared<Atomic<int32>>>): int32 { return s.value.load(); }\n\nexport function retain(n: uint32): int32 {\n    const handle = new Shared<Atomic<int32>>(new Atomic<int32>(1));\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) sum += closeCopy(copy(handle));\n    return sum;\n}\n\nexport function upgrade(n: uint32): int32 {\n    const handle = new Shared<Atomic<int32>>(new Atomic<int32>(1));\n    const weak = handle.weak();\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) {\n        const live = weak.upgrade();\n        if (live !== null) sum += live.value.load();\n    }\n    return sum;\n}\n"
+    "shared.ts": "\n\nfunction closeCopy(s: owned<Shared<Atomic<int32>>>): int32 { return s.value.load(); }\n\nexport function retain(n: uint32): int32 {\n    const handle = new Shared<Atomic<int32>>(new Atomic<int32>(1));\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) sum += closeCopy(copy(handle));\n    return sum;\n}\n\nexport function upgrade(n: uint32): int32 {\n    const handle = new Shared<Atomic<int32>>(new Atomic<int32>(1));\n    const weak = handle.weak();\n    let sum: int32 = 0;\n    for (let i: uint32 = 0; i < n; i += 1) {\n        const live = weak.upgrade();\n        if (live !== null) sum += live.value.load();\n    }\n    return sum;\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"shared.ts\":[\"retain\",\"upgrade\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -21,19 +16,23 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "retain",
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         },
         {
           "module": "module0.mjs",
@@ -41,7 +40,9 @@
           "parameters": [
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []

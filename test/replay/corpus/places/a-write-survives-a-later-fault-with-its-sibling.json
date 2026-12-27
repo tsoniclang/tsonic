@@ -1,15 +1,12 @@
 {
+  "rule": "JS 3 §2. Mutations reach caller storage through a base and key",
   "arguments": [
-    "--out",
-    "out",
-    "--library",
-    "main.ts",
-    "--export",
-    "run"
+    "build"
   ],
   "files": {
-    "main.ts": "\n        class Pair {\n            red: int32; green: int32;\n            constructor() { this.red = 0; this.green = 0; }\n        }\n        function fail(target: mut<int32>, by: int32): int32 {\n            target += 1;\n            return target / by;\n        }\n        export function run(p: mut<Pair>, n: int32): int32 { return fail(p.red, n); }\n    ",
-    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const pair = {red: 41, green: -5};\n        assert.throws(() => api.run(pair, 0), {category: \"ZeroDivisor\", operation: \"Divide\"});\n        assert.deepEqual(pair, {red: 42, green: -5});\n    "
+    "main.ts": "\n        class Pair {\n            red: int32; green: int32;\n            constructor() { this.red = 0; this.green = 0; }\n        }\n        function fail(target: mut<int32>, by: int32): int32 {\n            target += 1;\n            return target / by;\n        }\n        export function run(p: mut<Pair>, n: int32): int32 { return fail(p.red, n); }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const pair = {red: 41, green: -5};\n        assert.throws(() => api.run([pair], 0, 0), {category: \"ZeroDivisor\", operation: \"Divide\"});\n        assert.deepEqual(pair, {red: 42, green: -5});\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [
     {
@@ -19,20 +16,24 @@
       "environment": {}
     }
   ],
-  "recorded": {
+  "expected": {
     "result": "accepted",
     "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
       "profile": "Node",
-      "launcher": null,
-      "entries": [
+      "start": null,
+      "exports": [
         {
           "module": "module0.mjs",
           "name": "run",
           "parameters": [
-            "Direct",
+            "Location",
             "Direct"
           ],
-          "result": "Direct"
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
         }
       ],
       "bindings": []
