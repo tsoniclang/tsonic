@@ -460,3 +460,18 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("read"); 
     writeFileSync(file,original.replace('Version="1.0.0"','Version="1.0"'));
     build(cwd,client);
 });
+
+test("a native generic constraint must hold for the exact application at each use", () => {
+    const two = `import { id } from "./Native";
+export function main(): void {
+    const first = id<int32>(1);
+    const second = id<uint32>(2);
+}`;
+    const valid = genericClient("T id<T>(T value) where T : struct");
+    build(valid,two);
+    execFileSync("dotnet",["build","--no-restore","-c","Release"],{cwd:valid,timeout:60000});
+    const invalid = genericClient("T id<T>(T value) where T : class");
+    assert.match(build(invalid,two,1), /main\.ts:3:.*CSHARP_LINK.*CS0452/);
+    const partial = genericClient("T id<T>(T value) where T : System.IComparable<int>");
+    assert.match(build(partial,two,1), /main\.ts:4:.*CSHARP_LINK.*CS0315/);
+});

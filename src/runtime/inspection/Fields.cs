@@ -10,6 +10,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 internal sealed class Fields(SemanticModel model, int position)
 {
+    readonly List<(int Index, IMethodSymbol Method)> calls = new();
+
     static void Main(string[] paths)
     {
         var request = Console.In.ReadToEnd().Split('\0');
@@ -30,11 +32,15 @@ internal sealed class Fields(SemanticModel model, int position)
         var program = app.Compile(projects.ToDictionary(scope => scope.Path), references);
         var site = query.GetRoot().DescendantNodes().OfType<BlockSyntax>().Single().OpenBraceToken.Span.End;
         var reader = new Fields(program.GetSemanticModel(query), site);
-        foreach (var line in request[^1].Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        var lines = request[^1].Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var answers = new string[lines.Length];
+        for (int i = 0; i < lines.Length; i++)
         {
-            var row = line.Split('\t');
-            Console.WriteLine(row[3] == "namespace" ? Namespace(inputs[int.Parse(row[0])], row[2]) : reader.Inspect(row));
+            var row = lines[i].Split('\t');
+            answers[i] = row[3] == "namespace" ? Namespace(inputs[int.Parse(row[0])], row[2]) : reader.Inspect(row, i);
         }
+        reader.BindCalls(answers);
+        foreach (var answer in answers) Console.WriteLine(answer);
     }
 
     sealed class Scope
@@ -134,9 +140,9 @@ internal sealed class Fields(SemanticModel model, int position)
         return model.GetSpeculativeTypeInfo(position, syntax, SpeculativeBindingOption.BindAsTypeOrNamespace).Type;
     }
 
-    string Inspect(string[] row)
+    string Inspect(string[] row, int index)
     {
-        if (row[3] is "static" or "instance" or "new") return Operation(row);
+        if (row[3] is "static" or "instance" or "new") return Operation(row, index);
         return Compare(Bind(row[0]) as INamedTypeSymbol, row, Bind(row[2]));
     }
 
@@ -157,7 +163,7 @@ internal sealed class Fields(SemanticModel model, int position)
         return SymbolEqualityComparer.Default.Equals(x,y);
     }
 
-    string Operation(string[] row)
+    string Operation(string[] row, int index)
     {
         var create = row[3] == "new";
         var shared = row[3] == "static";
@@ -177,13 +183,58 @@ internal sealed class Fields(SemanticModel model, int position)
             if (symbol.IsStatic != shared || symbol.Arity != arguments.Length || symbol.DeclaredAccessibility != Accessibility.Public) continue;
             var selected = arguments.Length == 0 ? symbol : symbol.Construct(arguments);
             var (cost, issue) = Check(selected, row);
-            if (cost == 0) return "";
+            if (cost == 0)
+            {
+                if (selected.IsGenericMethod || owner.IsGenericType) calls.Add((index, selected));
+                return "";
+            }
             if (cost >= best) continue;
             best = cost;
             error = issue;
         }
         if (error != null) return error;
         return $"missing public {(shared ? "static" : "instance")} member {ownerText}.{name}";
+    }
+
+    // Construct substitutes type arguments without testing the constraints.
+    // Bind the selected calls together in one syntax tree. Never emit or run it.
+    static string Call(IMethodSymbol method, int index)
+    {
+        static string Type(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        var owner = Type(method.ContainingType);
+        var inputs = method.Parameters.Select(p => $"{Type(p.Type)} p{p.Ordinal}");
+        var values = method.Parameters.Select(p => (p.RefKind == RefKind.Ref ? "ref " : "") + $"p{p.Ordinal}");
+        var generic = method.IsGenericMethod ? "<" + string.Join(",", method.TypeArguments.Select(Type)) + ">" : "";
+        var target = method.MethodKind == MethodKind.Constructor ? "new " + owner :
+            (method.IsStatic ? owner : $"default({owner})") + ".@" + method.Name + generic;
+        return $"static unsafe void C{index}({string.Join(",",inputs)}) {{ {target}({string.Join(",",values)}); }}";
+    }
+
+    void BindCalls(string[] answers)
+    {
+        if (calls.Count == 0) return;
+        var body = string.Join("\n", calls.Select(c => Call(c.Method, c.Index)));
+        var source = $"namespace Tsonic.Generated; internal class __TsonicQueries {{\n{body}\n}}";
+        var tree = CSharpSyntaxTree.ParseText(source, (CSharpParseOptions)model.SyntaxTree.Options);
+        var program = ((CSharpCompilation)model.Compilation).ReplaceSyntaxTree(model.SyntaxTree, tree);
+        var result = program.WithOptions(program.Options.WithAllowUnsafe(true)).GetSemanticModel(tree);
+        foreach (var issue in result.GetDiagnostics())
+        {
+            if (issue.Severity != DiagnosticSeverity.Error) continue;
+            int line = issue.Location.GetLineSpan().StartLinePosition.Line;
+            if (line < 1 || line > calls.Count) throw new InvalidDataException(issue.ToString());
+            int index = calls[line - 1].Index;
+            if (answers[index].Length == 0) answers[index] = issue.Id + " " + issue.GetMessage().ReplaceLineEndings(" ");
+        }
+        var statements = tree.GetRoot().DescendantNodes().OfType<ExpressionStatementSyntax>().ToArray();
+        if (statements.Length != calls.Count) throw new InvalidDataException("Incomplete closed call query");
+        foreach (var (call, statement) in calls.Zip(statements))
+        {
+            if (answers[call.Index].Length != 0) continue;
+            var bound = result.GetSymbolInfo(statement.Expression).Symbol;
+            if (bound?.OriginalDefinition.ToDisplayString() != call.Method.OriginalDefinition.ToDisplayString())
+                answers[call.Index] = "closed call does not bind to " + call.Method.ToDisplayString();
+        }
     }
 
     (int, string) Check(IMethodSymbol method, string[] row)
