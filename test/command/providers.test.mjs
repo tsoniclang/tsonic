@@ -519,7 +519,7 @@ class Probe : IDisposable {
         await ready;
         if (${owner}.view(27).n != 27) throw new Exception("scalar");
         if (${owner}.first(["ab", "c"]) != "ab") throw new Exception("text");
-        if (${owner}.read(new() { Encoded_233 = 5 }) != 5) throw new Exception("name");
+        if (${owner}.read(new() { @é = 5 }) != 5) throw new Exception("name");
         if (${owner}.apply(p.Add) != 5 || p.count != 0) throw new Exception("lent");
         if (${owner}.run(p.Take) != 9 || p.count != 1) throw new Exception("owned");
     });
