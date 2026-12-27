@@ -187,3 +187,34 @@ export function main(): void {
     build(cwd, source);
     execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj"], { cwd, timeout: 60000 });
 });
+
+test("a rejected async handle lease leaves no argument cell or earlier lease", () => {
+    const cwd = project({targets:{csharp:{exports:{"src/main.ts":["create","see"]}}}});
+    build(cwd, `class Ticket {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Ticket>): void {}
+}
+export function create(n: int32): Ticket { return new Ticket(n); }
+export async function see(label: string, ticket: Ticket, other: Ticket): Task<int32> {
+    if (label === "") throw new Error("empty");
+    return ticket.n + other.n;
+}`);
+    const {exports, host} = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
+    assert.match(source, /a1\.Cell\.Acquire\(false\);[^]*a2\.Cell\.Acquire\(false\);[^]*Owner\.Create<Text>\(\)/);
+    writeFileSync(join(cwd, "Probe.cs"), `using System;
+using Api = ${exports[0].type};
+class Probe {
+    static void Main() => ${host}.Run(async () => {
+        using var first = Api.create(2);
+        using var second = Api.create(3);
+        if (await Api.see("ok", first, second) != 5) throw new Exception("read");
+        second.Dispose();
+        try { await Api.see("rejected", first, second); throw new Exception("stale"); }
+        catch (ObjectDisposedException) {}
+        first.Dispose();
+    });
+}`);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});

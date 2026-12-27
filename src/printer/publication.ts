@@ -21,6 +21,7 @@ class Arguments {
     conversions: string[];
     ends: string[];
     writes: string[];
+    leases: string[];
     locals: string[];
     pins: string[];
     waits: boolean;
@@ -32,6 +33,7 @@ class Arguments {
         this.conversions = [];
         this.ends = [];
         this.writes = [];
+        this.leases = [];
         this.locals = [];
         this.pins = [];
         this.waits = false;
@@ -46,7 +48,7 @@ class Arguments {
         this.inputs.add(`${mode}${slot.native} a${i}`);
         if (slot.handleId !== null) {
             if (waits && slot.mode !== "") this.waits = true;
-            this.locals.add(`        using var lease${i} = a${i}.Cell.Acquire(${slot.mode !== "in "});`);
+            this.leases.add(`        using var lease${i} = a${i}.Cell.Acquire(${slot.mode !== "in "});`);
             this.args.add(slot.mode === "" ? `lease${i}.Take()` : `${slot.mode}lease${i}.Value`);
             if (mutable && slot.type.indirect) this.writes.add(`            a${i} = ${slot.native}.Receive(lease${i}.Take());`);
             return;
@@ -109,6 +111,7 @@ function method(lines: mut<string[]>, row: Publication, hosted: boolean, notice:
     lines.add(`    private static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
     lines.add("    {");
     if (hosted) lines.add("        _ = Loop.Current;");
+    for (const lease of plan.leases) lines.add(lease);
     for (const local of plan.locals) lines.add(local);
     if (plan.pins.count !== 0) {
         lines.add("        // Borrowed locations stay pinned through the synchronous call and writeback.");
