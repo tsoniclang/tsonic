@@ -190,14 +190,14 @@ generators. These suspension-capable loops use a frame and a poll per item.
 Until after this release only answers and actual turns gate these three pairs.
 This does not change the synchronous limits.
 
-On shared `56e773021`, 100,000 inputs gave the following minimum times over
+On Rust `51a260716` and shared `7cbc9978e`, 100,000 inputs gave the following minimum times over
 15 measured runs per side. Each client returned 3333266667.
 
 | Pair | Suspensions | Rust by hand (ns) | Generated (ns) | Ratio |
 | --- | ---: | ---: | ---: | ---: |
-| asyncReady | 0 | 165943 | 1392493 | 8.391 |
-| asyncWaiting | 98 | 175353 | 1433564 | 8.175 |
-| bodyWaiting | 65 | 164222 | 1210021 | 7.368 |
+| asyncReady | 0 | 170193 | 746503 | 4.386 |
+| asyncWaiting | 98 | 232644 | 1345703 | 5.784 |
+| bodyWaiting | 65 | 194563 | 906935 | 4.661 |
 
 For a checked read, inspect the emitted path too. One comparison selects
 failure or one read of the requested element. Never initialize a temporary
