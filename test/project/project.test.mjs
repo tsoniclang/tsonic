@@ -420,8 +420,8 @@ test("a value is direct if an external function has the same type", async () => 
     assert.equal(output(program, ["count", "run"], options).exports[0].result, "Direct");
 });
 
-test("a diagnostic of emit ends the emission", async () => {
-    let source = "class Item0 { @drop close(this: mut<Item0>): void {} }\n";
+test("helpers for the end of a captured input reach the innermost of 300 nested classes", async () => {
+    let source = "class Item0 { number:int32; constructor(){ this.number = 1; } @drop close(this: mut<Item0>): void { this.number += 1; } }\n";
     for (let i = 1; i <= 300; ++i) source += `class Item${i} {
         part: Item${i - 1};
         constructor(p: owned<Item${i - 1}>) { this.part = move(p); }
@@ -431,9 +431,13 @@ test("a diagnostic of emit ends the emission", async () => {
             const use = move((): void => { see(v); });
         }`;
     const program = await project({ "main.ts": source });
-    const { code, message, site } = diagnostic(program, ["deep"]);
-    assert.deepEqual([code, message, site.source], ["JS_LIMIT", "Types are nested too deep", "main.ts"]);
-    assert.ok(site.start >= source.indexOf("export function deep"));
+    const result = output(program, ["deep"]);
+    const at = await store(result), { deep } = await import(at(result.exports[0].module));
+    const inner = { number: 1 };
+    let value = inner;
+    for (let i = 1; i <= 300; ++i) value = { part: value };
+    deep(value);
+    assert.equal(inner.number, 2);
 });
 
 for (const worker of [false, true]) test("an application runs" + (worker ? " with worker" : "") + ", with the runtime files it uses", async () => {
