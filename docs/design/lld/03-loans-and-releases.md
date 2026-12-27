@@ -501,7 +501,8 @@ clears that claim. A loan has none. There is no invented language end.
 Run shared forms, releases, chains and trees with sequence and task
 fixtures. Include constants, unions, combinations and a matrix of exits
 through finalizers. Check every trace in the batch before reporting
-failures. Count emitted ends for 10, 20 and 40 fallible owners. Require
+failures. For adjacent owners trace the hook order at the call and
+at scope exit for `f(move(x),copy(y))` and `g(copy(x),y)` with y lent. Count emitted ends for 10, 20 and 40 fallible owners. Require
 linear growth within a straight interval and check the final error with
 several failures. Use the same statically bound calls on the CLR and with
 TSONIC_CSHARP_AOT=1 under NativeAOT. The generated tests use integer
