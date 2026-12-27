@@ -406,3 +406,23 @@ test("closed bodies with redirected inputs lose access or take an already held l
             lend(1, 5, "read"), { kind: "lock", to: 6, inputs: [5] }, { kind: "write", to: 7, value: 6 }],
         2, ["LOCK02", 10007, 10004]);
 });
+
+// Part 28. The ordinary and test decisions are adjacent for each reached bound.
+test("a closed subscript retains just its own acknowledgement through substitution and renumbering", () => {
+    const program = compile(`
+function update<T extends ImplicitlyCopyable>(rows: mut<T[][]>, j: uint32, i: uint32, other: T[], k: uint32): void {
+    unsafe(() => rows[j][i] = other[k]);
+}
+export function run(rows: mut<int32[][]>, j: uint32, i: uint32, other: int32[], k: uint32): void {
+    update<int32>(rows, j, i, other, k);
+}
+export function add(values: mut<int32[]>, i: uint32, n: int32): int32 {
+    unsafe(() => values[i] += n);
+    return values[i];
+}
+`);
+    // j and k stay checked in both modes. Only i is acknowledged.
+    assert.deepEqual(api.elementChecks(program, "update"), [true, true, false, true, true, true]);
+    // The read and write of += share a single bound. A following read has its own.
+    assert.deepEqual(api.elementChecks(program, "add"), [false, true, true, true]);
+});

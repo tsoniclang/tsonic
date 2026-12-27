@@ -4,6 +4,7 @@ import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Action, EndRemaining, type Frame, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
 import { neverFails, type Verified } from "../../../src/core/bodies/verified.js";
+import { Bound } from "../../../src/core/operations/compute.js";
 import { Advance, Element, Entry, Produce } from "../../../src/core/operations/control.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
@@ -268,6 +269,26 @@ export function traversals(program: Program): List<Traversal> {
             const item = op.item;
             const name = is<Element>(item) ? "Element" : is<Entry>(item) ? "Entry" : is<Produce>(item) ? "Produce" : "Scalar";
             appendRow(result, new Traversal(row.name, name));
+        }
+    }
+    return move(result);
+}
+
+// Ordinary emission and test emission make a decision on the same closed Bound.
+export function elementChecks(program: Program, name: string): List<boolean> {
+    let result = createList<boolean>();
+    for (let i: uint32 = 0; i < program.rows.instances.count(); i += 1) {
+        const row = program.instance(new Id<InstanceKey>(i));
+        if (row.name !== name) continue;
+        const body: borrow<Body> = row.code.body;
+        const order = written(body, body.root);
+        for (let j: uint32 = 0; j < order.count(); j += 1) {
+            const id = order.at(j);
+            if (!row.code.reached(id)) continue;
+            const op = body.row(id).operation;
+            if (!is<Bound>(op)) continue;
+            appendRow(result, op.check(false));
+            appendRow(result, op.check(true));
         }
     }
     return move(result);
