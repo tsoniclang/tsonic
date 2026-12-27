@@ -160,3 +160,23 @@ test("a caller outside gives a base and a key for a loan with an address, and an
         assert.deepEqual([row.mine.x, row.mine.y], [5, 6]);
     `);
 });
+
+test("an alias selected by name and id is refused on the second request in either order", async () => {
+    const bytes = Buffer.from("function f(): int32 { return 7; } export { f as g };");
+    const program = accepted(api, await collect(api, false, [{ instance: "app", module: "main.ts", bytes, named: null }], {}));
+    const entries = api.programEntries(program), id = entries.findIndex(row => row.name === "g");
+    assert.notEqual(id, -1);
+    for (const byName of [true, false]) {
+        const options = api.createOptions(false);
+        for (const name of [byName, !byName]) {
+            if (name) api.selectName(options, entries[id].root, "g");
+            else api.selectEntry(options, id);
+        }
+        const result = api.emitJavaScript(program, options);
+        assert.equal(result.project, null);
+        assert.equal(result.internal, null);
+        assert.equal(result.diagnostic.code, "JS_EXPORT");
+        assert.match(result.diagnostic.message, /Several selected entries export g/);
+        assert.equal(result.diagnostic.site.source, "main.ts");
+    }
+});

@@ -61,16 +61,16 @@ export declare function later(): globalThis.Promise<number>;
 export declare function values(): globalThis.Generator<number, void, unknown>;
 export declare function lines(): globalThis.AsyncIterable<string>;
 export declare function box(): { size: number; };
-export declare function reader(a: /* Obtain from the library. The caller cannot build the dispatch table. */ import("./handles.js").Reader$2 & { readonly value: unknown; read: unknown /* dispatch requires the concrete receiver */; }): number;
+export declare function reader(a: import("./handles.js").Reader$code): number;
 export declare function lower<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1, $keys: (string | number | null)[]): object;
 export declare function maybe(x: null | string): null | string;
-export declare function returned(): /* Obtain from the library. The caller cannot build the dispatch table. */ import("./handles.js").Reader$2 & { readonly value: unknown; read: unknown /* dispatch requires the concrete receiver */; };
+export declare function returned(): import("./handles.js").Reader$code;
 export declare function shifted<$Key1 extends string | number>(f: (<$Key0 extends string | number>(arg0: globalThis.Record<$Key0, number>, $key0: $Key0) => void), n: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 export declare function record(a: { name: string; size: number; }): void;
 export declare function slice(a: { data: globalThis.Array<number>; start: number; count: number }): void;
-export declare function bag(): import("./handles.js").Bag$3;
-export declare function file(): import("./handles.js").File$4;
-export declare function useBag(a: import("./handles.js").Bag$3): void;
+export declare function bag(): import("./handles.js").Bag$code;
+export declare function file(): import("./handles.js").File$code;
+export declare function useBag(a: import("./handles.js").Bag$code): void;
 export declare function force<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 `;
 
@@ -118,7 +118,8 @@ test("selected library declarations agree with direct and package imports", () =
     }, { names });
     const { cwd, manifest } = output;
     assert.deepEqual(manifest.exports.map(row => row.name), names);
-    assert.equal(text(output, "module0.d.ts"), expected);
+    const types = text(output, "module0.d.ts");
+    assert.equal(types.replace(/(Reader|Bag|File)\$[0-9a-f]{8}\b/g, (_, type) => type + "$code"), expected);
     assert.equal(readFileSync(join(cwd, "package.json"), "utf8"), '{"type":"module","private":true}');
     exercise(output, `
         assert.equal(api.double(4n), 8n);
@@ -197,4 +198,95 @@ test("re-exported as and from aliases without a function of the same name", () =
         const a: api.as = true;
         const b: api.from = a;`);
     run(output.cwd, [...args, "use.mts"]);
+});
+
+test("an earlier export preserves a class brand and the same strict client", () => {
+    const source = `
+        class Box { x: int32 | float64; constructor(n: int32) { this.x = n; } }
+        export function box(): Box { return new Box(3); }
+        export function use(b: Box): void {}
+    `;
+    const earlier = `
+        class Added { x: int32 | float64; constructor(n: int32) { this.x = n; } }
+        export function first(): Added { return new Added(1); }
+    `;
+    let client, name;
+    for (const add of [false, true]) {
+        const output = compile({ "main.ts": (add ? earlier : "") + source }, { names: add ? ["first", "box", "use"] : ["box", "use"] });
+        const entry = output.manifest.exports.find(row => row.name === "box");
+        const definitions = text(output, entry.types);
+        const brand = /\bBox\$[a-f0-9]{8}\b/.exec(definitions)?.[0];
+        assert.ok(brand, definitions);
+        if (!add) {
+            name = brand;
+            client = `import { box, use } from "./out/${entry.module}";
+                import type { ${brand} } from "./out/handles.js";
+                const item: ${brand} = box();
+                use(item);
+                // @ts-expect-error A native caller cannot inspect an internal union tag.
+                item.x;
+                // @ts-expect-error An object literal is not a branded Box.
+                use({x:3});`;
+        }
+        assert.equal(brand, name);
+        write(output.cwd, "stable.mts", client);
+        run(output.cwd, [...args, "stable.mts"]);
+    }
+});
+
+test("recursive and shared public fields retain the leaf type beyond depth 128", () => {
+    const depth = 132;
+    let source = `
+        class Folder { children: Folder[]; constructor() { this.children = []; } }
+        export function root(): Folder { return new Folder(); }
+        class Leaf { value: int32; constructor() { this.value = 1; } }
+    `;
+    for (let i = 1; i <= depth; ++i) {
+        const child = i === 1 ? "Leaf" : "Node" + (i - 1);
+        source += `class Node${i} {
+            left: ${child}; right: ${child};
+            constructor(a: owned<${child}>, b: owned<${child}>) { this.left = move(a); this.right = move(b); }
+        }\n`;
+    }
+    source += `export function use(x: Node${depth}): void {}`;
+    const output = compile({ "main.ts": source }, { names: ["root", "use"] });
+    const entry = output.manifest.exports[0];
+    const declarations = text(output, entry.types);
+    assert.doesNotMatch(declarations, /\bunknown\b|\bany\b/);
+    assert.ok(declarations.length < depth * 240, "each shared node needs one declaration");
+    write(output.cwd, "deep.mts", `import { root, use } from "./out/${entry.module}";
+        const f: ReturnType<typeof root> = root().children[0].children[0];
+        declare const n: Parameters<typeof use>[0];
+        const a: number = n${".left".repeat(depth)}.value;
+        const b: number = n${".right".repeat(depth)}.value;
+        // @ts-expect-error The leaf is a number.
+        const c: string = n${".right".repeat(depth)}.value;`);
+    run(output.cwd, [...args, "deep.mts"]);
+});
+
+test("a visible result without a public end is rejected also inside delivered or stored values", () => {
+    const ticket = "class Ticket { @drop drop(this: mut<Ticket>): void {} close(): void {} }\n";
+    for (const signature of [
+        "function open(): Ticket { return new Ticket(); }",
+        "async function open(): Task<Ticket> { return new Ticket(); }",
+        "function* open(): Sequence<Ticket> { yield new Ticket(); }",
+        "async function* open(): AsyncSequence<Ticket> { yield new Ticket(); }",
+        "function open(): Ticket[] { return [new Ticket()]; }",
+        "function open(): { item: Ticket } { return { item: new Ticket() }; }",
+    ]) compile({ "main.ts": ticket + "export " + signature }, { names: ["open"], reject: /main\.ts:2:\d+ JS_EXPORT No public end for result of open/ });
+    compile({
+        "main.ts": 'export { open as acquire } from "./other.js";',
+        "other.ts": ticket + "export function open(): Ticket { return new Ticket(); }",
+    }, { names: ["acquire"], reject: /main\.ts:1:\d+ JS_EXPORT No public end for result of acquire/ });
+});
+
+test("a caller can finish a delivered owner through the existing owned receiver", () => {
+    const output = compile({ "main.ts": `
+        class Closable { @finish close(this: owned<Closable>): void {} }
+        export async function open(): Task<Closable> { return new Closable(); }
+    ` }, { names: ["open"] });
+    const entry = output.manifest.exports[0];
+    write(output.cwd, "close.mts", `import { open } from "./out/${entry.module}"; (await open()).close();`);
+    run(output.cwd, [...args, "close.mts"]);
+    exercise(output, "(await api.open()).close();");
 });

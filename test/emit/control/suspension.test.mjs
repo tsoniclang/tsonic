@@ -6,6 +6,7 @@ const tokens = `
         id: int32;
         constructor(n: int32) { this.id = n; }
         @drop dispose(this: mut<Token>): void { note(this.id); }
+        close(this: owned<Token>): void {}
     }
     export function make(n: int32): Token { return new Token(n); }
     export function end(owner: owned<Token>): void {}

@@ -321,7 +321,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | JS_ASYNC01, JS_ASYNC02 | the texts are in [part 5](05-tasks-and-threads.md#6-closing) | what native promises and async generators cannot do |
 | JS_ATTR | JavaScript does not support attribute M | a C symbol or a described marker |
 | JS_CAPABILITY | JavaScript cannot supply F here | a required unsupported feature, device operation or thread representation |
-| JS_EXPORT | No public end for result of N | owned outward result with a visible end and no public ending method |
+| JS_EXPORT | No public end for result of N | owned outward result with a visible end the caller cannot reach |
 | JS_EXPORT | Export then under a different name for safe dynamic import | the result of `import()` is a module object, and a promise calls its `then` |
 | JS_EXPORT | Code outside cannot tell the members of T apart | an input or the result has a union whose members look the same, such as `int32 \| float64` or two record types |
 
@@ -329,7 +329,7 @@ Name the export for a public JS conflict. Use `siteOf` at a failed use. Locate d
 
 **Entries.** Reject an exposed hidden tag with `JS_EXPORT` at the export. Check transparent fields, elements, keys, values, tasks, sequences and callable signatures. `Shared` and `Mutex` are opaque. A class whose fields would expose a tag becomes opaque in every public declaration, including nested uses. Keep internal field checks. For `Box.x: int32 | float64`, declare a branded Box without x.
 
-For each owned outward result with P24 `Visible`, require a class whose existing public JS method ends that owner. Check the actual boundary contract. A name like `close`, private helper or lowered free function cannot establish this. Refuse unproved cases at the export, including re-exports. Declare the method and caller duty. Keep `End` links at each exporting home. The returning function only transfers.
+For each owned outward result with P24 `Visible`, require a way to reach its end. A class needs a public ending method with an owned receiver. Declare it and the caller duty. A name like close, a private helper or a lowered free function proves nothing. A sequence has iterator return. A task runs to delivery. Check delivered items and owned parts in turn. Reject Ticket with only a drop, also in a task, sequence, list or record. Locate JS_EXPORT at the export, including re-exports. Keep `End` links at each exporting home. The returning function only transfers.
 
 **Output.** Assign files in module order from P24 `demand`. Keep each subject, reason, home and first origin. Serve every use, including hook-only dependencies from failures. Keep host and device demand distinct under `kernels`. Bind private JS helpers only where emitted.
 
