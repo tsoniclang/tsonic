@@ -22,11 +22,12 @@ import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Fallible } from "../obligations/fallible.js";
-import { NewPlace } from "../places/journal.js";
+import { NewPlace, Replacement, type Entry } from "../places/journal.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, noReleases, OwnerStep, PartStep } from "../places/lists.js";
 import type { Records } from "../places/records.js";
 import type { UseEvidence, UseRights } from "../places/uses.js";
 import { dutyNothing, dutyPlain } from "../state/evidence.js";
+import { present, unsure } from "../state/state.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import { FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 import { returnOf } from "../state/returns.js";
@@ -204,16 +205,14 @@ export class Publication {
         return new Section(t.point, scope, route, rest, key !== 0);
     }
 
-    private occupancy(this: mut<Publication>, list: ListId, root: SlotId): ReplacementId {
-        if (list.same(noReleases())) return this.facts.replacements.add(new FirstStore());
-        const step = this.records.lists.at(list).step;
-        if (step === null) throw new Error("Missing old owner");
-        const row: ListStep = this.records.lists.step(step);
+    private occupancy(this: mut<Publication>, old: Replacement, root: SlotId): ReplacementId {
+        if (!present(old.before)) return this.facts.replacements.add(new FirstStore());
         const parts = this.facts.parts.add(new RemainingParts(root, new Whole(), reverseDeclaration));
         const occupied = this.facts.replacements.add(new Occupied(parts));
-        if (!is<OwnerStep>(row) || !row.flagged) return occupied;
+        const subject = old.subject;
+        if (subject === null || !unsure(old.before) || old.releases.same(noReleases())) return occupied;
         const vacant = this.facts.replacements.add(new FirstStore());
-        return this.facts.replacements.add(new Conditional(this.changes.flag(row.subject), occupied, vacant));
+        return this.facts.replacements.add(new Conditional(this.changes.flag(subject), occupied, vacant));
     }
 
     private install(this: mut<Publication>, t: Transfer, start: StartId, site: Replace): ActionId | null {
@@ -223,8 +222,10 @@ export class Publication {
         if (!is<Id<Slot>>(root)) throw new Error("Write to constant");
         const points: borrow<Points> = this.records.points;
         const before = points.from(points.predecessor(t.point, 0));
-        const list = this.work.replacement(before);
-        const answer = this.occupancy(list, root);
+        const old: Entry = this.records.journal.at(this.work.replacement(before));
+        if (!is<Replacement>(old)) throw new Error("Missing replacement");
+        const list = old.releases;
+        const answer = this.occupancy(old, root);
         this.facts.replaced.exchange(start, answer);
         const scope = this.records.body.slot(root).scope;
         const section = this.section(t, scope, 0, new Chain(null, 0));

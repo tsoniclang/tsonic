@@ -11,7 +11,7 @@ import type { Run } from "../../core/storage/run.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Departure, Replacement } from "../places/journal.js";
-import type { ListId, ListRow } from "../places/lists.js";
+import type { ListId } from "../places/lists.js";
 import type { Records } from "../places/records.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import type { Routes } from "./routes.js";
@@ -38,7 +38,7 @@ export class WorkAt {
                 this.previous.append(this.heads.at(point));
                 appendRow(this.exits, row);
                 this.heads.replace(point, rowCount(this.exits));
-            } else this.replacements.insert(point, 0, row.releases.position);
+            } else this.replacements.insert(point, 0, i);
         }
         for (let i: uint32 = 0; i < points.count(); i += 1) {
             if (points.phase(i) !== failedEnd) continue;
@@ -50,10 +50,10 @@ export class WorkAt {
     first(point: uint32): uint32 { return this.heads.at(point); }
     next(entry: uint32): uint32 { return this.previous.at(entry - 1); }
     scope(entry: uint32): Departure { return rowAt(this.exits, entry - 1); }
-    replacement(point: uint32): ListId {
+    replacement(point: uint32): uint32 {
         const list = this.replacements.lookup(point, 0);
         if (list === null) throw new Error("Missing occupancy of a write");
-        return new Id<ListRow>(list);
+        return list;
     }
     failure(point: uint32, scope: uint32): uint32 | null { return this.failures.lookup(point, scope); }
 }
