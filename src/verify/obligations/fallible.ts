@@ -129,7 +129,9 @@ export class Fallible {
     // A function that is known fails if something that it owns does.
     private examine(this: mut<Fallible>, slot: SlotId): boolean {
         const row: Slot = this.course.body.rows.slots.at(slot);
-        if (!row.content.owned() || !this.type(row.type)) return false;
+        if (!row.content.owned()) return false;
+        if (this.course.evidence.delayed(row.type)) return this.course.closeMayFail(slot);
+        if (!this.type(row.type)) return false;
         const source = this.suppliers.of(slot);
         if (source === null) return true;
         if (is<ClosureBuild>(source)) {
@@ -151,6 +153,10 @@ export class Fallible {
             if (seen.insert(id.position, 0, 0) !== null) continue;
             const row: Slot = this.course.body.rows.slots.at(id);
             if (!row.content.owned() || !this.type(row.type)) continue;
+            if (this.course.evidence.delayed(row.type)) {
+                if (this.course.closeMayFail(id)) return true;
+                continue;
+            }
             const source = this.suppliers.of(id);
             if (source === null) return true;
             if (is<ClosureBuild>(source)) captured(this.course, source, pending);
@@ -170,29 +176,21 @@ export class Fallible {
         return records.subjects.slot(root).same(step.subject) ? this.slot(root) : this.type(records.subjects.type(step.subject));
     }
 
-    // Whether one of these releases can fail.
+    // Every list references earlier lists. Process each row once, including
+    // shared rounds, without recursing through the comparison graph.
     list(this: mut<Fallible>, records: Records, list: ListId): boolean {
-        this.lists.extend(records.lists.count());
-        let open = new IdList<ListRow>();
-        let at = list;
-        while (this.lists.at(at.position) === 0) {
-            const row: ListRow = records.lists.at(at);
-            if (row.rest === null) break;
-            open.append(at);
-            at = row.rest;
+        while (this.lists.count() <= list.position) {
+            const id = new Id<ListRow>(this.lists.count());
+            const row: ListRow = records.lists.at(id);
+            const after = row.rest !== null && this.lists.at(row.rest.position) === 2;
+            const fails = after || (row.step !== null && this.step(records, records.lists.step(row.step)));
+            this.lists.append(fails ? 2 : 1);
         }
-        let result = this.lists.at(at.position) === 2;
-        while (open.count() !== 0) {
-            const id = open.pop();
-            const step = records.lists.at(id).step;
-            if (!result && step !== null && this.step(records, records.lists.step(step))) result = true;
-            this.lists.replace(id.position, result ? 2 : 1);
-        }
-        return result;
+        return this.lists.at(list.position) === 2;
     }
 
     private step(this: mut<Fallible>, records: Records, step: ListStep): boolean {
-        if (is<ForkStep>(step)) return this.list(records, step.first) || this.list(records, step.second);
+        if (is<ForkStep>(step)) return this.lists.at(step.first.position) === 2 || this.lists.at(step.second.position) === 2;
         if (is<OwnerStep>(step)) return this.owner(records, step);
         return this.type(records.body.rows.places.at(step.place).type);
     }

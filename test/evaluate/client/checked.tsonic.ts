@@ -72,6 +72,7 @@ class Answers implements Evidence {
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     obliged(type: TypeId): Span | null { return null; }
     stores(target: Target): boolean { return false; }
+    delayed(type: TypeId): boolean { return false; }
     unreliable(type: TypeId): boolean { return false; }
     doubtful(type: TypeId): boolean { return false; }
     conceals(type: TypeId): boolean { return false; }

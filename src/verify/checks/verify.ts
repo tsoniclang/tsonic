@@ -20,12 +20,12 @@ import type { Evidence } from "../state/evidence.js";
 import { Fallible } from "../obligations/fallible.js";
 import { Forward } from "./forward.js";
 import type { Handover } from "../releases/handover.js";
-import { type Journal, Misuse } from "../places/journal.js";
+import { type Journal, Misuse, type NewPlace } from "../places/journal.js";
 import { Loans } from "./loans.js";
 import { Ownership } from "./ownership.js";
 import { solveComparisons } from "../places/overlap.js";
 import { checkComparisons, requestComparisons } from "./scan.js";
-import { type NewPlace, publish } from "../releases/publish.js";
+import { publish } from "../releases/publish.js";
 import { lends } from "../obligations/quiet.js";
 import { crossed } from "../releases/retention.js";
 import type { State } from "../state/state.js";
@@ -89,7 +89,9 @@ function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, han
     if (!lends(course.body, course.evidence)) return true;
     let rule = new Loans(course, owners.records, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body, owners.conditions);
-    return walk.run(course, rule, reports) && clean(rule.blame.journal, reports);
+    if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) return false;
+    rule.finish();
+    return true;
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.

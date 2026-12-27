@@ -12,9 +12,9 @@ import { chargeFlow } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import { ordered, remaining } from "../obligations/arrival.js";
+import { ordered, Remaining } from "../obligations/arrival.js";
 import { dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../state/evidence.js";
-import { hole, needOf, stateOf } from "../obligations/holdings.js";
+import { arrived, hole, needOf, stateOf } from "../obligations/holdings.js";
 import { Misuse } from "../places/journal.js";
 import { type ListId, type ListRow, noReleases } from "../places/lists.js";
 import type { Holdings, Records } from "../places/records.js";
@@ -160,29 +160,34 @@ function fieldsOf(records: mut<Records>, held: Holdings, object: SubjectId): Fie
     return move(fields);
 }
 
-// The fields that are there, without the hook of the object. If `without` is a field that can be missing, this list is
-// for the paths on which it is missing and those before it are there.
-function parts(records: mut<Records>, held: Holdings, fields: Fields, without: uint32 | null, call: mut<Request>): ListId | null {
+// Release only present fields. Every missing-field alternative can share
+// this one plan because each uncertain occupant has a presence flag.
+function parts(records: mut<Records>, held: Holdings, fields: Fields, call: mut<Request>): ListId | null {
     let order = new IdList<Subject>();
     let sure = new Uint32Vector(0xffff_ffff);
     let plain = new IdList<ListRow>();
+    if (!admitted(records, fields.subjects.count(), call)) return null;
     for (let position: uint32 = 0; position < fields.subjects.count(); position += 1) {
         const field = fields.subjects.at(position);
         const state = fields.states.at(position);
+        if (!present(state)) continue;
         const need = needOf(records.subjects, held, field);
-        if (!present(state) || (without !== null && without === position)) continue;
-        const known = whole(state) || (without !== null && position < without);
-        if (need.same(dutyPlain)) plain.append(records.lists.owner(field, !known));
+        if (need.same(dutyPlain)) plain.append(records.lists.owner(field, !whole(state)));
         if (!need.same(dutyRelease)) continue;
         order.append(field);
-        sure.append(known ? 1 : 0);
+        sure.append(whole(state) ? 1 : 0);
     }
-    const work = order.count() * order.count() + fields.subjects.count();
-    if (!admitted(records, work, call)) return null;
-    const rest = remaining(records.subjects, held, move(order), move(sure));
-    const site = call.site(records);
-    const list = ordered(records.subjects, records.lists, move(rest), site, call.reports);
-    if (list === null) return null;
+    let plan = new Remaining(move(order), move(sure));
+    const count = plan.count();
+    for (let first: uint32 = 0; first < count; first += 1) {
+        if (!admitted(records, count, call)) return null;
+        for (let second: uint32 = 0; second < count; second += 1) {
+            if (first === second) continue;
+            const flag = arrived(records.subjects, held, plan.field(first), plan.field(second));
+            if (flag !== null) plan.before(first, second, flag);
+        }
+    }
+    const list = ordered(records.lists, move(plan));
     const after = records.lists.join(move(plain));
     return records.lists.append(list, after);
 }
@@ -202,13 +207,12 @@ function unfinishedObject(records: mut<Records>, held: Holdings, object: Subject
     }
     if (duty.same(dutyFinish) && !fields.some(empty())) abandoned(records, object, call);
     if (complete && duty.same(dutyRelease)) return records.lists.owner(object, false);
-    if (!duty.same(dutyRelease) || fields.some(empty())) return parts(records, held, fields, null, call);
+    const partial = parts(records, held, fields, call);
+    if (partial === null || !duty.same(dutyRelease) || fields.some(empty())) return partial;
     // From the last field that can be missing to the first one.
     let result = records.lists.owner(object, false);
     for (let position = fields.subjects.count(); position > 0; position -= 1) {
         if (!unsure(fields.states.at(position - 1))) continue;
-        const partial = parts(records, held, fields, position - 1, call);
-        if (partial === null) return null;
         const flag = fields.subjects.at(position - 1);
         result = records.lists.fork(flag, result, partial);
     }

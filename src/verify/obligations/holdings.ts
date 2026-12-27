@@ -60,7 +60,7 @@ export function hole(subjects: Subjects, held: Holdings, subject: SubjectId): Su
     return found;
 }
 
-export function arrived(subjects: Subjects, held: Holdings, first: SubjectId, second: SubjectId): boolean {
+export function arrived(subjects: Subjects, held: Holdings, first: SubjectId, second: SubjectId): SubjectId | null {
     const arrival = subjects.knownArrival(first, second);
-    return arrival !== null && held.get(arrival) !== null;
+    return arrival !== null && held.get(arrival) !== null ? arrival : null;
 }

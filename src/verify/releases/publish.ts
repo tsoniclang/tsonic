@@ -8,32 +8,18 @@ import { FieldStep, type Place, type PlaceId, type Step } from "../../core/stora
 import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, LivePlace, Release, ReleaseList, type ReleaseListId, type ReleaseStep,
     ScopeExit } from "../../core/bodies/release.js";
 import { Run } from "../../core/storage/run.js";
-import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, type Slot } from "../../core/storage/slot.js";
 import { type Facts, OperationFacts, Outcome } from "../../core/bodies/verified.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
 import { dutyNothing, dutyPlain } from "../state/evidence.js";
-import { Departure, Drain, Fill, Pause, Replacement } from "../places/journal.js";
+import { Departure, Drain, Fill, NewPlace, Pause, Replacement } from "../places/journal.js";
 import { type ForkStep, type ListId, type ListRow, type ListStep, OwnerStep, PartStep } from "../places/lists.js";
 import { entered, nowhere } from "../effects/outcome.js";
 import type { Survivors } from "./suspension.js";
 import type { Records } from "../places/records.js";
 import { unsure, unfinished } from "../state/state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
-
-// A place that a release names. The body gets it after the analysis, with the next free id.
-export class NewPlace {
-    readonly slot: SlotId;
-    readonly steps: List<Step>;
-    readonly type: TypeId;
-
-    constructor(slot: SlotId, steps: owned<List<Step>>, type: TypeId) {
-        this.slot = slot;
-        this.steps = move(steps);
-        this.type = type;
-    }
-}
 
 // Entries of the journal that belong together. Each number is one more than a position, and zero ends a chain.
 class Chains {
