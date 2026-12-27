@@ -187,3 +187,157 @@ test("unread items, displaced returns and nested entries have a single recipient
         assert.deepEqual(events, ["child", "value", "key", "old value", "old key", ...tail]);
     }
 });
+
+import { compileClient } from "../../../bootstrap/client.mjs";
+
+const client = compileClient("test/verify/random/observations.tsonic.ts");
+
+function readPoint(api, table, point) {
+    const facts = new Set(), pairs = new Set();
+    for (let i = 0; i < api.singles(table, point); i++) {
+        const value = api.single(table, point, i);
+        assert.ok(api.observed(table, point, value));
+        facts.add(value);
+    }
+    for (let i = 0; i < api.pairs(table, point); i++) {
+        const a = api.left(table, point, i), b = api.right(table, point, i);
+        assert.ok(api.paired(table, point, a, b));
+        pairs.add([a, b].join(","));
+    }
+    assert.equal(facts.size, api.singles(table, point));
+    assert.equal(pairs.size, api.pairs(table, point));
+    return { facts, pairs };
+}
+
+// Propagate one requested pair at a time. Every other comparison at this
+// point is independent. The concrete interpreter above has no such split.
+function solve(api, duplicate, lifo) {
+    const data = api.observations(), work = [];
+    const send = (p, a, b) => {
+        if (api.together(data, p, a, b)) work.push([p, a, b]);
+    };
+    for (const [a, b] of [[1, 6], [6, 11], [11, 1]]) send(0, a, b);
+    const swap = v => v < 4 ? v + 4 : v < 8 ? v - 4 : v;
+    const lose = v => v === 11 ? 8 : v;
+    while (work.length) {
+        const [p, a, b] = lifo ? work.pop() : work.shift();
+        switch (p) {
+            case 0:
+                send(1, a, b);
+                if (duplicate) {
+                    send(1, 2, 6);
+                    send(1, 6, 11);
+                    send(1, 11, 2);
+                } else send(1, swap(b), swap(a));
+                break;
+            case 1:
+                send(2, swap(b), swap(a));
+                send(3, a, b);
+                send(3, lose(a), lose(b));
+                break;
+            case 2: send(1, a, b); break;
+            case 3: send(4, a, b); break;
+            case 4: send(5, swap(b), swap(a)); break;
+            case 5: send(6, a, b); break;
+            case 6:
+                if (a !== 8 && b !== 8) send(7, a, b);
+                if (a !== 11 && b !== 11) send(8, a, b);
+                break;
+        }
+    }
+    return data;
+}
+
+test("flow joins only pairs propagated together in either work order", async () => {
+    const api = await client;
+    for (const duplicate of [true, false]) {
+        const expected = execute(state => rounds(state, duplicate));
+        for (const lifo of [true, false]) {
+            const table = solve(api, duplicate, lifo);
+            for (const [p, point] of expected.points) {
+                assert.ok(api.reached(table, p));
+                assert.deepEqual(readPoint(api, table, p), point);
+            }
+            assert.equal(api.reached(table, 9), false);
+            assert.equal(api.enter(table, 9), true);
+            assert.equal(api.enter(table, 9), false);
+            assert.equal(api.observed(table, 9, 0), false);
+            assert.equal(api.observe(table, 9, 0), true);
+            assert.equal(api.observe(table, 9, 0), false);
+            assert.equal(api.paired(table, 9, 0, 0), false);
+            assert.throws(() => api.single(table, 10, 0));
+        }
+    }
+});
+
+test("a summary replays exactly to callers of its input in either discovery order", async () => {
+    const api = await client;
+    for (const early of [false, true]) {
+        const m = api.matches(), deliveries = [];
+        function addCaller(site, input, caller) {
+            const entry = api.entry(m, site, input);
+            if (!api.call(m, entry, caller)) return;
+            for (let i = 0; i < api.answers(m, entry); i++) {
+                deliveries.push([caller, api.destination(m, entry, i), api.result(m, entry, i)]);
+            }
+        }
+        function exit(site, input, reason, value) {
+            const entry = api.entry(m, site, input);
+            if (!api.deliver(m, entry, reason, value)) return;
+            for (let i = 0; i < api.callers(m, entry); i++) deliveries.push([api.caller(m, entry, i), reason, value]);
+        }
+        const calls = () => {
+            addCaller(3, 11, 7);
+            addCaller(3, 8, 8);
+            addCaller(3, 11, 9);
+            addCaller(4, 11, 6);
+        };
+        const exits = () => {
+            exit(3, 11, 0, 11);
+            exit(3, 11, 1, 8);
+            exit(3, 8, 0, 8);
+            exit(4, 11, 2, 11);
+        };
+        if (early) exits();
+        calls();
+        exits();
+        calls();
+        assert.deepEqual(deliveries.sort(), [[6, 2, 11], [7, 0, 11], [7, 1, 8], [8, 0, 8], [9, 0, 11], [9, 1, 8]]);
+    }
+});
+
+test("independent occupancy remains linear at the final join", async () => {
+    const api = await client;
+    for (const n of [5, 10, 20, 40, 80, 160]) {
+        const o = api.observations();
+        for (let p = 0; p < n; p++) {
+            for (let i = 0; i <= p; i++) {
+                api.observe(o, p, 2 * i);
+                api.observe(o, p, 2 * i + 1);
+            }
+            assert.equal(api.singles(o, p), 2 * (p + 1));
+            assert.equal(api.pairs(o, p), 0);
+        }
+    }
+});
+
+test("replacement invalidates equivalent projections and leaves disjoint siblings", async () => {
+    const api = await client;
+    const changed = (write, contents = false) => Array.from({ length: 8 }, (_, i) => i)
+        .filter(read => api.affected(write, read, contents));
+    assert.deepEqual(changed(0), [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert.deepEqual(changed(0, true), [1, 2, 3, 4, 5, 6, 7]);
+    for (const same of [1, 2]) {
+        assert.deepEqual(changed(same), [1, 2, 6, 7]);
+        assert.deepEqual(changed(same, true), [6, 7]);
+    }
+    assert.deepEqual(changed(3), [3, 4, 5]);
+    assert.deepEqual(changed(4), [4, 5]);
+    assert.deepEqual(changed(5), [4, 5]);
+});
+
+test("a changed loop premise invalidates a kill even for a different key", async () => {
+    const api = await client;
+    assert.equal(api.seeded(true), true);
+    assert.equal(api.seeded(false), false);
+});

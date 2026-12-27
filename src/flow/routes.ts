@@ -1,3 +1,4 @@
+import { PairIndex } from "../base/identity/pair-index.js";
 import type { Id } from "../base/identity/id.js";
 import type { IdList } from "../base/identity/list.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
@@ -370,4 +371,52 @@ export class Routes<K, V> {
         }
         this.active = after.resume(facts);
     }
+}
+
+// Local entry + input, including an input denoting mere reachability. A caller
+// owns its outer continuation. Neither the entry nor a result contains a stack.
+class Summary {
+    callers: PairIndex;
+    answers: PairIndex;
+
+    constructor() {
+        this.callers = new PairIndex();
+        this.answers = new PairIndex();
+    }
+}
+
+// On a new caller replay the existing answers. On a new answer visit the
+// existing callers. This charges each delivery once even on recursive entry.
+export class Matches {
+    private keys: PairIndex;
+    private summaries: List<Summary>;
+
+    constructor() {
+        this.keys = new PairIndex();
+        this.summaries = createList<Summary>();
+    }
+
+    entry(this: mut<Matches>, point: uint32, input: uint32): uint32 {
+        const next = rowCount(this.summaries);
+        const found = this.keys.insert(point, input, next);
+        if (found !== null) return found;
+        appendRow(this.summaries, new Summary());
+        return next;
+    }
+
+    call(this: mut<Matches>, key: uint32, caller: uint32): boolean {
+        let summary = editRow(this.summaries, key);
+        return summary.callers.insert(caller, 0, 0) === null;
+    }
+
+    deliver(this: mut<Matches>, key: uint32, destination: uint32, result: uint32): boolean {
+        let summary = editRow(this.summaries, key);
+        return summary.answers.insert(destination, result, 0) === null;
+    }
+
+    callers(key: uint32): uint32 { return rowAt(this.summaries, key).callers.count(); }
+    answers(key: uint32): uint32 { return rowAt(this.summaries, key).answers.count(); }
+    caller(key: uint32, index: uint32): uint32 { return rowAt(this.summaries, key).callers.leftAt(index); }
+    destination(key: uint32, index: uint32): uint32 { return rowAt(this.summaries, key).answers.leftAt(index); }
+    result(key: uint32, index: uint32): uint32 { return rowAt(this.summaries, key).answers.rightAt(index); }
 }

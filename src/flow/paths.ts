@@ -54,10 +54,7 @@ export class Paths<K, V> {
         let changed = !this.reached;
         // A key that has not changed since the last path has the value that is joined already.
         if (this.reached && this.short(facts)) {
-            for (let index = this.seen; index < facts.logged(); index += 1) {
-                const change = facts.loggedAt(index);
-                if (!facts.gone(change.slot, this.outside) && this.add(change, facts, rule)) changed = true;
-            }
+            changed = this.increment(facts, rule);
         } else {
             for (let index = this.mark; index < end; index += 1) {
                 const change = facts.changeAt(index);
@@ -92,10 +89,19 @@ export class Paths<K, V> {
         return !sameFact<V>(left, joined);
     }
 
-    private add<R extends Merge<K, V>>(this: mut<Paths<K, V>>, change: Change<K, V>, facts: Facts<K, V>, rule: mut<R>): boolean {
-        const position = this.start(change);
-        const now = facts.get(change.key);
-        return this.meet(position, now, rule);
+    // Restoring a fork and following one edge can touch the same key
+    // several times. Join only the value that reaches this destination.
+    private increment<R extends Merge<K, V>>(this: mut<Paths<K, V>>, facts: Facts<K, V>, rule: mut<R>): boolean {
+        let changed = false;
+        let touched = new PairIndex();
+        for (let index = this.seen; index < facts.logged(); index += 1) {
+            const change = facts.loggedAt(index);
+            if (facts.gone(change.slot, this.outside)) continue;
+            if (touched.insert(change.slot, 0, 0) !== null) continue;
+            const position = this.start(change);
+            if (this.meet(position, facts.get(change.key), rule)) changed = true;
+        }
+        return changed;
     }
 
     resume(facts: mut<Facts<K, V>>): boolean {

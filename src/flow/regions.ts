@@ -94,6 +94,8 @@ export class Regions {
     private members: PairIndex;
     // For each shared field one more than each position that it can have. Zero if one is not known.
     private covered: PairIndex;
+    // Parents at which the same storage may have two different projection ids.
+    private alternatives: PairIndex;
     // For each shared field the numbers of its members and positions.
     private exact: PairIndex;
     // One more than the first region below each one, and than the next one below the same region. Zero ends the list.
@@ -111,6 +113,7 @@ export class Regions {
         this.parts = new PairIndex();
         this.members = new PairIndex();
         this.covered = new PairIndex();
+        this.alternatives = new PairIndex();
         this.exact = new PairIndex();
         this.below = new Uint32Vector(0xffff_ffff);
         this.rest = new Uint32Vector(0xffff_ffff);
@@ -198,6 +201,9 @@ export class Regions {
     }
 
     private add(this: mut<Regions>, parent: RegionId, form: StepForm, label: uint32, member: uint32): RegionId {
+        if (form.same(sharedStep) || form.same(someStep) || form.same(insideStep) || member !== 0) {
+            this.alternatives.insert(parent.position, 0, 0);
+        }
         const over = this.rows.at(parent);
         const row = new Region(form, label, member, parent, over);
         const first = this.below.at(parent.position);
@@ -302,30 +308,39 @@ export class Regions {
         return number !== null && this.exact.lookup(shared.position, number) !== null;
     }
 
-    // Only the part before the first unknown index is certain.
+    // A known index can also invalidate a test through an unknown one.
+    // Concrete member fields and fields common to a union have the same issue.
     private anchor(place: RegionId): RegionId {
+        if (this.alternatives.count() === 0) return place;
         let root = place;
-        while (this.at(root).uncertain) {
-            const parent = this.at(root).parent;
-            if (parent === null) break;
-            root = parent;
+        let at = place;
+        while (true) {
+            const parent = this.at(at).parent;
+            if (parent === null) return root;
+            if (this.alternatives.lookup(parent.position, 0) !== null) root = parent;
+            at = parent;
         }
-        return root;
     }
 
-    // All places that a change of this one can be about. `contents` says that the place itself keeps its member of a union.
+    // Compare at the affected depth. Once a path matches, invalidating it
+    // invalidates all facts reached through it, even behind a dereference.
     changed(place: RegionId, contents: boolean): Reach {
         const destination = this.at(place);
         let found = new IdList<Region>();
         let pending = new IdList<Region>();
-        const each: uint32 = destination.uncertain ? destination.depth + 1 : 1;
+        const anchor = this.anchor(place);
+        const compare = !anchor.same(place);
         let work: uint32 = 0;
-        pending.append(this.anchor(place));
+        pending.append(anchor);
         while (pending.count() !== 0) {
             const current = pending.pop();
-            work += each;
-            if (destination.uncertain && !this.overlaps(place, current)) continue;
-            if (this.at(current).depth >= destination.depth && !(contents && current.same(place))) found.append(current);
+            const depth = this.at(current).depth;
+            work += 1;
+            if (compare && depth === destination.depth) {
+                work += depth;
+                if (!this.overlaps(place, current)) continue;
+            }
+            if (depth > destination.depth || (!contents && depth === destination.depth)) found.append(current);
             let child = this.firstBelow(current);
             while (child !== null) {
                 pending.append(child);
