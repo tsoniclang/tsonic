@@ -8,7 +8,7 @@ import { engine } from "../support/adapter.mjs";
 import { application } from "../support/project.mjs";
 
 const api = await engine();
-const provider = `using System;
+const provider = input => `using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace Tsonic.Generated;
@@ -43,7 +43,8 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
             count = 0;
             scenario = choice;
             Loop.Run(() => {
-                var job = M0.F0(Foreign.Create(new TicketSource(false)));
+                var ticket = Foreign.Create(new TicketSource(false));
+                var job = M0.F0(${input});
                 try
                 {
                     if (choice == "close") { Log("close"); job.End(); }
@@ -57,7 +58,7 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
 }
 `;
 
-function execute(program) {
+function execute(program, input) {
     const options = api.createOptions();
     options.identity = "case";
     options.internalOnly = true;
@@ -69,7 +70,7 @@ function execute(program) {
     application(cwd);
     for (const {path, text} of project.files) writeFileSync(join(cwd, basename(path)), text);
     for (const path of project.runtime) copyFileSync(join("src/runtime", path), join(cwd, basename(path)));
-    writeFileSync(join(cwd, "TicketSource.cs"), provider);
+    writeFileSync(join(cwd, "TicketSource.cs"), provider(input));
     const run = args => execFileSync("dotnet", args, { cwd, encoding: "utf8", timeout: 60000 });
     run(["build", "Example.csproj", "--nologo", "-m:1", "--disable-build-servers", "-clp:ErrorsOnly"]);
     return run(["bin/Debug/net11.0/Example.dll"]).trim().split(/\r?\n/);
@@ -105,12 +106,12 @@ test("binding tick precedes public Ticket layout and gives the remedy at the fir
 });
 
 test("checked Ticket keeps the pending route through finally and ends the owner once", () => {
-    assert.deepEqual(execute(api.ticketProgram()), [
+    assert.deepEqual(execute(api.ticketProgram(), "ticket"), [
         "more check tick more record end ok",
         "more check record end check_error",
         "more check tick close record end ok",
     ]);
-    assert.deepEqual(execute(api.failingTicketProgram()), [
+    assert.deepEqual(execute(api.failingTicketProgram(), "new T3 { f0 = ticket }"), [
         "more check tick more record endTicket hook end end_error",
         "more check record endTicket hook end end_error",
         "more check tick close record endTicket hook end end_error",
