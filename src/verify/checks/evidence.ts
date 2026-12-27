@@ -2,23 +2,40 @@ import { fits } from "../../base/order/range.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
-import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed } from "../../core/bodies/edge.js";
+import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, wayYes } from "../../core/bodies/edge.js";
+import { suspends } from "../../core/bodies/walk.js";
 import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd, type Frame,
     frameError, frameExhausted, frameRequest, frameValue, Caller, Paused, Possible, ResumeWaiting, type Route, type Start,
-    type StartId, Suspend, type WaitingId } from "../../core/bodies/release.js";
+    type StartId, type Site, Suspend, type WaitingId } from "../../core/bodies/release.js";
 import { type Facts, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
-import { Normal, Returning, Value, Void } from "../../core/bodies/ways.js";
+import { ExcludedArm, Normal, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
 import { Call, elementUse } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
-import { Advance, Await, Start as Initial, Yield } from "../../core/operations/control.js";
+import { Advance, Await, Choose, Leave, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { FieldStep, type Place } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
+
+export function validProof(checked: Verified, id: OperationId, site: Site, proof: Proof): boolean {
+    if (is<Unreachable>(proof)) return !checked.reached(id);
+    if (!is<Edge>(site)) return false;
+    const op = checked.body.rows.operations.at(id).operation;
+    const way = site.way;
+    if (is<ExcludedArm>(proof)) return is<Choose>(op) && (way.same(wayYes) || way.same(wayNo));
+    if (is<ResolvedEffect>(proof)) return is<Call | Await | Advance>(op) && way.same(wayFailed) && !checked.fails(id);
+    if (is<ProvedCheck>(proof)) return way.same(wayFailed) && !checked.fails(id) && !is<Call>(op);
+    if (way.same(wayFailed)) return !checked.fails(id);
+    if (way.same(wayCompleted)) return !checked.completes(id);
+    if (way.same(wayLeft)) return !is<Leave>(op);
+    if (way.same(wayEnded)) return !is<Advance>(op);
+    if (way.same(wayClosed)) return !suspends(op);
+    return !is<Choose>(op);
+}
 
 export function validShortening(code: Verified, id: OperationId, first: ActionId | null): boolean {
     const op = code.body.row(id).operation;

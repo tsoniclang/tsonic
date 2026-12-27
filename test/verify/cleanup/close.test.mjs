@@ -113,3 +113,17 @@ class Calls { async async(): Task<int32> { return 2; } }
 export async function run(): Task<int32> { return await new Calls().async(); }`;
     assert.equal(observed(source, api.savedPlain), true);
 });
+
+test("a local error crosses an inner finalizer without ending the active close", () => {
+    const nested = 'try { throw new Error("oops"); } finally { marker(); }';
+    for (const first of [
+        "export function* f(): Sequence<int32> { try { yield 1; }",
+        "async function start(): Task<int32> { return 1; } export async function f(): Task<int32> { try { return await start(); }",
+    ]) {
+        const head = "function marker(): void {} " + first;
+        const caught = head + " finally { try { " + nested + " } catch { marker(); } } }";
+        const escaping = head + " finally { " + nested + " } }";
+        assert.equal(observed(caught, api.nestedFailure), "handler");
+        assert.equal(observed(escaping, api.nestedFailure), "closer");
+    }
+});

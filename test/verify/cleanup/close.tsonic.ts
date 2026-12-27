@@ -1,10 +1,10 @@
 import { Id } from "../../../src/base/identity/id.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
-import { type Action, Always, Lose, RunEnd, Select, type Frame, FailedEnd, Possible, type Start } from "../../../src/core/bodies/release.js";
+import { type Action, Always, Lose, RunEnd, Select, type Frame, FailedEnd, Finalizer, Handler, Closer, Possible, type Start } from "../../../src/core/bodies/release.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
-import { Raising, Returning, Value } from "../../../src/core/bodies/ways.js";
+import { ClosingBody, Raising, Returning, Value } from "../../../src/core/bodies/ways.js";
 import { type borrow, is, type uint32 } from "../../../src/platform/core.js";
 import type { Program } from "../../../src/program/rows/program.js";
 
@@ -133,4 +133,27 @@ export function savedPlain(program: Program): boolean {
     if (second === null) return false;
     const work = code.action(second).work;
     return is<RunEnd>(work) && code.release(work.step).plain;
+}
+
+// A failure inside cleanup first enters the local finalizer. The
+// saved route either enters a local catch or escapes to the closer.
+export function nestedFailure(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<Start>(i);
+        const closing = code.start(start).closing;
+        const answer = code.answer(start);
+        if (closing === null || !is<Possible>(answer)) continue;
+        const route = code.route(answer.route);
+        const to = route.to;
+        if (!is<Finalizer>(to) || !is<Raising>(route.reason)) continue;
+        const pending = code.waiting(to.waiting);
+        if (!is<Raising>(pending.reason) || pending.closing === null || !closing.same(pending.closing)) return "lost pending";
+        const saved = code.route(pending.resume);
+        const restored = code.arrival(pending.resume).closing;
+        if (is<Handler>(saved.to) && is<Raising>(saved.reason) && restored !== null && restored.same(closing)) return "handler";
+        const why = saved.reason;
+        if (is<Closer>(saved.to) && is<ClosingBody>(why) && why.error !== null && restored === null) return "closer";
+    }
+    return "missing";
 }

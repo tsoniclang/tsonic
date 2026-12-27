@@ -10,11 +10,11 @@ import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, Run
     Shorten, type Start, type StartId, Suspend, type Site } from "../../core/bodies/release.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
 import { BlockWalk, suspends } from "../../core/bodies/walk.js";
-import { Breaking, Continuing, ExcludedArm, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, ClosingBody,
+import { Breaking, Continuing, Returning, Unreachable, Value, ClosingBody,
     Normal, NoSuchOutcome, Raising, type Reason, Void } from "../../core/bodies/ways.js";
-import { validOldPart, validShortening } from "./evidence.js";
+import { validOldPart, validProof, validShortening } from "./evidence.js";
 import { Call } from "../../core/operations/call.js";
-import { Advance, Await, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
+import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
@@ -384,7 +384,10 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
         return endBlock(checked, blocks, site.block.position, facts.routes.at(answer.route));
     }
     if (is<FailedEnd>(site)) {
-        if (is<Possible>(answer) && !validFailure(closing !== null, facts.routes.at(answer.route))) return false;
+        if (is<Possible>(answer)) {
+            const route = facts.routes.at(answer.route);
+            if (!validFailure(escapes(facts, blocks, closing, route), route)) return false;
+        }
         return sameAnswer(facts.actions.at(site.action).failure, answer);
     }
     const opId = operationOf(site);
@@ -396,27 +399,20 @@ function validSite(checked: Verified, blocks: Blocks, id: StartId): boolean {
     if (is<Impossible>(answer)) return validProof(checked, opId, site, facts.proofs.at(answer.proof));
     if (!checked.reached(opId)) return false;
     const route = facts.routes.at(answer.route);
-    if (is<Edge>(site)) return validEdge(checked, blocks, site, route, closing !== null);
+    if (is<Edge>(site)) return validEdge(checked, blocks, site, route, escapes(facts, blocks, closing, route));
     if (is<Replace>(site)) return validInstall(checked, opId, route);
     const to = route.to;
     if (is<Suspend>(site)) return closing === null && is<Paused>(to) && to.point.same(opId);
     return is<Completed>(to) && to.operation.same(opId) && validShortening(checked, opId, route.first);
 }
 
-function validProof(checked: Verified, id: OperationId, site: Site, proof: Proof): boolean {
-    if (is<Unreachable>(proof)) return !checked.reached(id);
-    if (!is<Edge>(site)) return false;
-    const op = checked.body.rows.operations.at(id).operation;
-    const way = site.way;
-    if (is<ExcludedArm>(proof)) return is<Choose>(op) && (way.same(wayYes) || way.same(wayNo));
-    if (is<ResolvedEffect>(proof)) return is<Call | Await | Advance>(op) && way.same(wayFailed) && !checked.fails(id);
-    if (is<ProvedCheck>(proof)) return way.same(wayFailed) && !checked.fails(id) && !is<Call>(op);
-    if (way.same(wayFailed)) return !checked.fails(id);
-    if (way.same(wayCompleted)) return !checked.completes(id);
-    if (way.same(wayLeft)) return !is<Leave>(op);
-    if (way.same(wayEnded)) return !is<Advance>(op);
-    if (way.same(wayClosed)) return !suspends(op);
-    return !is<Choose>(op);
+function escapes(facts: Facts, blocks: Blocks, closing: ClosingId | null, route: Route): boolean {
+    if (closing === null) return false;
+    const to = route.to;
+    if (!is<Finalizer>(to)) return true;
+    const suspension = facts.closings.at(closing).point;
+    const protect = facts.waiting.at(to.waiting).protect;
+    return branch(blocks, blocks.enclosing.at(suspension.position), protect) !== null;
 }
 
 // A failure during close can still be handled inside cleanup. Escaping
@@ -545,7 +541,9 @@ export function validContext(checked: Verified, blocks: Blocks, start: Start, an
     if (now === null || !now.same(to.waiting) || !saved(route.reason, pushed.reason)) return false;
     if (!binds(facts, parent, keep.waiting) || !sameId<Closing>(pushed.closing, arrival.closing)) return false;
     if (!is<ClosingBody>(route.reason) && !sameId<Closing>(pushed.closing, start.closing)) return false;
-    return saved(pushed.reason, facts.routes.at(pushed.resume).reason);
+    const resume = facts.routes.at(pushed.resume);
+    if (is<Raising>(pushed.reason)) return validFailure(escapes(facts, blocks, pushed.closing, resume), resume);
+    return saved(pushed.reason, resume.reason);
 }
 
 function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean {

@@ -343,8 +343,14 @@ export class Routes {
             : way === leftRoute ? left(this.body, id, this.error) : new Raising(this.error);
         if (is<Raising>(reason)) {
             this.needsError = true;
-            if (this.context(point).closing !== null && (target === null || this.points.phase(target) === leavingBody
-                || this.frames.waiting(point) !== null)) reason = new ClosingBody(this.error);
+            // A local finalizer saves a throw even while another transfer
+            // is closing the body. Only leaving that cleanup changes the reason.
+            if (this.context(point).closing !== null) {
+                const escaping = this.frames.waiting(point) === null
+                    ? target === null || this.points.phase(target) === leavingBody
+                    : is<ClosingBody>(facts.waiting.at(this.pushed(point)).reason);
+                if (escaping) reason = new ClosingBody(this.error);
+            }
         }
         const to = this.delivery(point, id, reason, target);
         this.route(facts, new Transfer(point, reason, to, arrival, start));
