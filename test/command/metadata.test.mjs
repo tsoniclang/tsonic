@@ -173,3 +173,17 @@ export function main(): void {
 }`);
     execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj"], { cwd, timeout: 60000 });
 });
+
+test("an omitted span overload keeps its exact input type without a passing mode", () => {
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 60000 });
+    const source = `import { BitConverter } from "System";
+export function main(): void {
+    let data: uint8[] = [0, 0, 0, 0];
+    const written = BitConverter.TryWriteBytes(data, int32(16843009));
+    if (!written || data[0] !== 1 || data[3] !== 1) throw new Error("span contents");
+}`;
+    assert.match(build(cwd, source.replace("int32(16843009)", "uint16(1)"), 1), /LINK10/);
+    build(cwd, source);
+    execFileSync("dotnet", ["run", "--no-restore", "--project", "Example.csproj"], { cwd, timeout: 60000 });
+});

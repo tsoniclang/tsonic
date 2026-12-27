@@ -10,6 +10,16 @@ import { fieldItem } from "./signatures";
 import { simple } from "./packages/identity";
 import { locate, resolve } from "./find";
 
+// The private alias of an omitted input names its type. The outer
+// parameter mode belongs only to the published member and its key.
+function inputType(form: string): string {
+    if (!form.startsWith("mut<") && !form.startsWith("owned<")) return form;
+    const open = form.find("<");
+    const close = form.findLast(">");
+    if (open === null || close === null) throw new Error("Incomplete input mode");
+    return form.slice(open.next() ?? close, close);
+}
+
 export class Library {
     readonly module: string;
     content: string;
@@ -79,7 +89,7 @@ export class Library {
             else {
                 let omission = new Omission(item.id, item.owner, item.name, item.reason);
                 let forms: string[] = [];
-                for (const form of item.forms) forms.add(form);
+                for (const form of item.forms) forms.add(inputType(form));
                 omission.forms = move(forms);
                 this.omissions.add(move(omission));
             }
