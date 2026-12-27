@@ -32,6 +32,7 @@ class BodyForm implements ImplicitlyCopyable {
 export type { BodyForm };
 
 export const ordinaryForm = new BodyForm("ordinary", false, false, null);
+export const terminalForm = new BodyForm("terminal", false, false, null);
 export const taskForm = new BodyForm("task", true, false, null);
 export const sequenceForm = new BodyForm("sequence", false, true, null);
 export const asyncSequenceForm = new BodyForm("async sequence", true, true, null);

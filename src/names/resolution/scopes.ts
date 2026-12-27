@@ -449,6 +449,11 @@ export class Bindings {
         return binding !== null && binding.isReferenceDecorator();
     }
 
+    hasFinishDecorator(id: DeclarationId): boolean {
+        const binding = this.decorator(id);
+        return binding !== null && binding.isFinishDecorator();
+    }
+
     hasDropDecorator(id: DeclarationId): boolean {
         const binding = this.decorator(id);
         return binding !== null && binding.isDropDecorator();

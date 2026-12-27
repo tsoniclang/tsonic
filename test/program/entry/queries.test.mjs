@@ -231,6 +231,24 @@ export function value(): int32 { const use: (n: int32) => int32 = named; return 
     agrees(program);
 });
 
+test("only the terminal method discharges an owned receiver by its fields", () => {
+    const program = compile({ "entry.ts": `
+class Tx {
+    @finish end(this: owned<Tx>): void {}
+    pass(this: owned<Tx>): void { move(this).end(); }
+}
+export function run(): void { const tx = new Tx(); move(tx).pass(); }
+` });
+    const names = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
+    for (const name of ["Tx.end", "Tx.pass", "run"]) {
+        const i = names.indexOf(name);
+        assert.ok(i >= 0, name);
+        assert.equal(api.terminal(program, i), name === "Tx.end", name);
+        assert.equal(api.waits(program, i), false, name);
+        assert.equal(api.yields(program, i), false, name);
+    }
+});
+
 test("a body says whether it waits and whether it gives a sequence", () => {
     const program = compile({ "entry.ts": `
 class Bag {

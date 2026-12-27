@@ -6,7 +6,8 @@ import type { OperationRow } from "../../core/operations/operation.js";
 import { Begin } from "../../core/operations/build.js";
 import { isResult } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
-import { Application, asyncSequenceForm, type BodyForm, Closure, constructorForm, Instance, ordinaryForm, sequenceForm, taskForm } from "../../core/bodies/function.js";
+import { Application, asyncSequenceForm, type BodyForm, Closure, constructorForm, Instance,
+    ordinaryForm, sequenceForm, taskForm, terminalForm } from "../../core/bodies/function.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { CallSignature, Definition, Input } from "../../core/storage/signature.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -95,7 +96,8 @@ export function publish(bindings: Bindings, headers: Headers, target: Selected, 
     rows: mut<ProgramRows>): void {
     const source = definition(bindings, target.declaration);
     const owner = constructedType(target);
-    const form = owner === null ? formOf(target.header.suspension) : construction(code.body, owner);
+    const form = owner !== null ? construction(code.body, owner)
+        : bindings.hasFinishDecorator(target.declaration) ? terminalForm : formOf(target.header.suspension);
     const contract = signature(headers, target.header.signature, code.body, form, rows);
     const application = applicationOf(headers, selectedKey(target, null), rows);
     rows.instances.append(new Instance(source, application, form, contract, move(code)));

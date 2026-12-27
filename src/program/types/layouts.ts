@@ -110,13 +110,11 @@ export class Layouts {
     }
 
     terminal(declaration: DeclarationId): boolean {
-        const decorator = this.bindings.decorator(declaration);
-        return decorator !== null && decorator.isFinishDecorator();
+        return this.bindings.hasFinishDecorator(declaration);
     }
 
     hooked(declaration: DeclarationId): boolean {
-        const decorator = this.bindings.decorator(declaration);
-        return decorator !== null && decorator.isDropDecorator();
+        return this.bindings.hasDropDecorator(declaration);
     }
 
     definition(declaration: DeclarationId): Span {

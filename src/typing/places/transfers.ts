@@ -50,9 +50,8 @@ export class Explicit implements ImplicitlyCopyable {
         const site = syntax.span(this.source);
         if (this.moving) {
             const self = rows.locals.self();
-            const decorator = context.bindings.decorator(context.declaration);
             if (self !== null && is<Read>(form) && form.local.same(self)
-                && decorator !== null && decorator.isFinishDecorator()) {
+                && context.bindings.hasFinishDecorator(context.declaration)) {
                 const owner = context.bindings.definition(context.declaration);
                 reports.report(Finding.plain(issueFINISH03, site, syntax.span(owner)));
                 return null;

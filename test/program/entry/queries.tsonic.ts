@@ -1,9 +1,11 @@
 import { Id } from "../../../src/base/identity/id.js";
 import type { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
+import { terminalForm } from "../../../src/core/bodies/function.js";
+import { ClosingBody, Raising, type Route } from "../../../src/core/bodies/ways.js";
 import type { ClassLayout, InterfaceLayout } from "../../../src/core/storage/layout.js";
-import type { InstanceKey } from "../../../src/core/storage/key.js";
-import { Release, type ReleaseStep } from "../../../src/core/bodies/release.js";
+import { InstanceKey } from "../../../src/core/storage/key.js";
+import { type Action, RunEnd } from "../../../src/core/bodies/release.js";
 import { FieldStep, type Place } from "../../../src/core/storage/place.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
@@ -14,13 +16,13 @@ import { Uses } from "../../../src/instances/uses.js";
 import { kindVoid } from "../../../src/types/domains/domains.js";
 import { LanguageParts, languageModule } from "../../../src/names/declarations/language.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
-import { appendRow, createList, type List } from "../../../src/platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
 import { BodyList, SlotSpace } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Reach } from "../../../src/program/targets/reach.js";
+import { ById, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import { TypeNames } from "../../../src/program/types/type-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
@@ -57,9 +59,19 @@ export function idleRows(program: Program): List<uint32> {
     let result = createList<uint32>();
     const bodies = new BodyList(program);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
-        const body: borrow<Body> = bodies.code(program, number).body;
+        const code = bodies.code(program, number);
+        const body: borrow<Body> = code.body;
         const all = allOf(body);
-        const uses = new Uses(body, all);
+        let uses = new Uses(body, all);
+        // The verifier can add error storage that only a published route names.
+        for (let i: uint32 = 0; i < code.routeCount(); i += 1) {
+            const reason = code.route(new Id<Route>(i)).reason;
+            if (is<Raising>(reason)) uses.slots.replace(reason.error.position, 1);
+            else if (is<ClosingBody>(reason)) {
+                const error = reason.error;
+                if (error !== null) uses.slots.replace(error.position, 1);
+            }
+        }
         appendRow(result, body.rows.operations.count() - all.count);
         appendRow(result, zerosIn(uses.slots));
         appendRow(result, zerosIn(uses.members));
@@ -130,38 +142,73 @@ export function languagePlaces(program: Program): List<string> {
     return move(result);
 }
 
-// What one entry needs.
-export function reachOf(program: Program, entry: uint32): Reach {
-    let entries = createList<Entry>();
-    appendRow(entries, program.rows.entries.at(new Id<Entry>(entry)));
-    return new Reach(program, entries);
+function selected(program: Program, choices: List<Choice>): Selection {
+    let selection = select(program, choices);
+    if (is<SelectionIssue>(selection)) throw new Error("Expected valid entries");
+    return move(selection);
 }
-export function reachBoth(program: Program, first: uint32, second: uint32): Reach {
-    let entries = createList<Entry>();
-    appendRow(entries, program.rows.entries.at(new Id<Entry>(first)));
-    appendRow(entries, program.rows.entries.at(new Id<Entry>(second)));
-    return new Reach(program, entries);
+
+export function reachOf(program: Program, entry: uint32): Selection {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
+    return selected(program, choices);
 }
-export function reachedExternals(reach: Reach): uint32 { return reach.externals.count(); }
+
+export function reachBoth(program: Program, first: uint32, second: uint32): Selection {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(first)));
+    appendRow<Choice>(choices, new ById(new Id<Entry>(second)));
+    return selected(program, choices);
+}
+
+export function reachedExternals(selection: Selection): uint32 {
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        if (rowAt(selection.demand, i).reason === "External") count += 1;
+    }
+    return count;
+}
+
 export function localRelease(program: Program, instance: uint32): boolean {
     const code = new BodyList(program).code(program, instance);
-    for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
-        const step = code.facts.releases.at(new Id<ReleaseStep>(i));
-        if (is<Release>(step) && !step.plain) return true;
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const work = code.action(new Id<Action>(i)).work;
+        if (is<RunEnd>(work) && !code.facts.releases.at(work.step).plain) return true;
     }
     return false;
 }
-export function reaches(reach: Reach, instance: uint32): boolean { return reach.instances.at(instance) !== 0; }
-export function linked(reach: Reach, instance: uint32): boolean { return reach.linkedInstances.at(instance) !== 0; }
-export function reachedBodies(reach: Reach): uint32 { return reach.bodies.count(); }
+export function reaches(selection: Selection, instance: uint32): boolean {
+    return selection.index.body(selection.bodies.instance(new Id<InstanceKey>(instance)));
+}
+
+export function linked(selection: Selection, instance: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const row = rowAt(selection.demand, i);
+        const subject = row.subject;
+        if (row.reason === "Link" && is<Id<InstanceKey>>(subject) && subject.position === instance) return true;
+    }
+    return false;
+}
+
+export function reachedBodies(selection: Selection): uint32 {
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < selection.bodies.count; i += 1) {
+        if (selection.index.body(i)) count += 1;
+    }
+    return count;
+}
 
 // Whether an operation of this instance can fail.
 export function failing(program: Program, instance: uint32): boolean {
     const code = new BodyList(program).code(program, instance);
     for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
-        if (code.facts.operations.at(new Id<OperationRow>(position)).fails) return true;
+        if (code.fails(new Id<OperationRow>(position))) return true;
     }
     return false;
+}
+
+export function terminal(program: Program, body: uint32): boolean {
+    return new BodyList(program).form(program, body).same(terminalForm);
 }
 
 export function waits(program: Program, body: uint32): boolean { return new BodyList(program).form(program, body).waits; }
