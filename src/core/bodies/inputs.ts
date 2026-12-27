@@ -5,11 +5,12 @@ import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, C
 import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "../operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "../operations/compute.js";
-import type { Constant } from "../storage/constant.js";
+import type { ModuleConstantId } from "../storage/key.js";
+import type { Constant, ConstantId } from "../storage/constant.js";
 import { Background, Advance, Element, Entry, Produce, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "../operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../operations/parts.js";
-import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "../storage/place.js";
+import { ElementStep, type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "../storage/place.js";
 import type { Run } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import { Split } from "../operations/split.js";
@@ -17,7 +18,7 @@ import { Borrow, Copy, Move, Pin, type Transfer, Unpin, type Write } from "../op
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 
-// A slot that an operation reads. `fixed` is true if only the loan in the slot matters and not what it refers to.
+// A slot that an operation reads. `fixed` means an identity dependency, with no read of the referent.
 // `taken` is true if the operation takes the value over, so the slot is empty afterwards.
 export class SlotInput implements ImplicitlyCopyable {
     readonly slot: SlotId;
@@ -34,9 +35,16 @@ export class SlotInput implements ImplicitlyCopyable {
     }
 }
 
+// One evaluation order for the slot, constant and module dependencies of an operation.
+export interface InputSink {
+    input(this: mut<this>, value: SlotInput): void;
+    constant(this: mut<this>, id: ConstantId): void;
+    global(this: mut<this>, id: ModuleConstantId): void;
+}
+
 // The slots that one operation reads, in the order in which a target evaluates them.
 // What the blocks inside the operation read is not included.
-export class Inputs {
+export class Inputs implements InputSink {
     private rows: List<SlotInput>;
 
     constructor() { this.rows = createList<SlotInput>(); }
@@ -44,111 +52,9 @@ export class Inputs {
     count(): uint32 { return rowCount(this.rows); }
     at(position: uint32): SlotInput { return rowAt(this.rows, position); }
 
-    private slot(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, false, null)); }
-
-    private consume(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, true, null)); }
-
-    private taken(this: mut<Inputs>, value: Taken): void {
-        if (is<Id<Slot>>(value)) this.consume(value);
-    }
-
-    private list(this: mut<Inputs>, body: BodyRows, values: Run<Taken>): void {
-        for (let position: uint32 = 0; position < values.count; position += 1) {
-            this.taken(body.taken.at(body.pool.at(values, position)));
-        }
-    }
-
-    // The slots in a place. `addressed` is true if the operation needs to know where it is, but not what it holds.
-    private place(this: mut<Inputs>, body: BodyRows, id: PlaceId, addressed: boolean): void {
-        const place = body.places.at(id);
-        const root = place.root;
-        if (is<Id<Slot>>(root)) appendRow(this.rows, new SlotInput(root, addressed && referent(body, place), false, id));
-        for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-            const step = body.steps.at(body.pool.at(place.steps, position));
-            const part = selector(step);
-            if (part !== null) this.slot(part);
-        }
-    }
-
-    private operand(this: mut<Inputs>, body: BodyRows, value: Operand): void {
-        if (is<Id<Constant>>(value)) return;
-        this.place(body, value, false);
-    }
-
-    private call(this: mut<Inputs>, body: BodyRows, call: Call): void {
-        const target = call.target;
-        if (is<ValueTarget>(target)) this.taken(target.callee);
-        this.list(body, call.inputs);
-    }
-
-    private captures(this: mut<Inputs>, body: BodyRows, captures: Run<Capture>): void {
-        for (let position: uint32 = 0; position < captures.count; position += 1) {
-            this.consume(body.captures.at(body.pool.at(captures, position)).value);
-        }
-    }
-
-    private write(this: mut<Inputs>, body: BodyRows, operation: Write): void {
-        if (body.places.at(operation.place).steps.count !== 0) this.place(body, operation.place, true);
-        this.taken(operation.value);
-    }
-
-    private transfer(this: mut<Inputs>, body: BodyRows, operation: Transfer): void {
-        if (is<Copy>(operation)) this.place(body, operation.place, false);
-        else if (is<Move>(operation)) this.place(body, operation.place, false);
-        else if (is<Borrow>(operation)) this.place(body, operation.place, true);
-        else if (is<Pin>(operation)) return;
-        else if (is<Unpin>(operation)) this.taken(operation.pin);
-        else this.write(body, operation);
-    }
-
-    private compute(this: mut<Inputs>, body: BodyRows, operation: Compute): void {
-        if (is<Arithmetic>(operation)) {
-            this.operand(body, operation.left);
-            this.operand(body, operation.right);
-        } else if (is<Compare>(operation)) {
-            this.operand(body, operation.left);
-            this.operand(body, operation.right);
-        } else if (is<OpenCompute>(operation)) {
-            this.operand(body, operation.left);
-            if (operation.right !== null) this.operand(body, operation.right);
-        } else if (is<Bound>(operation)) {
-            this.operand(body, operation.index);
-            this.operand(body, operation.length);
-        } else if (is<Unary>(operation)) this.operand(body, operation.operand);
-        else if (is<Not>(operation)) this.operand(body, operation.operand);
-        else if (is<Convert>(operation)) this.operand(body, operation.operand);
-        else if (is<Find>(operation)) {
-            this.place(body, operation.map, false);
-            this.operand(body, operation.key);
-        }
-        else this.tested(body, operation);
-    }
-
-    private tested(this: mut<Inputs>, body: BodyRows, operation: Test): void { this.place(body, operation.place, false); }
-
-    private build(this: mut<Inputs>, body: BodyRows, operation: Build): void {
-        if (is<Complete>(operation)) this.slot(operation.object);
-        else if (is<ArrayBuild>(operation)) this.list(body, operation.elements);
-        else if (is<Join>(operation)) this.list(body, operation.parts);
-        else if (is<ClosureBuild>(operation)) this.captures(body, operation.captures);
-        else if (is<InterfaceBuild>(operation)) this.consume(operation.value);
-        else if (is<Widen>(operation)) this.taken(operation.value);
-        else withoutInputs(operation);
-    }
-
-    private control(this: mut<Inputs>, body: BodyRows, operation: Control): void {
-        if (is<Await>(operation)) this.taken(operation.task);
-        else if (is<Yield>(operation)) this.taken(operation.value);
-        else if (is<Background>(operation)) this.taken(operation.value);
-        else if (is<Advance>(operation)) {
-            if (is<Produce>(operation.item)) this.consume(operation.source);
-            else this.slot(operation.source);
-        } else if (is<Choose>(operation)) this.operand(body, operation.test);
-        else if (is<Leave>(operation)) {
-            const exit = operation.exit;
-            if (is<ThrowExit>(exit)) this.taken(exit.error);
-        } else withoutInputs(operation);
-    }
+    input(this: mut<Inputs>, value: SlotInput): void { appendRow(this.rows, value); }
+    constant(this: mut<Inputs>, _id: ConstantId): void {}
+    global(this: mut<Inputs>, _id: ModuleConstantId): void {}
 
     read(this: mut<Inputs>, body: BodyRows, operation: Operation): void {
         while (this.count() !== 0) popRow(this.rows);
@@ -156,16 +62,132 @@ export class Inputs {
     }
 
     append(this: mut<Inputs>, body: BodyRows, operation: Operation): void {
-        if (is<Transfer>(operation)) this.transfer(body, operation);
-        else if (is<Compute>(operation)) this.compute(body, operation);
-        else if (is<Build>(operation)) this.build(body, operation);
-        else if (is<Parts>(operation)) {
-            this.consume(partsOf(operation));
-            if (is<Split>(operation)) this.operand(body, operation.at);
-        }
-        else if (is<Call>(operation)) this.call(body, operation);
-        else this.control(body, operation);
+        visitInputs(this, body, operation);
     }
+}
+
+function slot<S extends InputSink>(out: mut<S>, slot: SlotId): void { out.input(new SlotInput(slot, false, false, null)); }
+
+function consume<S extends InputSink>(out: mut<S>, slot: SlotId): void { out.input(new SlotInput(slot, false, true, null)); }
+
+function taken<S extends InputSink>(out: mut<S>, value: Taken): void {
+    if (is<Id<Slot>>(value)) consume(out, value);
+    else out.constant(value);
+}
+
+function list<S extends InputSink>(out: mut<S>, body: BodyRows, values: Run<Taken>): void {
+    for (let position: uint32 = 0; position < values.count; position += 1) {
+        taken(out, body.taken.at(body.pool.at(values, position)));
+    }
+}
+
+// The slots in a place. `addressed` is true if the operation needs to know where it is, but not what it holds.
+function place<S extends InputSink>(out: mut<S>, body: BodyRows, id: PlaceId, addressed: boolean, identity: boolean): void {
+    const place = body.places.at(id);
+    const root = place.root;
+    if (is<Id<Slot>>(root)) out.input(new SlotInput(root, identity || (addressed && referent(body, place)), false, id));
+    else out.global(root);
+    for (let position: uint32 = 0; position < place.steps.count; position += 1) {
+        const step = body.steps.at(body.pool.at(place.steps, position));
+        const part = selector(step);
+        if (part !== null) slot(out, part);
+        else if (is<ElementStep>(step)) {
+            const index = step.index;
+            if (is<Id<Constant>>(index)) out.constant(index);
+        }
+    }
+}
+
+function operand<S extends InputSink>(out: mut<S>, body: BodyRows, value: Operand): void {
+    if (is<Id<Constant>>(value)) { out.constant(value); return; }
+    place(out, body, value, false, false);
+}
+
+function call<S extends InputSink>(out: mut<S>, body: BodyRows, call: Call): void {
+    const target = call.target;
+    if (is<ValueTarget>(target)) taken(out, target.callee);
+    list(out, body, call.inputs);
+}
+
+function captures<S extends InputSink>(out: mut<S>, body: BodyRows, captures: Run<Capture>): void {
+    for (let position: uint32 = 0; position < captures.count; position += 1) {
+        consume(out, body.captures.at(body.pool.at(captures, position)).value);
+    }
+}
+
+function write<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Write): void {
+    if (body.places.at(operation.place).steps.count !== 0) place(out, body, operation.place, true, false);
+    taken(out, operation.value);
+}
+
+function transfer<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Transfer): void {
+    if (is<Copy>(operation)) place(out, body, operation.place, false, false);
+    else if (is<Move>(operation)) place(out, body, operation.place, false, false);
+    else if (is<Borrow>(operation)) place(out, body, operation.place, true, false);
+    else if (is<Pin>(operation)) place(out, body, operation.place, true, true);
+    else if (is<Unpin>(operation)) taken(out, operation.pin);
+    else write(out, body, operation);
+}
+
+function compute<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Compute): void {
+    if (is<Arithmetic>(operation)) {
+        operand(out, body, operation.left);
+        operand(out, body, operation.right);
+    } else if (is<Compare>(operation)) {
+        operand(out, body, operation.left);
+        operand(out, body, operation.right);
+    } else if (is<OpenCompute>(operation)) {
+        operand(out, body, operation.left);
+        if (operation.right !== null) operand(out, body, operation.right);
+    } else if (is<Bound>(operation)) {
+        operand(out, body, operation.index);
+        operand(out, body, operation.length);
+    } else if (is<Unary>(operation)) operand(out, body, operation.operand);
+    else if (is<Not>(operation)) operand(out, body, operation.operand);
+    else if (is<Convert>(operation)) operand(out, body, operation.operand);
+    else if (is<Find>(operation)) {
+        place(out, body, operation.map, false, false);
+        operand(out, body, operation.key);
+    }
+    else tested(out, body, operation);
+}
+
+function tested<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Test): void { place(out, body, operation.place, false, false); }
+
+function build<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Build): void {
+    if (is<Complete>(operation)) slot(out, operation.object);
+    else if (is<ArrayBuild>(operation)) list(out, body, operation.elements);
+    else if (is<Join>(operation)) list(out, body, operation.parts);
+    else if (is<ClosureBuild>(operation)) captures(out, body, operation.captures);
+    else if (is<InterfaceBuild>(operation)) consume(out, operation.value);
+    else if (is<Widen>(operation)) taken(out, operation.value);
+    else withoutInputs(operation);
+}
+
+function control<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Control): void {
+    if (is<Await>(operation)) taken(out, operation.task);
+    else if (is<Yield>(operation)) taken(out, operation.value);
+    else if (is<Background>(operation)) taken(out, operation.value);
+    else if (is<Advance>(operation)) {
+        if (is<Produce>(operation.item)) consume(out, operation.source);
+        else slot(out, operation.source);
+    } else if (is<Choose>(operation)) operand(out, body, operation.test);
+    else if (is<Leave>(operation)) {
+        const exit = operation.exit;
+        if (is<ThrowExit>(exit)) taken(out, exit.error);
+    } else withoutInputs(operation);
+}
+
+export function visitInputs<S extends InputSink>(out: mut<S>, body: BodyRows, operation: Operation): void {
+    if (is<Transfer>(operation)) transfer(out, body, operation);
+    else if (is<Compute>(operation)) compute(out, body, operation);
+    else if (is<Build>(operation)) build(out, body, operation);
+    else if (is<Parts>(operation)) {
+        consume(out, partsOf(operation));
+        if (is<Split>(operation)) operand(out, body, operation.at);
+    }
+    else if (is<Call>(operation)) call(out, body, operation);
+    else control(out, body, operation);
 }
 
 // A read-only run of inputs in evaluation order. Repeated slots are distinct inputs.

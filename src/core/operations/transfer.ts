@@ -54,7 +54,7 @@ export class Write implements ImplicitlyCopyable {
 }
 
 // Holds a place until the `Unpin`. Nothing may change, move or end the place or something around it. A change inside is
-// allowed. This is no access, and a target does nothing for it.
+// allowed. Resolve path dependencies without reading the value of the referent.
 export class Pin implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;

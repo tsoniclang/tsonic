@@ -12,6 +12,10 @@ export async function checkBodyForms() {
     assert.equal(api.emptyEntries(), true);
     assert.equal(api.blockOrder(), true);
     assert.equal(api.ticketTrace(), true);
+    const rows = await compileClient("test/program/ownership/forms.tsonic.ts");
+    assert.equal(rows.operationForms(), true);
+    assert.equal(rows.pathInputs(), true);
+    assert.equal(rows.builtInForms(), true);
 }
 
 // Random bodies as plain objects. A seed always gives the same body.
