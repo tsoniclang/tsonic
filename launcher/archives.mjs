@@ -193,8 +193,8 @@ function libraryFiles(source, data) {
 function stageLibrary(path) {
     const source = join(root, path), data = manifest(source);
     assert.equal(data.name, "@tsonic/" + basename(path));
-    if (path.endsWith("-csharp")) run(source, process.execPath, ["test/package.mjs"]);
     if (path === "node-rust") prepareRust(source);
+    else if (data.scripts?.prepack) run(source, "npm", ["run", "prepack"]);
     const folder = join(work, "libraries", basename(path));
     mkdirSync(folder, { recursive: true });
     for (const name of ["package.json", "LICENSE", "README.md", ...data.files]) {
