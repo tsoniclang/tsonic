@@ -441,21 +441,23 @@ zero and signed-minimum rules for every unproven divisor.
 
 ### Read-only projections and empty owners
 
-For synchronous bodies, slots/lending.ts checks an implicit projection from
-a read input or a constant already proved to refer to one. The place is
-a direct owned field or an active arm, optionally after the input loan.
-The source must be a value without identity. A copied record, union or text
-can instead bind a scoped ref readonly local when every use tests, compares,
-copies, initializes its one constant name, or supplies a read loan with
-one nested use or immediate consumption by a synchronous direct scalar reader. The reader has only
-read inputs and an owned numeric or boolean result without origins.
-Check every use of the name too. The caller keeps the root alive throughout.
-No independent owner is installed or ended. Explicit copies, language
-cleanup, changes through aliases, moves and retained arguments keep the
-ordinary path. A borrowed union input keeps its existing descriptor ABI.
-An explicit read loan introduced directly from a read input may also
-provide a narrowed arm through a single constant initializer. A ref bound
-in its original statement never moves a read across a sibling argument.
+For a call input, slots/lending.ts uses the verifier's spare bit on the
+copy. Bind a scoped readonly reference at the original evaluation point,
+including for fields in native objects. The verified loan covers the
+call and the object's storage. Omit the temporary's acquisition and
+release together. A later argument that changes the place requires the
+original snapshot. The callee's identity and result do not decide this.
+
+Plain bits need no claim. A stored frame cannot hold a CLR byref.
+A borrowed union descriptor has no whole union cell. An owned widening
+installs a different representation and consumes its input. Keep storage
+for these conversions until they can use the descriptor ABI throughout.
+
+A named constant initializer is distinct from a temporary for a call.
+An implicit direct owned field or active arm of an immutable value input
+can bind its constant by reference if all uses test, compare or copy it.
+Keep the root alive through the invocation. Explicit copies and language
+cleanup retain independent storage.
 
 A union end selects the active payload by tag. Zero owns no payload.
 A whole union transfer or completed end invalidates only its tag. Inactive
