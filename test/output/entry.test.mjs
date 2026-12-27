@@ -328,3 +328,35 @@ fn main() { send(exports::identity(3)); }`, "check");
     assert.notEqual(sent.status, 0);
     assert.match(sent.stderr, /E0277[\s\S]*cannot be sent between threads/);
 });
+
+test("kernel demand names the first selected launch before Rust provider lookup", async () => {
+    const {shared} = await import("../support/adapter.mjs");
+    const {readCases, projectOf} = await shared("read.mjs");
+    const {build} = await shared("current.mjs");
+    const [{content}] = await readCases(["modules/kernels/calls:two-arrows"]);
+    const modules = content.modules.map(row => row.module === "entry.ts" ?
+        {...row, text: row.text + "\nexport function cpu(): int32 { return 23; }"} : row);
+    const first = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
+    assert.ok(first >= 0);
+    const {program, diagnostics} = api.checkSource(build(api, {...projectOf({...content, modules}), library: true}));
+    assert.ok(program, JSON.stringify(diagnostics));
+    const names = api.programEntries(program).map(entry => entry.name);
+    for (const testBuild of [false, true]) {
+        const select = name => {
+            const options = api.createOptions();
+            options.test = testBuild;
+            api.selectEntry(options, names.indexOf(name));
+            return api.emitRust(program, options);
+        };
+        const cpu = select("cpu");
+        assert.equal(cpu.diagnostic, null);
+        assert.ok(cpu.project);
+        const {diagnostic, project} = select("run");
+        assert.equal(project, null);
+        assert.equal(diagnostic.code, "RUST_LINK");
+        assert.match(diagnostic.message, /GPU/);
+        assert.equal(diagnostic.site.source, "entry.ts");
+        assert.equal(diagnostic.site.instance, "app");
+        assert.equal(diagnostic.site.start, first);
+    }
+});

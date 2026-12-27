@@ -27,8 +27,8 @@ export function selectExports(program: Program, options: RustOptions): Selected 
         const message = at === null ? result.reason : concat(result.reason, concat(" at choice ", decimal(at)));
         return new Refusal("RUST_EXPORT", message, null);
     }
-    const providers = new Providers(result);
-    const kernel = pendingKernel(program, providers);
+    const kernel = pendingKernel(program, result);
     if (kernel !== null) return kernel;
+    const providers = new Providers(result);
     return new Selected(program, move(result), move(providers));
 }

@@ -228,19 +228,12 @@ function checked(program: Program, external: External, links: Links, link: Link 
     return link;
 }
 
-// Device availability is additive. Only a selected kernel input or a
-// request for device-site data needs the provider during host emission.
-export function pendingKernel(program: Program, providers: Providers): Refusal | null {
-    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
-        const external = program.external(providers.externals.at(i));
-        const device = external.rules.effects.device;
-        if (device !== null && device.place) {
-            return new Refusal("RUST_LINK", "Rust does not support GPU device operations. Use Mojo for GPU execution.", siteOf(program, rowAt(providers.origins, i)));
-        }
-        for (let j: uint32 = 0; j < rowCount(external.rules.inputs.parameters); j += 1) {
-            if (rowAt(external.rules.inputs.parameters, j).calls.kernel) {
-                return new Refusal("RUST_LINK", "Rust does not support GPU kernel launches. Use Mojo for GPU execution.", siteOf(program, rowAt(providers.origins, i)));
-            }
+// A device instance carries the host launch site in checked demand.
+export function pendingKernel(program: Program, selection: Selection): Refusal | null {
+    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+        const row = rowAt(selection.demand, i);
+        if (row.reason === "Placement" || row.reason === "Device" || row.reason === "DeviceCode") {
+            return new Refusal("RUST_LINK", "Rust does not support GPU kernel launches. Use Mojo for GPU execution.", siteOf(program, row.origin));
         }
     }
     return null;
