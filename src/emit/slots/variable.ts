@@ -1,24 +1,23 @@
 import { Id } from "@base/identity/id";
-import type { IdList } from "@base/identity/list";
+import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { Begin, Complete } from "@core/operations/build";
 import { Call, ValueTarget } from "@core/operations/call";
-import { Choose, type Exit, Leave, Protect, ReturnExit } from "@core/operations/control";
-import { following, readSlot } from "./access.js";
+import { type Exit, Leave, Protect, ReturnExit } from "@core/operations/control";
+import { following, occupied, readSlot } from "./access.js";
 import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
-import { ArmStep, ElementStep, type PlaceId } from "@core/storage/place";
-import { type Continuation, Either, type ScopeExit } from "@core/bodies/release";
-import { CaptureSlot, InputSlot, isResult, isTemporary, type Slot, type SlotId, SlotUse } from "@core/storage/slot";
-import { Borrow, Copy, Write } from "@core/operations/transfer";
+import { ElementStep, type PlaceId } from "@core/storage/place";
+import { Edge } from "@core/bodies/edge";
+import { Returning, Value, type Waiting } from "@core/bodies/ways";
+import { type Action, type ScopeExit, Select } from "@core/bodies/release";
+import { InputSlot, isResult, isTemporary, type Slot, type SlotId, SlotUse } from "@core/storage/slot";
+import { Borrow, Write } from "@core/operations/transfer";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import { LoanSources } from "@program/loans/sources";
 import { type Outline, Spot } from "@program/rows/outline";
-import type { Releases } from "@program/targets/releases";
-import { plainType } from "../../layout/shape.js";
-import { onlyArm } from "../../layout/union.js";
+import type { Projection } from "@program/targets/control/releases";
 import { guarded, passes } from "../control/finalizer.js";
 import type { Levels } from "./level.js";
 import type { Literals } from "./literal.js";
@@ -28,12 +27,12 @@ import type { Source } from "../frame/source.js";
 
 // The operation behind which the releases of a way out are written: the outermost `try` with a finalizer that is inside of the
 // scope and around the operation of the exit, or this operation.
-function behind(source: Source, outline: Outline, exit: ScopeExit): OperationId {
-    let result = exit.edge.operation;
+function behind(source: Source, outline: Outline, exit: ScopeExit, edge: Edge): OperationId {
+    let result = edge.operation;
     let block = outline.spot(result).block;
     while (block !== 0) {
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
-        if (source.defers(owner, exit.edge.way) && !outline.last(block) && !guarded(outline, owner, exit.scope)) result = owner;
+        if (source.defers(owner, edge.way) && !outline.last(block) && !guarded(outline, owner, exit.scope)) result = owner;
         block = outline.spot(owner).block;
     }
     return result;
@@ -49,8 +48,6 @@ export class Variables {
     private writers: Uint32Vector;
     private starts: Uint32Vector;
     private reads: Uint32Vector;
-    // By operation, the optional to take, or a mark on a choice around it. Empty without a candidate.
-    private ends: Uint32Vector;
     // One for a result slot of which every write is followed by the return.
     private direct: Uint32Vector;
     // One for the error of a handler, which the `except` declares.
@@ -62,7 +59,7 @@ export class Variables {
     // Whether the operation does its part of a use after its point.
     private behind: boolean;
 
-    constructor(source: Source, outline: Outline, levels: Levels, releases: Releases, literals: Literals) {
+    constructor(source: Source, outline: Outline, levels: Levels, projection: Projection, literals: Literals) {
         const rows: borrow<Body> = source.code.body;
         const count = rows.slotCount();
         this.blocks = zeros(count);
@@ -70,17 +67,18 @@ export class Variables {
         this.writers = zeros(count);
         this.starts = zeros(count);
         this.reads = zeros(count);
-        this.ends = zeros(0);
         this.direct = zeros(count);
         this.caught = zeros(count);
         this.spread = zeros(count);
         this.mentions = new Mentions();
         this.behind = false;
         this.operations(source, outline, levels, literals);
-        for (let position: uint32 = 0; position < source.code.facts.exits.count(); position += 1) {
+        for (let position: uint32 = 0; position < source.code.exitCount(); position += 1) {
             const exit = source.code.exit(new Id<ScopeExit>(position));
-            const late = levels.operation(behind(source, outline, exit));
-            this.exit(source, levels, releases, exit, late);
+            const edge = source.code.start(exit.start).site;
+            if (!is<Edge>(edge)) continue;
+            const late = levels.operation(behind(source, outline, exit, edge));
+            this.actions(source, levels, projection, exit, late);
         }
         const left = this.left(source, outline, levels);
         this.outlast(source, outline, levels, left);
@@ -100,9 +98,6 @@ export class Variables {
                 continue;
             }
             if (is<Begin>(operation) && part) continue;
-            if (is<Copy>(operation) && this.ends.count() === 0 && canTake(source, operation) !== null) {
-                this.ends = endings(source, outline);
-            }
             // A named loan reads its place at the uses of the loan.
             if (is<Borrow>(operation) && source.named(operation.result) !== null) continue;
             const inputs = source.code.uses(id);
@@ -147,21 +142,32 @@ export class Variables {
         for (let position: uint32 = 0; position < slots.count(); position += 1) this.write(levels, slots.at(position), id);
     }
 
-    // The releases on a way out use their owners after the operation, and those of a scope around a finalizer behind it.
-    private exit(this: mut<Variables>, source: Source, levels: Levels, releases: Releases, exit: ScopeExit, late: Spot): void {
+    // A retained end extends the native lifetime through its interval, including both branches of Select.
+    private actions(this: mut<Variables>, source: Source, levels: Levels, projection: Projection, exit: ScopeExit, spot: Spot): void {
         this.behind = true;
-        this.list(source, levels, releases, releases.of(exit.releases), late);
-        const spot = levels.operation(exit.edge.operation);
-        this.list(source, levels, releases, releases.of(source.code.facts.operations.at(exit.edge.operation).previous), spot);
-    }
-
-    private list(this: mut<Variables>, source: Source, levels: Levels, releases: Releases, first: uint32, spot: Spot): void {
-        for (let list = first; list !== 0; list = releases.rest(list)) {
-            const step = source.code.release(releases.first(list));
-            if (is<Either>(step)) {
-                this.list(source, levels, releases, releases.of(step.first), spot);
-                this.list(source, levels, releases, releases.of(step.second), spot);
-            } else this.place(source, levels, step.place, spot);
+        let pending = new IdList<Action>();
+        const first = exit.first;
+        if (first !== null) pending.append(first);
+        const after = exit.after;
+        while (pending.count() !== 0) {
+            const id = pending.pop();
+            if (after !== null && after.same(id)) continue;
+            const action = source.code.action(id);
+            const next = action.then;
+            if (next !== null) pending.append(next);
+            if (!projection.work(id)) continue;
+            const work = action.work;
+            if (is<Select>(work)) {
+                const yes = work.yes;
+                const no = work.no;
+                if (yes !== null) pending.append(yes);
+                if (no !== null) pending.append(no);
+            }
+            const inputs = source.code.uses(id);
+            for (let i: uint32 = 0; i < inputs.count; i += 1) {
+                const slot = readSlot(source.code, source.code.use(source.code.at(inputs, i)));
+                if (slot !== null) this.use(source, levels, slot, spot);
+            }
         }
     }
 
@@ -240,7 +246,7 @@ export class Variables {
     private first(source: Source, levels: Levels, slot: uint32): boolean {
         if (this.writers.at(slot) === 0) return false;
         const id = new Id<OperationRow>(this.writers.at(slot) - 1);
-        if (source.code.facts.operations.at(id).previous !== null) return false;
+        if (occupied(source.code, id)) return false;
         const written = levels.operation(id);
         return written.block + 1 === this.blocks.at(slot) && written.position === this.positions.at(slot);
     }
@@ -255,14 +261,6 @@ export class Variables {
             this.reads.replace(position, 1);
         }
     }
-
-    // A copy that can take the optional ends its lifetime in the output.
-    lastOptional(id: OperationId): SlotId | null {
-        return this.settles(id) ? new Id<Slot>(this.ends.at(id.position) - 1) : null;
-    }
-
-    // Earlier operands must be read before a take, including when the take is in an arm of a choice.
-    settles(id: OperationId): boolean { return this.ends.count() !== 0 && this.ends.at(id.position) !== 0; }
 
     // Whether something uses the value after it was written.
     read(slot: SlotId): boolean { return this.reads.at(slot.position) !== 0; }
@@ -306,9 +304,11 @@ export class Variables {
 function delayed(source: Source, outline: Outline): Uint32Vector {
     const rows: borrow<Body> = source.code.body;
     let result = zeros(rows.slotCount());
-    for (let position: uint32 = 0; position < source.code.facts.continuations.count(); position += 1) {
-        const value = source.code.facts.continuations.at(new Id<Continuation>(position)).value;
-        if (value !== null) result.replace(value.position, 1);
+    for (let position: uint32 = 0; position < source.code.waitingCount(); position += 1) {
+        const reason = source.code.waiting(new Id<Waiting>(position)).reason;
+        if (!is<Returning>(reason)) continue;
+        const value = reason.result;
+        if (is<Value>(value)) result.replace(value.slot.position, 1);
     }
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
         const operation = rows.row(id).operation;
@@ -334,43 +334,4 @@ function returnedSlot(rows: Body, id: OperationId): SlotId | null {
     if (!is<Leave>(operation)) return null;
     const exit = operation.exit;
     return is<ReturnExit>(exit) ? exit.value : null;
-}
-
-// Only a whole optional in owned storage. A planned release still needs the owner on its way out.
-function canTake(source: Source, operation: Copy): SlotId | null {
-    if (operation.written || !source.slot(operation.result).content.owned() || source.named(operation.result) !== null) return null;
-    const place = source.place(operation.place);
-    const root = place.root;
-    if (!is<Id<Slot>>(root) || place.steps.count !== 1 || plainType(source.program, place.type)) return null;
-    const row = source.slot(root);
-    if (!row.content.owned() || is<CaptureSlot>(row.role) || isResult(row) || source.layout.releasing.has(row.type)) return null;
-    const rows: borrow<Body> = source.code.body;
-    const step = rows.step(rows.at(place.steps, 0));
-    return is<ArmStep>(step) && onlyArm(source.program, row.type) !== null ? root : null;
-}
-
-// The common answer includes the uses of loans and spare copies. Mark only its exact last read.
-function endings(source: Source, outline: Outline): Uint32Vector {
-    const rows: borrow<Body> = source.code.body;
-    const loans = new LoanSources(source.program, source.layout.contents, source.code);
-    const uses = loans.lastOperations(source.code, outline);
-    let result = zeros(rows.operationCount());
-    for (let slot: uint32 = 0; slot < uses.count(); slot += 1) {
-        const last = uses.at(slot);
-        if (last === 0) continue;
-        const id = new Id<OperationRow>(last - 1);
-        const operation = rows.row(id).operation;
-        if (!is<Copy>(operation)) continue;
-        const owner = canTake(source, operation);
-        if (owner === null || owner.position !== slot) continue;
-        result.replace(id.position, slot + 1);
-        const scope = outline.scope(source.slot(owner).scope);
-        let block = outline.spot(id).block;
-        while (block !== scope) {
-            const around = new Id<OperationRow>(outline.owner(block) - 1);
-            if (is<Choose>(rows.row(around).operation)) result.replace(around.position, 1);
-            block = outline.spot(around).block;
-        }
-    }
-    return move(result);
 }

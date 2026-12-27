@@ -14,7 +14,7 @@ import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId } from "@core/operations/operation";
 import { FieldStep, type Place, type PlaceId, SharedStep, TargetStep } from "@core/storage/place";
-import { Either, type ReleaseStep } from "@core/bodies/release";
+import { type Action, RunEnd } from "@core/bodies/release";
 import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Pin } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
@@ -96,7 +96,7 @@ export class Source {
         this.pins = zeros(count);
         this.nulls = zeros(count);
         this.holes = new IdList<Place>();
-        for (let position: uint32 = 0; position < code.facts.releases.count(); position += 1) this.end(new Id<ReleaseStep>(position));
+        for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
         const writes = resultCounts(code);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
@@ -158,9 +158,11 @@ export class Source {
     }
 
     // A planned release of a type without a hook. The nesting of the shared compiler does not see it.
-    private end(this: mut<Source>, id: Id<ReleaseStep>): void {
-        const step = this.code.release(id);
-        if (is<Either>(step) || !step.plain || !this.layout.releasing.has(step.type)) return;
+    private end(this: mut<Source>, id: Id<Action>): void {
+        const work = this.code.action(id).work;
+        if (!is<RunEnd>(work)) return;
+        const step = this.code.release(work.step);
+        if (!step.plain || !this.layout.releasing.has(step.type)) return;
         const root = this.code.body.place(step.place).root;
         if (is<Id<Slot>>(root)) this.kept.replace(root.position, 1);
     }

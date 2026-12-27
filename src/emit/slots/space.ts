@@ -5,29 +5,31 @@ import { Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Test } from "@core/operations/compute";
 import { BreakExit, ContinueExit, Leave, Loop } from "@core/operations/control";
-import { wayLeft } from "@core/bodies/edge";
+import { Edge, wayLeft } from "@core/bodies/edge";
 import type { Outline } from "@program/rows/outline";
 import type { Constant } from "@core/storage/constant";
 import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
 import { ArmStep, type Place, type PlaceId } from "@core/storage/place";
-import { ByFlag, Either, type ReleaseList, type ReleaseListId, type ReleaseStep, type ScopeExit } from "@core/bodies/release";
+import { type Action, type ActionId, Always, EndRemaining, Lose, RunEnd, type ScopeExit, Select, type Work } from "@core/bodies/release";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Move, Write } from "@core/operations/transfer";
+import { Possible, type Start, Value } from "@core/bodies/ways";
+import { appendRow, createList, type List } from "@platform/list";
+import type { Retained } from "@program/targets/control/releases";
 import type { Verified } from "@core/bodies/verified";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import type { Releasing } from "../../layout/release.js";
 
 // An outer jump leaves each scope between an intervening loop and its target.
 // Keep the outermost such scope per loop. Block numbers grow towards the inside.
-function crossing(rows: Body, outline: Outline, exit: ScopeExit, scopes: mut<Uint32Vector>): boolean {
-    if (!exit.edge.way.same(wayLeft)) return false;
-    const leave = rows.row(exit.edge.operation).operation;
+function crossing(rows: Body, outline: Outline, exit: ScopeExit, edge: Edge, scopes: mut<Uint32Vector>): boolean {
+    const leave = rows.row(edge.operation).operation;
     if (!is<Leave>(leave)) return false;
     const jump = leave.exit;
     const target = is<BreakExit>(jump) ? jump.loop : is<ContinueExit>(jump) ? jump.loop : null;
     if (target === null) return false;
     const scope = outline.scope(exit.scope);
-    let block = outline.spot(exit.edge.operation).block;
+    let block = outline.spot(edge.operation).block;
     let crossed = false;
     while (block !== 0 && block !== scope) {
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
@@ -52,9 +54,8 @@ export class Spaces {
         this.marks = zeros(code.body.slotCount());
         let endless = false;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const facts = code.facts.operations.at(id);
             const operation = code.body.row(id).operation;
-            if (is<Call>(operation) && !facts.completes) endless = true;
+            if (is<Call>(operation) && !code.completes(id)) endless = true;
             if (is<Test>(operation)) this.tested(code.body, releasing, operation.place);
             if (is<Move>(operation)) this.part(code.body, operation.place);
             this.absence(code.body, releasing, operation);
@@ -63,8 +64,8 @@ export class Spaces {
         if (code.body.loopCount() > 1) this.jumps(code, outline);
         // Mojo follows the fields of out self except when a release depends on a flag or an order of arrival.
         if (object !== null) this.marks.replace(object.position, 0);
-        for (let position: uint32 = 0; position < code.facts.releases.count(); position += 1) {
-            this.release(code, releasing, new Id<ReleaseStep>(position), object);
+        for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
+            this.release(code, releasing, code.action(new Id<Action>(position)).work, object);
         }
     }
 
@@ -72,11 +73,17 @@ export class Spaces {
     private jumps(this: mut<Spaces>, code: Verified, outline: Outline): void {
         let scopes = zeros(code.body.loopCount());
         let crossed = false;
-        for (let position: uint32 = 0; position < code.facts.exits.count(); position += 1) {
-            const exit = code.exit(new Id<ScopeExit>(position));
-            if (!crossing(code.body, outline, exit, scopes)) continue;
-            crossed = true;
-            this.list(code, exit.releases);
+        for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+            const start = new Id<Start>(i);
+            const edge = code.start(start).site;
+            if (!is<Edge>(edge) || !edge.way.same(wayLeft) || !is<Possible>(code.answer(start))) continue;
+            const exits = code.exits(start);
+            for (let j: uint32 = 0; j < exits.count; j += 1) {
+                const exit = code.exit(code.at(exits, j));
+                if (!crossing(code.body, outline, exit, edge, scopes)) continue;
+                crossed = true;
+                this.interval(code, exit.first, exit.after);
+            }
         }
         if (!crossed) return;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -126,28 +133,30 @@ export class Spaces {
     }
 
     // An owner that is there only on some ways, or one of which only parts are left.
-    private release(this: mut<Spaces>, code: Verified, releasing: Releasing, id: Id<ReleaseStep>, object: SlotId | null): void {
-        const step = code.release(id);
-        if (is<Either>(step)) {
-            this.list(code, step.first);
-            this.list(code, step.second);
-            return;
+    private release(this: mut<Spaces>, code: Verified, releasing: Releasing, work: Work, object: SlotId | null): void {
+        if (is<Select>(work)) {
+            this.interval(code, work.yes, null);
+            this.interval(code, work.no, null);
         }
+        if (is<EndRemaining>(work)) this.marks.replace(code.remaining(work.parts).source.position, 1);
+        if (!is<RunEnd>(work)) return;
+        const step = code.release(work.step);
         const place = code.body.place(step.place);
-        const conditional = is<ByFlag>(step.when);
+        const conditional = !is<Always>(step.when);
         const root = place.root;
         if (!conditional && (place.steps.count === 0 || (object !== null && is<Id<Slot>>(root) && root.same(object)))) return;
         if (conditional && step.plain && !releasing.has(step.type)) return;
         this.mark(code.body, step.place);
     }
 
-    private list(this: mut<Spaces>, code: Verified, first: ReleaseListId | null): void {
+    // The two branches of Select end before their common continuation. Each Select is visited in id order.
+    private interval(this: mut<Spaces>, code: Verified, first: ActionId | null, after: ActionId | null): void {
         let next = first;
-        while (next !== null) {
-            const row: ReleaseList = code.facts.lists.at(next);
-            const step = code.release(row.step);
-            if (!is<Either>(step)) this.mark(code.body, step.place);
-            next = row.rest;
+        while (next !== null && (after === null || !next.same(after))) {
+            const action = code.action(next);
+            const work = action.work;
+            if (is<RunEnd>(work)) this.mark(code.body, code.release(work.step).place);
+            next = action.then;
         }
     }
 
@@ -164,15 +173,26 @@ export class Spaces {
         if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) this.marks.replace(root.position, 1);
     }
 
-    // By step of the releases: one if the output writes it though the program has nothing to do there. Its storage is a `Space`, which
-    // it empties, or the type has a planned release without a hook, such as one that contains itself.
-    kept(code: Verified, releasing: Releasing): Uint32Vector {
-        let marks = zeros(code.facts.releases.count());
-        for (let position: uint32 = 0; position < marks.count(); position += 1) {
-            const step = code.release(new Id<ReleaseStep>(position));
-            if (!is<Either>(step) && (this.owns(code.body, step.place) || releasing.has(step.type))) marks.replace(position, 1);
+    // Give project the action identities requiring physical storage work, including a lost result.
+    kept(code: Verified, releasing: Releasing): List<Retained> {
+        let kept = createList<Retained>();
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            const id = new Id<Action>(i);
+            const work = code.action(id).work;
+            if (is<RunEnd>(work)) {
+                const step = code.release(work.step);
+                if (this.owns(code.body, step.place) || releasing.has(step.type)) appendRow<Retained>(kept, id);
+            } else if (is<EndRemaining>(work)) {
+                const source = code.remaining(work.parts).source;
+                if (this.has(source) || releasing.has(code.body.slot(source).type)) appendRow<Retained>(kept, id);
+            } else if (is<Lose>(work)) {
+                const result = work.result;
+                if (is<Value>(result) && result.mode.owned() && (this.has(result.slot) || releasing.has(result.type))) {
+                    appendRow<Retained>(kept, id);
+                }
+            }
         }
-        return move(marks);
+        return move(kept);
     }
 
     has(slot: Id<Slot>): boolean { return this.marks.at(slot.position) !== 0; }

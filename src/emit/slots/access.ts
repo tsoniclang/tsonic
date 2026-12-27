@@ -1,7 +1,8 @@
 import type { Id } from "@base/identity/id";
 import { Edge, wayCompleted } from "@core/bodies/edge";
 import { type Use, usePut, type Verified } from "@core/bodies/verified";
-import { Next, Possible, Suspend } from "@core/bodies/ways";
+import { FirstStore } from "@core/bodies/release";
+import { Next, Possible, Replace, Suspend } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { Place } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
@@ -44,6 +45,17 @@ export function pauses(code: Verified, id: OperationId): boolean {
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const key = code.at(starts, i);
         if (is<Suspend>(code.start(key).site) && is<Possible>(code.answer(key))) return true;
+    }
+    return false;
+}
+
+// A conditional replacement cannot be a Mojo variable declaration.
+export function occupied(code: Verified, id: OperationId): boolean {
+    const starts = code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const key = code.at(starts, i);
+        if (!is<Replace>(code.start(key).site) || !is<Possible>(code.answer(key))) continue;
+        if (!is<FirstStore>(code.replaced(key))) return true;
     }
     return false;
 }

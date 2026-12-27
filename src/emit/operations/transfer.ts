@@ -146,12 +146,6 @@ export function transfer(frame: mut<Frame>, source: Source, variables: Variables
 
 function copy(frame: mut<Frame>, source: Source, variables: Variables, operation: Copy): void {
     if (source.named(operation.result) !== null) return;
-    const last = variables.lastOptional(frame.current);
-    if (last !== null) {
-        const owner = whole(frame, source, last);
-        const value = armOut(frame.link, source.slot(last).type, source.slot(operation.result).type, owner);
-        return give(frame, source, variables, operation.result, new Result(value, false));
-    }
     const spot = placeSpot(frame, source, operation.place);
     const spare = source.spare(frame.current, operation.result);
     if (spare && (!source.nested(operation.result) || !frame.late)) {

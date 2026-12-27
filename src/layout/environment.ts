@@ -6,7 +6,7 @@ import { ClosureBuild } from "@core/operations/build";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { OperationRow } from "@core/operations/operation";
 import type { Slot } from "@core/storage/slot";
-import { Release, type ReleaseStep } from "@core/bodies/release";
+import { type Action, RunEnd } from "@core/bodies/release";
 import type { FunctionEnd, Verified } from "@core/bodies/verified";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { BodyList } from "@program/rows/body-list";
@@ -54,9 +54,11 @@ export class Environments {
         let known = new IdList<ClosureKey>();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code: borrow<Verified> = bodies.code(program, body);
-            for (let position: uint32 = 0; position < code.facts.releases.count(); position += 1) {
-                const step = code.release(new Id<ReleaseStep>(position));
-                if (is<Release>(step) && releasing.throws(step.type)) mark(known, code.end(step.place));
+            for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
+                const work = code.action(new Id<Action>(position)).work;
+                if (!is<RunEnd>(work)) continue;
+                const step = code.release(work.step);
+                if (releasing.throws(step.type)) mark(known, code.end(step.place));
             }
         }
         // A known release can itself end functions in the environment.
