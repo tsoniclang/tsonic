@@ -78,7 +78,7 @@ Run the same generator with a throwing inner finalizer and an enclosing catch tw
   checks allocation boundaries, alignment and provenance directly. The client initializes standard output, the current
   thread handle and emitted lazy statics outside the count. The file
   metadata lists these statics directly from the output tree. The cost
-  client uses the ordinary allocator.
+  timing client uses the ordinary allocator.
 - Match Mojo seeds for closures, nested releases, chains, generics and combinations. Aim below 25 minutes. Use `TSONIC_FULL=1` for all seeds.
 - Check late provider messages, power and ready order under that section. Test Parse, Join, AsNumber, literal `$1`, split with captures and empty hits against Results.
 
@@ -212,7 +212,7 @@ For a checked read, inspect the emitted path too. One comparison selects
 failure or one read of the requested element. Never initialize a temporary
 to zero or form a pointer to a substitute element.
 
-- Count allocations against handwritten Rust, allowing only a sequence block. Check `await one()` without a separate handle and `[...move(xs)]` without an element pass.
+- For every existing timing pair, run its same calls separately in release with `support/heap.rs`. Warm both, observe one complete invocation per side including disposal, compare answers and report the difference of the allocation counter for each side. Require no more allocations than handwritten Rust apart from a sequence block. Keep the allocator out of the timing binary. Check `await one()` without a separate handle and `[...move(xs)]` without an element pass.
 - **Size of a frame.** Measure the generated and handwritten `nested` futures with `size_of_val` before polling. The generated frame may be at most 1.5 times the handwritten size.
 - **Time of the build.** The lines for each second of `rustc` are recorded for the compiler, and a run that is 1.5 times slower than the recorded one is looked at.
 
