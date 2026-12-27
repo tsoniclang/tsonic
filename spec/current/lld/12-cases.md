@@ -14,7 +14,8 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | --- | --- | --- |
 | `test/owners/collections.d.mts` | The declarations of PairIndex, TextIndex and Uint32Vector that `test/owners/client.d.mts` exports to tests by name | Exposing the local type aliases or implementing their operations |
 | `test/owners/probes.mjs` | Read the declarations of the client and follow its re-exports of values once per declaration file to generate calls into the compiler | Type-only exports and direct platform operations of `providers.mjs`, which the JavaScript view supplies |
-| `test/cases/corpus/<group>/<path>.json` | the cases about one subject | results that a compiler produced and nobody checked |
+| `test/cases/corpus/<group>/<path>.json` | the rules and expectations of the cases about one subject | results that a compiler produced and nobody checked |
+| `test/cases/corpus/<group>/<path>/<case>.ts`, `<case>/<instance>/<module>.ts` | the program of a case with one module, and each module of a case with several | expectations |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
 | `test/cases/read.test.mjs` | Repeated structured inputs and distinct module keys in case comparisons | Emitting code |
 | `test/cases/attributes.mjs` | a described library marker imported under an alias, accepted by the shared compiler | each target's support and refusal at the marker |
@@ -305,7 +306,7 @@ This measures presence in the checked bodies of clients that run and whose resul
 | `text` | characters, conversion, members, positions, templates and joining |
 | `unknown` | values of unknown type, accepted uses and refusals |
 
-Paths below are relative to `test/cases/corpus`. A group can have files of its own and folders for larger subjects. A subject can have subfolders. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
+Paths below are relative to `test/cases/corpus`. The programs of a file stand in the folder of the same name beside it ([format](details/12-case-format.md)), and the table does not list them. The limit of 20 files in a folder does not count them. A group can have files of its own and folders for larger subjects. A subject can have subfolders. Each file contains the rules for its named part of the subject. Select either the whole group or one path prefix. A comparison that names an intended difference gives its full path, including the subject even when the other entries in its list have the same group.
 
 | Group and subject | Files |
 | --- | --- |

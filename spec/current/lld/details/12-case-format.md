@@ -29,7 +29,7 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 
 | Field | Meaning | If absent |
 | --- | --- | --- |
-| `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts` | `modules` is present |
+| `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts`. Written only for a text with repeated parts | `modules` is present, or the program is in its file |
 | `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
@@ -40,6 +40,8 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
 
 Keep each subject together within the file limit in section 10 of the high-level design. Write short calls, places and lists together on a line. Source lines in a list remain separate strings so that their line breaks and offsets are exact.
+
+A program is in files of its own. The case `name` of `loans/origins/kept-inputs.json` has its text in `loans/origins/kept-inputs/name.ts`. If it has `modules`, a row without `text`, `bytes` and `repeat` has its text in `loans/origins/kept-inputs/name/<instance>/<module>.ts`. The file has exactly the characters of the program, so offsets count from its first one. A case stays complete in the JSON file if it has a text with repeated parts, bytes that are not UTF-8, no module, or two modules with the same name. The reader refuses any other program in the JSON file, a missing file and a file that no case names.
 
 A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Apply the substitution to text, preserving non-text fields such as the `form` flag. Large programs are written with parts.
 
