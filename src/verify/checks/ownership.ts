@@ -153,8 +153,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         } else if (is<ArrayBuild>(row)) listed(this.records, row.type, operation);
         else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
         else if (is<Background>(row)) delivered(this.records, this.body, row.value, operation);
-        else if (is<Yield | Advance>(row)) this.deliver(row, operation);
-        const outstanding: Taken | null = is<Await>(row) ? row.task : is<Yield>(row) ? row.value : is<Advance>(row) ? row.source : null;
+        const outstanding: Taken | null = is<Await>(row) ? row.task
+            : is<Yield | Advance>(row) ? this.deliver(row, operation) : null;
         if (is<Id<Slot>>(outstanding) && this.fallible.slot(outstanding)) {
             this.fallible.note(null, operation, this.records.recording.point);
         }
@@ -162,13 +162,16 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     // An item of an asynchronous sequence can be left behind before somebody has taken it.
-    private deliver(this: mut<Ownership>, row: Yield | Advance, operation: OperationId): void {
+    private deliver(this: mut<Ownership>, row: Yield | Advance, operation: OperationId): Taken | null {
         if (is<Advance>(row)) {
             const item = row.item;
-            if (is<Produce>(item) && item.waits) delivered(this.records, this.body, item.value, operation);
-        } else if (this.records.evidence.form().waits && is<Id<Slot>>(row.value)) {
-            delivered(this.records, this.body, row.value, operation);
+            if (!is<Produce>(item) || !item.waits) return null;
+            delivered(this.records, this.body, item.value, operation);
+            return row.source;
         }
+        if (!this.records.evidence.form().waits) return null;
+        if (is<Id<Slot>>(row.value)) delivered(this.records, this.body, row.value, operation);
+        return row.value;
     }
 
     // The parts of the place that the operation reads or replaces, or of the object that it completes.
