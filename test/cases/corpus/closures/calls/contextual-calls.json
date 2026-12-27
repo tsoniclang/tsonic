@@ -70,7 +70,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL06", "at": "(x: int32) => x", "start": 147, "end": 162, "related": [{ "at": "step: (x: T) => int32", "start": 43, "end": 64 }] }
+            { "code": "CALL06", "at": "(x: int32) => x", "start": 147, "end": 162, "related": [{ "at": "true", "start": 164, "end": 168 }] }
           ]
         },
         {

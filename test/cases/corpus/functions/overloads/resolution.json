@@ -309,7 +309,7 @@
             }
           ],
           "refused": [
-            { "code": "CALL06", "at": "right", "start": 120, "end": 125, "related": [{ "module": ["app", "library"], "at": "right: Columns<K,N>", "start": 298, "end": 317 }] }
+            { "code": "CALL06", "at": "right", "start": 120, "end": 125, "related": [{ "at": "left", "start": 113, "end": 117 }] }
           ]
         },
         {
@@ -371,7 +371,7 @@
             }
           ],
           "refused": [
-            { "code": "CALL06", "at": "right", "start": 120, "end": 125, "related": [{ "module": ["app", "library"], "at": "right: Columns<K,N>", "start": 298, "end": 317 }] }
+            { "code": "CALL06", "at": "right", "start": 120, "end": 125, "related": [{ "at": "left", "start": 113, "end": 117 }] }
           ]
         },
         {

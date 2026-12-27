@@ -105,16 +105,15 @@ export class Solution {
 
     array(operand: ArrayOperand): borrow<Brackets, this> { return rowAt(this.arrays, operand.position); }
 
-    private conflict(context: Context, call: PartialCall, index: uint32, reports: mut<Reports>): void {
+    private conflict(context: Context, solution: Inference, index: uint32, reports: mut<Reports>): void {
         if (reports.stopped()) return;
         const syntax = context.bindings.syntax();
-        const parameter = this.invocation.parameter(context.bindings, call.callee.declaration, index);
-        reports.report(Finding.plain(issueCALL06, syntax.span(this.invocation.argument(context.bindings, index)), syntax.span(parameter)));
+        const related = solution.conflict() ?? this.invocation.parameter(context.bindings, solution.call.callee.declaration, index);
+        reports.report(Finding.plain(issueCALL06, syntax.span(this.invocation.argument(context.bindings, index)), syntax.span(related)));
     }
 
     // What the types of the values say, or what the written parts of the arrows say.
     private evidence(context: mut<Context>, rows: TypedRows, solution: mut<Inference>, arrows: boolean, reports: mut<Reports>): boolean {
-        const call = solution.call;
         const count = this.invocation.count();
         if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(this.invocation.call))) return false;
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -125,7 +124,7 @@ export class Solution {
                 const input = solution.input(i);
                 if (!array.sound) return false;
                 if (array.tell(context, solution, input, false, reports)) continue;
-                this.conflict(context, call, i, reports);
+                this.conflict(context, solution, i, reports);
                 return false;
             }
             const node = this.invocation.argument(context.bindings, i);
@@ -144,19 +143,18 @@ export class Solution {
             }
             const pattern = solution.input(i);
             if (solution.match(context, pattern, given, node, reports)) continue;
-            this.conflict(context, call, i, reports);
+            this.conflict(context, solution, i, reports);
             return false;
         }
         return true;
     }
 
     private defaults(context: mut<Context>, solution: mut<Inference>, reports: mut<Reports>): boolean {
-        const call = solution.call;
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const listed = this.listed(i);
             const input = solution.input(i);
             if (listed !== null && !this.array(listed).tell(context, solution, input, true, reports)) {
-                this.conflict(context, call, i, reports);
+                this.conflict(context, solution, i, reports);
                 return false;
             }
             const number = this.number(i);
@@ -166,7 +164,7 @@ export class Solution {
             const node = this.invocation.argument(context.bindings, i);
             const slot = solution.taker(context, input, node, reports);
             if (solution.literal(slot, type, node)) continue;
-            this.conflict(context, call, i, reports);
+            this.conflict(context, solution, i, reports);
             return false;
         }
         return true;
@@ -182,8 +180,8 @@ export class Solution {
             if (solution.match(context, input.type, ungroup(context.bindings.syntax(), node), node, reports)) continue;
             if (!reports.stopped()) {
                 const syntax = context.bindings.syntax();
-                const parameter = quotedNode(context.bindings, solution.call.callee.declaration, index);
-                reports.report(Finding.plain(issueCALL06, syntax.span(node), syntax.span(parameter)));
+                const related = solution.conflict() ?? quotedNode(context.bindings, solution.call.callee.declaration, index);
+                reports.report(Finding.plain(issueCALL06, syntax.span(node), syntax.span(related)));
             }
             return false;
         }
@@ -235,8 +233,8 @@ export class Solution {
         const size = context.headers.types().extent(array);
         if (solution.match(context, size, count, call, reports)) return true;
         const syntax = context.bindings.syntax();
-        const parameter = this.invocation.parameter(context.bindings, id, rest);
-        if (!reports.stopped()) reports.report(Finding.plain(issueCALL06, syntax.span(call), syntax.span(parameter)));
+        const related = solution.conflict() ?? this.invocation.parameter(context.bindings, id, rest);
+        if (!reports.stopped()) reports.report(Finding.plain(issueCALL06, syntax.span(call), syntax.span(related)));
         return false;
     }
 

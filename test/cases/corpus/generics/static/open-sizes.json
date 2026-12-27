@@ -174,7 +174,7 @@
               "start": 276,
               "end": 277,
               "at": "b",
-              "related": [{"start": 54, "end": 65, "at": "b: int32[N]"}]
+              "related": [{"at": "a", "start": 273, "end": 274}]
             }
           ]
         },
@@ -195,7 +195,7 @@
               "start": 228,
               "end": 229,
               "at": "b",
-              "related": [{"start": 54, "end": 65, "at": "b: int32[N]"}]
+              "related": [{"at": "a", "start": 225, "end": 226}]
             }
           ]
         },
@@ -217,7 +217,7 @@
               "start": 285,
               "end": 286,
               "at": "b",
-              "related": [{"start": 54, "end": 65, "at": "b: int32[N]"}]
+              "related": [{"at": "a", "start": 282, "end": 283}]
             }
           ]
         },

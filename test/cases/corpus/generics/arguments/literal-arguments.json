@@ -323,7 +323,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CALL06", "at": "big", "start": 131, "end": 134, "related": [{ "at": "x: T", "start": 52, "end": 56 }] }
+            { "code": "CALL06", "at": "big", "start": 131, "end": 134, "related": [{ "at": "[\"a\"]", "start": 124, "end": 129 }] }
           ]
         },
         {
@@ -346,7 +346,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CALL06", "at": "[1]", "start": 139, "end": 142, "related": [{ "at": "ys: T[N]", "start": 55, "end": 63 }] }
+            { "code": "CALL06", "at": "[1]", "start": 139, "end": 142, "related": [{ "at": "[1, 2]", "start": 131, "end": 137 }] }
           ]
         },
         {

@@ -15,7 +15,19 @@ function inferenceDomainTests(client, check, accepted) {
         assert.equal(client().instanceCount(program), 3);
     });
 
-    test("a contradiction names the argument and formal that could not agree", () => {
+    test("a literal tree in an array waits for the domain, an explicitly typed element fixes it", () => {
+        const source = value => `
+            function take<T>(a: T[], b: T): void {}
+            export function run(x: int64): void { take([${value}], x); }
+        `;
+        accepted(check({ "entry.ts": source("1 + 2") }));
+        const text = source("int32(3)");
+        const result = check({ "entry.ts": text });
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+            [["CALL06", text.indexOf("x);"), text.indexOf("[int32(3)]")]]);
+    });
+
+    test("a contradiction relates the later argument to the first argument that fixed the type", () => {
         for (const pair of ["u, i", "i, u", "1, 1.5", "1.5, 1"]) {
             const text = `
                 function take<T>(a: T, b: T): void {}
@@ -24,7 +36,7 @@ function inferenceDomainTests(client, check, accepted) {
             const result = check({ "entry.ts": text });
             assert.equal(result.program, null);
             assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-                [["CALL06", text.indexOf(pair) + pair.indexOf(", ") + 2, text.indexOf("b: T")]]);
+                [["CALL06", text.indexOf(pair) + pair.indexOf(", ") + 2, text.indexOf(pair)]]);
         }
     });
 }

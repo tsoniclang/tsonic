@@ -162,7 +162,7 @@
               "at": "(x: string) => x === \"\"",
               "start": 136,
               "end": 159,
-              "related": [{ "at": "b: ast<(x: T) => boolean>", "start": 44, "end": 69 }]
+              "related": [{ "at": "(x: int32) => x > 1", "start": 115, "end": 134 }]
             }
           ]
         },

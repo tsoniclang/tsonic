@@ -48,7 +48,7 @@
             "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Index<N>):void{}function run(rows:Rows<boolean,3>,position:Index<2>):void{observeRow(rows,position);}export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL06", "at": "position", "start": 235, "end": 243, "related": [{ "at": "position:Index<N>", "start": 136, "end": 153 }] }
+            { "code": "CALL06", "at": "position", "start": 235, "end": 243, "related": [{ "at": "rows", "start": 230, "end": 234 }] }
           ]
         },
         {
@@ -59,7 +59,7 @@
             "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Index<N>):void{}function run<N extends comptime<uint32>,M extends comptime<uint32>>(rows:Rows<boolean,N>,position:Index<M>):void{observeRow(rows,position);}export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL06", "at": "position", "start": 290, "end": 298, "related": [{ "at": "position:Index<N>", "start": 136, "end": 153 }] }
+            { "code": "CALL06", "at": "position", "start": 290, "end": 298, "related": [{ "at": "rows", "start": 285, "end": 289 }] }
           ]
         }
       ]

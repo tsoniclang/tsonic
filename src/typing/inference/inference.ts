@@ -102,6 +102,9 @@ export class Inference {
 
     input(position: uint32): TypeId { return this.inputs.at(position); }
 
+    // The earlier argument when two equations contradict one another.
+    conflict(): NodeId | null { return this.slots.clash; }
+
     // Asks the claims of the types that stand at the inputs and of those that were found for a bounded parameter. Null after a
     // finding, and otherwise whether there is a new type.
     claim(this: mut<Inference>, context: mut<Context>, questions: owned<List<Question>>, bounds: List<BoundPattern>, node: NodeId,

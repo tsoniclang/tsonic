@@ -90,14 +90,14 @@
           "name": "nested-never-neither-yields-another-1",
           "source": "class Box<T>{}function same<T>(first:Box<T>,second:Box<T>):void{}function run(left:Box<never>,right:Box<boolean>):void{same(left,right);}export function main(): void {}",
           "refused": [
-            { "code": "CALL06", "at": "right", "start": 129, "end": 134, "related": [{ "at": "second:Box<T>", "start": 44, "end": 57 }] }
+            { "code": "CALL06", "at": "right", "start": 129, "end": 134, "related": [{ "at": "left", "start": 124, "end": 128 }] }
           ]
         },
         {
           "name": "nested-never-neither-yields-another-2",
           "source": "class Box<T>{}function same<T>(first:Box<T>,second:Box<T>):void{}function run(left:Box<never>,right:Box<boolean>):void{same(right,left);}export function main(): void {}",
           "refused": [
-            { "code": "CALL06", "at": "left", "start": 130, "end": 134, "related": [{ "at": "second:Box<T>", "start": 44, "end": 57 }] }
+            { "code": "CALL06", "at": "left", "start": 130, "end": 134, "related": [{ "at": "right", "start": 124, "end": 129 }] }
           ]
         },
         {

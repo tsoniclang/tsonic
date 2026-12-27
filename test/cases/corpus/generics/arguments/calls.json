@@ -44,22 +44,22 @@
         {
           "name": "literal-domains-wait-for-typed-2",
           "source": "function combine<T>(left:T,right:T):void{}function use(a:uint32,b:int32):void{combine(1,1.5);}export function main(): void {}",
-          "refused": [{ "code": "CALL06", "at": "1.5", "start": 88, "end": 91, "related": [{ "at": "right:T", "start": 27, "end": 34 }] }]
+          "refused": [{ "code": "CALL06", "at": "1.5", "start": 88, "end": 91, "related": [{ "at": "1", "start": 86, "end": 87 }] }]
         },
         {
           "name": "literal-domains-wait-for-typed-3",
           "source": "function combine<T>(left:T,right:T):void{}function use(a:uint32,b:int32):void{combine(1.5,1);}export function main(): void {}",
-          "refused": [{ "code": "CALL06", "at": "1", "start": 90, "end": 91, "related": [{ "at": "right:T", "start": 27, "end": 34 }] }]
+          "refused": [{ "code": "CALL06", "at": "1", "start": 90, "end": 91, "related": [{ "at": "1.5", "start": 86, "end": 89 }] }]
         },
         {
           "name": "literal-domains-wait-for-typed-4",
           "source": "function combine<T>(left:T,right:T):void{}function use(a:uint32,b:int32):void{combine(a,b);}export function main(): void {}",
-          "refused": [{ "code": "CALL06", "at": "b", "start": 88, "end": 89, "related": [{ "at": "right:T", "start": 27, "end": 34 }] }]
+          "refused": [{ "code": "CALL06", "at": "b", "start": 88, "end": 89, "related": [{ "at": "a", "start": 86, "end": 87 }] }]
         },
         {
           "name": "literal-domains-wait-for-typed-5",
           "source": "function combine<T>(left:T,right:T):void{}function use(a:uint32,b:int32):void{combine(b,a);}export function main(): void {}",
-          "refused": [{ "code": "CALL06", "at": "a", "start": 88, "end": 89, "related": [{ "at": "right:T", "start": 27, "end": 34 }] }]
+          "refused": [{ "code": "CALL06", "at": "a", "start": 88, "end": 89, "related": [{ "at": "b", "start": 86, "end": 87 }] }]
         },
         {
           "name": "literal-domains-wait-for-typed-6",

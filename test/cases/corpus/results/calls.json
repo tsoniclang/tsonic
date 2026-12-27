@@ -260,7 +260,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CALL06", "at": "z", "start": 62, "end": 63, "related": [{ "at": "y: T", "start": 26, "end": 30 }] }
+            { "code": "CALL06", "at": "z", "start": 62, "end": 63, "related": [{ "at": "x", "start": 59, "end": 60 }] }
           ]
         },
         {

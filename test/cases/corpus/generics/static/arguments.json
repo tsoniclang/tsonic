@@ -319,7 +319,7 @@
         {
           "name": "same-static-term-flows-through-2",
           "source": "class Dim<N extends comptime<uint32>>{}type Shape<N extends comptime<uint32>>=Dim<N>;function merge<N extends comptime<uint32>>(left:Shape<N>,right:Dim<N>):uint32{return width<N>();}function width<N extends comptime<uint32>>():uint32{return N;}function run():uint32{return merge(new Dim<2>(),new Dim<3>());}export function main(): void {}",
-          "refused": [{"code": "CALL06", "at": "new Dim<3>()", "start": 292, "end": 304, "related": [{"at": "right:Dim<N>", "start": 142, "end": 154}]}]
+          "refused": [{"code": "CALL06", "at": "new Dim<3>()", "start": 292, "end": 304, "related": [{"at": "new Dim<2>()", "start": 279, "end": 291}]}]
         },
         {
           "name": "same-static-term-flows-through-3",

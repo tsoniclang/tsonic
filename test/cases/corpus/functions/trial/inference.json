@@ -48,7 +48,7 @@
           "name": "missing-contradictory-equation-cannot-be-2",
           "source": "function factory<T>(op:(arg:T)=>T):T{while(true){}}function apply<T>(value:T,op:(arg:T)=>T):origins<T,value>{return op(value);}function bad(value:int8):int8{return apply(value, (arg:int32)=>arg);}export function main(): void {}",
           "refused": [
-            { "code": "CALL06", "at": "(arg:int32)=>arg", "start": 177, "end": 193, "related": [{ "at": "op:(arg:T)=>T", "start": 77, "end": 90 }] }
+            { "code": "CALL06", "at": "(arg:int32)=>arg", "start": 177, "end": 193, "related": [{ "at": "value", "start": 170, "end": 175 }] }
           ]
         }
       ]
