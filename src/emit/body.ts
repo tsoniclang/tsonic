@@ -136,8 +136,8 @@ export class Writer {
         const output = tree.addStatement(action);
         if (failed === null) out.append(output);
         else {
-            const empty = tree.block(new IdList<Statement>());
-            out.append(tree.addStatement(new Guarded(empty, output, null, failed, true)));
+            const completes = starts(code, id, wayCompleted).count() !== 0;
+            out.append(tree.addStatement(new Guarded(output, failed, completes)));
         }
     }
 

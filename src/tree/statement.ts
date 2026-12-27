@@ -169,18 +169,14 @@ export class Handled implements ImplicitlyCopyable {
 }
 
 export class Guarded implements ImplicitlyCopyable {
-    readonly before: Block;
-    readonly action: Id<Statement> | null;
-    readonly after: Block | null;
+    readonly action: Id<Statement>;
     readonly failed: Block;
-    readonly fallible: boolean;
+    readonly completes: boolean;
 
-    constructor(first: Block, action: Id<Statement> | null, last: Block | null, failed: Block, fallible: boolean) {
-        this.fallible = fallible;
-        this.before = first;
+    constructor(action: Id<Statement>, failed: Block, completes: boolean) {
         this.action = action;
-        this.after = last;
         this.failed = failed;
+        this.completes = completes;
     }
 }
 

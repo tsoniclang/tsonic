@@ -4,7 +4,7 @@ import type { BuiltInTarget, Call } from "@core/operations/call";
 import { kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
-import { Bound } from "@core/operations/compute";
+import { Bound, through } from "@core/operations/compute";
 import { Split } from "@core/operations/split";
 import type { OperationId } from "@core/operations/operation";
 import { is, type uint32, type mut } from "@platform/core";
@@ -67,7 +67,8 @@ export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     args.append(length);
     args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
     const run = tree.expressions.run(args);
-    return new Evaluate(tree.expressions.add(new Builtin("tsonic_runtime::slice::check", run, true)));
+    const check = row.comparison.same(through) ? "tsonic_runtime::slice::split_check" : "tsonic_runtime::slice::check";
+    return new Evaluate(tree.expressions.add(new Builtin(check, run, true)));
 }
 
 export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Pair | null {

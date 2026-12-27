@@ -131,35 +131,23 @@ export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
 }
 
 function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
-    sequence(out, tree, row.before);
-    const id = row.action;
-    if (id !== null) {
-        const action = tree.statementAt(id);
-        if (is<Selection>(action)) selectElement(out, tree, action, row.failed);
-        else if (!row.fallible) statement(out, tree, action);
-        else if (is<Assign>(action) || is<Pair>(action) || is<Evaluate>(action)) {
-            if (is<Pair>(action)) pair(out, tree, action);
-            if (is<Assign>(action)) {
-                if (tree.bindings.at(action.target).manual) out.text("unsafe { ");
-                out.text(binding(tree, action.target));
-                out.text(tree.bindings.at(action.target).manual ? ".write(" : " = ");
-            }
-            out.text("match ");
-            printExpression(out, tree, is<Assign>(action) ? action.value : is<Pair>(action) ? action.value : action.value, false);
-            out.text(" { Ok(value) => value, Err(error) => {");
-            out.depth += 1;
-            out.line();
-            failureExit(out, tree, row.failed);
-            out.depth -= 1;
-            out.line();
-            out.text(is<Assign>(action) && tree.bindings.at(action.target).manual ? "} }) };" : "} };");
-        } else throw new Error("A failure edge requires a fallible action");
+    const action = tree.statementAt(row.action);
+    if (is<Selection>(action)) return selectElement(out, tree, action, row.failed);
+    if (!is<Assign>(action) && !is<Pair>(action) && !is<Evaluate>(action)) {
+        throw new Error("A failure edge requires a fallible action");
     }
-    const after = row.after;
-    if (after !== null && after.count !== 0) {
-        out.line();
-        sequence(out, tree, after);
+    const manual = row.completes && is<Assign>(action) && tree.bindings.at(action.target).manual;
+    if (row.completes && is<Pair>(action)) pair(out, tree, action);
+    if (row.completes && is<Assign>(action)) {
+        if (manual) out.text("unsafe { ");
+        out.text(binding(tree, action.target));
+        out.text(manual ? ".write(" : " = ");
     }
+    out.text("match ");
+    printExpression(out, tree, is<Assign>(action) ? action.value : is<Pair>(action) ? action.value : action.value, false);
+    out.text(row.completes ? " { Ok(value) => value, Err(error) => " : " { Ok(_) => unreachable!(), Err(error) => ");
+    block(out, tree, row.failed);
+    out.text(manual ? " }) };" : " };");
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: Storage): void {

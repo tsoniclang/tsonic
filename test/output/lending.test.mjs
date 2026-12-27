@@ -458,3 +458,26 @@ test("a producer restores its owner only when the request delivers an item", () 
     assert.match(body, /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, value\) => \{\s*\1 = Some\(rest\);/);
     assert.match(body, /Advance::Exhausted =>/);
 });
+
+test("insertion admits the end and element access still excludes it", () => {
+    const { project, diagnostic } = emit(`
+        export function read(i: uint32): int32 {
+            let xs: int32[] = [4];
+            xs.insert(i, 7);
+            return xs[i];
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /slice::split_check\([\s\S]*list::insert\([\s\S]*slice::check\(/);
+});
+
+test("an impossible success diverges before a branch rejoins its sibling", () => {
+    const { project, diagnostic } = emit(`
+        function stop(): never { throw new Error("stop"); }
+        export function run(p: boolean): int32 { return p ? stop() : 1; }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    assert.match(body, /Ok\(_\) => unreachable!\(\), Err\(error\) =>/);
+});
