@@ -228,7 +228,7 @@ Use `arrival(route)` and P0 “The complete way out”. `continuations(protect)`
 | Closer | return to the closer or throw its final error |
 | Stop | terminate with no recipient or pending work |
 
-For `try { return f() } finally { g() }` use that JS directly if loss of the result needs no code. Otherwise retain a separate result and run Lose at its exact cut. A handler local to g leaves the pending transfer alone. A skipped handler rethrows under closing. Only the last completed edge or Empty finishes a block. Never add an extra finalizer exit.
+For `try { return f() } finally { g() }` use that JS directly if loss of the result needs no code. Otherwise retain a separate result and run Lose at its exact cut. A handler local to g leaves the pending transfer alone. When a body has handlers and a close can propagate an error, keep one bit for passing that error over native catches. Set it from the selected transfer, including FailedEnd. A Closer with an error or a saved ClosingBody with an error passes through. A Handler, an ordinary failure or a close without an error does not. A skipped catch rethrows. Once a catch is skipped all active outer catches also enclose that suspension. Local failures inside cleanup get their own transfer. Restore the saved decision only at ResumeWaiting. A replacement uses its own decision. A jump follows its checked arrival at the loop. Only the last completed edge or Empty finishes a block. Never add an extra finalizer exit.
 
 ## 9. Loops over values
 
