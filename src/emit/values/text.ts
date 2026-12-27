@@ -32,7 +32,7 @@ import { binary, type ExpressionId, integer, invoke, invoke1, reference } from "
 import type { Frame } from "../frame/frame.js";
 import { viewed } from "../adapters/view.js";
 import { numberKind, typed } from "./number.js";
-import { input, inputType, plainCall, seen } from "../slots/operand.js";
+import { input, inputType, plainCall, seen, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 
 // Null for a text. It is the only constant that does not name its type.
@@ -82,17 +82,20 @@ function suffix(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
 // Save all computations before the first change, even a failing call in the last part.
 export function append(frame: mut<Frame>, source: Source, place: PlaceId, operation: Join): void {
     const rows: borrow<Body> = source.code.body;
+    const target = placeValue(frame, source, place);
+    const base = variableOf(frame, target);
     let parts = new IdList<Expression>();
     for (let position: uint32 = 1; position < operation.parts.count; position += 1) {
         const value = rows.taken(rows.at(operation.parts, position));
         const text = suffix(frame, source, value);
-        if (operation.parts.count === 2 || is<Reference | TextLiteral>(frame.link.tree.expressions.at(text))) parts.append(text);
+        const input = variableOf(frame, text);
+        const same = input !== null && base !== null && input.same(base);
+        if (!same && (operation.parts.count === 2 || is<Reference | TextLiteral>(frame.link.tree.expressions.at(text)))) parts.append(text);
         else {
             const type = frame.link.plain(intrinsicString);
             parts.append(frame.keep(text, type));
         }
     }
-    const target = placeValue(frame, source, place);
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value = binary(frame.link.tree, operatorAdd, target, parts.at(position));
         frame.statement(new Assign(target, value));

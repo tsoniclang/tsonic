@@ -25,6 +25,21 @@ export async function run(early: boolean): Task<int32> {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
 });
 
+test("storage replacement through a mutable input frees the previous list", async () => {
+    const cases = [{
+        name: "append into a mutable input",
+        source: `function grow(xs: mut<int32[]>): void { xs = [...xs, 9]; }
+export function run(): int32 {
+    let values: int32[] = [3, 7];
+    grow(values);
+    return values[0] + values[2];
+}`,
+        calls: [{ call: "run", gives: 12 }],
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+});
+
 test("a direct call reads the function only when it needs an environment", () => {
     const folder = scratch("direct");
     write(folder, "main.ts", `function twice(f: (n: int32) => int32): int32 { return f(f(1)); }

@@ -181,7 +181,7 @@ export class Spaces {
             const work = code.action(id).work;
             if (is<RunEnd>(work)) {
                 const step = code.release(work.step);
-                if (this.owns(code.body, step.place) || releasing.has(step.type)) appendRow<Retained>(kept, id);
+                if (this.manual(code.body, step.place, releasing)) appendRow<Retained>(kept, id);
             } else if (is<EndRemaining>(work)) {
                 const source = code.remaining(work.parts).source;
                 if (this.has(source) || releasing.has(code.body.slot(source).type)) appendRow<Retained>(kept, id);
@@ -197,10 +197,11 @@ export class Spaces {
 
     has(slot: Id<Slot>): boolean { return this.marks.at(slot.position) !== 0; }
 
-    // Whether the place belongs to a slot in a `Space`.
-    private owns(rows: Body, place: PlaceId): boolean {
-        const root = rows.place(place).root;
-        return is<Id<Slot>>(root) && this.has(root);
+    // The same choice governs the retained old end and the native store at Install.
+    manual(rows: Body, place: PlaceId, releasing: Releasing): boolean {
+        const old = rows.place(place);
+        const root = old.root;
+        return releasing.has(old.type) || (is<Id<Slot>>(root) && this.has(root));
     }
 }
 

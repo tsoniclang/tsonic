@@ -194,7 +194,7 @@ export class Writer {
         if (this.plan.literals.has(id)) this.literal(operation);
         else if (is<Write>(operation) && start !== null) {
             const released = this.scopes.previous(this.frame, start);
-            if (is<FirstStore>(source.code.replaced(start))) {
+            if (is<FirstStore>(source.code.replaced(start)) || !this.plan.spaces.manual(source.code.body, operation.place, source.layout.releasing)) {
                 transfer(this.frame, source, variables, operation);
                 this.include(released);
             } else replace(this.frame, source, operation, released, this.scopes.throws(start));
