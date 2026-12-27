@@ -19,9 +19,9 @@ import { type BinaryOperator, type UnaryOperator, operatorAdd, operatorAnd, oper
 import { Routine } from "../../src/tree/routine.js";
 import { Rows } from "../../src/tree/rows.js";
 import type { Run } from "../../src/tree/run.js";
-import { Assign, Evaluate, If, jumpBreak, jumpContinue, Handler, Protect, Raise, Return, Variable, While, type Statement } from "../../src/tree/statement.js";
+import { Assign, Capturing, Evaluate, If, jumpBreak, jumpContinue, Handler, Protect, Raise, Return, Variable, While, type Statement } from "../../src/tree/statement.js";
 import { Tree } from "../../src/tree/tree.js";
-import { Parameter, type Convention, conventionChange, conventionOwn, conventionRead, Outcome, Type } from "../../src/tree/type.js";
+import { MethodType, Parameter, SignatureInput, type Convention, conventionChange, conventionOwn, conventionRead, Outcome, Type } from "../../src/tree/type.js";
 
 // Builds a tree from plain numbers and texts, so that the tests can generate any tree.
 // A list is gathered first and taken by the next row that needs it.
@@ -224,3 +224,35 @@ export function start(module: string, name: string, fails: boolean): Start {
 }
 export function startPath(made: Start): string { return made.file.path; }
 export function startText(made: Start): string { return made.file.text; }
+
+
+// A producer constrained by a callable and a nested consumer in its caller.
+export function producer(builder: mut<Builder>, name: uint32, visit: uint32, value: uint32, body: uint32): void {
+    const number = typeOf(builder, "Int32");
+    const result = new Outcome(typeOf(builder, "Bool"), null);
+    const generic = builder.tree.bindings.add(new Binding("Action"));
+    const item = new Parameter(conventionOwn, binding(value), number);
+    let tail = new IdList<Parameter>();
+    tail.append(builder.tree.parameters.add(item));
+    const bound = new MethodType(new SignatureInput(conventionChange, number), builder.tree.parameters.run(tail), result, false);
+    const none = builder.tree.types.run(new IdList<Type>());
+    const constraint = builder.tree.types.add(new Type(bound, none));
+    const callback = typeFromBinding(builder, generic.position);
+    builder.parameters.append(builder.tree.parameters.add(new Parameter(conventionRead, binding(visit), callback)));
+    const run = builder.tree.parameters.run(builder.parameters);
+    builder.parameters.clear();
+    let routine = new Routine(run, result, block(builder, body), false, null);
+    routine.generic = new Parameter(conventionRead, generic, constraint);
+    builder.tree.items.add(new FunctionItem(binding(name), routine));
+}
+
+export function visitor(builder: mut<Builder>, name: uint32, input: uint32, body: uint32): uint32 {
+    const run = builder.tree.parameters.run(builder.parameters);
+    builder.parameters.clear();
+    let reads = new IdList<Binding>();
+    reads.append(binding(input));
+    const result = new Outcome(typeOf(builder, "Bool"), null);
+    const routine = new Routine(run, result, block(builder, body), false, null);
+    const captures = builder.tree.bindings.run(reads);
+    return add(builder, new Capturing(binding(name), routine, captures));
+}

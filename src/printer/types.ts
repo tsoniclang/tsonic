@@ -48,7 +48,9 @@ export class TypePrinter {
 
     // `deinit self` takes an owner. A thin function type spells this `var`.
     private method(this: mut<TypePrinter>, type: MethodType): void {
-        this.out.text(type.receiver.convention.same(conventionEnd) ? "def(var " : "def(");
+        this.out.text("def(");
+        if (type.receiver.convention.same(conventionEnd)) this.out.text("var ");
+        else this.convention(type.receiver.convention);
         this.type(type.receiver.type);
         const inputs = type.parameters;
         for (let i: uint32 = 0; i < inputs.count; i += 1) {
@@ -59,7 +61,7 @@ export class TypePrinter {
         }
         this.out.text(")");
         this.raises(type.outcome.error);
-        this.out.text(" thin -> ");
+        this.out.text(type.thin ? " thin -> " : " -> ");
         const result = type.outcome.value;
         if (result === null) this.out.text("None");
         else this.type(result);

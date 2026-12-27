@@ -219,7 +219,9 @@ class Submission {
         inner.append(link.tree.addStatement(new If(active, guarded, null)));
         const name = link.tree.bindings.add(new Binding(concat("kernel_", decimal(entry.position))));
         const closure = link.tree.block(inner);
-        this.body.append(link.tree.addStatement(new Capturing(name, closure)));
+        const parameters = link.tree.parameters.run(new IdList<Parameter>());
+        const routine = new Routine(parameters, new Outcome(null, null), closure, false, null);
+        this.body.append(link.tree.addStatement(new Capturing(name, routine, null)));
         const value = reference(link.tree, name);
         const enqueue = method1(link.tree, this.plan, "enqueue", value);
         this.body.append(link.tree.addStatement(new Evaluate(enqueue, true)));

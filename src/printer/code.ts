@@ -165,9 +165,27 @@ export class Code {
         if (row.defaultNone) this.text.out.text(" = None");
     }
 
+    private captures(this: mut<Code>, reads: Run<Binding> | null): void {
+        if (reads === null) return this.text.out.text(" {var}");
+        this.text.out.text(" {");
+        for (let i: uint32 = 0; i < reads.count; i += 1) {
+            const input = this.tree.bindings.item(reads, i);
+            this.text.out.text("imm ");
+            this.name(input);
+            this.text.out.text(", ");
+        }
+        this.text.out.text("mut}");
+    }
+
     // Everything of a function after its name. A function of a struct has `self` first.
-    routine(this: mut<Code>, routine: Routine, method: Method | null): void {
+    routine(this: mut<Code>, routine: Routine, method: Method | null, nested: Capturing | null): void {
         const mark = this.text.names.enter();
+        const generic = routine.generic;
+        if (generic !== null) {
+            this.text.out.text("[");
+            this.parameter(generic);
+            this.text.out.text("]");
+        }
         this.text.out.text("(");
         if (method !== null) {
             this.text.names.receiver(true);
@@ -185,6 +203,7 @@ export class Code {
             this.parameter(row);
         }
         this.text.out.text(")");
+        if (nested !== null) this.captures(nested.reads);
         const labels = routine.labels;
         if (labels !== null && labels.symbol !== null) this.text.out.text(" abi(.c)");
         this.text.raises(routine.outcome.error);
@@ -230,7 +249,7 @@ export class Code {
             this.labels(method.routine);
             this.text.out.text("def ");
             this.text.out.text(method.name);
-            this.routine(method.routine, method);
+            this.routine(method.routine, method, null);
         }
         this.text.out.depth -= 1;
     }
@@ -318,8 +337,7 @@ export class Code {
         if (is<Capturing>(row)) {
             this.text.out.text("def ");
             this.name(row.binding);
-            this.text.out.text("() {var}:");
-            return this.block(row.body);
+            return this.routine(row.routine, null, row);
         }
         if (is<Inferred>(row)) {
             this.text.out.text(row.reference ? "ref " : "var ");

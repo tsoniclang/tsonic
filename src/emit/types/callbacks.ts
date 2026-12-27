@@ -38,7 +38,7 @@ export class CallbackTable {
         const form = valueType(link, type);
         const row = link.tree.methods.at(method);
         const receiver = new SignatureInput(row.self, form);
-        const signature = link.plain(new MethodType(receiver, row.routine.parameters, row.routine.outcome));
+        const signature = link.plain(new MethodType(receiver, row.routine.parameters, row.routine.outcome, true));
         const name = row.name;
         const field = new StructField(concat(name, link.names.structs.at(type).name), signature);
         this.fields.append(link.tree.fields.add(field));

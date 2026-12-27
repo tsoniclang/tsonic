@@ -46,7 +46,7 @@ function printItem(code: mut<Code>, item: Item): void {
         code.labels(item.routine);
         code.text.out.text("def ");
         code.name(item.binding);
-        code.routine(item.routine, null);
+        code.routine(item.routine, null, null);
     } else if (is<AliasItem>(item)) {
         code.text.out.text("comptime ");
         code.name(item.binding);

@@ -85,13 +85,15 @@ export class Parameter implements ImplicitlyCopyable {
     }
 }
 
-// The method's parameter run and outcome, with an explicit receiver for its thin function type.
+// A callable bound or a thin method address, with the leading argument separate.
 export class MethodType implements ImplicitlyCopyable {
+    readonly thin: boolean;
     readonly receiver: SignatureInput;
     readonly parameters: Run<Parameter>;
     readonly outcome: Outcome;
 
-    constructor(receiver: SignatureInput, parameters: Run<Parameter>, outcome: Outcome) {
+    constructor(receiver: SignatureInput, parameters: Run<Parameter>, outcome: Outcome, thin: boolean) {
+        this.thin = thin;
         this.receiver = receiver;
         this.parameters = parameters;
         this.outcome = outcome;

@@ -3,6 +3,8 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Block } from "./block.js";
 import type { Expression } from "./expression.js";
+import type { Routine } from "./routine.js";
+import type { Run } from "./run.js";
 import type { Type } from "./type.js";
 
 // `used` is false if the expression has a value that nothing needs. Mojo wants to see that in the text.
@@ -110,14 +112,17 @@ export type { Jump };
 export const jumpBreak = new Jump("break");
 export const jumpContinue = new Jump("continue");
 
-// A nested nullary function capturing the values it uses.
+// A kernel takes its captures by value. A round reads the listed inputs
+// and can change its other captures for the duration of the call.
 export class Capturing implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
-    readonly body: Block;
+    readonly routine: Routine;
+    readonly reads: Run<Binding> | null;
 
-    constructor(binding: Id<Binding>, body: Block) {
+    constructor(binding: Id<Binding>, routine: Routine, reads: Run<Binding> | null) {
         this.binding = binding;
-        this.body = body;
+        this.routine = routine;
+        this.reads = reads;
     }
 }
 
