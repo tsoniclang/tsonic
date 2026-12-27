@@ -41,7 +41,6 @@ function keepResults(source: mut<Source>, projection: Projection): void {
 export class Plan {
     readonly appends: Appends;
     readonly outline: Outline;
-    readonly spaces: Spaces;
     readonly projection: Projection;
     readonly levels: Levels;
     readonly literals: Literals;
@@ -72,7 +71,6 @@ export class Plan {
         this.variables = move(variables);
         this.points = move(points);
         this.homes = move(homes);
-        this.spaces = move(spaces);
         this.projection = move(projection);
         this.outline = move(outline);
         this.levels = move(levels);

@@ -354,6 +354,32 @@ export class Scopes {
         if (rest !== null) include(frame, rest);
     }
 
+    // Projection can retain a field end even when its type needs no
+    // generated destructor. Only a retained end makes the place vacant.
+    endsOld(operation: OperationId): boolean {
+        const rows = departures(this.source.code, operation, null);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) {
+            const route = this.route(rows.at(i));
+            if (this.beforeInstall(this.source.code.route(route).first)) return true;
+        }
+        return false;
+    }
+
+    private beforeInstall(first: ActionId | null): boolean {
+        let current = first;
+        while (current !== null) {
+            const id: ActionId = current;
+            const row = this.source.code.action(id);
+            current = row.then;
+            const work = row.work;
+            if (is<Install>(work)) return false;
+            if (!this.plan.projection.work(id)) continue;
+            if (is<RunEnd>(work)) return true;
+            if (is<Select>(work) && (this.beforeInstall(work.yes) || this.beforeInstall(work.no))) return true;
+        }
+        return false;
+    }
+
     replace(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId, store: Id<Statement> | null): void {
         const rows = departures(this.source.code, operation, null);
         this.follow(frame, rows, null, store);

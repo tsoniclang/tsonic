@@ -247,8 +247,8 @@ export class Spaces {
     partial(slot: Id<Slot>): boolean { return this.marks.at(slot.position) === 2; }
     has(slot: Id<Slot>): boolean { return this.marks.at(slot.position) !== 0; }
 
-    // The same choice governs the retained old end and the native store at Install.
-    manual(rows: Body, place: PlaceId, releasing: Releasing): boolean {
+    // Request storage work here. The shared projection also retains language ends.
+    private manual(rows: Body, place: PlaceId, releasing: Releasing): boolean {
         const old = rows.place(place);
         const root = old.root;
         return releasing.has(old.type) || (is<Id<Slot>>(root) && this.has(root));

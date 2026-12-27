@@ -150,7 +150,7 @@ function copy(frame: mut<Frame>, source: Source, variables: Variables, operation
 
 export function store(frame: mut<Frame>, source: Source, plan: Plan, scopes: mut<Scopes>, operation: Write): void {
     const id = frame.current;
-    if (occupied(source.code, id) && plan.spaces.manual(source.code.body, operation.place, source.layout.releasing)) {
+    if (occupied(source.code, id) && scopes.endsOld(id)) {
         // A failing preparation uses its own edge. The old end has a different
         // route, including Install before any remaining owner can be ended.
         const store = prepared(frame, source, operation);

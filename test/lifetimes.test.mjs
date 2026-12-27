@@ -40,6 +40,33 @@ export function run(): int32 {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
 });
 
+test("a retained field end consumes the previous entry before installing its replacement", async () => {
+    const cases = [{
+        name: "replace storage with a counted field",
+        source: `class Entry {
+    items: string[];
+    flag: Shared<Atomic<boolean>>;
+    constructor(text: string) {
+        this.items = [text];
+        this.flag = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    }
+}
+class Holder {
+    entry: Entry;
+    constructor() { this.entry = new Entry("old"); }
+    replace(this: mut<Holder>): void { this.entry = new Entry("new"); }
+}
+export function run(): string {
+    let holder = new Holder();
+    holder.replace();
+    return holder.entry.items[0];
+}`,
+        calls: [{ call: "run", gives: "new" }],
+    }];
+    const { counts } = await runSet(engine(), cases, { runAll });
+    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
+});
+
 test("a direct call reads the function only when it needs an environment", () => {
     const folder = scratch("direct");
     write(folder, "main.ts", `function twice(f: (n: int32) => int32): int32 { return f(f(1)); }
