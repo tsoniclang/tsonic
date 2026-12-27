@@ -8,7 +8,7 @@ import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { Action, type ActionId, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
     Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start, Shorten,
-    type StartId, Suspend, type Waiting } from "../../core/bodies/release.js";
+    type StartId, type Waiting } from "../../core/bodies/release.js";
 import { type Subject, usePut, useTake, type Verified } from "../../core/bodies/verified.js";
 import { BlockWalk } from "../../core/bodies/walk.js";
 import { Value } from "../../core/bodies/ways.js";
@@ -22,7 +22,7 @@ import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import { type ConditionFacts, type Conditions, checkedConditions } from "../places/conditions.js";
 import { dutyNothing } from "../state/evidence.js";
 import { settled } from "../state/state.js";
-import { localDuty, marker, Occupants, plainReceiver, positionOf, receiverDuty, retainedDuty, Rounds } from "./occupants.js";
+import { localDuty, marker, Occupants, plainReceiver, positionOf, receiverDuty, retainedDuty, Rounds, storageDuty } from "./occupants.js";
 
 function same(code: Verified, id: StartId, context: Context): boolean {
     const start = code.start(id);
@@ -174,7 +174,7 @@ class Replay {
             const site = this.code.start(start).site;
             if (is<Edge>(site) && site.way.same(wayCompleted)) {
                 if (!completed && (is<Choose | Write>(op) || (is<Call>(op) && shortens(op)))) continue;
-            } else if (completed || is<Suspend>(site)) continue;
+            } else if (completed) continue;
             this.enqueue(start);
         }
     }
@@ -394,7 +394,10 @@ class Replay {
             const loop = is<LoopStep>(to) ? to.loop : to.loop;
             const child = this.children.lookup(this.loops.at(loop.position), is<LoopStep>(to) ? 1 : 0);
             this.enter(child, context);
-        } else if (!is<Paused>(to)) {
+        } else if (is<Paused>(to)) {
+            const state = this.state;
+            if (!this.states.saved(state, this.duties, this.code, this.code.frameRow(to.frame))) this.valid = false;
+        } else {
             if (is<Caller>(to) && is<Value>(to.result)) this.change(to.result.slot, false, null, false);
             const state = this.state;
             if (!this.states.finished(state, this.duties)) this.valid = false;
@@ -458,7 +461,7 @@ export class ReplayDuties {
             this.duties.replace(id.position, plain ? plainReceiver : receiverDuty);
         } else {
             const terminal = this.form.same(terminalForm) && is<InputSlot>(role) && role.position === 0;
-            this.duties.replace(id.position, terminal || is<CaptureSlot>(role) ? retainedDuty : localDuty);
+            this.duties.replace(id.position, terminal || is<CaptureSlot>(role) ? retainedDuty : plain ? storageDuty : localDuty);
         }
     }
 

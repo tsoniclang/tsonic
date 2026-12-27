@@ -116,9 +116,19 @@ function backing(checked: Verified, frame: Frame): boolean {
             if (!present(checked, frame, facts.pool.at(live.indices, i))) return false;
         }
         for (let i: uint32 = 0; i < live.supports.count; i += 1) {
-            const support = facts.supports.at(facts.pool.at(live.supports, i));
-            const root = checked.body.rows.places.at(support.backing).root;
-            if (is<Id<Slot>>(root) && !present(checked, frame, root)) return false;
+            let id = facts.pool.at(live.supports, i);
+            for (let depth: uint32 = 0; ; depth += 1) {
+                if (depth >= facts.supports.count()) return false;
+                const support = facts.supports.at(id);
+                const root = checked.body.rows.places.at(support.backing).root;
+                if (is<Id<Slot>>(root) && !present(checked, frame, root)) return false;
+                const parent = support.parent;
+                if (parent === null) {
+                    if (support.needsParent) return false;
+                    break;
+                }
+                id = parent;
+            }
         }
     }
     return true;
@@ -191,14 +201,18 @@ function ordered(checked: Verified, site: OperationId | ActionId): boolean {
 // A conditional change may read the old value of a flag which is
 // assigned unconditionally at the cut. It may not depend on another guard.
 function validChanges(facts: Facts): boolean {
+    let written = new PairIndex();
     let guarded = new PairIndex();
     let read = new PairIndex();
     for (let i: uint32 = 0; i < facts.changes.count(); i += 1) {
         const change = facts.changes.at(new Id<FlagChange>(i));
-        const guard = change.unless;
-        if (guard === null) continue;
         const at = change.at;
         const cut = is<Id<Action>>(at) ? facts.starts.count() + at.position : at.position;
+        const value: uint32 = change.value ? 1 : 0;
+        const old = written.insert(cut, change.flag.position, value);
+        if (old !== null && old !== value) return false;
+        const guard = change.unless;
+        if (guard === null) continue;
         guarded.insert(cut, change.flag.position, 1);
         read.insert(cut, guard.position, 1);
         if (guarded.lookup(cut, guard.position) !== null || read.lookup(cut, change.flag.position) !== null) return false;

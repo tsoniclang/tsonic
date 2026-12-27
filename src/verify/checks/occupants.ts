@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { FieldStep, type PlaceId } from "../../core/storage/place.js";
-import { Action, type ActionId, Always, Possible, type Route, type Work, ByFlag, FlagChange, Install, Lose, RunEnd, Select } from "../../core/bodies/release.js";
+import { Action, type ActionId, type Frame, Always, Possible, type Route, type Work, ByFlag, FlagChange, Install, Lose, RunEnd, Select } from "../../core/bodies/release.js";
 import { Value } from "../../core/bodies/ways.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
@@ -14,6 +14,7 @@ export const retainedDuty: uint32 = 2;
 export const receiverDuty: uint32 = 3;
 export const plainReceiver: uint32 = 4;
 export const marker: uint32 = 5;
+export const storageDuty: uint32 = 6;
 
 // Append one position per constructor field. Even a trivial field can
 // determine whether the complete object owes its hook.
@@ -192,9 +193,29 @@ export class Occupants {
         }
         return this.join(left, right);
     }
+    // A pause keeps exactly the local duties in its frame, apart from
+    // the outstanding request or the item awaiting delivery.
+    saved(this: mut<Occupants>, root: uint32, duties: Uint32Vector, code: Verified, frame: Frame): boolean {
+        const width = this.width;
+        let rest = root;
+        const task = frame.outstanding;
+        const ready = frame.ready;
+        if (task !== null) rest = this.set(rest, width, task.position, vacant);
+        if (ready !== null) rest = this.set(rest, width, ready.position, vacant);
+        for (let i: uint32 = 0; i < frame.live.count; i += 1) {
+            const live = code.livePlace(code.at(frame.live, i));
+            if (!live.owner) continue;
+            const slot = code.body.place(live.place).root;
+            if (!is<Id<Slot>>(slot)) return false;
+            if (duties.at(slot.position) === retainedDuty) continue;
+            rest = this.set(rest, width, slot.position, vacant);
+        }
+        return this.clean(rest, this.retained, width, 0, duties);
+    }
+
     finished(this: mut<Occupants>, root: uint32, duties: Uint32Vector): boolean {
         const state = this.unwind(root, duties);
-        return this.clean(state, this.retained, this.width);
+        return this.clean(state, this.retained, this.width, 0, null);
     }
     private unwind(this: mut<Occupants>, root: uint32, duties: Uint32Vector): uint32 {
         const receiver = this.receiver;
@@ -212,12 +233,17 @@ export class Occupants {
         return state;
     }
 
-    // Only a known duty-free arm can remain in an ordinary local on exit.
-    clean(root: uint32, retained: uint32, width: uint32): boolean {
+    // A suspension may omit dead storage. Its logical end remains in
+    // the route and must still be consumed at exit.
+    private clean(root: uint32, retained: uint32, width: uint32, base: uint32, pause: Uint32Vector | null): boolean {
         if (root === retained) return true;
-        if (width === 1) return root === idle && retained !== guarded;
-        return this.clean(this.left(root), this.left(retained), width / 2) &&
-            this.clean(this.right(root), this.right(retained), width / 2);
+        if (width === 1) {
+            if (pause !== null && pause.at(base) === storageDuty) return true;
+            return root === idle && retained !== guarded;
+        }
+        const half = width / 2;
+        return this.clean(this.left(root), this.left(retained), half, base, pause) &&
+            this.clean(this.right(root), this.right(retained), half, base + half, pause);
     }
 
     // A presence test is also a fact on entry to the selected arm.

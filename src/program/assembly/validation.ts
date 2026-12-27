@@ -1,10 +1,11 @@
 import { bodyOfTarget, type Call, externalOfTarget, openTarget } from "../../core/operations/call.js";
 import { fits } from "../../base/order/range.js";
 import { Widen } from "../../core/operations/build.js";
-import { Choose, Protect } from "../../core/operations/control.js";
+import { suspends } from "../../core/bodies/walk.js";
+import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import { type Place, stepType } from "../../core/storage/place.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { kindAbsence, kindAsyncSequence, kindBoolean, kindError, kindNever, kindSequence, kindString, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
+import { kindAbsence, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence, kindString, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { type ConditionFacts } from "../../verify/places/conditions.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
 import { TypeContents } from "../types/type-contents.js";
@@ -159,7 +160,9 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
     readonly program: borrow<Program, program>;
     readonly contents: borrow<TypeContents, contents>;
     readonly code: borrow<Verified, code>;
-    constructor(program: Program, contents: TypeContents, code: Verified) {
+    private readonly form: BodyForm;
+    constructor(program: Program, contents: TypeContents, code: Verified, form: BodyForm) {
+        this.form = form;
         this.program = program;
         this.contents = contents;
         this.code = code;
@@ -169,6 +172,14 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         const row = body.row(id);
         this.program.site(row.origin);
         const op = row.operation;
+        if (suspends(op)) {
+            if (is<Start | Yield>(op) ? !this.form.yields : !this.form.waits) return false;
+            const live = this.code.live(id);
+            for (let i: uint32 = 0; i < live.count; i += 1) {
+                const row = this.code.livePlace(this.code.at(live, i));
+                if (this.program.types.kind(body.place(row.place).type).same(kindGuard)) return false;
+            }
+        }
         if (is<Widen>(op)) return matchesConversion(this.program, this.code, id, op);
         if (this.code.facts.conversion.at(id) !== null) return false;
         if (is<Choose>(op)) {
@@ -180,19 +191,21 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
             const end = op.finalizer;
             return end === null || errorHome(this.program, body, end.pending);
         }
-        return !is<Call>(op) || this.call(op);
+        return !is<Call>(op) || this.call(id, op);
     }
-    private call(op: Call): boolean {
+    private call(id: OperationId, op: Call): boolean {
         const program: borrow<Program> = this.program;
         const body: borrow<Body> = this.code.body;
         const target = op.target;
         if (openTarget(target) !== null) return false;
         const external = externalOfTarget(target);
         const direct = bodyOfTarget(target);
-        if (external === null && direct === null) return true;
         let signature: CallSignature;
-        if (external !== null) signature = program.external(external).signature;
-        else if (direct === null) return false;
+        if (external !== null) {
+            const target = program.external(external);
+            if (this.code.reached(id) && target.rules.effects.mayFail && !this.code.fails(id)) return false;
+            signature = target.signature;
+        } else if (direct === null) return true;
         else if (is<Id<InstanceKey>>(direct)) signature = program.instance(direct).signature;
         else signature = program.closure(direct).signature;
         const result = op.result;
@@ -281,7 +294,7 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
     if (!validResult(program, body, form, signature)) return false;
     const error = body.error;
     if (error !== null && (!body.slot(error).scope.same(body.rootScope) || !errorHome(program, body, error))) return false;
-    const closed = new ClosedConditions(program, contents, code);
+    const closed = new ClosedConditions(program, contents, code, form);
     if (!validPlaces(program, body) || !validateBody(code, closed)) return false;
     const receiver = form.receiver;
     const fields = receiver === null ? null : program.fieldsOf(code.body.slot(receiver).type);

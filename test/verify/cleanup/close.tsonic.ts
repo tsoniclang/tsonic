@@ -119,3 +119,18 @@ export function receiverEnd(program: Program): boolean {
     }
     return false;
 }
+
+export function savedPlain(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    if (code.frameRowCount() !== 1) return false;
+    const frame = code.frameRow(new Id<Frame>(0));
+    if (frame.live.count !== 0 || frame.outstanding === null) return false;
+    const close = code.answer(frame.close);
+    if (!is<Possible>(close)) return false;
+    const first = code.route(close.route).first;
+    if (first === null) return false;
+    const second = code.action(first).then;
+    if (second === null) return false;
+    const work = code.action(second).work;
+    return is<RunEnd>(work) && code.release(work.step).plain;
+}
