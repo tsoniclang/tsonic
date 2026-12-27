@@ -7,7 +7,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { resultOf } from "@core/bodies/inputs";
 import { typeAfter } from "../../layout/model/place.js";
 import { UnionShape, ViewShape } from "../../layout/model/shape.js";
-import { compareIdentity, NumericOperation, PlainSubject, positions } from "@types/domains/operators";
+import { compareIdentity, PlainSubject, positions } from "@types/domains/operators";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { runtimeBounds, runtimeForeign } from "../../runtime/catalog.js";
 import { Reference } from "../../tree/expression.js";
@@ -103,13 +103,11 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
     if (is<Arithmetic>(operation)) {
         const left = operand(frame, source, operation.left);
         const right = operand(frame, source, operation.right);
-        const row = new NumericOperation(operation.operator, operation.domain, operation.policy);
-        return arithmetic(frame, row, left, right, operation.fails ? faultSite(source, id, operation.operator.label) : null);
+        return arithmetic(frame, operation, left, right, operation.fails ? faultSite(source, id, operation.operator.label) : null);
     }
     if (is<Unary>(operation)) {
         const value = operand(frame, source, operation.operand);
-        const row = new NumericOperation(operation.operator, operation.domain, operation.policy);
-        return single(frame, row, value, operation.fails ? faultSite(source, id, operation.operator.label) : null);
+        return single(frame, operation, value, operation.fails ? faultSite(source, id, operation.operator.label) : null);
     }
     if (is<Compare>(operation)) {
         if (positions(operation.subject)) return positionOrder(frame, source, id, operation);

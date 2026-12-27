@@ -1,11 +1,11 @@
+import type { Arithmetic, Convert, Unary } from "@core/operations/compute";
 import type { IdList } from "@base/identity/list";
-import type { Convert } from "@core/operations/compute";
 import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, type NumericDomain } from "@names/declarations/standard";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive,
     opPower, opRemainder, opShiftRight, opShiftRightUnsigned, opSubtract, shift } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
 import { within } from "@types/domains/numbers";
-import { modeChecked, type NumericOperation, type Relation, relationEqual, relationGreater, relationGreaterEqual,
+import { modeChecked, type Relation, relationEqual, relationGreater, relationGreaterEqual,
     relationLess, relationLessEqual } from "@types/domains/operators";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { wide, width } from "../../layout/model/shape.js";
@@ -112,7 +112,7 @@ function count(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, si
     frame.fault(test, runtimeShift, site);
 }
 
-function divide(frame: mut<Frame>, operation: NumericOperation, first: ExpressionId, second: ExpressionId, site: FaultSite | null): ExpressionId {
+function divide(frame: mut<Frame>, operation: Arithmetic, first: ExpressionId, second: ExpressionId, site: FaultSite | null): ExpressionId {
     const domain = operation.domain;
     const left = frame.keep(first, null);
     const right = frame.keep(second, null);
@@ -146,7 +146,7 @@ function unsignedBits(tree: mut<Tree>, domain: NumericDomain, value: ExpressionI
     return binary(tree, operatorBitAnd, value, mask);
 }
 
-function shifted(frame: mut<Frame>, operation: NumericOperation, first: ExpressionId, second: ExpressionId, site: FaultSite | null): ExpressionId {
+function shifted(frame: mut<Frame>, operation: Arithmetic, first: ExpressionId, second: ExpressionId, site: FaultSite | null): ExpressionId {
     const domain = operation.domain;
     const left = frame.keep(first, null);
     const right = frame.keep(second, null);
@@ -173,7 +173,7 @@ function shifted(frame: mut<Frame>, operation: NumericOperation, first: Expressi
     return check(frame, domain, exact, site);
 }
 
-function multiply(frame: mut<Frame>, operation: NumericOperation, left: ExpressionId, right: ExpressionId, site: FaultSite | null): ExpressionId {
+function multiply(frame: mut<Frame>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, site: FaultSite | null): ExpressionId {
     const domain = operation.domain;
     const checked = operation.policy.same(modeChecked);
     if (!checked && width(domain) === 32) {
@@ -187,7 +187,7 @@ function multiply(frame: mut<Frame>, operation: NumericOperation, left: Expressi
     return check(frame, domain, exact, site);
 }
 
-function raised(frame: mut<Frame>, operation: NumericOperation, base: ExpressionId, exponent: ExpressionId,
+function raised(frame: mut<Frame>, operation: Arithmetic, base: ExpressionId, exponent: ExpressionId,
     site: FaultSite | null): ExpressionId {
     const domain = operation.domain;
     const large = wide(domain);
@@ -206,7 +206,7 @@ function bitwise(operator: NumericOperator): boolean {
 }
 
 // The result of an operation with two operands. `site` is null if it cannot fail. Its checks become statements of the frame.
-export function arithmetic(frame: mut<Frame>, operation: NumericOperation, left: ExpressionId, right: ExpressionId, site: FaultSite | null): ExpressionId {
+export function arithmetic(frame: mut<Frame>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, site: FaultSite | null): ExpressionId {
     const domain = operation.domain;
     const operator = operation.operator;
     if (floating(domain)) {
@@ -227,7 +227,7 @@ export function arithmetic(frame: mut<Frame>, operation: NumericOperation, left:
     return operation.policy.same(modeChecked) ? check(frame, domain, value, site) : wrap(frame.link.tree, domain, value);
 }
 
-export function single(frame: mut<Frame>, operation: NumericOperation, operand: ExpressionId, site: FaultSite | null): ExpressionId {
+export function single(frame: mut<Frame>, operation: Unary, operand: ExpressionId, site: FaultSite | null): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opPositive)) return operand;
     if (operation.operator.same(opComplement)) {

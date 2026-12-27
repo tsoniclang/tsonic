@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import type { DeliveryKey } from "@core/storage/key";
-import type { Cleanup, Field } from "@core/storage/layout";
+import type { TypeRow } from "@types/rows/type-rows";
 import { ElementStep, FieldStep, SharedStep, TargetStep } from "@core/storage/place";
 import { CaptureSlot, type Slot, type SlotId } from "@core/storage/slot";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -45,14 +45,16 @@ function loanRoles(program: Program, bodies: BodyList, flow: LoanFlow, names: Li
             roles.replace(flow.nodes.slot(body, id), role);
         }
     }
-    for (let position: uint32 = 0; position < program.rows.fields.count(); position += 1) {
-        const id = new Id<Field>(position);
-        const field = program.field(id);
-        if (!replaceable(program.types, field.type, field.content.mutable())) roles.replace(flow.nodes.field(id), loanValue);
-    }
-    // The hook of a type gets the object from `emit/release`.
-    for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
-        const released = flow.nodes.released(program.rows.cleanups.at(new Id<Cleanup>(position)).type);
+    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+        const type = new Id<TypeRow>(position);
+        if (program.types.open(type)) continue;
+        const fields = program.fieldsOf(type);
+        if (fields !== null) for (let n: uint32 = 0; n < fields.count; n += 1) {
+            const id = program.at(fields, n);
+            const field = program.field(id);
+            if (!replaceable(program.types, field.type, field.content.mutable())) roles.replace(flow.nodes.field(id), loanValue);
+        }
+        const released = flow.nodes.released(type);
         if (released !== null) roles.replace(released, loanValue);
     }
     return move(roles);

@@ -11,7 +11,7 @@ import type { Slot } from "@core/storage/slot";
 import { type borrow, is, move, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { TypeContents } from "@program/types/type-contents";
+import type { Selection } from "@program/targets/selection/selection";
 import { kindCallable, kindTask } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
@@ -42,17 +42,18 @@ function thenable(program: Program, layout: Layout, type: TypeId): boolean {
 
 // A mandatory owned field makes its ordinary loss certain. An optional
 // payload, a collection or a user end hook can consume it another way.
-function taskFields(program: Program, contents: TypeContents): Uint32Vector {
+function taskFields(program: Program, selection: Selection): Uint32Vector {
     const count = program.types.count();
     let fields = zeros(count);
     let parents = new Graph(count);
     let pending = new Uint32Vector(count);
     for (let owner: uint32 = 0; owner < count; owner += 1) {
         const type = new Id<TypeRow>(owner);
+        if (!selection.index.release(type)) continue;
         const cleanup = program.cleanup(type);
         if (!is<Cleanup>(cleanup) || cleanup.hook !== null) continue;
-        for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
-            const part = contents.edge(cursor);
+        for (let cursor = selection.contents.first(type); cursor !== 0; cursor = selection.contents.next(cursor)) {
+            const part = selection.contents.edge(cursor);
             if (!part.owned || part.path.kind !== "Field") continue;
             if (!program.types.kind(part.type).same(kindTask)) {
                 parents.connect(part.type.position, owner);
@@ -137,7 +138,7 @@ function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Ve
 }
 
 export function checkAsync(program: Program, layout: Layout, request: JavaScriptRequest): Refusal | null {
-    const fields = taskFields(program, request.selection.contents);
+    const fields = taskFields(program, request.selection);
     for (let i: uint32 = 0; i < request.bodies.count(); i += 1) {
         const result = bodyOf(program, layout, request.bodies.at(i), fields);
         if (result !== null) return result;

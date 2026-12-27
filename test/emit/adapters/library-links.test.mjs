@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import * as api from "@tsonic/javascript";
-import { accepted, collect, emitted, position, write } from "../../../scripts/project.mjs";
+import { accepted, collect, emitted, position, prepared, write } from "../../../scripts/project.mjs";
 import { built } from "../../support/packages.mjs";
 import { exercise, sandbox } from "../../support/project.mjs";
 import { lent, quiet } from "../../support/foreign.mjs";
@@ -106,6 +106,12 @@ async function describedProgram(source, text, rules) {
     }));
 }
 
+function selected(program, names) {
+    const choices = api.createChoices();
+    for (const name of names) api.selectName(choices, position(api, program, "app", "main.ts"), name);
+    return prepared(api, program, choices);
+}
+
 // A TypeScript reader can simplify a union with unknown before the link is made. Supply the two links explicitly.
 test("the link distinguishes absence from a present Unknown holding null", async () => {
     const types = ["Unknown", "string[]"];
@@ -121,7 +127,8 @@ test("the link distinguishes absence from a present Unknown holding null", async
         }`).join("\n");
     const program = await describedProgram(source, text, rules);
     const options = api.createOptions(false);
-    for (const { id } of api.externals(program)) {
+    const request = selected(program, ["run0", "run1"]);
+    for (const { id } of api.externals(request)) {
         const name = id.split("#")[1], send = name.startsWith("see");
         api.linkFunction(options, id, "function", "./values.mjs", "named", name);
         if (!send) api.linkValue(options, "same", 0);
@@ -130,7 +137,6 @@ test("the link distinguishes absence from a present Unknown holding null", async
         api.linkValue(options, name.endsWith("1") ? "text" : "unknown", 0);
         if (send) api.linkValue(options, "text", 0);
     }
-    for (const name of ["run0", "run1"]) api.selectName(options, position(api, program, "app", "main.ts"), name);
     const native = `
         export const wide0 = take => take ? null : undefined;
         export const thin0 = take => take ? "x" : null;
@@ -139,7 +145,7 @@ test("the link distinguishes absence from a present Unknown holding null", async
         function classify(v) { return v === undefined ? "undefined" : v === null ? "null" : Array.isArray(v) ? v.join("") : typeof v; }
         export { classify as seewide0, classify as seethin0, classify as seewide1, classify as seethin1 };
     `;
-    const cwd = sandbox(), output = emitted(api, program, options);
+    const cwd = sandbox(), output = emitted(api, request, options);
     await write(join(cwd, "out"), output, { runtime: "dist/runtime", extra: new Map([["values.mjs", native]]) });
     exercise({ cwd, manifest: { exports: output.exports } }, `
         assert.equal(api.run0(false), "undefined/null");
@@ -155,14 +161,14 @@ test("a link must agree with the receiver, input and result it describes", async
         const program = await describedProgram(source, "export declare function take(" + parameter + "): int32;", {
             take: { ...quiet, inputs },
         });
-        const [{ id }] = api.externals(program);
+        const request = selected(program, ["run"]);
+        const [{ id }] = api.externals(request);
         for (const [form, access] of bad) {
             const options = api.createOptions(false);
-            api.selectName(options, position(api, program, "app", "main.ts"), "run");
             api.linkFunction(options, id, form, "./foreign.mjs", access, "take");
             for (const _ of inputs) api.linkValue(options, "same", 0);
             api.linkValue(options, "same", 0);
-            const { project, diagnostic, internal } = api.emitJavaScript(program, options);
+            const { project, diagnostic, internal } = api.emitJavaScript(request, options);
             assert.equal(project, null, form);
             assert.equal(internal, null, form);
             assert.equal(diagnostic.code, "JS_PROVIDER");
@@ -177,18 +183,18 @@ test("a link must agree with the receiver, input and result it describes", async
 test("conversions of one union cannot nest unions or repeat a specific kind", async () => {
     const program = await describedProgram('import { accept } from "./foreign.js"; export function run(): int32 { return accept("yes"); }',
         "export declare function accept(value: string | boolean): int32;", { accept: { ...quiet, inputs: [lent] } });
-    const [{ id }] = api.externals(program);
+    const request = selected(program, ["run"]);
+    const [{ id }] = api.externals(request);
     for (const parts of [
         [["union", 2], ["text", 0], ["text", 0]],
         [["union", 2], ["union", 1], ["text", 0], ["same", 0]],
         [["union", 2], ["text", 0], ["same", 0]],
     ]) {
         const options = api.createOptions(false);
-        api.selectName(options, position(api, program, "app", "main.ts"), "run");
         api.linkFunction(options, id, "function", "./choice.mjs", "named", "accept");
         for (const [kind, count] of parts) api.linkValue(options, kind, count);
         api.linkValue(options, "same", 0);
-        const result = api.emitJavaScript(program, options);
+        const result = api.emitJavaScript(request, options);
         assert.equal(result.internal, null);
         if (parts.length === 3 && parts[2][0] === "same") {
             assert.ok(result.project);

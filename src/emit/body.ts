@@ -36,7 +36,7 @@ import { binary, invokeMember, type ExpressionId, integer, member, object, refer
 import { Frame } from "./frame/frame.js";
 import type { Homes } from "./slots/homes.js";
 import { takeApart } from "./operations/parts.js";
-import { operand, Stored, taken } from "./values/place.js";
+import { operand, slotValue, Stored, taken } from "./values/place.js";
 import { Plan } from "./slots/plan.js";
 import type { Region } from "@program/targets/control/regions";
 import { assign, give, hold, keyName } from "./slots/result.js";
@@ -482,11 +482,12 @@ class Writer {
             return;
         }
         if (this.homes.literal(id)) finish(this.frame, this.source, this.homes, id, result);
-        const direct = this.homes.returned(result);
+        const direct = this.homes.returned(result) && !this.source.nested(result);
         const out = this.out;
         let key: ExpressionId | null = null;
-        if (out !== null) key = direct ? this.frame.pop() : this.frame.storage.key(result);
-        let value = direct ? this.frame.pop() : this.frame.storage.home(result);
+        if (direct && out !== null) key = this.frame.pop();
+        let value = direct ? this.frame.pop() : slotValue(this.frame, this.source, result);
+        if (!direct && out !== null) key = this.source.nested(result) ? this.frame.next() : this.frame.storage.key(result);
         if (out !== null && key !== null) {
             // The base is computed before the key.
             value = this.frame.keep(value, null);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/javascript";
 import { emit, links } from "../support/adapter.mjs";
+import { prepared } from "../../scripts/project.mjs";
 import { parsed } from "../output/shape.mjs";
 
 // The cases of the frontend belong to its repository. Their calls run there with no backend.
@@ -30,8 +31,10 @@ test("JavaScript refuses the described marker at its alias and names the library
     const { program } = describedAttribute(api);
     assert.ok(program);
     const options = api.createOptions(false);
-    api.selectEntry(options, 0);
-    const { diagnostic, project } = api.emitJavaScript(program, options);
+    const choices = api.createChoices();
+    api.selectEntry(choices, 0);
+    const request = prepared(api, program, choices);
+    const { diagnostic, project } = api.emitJavaScript(request, options);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "JS_ATTR");
     assert.equal(diagnostic.message, "JavaScript does not support attribute mapping.Table");
@@ -45,9 +48,11 @@ test("a case with a text added gives the same results", () => {
 
 function output(program, positions) {
     const options = api.createOptions(false);
-    for (const position of positions) api.selectEntry(options, position);
-    links(program, options);
-    return api.emitJavaScript(program, options);
+    const choices = api.createChoices();
+    for (const position of positions) api.selectEntry(choices, position);
+    const request = prepared(api, program, choices);
+    links(request, options);
+    return api.emitJavaScript(request, options);
 }
 
 const failingHook = "failure/results/replaced-values:a-failing-instance-that-nobody-asks-for";
