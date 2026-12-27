@@ -10,7 +10,7 @@ Apply [part 0](00-core-and-program.md#6-verified-bodies) throughout. Exact refer
 | --- | --- | --- |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
 | program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
-| program/types/type-names | Stable names of selected public types and aliases | Native spelling |
+| program/types/public-names | Stable names of selected public types and aliases | Native spelling |
 | program/targets/supply | Match external demands with available links | Loading a package |
 | program/targets/refusal | Attribute a refusal to the selected source site | Language checking |
 | program/targets/releasing | Combine end facts with the storage work of a writer | Choosing the checked end |
