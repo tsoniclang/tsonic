@@ -166,8 +166,8 @@ export function copyComparisons(size: uint32): uint32 {
     return records.comparisons.count();
 }
 
-// A shared answer still has to account for each immediate edge, including
-// after its supplier has changed. All links are registered before the seed.
+// Every request must account for its immediate edge, even after its
+// supplier changes. Register the entire chain before the seed.
 export function comparisonChain(count: uint32): boolean {
     let table = new Comparisons();
     const first = table.ask(0, 3, 4, compareParent);
