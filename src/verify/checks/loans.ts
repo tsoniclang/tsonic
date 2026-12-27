@@ -52,7 +52,7 @@ import { type Lending, noSupport, type Support, type SupportId } from "../state/
 import { endUses, loansIn, observe, UseEvidence } from "../places/uses.js";
 import type { Departing } from "../effects/waiting.js";
 import { Closing } from "../obligations/closing.js";
-import { handoff, selfLoan } from "./handoffs.js";
+import { handoff, returning, selfLoan } from "./handoffs.js";
 import { Cells, loanCells } from "../state/inside.js";
 
 // What each loan depends on, and whether it can still be used.
@@ -172,7 +172,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
         const op = this.body.rows.operations.at(operation).operation;
-        const transfers = is<Call | Background | Yield | ClosureBuild>(op) || (is<Write>(op) && this.stored(op.place));
+        const transfers = is<Call | Background | Yield | ClosureBuild>(op);
+        const result = this.blame.recording.findings ? returning(this.ledger, held, operation) : null;
+        if (result !== null) { this.blame.add(result); this.refused = true; }
         const inputCount = this.inputs.of(operation).count();
         for (let position: uint32 = 0; position < inputCount; position += 1) {
             const input = this.inputs.of(operation).at(position);

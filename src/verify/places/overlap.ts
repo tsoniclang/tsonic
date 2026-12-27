@@ -15,6 +15,7 @@ import type { Operation, OperationId, OperationRow } from "../../core/operations
 import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
+import type { InstanceKey } from "../../core/storage/key.js";
 import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { RegionId, Regions } from "../../flow/regions.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -219,7 +220,8 @@ function transfer(records: mut<Records>, id: RequestId, edge: uint32, left: Sour
     const slot = left.fixed === null ? left.slot : right.slot;
     const from = records.points.from(edge);
     const kind = records.comparisons.at(id.position).kind;
-    const premise = records.comparisons.ask(from, slot, slot, kind);
+    const source = kind.number === compareTransfer.number ? compareParent : kind;
+    const premise = records.comparisons.ask(from, slot, slot, source);
     records.comparisons.rename(id, edge, premise, left.fixed, right.fixed);
 }
 
@@ -291,6 +293,15 @@ function predecessor(records: mut<Records>, inputs: OperationInputs, id: Request
         return;
     }
     const op = records.body.rows.operations.at(by).operation;
+    // Both positions arise on this one execution. Its checked return
+    // proves compatibility before the signature merges their origins.
+    if (request.kind.number === compareTransfer.number && is<Call>(op) && is<Id<InstanceKey>>(op.target)) {
+        const result = op.result;
+        if (result !== null && request.left === result.position && request.right === result.position) {
+            records.comparisons.exclude(id, edge, by.position);
+            return;
+        }
+    }
     // A carrier borrowed for a call offers its fields. Compare the two
     // carried positions in the source, not two copies of the outer grant.
     if (is<Borrow>(op) && request.kind.number === compareTransfer.number) {

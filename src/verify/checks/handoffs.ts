@@ -1,5 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import { Call } from "../../core/operations/call.js";
+import { Write } from "../../core/operations/transfer.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueACCESS03, issueLOAN02 } from "../../diagnostics/codes.js";
@@ -8,6 +9,7 @@ import { rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { calleeOf, inputOf } from "../effects/course.js";
 import { filledAt, spanOf } from "../obligations/blame.js";
+import { returnOf } from "../state/returns.js";
 import type { Ledger } from "../places/access.js";
 import { compareTransfer } from "../places/demands.js";
 import { Misuse } from "../places/journal.js";
@@ -88,11 +90,29 @@ function inspect(ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: Cells,
     return null;
 }
 
+// A result is retained by the exit, not taken as an operation input.
+// A constructor can fill the receiver one field at a time.
+export function returning(ledger: mut<Ledger>, held: Lending, operation: OperationId): Misuse | null {
+    const exit = returnOf(ledger.body, operation);
+    if (exit === null || exit.value === null) return null;
+    return handoff(ledger, held, exit.value, operation);
+}
+
+function transferSite(ledger: Ledger, slot: SlotId, operation: OperationId): Span {
+    const site = spanOf(ledger, operation);
+    const source = ledger.scopes.filler(slot);
+    if (source !== null && returnOf(ledger.body, operation) !== null) {
+        const op = ledger.body.rows.operations.at(source).operation;
+        if (is<Write>(op) && is<Id<Slot>>(op.value)) return filledAt(ledger, op.value, site);
+    }
+    return filledAt(ledger, slot, site);
+}
+
 export function handoff(ledger: mut<Ledger>, held: Lending, slot: SlotId, operation: OperationId): Misuse | null {
     const value: Slot = ledger.body.rows.slots.at(slot);
     if (value.content.read() || ledger.evidence.loanCount(value.type) < 2) return null;
     const reach = ledger.behind(held, slot);
-    const site = filledAt(ledger, slot, spanOf(ledger, operation));
+    const site = transferSite(ledger, slot, operation);
     for (let i: uint32 = 0; i < rowCount(reach.ends); i += 1) {
         const region = rowAt(reach.ends, i).region;
         const cells = new Cells(ledger.storage, region, value.type, true);
