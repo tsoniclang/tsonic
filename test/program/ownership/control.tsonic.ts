@@ -1,9 +1,10 @@
+import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
 import { Id } from "../../../src/base/identity/id.js";
-import type { Action } from "../../../src/core/bodies/release.js";
-import { type Start, Possible, type Answer } from "../../../src/core/bodies/ways.js";
+import { Action, ByFlag, Flag, FlagChange, Release, RunEnd, Select, always } from "../../../src/core/bodies/release.js";
+import { Start, Possible, type Answer, FailedEnd, CallerError, Closer } from "../../../src/core/bodies/ways.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { ScopeMark } from "../../../src/core/storage/marks.js";
-import { is, type uint32 } from "../../../src/platform/core.js";
+import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Frames, frameBody, makerOf } from "../../../src/program/targets/control/frames.js";
@@ -11,7 +12,15 @@ import { Stays } from "../../../src/program/targets/control/stays.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
-import { ticketProgram } from "./ticket.tsonic.js";
+import { Place } from "../../../src/core/storage/place.js";
+import { Run } from "../../../src/core/storage/run.js";
+import { rootScope } from "../../../src/core/storage/marks.js";
+import { Verified } from "../../../src/core/bodies/verified.js";
+import type { Region } from "../../../src/program/targets/control/regions.js";
+import { Actions } from "../../../src/program/targets/control/exits.js";
+import { Flags } from "../../../src/program/targets/control/flags.js";
+import { failingTicketProgram } from "./ending.tsonic.js";
+import { ticketProgram, ticketFacts, ticketBody } from "./ticket.tsonic.js";
 
 function same(left: Answer, right: Answer): boolean {
     return is<Possible>(left) && is<Possible>(right) && left.route.same(right.route);
@@ -69,4 +78,91 @@ export function tickFrame(): boolean {
     const frames = new Frames(program, bodies);
     const stays = new Stays(code);
     return stays.inside(program, call) && !frames.inside(0, call) && frames.circle(0) === null;
+}
+
+function covers(region: Region, start: Id<Start>, answer: Answer): boolean {
+    let matches: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
+        const item = rowAt(region.cases, i);
+        for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
+            if (!item.starts.at(j).same(start)) continue;
+            if (!same(answer, item.answer)) return false;
+            matches += 1;
+        }
+    }
+    return matches === 1;
+}
+
+// Independently walk the published starts, including failed ends which
+// already left their last scope and consequently have no more intervals.
+export function recipients(mode: string, body: uint32): string {
+    const program = failingTicketProgram();
+    const bodies = new BodyList(program);
+    const code = bodies.code(program, body);
+    let kept = createList<Retained>();
+    if (mode !== "none") appendRow<Retained>(kept, new Id<Place>(0));
+    if (mode === "all") {
+        for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) appendRow<Retained>(kept, new Id<Action>(i));
+    }
+    const p = project(program, bodies, body, kept);
+    const root: borrow<Region | null> = p.region(rootScope());
+    if (root === null) return "missing root";
+    let report = createText();
+    let first = true;
+    for (let i: uint32 = 0; i < code.facts.starts.count(); i += 1) {
+        const id = new Id<Start>(i);
+        const answer = code.answer(id);
+        if (!is<Possible>(answer)) continue;
+        const site = code.start(id).site;
+        if (!is<FailedEnd>(site)) continue;
+        if (!p.work(site.action) || !p.fails(site.action)) return "missing end";
+        if (!same(code.action(site.action).failure, answer)) return "different failure";
+        if (!covers(root, id, answer)) return "missing case";
+        const to = code.route(answer.route).to;
+        if (!first) appendText(report, ",");
+        first = false;
+        if (is<CallerError>(to)) appendText(report, "caller");
+        else if (is<Closer>(to) && to.error !== null) appendText(report, "closer");
+        else return "wrong recipient";
+    }
+    return finishText(report);
+}
+
+// Exercise the two internal tables before publication. No target receives
+// this isolated action graph. Equal numeric ids are in different domains.
+export function storage(mode: string): boolean {
+    const program = ticketProgram();
+    const body = ticketBody();
+    let f = ticketFacts();
+    const scope = rootScope();
+    const never = f.actions.at(new Id<Action>(0)).failure;
+    const empty = new Run<FlagChange>(0, 0);
+    const guard = f.flags.add(new Flag(scope, false, empty));
+    const selected = f.flags.add(new Flag(scope, false, empty));
+    const test = f.flags.add(new Flag(scope, false, empty));
+    const at = new Id<Start>(0);
+    const clear = f.changes.add(new FlagChange(at, null, guard, false));
+    const set = f.changes.add(new FlagChange(at, guard, test, true));
+    const type = body.slot(body.at(body.inputs, 0)).type;
+    const place = new Id<Place>(0);
+    const step = f.releases.add(new Release(place, type, new ByFlag(test), true));
+    const a = f.actions.add(new Action(scope, new RunEnd(step), null, never, empty));
+    const pick = f.actions.add(new Action(scope, new Select(selected, a, null), null, never, empty));
+    const other = f.releases.add(new Release(place, type, always, true));
+    const b = f.actions.add(new Action(scope, new RunEnd(other), null, never, empty));
+    const code = new Verified(move(body), move(f));
+    let kept = createList<Retained>();
+    if (mode === "action" || mode === "all") appendRow<Retained>(kept, a);
+    if (mode === "type" || mode === "all") appendRow<Retained>(kept, type);
+    if (mode === "place" || mode === "all") appendRow<Retained>(kept, place);
+    const actions = new Actions(program, code, kept);
+    const flags = new Flags(code, actions);
+    const needed = mode !== "none";
+    if (actions.work(a) !== needed || actions.work(pick) !== needed) return false;
+    if (actions.work(b) !== (needed && mode !== "action")) return false;
+    if (!actions.work(new Id<Action>(0)) || !actions.work(new Id<Action>(1))) return false;
+    const changes = flags.changes(at);
+    if (!needed) return changes.count() === 0 && flags.flags(scope).count() === 0;
+    return flags.flags(scope).count() === 3 && flags.flags(scope).at(0).same(guard)
+        && changes.count() === 2 && changes.at(0).same(set) && changes.at(1).same(clear);
 }

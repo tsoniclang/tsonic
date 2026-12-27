@@ -73,22 +73,41 @@ export class Regions {
             if (!is<Possible>(answer)) continue;
             const first = code.route(answer.route).first;
             if ((first !== null && actions.suffix(first)) || flags.changes(id).count() !== 0) this.mattersHere.replace(i, 1);
-            const matters = this.matters(id);
-            const exits = code.exits(id);
-            for (let j: uint32 = 0; j < exits.count; j += 1) {
-                const exit = code.exit(code.at(exits, j));
-                const at = exit.scope.position;
-                const start = code.start(id);
-                let region = editRow(this.rows, at);
-                region.cover(outline, start);
-                const site = start.site;
-                if (is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted))) region.exits.append(id);
-                include(region.cases, index, at, id, answer);
-                if (matters || rowCount(region.cases) > 1 || (exit.first !== null && actions.suffix(exit.first))) {
-                    this.needed.replace(at, 1);
-                }
-            }
+            this.record(code, outline, index, id, actions);
         }
+    }
+
+    private record(this: mut<Regions>, code: Verified, outline: Outline, index: mut<PairIndex>, id: StartId, actions: Actions): void {
+        const start = code.start(id);
+        const site = start.site;
+        const exits = code.exits(id);
+        let local: ScopeId | null = null;
+        if (is<FailedEnd>(site)) local = code.action(site.action).scope;
+        if (is<Empty>(site)) local = outline.scopeOf(site.block.position);
+        for (let j: uint32 = 0; j < exits.count; j += 1) {
+            const exit = code.exit(code.at(exits, j));
+            if (local !== null && local.same(exit.scope)) local = null;
+            const first = exit.first;
+            if (first !== null && actions.suffix(first)) this.needed.replace(exit.scope.position, 1);
+            this.add(code, outline, index, id, exit.scope);
+        }
+        // A failed end can already be outside the last crossed interval.
+        // Its own scope still needs the case that delivers the new error.
+        if (local !== null) this.add(code, outline, index, id, local);
+    }
+
+    private add(this: mut<Regions>, code: Verified, outline: Outline, index: mut<PairIndex>, id: StartId, scope: ScopeId): void {
+        const answer = code.answer(id);
+        if (!is<Possible>(answer)) return;
+        const start = code.start(id);
+        const site = start.site;
+        const at = scope.position;
+        const matters = this.matters(id);
+        let region = editRow(this.rows, at);
+        region.cover(outline, start);
+        if (is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted))) region.exits.append(id);
+        include(region.cases, index, at, id, answer);
+        if (matters || is<FailedEnd>(site) || rowCount(region.cases) > 1) this.needed.replace(at, 1);
     }
 
     matters(id: StartId): boolean { return this.mattersHere.at(id.position) !== 0; }

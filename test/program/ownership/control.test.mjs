@@ -16,3 +16,14 @@ test("a projection cannot silently select a different body", () => {
 test("the local tick has a unique maker but its foreign task has no frame body", () => {
     assert.equal(api.tickFrame(), true);
 });
+
+test("ordinary and closing failures retain different recipients, including the hook's own end", () => {
+    for (const mode of ["none", "one", "all"]) {
+        assert.equal(api.recipients(mode, 0), "caller,closer", mode);
+        assert.equal(api.recipients(mode, 1), "caller", mode);
+    }
+});
+
+test("physical storage never replaces an observable end and a retained arm pulls in its guards", () => {
+    for (const mode of ["none","action","type","place","all"]) assert.equal(api.storage(mode), true, mode);
+});

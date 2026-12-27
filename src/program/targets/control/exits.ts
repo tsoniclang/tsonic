@@ -2,10 +2,12 @@ import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
-import { Action, type ActionId, ByFlag, EndRemaining, Install, Lose, RemainingParts, type RemainingPartsId, RunEnd, Select,
+import { Action, type ActionId, ByFlag, EndRemaining, Install, Lose, Range, RemainingParts, type RemainingPartsId, RunEnd, Select,
     type Work, FlagChange } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Possible, Value } from "../../../core/bodies/ways.js";
+import { Call, BuiltInTarget } from "../../../core/operations/call.js";
+import { builtPut } from "../../../types/builtins/operations.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { Place, type PlaceId } from "../../../core/storage/place.js";
 import { is, type mut, type uint32 } from "../../../platform/core.js";
@@ -51,8 +53,17 @@ class Storage {
             return supplier === null || supplier.closure !== null;
         }
         if (is<EndRemaining>(work)) {
-            const source = code.facts.parts.at(work.parts).source;
-            const type = code.body.rows.slots.at(source).type;
+            const parts = code.remaining(work.parts);
+            const live = parts.live;
+            // A hit installs the new entry even if the old value has no native end.
+            if (is<Range>(live)) {
+                const op = code.body.row(live.bounds).operation;
+                if (is<Call>(op)) {
+                    const target = op.target;
+                    if (is<BuiltInTarget>(target) && target.operation.same(builtPut)) return true;
+                }
+            }
+            const type = code.body.slot(parts.source).type;
             return this.has(id) || this.has(work.parts) || this.has(type) || is<Cleanup>(program.cleanup(type));
         }
         if (!is<Lose>(work)) return false;
