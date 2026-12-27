@@ -449,3 +449,16 @@ test("a closed operation can remove ways but cannot add an earlier failing exit 
     const api = await client;
     for (const change of [0, 1, 2, 3, 4]) assert.equal(api.closedWay(change), change < 2);
 });
+
+test("a real Protect with a pending return has one loss on replacement and none on ordinary resume", async () => {
+    const api = await client;
+    assert.equal(api.lostReturns(false), 0);
+    assert.equal(api.lostReturns(true), 1);
+});
+
+test("a partial owner ends only present fields in reverse arrival and a full receiver ends as one", async () => {
+    const api = await client;
+    assert.equal(api.receiverEnd(false, false), 21);
+    assert.equal(api.receiverEnd(true, false), 12);
+    assert.equal(api.receiverEnd(false, true), 9);
+});

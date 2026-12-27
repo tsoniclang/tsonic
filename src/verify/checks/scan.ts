@@ -3,7 +3,7 @@ import { IdList } from "../../base/identity/list.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Build } from "../../core/operations/build.js";
 import { bodyOfTarget, Call } from "../../core/operations/call.js";
-import type { Compute } from "../../core/operations/compute.js";
+import { type Compute, Test } from "../../core/operations/compute.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { Fillers } from "../../core/bodies/fillers.js";
 import type { BodyId } from "../../core/storage/key.js";
@@ -12,27 +12,31 @@ import type { OperationId, OperationRow } from "../../core/operations/operation.
 import type { Parts } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
-import type { Transfer } from "../../core/operations/transfer.js";
+import { Borrow, type Transfer } from "../../core/operations/transfer.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Facts } from "../../flow/facts.js";
 import type { Merge } from "../../flow/paths.js";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type origins, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import type { TypeRow } from "../../types/rows/type-rows.js";
 import { conditionsOf } from "../places/conditions.js";
 import type { Course } from "../effects/course.js";
 import type { Escaped, Summaries } from "../effects/effects.js";
 import { Escapes } from "../effects/escapes.js";
-import type { Evidence } from "../state/evidence.js";
+import { type Evidence, verifyComparisons } from "../state/evidence.js";
 import { changing, Fallible, owning, uncertain } from "../obligations/fallible.js";
 import { Forward } from "./forward.js";
 import { computeFails } from "../effects/outcome.js";
 import { Ownership } from "./ownership.js";
-import { everything, type Recording } from "../state/recording.js";
+import { beforeOperation, everything, type Points, type Recording } from "../state/recording.js";
 import type { Rule } from "../effects/rule.js";
 import type { State } from "../state/state.js";
 import type { Subject } from "../state/subjects.js";
 import { Suppliers } from "../effects/suppliers.js";
 import type { Departing } from "../effects/waiting.js";
+import { suspends } from "../../core/bodies/walk.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { compareAccess, compareGuard, compareLock, compareParent, compareTest, compareTransfer, Request } from "../places/demands.js";
+import type { Records } from "../places/records.js";
 
 class NoFact implements ImplicitlyCopyable {
     constructor() {}
@@ -148,4 +152,69 @@ function releases(summaries: mut<Summaries>, id: BodyId, types: IdList<TypeRow>,
         for (let next: uint32 = 0; next < hooks.count(); next += 1) summaries.relies(id, hooks.at(next));
         if (evidence.doubtful(type)) summaries.doubt(id);
     }
+}
+
+
+function carrier(evidence: Evidence, slot: Slot): boolean {
+    return !slot.content.owned() || evidence.loanCount(slot.type) !== 0 || evidence.openLoans(slot.type);
+}
+
+// Derive demands from the reached operands, independently of the answers.
+// A single transfer can expose two positions of one carrier. Otherwise
+// only compare interacting inputs, in their original evaluation order.
+function comparisons(course: Course, points: Points): List<Request> {
+    let result = createList<Request>();
+    const evidence: borrow<Evidence> = course.evidence;
+    for (let point: uint32 = 0; point < points.count(); point += 1) {
+        if (points.phase(point) !== beforeOperation || points.incoming(point) === 0) continue;
+        const id = new Id<OperationRow>(points.site(point));
+        const operation = course.body.row(id).operation;
+        const inputs = course.inputs.of(id);
+        for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+            const input = inputs.at(i);
+            const a = course.body.slot(input.slot);
+            const left = input.slot.position;
+            if (input.taken && evidence.loanCount(a.type) > 1 && !a.content.read()) {
+                appendRow(result, new Request(point, left, left, compareTransfer));
+            }
+            const rights = carrier(evidence, a);
+            const guard = evidence.guard(a.type);
+            if (is<Borrow>(operation) && input.place !== null && rights) {
+                appendRow(result, new Request(point, left, left, compareParent));
+            }
+            if (is<Test>(operation) && input.place !== null && rights) {
+                appendRow(result, new Request(point, left, left, compareTest));
+            }
+            if (suspends(operation) && (rights || guard)) {
+                appendRow(result, new Request(point, left, left, compareGuard));
+            }
+            if (!rights && !guard) continue;
+            for (let j = i + 1; j < inputs.count(); j += 1) {
+                const slot = inputs.at(j).slot;
+                const b = course.body.slot(slot);
+                if (guard && evidence.guard(b.type)) appendRow(result, new Request(point, left, slot.position, compareLock));
+                if (!rights || !carrier(evidence, b)) continue;
+                if (a.content.read() && b.content.read()) continue;
+                appendRow(result, new Request(point, left, slot.position, compareAccess));
+            }
+        }
+    }
+    return move(result);
+}
+
+export function requestComparisons(course: Course, records: mut<Records>): void {
+    const requests = comparisons(course, records.points);
+    for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
+        const row = rowAt(requests, i);
+        records.comparisons.ask(row.point, row.left, row.right, row.kind);
+    }
+}
+
+export function checkComparisons(course: Course, records: Records): void {
+    const requests = comparisons(course, records.points);
+    for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
+        const row = rowAt(requests, i);
+        records.comparisons.request(row.point, row.left, row.right, row.kind);
+    }
+    verifyComparisons(records.points, records.comparisons);
 }
