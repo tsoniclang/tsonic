@@ -290,20 +290,16 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       cost/
         measure.rs            compare answers and alternate the runs
         basics/
-          main.ts
           hand.rs
         growth/
-          main.ts
           hand.rs
         lists/
-          main.ts
           hand.rs
         operations/
-          main.ts
           hand.rs
         waits/
           clock.rs            a counted suspension for both clients
-          main.ts
+          main.ts             extra control transfers in the shared waits module
           hand.rs
         cost.test.mjs
       support/

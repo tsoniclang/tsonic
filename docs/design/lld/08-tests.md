@@ -160,9 +160,11 @@ Apply [shared part 12, Cost on each target](https://github.com/tsoniclang/tsonic
 - `joined` at 1.5. Each element claims and releases a Text. The Rust client stores borrowed slices.
 - `cuts` at 3.0. Each Position keeps its source. Slice must check both sources and their order at the call site. The Rust client gets two local offsets and counts bytes in a borrowed range.
 
-`test/cost` keeps the portable inputs and a Rust `hand.rs` together
-under `basics`, `growth`, `lists`, `operations` and `waits`. Compare the
-answers first. Build both sides in one Cargo package at optimization
+Use the five shared inputs, clock declaration and clock rules of part 12,
+Cost on each target. Rust owns the matching `hand.rs` files and the clock
+implementation. Only add the four Rust exit controls to the waits input.
+Include the labelled break and its owner release in the operations pair.
+Compare the answers first. Build both sides in one Cargo package at optimization
 level 3. Hide inputs and results from constant propagation, alternate
 measurement order and compare the best of 15 times per side. Batch
 small operations equally. Report both times and retain failing pairs.
