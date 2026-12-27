@@ -8,14 +8,32 @@ import { allowed, host, portable, standalone } from "./inventory.ts";
 
 const inputs = new Set([...portable, ...host]);
 
+// Only the closed verifier may obtain the constructor. Check the original
+// export name so a rename, a namespace or a re-export cannot bypass this.
+function checkVerified(file: string, path: string, node: ts.ImportDeclaration | ts.ExportDeclaration): void {
+    if (file === "verify/checks/verify.ts" || !path.endsWith("/verified.js")) return;
+    if (join(file, "..", path).replaceAll(sep, "/") !== "core/bodies/verified.js") return;
+    const names = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
+    if (ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) return;
+    if (names === undefined && ts.isImportDeclaration(node)) return;
+    assert.ok(names && (ts.isNamedImports(names) || ts.isNamedExports(names)), file + " exposes the Verified constructor");
+    for (const item of names.elements) {
+        if ((item.propertyName ?? item.name).text === "Verified") assert.ok(item.isTypeOnly, file + " imports the Verified constructor");
+    }
+}
+
 function dependencies(file: string, source: string): Map<string, boolean> {
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, file === "core/bodies/verified.ts");
     const imports = new Map<string, boolean>();
     function collect(node: ts.Node): void {
+        if (file === "core/bodies/verified.ts" && ts.isIdentifier(node) && node.text === "Verified") {
+            assert.ok(ts.isClassDeclaration(node.parent) || ts.isTypeNode(node.parent), file + " uses the Verified constructor");
+        }
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             const path = node.moduleSpecifier;
             if (path === undefined) return;
             if (!ts.isStringLiteral(path)) assert.fail(file + ": expected a module path");
+            checkVerified(file, path.text, node);
             const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly;
             imports.set(path.text, !typeOnly || imports.get(path.text) === true);
         }
@@ -169,6 +187,18 @@ test("all static imports obey decision ownership and runtime imports are acyclic
     ] as const) {
         assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";'), /cannot import/);
     }
+});
+
+test("only verify can import the Verified constructor", () => {
+    const file = "program/assembly/compile.ts";
+    const path = '"../../core/bodies/verified.js"';
+    for (const form of ["import { Verified }", "import { Verified as V }", "import * as rows", "export *", "export { Verified as V }"]) {
+        assert.throws(() => dependencies(file, form + " from " + path), /Verified constructor/);
+    }
+    assert.throws(() => dependencies("core/bodies/verified.ts", "const V = Verified; new V();"), /Verified constructor/);
+    dependencies(file, "import { type Verified as V, Facts } from " + path);
+    dependencies(file, "import type { Verified } from " + path);
+    dependencies("verify/checks/verify.ts", "import { Verified } from " + path);
 });
 
 test("the inventory sees type edges and re-exports, and refuses dynamic loading", () => {
