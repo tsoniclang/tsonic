@@ -2,12 +2,28 @@ import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
+import type { Verified } from "@core/bodies/verified";
+import type { Block } from "@core/storage/block";
+import { Protect } from "@core/operations/control";
 import type { ScopeId, ScopeMark } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";
-import type { mut, uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { written } from "@program/rows/order";
-import { type Outline, Spot } from "@program/rows/outline";
-import type { Regions } from "@program/targets/regions";
+import type { Outline } from "@program/rows/outline";
+import type { Projection } from "@program/targets/control/releases";
+import type { Region } from "@program/targets/control/regions";
+
+// A JS declaration position. Its block can be an emitted try, and its
+// position is in whole-body order, unlike an operation's local index.
+export class Spot implements ImplicitlyCopyable {
+    readonly block: uint32;
+    readonly position: uint32;
+
+    constructor(block: uint32, position: uint32) {
+        this.block = block;
+        this.position = position;
+    }
+}
 
 // The blocks of the output while a body is written: the blocks of the core without the bodies of scopes, which add no
 // braces, and the regions of the scopes. A region has the number of its scope after all blocks. A position in a block is
@@ -23,8 +39,10 @@ export class Levels {
     private outer: Uint32Vector;
     private places: Uint32Vector;
     private depths: Uint32Vector;
+    private guarded: Uint32Vector;
 
-    constructor(outline: Outline, regions: Regions, body: Body) {
+    constructor(outline: Outline, projection: Projection, code: Verified) {
+        const body: borrow<Body> = code.body;
         const count = outline.count() + body.scopeCount();
         this.blocks = outline.count();
         this.order = written(body, body.root);
@@ -33,9 +51,10 @@ export class Levels {
         this.outer = zeros(count);
         this.places = zeros(count);
         this.depths = zeros(count);
+        this.guarded = zeros(count);
         for (let place: uint32 = 0; place < this.order.count(); place += 1) this.ranks.replace(this.order.at(place).position, place);
         // A block has a larger number than the one around it.
-        for (let block: uint32 = 0; block < outline.count(); block += 1) this.operations(outline, regions, body, block);
+        for (let block: uint32 = 0; block < outline.count(); block += 1) this.operations(outline, projection, code, block);
     }
 
     // The block of the output for what no region of this block contains.
@@ -55,22 +74,43 @@ export class Levels {
         this.depths.replace(block, depth);
     }
 
-    private operations(this: mut<Levels>, outline: Outline, regions: Regions, body: Body, block: uint32): void {
+    private operations(this: mut<Levels>, outline: Outline, projection: Projection, code: Verified, block: uint32): void {
         const level = this.merged(outline, block);
         const scope = outline.scopeOf(block);
-        const region = scope === null ? null : regions.at(scope);
+        let first: uint32 = 0;
+        let after: uint32 = 0;
+        if (scope !== null) {
+            const region: borrow<Region | null> = projection.region(scope);
+            if (region !== null) {
+                first = region.first;
+                after = region.after;
+            }
+        }
+        const rows = code.block(new Id<Block>(block));
+        const owner = outline.owner(block);
+        if (owner !== 0 && level === block) {
+            const operation = code.body.row(new Id<OperationRow>(owner - 1)).operation;
+            const inside = is<Protect>(operation) && operation.finalizer !== null && !outline.last(block);
+            if (inside || this.guarded.at(this.outer.at(block)) !== 0) this.guarded.replace(block, 1);
+        }
         for (let position: uint32 = 0; position < outline.size(block); position += 1) {
-            const id = outline.operation(body, new Spot(block, position));
-            if (scope === null || region === null || position < region.first || position > region.last) {
+            const id = code.body.operation(rows, position);
+            if (scope === null || position < first || position >= after) {
                 this.inside.replace(id.position, level);
                 continue;
             }
             const number = this.blocks + scope.position;
             const start = new Spot(level, this.ranks.at(id.position));
-            if (position === region.first) this.nest(number, start);
+            if (position === first) {
+                this.nest(number, start);
+                const guarded = this.guarded.at(level);
+                this.guarded.replace(number, guarded);
+            }
             this.inside.replace(id.position, number);
         }
     }
+
+    guardedAt(id: OperationId): boolean { return this.guarded.at(this.inside.at(id.position)) !== 0; }
 
     operation(id: OperationId): Spot { return new Spot(this.inside.at(id.position), this.ranks.at(id.position)); }
 

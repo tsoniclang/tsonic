@@ -6,8 +6,7 @@ import { type Slot, type SlotId, SlotUse } from "@core/storage/slot";
 import { is, type mut, type uint32 } from "@platform/core";
 import { Frame } from "../frame/frame.js";
 import type { Homes } from "./homes.js";
-import type { Levels } from "./levels.js";
-import type { Spot } from "@program/rows/outline";
+import type { Levels, Spot } from "./levels.js";
 import { declare } from "./result.js";
 import { Source } from "../frame/source.js";
 

@@ -7,7 +7,7 @@ import { Protect } from "@core/operations/control";
 import type { Operation, OperationId, OperationRow } from "@core/operations/operation";
 import type { Parts } from "@core/operations/parts";
 import { type Place, type PlaceId, selector, TargetStep } from "@core/storage/place";
-import { type Continuation, Release, type ScopeExit } from "@core/bodies/release";
+import { Returning, Value, type Waiting } from "@core/bodies/ways";
 import { isLocal, isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
@@ -16,11 +16,12 @@ import { inputSlot } from "../../layout/model/input.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { replacedBy } from "../../layout/loans/place.js";
 import { slotRoot, storageDepth, wholeSlot } from "../../layout/model/place.js";
-import type { Exits } from "@program/targets/exits";
-import type { Levels } from "./levels.js";
+import type { Projection } from "@program/targets/control/releases";
+import { type Levels, Spot } from "./levels.js";
 import { same } from "../adapters/helper.js";
 import { finished, Literals } from "./literal.js";
-import { type Outline, Spot } from "@program/rows/outline";
+import type { Outline } from "@program/rows/outline";
+import { ActionReads, replaces } from "./actions.js";
 import { directNext } from "../control/next.js";
 import type { Source } from "../frame/source.js";
 
@@ -56,9 +57,11 @@ function assigned(source: Source, id: PlaceId): SlotId | null {
 function delayed(code: Verified, literals: Literals): Uint32Vector {
     const rows: borrow<Body> = code.body;
     let result = zeros(rows.slotCount());
-    for (let position: uint32 = 0; position < code.facts.continuations.count(); position += 1) {
-        const value = code.facts.continuations.at(new Id<Continuation>(position)).value;
-        if (value !== null) result.replace(value.position, 1);
+    for (let position: uint32 = 0; position < code.waitingCount(); position += 1) {
+        const reason = code.waiting(new Id<Waiting>(position)).reason;
+        if (!is<Returning>(reason)) continue;
+        const value = reason.result;
+        if (is<Value>(value)) result.replace(value.slot.position, 1);
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = rows.row(id).operation;
@@ -107,7 +110,7 @@ export class Homes {
     // One for the result of a copy, a move or a loan.
     private placed: Uint32Vector;
 
-    constructor(source: Source, outline: Outline, exits: Exits, levels: Levels) {
+    constructor(source: Source, projection: Projection, levels: Levels, outline: Outline) {
         const code: borrow<Verified> = source.code;
         const slots = code.body.slotCount();
         this.blocks = zeros(slots);
@@ -116,7 +119,8 @@ export class Homes {
         this.writers = zeros(slots);
         this.reads = zeros(slots);
         this.starts = zeros(slots);
-        this.literals = new Literals(source, outline, exits, levels);
+        const uses = new ActionReads(code, projection, outline);
+        this.literals = new Literals(source, uses, levels);
         this.direct = zeros(slots);
         this.errors = zeros(slots);
         this.takers = zeros(slots);
@@ -124,10 +128,7 @@ export class Homes {
         this.names = zeros(slots);
         this.placed = zeros(slots);
         this.passed = zeros(code.body.operationCount());
-        let uses = new Uses(source.releases.lists());
         this.operations(source, levels, uses);
-        leaving(source, exits, levels, uses);
-        this.releases(source, levels, uses);
         for (let position: uint32 = 0; position < slots; position += 1) if (this.first(code, levels, position)) this.starts.replace(position, 1);
         this.pass(source);
         const late = delayed(code, this.literals);
@@ -144,7 +145,7 @@ export class Homes {
         if (this.writers.at(slot) === 0) return false;
         const id = new Id<OperationRow>(this.writers.at(slot) - 1);
         // The release of an earlier value needs the variable.
-        if (code.facts.operations.at(id).previous !== null) return false;
+        if (replaces(code, id)) return false;
         const written = levels.operation(id);
         return written.block + 1 === this.blocks.at(slot) && written.position === this.positions.at(slot);
     }
@@ -274,10 +275,11 @@ export class Homes {
         this.copies.replace(root.position, id.position + 1);
     }
 
-    private operations(this: mut<Homes>, source: Source, levels: Levels, uses: mut<Uses>): void {
+    private operations(this: mut<Homes>, source: Source, levels: Levels, uses: ActionReads): void {
         const code: borrow<Verified> = source.code;
         const rows: borrow<Body> = code.body;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            this.actionInputs(source, levels, uses, id);
             if (source.spared(id)) continue;
             const operation = rows.row(id).operation;
             const spot = levels.operation(id);
@@ -307,7 +309,6 @@ export class Homes {
                 if (target !== null) this.write(target, levels, id);
                 const value = operation.value;
                 if (is<Id<Slot>>(value)) this.takers.replace(value.position, id.position + 1);
-                uses.add(levels, source.releases.of(code.facts.operations.at(id).previous), spot);
             }
         }
     }
@@ -340,55 +341,17 @@ export class Homes {
         }
     }
 
-    // The steps of a list are used at the first position of all lists that end with it. Those have larger numbers.
-    private releases(this: mut<Homes>, source: Source, levels: Levels, uses: mut<Uses>): void {
-        for (let list = source.releases.lists() - 1; list > 0; list -= 1) {
-            const spot = uses.at(list);
-            if (spot === null) continue;
-            uses.add(levels, source.releases.rest(list), spot);
-            const step = source.code.facts.releases.at(source.releases.first(list));
-            if (is<Release>(step)) this.place(source, levels, step.place, spot);
-            else {
-                uses.add(levels, source.releases.of(step.first), spot);
-                uses.add(levels, source.releases.of(step.second), spot);
+    private actionInputs(this: mut<Homes>, source: Source, levels: Levels, uses: ActionReads, id: OperationId): void {
+        const code: borrow<Verified> = source.code;
+        for (let i = uses.first(id); i < uses.after(id); i += 1) {
+            const action = uses.action(i);
+            const spot = levels.outside(code.action(action).scope, levels.operation(id));
+            const inputs = code.uses(action);
+            for (let j: uint32 = 0; j < inputs.count; j += 1) {
+                const slot = inputSlot(code, code.use(code.at(inputs, j)));
+                if (slot !== null) this.use(source, slot, levels, spot);
             }
         }
-    }
-}
-
-// For each list the first position from which it is used.
-class Uses {
-    // One more than the block, or zero, and the position there.
-    private blocks: Uint32Vector;
-    private positions: Uint32Vector;
-
-    constructor(count: uint32) {
-        this.blocks = zeros(count);
-        this.positions = zeros(count);
-    }
-
-    at(list: uint32): Spot | null {
-        const block = this.blocks.at(list);
-        return block === 0 ? null : new Spot(block - 1, this.positions.at(list));
-    }
-
-    add(this: mut<Uses>, levels: Levels, list: uint32, spot: Spot): void {
-        const known = this.at(list);
-        const joined = known === null ? spot : levels.join(known, spot);
-        this.blocks.replace(list, joined.block + 1);
-        this.positions.replace(list, joined.position);
-    }
-}
-
-// A release in place is at the operation that leaves. The `try` has all the others after it.
-function leaving(source: Source, exits: Exits, levels: Levels, uses: mut<Uses>): void {
-    const code: borrow<Verified> = source.code;
-    for (let position: uint32 = 0; position < code.facts.exits.count(); position += 1) {
-        const id = new Id<ScopeExit>(position);
-        if (!exits.matters(id)) continue;
-        const exit = code.facts.exits.at(id);
-        const spot = levels.operation(exit.edge.operation);
-        uses.add(levels, source.releases.of(exit.releases), levels.outside(exit.scope, spot));
     }
 }
 

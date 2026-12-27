@@ -9,6 +9,7 @@ P0 “Operations” and “Results” supply operand order, checks, effects and 
 | layout/model/view | disjoint payload, end and position keys | implementation selection |
 | emit/frame/source | local row ids and P0 and P24 queries | interpretation of sources |
 | emit/frame/storage | JS expressions for each slot and key | |
+| emit/slots/actions | bindings used in projected work, including failed ends and empty branches | selected route or cleanup work |
 | emit/slots/levels | native lexical blocks | source scope checks |
 | emit/slots/plan | bindings and protection from P24 `project` regions, exits and cases | route construction |
 | emit/control/next | immediate consumer only on a direct Next without intervening actions in every completing context | destination of each start |
