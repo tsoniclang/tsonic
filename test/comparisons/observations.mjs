@@ -14,7 +14,6 @@ function answers(calls, runs) {
 
 export function observed(content, clients = {}) {
     const project = caseProject(content);
-    const checkRuns = project.runs.length === 0 ? undefined : runs => answers(content.calls, runs);
     for (const [name, source] of Object.entries(clients)) {
         project.files[name] = source;
         project.runs.push({ arguments: [name] });
@@ -22,7 +21,7 @@ export function observed(content, clients = {}) {
     return {
         ...project,
         checkOutcome: outcome => compare(project, content, outcome)[0] ?? null,
-        checkRuns,
+        checkRuns: content.calls === undefined ? undefined : runs => answers(content.calls, runs),
     };
 }
 

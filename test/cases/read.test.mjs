@@ -121,6 +121,7 @@ test("the case reader rejects unknown fields and requires one input and one expe
         [{ source: undefined }, /no such file.*probe\/one\.ts/],
         [{ modules: [] }, /needs a source or modules/],
         [{ calls: [] }, /calls need an accepted library/],
+        [{ library: true, calls: [] }, /calls must be a nonempty list/],
         [{ library: true, calls: [{ call: "absent" }] }, /calls absent/],
         [{ accepted: ["f"], library: true, calls: [{ call: "f", evaluation: "other" }] }, /unknown evaluation code other/],
     ]) await assert.rejects(readRules([{ ...base, ...fields }]), reason);

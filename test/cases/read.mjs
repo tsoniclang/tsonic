@@ -84,7 +84,10 @@ function checkCase(name, content, program) {
     for (const dimension of [...content.cuts ?? [], ...Object.keys(content.limits ?? {})]) {
         if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
     }
-    if (content.calls !== undefined && (content.accepted === undefined || !content.library)) complain(name, "calls need an accepted library");
+    if (content.calls !== undefined) {
+        if (content.accepted === undefined || !content.library) complain(name, "calls need an accepted library");
+        if (!Array.isArray(content.calls) || content.calls.length === 0) complain(name, "calls must be a nonempty list");
+    }
     for (const { call, evaluation } of content.calls ?? []) {
         if (Array.isArray(content.accepted) && !content.accepted.includes(call)) complain(name, "calls " + call + ", which is not in `accepted`");
         if (evaluation !== undefined && evaluation !== "CONST03" && evaluation !== "CODE03") complain(name, "unknown evaluation code " + evaluation);
