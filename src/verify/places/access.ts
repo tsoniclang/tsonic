@@ -22,6 +22,7 @@ import type { Evidence } from "../state/evidence.js";
 import { landings, loanCells, positionCells, supportIn, usualIn } from "../state/inside.js";
 import type { Records } from "./records.js";
 import type { Comparisons } from "./demands.js";
+import { UseEvidence, liveUses } from "./uses.js";
 import { cuts, independent, lockIdentity } from "./overlap.js";
 import { Makers } from "../state/makers.js";
 import type { Scopes } from "../state/scopes.js";
@@ -37,6 +38,8 @@ export class Ledger {
     readonly scopes: borrow<Scopes, records>;
     readonly comparisons: borrow<Comparisons, records>;
     point: uint32 | null;
+    observing: uint32 | null;
+    uses: UseEvidence;
     readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, course>;
     supports: Supports;
@@ -80,6 +83,8 @@ export class Ledger {
         this.scopes = records.scopes;
         this.comparisons = records.comparisons;
         this.point = null;
+        this.observing = null;
+        this.uses = new UseEvidence();
         this.suppliers = suppliers;
         this.storage = new Storage(body, evidence);
         this.supports = new Supports();
@@ -503,6 +508,7 @@ export class Ledger {
             while (next !== null) {
                 const cell: RegionId = next;
                 next = this.storage.after(cell);
+                liveUses(this, held, slot, cell);
                 this.crossing(held, slot, cell, crossings);
             }
         }

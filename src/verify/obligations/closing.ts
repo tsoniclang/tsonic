@@ -1,3 +1,4 @@
+import { endUses } from "../places/uses.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { noMembers, type SetId } from "../../base/identity/sets.js";
@@ -84,6 +85,7 @@ export class Closing {
             blame.endings.until(this.scopes.rank(slot));
             const region = ledger.storage.slot(slot);
             const cells = ledger.cleaned(held, region, this.body.rows.slots.at(slot).type);
+            endUses(ledger, held, slot, cells);
             blame.release(ledger, held, slot, cells, edge);
         }
         blame.endings.done();
@@ -99,6 +101,7 @@ export class Closing {
         if (returned === null || this.scopes.builds) return false;
         blame.waited(ledger, held, slot, returned);
         const cells = ledger.storage.ofSlot(slot);
+        endUses(ledger, held, slot, cells);
         ledger.clear(held, cells);
         return true;
     }
@@ -109,6 +112,7 @@ export class Closing {
         const type = this.body.rows.slots.at(slot).type;
         const region = ledger.storage.slot(slot);
         const cells = ledger.cleaned(held, region, type);
+        endUses(ledger, held, slot, cells);
         blame.release(ledger, held, slot, cells, edge);
         const all = ledger.storage.ofSlot(slot);
         ledger.clear(held, all);
