@@ -29,13 +29,13 @@ import { Ledger } from "../places/access.js";
 import { Blame, declared, filledAt, spanOf } from "../obligations/blame.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { type Course, inputOf } from "../effects/course.js";
-import { Access, Entry, type Reach, Touch } from "../state/entries.js";
+import { Access, Entry, granted, type Reach, Touch } from "../state/entries.js";
 import type { Evidence } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import type { Handover } from "../releases/handover.js";
 import { Misuse } from "../places/journal.js";
 import { chosen, fill, fresh, install } from "../obligations/installing.js";
-import { admissionFits, admissionIndependent, Installation, Origins } from "../places/origins.js";
+import { admissionFits, admissionIndependent, admissionInternal, Installation, Origins } from "../places/origins.js";
 import { divide, shares } from "../obligations/parts.js";
 import { hold } from "../places/pins.js";
 import { halves } from "../places/splits.js";
@@ -44,24 +44,25 @@ import type { Recording } from "../state/recording.js";
 import { enclosed, passed, persist, started, stored } from "../releases/retention.js";
 import type { Suppliers } from "../effects/suppliers.js";
 import type { Rule } from "../effects/rule.js";
-import { Arms } from "../state/arms.js";
+import { without } from "../state/arms.js";
 import type { Scopes } from "../state/scopes.js";
-import { Spares } from "../places/spares.js";
+import type { Records } from "../places/records.js";
 import { join, pooled, promised } from "../places/supply.js";
 import { type Lending, noSupport, type Support, type SupportId } from "../state/supports.js";
 import { loansIn } from "../places/uses.js";
 import type { Departing } from "../effects/waiting.js";
 import { Closing } from "../obligations/closing.js";
+import { handoff, selfLoan } from "./handoffs.js";
 import { Cells, loanCells } from "../state/inside.js";
 
 // What each loan depends on, and whether it can still be used.
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private readonly body: borrow<Body, course>;
-    private readonly scopes: borrow<Scopes, scopes>;
+    private readonly scopes: borrow<Scopes, records>;
     private readonly fallible: borrow<Fallible, fallible>;
     // The result of the body outlives what the caller has lent.
     private readonly lasting: boolean;
-    private ledger: origins<Ledger, course | scopes | suppliers>;
+    private ledger: origins<Ledger, course | records | suppliers>;
     blame: Blame;
     private origins: Origins;
     private handover: mut<Handover, handover>;
@@ -74,19 +75,18 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // The loans of the value that the current operation takes out of such a place and gives to its result.
     private given: List<SupportId>;
     private refused: boolean;
-    private closing: origins<Closing, course | scopes>;
-    private arms: Arms;
+    private closing: origins<Closing, course | records>;
     private readonly quiet: Quiet;
-    spares: Spares;
 
-    constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
+    constructor(course: Course, records: Records, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
         const body: borrow<Body> = course.body;
         const evidence: borrow<Evidence> = course.evidence;
         this.fallible = fallible;
         this.lasting = !evidence.form().same(ordinaryForm);
         this.body = body;
+        const scopes: borrow<Scopes> = records.scopes;
         this.scopes = scopes;
-        this.ledger = new Ledger(course, scopes, suppliers);
+        this.ledger = new Ledger(course, records, suppliers);
         this.blame = new Blame();
         this.origins = new Origins();
         this.handover = handover;
@@ -96,12 +96,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.targets = createList<Reach>();
         this.given = createList<SupportId>();
         this.refused = false;
-        this.arms = new Arms(body);
         const closing = new Closing(course, scopes);
         const asked = closing.asked();
         this.closing = move(closing);
-        this.spares = new Spares(this.ledger, suppliers.fillers);
-        this.quiet = new Quiet(course, fallible, this.spares, asked);
+        this.quiet = new Quiet(course, fallible, asked);
     }
 
     private charge(this: mut<Loans>, operation: OperationId, reports: mut<Reports>): boolean {
@@ -125,10 +123,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (is<Unpin>(row)) this.blame.unpin(this.ledger, held, row.pin, operation);
         else this.useInputs(held, operation);
         if (is<Copy>(row)) this.read(held, row.place, row.result, operation);
-        else if (is<Test>(row)) {
-            this.arms.tested(row.result, operation);
-            this.test(held, row.place, operation);
-        }
+        else if (is<Test>(row)) this.test(held, row.place, operation);
         else if (is<Compare>(row)) this.pair(held, row.left, row.right, operation);
         else if (is<Arithmetic>(row)) this.pair(held, row.left, row.right, operation);
         else if (is<OpenCompute>(row)) {
@@ -163,9 +158,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             pooled(this.ledger, held, this.inputs.of(operation), row, this.moved);
         }
         this.drain(held, operation);
-        if (is<Call>(row)) this.spares.end(this.ledger, held, operation);
         if (suspends(row)) {
-            this.spares.suspend(this.ledger, held);
             this.ledger.suspend(held, this.handover.crossings);
             this.blame.certain(this.ledger, issueSUSPEND03, operation);
         }
@@ -181,10 +174,16 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
+        const op = this.body.rows.operations.at(operation).operation;
+        const transfers = is<Call | Background | Yield | ClosureBuild>(op) || (is<Write>(op) && this.stored(op.place));
         const inputCount = this.inputs.of(operation).count();
         for (let position: uint32 = 0; position < inputCount; position += 1) {
             const input = this.inputs.of(operation).at(position);
             if (!input.taken || this.ledger.storage.bare(input.slot)) continue;
+            if (transfers && this.blame.recording.findings) {
+                const refusal = handoff(this.ledger, held, input.slot, operation);
+                if (refusal !== null) { this.blame.add(refusal); this.refused = true; }
+            }
             const cells = this.ledger.storage.ofSlot(input.slot);
             this.useAll(held, cells, operation);
         }
@@ -365,8 +364,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     // `copied` is the slot of the copy, and null if the place is emptied.
     private read(this: mut<Loans>, held: mut<Lending>, place: PlaceId, copied: SlotId | null, operation: OperationId): void {
-        const watched = copied !== null && this.spares.watches(copied);
-        if (!watched && this.idle(place)) return;
+        if (this.idle(place)) return;
         const reach = this.go(held, place, operation);
         if (reach === null) return;
         const moving = copied === null;
@@ -377,7 +375,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             if (!moving || cells.loose) continue;
             for (let next: uint32 = 0; next < cells.positions; next += 1) this.ledger.store(held, cells.at(next, 0), noSupport());
         }
-        if (copied !== null && watched) this.spares.begin(this.ledger, held, copied, reach);
     }
 
     private collect(this: mut<Loans>, held: Lending, cells: IdList<Region>): void {
@@ -403,7 +400,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             const end = rowAt(reach.ends, position);
             const view: TypeId | null = narrowed ? row.view : end.way.view;
             const access = new Access(changes, false, false);
-            support = this.ledger.supports.withEntry(support, new Entry(end.region, access, end.way.seen(view)));
+            support = this.ledger.supports.withEntry(support, new Entry(end.region, access, end.way.seen(view), granted(operation)));
         }
         join(this.ledger, this.moved, 0, support);
     }
@@ -477,6 +474,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
                     const call = new Installation(entry, returned, reach.direct());
                     const found = this.origins.admits(this.ledger, call, end, cells, next);
                     if (found.same(admissionFits)) continue;
+                    if (found.same(admissionInternal)) {
+                        this.blame.add(selfLoan(this.ledger, operation, entry, next));
+                        this.refused = true;
+                        return;
+                    }
                     if (found.same(admissionIndependent) && stored(this.handover, this.ledger, entry.region)) continue;
                     const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
                     // A loan that was made through the place itself cannot be put there, wherever it goes.
@@ -538,6 +540,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     record(this: mut<Loans>, recording: Recording): void {
         this.blame.recording = recording;
+        this.ledger.point = recording.point;
         this.handover.active = recording.findings;
     }
 
@@ -580,7 +583,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     enter(this: mut<Loans>, held: mut<Lending>, choice: OperationId, taken: boolean): void {
-        const slot = this.arms.without(this.body, this.ledger.evidence, choice, taken);
+        const slot = without(this.body, this.ledger.evidence, this.ledger.suppliers.fillers, choice, taken);
         if (slot === null) return;
         const cells = this.ledger.storage.ofSlot(slot);
         this.ledger.work += cells.count();

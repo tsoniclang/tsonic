@@ -304,9 +304,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         while (pending.count() !== 0) {
             const next = pending.pop();
             if (!this.survivors.add(cut, next)) continue;
-            if (this.body.rows.slots.at(next).content.owned()) continue;
-            // An argument can borrow an unnamed result while a later argument waits.
-            if (!this.suppliers.lasts(next) && this.suppliers.temporary(next) === null) continue;
+            const backing = this.suppliers.backing(next);
+            if (backing !== null) pending.append(backing);
             const parts = this.suppliers.parts(next);
             this.chains.work += parts.count();
             for (let position: uint32 = 0; position < parts.count(); position += 1) pending.append(parts.at(position));

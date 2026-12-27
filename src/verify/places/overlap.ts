@@ -6,7 +6,7 @@ import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/oper
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
-import { Copy, Move, Write } from "../../core/operations/transfer.js";
+import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { Slot } from "../../core/storage/slot.js";
 import type { RegionId, Regions } from "../../flow/regions.js";
 import { Error, is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -15,7 +15,7 @@ import type { Entry, Touch } from "../state/entries.js";
 import { afterOperation, beforeOperation, completedRoute, enteringBody, type Points, replacing } from "../state/recording.js";
 import type { Storage } from "../state/storage.js";
 import type { Supports } from "../state/supports.js";
-import type { Request, RequestId } from "./demands.js";
+import { compareTransfer, type Request, type RequestId } from "./demands.js";
 import type { Records } from "./records.js";
 
 // Reading through a reader continues to depend on its backing and on any
@@ -189,6 +189,17 @@ function predecessor(records: mut<Records>, inputs: OperationInputs, id: Request
         return;
     }
     const op = records.body.rows.operations.at(by).operation;
+    // A carrier borrowed for a call offers its fields. Compare the two
+    // carried positions in the source, not two copies of the outer grant.
+    if (is<Borrow>(op) && request.kind.number === compareTransfer.number) {
+        const root = records.body.rows.places.at(op.place).root;
+        if (is<Id<Slot>>(root)) {
+            const left = request.left === op.result.position ? root.position : request.left;
+            const right = request.right === op.result.position ? root.position : request.right;
+            records.before(id, edge, left, right);
+            return;
+        }
+    }
     if (is<Write>(op)) install(records, id, edge, op, by);
     else if (is<ArrayBuild | ClosureBuild>(op)) build(records, inputs, id, edge, by);
     else {

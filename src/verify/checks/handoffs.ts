@@ -1,0 +1,103 @@
+import { Id } from "../../base/identity/id.js";
+import { Call } from "../../core/operations/call.js";
+import type { OperationId } from "../../core/operations/operation.js";
+import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { issueACCESS03, issueLOAN02 } from "../../diagnostics/codes.js";
+import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { rowAt, rowCount } from "../../platform/list.js";
+import type { Span } from "../../source/span.js";
+import { calleeOf, inputOf } from "../effects/course.js";
+import { filledAt, spanOf } from "../obligations/blame.js";
+import type { Ledger } from "../places/access.js";
+import { compareTransfer } from "../places/demands.js";
+import { Misuse } from "../places/journal.js";
+import { basis } from "../places/overlap.js";
+import type { Entry } from "../state/entries.js";
+import { Cells } from "../state/inside.js";
+import type { Lending, SupportId } from "../state/supports.js";
+
+// A returned grant is witnessed by the actual operand of the promised
+// result position. A direct grant names its own place.
+function source(ledger: Ledger, entry: Entry, position: uint32, site: Span): Span {
+    const grant = entry.status.grant;
+    if (grant === null) return site;
+    const call = ledger.body.rows.operations.at(grant).operation;
+    if (is<Call>(call)) {
+        const callee = calleeOf(ledger.body, call);
+        const count = ledger.evidence.promiseCount(call.target, callee);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const promise = ledger.evidence.promise(call.target, callee, i);
+            if (!promise.certain || promise.result !== position) continue;
+            const input = inputOf(ledger.body, call, promise.input);
+            if (is<Id<Slot>>(input)) return filledAt(ledger, input, site);
+        }
+    }
+    return spanOf(ledger, grant);
+}
+
+export function selfLoan(ledger: Ledger, operation: OperationId, entry: Entry, position: uint32): Misuse {
+    const site = spanOf(ledger, operation);
+    return Misuse.plain(issueLOAN02, site, source(ledger, entry, position, site));
+}
+
+// A loan stored in a field can depend on a sibling's external backing.
+// Only a receiver entitled to exercise both rights needs their comparison.
+function clash(ledger: Ledger, slot: SlotId, left: Entry, right: Entry): boolean {
+    if (left.status.cut !== null || right.status.cut !== null) return false;
+    if (left.status.suspended || right.status.suspended) return false;
+    if (!left.access.changes && !right.access.changes) return false;
+    if (!ledger.storage.regions.overlaps(left.region, right.region)) return false;
+    const point = ledger.point;
+    if (point === null) throw new Error("Carrier without a comparison point");
+    const request = ledger.comparisons.request(point, slot.position, slot.position, compareTransfer);
+    const first = basis(ledger.body.rows, ledger.storage.regions, left);
+    const second = basis(ledger.body.rows, ledger.storage.regions, right);
+    return ledger.comparisons.paired(request, first, second);
+}
+
+function conflict(ledger: mut<Ledger>, slot: SlotId, a: SupportId, b: SupportId): Entry | null {
+    for (let i: uint32 = 0; i < ledger.supports.entryCount(a); i += 1) {
+        const left = ledger.supports.entryAt(a, i);
+        for (let j: uint32 = 0; j < ledger.supports.entryCount(b); j += 1) {
+            const right = ledger.supports.entryAt(b, j);
+            ledger.work += 1;
+            if (!clash(ledger, slot, left, right)) continue;
+            const first = left.status.grant;
+            const second = right.status.grant;
+            if (first !== null && (second === null || first.position > second.position)) return left;
+            return right;
+        }
+    }
+    return null;
+}
+
+function inspect(ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: Cells, site: Span): Misuse | null {
+    for (let i: uint32 = 0; i < cells.positions; i += 1) {
+        for (let j: uint32 = i + 1; j < cells.positions; j += 1) {
+            for (let a: uint32 = 0; a < cells.count(i); a += 1) {
+                const left = ledger.supportOf(held, cells.at(i, a));
+                for (let b: uint32 = 0; b < cells.count(j); b += 1) {
+                    const right = ledger.supportOf(held, cells.at(j, b));
+                    const found = conflict(ledger, slot, left, right);
+                    if (found === null) continue;
+                    return Misuse.plain(issueACCESS03, site, source(ledger, found, 0, site));
+                }
+            }
+        }
+    }
+    return null;
+}
+
+export function handoff(ledger: mut<Ledger>, held: Lending, slot: SlotId, operation: OperationId): Misuse | null {
+    const value: Slot = ledger.body.rows.slots.at(slot);
+    if (value.content.read() || ledger.evidence.loanCount(value.type) < 2) return null;
+    const reach = ledger.behind(held, slot);
+    const site = filledAt(ledger, slot, spanOf(ledger, operation));
+    for (let i: uint32 = 0; i < rowCount(reach.ends); i += 1) {
+        const region = rowAt(reach.ends, i).region;
+        const cells = new Cells(ledger.storage, region, value.type, true);
+        const refusal = inspect(ledger, held, slot, cells, site);
+        if (refusal !== null) return refusal;
+    }
+    return null;
+}

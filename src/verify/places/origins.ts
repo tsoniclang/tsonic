@@ -4,6 +4,7 @@ import { CaptureSlot, type Slot, type SlotId } from "../../core/storage/slot.js"
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { internal } from "./overlap.js";
 import type { Ledger } from "./access.js";
 import { Entry, type Reached, Way } from "../state/entries.js";
 import type { Cells } from "../state/inside.js";
@@ -41,6 +42,7 @@ export class Origins {
 
     // The same for all cells in which this loan of the value can be.
     admits(ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Admission {
+        if (internal(ledger.storage, place.region, call.entry.region)) return admissionInternal;
         let result = admissionFits;
         for (let next: uint32 = 0; next < cells.count(position); next += 1) {
             const cell = cells.at(position, next);
@@ -105,6 +107,7 @@ export class Admission implements ImplicitlyCopyable {
 export const admissionFits = new Admission(0);
 export const admissionIndependent = new Admission(1);
 export const admissionNever = new Admission(2);
+export const admissionInternal = new Admission(3);
 
 // A loan on its way into a place.
 export class Installation implements ImplicitlyCopyable {
