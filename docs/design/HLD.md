@@ -136,7 +136,7 @@ What the backend cannot translate ends with a code, a message and the place in t
 
 Use P24 `siteOf` for the refusal and optional related site. Locate missing capabilities at use, attributes at markers and public conflicts at exports. Part 1 covers provider errors. Ignore valid unused rows.
 
-Queue helper requests without a depth limit. Bind long expressions in steps in evaluation order with their marks. Follow a chain of alternatives iteratively, including the cases of one flat switch. Keep recursive writing of nested blocks, closures and constants within the stated bounds. Refuse deeper input at its source position with JS_LIMIT. Generate iterative release for recursive values. Resource exhaustion belongs to P0 assumptions. Guard count growth before changing storage. On overflow terminate the execution, including the host of a worker, without throwing through JavaScript handlers or running cleanup.
+Queue helper requests without a depth limit. Bind long expressions in steps in evaluation order with their marks. Follow a chain of alternatives iteratively, including the cases of one flat switch. Keep recursive writing of nested blocks, closures and constants within the stated bounds. Refuse deeper input at its source position with JS_LIMIT. Generate iterative release for recursive values. Resource exhaustion belongs to P0 assumptions. Guard count growth before changing storage. On overflow terminate the current execution without throwing through JavaScript handlers or running cleanup. In a worker this ends the worker. The parent that started it owns the host process.
 
 ## 6. Scope
 
