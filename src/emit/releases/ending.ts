@@ -192,19 +192,23 @@ export class Ending {
         out.append(tree.addStatement(new Evaluate(stop)));
     }
 
+    // After the last field write the checked owner is the whole receiver.
+    // Its storage is still the separate locals on both return and failure.
+    private assemble(tree: mut<Tree>, receiver: Id<Slot>): Id<Expression> {
+        const type = this.code.body.slot(receiver).type;
+        let fields = new IdList<Initializer>();
+        for (let i: uint32 = 0; i < this.frame.fields; i += 1) {
+            const part = tree.read(this.frame.field(i));
+            const name = fieldName(this.program, this.frame.layout.fields, type, i);
+            fields.append(tree.initializers.add(new Initializer(name, part)));
+        }
+        const parts = tree.initializers.run(fields);
+        return tree.expressions.add(new ObjectValue(structPath(type), parts, identity(this.program, type)));
+    }
+
     private result(tree: mut<Tree>, value: Value): Id<Expression> {
         const receiver = this.frame.building(value.slot);
-        if (receiver && this.frame.assembled) {
-            const type = this.code.body.slot(value.slot).type;
-            let fields = new IdList<Initializer>();
-            for (let i: uint32 = 0; i < this.frame.fields; i += 1) {
-                const part = tree.read(this.frame.field(i));
-                const name = fieldName(this.program, this.frame.layout.fields, type, i);
-                fields.append(tree.initializers.add(new Initializer(name, part)));
-            }
-            const parts = tree.initializers.run(fields);
-            return tree.expressions.add(new ObjectValue(structPath(type), parts, identity(this.program, type)));
-        }
+        if (receiver && this.frame.assembled) return this.assemble(tree, value.slot);
         const answer = taken(tree, this.frame, this.program, value.slot);
         if (answer === null) throw new Error("Missing checked result");
         const binding = this.frame.name(value.slot);
@@ -297,11 +301,13 @@ export class Ending {
 
     private owner(tree: mut<Tree>, release: Release): Id<Expression> {
         const code: borrow<Verified> = this.code;
-        const value = place(tree, this.frame, this.program, code, new Access(release.place, false, false));
-        if (value === null) throw new Error("Missing checked end place");
         const path = code.body.place(release.place);
         const root = path.root;
-        if (!is<Id<Slot>>(root)) return value;
+        const separate = this.frame.assembled && is<Id<Slot>>(root) && this.frame.building(root);
+        if (separate && path.steps.count === 0 && is<Id<Slot>>(root)) return this.assemble(tree, root);
+        const value = place(tree, this.frame, this.program, code, new Access(release.place, false, false));
+        if (value === null) throw new Error("Missing checked end place");
+        if (separate || !is<Id<Slot>>(root)) return value;
         if (this.frame.uses.producer(root)) {
             const held = tree.expressions.add(new Method(value, "take"));
             return tree.expressions.add(new Method(held, "unwrap"));

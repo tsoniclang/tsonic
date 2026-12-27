@@ -548,3 +548,32 @@ fn main() {
     assert_eq!(answer, 7);
 }`);
 });
+
+test("a fully initialized constructor ends its separate fields if the next call fails", () => {
+    const { project, diagnostic } = emit(`
+class State { running: boolean; constructor() { this.running = false; } }
+function check(fail: boolean): void { if (fail) throw new Error("after"); }
+class Branch implements Copyable {
+    readonly weak: Weak<Mutex<State>>;
+    constructor(state: Shared<Mutex<State>>, fail: boolean) {
+        this.weak = state.weak();
+        using guard = state.value.lock();
+        guard.value.running = true;
+        check(fail);
+    }
+}
+export function branch(fail: boolean): boolean {
+    const state = new Shared<Mutex<State>>(new Mutex<State>(new State()));
+    const branch = new Branch(state, fail);
+    return branch.weak.upgrade() !== null;
+}`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        assert!(library::branch(false)?);
+        assert_eq!(library::branch(true).unwrap_err().message().as_str(), "after");
+        Ok(())
+    }).unwrap();
+}`);
+});
