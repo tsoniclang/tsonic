@@ -6,7 +6,7 @@ import { exported, named, Reader } from "./reader.mjs";
 const reader = new Reader();
 
 function answer([question, file, rows]) {
-    if (question === "exported") return { names: exported(file) };
+    if (question === "exported") return exported(file);
     if (question === "named") return { names: named(file, rows) };
     for (const [method, ...args] of rows) {
         if (!["use", "name", "member", "site"].includes(method)) throw new Error("Unknown reader method " + method);

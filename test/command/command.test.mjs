@@ -104,7 +104,7 @@ test("the command has no package dependencies when there is no package.json", as
 test("the reader keeps named namespace exports and escapes relative native paths without executing the module", async () => {
     const at = await mkdtemp(join(tmpdir(), "reader-")), file = join(at, "a?#.mjs");
     await write(at, { "shapes.mjs": "export const x = 1;", "a?#.mjs": 'export * as shapes from "./shapes.mjs"; throw new Error("executed");' });
-    assert.deepEqual(exported(file), ["shapes"]);
+    assert.deepEqual(exported(file), { names: ["shapes"], files: [file, join(await realpath(at), "shapes.mjs")] });
     assert.equal(planned(at, file), "./a%3F%23.mjs");
     assert.deepEqual(named(at, [file]), ["./a%3F%23.mjs"]);
     assert.throws(() => named(file, [file]), { code: "ENOTDIR" });

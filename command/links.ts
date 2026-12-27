@@ -94,7 +94,11 @@ function linkNative(sites: List<ExternalSite>, plan: Plan, folder: string, optio
         if (!linked.add(site.id)) continue;
         const wanted = site.declaringClass ?? site.name;
         const present = existsSync(path);
-        if (present && !files.has(path)) files.set(path, exported(path));
+        if (present && !files.has(path)) {
+            const { names, files: inputs } = exported(path);
+            for (const file of inputs) output.uses(file);
+            files.set(path, move(names));
+        }
         if (!present || !has(files[path], wanted)) {
             // A class is refused once, at its first function.
             const reason = present ? `The native file ${shown(path)} does not export ${wanted}.` : `There is no native file ${shown(path)} for ${wanted}.`;

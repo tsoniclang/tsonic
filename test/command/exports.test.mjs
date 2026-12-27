@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { mkdir, mkdtemp, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -12,7 +16,7 @@ async function read(files) {
         await mkdir(dirname(path), { recursive: true });
         await writeFile(path, text);
     }
-    return exported(join(root, "main.mjs")).sort();
+    return exported(join(root, "main.mjs")).names.sort();
 }
 
 test("star resolution never grants a missing binding, a default or a wildcard", async () => {
@@ -74,4 +78,26 @@ test("built-in aliases use the defining host binding and reject absent names", a
     for (const source of ['export { absent } from "node:http";', 'export { Agent } from "node:absent";']) {
         assert.deepEqual(await read({ "main.mjs": source }), []);
     }
+});
+
+test("both reader hosts return requested aliases even when a module was already read", async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "js-exports-")));
+    const main = join(root, "main.mjs"), part = join(root, "part.mjs"), alias = join(root, "alias.mjs");
+    await writeFile(main, 'export * from "./part.mjs"; export { n as other } from "./alias.mjs";');
+    await writeFile(part, 'export const n = 1; throw Error("not executed");');
+    await symlink(part, alias);
+    const expected = { names: ["other", "n"], files: [main, part, alias] };
+    assert.deepEqual(exported(main), expected);
+
+    const reader = fileURLToPath(new URL("../../command/reader-process.mjs", import.meta.url));
+    const child = spawn(process.execPath, [reader, "3"], { stdio: ["ignore", "ignore", "inherit", "pipe"], timeout: 15000 });
+    const closed = once(child, "close");
+    const channel = child.stdio[3];
+    const input = createInterface({ input: channel });
+    const reply = once(input, "line");
+    channel.write(JSON.stringify(["exported", main]) + "\n");
+    const [line] = await reply;
+    channel.end();
+    assert.deepEqual(await closed, [0, null]);
+    assert.deepEqual(JSON.parse(line), expected);
 });

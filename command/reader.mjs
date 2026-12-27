@@ -72,7 +72,7 @@ function statements(ts, file) {
 }
 
 // Follow only dependencies that supply exports. Resolve packages with Node's import conditions.
-function modules(ts, path) {
+function modules(ts, path, inputs) {
     const files = new Map();
     function read(url) {
         if (url?.protocol === "node:") {
@@ -82,7 +82,10 @@ function modules(ts, path) {
         if (!url || url.protocol !== "file:") return null;
         let file, key, text;
         try {
-            file = realpathSync(fileURLToPath(url));
+            const requested = fileURLToPath(url);
+            file = realpathSync(requested);
+            // Two spellings can name the same module. Either path can be inside the output.
+            inputs.add(requested);
             key = pathToFileURL(file).href + url.search + url.hash;
             if (files.has(key)) return files.get(key);
             text = readFileSync(file, "utf8");
@@ -140,7 +143,12 @@ function resolveExport(root, name) {
 }
 
 export function exported(path) {
-    const root = modules(load("typescript"), path);
+    const inputs = new Set();
+    const names = exportedNames(modules(load("typescript"), path, inputs));
+    return { names, files: [...inputs] };
+}
+
+function exportedNames(root) {
     const names = new Set(), visited = new Set([root]);
     for (const module of visited) {
         if (!module) return [];
