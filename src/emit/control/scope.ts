@@ -16,8 +16,8 @@ import { Binding } from "../../tree/binding.js";
 import { intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { Assign, Handler, If, Protect, Raise, type Statement } from "../../tree/statement.js";
-import { binary, type ExpressionId, integer, reference, take, truth } from "../frame/expression.js";
+import { Assign, Evaluate, Handler, If, Protect, Raise, type Statement } from "../../tree/statement.js";
+import { binary, type ExpressionId, integer, method0, reference, take, truth } from "../frame/expression.js";
 import { Finalizers, Guard, type Passage } from "./finalizer.js";
 import { Endings } from "../releases/ending.js";
 import { Flags } from "../releases/flags.js";
@@ -184,7 +184,7 @@ export class Scopes {
         if (rest !== null) include(frame, rest);
     }
 
-    closed(this: mut<Scopes>, frame: mut<Frame>, operation: OperationId): Guard | null {
+    suspensions(operation: OperationId): IdList<Start> {
         const code: borrow<Verified> = this.source.code;
         const starts = code.starts(operation);
         let rows = new IdList<Start>();
@@ -194,6 +194,31 @@ export class Scopes {
             rows.append(id);
         }
         if (rows.count() === 0) throw new Error("Missing frame at suspension");
+        return move(rows);
+    }
+
+    // Only a real pause reclaims fields needed at another start. In a
+    // finalizer choose the live set of the actual pending transfer.
+    pausing(frame: mut<Frame>, rows: IdList<Start>): IdList<Statement> {
+        frame.enter();
+        let rest: Block | null = null;
+        for (let i = rows.count(); i > 0; i -= 1) {
+            const start = rows.at(i - 1);
+            const discard = this.plan.homes.reclaim(this.source, start);
+            if (rows.count() > 1) frame.enter();
+            for (let j: uint32 = 0; j < discard.count(); j += 1) {
+                const keeper = frame.trackedSpace(discard.at(j));
+                if (keeper === null) throw new Error("Missing frame field for storage");
+                const empty = method0(frame.link.tree, keeper, "empty");
+                frame.statement(new Evaluate(empty, true));
+            }
+            if (rows.count() > 1) rest = this.branch(frame, start, rest, i === rows.count());
+        }
+        if (rest !== null) include(frame, rest);
+        return frame.leave();
+    }
+
+    closed(this: mut<Scopes>, frame: mut<Frame>, rows: IdList<Start>): Guard | null {
         return this.follow(frame, rows, wayClosed, null);
     }
 

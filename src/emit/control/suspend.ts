@@ -57,12 +57,17 @@ function named(frame: mut<Frame>, name: RuntimeName): ExpressionId {
 }
 
 // The step ends here. The next one goes on at this point.
-function pause(frame: mut<Frame>, number: uint32, result: RuntimeName): void {
+function leaving(frame: mut<Frame>, discard: IdList<Statement>, result: RuntimeName): void {
+    for (let i: uint32 = 0; i < discard.count(); i += 1) frame.include(discard.at(i));
+    const step = named(frame, result);
+    frame.statement(new Return(step));
+}
+
+function pause(frame: mut<Frame>, number: uint32, result: RuntimeName, discard: IdList<Statement>): void {
     const state = headPart(frame, "state");
     const value = integer(frame.link.tree, number);
     frame.statement(new Assign(state, value));
-    const step = named(frame, result);
-    frame.statement(new Return(step));
+    leaving(frame, discard, result);
 }
 
 // frame.base.value.fill(value)
@@ -73,7 +78,7 @@ function deliver(frame: mut<Frame>, value: ExpressionId): void {
 }
 
 // The part of an operation before its point. False if the step ends there in any case.
-export function ask(frame: mut<Frame>, source: Source, operation: Start | Await | Yield | Advance, number: uint32): boolean {
+export function ask(frame: mut<Frame>, source: Source, operation: Start | Await | Yield | Advance, number: uint32, discard: IdList<Statement>): boolean {
     if (is<Await>(operation)) {
         const task = taken(frame, source, operation.task);
         const address = method0(frame.link.tree, task, "leave");
@@ -93,19 +98,18 @@ export function ask(frame: mut<Frame>, source: Source, operation: Start | Await 
     if (is<Yield>(operation)) {
         const value = taken(frame, source, operation.value);
         deliver(frame, value);
-        pause(frame, number, runtimeStepitem);
-    } else pause(frame, number, runtimeStepwaits);
+        pause(frame, number, runtimeStepitem, discard);
+    } else pause(frame, number, runtimeStepwaits, discard);
     return false;
 }
 
 // if waits(frame.base.head, 2): return stepwaits
-export function wait(frame: mut<Frame>, number: uint32): void {
+export function wait(frame: mut<Frame>, number: uint32, discard: IdList<Statement>): void {
     const head = basePart(frame, "head");
     const point = integer(frame.link.tree, number);
     const test = runtimeCall2(frame.link, runtimeWaits, head, point);
     frame.enter();
-    const step = named(frame, runtimeStepwaits);
-    frame.statement(new Return(step));
+    leaving(frame, discard, runtimeStepwaits);
     const inside = frame.leave();
     const block = frame.link.tree.block(inside);
     frame.statement(new If(test, block, null));

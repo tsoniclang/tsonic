@@ -1,17 +1,18 @@
 import { Id } from "@base/identity/id";
-import type { IdList } from "@base/identity/list";
+import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
-import { Possible, Suspend, type SupportId } from "@core/bodies/release";
+import { Possible, type StartId, Suspend, type SupportId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
+import { Storage } from "@core/storage/layout";
 import type { PlaceId } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Protect } from "@core/operations/control";
 import { Move, Write } from "@core/operations/transfer";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import type { Mentions } from "./mention.js";
 import type { Points } from "./point.js";
@@ -41,6 +42,7 @@ export class Homes {
     private stores: Uint32Vector;
     private fields: Uint32Vector;
     private locals: Uint32Vector;
+    private storage: IdList<Slot>;
 
     constructor(source: Source, outline: Outline, levels: Levels, variables: Variables, points: Points) {
         const known = new Known(source, outline, levels, variables);
@@ -48,6 +50,7 @@ export class Homes {
         this.stores = zeros(count);
         this.fields = zeros(count);
         this.locals = zeros(0);
+        this.storage = new IdList<Slot>();
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
             this.guarded(known, id, points);
             if (source.suspends()) this.suspended(source, id);
@@ -57,8 +60,9 @@ export class Homes {
             this.fields.replace(source.code.body.at<Slot>(inputs, position).position, 1);
         }
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (!variables.lasting(source, new Id<Slot>(position))) this.fields.replace(position, 0);
-            if (this.fields.at(position) !== 0 || variables.outlasts(new Id<Slot>(position))) this.stores.replace(position, 2);
+            const slot = new Id<Slot>(position);
+            if (!variables.lasting(source, slot)) this.fields.replace(position, 0);
+            if (this.fields.at(position) !== 0 || variables.outlasts(slot)) this.stores.replace(position, 2);
         }
     }
 
@@ -82,9 +86,20 @@ export class Homes {
 
     local(slot: SlotId): boolean { return this.locals.count() !== 0 && this.locals.at(slot.position) !== 0; }
 
-    // The slots of which the plan knows whether they are full.
-    join(this: mut<Homes>, spaces: Spaces): void {
-        for (let position: uint32 = 0; position < this.stores.count(); position += 1) if (spaces.has(new Id<Slot>(position))) this.stores.replace(position, 1);
+    // A checked flag describes the logical obligation. At a suspension
+    // even a flagged whole can have already given back its native bytes.
+    join(this: mut<Homes>, source: Source, spaces: Spaces): void {
+        for (let position: uint32 = 0; position < this.stores.count(); position += 1) {
+            const slot = new Id<Slot>(position);
+            if ((this.field(slot) || this.local(slot)) && !spaces.partial(slot)) {
+                const row = source.slot(slot);
+                if (row.content.owned() && !source.layout.releasing.requiresPlan(row.type) && is<Storage>(source.program.cleanup(row.type))) {
+                    if (this.field(slot)) this.storage.append(slot);
+                    continue;
+                }
+            }
+            if (spaces.has(slot)) this.stores.replace(position, 1);
+        }
     }
 
     // In a frame, or in a variable that Mojo does not follow.
@@ -135,34 +150,48 @@ export class Homes {
         }
     }
 
-    // Each saved pointer and every live parent must still point into the same storage when the frame resumes.
-    private pin(this: mut<Homes>, source: Source, place: PlaceId): void {
-        const root = source.place(place).root;
-        if (is<Id<Slot>>(root)) this.fields.replace(root.position, 1);
-    }
-
-    private preserve(this: mut<Homes>, source: Source, first: SupportId): void {
-        let id: SupportId | null = first;
-        while (id !== null) {
-            const support = source.code.support(id);
-            this.pin(source, support.backing);
-            id = support.needsParent ? support.parent : null;
-        }
-    }
-
-    // Take the union of storage requirements across actual suspensions. Ready and outstanding use the frame header.
+    // The union chooses the layout. A particular pause keeps just its own
+    // occupants, including any backing needed only through a saved address.
     private suspended(this: mut<Homes>, source: Source, id: OperationId): void {
         const code: borrow<Verified> = source.code;
         const starts = code.starts(id);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const start = code.at(starts, i);
-            if (!is<Suspend>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
-            const live = code.frame(start).live;
-            for (let j: uint32 = 0; j < live.count; j += 1) {
-                const row = code.livePlace(code.at(live, j));
-                this.pin(source, row.place);
-                for (let k: uint32 = 0; k < row.indices.count; k += 1) this.fields.replace(code.at(row.indices, k).position, 1);
-                for (let k: uint32 = 0; k < row.supports.count; k += 1) this.preserve(source, code.at(row.supports, k));
+            if (is<Suspend>(code.start(start).site) && is<Possible>(code.answer(start))) pinLive(source, start, this.fields);
+        }
+    }
+
+    reclaim(source: Source, start: StartId): IdList<Slot> {
+        let discard = new IdList<Slot>();
+        if (this.storage.count() === 0) return move(discard);
+        let live = zeros(this.fields.count());
+        pinLive(source, start, live);
+        for (let i: uint32 = 0; i < this.storage.count(); i += 1) {
+            const slot = this.storage.at(i);
+            if (live.at(slot.position) === 0) discard.append(slot);
+        }
+        return move(discard);
+    }
+}
+
+function pin(source: Source, place: PlaceId, fields: mut<Uint32Vector>): void {
+    const root = source.place(place).root;
+    if (is<Id<Slot>>(root)) fields.replace(root.position, 1);
+}
+
+function pinLive(source: Source, start: StartId, fields: mut<Uint32Vector>): void {
+    const code: borrow<Verified> = source.code;
+    const live = code.frame(start).live;
+    for (let j: uint32 = 0; j < live.count; j += 1) {
+        const row = code.livePlace(code.at(live, j));
+        pin(source, row.place, fields);
+        for (let k: uint32 = 0; k < row.indices.count; k += 1) fields.replace(code.at(row.indices, k).position, 1);
+        for (let k: uint32 = 0; k < row.supports.count; k += 1) {
+            let id: SupportId | null = code.at(row.supports, k);
+            while (id !== null) {
+                const support = code.support(id);
+                pin(source, support.backing, fields);
+                id = support.needsParent ? support.parent : null;
             }
         }
     }

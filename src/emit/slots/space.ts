@@ -49,6 +49,8 @@ function crossing(rows: Body, outline: Outline, exit: ScopeExit, edge: Edge, sco
 // The slots in a `Space`: Mojo cannot follow whether the owner in them is there. The releases of the plan apply to all that they
 // contain, also to values that Mojo releases by itself elsewhere.
 export class Spaces {
+    // 1 needs a cell. 2 needs raw storage because a whole-value
+    // destructor cannot run on the remaining parts.
     private marks: Uint32Vector;
 
     constructor(code: Verified, releasing: Releasing, object: SlotId | null, outline: Outline) {
@@ -141,7 +143,7 @@ export class Spaces {
             const operation = rows.row(owner).operation;
             if (is<Loop>(operation)) {
                 const outer = scopes.at(operation.mark.position);
-                if (outer !== 0 && outer <= scope + 1) return this.marks.replace(root.position, 1);
+                if (outer !== 0 && outer <= scope + 1) return this.requireCell(root);
             }
             block = outline.spot(owner).block;
         }
@@ -156,7 +158,7 @@ export class Spaces {
     // The plan has no release for `null` in a union with owners, but Mojo wants one of a variable.
     private absence(this: mut<Spaces>, rows: Body, releasing: Releasing, operation: Operation): void {
         const nothing = is<Widen>(operation) && is<Id<Constant>>(operation.value);
-        if (nothing && is<Widen>(operation) && releasing.has(operation.to)) this.marks.replace(operation.result.position, 1);
+        if (nothing && is<Widen>(operation) && releasing.has(operation.to)) this.requireCell(operation.result);
         if (!is<Write>(operation) || rows.place(operation.place).steps.count !== 0) return;
         const value = operation.value;
         if (is<Id<Slot>>(value) ? this.has(value) : releasing.has(rows.place(operation.place).type)) this.mark(rows, operation.place);
@@ -166,7 +168,7 @@ export class Spaces {
     private planned(this: mut<Spaces>, code: Verified, releasing: Releasing): void {
         for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
             const row = code.body.slot(new Id<Slot>(position));
-            if (row.content.owned() && releasing.has(row.type)) this.marks.replace(position, 1);
+            if (row.content.owned() && releasing.has(row.type)) this.requireCell(new Id<Slot>(position));
         }
     }
 
@@ -176,7 +178,7 @@ export class Spaces {
             this.interval(code, work.yes, null);
             this.interval(code, work.no, null);
         }
-        if (is<EndRemaining>(work)) this.marks.replace(code.remaining(work.parts).source.position, 1);
+        if (is<EndRemaining>(work)) this.marks.replace(code.remaining(work.parts).source.position, 2);
         if (!is<RunEnd>(work)) return;
         const step = code.release(work.step);
         const place = code.body.place(step.place);
@@ -196,7 +198,7 @@ export class Spaces {
             if (is<RunEnd>(work)) this.mark(code.body, code.release(work.step).place);
             if (is<Lose>(work)) {
                 const result = work.result;
-                if (is<Value>(result) && result.mode.owned()) this.marks.replace(result.slot.position, 1);
+                if (is<Value>(result) && result.mode.owned()) this.requireCell(result.slot);
             }
             next = action.then;
         }
@@ -207,12 +209,17 @@ export class Spaces {
     private part(this: mut<Spaces>, rows: Body, id: PlaceId): void {
         const place = rows.place(id);
         if (place.steps.count === 0 || (place.steps.count === 1 && isArm(rows, place))) return;
-        this.mark(rows, id);
+        const root = place.root;
+        if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) this.marks.replace(root.position, 2);
+    }
+
+    private requireCell(this: mut<Spaces>, slot: Id<Slot>): void {
+        if (!this.has(slot)) this.marks.replace(slot.position, 1);
     }
 
     private mark(this: mut<Spaces>, rows: Body, id: PlaceId): void {
         const root = rows.place(id).root;
-        if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) this.marks.replace(root.position, 1);
+        if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) this.requireCell(root);
     }
 
     // Give project the action identities requiring physical storage work, including a lost result.
@@ -237,6 +244,7 @@ export class Spaces {
         return move(kept);
     }
 
+    partial(slot: Id<Slot>): boolean { return this.marks.at(slot.position) === 2; }
     has(slot: Id<Slot>): boolean { return this.marks.at(slot.position) !== 0; }
 
     // The same choice governs the retained old end and the native store at Install.

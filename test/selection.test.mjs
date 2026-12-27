@@ -241,6 +241,36 @@ test("an owner with only native storage remaining is reclaimed once at a wait or
     assert.match(text, /box\.empty\(\)/);
 });
 
+test("a conditional move cannot leave a plain end reading an empty cell on resume", () => {
+    const program = checked('import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } '
+        + 'async function tick(): Task<void> {} function use(box: owned<Box>): void {} '
+        + 'export async function run(key: Key, transfer: boolean): Task<void> { '
+        + 'const box = new Box(key); if (transfer) use(move(box)); await tick(); }',
+        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+    const options = select(program);
+    api.linkClass(options, "edge#Key", "native", "Key");
+    const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /var box: Keep\[Box\] = Keep\[Box\]\(\)/);
+    assert.equal(text.match(/box\.take\(\)/g)?.length, 1);
+    assert.match(text, /use\(box\.take\(\)\)/);
+    assert.match(text, /box\.empty\(\)/);
+});
+
+test("a frame releases storage at the pause that no longer needs its occupant", () => {
+    const program = checked('import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } '
+        + 'async function tick(): Task<void> {} '
+        + 'export async function run(key: owned<Key>): Task<void> { const box = new Box(key); await tick(); '
+        + 'if (box.key === key) await tick(); }',
+        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+    const options = select(program);
+    api.linkClass(options, "edge#Key", "native", "Key");
+    const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    const waits = Array.from(text.matchAll(/if waits\(frame\.base\.head, \d+\):([\s\S]*?)return stepwaits/g));
+    assert.equal(waits.length, 2, text);
+    assert.doesNotMatch(waits[0][1], /frame\.box\.empty\(\)/);
+    assert.match(waits[1][1], /frame\.box\.empty\(\)/);
+});
+
 test("the native type's own declared traits participate in bounds", () => {
     const program = checked('import { inspect, Key } from "./edge"; export function run(): uint32 { return inspect<Key>([]); }',
         input("edge", "export declare class Key implements ImplicitlyCopyable {} export declare function inspect<T>(items: T[]): uint32;",
