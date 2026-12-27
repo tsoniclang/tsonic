@@ -2,6 +2,17 @@ import test from "node:test";
 import { engine, shared } from "../support/adapter.mjs";
 import { runAll } from "../support/join.mjs";
 
+// Each union program contains the full matrix of arm conversions.
+function runUnions(rows) {
+    return rows.flatMap(row => runAll([row]));
+}
+
+function runForms(rows) {
+    const results = [];
+    for (let i = 0; i < rows.length; i += 8) results.push(...runAll(rows.slice(i, i + 8)));
+    return results;
+}
+
 const { runSet } = await shared("generated/run.mjs");
 const taskForms = {
     boundary: false,
@@ -70,7 +81,7 @@ test("failed cleanup through finally stops before the owner outside the catch", 
 
 for (const [name, fixture] of [["sequence", sequences], ["task", tasks]]) {
     test("generic and written forms with and without guards " + name, async context => {
-        context.diagnostic(JSON.stringify(await compareForms(engine(), full ? 37 : 8, { runAll }, fixture === tasks ? taskForms : undefined)));
+        context.diagnostic(JSON.stringify(await compareForms(engine(), full ? 37 : 19, { runAll: runForms }, fixture === tasks ? taskForms : undefined)));
     });
     test("nested releases and last failure " + name, async context => {
         context.diagnostic(JSON.stringify(await compareReleases(engine(), full ? 80 : 12, { runAll }, fixture)));
@@ -86,7 +97,7 @@ for (const [name, fixture] of [["sequence", sequences], ["task", tasks]]) {
     });
 }
 for (const [name, compare] of [["constants", compareConstants], ["unions", compareUnions]]) {
-    test("generated " + name, async context => context.diagnostic(JSON.stringify(await compare(engine(), { runAll }))));
+    test("generated " + name, async context => context.diagnostic(JSON.stringify(await compare(engine(), { runAll: compare === compareUnions ? runUnions : runAll }))));
 }
 for (const thread of [false, true]) {
     test("holder combinations, thread = " + thread, async context => {

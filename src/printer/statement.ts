@@ -113,9 +113,11 @@ function construction(out: mut<Writer>, tree: Tree, row: Construction): void {
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
-    out.text(row.native ? "core::mem::drop(" : "tsonic_runtime::Release::release(");
+    // A plain release can specialize to Copy. A scoped binding moves a place
+    // and runs any native destructor here, including on a resumed exit.
+    out.text(row.native ? "{ let _released = " : "tsonic_runtime::Release::release(");
     expression(out, tree, row.value);
-    out.text(")");
+    out.text(row.native ? "; }" : ")");
 }
 
 export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
