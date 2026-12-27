@@ -9,7 +9,7 @@ import type { Program } from "../../rows/program.js";
 import { TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
 import { type Demand, DemandIndex } from "../../rows/demand.js";
-import { collectDemand, SelectedKernels } from "./demand.js";
+import { collectDemand, Context, SelectedKernels } from "./demand.js";
 
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source } from "../../rows/demand.js";
@@ -50,12 +50,15 @@ export class Selection {
     readonly loans: LoanFlow;
     readonly names: TypeNames;
     readonly kernels: SelectedKernels;
+    readonly attributes: List<uint32>;
 
     constructor(program: Program, entries: owned<List<Entry>>) {
         const bodies = new BodyList(program);
         const contents = new TypeContents(program);
         let kernels = new SelectedKernels();
-        const demand = collectDemand(program, entries, bodies, contents, kernels);
+        let attributes = createList<uint32>();
+        const demand = collectDemand(new Context(program, bodies, contents), entries, kernels, attributes);
+        this.attributes = move(attributes);
         const index = new DemandIndex(program, bodies, entries, demand);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);

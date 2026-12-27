@@ -18,7 +18,7 @@ import { Scalar } from "../../types/domains/value.js";
 import { Attribute, Attributes, type AttributeSubject } from "../rows/attributes.js";
 import type { ProgramRows } from "../rows/program.js";
 import { Arguments, Match } from "./arguments.js";
-import { namedSubject, phrase, subjectOf } from "./subjects.js";
+import { namedSubject, phrase, subjectLinks, subjectOf } from "./subjects.js";
 
 function symbol(text: string): boolean {
     const size = unitLength(text);
@@ -224,5 +224,6 @@ export function checkedAttributes(bindings: Bindings, rows: ProgramRows, reports
     for (let i: uint32 = 0; i < syntax.modules; i += 1) {
         if (!directives.file(i)) return null;
     }
+    if (attributes.count() !== 0) attributes.link(subjectLinks(bindings));
     return move(attributes);
 }

@@ -1,20 +1,26 @@
+import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { issueATTR02 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
+import { bodyOf } from "../../names/bindings/locals.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import { DeclaredType } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { scalarAt, unitLength } from "../../platform/strings.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { attrClass, attrConstructor, attrField, attrFunction, attrMethod, attrParameter, attrRecord } from "../../source/facts.js";
-import { Constructor, Contract, Field, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import { Constructor, Contract, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
+import { Arrow, Call, Construct } from "../../syntax/nodes/expression.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
+import { CaseTest, Local, Uninitialized } from "../../syntax/nodes/statement.js";
 import { TypeSequence } from "../../syntax/nodes/type-syntax.js";
-import { contractClass, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
+import { contractClass, contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { AttributeMember, AttributeSubject } from "../rows/attributes.js";
 
@@ -173,4 +179,57 @@ export function namedSubject(bindings: Bindings, subject: AttributeSubject, site
     const reason = suggestion(bindings, subject, site, reports);
     if (!reports.stopped()) reports.report(Finding.hinted(issueATTR02, syntax.span(site), null, reason));
     return null;
+}
+
+// Each range belongs to one source use. Stop before the body or initializer:
+// its own reached operations decide which further names are selected.
+function references(bindings: Bindings, links: mut<PairIndex>, owner: NodeId, start: NodeId, end: uint32): void {
+    let next: uint32 = 0;
+    for (let i = start.position; i < end; i += 1) {
+        const target = bindings.typeTarget(new Id<Node>(i));
+        if (!is<DeclaredType>(target)) continue;
+        links.insert(owner.position, next, bindings.nameNode(target.owner).position);
+        next += 1;
+    }
+}
+
+function members(syntax: Syntax, links: mut<PairIndex>, site: NodeId, row: Contract): void {
+    const owner = row.header.name.of(site);
+    let next: uint32 = 0;
+    for (let i: uint32 = 0; i < row.members.count; i += 1) {
+        const child = syntax.child(site, row.members.first + i);
+        const member = syntax.production(child);
+        if (is<Field>(member)) links.insert(owner.position, next, member.name.of(child).position);
+        else if (row.role.same(contractInterface)) links.insert(owner.position, next, child.position);
+        else continue;
+        next += 1;
+    }
+}
+
+export function subjectLinks(bindings: Bindings): PairIndex {
+    const syntax = bindings.syntax();
+    let links = new PairIndex();
+    for (let i: uint32 = 0; i < syntax.count(); i += 1) {
+        const site = new Id<Node>(i);
+        const row = syntax.production(site);
+        if (is<Contract>(row)) members(syntax, links, site, row);
+        else if (is<TypeAlias>(row)) {
+            // An export points to the name. Its requests belong to the definition.
+            links.insert(row.name.of(site).position, 0, i);
+            references(bindings, links, site, row.target.of(site), syntax.subtreeEnd(site));
+        } else if (is<Field>(row)) {
+            references(bindings, links, row.name.of(site), row.annotation.of(site), syntax.subtreeEnd(site));
+        } else if (is<Routine | Constructor | Arrow>(row)) {
+            const body = is<Arrow>(row) ? row.body.of(site) : bodyOf(syntax, site);
+            references(bindings, links, site, site, body === null ? syntax.subtreeEnd(site) : body.position);
+        } else {
+            const part = is<ModuleConstant>(row) ? row.annotation : is<Local>(row) ? row.annotation :
+                is<Uninitialized>(row) ? row.annotation : is<Call>(row) ? row.typeArguments :
+                is<Construct>(row) ? row.target : is<CaseTest>(row) ? row.type : null;
+            if (part === null) continue;
+            const root = part.of(site);
+            references(bindings, links, site, root, syntax.subtreeEnd(root));
+        }
+    }
+    return move(links);
 }
