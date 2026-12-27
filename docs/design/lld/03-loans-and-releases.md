@@ -451,6 +451,15 @@ transfers into the destination on the exact consuming edge. Read operands
 are borrowed for the instruction. The word zero can mean an empty claim
 without being a language-level absence test.
 
+Allocate no physical slot, end or protection for an error with no local
+store. The CLR exception in flight represents `body.error`, including
+delivery to CallerError and Closer. Each `Protect` uses its own pending
+exception of §8 for `finalizer.pending`. Do not also reserve ErrorValue
+for either. Keep the checked routes, pending payload through a wait,
+releaseError, and the handler's own ErrorValue store. For `return xs[i]`
+a failing bound needs no empty local or try. In `catch(e){ throw e }`
+the handler still binds and consumes e once.
+
 Generate a storage-only `finally` for nontrivial implicit slots at their
 declared scope, folded into the scope's existing cleanup when possible.
 Clear fields on transfer. Start each loop iteration empty. In a frame,
