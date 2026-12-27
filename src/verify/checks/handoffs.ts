@@ -11,7 +11,7 @@ import { calleeOf, inputOf } from "../effects/course.js";
 import { filledAt, spanOf } from "../obligations/blame.js";
 import { returnOf } from "../state/returns.js";
 import type { Ledger } from "../places/access.js";
-import { compareTransfer } from "../places/demands.js";
+import { compareRetained, compareTransfer, type ComparisonPurpose } from "../places/demands.js";
 import { Misuse } from "../places/journal.js";
 import { basis } from "../places/overlap.js";
 import type { Entry, Reach } from "../state/entries.js";
@@ -44,26 +44,26 @@ export function selfLoan(ledger: Ledger, operation: OperationId, entry: Entry, p
 
 // A loan stored in a field can depend on a sibling's external backing.
 // Only a receiver entitled to exercise both rights needs their comparison.
-function clash(ledger: Ledger, slot: SlotId, left: Entry, right: Entry): boolean {
+function clash(ledger: Ledger, slot: SlotId, left: Entry, right: Entry, kind: ComparisonPurpose): boolean {
     if (left.status.cut !== null || right.status.cut !== null) return false;
     if (left.status.suspended || right.status.suspended) return false;
     if (!left.access.changes && !right.access.changes) return false;
     if (!ledger.storage.regions.overlaps(left.region, right.region)) return false;
     const point = ledger.point;
     if (point === null) throw new Error("Carrier without a comparison point");
-    const request = ledger.comparisons.request(point, slot.position, slot.position, compareTransfer);
+    const request = ledger.comparisons.request(point, slot.position, slot.position, kind);
     const first = basis(ledger.body.rows, ledger.storage.regions, left);
     const second = basis(ledger.body.rows, ledger.storage.regions, right);
     return ledger.comparisons.paired(request, first, second);
 }
 
-function conflict(ledger: mut<Ledger>, slot: SlotId, a: SupportId, b: SupportId): Entry | null {
+function conflict(ledger: mut<Ledger>, slot: SlotId, a: SupportId, b: SupportId, kind: ComparisonPurpose): Entry | null {
     for (let i: uint32 = 0; i < ledger.supports.entryCount(a); i += 1) {
         const left = ledger.supports.entryAt(a, i);
         for (let j: uint32 = 0; j < ledger.supports.entryCount(b); j += 1) {
             const right = ledger.supports.entryAt(b, j);
             ledger.work += 1;
-            if (!clash(ledger, slot, left, right)) continue;
+            if (!clash(ledger, slot, left, right, kind)) continue;
             const first = left.status.grant;
             const second = right.status.grant;
             if (first !== null && (second === null || first.position > second.position)) return left;
@@ -75,12 +75,15 @@ function conflict(ledger: mut<Ledger>, slot: SlotId, a: SupportId, b: SupportId)
 
 function inspect(ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: Cells, site: Span): Misuse | null {
     for (let i: uint32 = 0; i < cells.positions; i += 1) {
-        for (let j: uint32 = i + 1; j < cells.positions; j += 1) {
+        // In one position, ask only about pairs formed by an installation.
+        // Several alternatives of the same grant supply no such pair.
+        for (let j: uint32 = i; j < cells.positions; j += 1) {
+            const kind = i === j ? compareRetained : compareTransfer;
             for (let a: uint32 = 0; a < cells.count(i); a += 1) {
                 const left = ledger.supportOf(held, cells.at(i, a));
                 for (let b: uint32 = 0; b < cells.count(j); b += 1) {
                     const right = ledger.supportOf(held, cells.at(j, b));
-                    const found = conflict(ledger, slot, left, right);
+                    const found = conflict(ledger, slot, left, right, kind);
                     if (found === null) continue;
                     return Misuse.plain(issueACCESS03, site, source(ledger, found, 0, site));
                 }
@@ -121,7 +124,7 @@ export function packed(ledger: Ledger, reach: Reach): boolean {
 
 export function handoff(ledger: mut<Ledger>, held: Lending, slot: SlotId, operation: OperationId): Misuse | null {
     const value: Slot = ledger.body.rows.slots.at(slot);
-    if (value.content.read() || ledger.evidence.loanCount(value.type) < 2) return null;
+    if (value.content.read() || ledger.evidence.loanCount(value.type) === 0) return null;
     const reach = ledger.behind(held, slot);
     const site = transferSite(ledger, slot, operation);
     for (let i: uint32 = 0; i < rowCount(reach.ends); i += 1) {
