@@ -24,7 +24,7 @@ import type { Entry, Reached, Touch, Way } from "../state/entries.js";
 import { afterOperation, beforeOperation, completedRoute, enteringBody, failedEnd, type Points, replacing, shortening } from "../state/recording.js";
 import type { Storage } from "../state/storage.js";
 import type { Supports } from "../state/supports.js";
-import { compareAccess, compareParent, compareTransfer, type Request, type RequestId } from "./demands.js";
+import { compareAccess, compareParent, compareRetained, compareTransfer, type Request, type RequestId } from "./demands.js";
 import { separate } from "./splits.js";
 import type { Records } from "./records.js";
 
@@ -270,7 +270,7 @@ class Transfers {
         const from = this.prior(records.points.from(edge), left, right);
         // A split cannot inherit an intact return, even if both inputs
         // later trace to the same call in a loop.
-        const split = request.kind.same(compareTransfer) && left !== right;
+        const split = left !== right && (request.kind.same(compareTransfer) || request.kind.same(compareRetained));
         const premise = records.comparisons.ask(from, left, right, split ? compareParent : request.kind);
         records.comparisons.require(id, edge, premise);
     }
@@ -290,7 +290,7 @@ class Transfers {
         const slot = left.fixed === null ? left.slot : right.slot;
         const from = this.prior(records.points.from(edge), slot, slot);
         const kind = records.comparisons.at(id.position).kind;
-        const source = kind.same(compareTransfer) ? compareParent : kind;
+        const source = kind.same(compareTransfer) || kind.same(compareRetained) ? compareParent : kind;
         const premise = records.comparisons.ask(from, slot, slot, source);
         records.comparisons.rename(id, edge, premise, left.fixed, right.fixed);
     }
@@ -345,7 +345,7 @@ class Transfers {
         if (records.points.phase(records.points.from(edge)) === enteringBody) {
             // An intact input or capture was checked by its supplier. Mixed
             // pairs from partial writes and splits ask for compareParent.
-            if (request.kind.same(compareTransfer) && request.left === request.right) {
+            if ((request.kind.same(compareTransfer) || request.kind.same(compareRetained)) && request.left === request.right) {
                 const role = records.body.rows.slots.at(new Id<Slot>(request.left)).role;
                 if (is<InputSlot | CaptureSlot>(role)) {
                     records.comparisons.exclude(id, edge, request.left);
@@ -364,7 +364,10 @@ class Transfers {
         const op = records.body.rows.operations.at(by).operation;
         // Both positions arise on this one execution. Its checked return
         // proves compatibility before the signature merges their origins.
-        if (request.kind.same(compareTransfer) && is<Call>(op) && is<Id<InstanceKey>>(op.target)) {
+        // A single supply of one position has no mixed pair from a later
+        // write. A comparison across positions needs the checked return.
+        const retained = request.kind.same(compareRetained);
+        if (is<Call>(op) && (retained || (request.kind.same(compareTransfer) && is<Id<InstanceKey>>(op.target)))) {
             const result = op.result;
             if (result !== null && request.left === result.position && request.right === result.position) {
                 records.comparisons.exclude(id, edge, by.position);
@@ -373,7 +376,7 @@ class Transfers {
         }
         // A carrier borrowed for a call offers its fields. Compare the two
         // carried positions in the source, not two copies of the outer grant.
-        if (is<Borrow>(op) && request.kind.same(compareTransfer)) {
+        if (is<Borrow>(op) && (retained || request.kind.same(compareTransfer))) {
             const root = records.body.rows.places.at(op.place).root;
             if (is<Id<Slot>>(root)) {
                 const left = request.left === op.result.position ? root.position : request.left;
