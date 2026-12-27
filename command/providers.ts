@@ -10,7 +10,7 @@ import { projectImage } from "../libraries/packages/assets";
 import { Inputs } from "../libraries/packages/record";
 import { Native } from "../libraries/native";
 import { listed, quoted } from "@command/output/json";
-import { projectsAt } from "./setup";
+import { projectsAt, projectCode, projectIssue } from "./setup";
 
 export class ProjectFiles {
     readonly files: string[];
@@ -135,7 +135,8 @@ export class Providers {
         const inputs: borrow<Inputs | null> = this.restored;
         if (inputs === null) throw new Error("Missing assets");
         output.uses(inputs.manifest);
-        this.sources.provider(inputs, project);
+        const reason = inputs.missing(project);
+        if (!reason.isEmpty) throw new Error(reason);
     }
 
     checkNamespace(this: mut<Providers>, file: string, name: string): string {
@@ -150,25 +151,33 @@ export class Providers {
         return space;
     }
 
-    use(this: mut<Providers>, app: string, path: string, output: mut<Output>): string {
+    use(this: mut<Providers>, app: string, path: string, output: mut<Output>): string | null {
         const file = realpathSync(path);
         const seen = this.paths.get(file);
         if (seen !== null) return seen;
         const folder = this.owner(file);
         const projects = projectsAt(folder);
-        if (projects.count !== 1) throw new Error("Expected one provider .csproj in " + folder);
+        if (projects.count !== 1) {
+            output.refuse("CSHARP_PROJECT", "Expected one provider .csproj in " + folder);
+            return null;
+        }
         const project = realpathSync(projects[0]);
         const manifest = join(folder, "package.json");
         const packageInfo = jsonOf(readFileSync(manifest, "utf8"));
         const name = packageInfo.text("name") + "@" + packageInfo.text("version");
         if (this.suppliers.add(project)) {
-            this.check(app, project, output);
             const key = targetFramework + ":" + project;
-            if (!this.parts.has(key)) {
-                let files: string[] = [];
-                let references: ProjectReference[] = [];
-                const provider = selectedPack(project, files, references, null);
-                this.scope(key, provider, references, move(files));
+            try {
+                this.check(app, project, output);
+                if (!this.parts.has(key)) {
+                    let files: string[] = [];
+                    let references: ProjectReference[] = [];
+                    const provider = selectedPack(project, files, references, null);
+                    this.scope(key, provider, references, move(files));
+                }
+            } catch (error) {
+                output.refuse(projectCode(error.message), project + " " + projectIssue(error.message));
+                return null;
             }
             for (const part of this.parts[key].files) {
                 remember(this.identities, name + "/" + relative(folder, part).replaceAll("\\", "/"), part);

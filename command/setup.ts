@@ -2,6 +2,7 @@ import { targetFramework } from "../libraries/packages/sdk";
 import type { Providers } from "./providers";
 import { isFile } from "@command/package/sources";
 import { Output } from "@command/output/output";
+import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -48,24 +49,34 @@ export function projectsAt(folder: string): string[] {
     return move(projects);
 }
 
-export function projectReady(folder: string, library: boolean, providers: mut<Providers>, output: mut<Output>): boolean {
+export function projectPath(folder: string, library: boolean): string {
     const projects = projectsAt(folder);
-    if (projects.count === 0) {
-        output.refuse("CSHARP_PROJECT", "Set up the .NET project.\n" + setup(library) + "\n" + handbook);
-        return false;
-    }
-    if (projects.count !== 1) {
-        output.refuse("CSHARP_PROJECT", "Keep one .csproj at the package root. " + handbook);
-        return false;
-    }
-    const path = projects[0];
-    output.uses(path);
-    try { providers.select(path); }
-    catch (error) {
-        const version = error.message.contains("Expected SDK");
-        const repair = error.message === "Missing TargetFramework" ?
-            "\nSet <TargetFramework>" + targetFramework + "</TargetFramework> in PropertyGroup.\n" + block(true, true, true, false) : "";
-        output.refuse(version ? "CSHARP_VERSION" : "CSHARP_PROJECT", path + " " + error.message + repair + "\n" + handbook);
+    if (projects.count === 0) throw new Error("Set up the .NET project.\n" + setup(library) + "\n" + handbook);
+    if (projects.count !== 1) throw new Error("Keep one .csproj at the package root. " + handbook);
+    return projects[0];
+}
+
+export function projectCode(message: string): string {
+    return message.contains("Expected SDK") ? "CSHARP_VERSION" : "CSHARP_PROJECT";
+}
+
+export function projectIssue(message: string): string {
+    if (message.contains(handbook)) return message;
+    const host = projectCode(message) === "CSHARP_VERSION" ?
+        " Host " + platform() + "-" + arch() + ". Select .NET 11 on linux-x64 or darwin-arm64." : "";
+    const repair = message === "Missing TargetFramework" ?
+        "\nSet <TargetFramework>" + targetFramework + "</TargetFramework> in PropertyGroup.\n" + block(true, true, true, false) : "";
+    return message + host + repair + "\n" + handbook;
+}
+
+export function projectReady(folder: string, library: boolean, providers: mut<Providers>, output: mut<Output>): boolean {
+    let path = "";
+    try {
+        path = projectPath(folder, library);
+        providers.select(path);
+        output.uses(path);
+    } catch (error) {
+        output.refuse(projectCode(error.message), (path.isEmpty ? "" : path + " ") + projectIssue(error.message));
         return false;
     }
     const sdk = providers.sdk;

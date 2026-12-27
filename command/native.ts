@@ -1,4 +1,5 @@
 import type { Selection } from "@program/targets/selection/selection";
+import { projectCode, projectIssue } from "./setup";
 import { FieldChecks } from "./fields";
 import { Id } from "@base/identity/id";
 import type { ClassLayout } from "@core/storage/layout";
@@ -75,12 +76,13 @@ class SourceFile implements ImplicitlyCopyable {
     constructor(owner: string, path: string, space: string) { this.owner = owner; this.path = path; this.space = space; }
 }
 
-function bindFile(files: NativeFiles, providers: mut<Providers>, module: Module, member: string, output: mut<Output>): SourceFile {
+function bindFile(files: NativeFiles, providers: mut<Providers>, module: Module, member: string, output: mut<Output>): SourceFile | null {
     const plan: borrow<Plan> = files.plan;
     const path = plan.native(module.packageInstance, module.name);
     if (path === null || !isFile(path)) throw new Error(`Missing native source ${path ?? module.name} for ${member}. Add the matching native source beside its declaration.`);
     const space = module.packageInstance !== "project" ? providers.use(plan.folder, path, output) :
         plan.entries.count === 0 ? "" : providers.checkNamespace(path, files.identity);
+    if (space === null) return null;
     const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
     const bound = providers.sources.bind(space, className(stem), path, member);
     output.uses(path);
@@ -107,6 +109,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             const module = program.module(row.module);
             const member = sourceMember(program, row, row.name);
             const bound = bindFile(files, providers, module, member, output);
+            if (bound === null) return null;
             supply(names, row, bound.owner, bound.path, member);
             checks.file(bound.path, bound.space, siteOf(program, row.origin));
         } catch (error) {
@@ -128,6 +131,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         if (names.owners.has(id.position)) continue;
         try {
             const bound = bindFile(files, providers, program.module(id), row.name, output);
+            if (bound === null) return null;
             checks.file(bound.path, bound.space, siteOf(program, row.origin));
             names.owners.set(id.position, bound.owner);
         } catch (error) {
@@ -138,7 +142,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
     }
     if (providers.parts.count > 1 || hasExternal) {
         try { providers.dependencies(output); }
-        catch (error) { output.refuse("CSHARP_LINK", error.message); return null; }
+        catch (error) { output.refuse(projectCode(error.message), projectIssue(error.message)); return null; }
     }
     checks.include(providers, plan.output, output);
     return move(checks);

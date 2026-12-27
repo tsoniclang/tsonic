@@ -492,3 +492,31 @@ test("the first SDK inspection excludes explicit generated sources before path r
     build(cwd,client);
     execFileSync("dotnet",["run","--project",file,"-c","Release"],{cwd,timeout:60000});
 });
+
+test("an empty platform question checks a source library's framework without restore or emit", () => {
+    const cwd = project({targets:["csharp"]});
+    writeFileSync(join(cwd,"src/area.ts"), "export function area(): int32 { return 1; }");
+    const file = join(cwd,"Example.csproj");
+    const projectFile = readFileSync(file,"utf8");
+    const check = () => spawnSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"check"],
+        {cwd,encoding:"utf8",timeout:60000});
+    writeFileSync(file,projectFile.replace("net11.0","net8.0"));
+    const bad = check();
+    assert.equal(bad.status,1);
+    assert.match(bad.stdout+bad.stderr,new RegExp("CSHARP_VERSION.*net8.0.*"+process.arch));
+    writeFileSync(file,projectFile);
+    const good = check();
+    assert.equal(good.status,0,good.stdout+good.stderr);
+    assert.ok(!existsSync(join(cwd,"obj/project.assets.json")));
+    assert.ok(!existsSync(join(cwd,"out/csharp")));
+});
+
+test("a missing SDK project gives the same setup with and without a CLR import", () => {
+    const cwd = mkdtempSync(join(tmpdir(),"missing project "));
+    mkdirSync(join(cwd,"src"));
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    for (const prefix of ["", 'import { File } from "System.IO";']) {
+        const report = build(cwd,prefix + "export function main(): void {}",1);
+        assert.match(report,/CSHARP_PROJECT.*dotnet new console.*AllowUnsafeBlocks.*dotnet restore/s);
+    }
+});

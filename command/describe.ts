@@ -5,7 +5,7 @@ import { Answer } from "@command/project/answer";
 import { Question } from "@command/project/question";
 import { Library, Reader } from "../libraries/describe";
 import { Inputs } from "../libraries/packages/record";
-import { projectsAt } from "./setup";
+import { projectPath, projectCode, projectIssue } from "./setup";
 import { publish } from "./links";
 
 // An SDK project has one restored assembly graph. Use all spellings in
@@ -18,20 +18,19 @@ export class References {
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>): void {
         for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
-        if (question.uses.count === 0) return;
-        const projects = projectsAt(question.folder);
-        if (projects.count !== 1) {
-            answer.refuse("CSHARP_PROJECT", "Assembly imports require one .csproj at the package root.");
-            return;
-        }
+        if (question.uses.count === 0 && !question.library) return;
+        let path = "";
         try {
-            let inputs = new Inputs(this.providers.select(projects[0]), projects[0]);
+            path = projectPath(question.folder, question.library);
+            const sdk = this.providers.select(path);
+            if (question.uses.count === 0) return;
+            let inputs = new Inputs(sdk, path);
             this.providers.imports(inputs);
             this.assets = inputs.manifest;
             this.read(inputs, question, answer);
             this.providers.record(move(inputs));
         } catch (error) {
-            answer.refuse(error.message.contains("Expected SDK") ? "CSHARP_VERSION" : "CSHARP_PROJECT", error.message);
+            answer.refuse(projectCode(error.message), (path.isEmpty ? "" : path + " ") + projectIssue(error.message));
         }
     }
 

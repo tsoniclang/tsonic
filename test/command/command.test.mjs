@@ -247,7 +247,7 @@ test("a native provider is linked by the restored project path and reports stabl
 export function main(): void { if (answer() !== 42) throw new Error("provider"); }`);
     const restore = () => execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     restore();
-    assert.match(invoke(cwd, "build", 1), /dotnet add reference.*provider\.csproj/);
+    for (const action of ["check","build"]) assert.match(invoke(cwd, action, 1), /CSHARP_PROJECT.*dotnet add reference.*provider\.csproj.*dotnet restore/);
     const project = join(cwd, "Example.csproj");
     writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>",
         '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>'));
