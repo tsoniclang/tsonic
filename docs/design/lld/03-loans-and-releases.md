@@ -213,10 +213,14 @@ recipients, hidden accesses and support limits through the last action.
 | EndRemaining | Whole uses the complete policy. Fields uses the indicated positions. Range uses the detached interval. Unclaimed uses the saved unpack partition. |
 | Lose | Clear and end a pending Own result, or relinquish Read or Change. Void has no payload. |
 
-ReverseAcquisition and ReverseDeclaration use the supplied order.
-DescendingIndex uses a descending cursor advanced before each end.
-Keep the last Fault through all remaining elements. For builtPut retain
-the pending installation within EndRemaining even on failure.
+Read Fields last to first for ReverseAcquisition. For ReverseDeclaration
+visit present fields by decreasing layout position. Follow Whole as supplied.
+DescendingIndex advances the cursor before each end. Range emits the named
+native call once at Shorten, even when ending an element costs nothing.
+That call detaches, drains and installs before returning or throwing.
+For Unclaimed keep the source until the indicated action frees the shell.
+An Assign that collects end errors saves the last Fault through all
+intervals and enters FailedEnd once. A skipped slot has its own end.
 
 Normal, Returning, Raising, Breaking, Continuing and ClosingBody use
 respectively ordinary control, a Void or Value result, an error home,
