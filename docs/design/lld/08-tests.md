@@ -112,7 +112,10 @@ Compare these traces with the corresponding checked answers.
 | `take(move(xs))` | Verify `ExportExact(ref xs)` on spare and full storage. Check aliasing on repeated handles, a short mutable slice, retained input and failure during conversion. |
 
 Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
-Supply a native `runAll(rows)`. Compile isolated modules in batches where
+Supply a native `runAll(rows)`. After every called row passes, run shared
+`checkForms` on those same rows. In the separate `everyOutput` test
+count compiled closed projects and accepted cases without calls.
+Compile isolated modules in batches where
 identities allow. Compile the host and C# backend together with the same
 JavaScript command used to bootstrap applications. Read direct entries
 from its manifest. Group only identical runtime file sets with the same
