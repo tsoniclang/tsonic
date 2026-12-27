@@ -43,7 +43,7 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
 | `never` | `Never`. A call that gives it ends its block. An empty container can name this type. A checked read keeps its checks and has no value to copy. A lookup with result `never \| null` evaluates the lookup and gives only `None`. | the same |
 | loan for reading of a number, a truth value, or a union of only these | the value | the same |
 | loan for reading of another union | the union of the loans of its arms ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | a reference |
-| any other loan as an input | a reference | the same |
+| other input loans | references, except a read input with an inline cell uses the pointer in part 3 §3 | the same |
 | any other loan in a value or as a result | `Pointer[T, wildcard]` | `Pointer[T, origin]` |
 | `Shared<T>`, `Weak<T>` | a pointer to a block with two counts and the value | `ArcPointer[T]` |
 | `Atomic<T>` | local cell or `Atomic[T]` (§9) | the same |
@@ -130,8 +130,8 @@ A slice is always a loan in the checked program. The emitter gets its type from 
 | Operation | Output |
 | --- | --- |
 | `count` | `UInt32(len(list))` |
-| `add`, `reserve` | `append`, `reserve`. When collecting unnamed elements from a pattern, allocate room for the gaps and the remaining tail together. |
-| `insert(i, x)` | `insert`. Core has the check `i <= count` before it, with the release of `x`. |
+| `add`, `reserve` | `appendone` and `reserve`. The inline helper checks the new length before `append`. When collecting unnamed elements from a pattern, allocate room for the gaps and the remaining tail together. |
+| `insert(i, x)` | `insertone` checks the new length before `insert`. Core has the check `i <= count` before it, with the release of `x`. |
 | append of a `Slice<T>` | `appendcopied` of the runtime: `reserve` once for the slice and the second input, the number of single elements that still come. Use `List.extend(view)`. It copies a trivial run in bulk and calls the copy constructor for other elements. |
 | append of an owned list or array | the same `reserve`. Use the consuming `List.extend` for a list. For an array move the run in bulk when possible and otherwise move each element. Consume the source storage without ending the transferred elements. |
 | a literal with `...`, such as `[a, ...b, c]` | an empty list or one of the first elements, then the operations above in the written order |
@@ -211,7 +211,7 @@ When the columns of a map without gaps have to grow and its table is at least ha
 - Removal leaves a gap. Adding a new key rebuilds the table when over half the entries are gaps or the next insertion would take occupancy above three quarters. A rebuild, including one for a larger reservation, closes all gaps in order.
 - For builtReplace and builtPut use shared part 0, Steps of built-in calls. On a hit keep the stored key and end the incoming duplicate. Transfer the old value on replacement. Set operations reuse the same probes. Reserve room in both columns and table.
 - The entry index preserves insertion order. In `m.set(a,x); m.set(b,y); m.set(a,z)` iterate a then b. Remove a and reinsert it to get b then a. `find` followed by an update at the found index keeps the row in place. Preserve average constant lookup, insertion and removal cost with the load and gap limits above. An ordered table alone gives no bound on accumulated gaps.
-- `Find` uses a native `Int` wide enough for all UInt32 indices and missing entries. Use the same width for table positions and traversal. Keep hashes separate from positions. `builtFound` tests presence. Use the same present row for both EntryStep projections (part 4 §9). Key hashing must agree with the equality of the closed key type.
+- `Find` uses a native `Int` wide enough for all UInt32 indices and missing entries. Use the same width for table positions and traversal. Convert the hash to Int before masking. Keep hashes separate from positions. `builtFound` tests presence. Use the same present row for both EntryStep projections (part 4 §9). Key hashing must agree with the equality of the closed key type.
 - `builtPut` keeps a saved incoming value while the old value is detached. Finish installation in EndRemaining on either route. For clear retain the allocation while draining detached entries. Reserve room before committing a new row. Part 3 §9 supplies stepped release.
 
 `Dict` preserves insertion order but leaves gaps after removal (P9). The table measures two hand-written probes. The prototype stores entries together. The runtime uses parallel lists, so these times describe the probes only.
@@ -272,7 +272,7 @@ A truth value in an `Atomic` is a `UInt8`, because Mojo changes only numbers in 
 
 ## 12. Sizes
 
-- Use native `Int` for storage positions. Before a collection length exceeds UInt32.max, terminate as in shared part 0, Level and assumptions. Guard addition before narrowing, including spreads and table growth. No wrap, catch, or extra release. Compact a map before a gap alone would make an otherwise valid index unrepresentable.
+- Use native `Int` for storage positions. Before a collection length exceeds UInt32.max, terminate as in shared part 0, Level and assumptions. Use `runtime/collections/list.checkedcount` on the wide sum before growth, including spreads and table insertions. Table capacity itself can exceed the maximum count. No wrap, catch, or extra release. Compact a map before a gap alone would make an otherwise valid index unrepresentable.
 - `emit/types/variant` gives `runtime/storage/arm.unionwords` the stored arm types. Mojo uses `size_of` at compile time to fit the largest arm in at least one 64-bit word.
 
 ## 13. Tests
