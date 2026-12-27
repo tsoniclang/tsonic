@@ -342,13 +342,10 @@ internal sealed class PublishedAsyncValues<T, Policy, P>(Source<T> input, Func<T
         pending = null;
         cancellation.Unregister();
         if (source?.Worker is Flow flow) flow.Recipient = null;
+        // Closure is terminal for the outstanding request, even when
+        // disposal reports a failing end to its own caller.
         try { base.Close(); }
-        catch (Exception error) when (promise != null)
-        {
-            promise.SetException(error);
-            return;
-        }
-        promise?.SetCanceled(token);
+        finally { promise?.SetResult(false); }
     }
 
     public ValueTask DisposeAsync()

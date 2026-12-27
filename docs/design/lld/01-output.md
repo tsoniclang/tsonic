@@ -367,6 +367,7 @@ this list against the checkout in both directions.
         owners.test.mjs
         places.test.mjs
       runtime/
+        closing.test.mjs
         collections.test.mjs
         dispatcher.test.mjs
         probe.mjs

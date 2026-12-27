@@ -58,8 +58,6 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         exit?.Invoke();
     }
 
-    private sealed class HandlerFailure(Exception inner) : Exception(inner.Message, inner);
-
     private bool Offer(Exception error, bool rejected)
     {
         try
@@ -73,8 +71,8 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         }
         catch (Exception problem) when (problem is not OutOfMemoryException)
         {
-            Environment.ExitCode = 7;
-            throw new HandlerFailure(problem);
+            offered = problem;
+            throw;
         }
     }
 
@@ -91,19 +89,19 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
             try
             {
                 if (first) { first = false; entry(); }
-                if (Events.Next(Background.Count != 0 || Publications.Count != 0,
-                    notified || failed || beforeExit == null))
+                if (failed) return;
+                if (Events.Next(Background.Count != 0 || Publications.Count != 0))
                 {
                     notified = false;
                     continue;
                 }
-                if (notified || failed || beforeExit == null) return;
+                if (notified || beforeExit == null) return;
                 notified = true;
                 notifying = true;
                 try { beforeExit(); }
                 finally { notifying = false; }
             }
-            catch (Exception e) when (e != offered && e is not (OutOfMemoryException or HandlerFailure))
+            catch (Exception e) when (e != offered && e is not OutOfMemoryException)
             {
                 if (!Offer(e, false)) throw;
             }
@@ -140,34 +138,47 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         var previous = SynchronizationContext.Current;
         var loop = current = new Loop();
         SetSynchronizationContext(loop);
+        try { loop.RunEntry(entry); }
+        finally
+        {
+            current = null;
+            SetSynchronizationContext(previous);
+            loop.ending.Dispose();
+        }
+    }
+
+    private void RunEntry(Action entry)
+    {
+        bool drain = false;
         try
         {
-            loop.Drain(entry);
+            try
+            {
+                Drain(entry);
+                drain = !failed;
+            }
+            finally
+            {
+                if (!drain) CloseRemaining();
+                NotifyExit();
+            }
+            // Ends may post new tasks. Drain those and the work they
+            // create, without keeping an idle timer alive.
+            while (drain && !failed && (Background.Count != 0 || Publications.Count != 0))
+                Events.Next();
         }
         finally
         {
             try
             {
-                try
-                {
-                    try { loop.NotifyExit(); }
-                    finally
-                    {
-                        loop.Events.EndAdmission();
-                        loop.ending.Cancel();
-                    }
-                }
-                finally
-                {
-                    try { loop.CloseRemaining(); }
-                    finally { loop.Events.Finish(); }
-                }
+                CloseRemaining();
+                Events.EndAdmission();
+                ending.Cancel();
             }
             finally
             {
-                current = null;
-                SetSynchronizationContext(previous);
-                loop.ending.Dispose();
+                try { CloseRemaining(); }
+                finally { Events.Finish(); }
             }
         }
     }
@@ -175,7 +186,6 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
     internal static int MainProgram(Action entry)
     {
         try { Run(entry); return Environment.ExitCode; }
-        catch (HandlerFailure error) { Console.Error.WriteLine(error.Message); return 7; }
         catch (Exception error) when (error is not OutOfMemoryException) { Uncaught.Print(error); return 1; }
     }
 
@@ -203,19 +213,20 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
 
     private void CloseRemaining()
     {
-        while (Publications.Count != 0)
+        while (Publications.Count != 0 || Background.Count != 0)
         {
-            using var items = Publications.GetEnumerator();
-            items.MoveNext();
-            var (flow, cancel) = items.Current;
-            Publications.Remove(flow);
-            flow.Recipient = null;
-            try { flow.Close(); }
-            catch (Fault error) { Uncaught.Print(error); }
-            finally { cancel(); }
-        }
-        while (Background.Count != 0)
-        {
+            if (Publications.Count != 0)
+            {
+                using var readers = Publications.GetEnumerator();
+                readers.MoveNext();
+                var (flow, cancel) = readers.Current;
+                Publications.Remove(flow);
+                flow.Recipient = null;
+                try { flow.Close(); }
+                catch (Fault error) { Uncaught.Print(error); }
+                finally { cancel(); }
+                continue;
+            }
             using var items = Background.GetEnumerator();
             items.MoveNext();
             var item = items.Current;

@@ -32,7 +32,7 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
     public void Request()
     {
         if (Current != park || offered) throw new InvalidOperationException("Overlapping advance");
-        park.Resume(false);
+        park.Resume();
     }
 
     public bool Read(out T result)
@@ -60,7 +60,9 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
             if (producer.offered)
             {
                 producer.offered = false;
-                try { Policy.End(ref producer.item); }
+                var unread = producer.item;
+                producer.item = default;
+                try { Policy.End(ref unread); }
                 catch (Fault error) { throw new Closed(error); }
             }
             throw new Closed();
@@ -72,24 +74,24 @@ internal sealed class Advance<T> : Gate where T : unmanaged
 {
     private Cursor<T> cursor;
     private readonly Source<T> source;
-    internal override Flow Child { get; }
+    private readonly Flow child;
 
     internal Advance(Flow owner, Cursor<T> cursor, Source<T> source) : base(owner)
     {
         this.cursor = cursor;
         this.source = source;
-        Child = source.Worker ?? throw new InvalidOperationException();
+        child = source.Worker ?? throw new InvalidOperationException();
     }
 
     public Advance<T> GetAwaiter() => this;
-    public bool IsCompleted => Child.Available;
-    protected override void Register() => Child.Listen(Signal);
+    public bool IsCompleted => child.Available;
+    protected override void Register() => child.Listen(Signal);
 
-    public Turn<T> GetResult()
+    protected override Flow TakeOutstanding()
     {
-        if (!closing) return cursor.Receive(source);
-        Child.Recipient = null;
         cursor.Forget();
-        throw new Closed(Child.Discard(ClosingChild));
+        return child;
     }
+
+    public Turn<T> GetResult() => closing ? throw new Closed(failure) : cursor.Receive(source);
 }

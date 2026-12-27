@@ -87,7 +87,7 @@ static class Probe {
         if (Loop.MainProgram(() => {
             Install(() => {}, () => {}, _ => throw new Fault("handler"), _ => false);
             throw new Fault("initial");
-        }) != 7) throw new Exception();
+        }) != 1) throw new Exception();
         Environment.ExitCode = 0;
     }
 }`);

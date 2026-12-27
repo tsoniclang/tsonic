@@ -9,11 +9,12 @@ internal abstract class Gate : ICriticalNotifyCompletion
     private readonly Flow owner;
     private Action? continuation;
     protected bool closing;
-    internal bool ClosingChild;
-    internal virtual Flow? Child => null;
+    protected Fault? failure;
+    internal Gate? Parent { get; private set; }
+    protected virtual Flow? TakeOutstanding() => null;
     protected Gate(Flow owner) => this.owner = owner;
     protected abstract void Register();
-    protected void Signal() => Resume(false);
+    protected void Signal() => Resume();
 
     public void OnCompleted(Action next) => UnsafeOnCompleted(next);
 
@@ -25,12 +26,34 @@ internal abstract class Gate : ICriticalNotifyCompletion
         Register();
     }
 
-    internal void Resume(bool close)
+    internal void Resume()
     {
         if (owner.Current != this) return;
         owner.Current = null;
-        closing = close;
-        if (close) owner.Interrupted = true;
+        Continue();
+    }
+
+    internal Flow? BeginClose(Gate? parent)
+    {
+        owner.Current = null;
+        owner.Interrupted = closing = true;
+        Parent = parent;
+        var outstanding = TakeOutstanding();
+        if (outstanding != null) outstanding.Recipient = null;
+        return outstanding;
+    }
+
+    internal Fault? FinishClose(Fault? error)
+    {
+        Parent = null;
+        failure = error;
+        Continue();
+        if (!owner.Ready) throw new InvalidOperationException("Suspension during close");
+        return owner.Discard(true);
+    }
+
+    private void Continue()
+    {
         var next = continuation!;
         continuation = null;
         next();
@@ -43,7 +66,7 @@ internal sealed class Wait<T, Policy> : Gate
 {
     private readonly Execution<T, Policy> child;
     private readonly bool pending;
-    internal override Flow Child => child;
+    protected override Flow TakeOutstanding() => child;
 
     internal Wait(Flow owner, Execution<T, Policy> child) : base(owner)
     {
@@ -57,11 +80,7 @@ internal sealed class Wait<T, Policy> : Gate
 
     public T GetResult()
     {
-        if (closing)
-        {
-            child.Recipient = null;
-            throw new Closed(child.Discard(ClosingChild));
-        }
+        if (closing) throw new Closed(failure);
         return child.Read();
     }
 }

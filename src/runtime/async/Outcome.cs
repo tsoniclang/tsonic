@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace Tsonic.Generated;
@@ -37,20 +36,24 @@ internal abstract class Flow
 
     internal void Close()
     {
-        bool interrupted = !Ready;
-        if (interrupted)
+        // Enter each close at its parked instruction. Its first action
+        // owns the child, if any. The parked gates themselves link the
+        // pending suffixes so closing a long chain uses bounded stack.
+        Flow? next = this;
+        Gate? pending = null;
+        while (next != null && !next.Ready)
         {
-            var chain = new Stack<Gate>();
-            for (Flow? cursor = this; cursor != null && !cursor.Ready;)
-            {
-                var gate = cursor.Current ?? throw new InvalidOperationException("Task without a pending operation");
-                gate.ClosingChild = gate.Child is { Ready: false };
-                chain.Push(gate);
-                cursor = gate.Child;
-            }
-            while (chain.TryPop(out var gate)) gate.Resume(true);
+            var active = next.Current ?? throw new InvalidOperationException("Task without a pending operation");
+            next = active.BeginClose(pending);
+            pending = active;
         }
-        var error = Discard(interrupted);
+        Fault? error = next?.Discard(false);
+        while (pending != null)
+        {
+            var active = pending;
+            pending = active.Parent;
+            error = active.FinishClose(error);
+        }
         if (error != null) throw error;
     }
 }
