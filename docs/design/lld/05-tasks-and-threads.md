@@ -210,7 +210,7 @@ Use part 6's panic guard and provider loans. Close a native future or iterator b
 | `work(f)?` | runs `f` on a thread of the pool and gives its result. `f` and the result are `Send`, which Rust checks. |
 | `answer::<T>()?` | a `Sender<T>` for another thread and a future for its value. A sender that goes away gives the error `The operation ended without a result`. |
 | `Signal::new()?`, `signal.wait()`, `signal.wake()` | one local waiter, with a task number instead of an external wake token |
-| `timer(duration, handler)?`, `register(handler)?`, `timer.refresh(duration)`, `timer.cancel()` | calls a handler on this thread, without a task. The handler gives the time until its next call, or `None`. |
+| `timer(duration, handler)?`, `timer.refresh(duration)`, `timer.cancel()` | calls a handler on this thread, without a task. The handler gives the time until its next call, or `None`. |
 | `finish(future)?` | runs the loop until this future has ended, for programs that are written by hand |
 
 - Inside an activation every native registration uses the installed loop.
