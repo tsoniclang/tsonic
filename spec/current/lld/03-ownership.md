@@ -335,8 +335,8 @@ function duplicate(x: File): File {
 | Use | Action |
 | --- | --- |
 | Value of a named place in arithmetic, a return by value, an owned argument or an ordinary initializer | Copy when implicitly copyable. Require an explicit transfer otherwise |
-| Written `copy(p)` | Check explicit copy permission and preserve `Copy.written` |
-| Written `move(p)` | Check that this place can be taken and use `Move`, even for a scalar |
+| Written `copy(p)` | Check explicit copy permission and emit `Copy` with the explicit transfer origin, distinct from an implicit copy |
+| Written `move(p)` | Check that this place can be taken and use `Move` with the explicit transfer origin, even for a scalar |
 | Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |
 | Read input whose type is copied implicitly, if no origin of the result names it | Copy the place when the argument has its turn, and lend the copy. Pass a constant directly or lend the temporary of a computed value |
