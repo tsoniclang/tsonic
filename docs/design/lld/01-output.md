@@ -321,7 +321,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | JS_ASYNC01, JS_ASYNC02 | the texts are in [part 5](05-tasks-and-threads.md#6-closing) | what native promises and async generators cannot do |
 | JS_ATTR | JavaScript does not support attribute M | a C symbol or a described marker |
 | JS_CAPABILITY | JavaScript cannot supply F here | a required unsupported feature, device operation or thread representation |
-| JS_EXPORT | No public end for result of N | owned outward result with a visible end the caller cannot reach |
+| JS_EXPORT | No selected export takes back an owned N | owned outward result with a visible end the caller cannot reach |
 | JS_EXPORT | Export then under a different name for safe dynamic import | the result of `import()` is a module object, and a promise calls its `then` |
 | JS_EXPORT | Code outside cannot tell the members of T apart | an input or the result has a union whose members look the same, such as `int32 \| float64` or two record types |
 
@@ -329,7 +329,7 @@ Name the export for a public JS conflict. Use `siteOf` at a failed use. Locate d
 
 **Entries.** Reject an exposed hidden tag with `JS_EXPORT` at the export. Check transparent fields, elements, keys, values, tasks, sequences and callable signatures. `Shared` and `Mutex` are opaque. A class whose fields would expose a tag becomes opaque in every public declaration, including nested uses. Keep internal field checks. For `Box.x: int32 | float64`, declare a branded Box without x.
 
-For each owned outward result with P24 `Visible`, require a way to reach its end. A class needs a public ending method with an owned receiver. Declare it and the caller duty. A name like close, a private helper or a lowered free function proves nothing. A sequence has iterator return. A task runs to delivery. Check delivered items and owned parts in turn. Reject Ticket with only a drop, also in a task, sequence, list or record. Locate JS_EXPORT at the export, including re-exports. Keep `End` links at each exporting home. The returning function only transfers.
+For an owned outward result with P24 `Visible`, an entry selected with an owned input of that exact closed type takes the duty back. Neither a loan nor an unselected entry counts. Outside code calls an entry, never a lowered class method. A task runs to delivery. A sequence has iterator return. Check delivered values, items and owned fields in turn. For Ticket[] take back either the list or each Ticket. Refuse an uncovered duty at the export, including a re-export. List the receiving entries in that export’s manifest row. Keep `End` links at each exporting home.
 
 **Output.** Assign files in module order from P24 `demand`. Keep each subject, reason, home and first origin. Serve every use, including hook-only dependencies from failures. Keep host and device demand distinct under `kernels`. Bind private JS helpers only where emitted.
 
@@ -420,7 +420,9 @@ Every step before `emit` is finished for the whole program first. If one of them
 
 **Result.** `JavaScriptEmission { project, diagnostic, internal }` gives `JavaScriptProject { declarations, files, runtime, profile, launcher, exports, bindings }` on success. Return the first P24 `Refusal { code, message, site, related }` with no files on refusal. Use `siteOf` for source sites, null for options. Keep one optional related site in the same source. Reserve `internal { diagnostic, cause }` for compiler errors.
 
-The manifest is `{ target, program, profile, start, exports, bindings }`. Use `js`, command version and name, profile and launcher path or null. Each export gives `module`, `types`, `name`, `parameters` and `result`. Applications omit null `types` on disk. Use `Location` for every Change and `Direct` for Read and Own ([part 3](03-loans-and-releases.md#a-caller-outside-of-the-program)). JS creates no native type definitions. The `types` path leads to TS declarations. List each loaded binding `{ id, name, specifier }` once in first-use order. Object accesses or synthesized values that load nothing have no row.
+The manifest is `{ target, program, profile, start, exports, bindings }`. Use `js`, command version and name, profile and launcher path or null. Each export gives `module`, `types`, `name`, `parameters`, `result` and `takeBack`. Applications omit null `types` on disk. Use `Location` for every Change and `Direct` for Read and Own ([part 3](03-loans-and-releases.md#a-caller-outside-of-the-program)). JS creates no native type definitions. The `types` path leads to TS declarations. List each loaded binding `{ id, name, specifier }` once in first-use order. Object accesses or synthesized values that load nothing have no row.
+
+Each `takeBack` row identifies `{ entry, parameter, path }`. Use zero-based export and parameter positions. Start at the result with an empty path. Append `delivery` for a task, `item` for a sequence, `element` for a list or array, `field:name` for a record field and `value` for a map value. A matching whole input covers its parts. Use selected order within a path. Use an empty list for no duty.
 
 **One output module**
 
@@ -459,12 +461,12 @@ Write other types structurally. Do not copy source comments. A thrown failure ad
 | --- | --- |
 | Integer through 32 bits, index, float / 64-bit integer | `number` / `bigint` |
 | Text, truth, absence, optional, untagged choice | `string`, `boolean`, `null`, union with `null`, union |
-| Record, transparent class | Public fields. Omit lowered free functions. Show an existing public end when required. |
+| Record, transparent class | Public fields. Omit lowered free functions. |
 | List, fixed array | `Array` with literal length for fixed storage. Byte lists have data and count. Fixed uint8 and float16 use `Uint8Array` and `Float16Array`. |
 | Map, set | `Map<K, { key: K, value: V }>`, `Set<K>` |
 | Function, task, sequence, async sequence | Call signature, `Promise<T>`, generator, async iterable |
 | Location | Base and key for input, trailing key array and returned base for result, as in [part 3](03-loans-and-releases.md) |
-| Opaque class, interface | Brand in `handles.d.ts` per closed type across roots. Expose no fields. Include the class’s required public end. Dispatch stays private. |
+| Opaque class, interface | Brand in `handles.d.ts` per closed type across roots. Expose no fields. Dispatch stays private. |
 | A deliberately opaque JS payload, such as the receiver held inside an interface | `unknown` only for that payload. Preserve the public handle and its brand. |
 
 Describe the selected shapes once per declaration file. Reuse existing aliases. At a repeated structural object or a recursive edge, bind a fresh private name and print references. Bind it before printing its children. Use an interface for a recursive record where a bare alias would refer to itself. Walk with an explicit work list. Each selected shape and outgoing field contributes at most once per distinct passing form. Shared subtrees cannot cause exponential expansion.

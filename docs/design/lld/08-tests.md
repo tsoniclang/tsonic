@@ -206,7 +206,7 @@ Keep one failing and one successful control for every transfer. Compare the orde
 Require byte-identical output for the same selected cases and options. Compare predictions with observations. For `before(); const x=open(); risky()` failure of open owes no x. Failure of risky owes x. Cover an empty region with a boundary exit. Test `await both(fails(),waits())` from JS and Tsonic, unread converted byte iterables and both waiting loop failure orders. No second close or new wait in cleanup.
 
 
-Compile strict clients against recursive fields and shared subtrees over 128 levels. Check leaf types and size by distinct shapes. Recompile the unchanged client after an earlier export and assert stable public names. Check hidden Box tags, public end or refusal, and slots named value, release, step and then.
+Compile strict clients against recursive fields and shared subtrees over 128 levels. Check leaf types and size by distinct shapes. Recompile the unchanged client after an earlier export and assert stable public names. Check hidden Box tags, selected take-back entries or refusal, and slots named value, release, step and then.
 
 Try both field arrival orders, replacement and refill in a constructor. Fail before and after the last field, while handling locally and in a finalizer. Check whole hook, surviving result and last error. For simultaneous change arguments check distinct backing and saved indices after a wait. Track JS size with increasing nesting.
 

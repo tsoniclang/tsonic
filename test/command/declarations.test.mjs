@@ -264,29 +264,53 @@ test("recursive and shared public fields retain the leaf type beyond depth 128",
     run(output.cwd, [...args, "deep.mts"]);
 });
 
-test("a visible result without a public end is rejected also inside delivered or stored values", () => {
+test("a visible result needs a selected owner input for the whole value or its exposed parts", () => {
     const ticket = "class Ticket { @drop drop(this: mut<Ticket>): void {} close(): void {} }\n";
-    for (const signature of [
+    const finish = "export function finish(t: owned<Ticket>): void {}";
+    const reject = /main\.ts:2:\d+ JS_EXPORT No selected export takes back an owned Ticket/;
+    const paths = [[], ["delivery"], ["item"], ["item"], ["element"], ["field:item"]];
+    for (const [index, signature] of [
         "function open(): Ticket { return new Ticket(); }",
         "async function open(): Task<Ticket> { return new Ticket(); }",
         "function* open(): Sequence<Ticket> { yield new Ticket(); }",
         "async function* open(): AsyncSequence<Ticket> { yield new Ticket(); }",
         "function open(): Ticket[] { return [new Ticket()]; }",
         "function open(): { item: Ticket } { return { item: new Ticket() }; }",
-    ]) compile({ "main.ts": ticket + "export " + signature }, { names: ["open"], reject: /main\.ts:2:\d+ JS_EXPORT No public end for result of open/ });
-    compile({
-        "main.ts": 'export { open as acquire } from "./other.js";',
-        "other.ts": ticket + "export function open(): Ticket { return new Ticket(); }",
-    }, { names: ["acquire"], reject: /main\.ts:1:\d+ JS_EXPORT No public end for result of acquire/ });
+    ].entries()) {
+        const files = { "main.ts": ticket + "export " + signature + "\n" + finish };
+        compile(files, { names: ["open"], reject });
+        const result = compile(files, { names: ["open", "finish"] });
+        assert.deepEqual(result.manifest.exports.map(row => row.name), ["open", "finish"]);
+        assert.deepEqual(result.manifest.exports[0].takeBack, [{ entry: 1, parameter: 0, path: paths[index] }]);
+        assert.deepEqual(result.manifest.exports[1].takeBack, []);
+    }
+    const aliases = {
+        "main.ts": 'export { open as acquire, finish as consume } from "./other.js";',
+        "other.ts": ticket + "export function open(): Ticket { return new Ticket(); }\n" + finish,
+    };
+    compile(aliases, { names: ["acquire"], reject: /main\.ts:1:\d+ JS_EXPORT No selected export takes back an owned Ticket/ });
+    exercise(compile(aliases, { names: ["acquire", "consume"] }), "api.consume(api.acquire());");
+    for (const loan of ["Ticket", "mut<Ticket>"]) {
+        const source = ticket + "export function open(): Ticket { return new Ticket(); }\n" + finish.replace("owned<Ticket>", loan);
+        compile({ "main.ts": source }, { names: ["open", "finish"], reject });
+    }
+    const list = ticket + "export function open(): Ticket[] { return [new Ticket()]; }\n" + finish.replace("owned<Ticket>", "owned<Ticket[]>");
+    const group = compile({ "main.ts": list }, { names: ["open", "finish"] });
+    assert.deepEqual(group.manifest.exports[0].takeBack, [{ entry: 1, parameter: 0, path: [] }]);
+    exercise(group, "api.finish(api.open());");
 });
 
-test("a caller can finish a delivered owner through the existing owned receiver", () => {
-    const output = compile({ "main.ts": `
+test("a caller returns a delivered owner through a selected entry with the exact owned input", () => {
+    const files = { "main.ts": `
         class Closable { @finish close(this: owned<Closable>): void {} }
         export async function open(): Task<Closable> { return new Closable(); }
-    ` }, { names: ["open"] });
-    const entry = output.manifest.exports[0];
-    write(output.cwd, "close.mts", `import { open } from "./out/${entry.module}"; (await open()).close();`);
+        export function close(code: int32, c: owned<Closable>): void { move(c).close(); }
+    ` };
+    compile(files, { names: ["open"], reject: /JS_EXPORT No selected export takes back an owned Closable/ });
+    const output = compile(files, { names: ["close", "open"] });
+    const entry = output.manifest.exports[1];
+    assert.deepEqual(entry.takeBack, [{ entry: 0, parameter: 1, path: ["delivery"] }]);
+    write(output.cwd, "close.mts", `import { open, close } from "./out/${entry.module}"; close(5, await open());`);
     run(output.cwd, [...args, "close.mts"]);
-    exercise(output, "(await api.open()).close();");
+    exercise(output, "api.close(5, await api.open());");
 });

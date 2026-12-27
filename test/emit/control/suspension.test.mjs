@@ -6,7 +6,6 @@ const tokens = `
         id: int32;
         constructor(n: int32) { this.id = n; }
         @drop dispose(this: mut<Token>): void { note(this.id); }
-        close(this: owned<Token>): void {}
     }
     export function make(n: int32): Token { return new Token(n); }
     export function end(owner: owned<Token>): void {}
@@ -23,7 +22,7 @@ test("a generator consumes its input before entry and releases it on every close
                 yield 42 / n;
             } finally { note(3); }
         }
-    `, ["make","stream"], `
+    `, ["make","stream","end"], `
         const unopened = api.stream(api.make(5), 1);
         events();
         assert.deepEqual(unopened.return(), {done:true, value:undefined});
@@ -119,7 +118,7 @@ test("a moved closure carries transferable state in an async function until deli
             const n = await step();
             return cb()+n;
         }
-    `,["make","run"],`
+    `,["make","run","end"],`
         const first=api.run(api.make(40));
         events();
         assert.equal(await first,42);

@@ -65,7 +65,7 @@ Give part 1 empty application choices. For libraries pass ordered `ByName(root, 
 Write `target` (`js`), `program` (the command name and version), `profile`, `start` (the launcher path or `null`), `exports` and `bindings` in that order. Use the shared `output/json` functions `quoted`, `texts` and `listed` for strings, lists of strings and lists of written objects.
 
 For libraries, copy the [declaration files](01-output.md#typescript-callers-of-a-library)
-into the output and include the relative `types` path on each export.
+into the output and include the relative `types` path on each export. Write its `takeBack` rows as supplied by the project.
 
 ## 6. How the command is built
 
