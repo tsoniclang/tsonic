@@ -308,8 +308,8 @@ For example, a host may poll a read once and call `std::mem::forget(read)` befor
 | all deliveries and closes in sections 4–8, including both failures in `const a=start(); await failLater(); await move(a)`, moved unopened producer, unread and claimed item, pending return and inner break | programs, closing |
 | eager failure, pending, handler end starting work, failed entry, racing wake, uncaught task and result-end failure with and without listener | programs, entry |
 | a host entry installs the loop before callbacks | programs, loops |
-| a panic of a crate on the first thread, on a second one, on a thread of the crate and in its future, with the dev profile and the release profile | programs: `panic` |
-| waits for a pipe, a closed one, a number of a descriptor that is used again, 200 results of threads, work that is closed while it runs, handlers that fail, end themselves or are cancelled in a call | runtime: `turns`, `wait` |
-| `wake` from 4 threads while the task is closed, with the thread checker | runtime: `task` |
+| a panic crossing the provider guard on the entry thread, a second thread, a pool worker and a native future poll. In each case check the panic site and process abort in dev and both release profiles | programs: `panic` |
+| waits for a pipe, a closed one, a number of a descriptor that is used again, 200 distinct worker results claimed in reverse order, work that is closed while it runs, handlers that fail, end themselves or are cancelled in a call | runtime: `turns`, `wait` |
+| `wake` from 4 threads racing a close and after it. No poll after the one close. Use the thread checker | runtime: `task` |
 | idle time | runtime: `poller` |
 | items of a sequence, 12 nested awaits, start and close, bytes for each waiting task | cost |
