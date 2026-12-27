@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { Block } from "../../tree/block.js";
 import { IdList } from "@base/identity/list";
-import { Edge, wayClosed, type EdgeWay, wayCompleted, wayFailed, wayLeft } from "@core/bodies/edge";
+import { Edge, wayClosed, type EdgeWay, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "@core/bodies/edge";
 import { type ActionId, type Destination, Handler as Catch, Install, Lose, type Release, RunEnd, Select, Caller, EndRemaining, Finalizer, Possible, Replace, Shorten,
     type RouteId, type Start, type StartId, Suspend } from "@core/bodies/release";
 import type { SlotId } from "@core/storage/slot";
@@ -182,6 +182,24 @@ export class Scopes {
             rest = frame.link.tree.block(statements);
         }
         if (rest !== null) include(frame, rest);
+    }
+
+    // All checked starts, including distinct pending transfers through a
+    // finalizer, must agree before a native conditional can disappear.
+    singleWay(operation: OperationId): boolean | null {
+        const code: borrow<Verified> = this.source.code;
+        const starts = code.starts(operation);
+        let selected: boolean | null = null;
+        for (let i: uint32 = 0; i < starts.count; i += 1) {
+            const id = code.at(starts, i);
+            const site = code.start(id).site;
+            if (!is<Edge>(site) || (!site.way.same(wayYes) && !site.way.same(wayNo))) continue;
+            if (!is<Possible>(code.answer(id))) continue;
+            const yes = site.way.same(wayYes);
+            if (selected !== null && selected !== yes) return null;
+            selected = yes;
+        }
+        return selected;
     }
 
     suspensions(operation: OperationId): IdList<Start> {

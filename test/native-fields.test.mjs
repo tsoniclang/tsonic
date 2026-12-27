@@ -175,3 +175,37 @@ test("a copied native handle in a nullable union ends on each exit and replaceme
     assert.ok(copies >= 5, out);
     assert.equal(out.match(/^end$/gm)?.length, copies + 2, out);
 });
+
+test("a proven empty manual arm behind a mutable input can receive an owner", () => {
+    const at = placed("empty manual arm", "test/command/hello", [], "src/main.ts", () => [
+        "class Box {",
+        "    flag: Shared<Atomic<boolean>>;",
+        "    constructor(flag: Shared<Atomic<boolean>>) { this.flag = copy(flag); }",
+        "    @drop end(this: mut<Box>): void { this.flag.value.store(true); }",
+        "}",
+        "function give(x: mut<Box | null>, flag: Shared<Atomic<boolean>>): void {",
+        "    if (x === null) x = new Box(flag);",
+        "}",
+        "export function main(): void {",
+        "    const flag = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));",
+        "    { let x: Box | null = null; give(x, flag); }",
+        '    if (!flag.value.load()) throw new Error("lost owner");',
+        "}",
+    ].join("\n"));
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});
+
+test("a closed generic choice initializes its result on the only possible edge", () => {
+    const at = placed("known choice", "test/command/hello", [], "src/main.ts", () => [
+        "function kind<T extends Plain>(): uint8 {",
+        "    const tag: uint8 = comptime(is<T>(uint8(0))) ? 1 : comptime(is<T>(float16(0))) ? 2 : 0;",
+        "    return tag;",
+        "}",
+        "export function main(): void {",
+        '    if (kind<uint8>() !== 1 || kind<float16>() !== 2 || kind<int32>() !== 0) throw new Error("wrong tag");',
+        "}",
+    ].join("\n"));
+    const { code, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+});

@@ -238,13 +238,19 @@ export class Writer {
         const call = invoke0(this.frame.link.tree, callee);
         this.frame.statement(new Evaluate(call, true));
     }
+    private selected(this: mut<Writer>, id: OperationId, choose: Choose, test: ExpressionId): boolean {
+        const device = deviceChoice(this.frame.link, id);
+        const yes = device ?? this.scopes.singleWay(id);
+        if (yes === null) return false;
+        if (device === null) this.frame.statement(new Evaluate(test, false));
+        this.group(id, null);
+        const part = yes ? this.part(id, wayYes, choose.yes) : this.part(id, wayNo, choose.no);
+        goOn(this.frame, move(part));
+        return true;
+    }
     private choose(this: mut<Writer>, id: OperationId, choose: Choose): void {
         const test = operand(this.frame, this.source, choose.test);
-        const selected = deviceChoice(this.frame.link, id);
-        if (selected !== null) {
-            const part = selected ? this.part(id, wayYes, choose.yes) : this.part(id, wayNo, choose.no);
-            return goOn(this.frame, move(part));
-        }
+        if (this.selected(id, choose, test)) return;
         const height = this.frame.height;
         const yes = this.part(id, wayYes, choose.yes);
         const no = this.part(id, wayNo, choose.no);
@@ -490,6 +496,7 @@ export class Writer {
     }
     private chooseAgain(this: mut<Writer>, id: OperationId, choose: Choose): void {
         const value = operand(this.frame, this.source, choose.test);
+        if (this.selected(id, choose, value)) return;
         const flag = this.frame.link.tree.bindings.add(new Binding("taken"));
         const name = reference(this.frame.link.tree, flag);
         this.frame.statement(new Assign(name, value));

@@ -91,7 +91,8 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
         const row = source.slot(root);
         const value = forStorage(frame, source, operation.value, row.type, row.content);
         // A capture is a slot behind a pointer. After the move there is no value for assignment to end.
-        if (row.content.owned() && is<CaptureSlot>(row.role) && !occupied(source.code, frame.current)) {
+        if (row.content.owned() && is<CaptureSlot>(row.role) &&
+            (frame.link.layout.releasing.requiresPlan(row.type) || !occupied(source.code, frame.current))) {
             const target = frame.variable(root);
             const filled = runtimeCall2(frame.link, runtimeFillplace, target, value);
             return frame.statement(new Evaluate(filled, true));
@@ -103,9 +104,12 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
     const value = forStorage(frame, source, operation.value, target.type, target.content);
     const made = is<Id<Slot>>(root) && source.object !== null && root.same(source.object);
     const staged = made && is<Id<Slot>>(root) && frame.space(root) !== null;
-    const empty = !occupied(source.code, frame.current) && !followed(frame.link.tree, target.value);
-    if (!target.content.owned() || (!staged && (made || !empty))) return put(frame, target, value);
-    // An Install after a retained end uses prepared. Here only a first store can have empty bytes.
+    // A retained end uses prepared. Otherwise leave automatic storage to
+    // assignment. A manual union on a proven empty arm has no destructor.
+    const first = !occupied(source.code, frame.current);
+    const direct = first ? !staged && (made || followed(frame.link.tree, target.value))
+        : !frame.link.layout.releasing.requiresPlan(target.type);
+    if (!target.content.owned() || direct) return put(frame, target, value);
     const filled = runtimeCall2(frame.link, runtimeFillplace, target.value, value);
     frame.statement(new Evaluate(filled, true));
 }
