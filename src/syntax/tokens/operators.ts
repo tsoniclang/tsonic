@@ -86,5 +86,5 @@ export function shift(operator: NumericOperator): boolean {
 }
 
 export function integerOnly(operator: NumericOperator): boolean {
-    return shift(operator) || operator.same(opComplement) || operator.same(opBitAnd) || operator.same(opBitOr) || operator.same(opBitXor);
+    return bits(operator) || operator.same(opComplement);
 }
