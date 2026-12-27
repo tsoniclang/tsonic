@@ -12,10 +12,10 @@ Which form a loan has in Rust, which rules this backend keeps for it, and how th
 | `emit/values/place` | a place as an expression: field, element, arm, referent, payload; its address | |
 | part 0 control and part 24 projection | starts, flags, work, ends and destinations | native layout |
 | `emit/frame/source` | ordered uses, last uses, saved indices and supports | deriving lifetime from spelling |
-| `emit/releases/ending` | outcome branches and labels | selecting a language destination |
-| `emit/releases/release` | work at each action | inferring omitted hooks |
+| `emit/releases/ending` | ordered actions, outcome branches and labels | selecting a language destination |
+| `emit/releases/release` | release policies of built-ins that displace or wrap values | inferring omitted hooks |
 | `emit/releases/flags` | native representation of ordered changes | adding language changes |
-| `emit/releases/step` | bounded stack for deep structures | following a borrowed edge |
+| `emit/releases/step` | direct and iterative release of ordered parts | following a borrowed edge |
 | `runtime/storage/place`, `runtime/storage/space` | addresses that Rust has no expression for, and taking from and filling a place that Rust does not follow | |
 
 ## 2. The forms of a loan
@@ -73,17 +73,14 @@ For each operation or action use `uses` in order. Read and Change access the ind
 
 Use FieldStep to index the actual layout and SharedStep to match the active member's field. ElementStep and EntryStep retain their position and backing. ArmStep matches the payload. TargetStep follows a loan. PayloadStep reaches through Shared or a guard. Pin freezes just the selected identity. Unpin does not reevaluate the destination.
 
-For `f(xs[i],xs[j])` the source rights are already checked. Evaluate i, j and checks at their original points. If both are mutable, come from the same slice and are proved unequal, use the earlier index in the left half of a split. Preserve argument order.
+For `f(xs[i],xs[j])` the source rights are already checked. Evaluate i, j and bounds checks at their original points. For two disjoint mutable list projections, retain each checked address. In Rust the preparation and the call have this form, with no new comparison of i and j.
 
-    if i < j {
-        let (l,r) = xs.split_at_mut(j);
-        f(&mut l[i], &mut r[0])
-    } else {
-        let (l,r) = xs.split_at_mut(i);
-        f(&mut r[0], &mut l[j])
-    }
+    let p = unsafe { xs.as_mut_ptr().add(i) };
+    // Evaluate j and check its bound here.
+    let q = unsafe { xs.as_mut_ptr().add(j) };
+    unsafe { f(&mut *p, &mut *q) }
 
-When the split would change earlier preparation or the projections are hidden by erasure, retain the exact backing and saved indices. Form narrow references only for the required interval. Two slot numbers do not prove two allocations. A shared loan never grants a mutable reborrow. Avoid reconstructing a whole owner behind live projections. A local loan `let p:mut<int32>=a; p=5` can simply write `let p=&mut *a; *p=5;`.
+Keep the backing stable. Form narrow references only for the required interval. Two slot numbers do not prove two allocations. A shared loan never grants a mutable reborrow. Avoid reconstructing a whole owner behind live projections. A local loan `let p:mut<int32>=a; p=5` can simply write `let p=&mut *a; *p=5;`.
 
 A private erased address is necessary only if no equivalent safe native reference or saved projection exists at that boundary. The table gives the obligation per expression. Failure to establish one is a target defect unless a documented native boundary precondition is unsatisfied.
 
@@ -270,7 +267,7 @@ Read changes in their supplied order at a start or action. Sample every guard fr
         run_end(v)?;
     }
 
-Here the successful call and the immediate error route both leave the slot empty. A guarded no-op can still change another flag. A Select enters one arm. Success joins the common suffix once. An arm failure takes its own suffix including the required shared work. Flags outside their declared scope cannot be consulted.
+Here the successful call and the immediate error route both leave the slot empty. A false guard skips the action and its changes. An action with no Rust work still applies its checked changes when enabled. A Select enters one arm. Success joins the common suffix once. An arm failure takes its own suffix including the required shared work. Flags outside their declared scope cannot be consulted.
 
 For an unfinished receiver with d absent, consider `if(c){this.a=f(); this.b=g()}else{this.b=g(); this.a=f()} check()`. If check fails both fields exist. Occupancy cannot choose their order. Use the supplied order flag and Select. The following Rust sketch assumes a direct error return after the last end. Each helper consumes its argument and replaces the saved error only on failure.
 
@@ -417,7 +414,7 @@ replace either wrapper to obtain access. If the result depends on
 that input, its lifetime cannot exceed this borrow. Test two changes
 through one public wrapper and exactly one end of a planned owner.
 Map Leaf to its result position, Common to the named common origin and Subtree to every affected descendant. Apply carried and inputDepth at the named input prefix. Map the receiver separately before numbering other inputs. Never end backing through a view.
-For `origins<V,{left:a,right:b}>` use `View<'a,'b>` with each field bound separately. A common lifetime is sufficient only when it preserves every use.
+For `pair(a,b): origins<View,{left:a; right:b}>` the opaque result `Borrowed<'a, View>` keeps both inputs alive. One common lifetime suffices when the fields always travel together and have no independent public projections. Preserve distinct lifetimes when fields can be used separately.
 
 For an owned input or result with planned release, the Rust boundary
 uses `tsonic_runtime::Owned<T>`. Store the value and its release function
