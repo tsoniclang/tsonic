@@ -181,18 +181,21 @@ public static class backend_libraries_packages_assets
         string runtimeTarget = rid == "" ? target : target + "/" + rid;
         if (!data.GetProperty("targets").TryGetProperty(runtimeTarget, out var runtime))
             throw new InvalidDataException("No restored " + runtimeTarget + ". " + restore);
-        static string Version(JsonElement row, string key) => row.TryGetProperty(key, out var v) ? v.GetString() ?? "" : "";
+        static string Optional(JsonElement row, string key) => row.TryGetProperty(key, out var v) ? v.GetString() ?? "" : "";
         foreach (var row in items.GetProperty("PackageVersion").EnumerateArray())
-            result.AddRange(["central", Name(row, "Identity"), Version(row, "Version")]);
+            result.AddRange(["central", Name(row, "Identity"), Optional(row, "Version")]);
         foreach (var row in items.GetProperty("PackageReference").EnumerateArray())
         {
-            var version = Version(row, "VersionOverride");
-            result.AddRange(["required", Name(row, "Identity"), version == "" ? Version(row, "Version") : version]);
+            if (Optional(row, "IsImplicitlyDefined").Equals("true", StringComparison.OrdinalIgnoreCase)) continue;
+            var version = Optional(row, "VersionOverride");
+            result.AddRange(["required", Name(row, "Identity"), version == "" ? Optional(row, "Version") : version]);
         }
         if (data.GetProperty("project").TryGetProperty("frameworks", out var frameworks) &&
             frameworks.TryGetProperty(target, out var selected) && selected.TryGetProperty("dependencies", out var dependencies))
             foreach (var row in dependencies.EnumerateObject())
-                if (Name(row.Value, "target") == "Package") result.AddRange(["restored", row.Name, Version(row.Value, "version")]);
+                if (Name(row.Value, "target") == "Package" &&
+                    !(row.Value.TryGetProperty("autoReferenced", out var flag) && flag.ValueKind == JsonValueKind.True))
+                    result.AddRange(["restored", row.Name, Optional(row.Value, "version")]);
         foreach (string id in Names(graph).Union(Names(runtime)).Order(StringComparer.Ordinal))
         {
             if (!data.GetProperty("libraries").TryGetProperty(id, out var library))

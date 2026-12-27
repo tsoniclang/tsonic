@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {cpSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync} from "node:fs";
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {dirname, join} from "node:path";
 import {test} from "node:test";
 import {fileURLToPath} from "node:url";
-import {assets, digest, image, pack} from "../../libraries/packages/assets.mjs";
+import {assets, digest, evaluated, image, pack} from "../../libraries/packages/assets.mjs";
 
 function project() {
     const folder = mkdtempSync(join(tmpdir(), "assembly reader "));
@@ -274,15 +274,44 @@ export function main(): void { setExitCode(${accepted ? "3" : "absentValue"}); }
     }
 });
 
-test("native and bootstrap hosts pass the same current and restored package requirements to the reader", () => {
+function nativeAssets(app, query = "") {
     const {file,folder} = project();
+    cpSync(fileURLToPath(new URL("../../libraries/packages/assets.cs",import.meta.url)),join(folder,"Assets.cs"));
+    writeFileSync(file,'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
+    writeFileSync(join(folder,"Program.cs"),`using System;
+using static backend_libraries_packages_assets;
+var query = Console.In.ReadToEnd();
+var rows = assets(args[0], "net11.0", query.Length == 0 ? evaluated(args[0], "")[8] : query);
+Console.Write(string.Join("\\n",rows));`);
+    const run = execFileSync("dotnet",["run","--project",file,"-c","Release","--",app],
+        {cwd:folder,timeout:60000,encoding:"utf8",input:query});
+    return run.split("\n");
+}
+
+test("NativeAOT restore keeps SDK packages outside the project requirements in both hosts", () => {
+    const {file,folder} = project();
+    writeFileSync(file,`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><PublishAot>true</PublishAot>
+    </PropertyGroup></Project>`);
+    execFileSync("dotnet",["restore",file,"-p:NuGetAudit=false"],{cwd:folder,timeout:60000});
+    const rows = assets(file,"net11.0",evaluated(file,"")[8]);
+    const {dependencies} = JSON.parse(readFileSync(rows[0],"utf8")).project.frameworks["net11.0"];
+    for (const name of ["Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks"])
+        assert.equal(dependencies[name].autoReferenced,true);
+    assert.deepEqual(nativeAssets(file),rows);
+    for (let i = 1; i < rows.length; i += 3) assert.ok(!["required","restored"].includes(rows[i]),rows[i+1]);
+});
+
+test("native and bootstrap hosts pass the same current and restored package requirements to the reader", () => {
+    const {folder} = project();
     const fixture = join(folder,"fixture");
     mkdirSync(fixture);
     const app = join(fixture,"User.csproj");
     writeFileSync(app,"<Project/>");
     mkdirSync(join(fixture,"obj"));
     const record = {restore:{projectPath:app},frameworks:{"net11.0":{dependencies:{
-        Keep:{target:"Package",version:"[1.0.0, )"}, Old:{target:"Package",version:"[3.0.0, )"}
+        Keep:{target:"Package",version:"[1.0.0, )",autoReferenced:false}, Old:{target:"Package",version:"[3.0.0, )"},
+        Implicit:{target:"Package",version:"[2.0.0, )",autoReferenced:true}
     }}}};
     mkdirSync(join(fixture,"lib"));
     for (const name of ["compile.dll","runtime.dll"]) writeFileSync(join(fixture,"lib",name),"bytes");
@@ -291,19 +320,13 @@ test("native and bootstrap hosts pass the same current and restored package requ
         targets:{"net11.0":{"Keep/2":{compile:{"compile.dll":{}},runtime:{"wrong.dll":{}}}},
             "net11.0/linux-x64":{"Keep/2":{compile:{"wrong.dll":{}},runtime:{"runtime.dll":{}}}}}}));
     const query = JSON.stringify({Properties:{RuntimeIdentifier:"linux-x64"},Items:{PackageReference:[
-        {Identity:"Keep",Version:"1.0.0",VersionOverride:"2.0.0"},{Identity:"New"}
+        {Identity:"Keep",Version:"1.0.0",VersionOverride:"2.0.0"},{Identity:"New"},
+        {Identity:"Implicit",Version:"2.0.0",IsImplicitlyDefined:"true"}
     ],PackageVersion:[{Identity:"New",Version:"3.0.0"}]}});
     const expected = [join(fixture,"obj/project.assets.json"),"central","New","3.0.0",
         "required","Keep","2.0.0","required","New","","restored","Keep","[1.0.0, )","restored","Old","[3.0.0, )",
         "compile","Keep/2",realpathSync(join(fixture,"lib/compile.dll")),
         "runtime","Keep/2",realpathSync(join(fixture,"lib/runtime.dll"))];
     assert.deepEqual(assets(app,"net11.0",query),expected);
-    cpSync(fileURLToPath(new URL("../../libraries/packages/assets.cs",import.meta.url)),join(folder,"Assets.cs"));
-    writeFileSync(file,'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
-    writeFileSync(join(folder,"Program.cs"),`using System;
-var rows = backend_libraries_packages_assets.assets(args[0], "net11.0", Console.In.ReadToEnd());
-Console.Write(string.Join("\\n",rows));`);
-    const run = execFileSync("dotnet",["run","--project",file,"-c","Release","--",app],
-        {cwd:folder,timeout:60000,encoding:"utf8",input:query});
-    assert.deepEqual(run.split("\n"),expected);
+    assert.deepEqual(nativeAssets(app,query),expected);
 });

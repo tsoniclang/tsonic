@@ -75,9 +75,10 @@ export function assets(project, target, evaluation) {
     const runtime = data.targets[selected];
     if (!runtime) throw Error("No restored " + selected + ". " + restore);
     for (const row of Items.PackageVersion) result.push("central",row.Identity,row.Version ?? "");
-    for (const row of Items.PackageReference) result.push("required",row.Identity,row.VersionOverride || row.Version || "");
+    for (const row of Items.PackageReference)
+        if (row.IsImplicitlyDefined?.toLowerCase() !== "true") result.push("required",row.Identity,row.VersionOverride || row.Version || "");
     for (const [name,row] of Object.entries(data.project.frameworks?.[target]?.dependencies ?? {}))
-        if (row.target === "Package") result.push("restored",name,row.version ?? "");
+        if (row.target === "Package" && row.autoReferenced !== true) result.push("restored",name,row.version ?? "");
     const ids = new Set([...Object.keys(graph),...Object.keys(runtime)]);
     for (const id of [...ids].sort()) {
         const library = data.libraries[id];
