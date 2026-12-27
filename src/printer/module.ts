@@ -229,12 +229,14 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     out.text(decimal(row.index));
     out.text(": ");
     if (row.lazy) out.text("std::sync::LazyLock<");
-    out.text("tsonic_runtime::Fixed<");
+    if (row.fixed) out.text("tsonic_runtime::Fixed<");
     printType(out, tree, row.type);
-    out.text(row.lazy ? ">> = std::sync::LazyLock::new(|| " : "> = ");
-    out.text("unsafe { tsonic_runtime::Fixed::new(");
+    if (row.fixed) out.text(">");
+    out.text(row.lazy ? "> = std::sync::LazyLock::new(|| " : " = ");
+    if (row.fixed) out.text("unsafe { tsonic_runtime::Fixed::new(");
     expression(out, tree, row.value);
-    out.text(row.lazy ? ") });" : ") };");
+    if (row.fixed) out.text(") }");
+    out.text(row.lazy ? ");" : ";");
 }
 
 function childModule(out: mut<Writer>, item: Module): void {

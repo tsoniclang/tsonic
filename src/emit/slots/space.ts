@@ -70,7 +70,7 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): Uint32Vec
         const step = code.facts.releases.at(new Id<ReleaseStep>(i));
         if (!is<Release>(step)) continue;
         const root = code.body.rows.places.at(step.place).root;
-        if (is<Id<Slot>>(root) && frame.building(root) && frame.fields !== 0) continue;
+        if (is<Id<Slot>>(root) && frame.building(root) && frame.assembled) continue;
         if (is<Id<Slot>>(root) && (frame.building(root) || tree.bindings.at(frame.name(root)).manual)) kept.replace(i, 1);
     }
     return move(kept);

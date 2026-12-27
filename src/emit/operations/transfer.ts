@@ -39,7 +39,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
         }
         if (!pointer(program, path.type, row.access, frame.layout)) return new Assign(result, variable);
-        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), false)));
+        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), tree.reference(result))));
     }
     const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
@@ -68,7 +68,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         if (!selected.boxed) return new Assign(result, payload);
         return new Assign(result, tree.expressions.add(new Method(payload, "into_inner")));
     }
-    if (is<Move>(row) && is<Id<Slot>>(root) && (tree.bindings.at(frame.name(root)).manual || (frame.building(root) && frame.fields === 0))) {
+    if (is<Move>(row) && is<Id<Slot>>(root) && (tree.bindings.at(frame.name(root)).manual || (frame.building(root) && !frame.assembled))) {
         const address = tree.expressions.add(new Address(variable, false, false));
         const read = tree.verified(new Method(address, "read"));
         return new Assign(result, detached(tree, frame, code, row.place, read));
@@ -99,7 +99,7 @@ function store(tree: mut<Tree>, frame: Frame, code: Verified, row: Write, write:
     const root = path.root;
     if (!is<Id<Slot>>(root)) return new Store(write.place, write.value);
     if (path.steps.count === 0 && frame.pending(code, root)) return new Store(write.place, tree.expressions.add(new Optional(write.value)));
-    if (frame.building(root) && frame.fields !== 0) return new Store(write.place, write.value);
+    if (frame.building(root) && frame.assembled) return new Store(write.place, write.value);
     const name = frame.name(root);
     const binding = tree.bindings.at(name);
     if (binding.guarded !== 0 && path.steps.count === 1 && !frame.layout.bitwise(path.type) && !frame.layout.releasing.has(path.type)) {

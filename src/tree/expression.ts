@@ -252,7 +252,11 @@ export class Rewrite implements ImplicitlyCopyable {
 export class Global implements ImplicitlyCopyable {
     readonly index: uint32;
     readonly local: boolean;
-    constructor(index: uint32, local: boolean) {
+    readonly lazy: boolean;
+    readonly fixed: boolean;
+    constructor(index: uint32, local: boolean, lazy: boolean, fixed: boolean) {
+        this.lazy = lazy;
+        this.fixed = fixed;
         this.local = local;
         this.index = index;
     }

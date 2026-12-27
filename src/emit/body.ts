@@ -3,6 +3,7 @@ import { Selection, Store, Assign } from "../tree/statement.js";
 import { placeText } from "./frame/link.js";
 import { Id } from "@base/identity/id";
 import { type InstanceKey, type ExternalKey } from "@core/storage/key";
+import { kindBoolean, kindIndex, kindEntry } from "@types/domains/domains";
 import { builtLock } from "@types/builtins/operations";
 import { type Slot, isTemporary } from "@core/storage/slot";
 import { returnsInput } from "./operations/argument.js";
@@ -80,8 +81,8 @@ export class Writer {
                 continue;
             }
             const building = is<Begin>(op) ? program.rows.fieldsOf(op.type) : null;
-            const partial = is<Begin>(op) && (this.frame.building(op.result) ? this.frame.fields !== 0 : tree.bindings.at(this.frame.name(op.result)).manual)
-                && building !== null && building.count !== 0;
+            const partial = is<Begin>(op) && (this.frame.building(op.result) ? this.frame.assembled :
+                tree.bindings.at(this.frame.name(op.result)).manual && building !== null && building.count !== 0);
             if (partial || is<Pin>(op) || is<Unpin>(op) || is<Complete>(op) || (is<Bound>(op) && !op.check(this.frame.test))) {
                 const refused = this.marker(tree, program, code, id, out);
                 if (refused !== null) return refused;
@@ -185,15 +186,59 @@ export class Writer {
         }
         const uses = this.frame.uses.at(loan.result.position);
         if (uses === 0 || uses > 2) return false;
-        if (!immediate(program, code, block, loan, uses) && !this.computed(tree, program, code, loan)) return false;
+        if (!immediate(program, code, block, loan, uses) && !this.computed(tree, program, code, loan) &&
+            !this.argument(program, code, block, loan)) return false;
         // Use the ordinary loan conversion, including interface unboxing.
         // Only the address itself may disappear, never an arm or view adapter.
         const assignment = transfer(tree, this.frame, program, code, loan);
         if (!is<Assign>(assignment)) return false;
         const address = tree.expressions.at(assignment.value);
-        if (!is<Address>(address) || address.reference) return false;
+        if (!is<Address>(address) || (address.reference && !tree.reference(name))) return false;
         const value = address.place;
         tree.namePlace(name, value);
+        return true;
+    }
+
+    // The address itself has no side effects. A call may evaluate it last
+    // only across other plain addresses and infallible scalar reads.
+    private argument(program: Program, code: Verified, block: Block, loan: Borrow): boolean {
+        const call = this.frame.uses.consumer(code, loan.result.position);
+        if (call === null || !consuming(program, code, call, loan)) return false;
+        if (loan.access.mutable() && !this.disjoint(code, loan, call)) return false;
+        for (let i: uint32 = 1; i < block.count; i += 1) {
+            const id = code.body.rows.operation(block, i);
+            if (!code.reached(id)) return false;
+            const op = code.body.rows.operations.at(id).operation;
+            if (is<Call>(op)) return consuming(program, code, op, loan);
+            if (this.ending.needed(id) || !code.facts.operations.at(id).completes) return false;
+            if (!is<Borrow>(op) && !is<Copy>(op)) return false;
+            const path = code.body.rows.places.at(is<Borrow>(op) ? op.place : op.place);
+            if (is<Copy>(op)) {
+                const kind = program.types.kind(path.type);
+                if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindIndex) && !kind.same(kindEntry)) return false;
+            }
+            for (let j: uint32 = 0; j < path.steps.count; j += 1) {
+                const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, j));
+                if (!is<FieldStep>(step) && !(j === 0 && is<TargetStep>(step))) return false;
+            }
+        }
+        return false;
+    }
+
+    private disjoint(code: Verified, loan: Borrow, call: Call): boolean {
+        const path = code.body.rows.places.at(loan.place);
+        const root = path.root;
+        if (!is<Id<Slot>>(root)) return false;
+        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+            const input = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, i));
+            if (!is<Id<Slot>>(input) || input.same(loan.result)) continue;
+            const other = this.frame.uses.loan(input.position);
+            if (other === null) {
+                if (input.same(root) || !code.body.rows.slots.at(input).content.owned()) return false;
+                continue;
+            }
+            if (!separate(code, loan.place, other)) return false;
+        }
         return true;
     }
 
@@ -308,7 +353,7 @@ export class Writer {
             if (!is<ReturnExit>(exit)) return null;
             const value = exit.value;
             if (value === null) return new Return(null, this.frame.yields || this.frame.waits || code.facts.fails, false);
-            if (this.frame.fields !== 0 && this.frame.building(value)) {
+            if (this.frame.assembled && this.frame.building(value)) {
                 const object = assembled(tree, this.frame, program, code.body.rows.slots.at(value).type);
                 return new Return(object, code.facts.fails, false);
             }
@@ -480,4 +525,20 @@ function immediate(program: Program, code: Verified, block: Block, loan: Borrow,
     const destination = write.root;
     return is<Id<Slot>>(destination) && destination.same(loan.result) && write.steps.count === 1 &&
         is<TargetStep>(code.body.rows.steps.at(code.body.rows.pool.at(write.steps, 0)));
+}
+
+function separate(code: Verified, a: PlaceId, b: PlaceId): boolean {
+    const first = code.body.rows.places.at(a);
+    const second = code.body.rows.places.at(b);
+    const left = first.root;
+    const right = second.root;
+    if (!is<Id<Slot>>(left) || !is<Id<Slot>>(right) || !left.same(right)) return true;
+    for (let i: uint32 = 0; i < first.steps.count && i < second.steps.count; i += 1) {
+        const x = code.body.rows.steps.at(code.body.rows.pool.at(first.steps, i));
+        const y = code.body.rows.steps.at(code.body.rows.pool.at(second.steps, i));
+        if (i === 0 && is<TargetStep>(x) && is<TargetStep>(y)) continue;
+        if (!is<FieldStep>(x) || !is<FieldStep>(y)) return false;
+        if (x.position !== y.position) return true;
+    }
+    return false;
 }

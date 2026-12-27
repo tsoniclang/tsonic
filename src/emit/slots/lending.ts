@@ -1,7 +1,7 @@
 import type { BodyRows } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { Fillers, wholeSlot } from "@core/bodies/fillers";
+import { type Fillers, wholeSlot } from "@core/bodies/fillers";
 import type { Verified } from "@core/bodies/verified";
 import type { Call } from "@core/operations/call";
 import { Widen } from "@core/operations/build";
@@ -12,9 +12,8 @@ import type { Program } from "@program/rows/program";
 
 // Pair the operations, not the surrounding statements. The verifier has
 // already checked every intervening argument, branch and suspension.
-export function lending(program: Program, code: Verified): Uint32Vector {
+export function lending(program: Program, code: Verified, fillers: Fillers): Uint32Vector {
     const rows: borrow<BodyRows> = code.body.rows;
-    const fillers = new Fillers(rows);
     let pairs = zeros(rows.operations.count());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = rows.operations.at(id).operation;

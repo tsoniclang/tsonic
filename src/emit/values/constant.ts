@@ -114,25 +114,37 @@ export function globals(tree: mut<Tree>, forms: Forms, reach: Reach): Refusal | 
         if (reach.constants.at(i) === 0) continue;
         const row = forms.program.rows.moduleConstants.at(new Id<ModuleConstantKey>(i));
         const type = valueType(tree, forms, row.type);
-        if (type === null || !store(tree, forms, row.value, type, i)) {
+        if (type === null || store(tree, forms, row.value, new Storage(i, type, forms.layout.fixed(row.type))) === null) {
             return internal("module constant", siteOf(forms.program, row.origin));
         }
     }
     return null;
 }
 
-function store(tree: mut<Tree>, forms: Forms, id: ConstantId, type: Type, index: uint32): boolean {
+class Storage {
+    readonly index: uint32;
+    readonly type: Type;
+    readonly fixed: boolean;
+    constructor(index: uint32, type: Type, fixed: boolean) {
+        this.index = index;
+        this.type = type;
+        this.fixed = fixed;
+    }
+}
+
+function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): StaticValue | null {
     const start = tree.expressions.count();
     const value = constant(tree, forms, id);
-    if (value === null) return false;
+    if (value === null) return null;
     let lazy = false;
     for (let j = start; j < tree.expressions.count(); j += 1) {
         const expression = tree.expressions.row(j);
         if (is<Builtin>(expression) && expression.path === "tsonic_runtime::Block::new") lazy = true;
         if (is<PatternValue | FunctionValue>(expression) || (is<Vector>(expression) && !expression.fixed)) lazy = true;
     }
-    tree.items.add(new StaticValue(index, type, value, lazy));
-    return true;
+    const item = new StaticValue(slot.index, slot.type, value, lazy, slot.fixed);
+    tree.items.add(item);
+    return item;
 }
 
 // The callee can return a loan into this argument. Give each distinct
@@ -144,10 +156,11 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     if (type === null) return null;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<StaticValue>(item) && item.index === id.position) return tree.expressions.add(new Global(id.position, true));
+        if (is<StaticValue>(item) && item.index === id.position) return tree.expressions.add(new Global(id.position, true, item.lazy, item.fixed));
     }
-    if (!store(tree, forms, id, type, id.position)) return null;
-    return tree.expressions.add(new Global(id.position, true));
+    const item = store(tree, forms, id, new Storage(id.position, type, stored !== null && forms.layout.fixed(stored)));
+    if (item === null) return null;
+    return tree.expressions.add(new Global(id.position, true, item.lazy, item.fixed));
 }
 
 function constantType(row: Constant): TypeId | null {

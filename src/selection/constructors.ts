@@ -22,22 +22,25 @@ function constructed(body: Body): SlotId | null {
 export class ConstructionPlan implements ImplicitlyCopyable {
     readonly object: SlotId | null;
     readonly fields: uint32;
+    readonly assembled: boolean;
 
     constructor(body: Body, program: Program, releasing: Releasing) {
         const object = constructed(body);
         this.object = object;
-        this.fields = object === null ? 0 : separate(body, program, releasing, object);
+        const count = object === null ? null : separate(body, program, releasing, object);
+        this.assembled = count !== null;
+        this.fields = count === null ? 0 : count;
     }
 }
 
 // A field projection can already use its final local. A receiver passed as
 // a whole needs contiguous storage. Planned releases can likewise consume
 // the entire receiver on the edge immediately after its last field write.
-function separate(body: Body, program: Program, releasing: Releasing, object: SlotId): uint32 {
+function separate(body: Body, program: Program, releasing: Releasing, object: SlotId): uint32 | null {
     const type = body.rows.slots.at(object).type;
-    if (releasing.has(type)) return 0;
+    if (releasing.has(type)) return null;
     const fields = program.rows.fieldsOf(type);
-    if (fields === null) return 0;
+    if (fields === null) return null;
     const allOperations = body.rows.operations.count();
     for (let i: uint32 = 0; i < allOperations; i += 1) {
         const op = body.rows.operations.at(new Id<OperationRow>(i)).operation;
@@ -45,7 +48,7 @@ function separate(body: Body, program: Program, releasing: Releasing, object: Sl
         const id = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : op.place;
         const path = body.rows.places.at(id);
         const root = path.root;
-        if (is<Id<Slot>>(root) && root.same(object) && path.steps.count === 0) return 0;
+        if (is<Id<Slot>>(root) && root.same(object) && path.steps.count === 0) return null;
     }
     return fields.count;
 }

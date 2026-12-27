@@ -2,9 +2,8 @@ import { printType } from "./types.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import type { VariantPath } from "../tree/expression.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { type VariantPath, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -37,9 +36,10 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
     else if (is<Lent>(row)) plain(out, tree, row.value, true);
     else if (is<Global>(row)) {
-        out.text(row.local ? "(*self::VALUE_" : "(*crate::tsonic_types::VALUE_");
+        if (row.lazy || row.fixed) out.text("(*");
+        out.text(row.local ? "self::VALUE_" : "crate::tsonic_types::VALUE_");
         out.text(decimal(row.index));
-        out.text(".get())");
+        if (row.lazy || row.fixed) out.text(row.fixed ? ".get())" : ")");
     } else if (is<Adapt>(row)) adapt(out, tree, row);
     else if (is<Rewrite>(row)) rewrite(out, tree, row, propagate);
     else if (is<PatternValue>(row)) {

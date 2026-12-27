@@ -155,12 +155,14 @@ export class StaticValue implements ImplicitlyCopyable {
     readonly type: Type;
     readonly value: Id<Expression>;
     readonly lazy: boolean;
+    readonly fixed: boolean;
 
-    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean) {
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean, fixed: boolean) {
         this.index = index;
         this.type = type;
         this.value = value;
         this.lazy = lazy;
+        this.fixed = fixed;
     }
 }
 

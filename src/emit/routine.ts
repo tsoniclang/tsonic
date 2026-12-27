@@ -6,9 +6,10 @@ import { Outline } from "@program/rows/outline";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
+import { Fillers } from "@core/bodies/fillers";
 import type { Verified } from "@core/bodies/verified";
 import type { Origin } from "@core/storage/origin";
-import { callerLoan, lendsInput } from "../layout/loan.js";
+import { callerLoan, lendsInput, pointer } from "../layout/loan.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
 import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
@@ -92,12 +93,15 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const direct = yields && !waits && bodyId < layout.bodies.instances && concrete(program, instance.code);
     let locals = new IdList<Parameter>();
     const suspension = new Suspension(layout, waits || yields ? bodyId : null, instance.code, program, cursors(program, layout, bodyId, instance.code, manual));
-    const uses = new Uses(instance.code, program, !waits && !yields);
+    const fillers = new Fillers(body.rows);
+    const uses = new Uses(instance.code, program, !waits && !yields, fillers);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
         const slot = body.rows.slots.at(new Id<Slot>(i));
         const future = (waits && suspension.futures.at(i) !== 0) || suspension.cursors.at(i) !== 0;
-        const type = (future && manual.at(i) === 0) || uses.inferred(i) ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, false);
+        const reference = !waits && !yields && slot.content.read() && pointer(program, slot.type, slot.content, layout)
+            && uses.reference(program, instance.code, instance.signature, i);
+        const type = (future && manual.at(i) === 0) || uses.inferred(i) ? new Type("_", null, null, null) : contentType(tree, forms, slot.type, slot.content, reference);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
@@ -108,8 +112,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
             continue;
         }
         const building = frame.building(new Id<Slot>(i));
-        const guards: uint32 = (building ? frame.fields === 0 : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
+        const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
+        if (reference) tree.markReference(binding);
         if (building) continue;
         if (direct && isLocal(slot)) locals.append(tree.parameters.add(new Parameter(binding, type)));
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));

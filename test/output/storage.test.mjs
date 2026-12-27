@@ -46,7 +46,7 @@ export function pair(i: uint32, j: uint32): int32 { return row[i] + row[j]; }`);
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/static VALUE_\d+: std::sync::LazyLock/g)?.length, 1);
     assert.equal(text.match(/vec!\[/g)?.length, 1);
-    assert.match(text, /crate::tsonic_types::VALUE_\d+\.get\(\)/);
+    assert.match(text, /\(\*crate::tsonic_types::VALUE_\d+\)/);
 });
 
 test("a narrowed copy does not require Clone on an excluded mutable loan", () => {
@@ -94,8 +94,8 @@ function identity(x: string): borrow<string, x> { return x; }
 export function read(): string { return identity("alive"); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /static VALUE_\d+: tsonic_runtime::Fixed<tsonic_runtime::Text>/);
-    assert.match(text, /self::VALUE_\d+\.get\(\)/);
+    assert.match(text, /static VALUE_\d+: tsonic_runtime::Text =/);
+    assert.match(text, /self::VALUE_\d+\b/);
 });
 
 test("a suspended close bypasses the catch but resumes the finalizer", () => {

@@ -3,7 +3,7 @@ import { exposeTypes, Spellings } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
-import type { Export } from "../tree/item.js";
+import { StaticValue, type Export } from "../tree/item.js";
 import { printType } from "../printer/types.js";
 import { Writer } from "../printer/writer.js";
 import type { FieldName } from "../layout/class.js";
@@ -67,8 +67,14 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
     let structs = new OutputStructs(program, reach, entries);
     const problem = structs.resolve(program, options.classes, options.fields);
     if (problem !== null) return refused(problem);
-    const layout = plan(program, options, structs, reach, links);
+    let layout = plan(program, options, structs, reach, links);
     if (is<Refusal>(layout)) return refused(layout);
+    const types = emitTypes(program, reach, layout, structs);
+    if (is<Refusal>(types)) return refused(types);
+    for (let i: uint32 = 0; i < types.items.count(); i += 1) {
+        const item = types.items.row(i);
+        if (is<StaticValue>(item) && item.lazy) layout.lazyConstants.replace(item.index, 1);
+    }
     const selected = modules(program, reach);
     let files = createList<RustFile>();
     let paths = createList<string>();
@@ -89,8 +95,6 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
         appendRow(manifest.files, path);
         appendRow(files, new RustFile(path, printModule(tree, false), concat(moduleName(file.id), "::"), tree, root));
     }
-    const types = emitTypes(program, reach, layout, structs);
-    if (is<Refusal>(types)) return refused(types);
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) manifest.types = exposeTypes(root, program, structs, layout, new TypeNames(program, entries));
     patterns(root, types, program);
     if (types.items.count() !== 0) {

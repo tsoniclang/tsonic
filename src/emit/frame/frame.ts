@@ -18,6 +18,7 @@ export class Frame implements ImplicitlyCopyable {
     readonly first: uint32;
 
     readonly fields: uint32;
+    readonly assembled: boolean;
     readonly object: SlotId | null;
 
     constructor(first: uint32, plan: ConstructionPlan, form: BodyForm, layout: Layout, uses: Uses) {
@@ -29,6 +30,7 @@ export class Frame implements ImplicitlyCopyable {
         this.first = first;
         this.object = plan.object;
         this.fields = plan.fields;
+        this.assembled = plan.assembled;
     }
 
     field(position: uint32): Id<Binding> { return new Id<Binding>(this.first - this.fields + position); }

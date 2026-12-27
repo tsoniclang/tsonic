@@ -48,7 +48,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     } else {
         if (access.write) return null;
         type = program.rows.moduleConstants.at(root).type;
-        value = tree.expressions.add(new Global(root.position, false));
+        value = tree.expressions.add(new Global(root.position, false, frame.layout.lazyConstants.at(root.position) !== 0, frame.layout.fixed(type)));
     }
     let erased = false;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {
@@ -75,7 +75,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             const fields = program.rows.fieldsOf(type);
             if (fields === null) return null;
             content = program.rows.fields.at(program.rows.pool.at(fields, step.position)).content;
-            const local = i === 0 && frame.fields !== 0 && is<Id<Slot>>(root) && frame.building(root);
+            const local = i === 0 && frame.assembled && is<Id<Slot>>(root) && frame.building(root);
             value = local ? tree.expressions.add(new Variable(frame.field(step.position)))
                 : tree.expressions.add(new Field(value, fieldName(program, frame.layout.fields, type, step.position)));
         } else if (is<EntryStep>(step)) {

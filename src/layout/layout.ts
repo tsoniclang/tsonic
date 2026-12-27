@@ -49,6 +49,11 @@ export class Layout {
     readonly boxes: Boxes;
     readonly test: boolean;
     unsafeCalls: Uint32Vector;
+    lazyConstants: Uint32Vector;
+
+    fixed(type: TypeId): boolean {
+        return this.contents.functions(type) || this.contents.interfaces(type) || this.carriesLoan(type);
+    }
     private readonly starts: Reached;
     private readonly registers: Reached | null;
     needsLoop(position: uint32): boolean {
@@ -73,6 +78,7 @@ export class Layout {
         this.boxes = new Boxes(places);
         this.clones = needsClone(program, places, this.boxes);
         this.test = context.test;
+        this.lazyConstants = zeros(program.rows.moduleConstants.count());
         this.unsafeCalls = zeros(program.rows.externals.count());
         this.attributes = move(attributes);
         const bodies = new BodyList(program);

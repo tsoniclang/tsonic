@@ -347,3 +347,36 @@ test("a narrowed absence widens to a reading input with a different payload", as
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), / = None;/);
 });
+
+test("two shared input fields reach a synchronous reader as references", () => {
+    const { project, diagnostic } = emit(`
+type Pair = { first: string; second: string };
+function same(a: string, b: string): boolean { return a === b; }
+export function run(p: Pair): boolean { return same(p.first, p.second); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    assert.match(text, /\.field0/);
+    assert.match(text, /\.field1/);
+    assert.doesNotMatch(text, /unsafe \{ &\(\*_v/);
+});
+
+test("disjoint mutable operands do not need temporary raw pointers", () => {
+    const { project, diagnostic } = emit(`
+type Pair = { a: int32; b: int32 };
+function add(a: mut<int32>, b: mut<int32>): void { a = a + b; }
+export function run(p: mut<Pair>): void { add(p.a, p.b); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    assert.match(text, /&mut .*\.field0, &mut .*\.field1/);
+    assert.doesNotMatch(text, /&raw mut/);
+});
+
+test("an empty constructor returns a literal without uninitialized storage", () => {
+    const { project, diagnostic } = emit(`
+class Empty { constructor() {} }
+export function run(): Empty { return new Empty(); }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    assert.match(text, /empty: 0/);
+    assert.doesNotMatch(text, /Space::|\.read\(\)/);
+});

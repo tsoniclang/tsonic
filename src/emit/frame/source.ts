@@ -9,12 +9,18 @@ import { ElementUses } from "@core/bodies/element-uses";
 import { Inputs } from "@core/bodies/inputs";
 import type { Verified } from "@core/bodies/verified";
 import { lending } from "../slots/lending.js";
+import type { CallSignature } from "@core/storage/signature";
+import { InputSlot, type Slot } from "@core/storage/slot";
+import { FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
+import { lendsInput } from "../../layout/loan.js";
+import type { Fillers } from "@core/bodies/fillers";
 import { Copy } from "@core/operations/transfer";
 import { is, type borrow, move, type uint32 } from "@platform/core";
 
 // Every appended value adds another receiver loan. Count the whole suffix.
 export class Uses {
     readonly elements: ElementUses;
+    private readonly fillers: borrow<Fillers, fillers>;
     private readonly counts: Uint32Vector;
     private readonly calls: Uint32Vector;
     private readonly pairs: Uint32Vector | null;
@@ -31,13 +37,14 @@ export class Uses {
         return views !== null && views.at(i) !== 0;
     }
 
-    constructor(code: Verified, program: Program, synchronous: boolean) {
+    constructor(code: Verified, program: Program, synchronous: boolean, fillers: Fillers) {
         this.elements = new ElementUses(code);
         let joins = false;
         let cuts = false;
         let copy = false;
         let counts = zeros(code.body.rows.slots.count());
         let calls = zeros(counts.count());
+        this.fillers = fillers;
         let inputs = new Inputs();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op: borrow<Operation> = code.body.rows.operations.at(id).operation;
@@ -58,7 +65,30 @@ export class Uses {
         this.views = synchronous && (joins || cuts) ? localViews(program, code, counts, joins, cuts) : null;
         this.counts = move(counts);
         this.calls = move(calls);
-        this.pairs = copy ? lending(program, code) : null;
+        this.pairs = copy ? lending(program, code, fillers) : null;
+    }
+
+    loan(position: uint32): PlaceId | null {
+        const loan = this.fillers.loan(new Id<Slot>(position));
+        return loan === null ? null : loan.place;
+    }
+
+    // A shared input reference outlives the whole body. Only plain fields
+    // preserve this origin without going through another address.
+    reference(program: Program, code: Verified, signature: CallSignature, position: uint32): boolean {
+        const id = this.loan(position);
+        if (id === null) return false;
+        const path = code.body.rows.places.at(id);
+        const root = path.root;
+        if (!is<Id<Slot>>(root) || path.steps.count === 0) return false;
+        const input = code.body.rows.slots.at(root);
+        const role = input.role;
+        if (!is<InputSlot>(role) || !input.content.read() || !this.fillers.original(root) || lendsInput(program, signature, role.position)) return false;
+        for (let i: uint32 = 0; i < path.steps.count; i += 1) {
+            const step = code.body.rows.steps.at(code.body.rows.pool.at(path.steps, i));
+            if (i === 0 ? !is<TargetStep>(step) : !is<FieldStep>(step)) return false;
+        }
+        return true;
     }
 
     consumer(code: Verified, position: uint32): Call | null {
