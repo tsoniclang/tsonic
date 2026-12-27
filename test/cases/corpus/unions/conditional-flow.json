@@ -1,6 +1,31 @@
 {
   "rules": [
     {
+      "rule": "Rejoining all arms restores the declared union and gives no proof of one arm.",
+      "cases": [
+        {
+          "name": "rejoin-whole-declared-type",
+          "source": [
+            "export function rejoin(x: int32 | null): int32 | null { if (x !== null) {} else {} return x; }"
+          ],
+          "library": true,
+          "accepted": ["rejoin"],
+          "calls": [
+            { "call": "rejoin", "with": [8], "gives": 8 },
+            { "call": "rejoin", "with": [null], "gives": null }
+          ]
+        },
+        {
+          "name": "rejoin-cannot-select-one-arm",
+          "source": [
+            "export function rejoin(x: int32 | null): int32 { if (x !== null) {} else {} return x; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "x", "start": 83, "end": 84, "related": [{ "at": "int32", "start": 41, "end": 46 }] }]
+        }
+      ]
+    },
+    {
       "rule": "the checked expression retains original source order and each operand's active alternatives",
       "cases": [
         {
