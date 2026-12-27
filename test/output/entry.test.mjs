@@ -479,3 +479,23 @@ fn main() {
     assert_eq!(ends, 1);
 }`);
 });
+
+test("a finish duty warns through the public re-export and a consuming call satisfies it", () => {
+    const { project, diagnostic } = emit(`
+class Work {
+    n: int32;
+    constructor() { this.n = 1; }
+    @finish end(this: owned<Work>): void {}
+}
+export function make(): Work { return new Work(); }
+export function closeWork(w: owned<Work>): void { move(w).end(); }`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+#![deny(unused_must_use, unfulfilled_lint_expectations)]
+#[expect(unused_must_use)]
+fn ignores_result() { library::make(); }
+fn main() {
+    let _ = ignores_result as fn();
+    library::closeWork(library::make());
+}`);
+});

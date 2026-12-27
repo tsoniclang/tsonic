@@ -45,9 +45,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
             if (!arrow(tree, typesOf, type)) return internal("function signature", null);
             continue;
         }
-        if (program.types.kind(type).same(kindMap)) {
-            continue;
-        }
+        if (program.types.kind(type).same(kindMap)) continue;
         if (tagged(program, type)) {
             if (!variant(tree, program, type, forms)) return internal("union payload", null);
             continue;
@@ -82,7 +80,9 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
         }
         const run = tree.types.run(types);
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
-        tree.items.add(new Struct(structName(type), run, new StructForm(new CopyForm(program.copies(type), forms.bitwise(type)), identity(program, type), access), method, attributes));
+        const copies = new CopyForm(program.copies(type), forms.bitwise(type));
+        const form = new StructForm(copies, identity(program, type), access, forms.selection.contents.finish(type));
+        tree.items.add(new Struct(structName(type), run, form, method, attributes));
     }
     const reason = globals(tree, typesOf);
     if (reason !== null) return reason;

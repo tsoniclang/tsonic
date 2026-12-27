@@ -101,7 +101,9 @@ export class StructForm implements ImplicitlyCopyable {
     readonly copies: CopyForm;
     readonly identity: boolean;
     readonly access: uint32 | null;
-    constructor(copies: CopyForm, identity: boolean, access: uint32 | null) {
+    readonly finish: boolean;
+    constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean) {
+        this.finish = finish;
         this.access = access;
         this.copies = copies;
         this.identity = identity;

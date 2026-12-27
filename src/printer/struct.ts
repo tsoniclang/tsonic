@@ -11,6 +11,10 @@ import type { Writer } from "./writer.js";
 
 export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     attributes(out, tree, row.attributes, null);
+    if (row.form.finish) {
+        out.text("#[must_use = \"Finish this value exactly once by passing it to a consuming operation.\"]");
+        out.line();
+    }
     if (row.form.copies.allowed) {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
