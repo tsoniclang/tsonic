@@ -7,7 +7,7 @@ manual storage and simultaneous slice projections under both Miri models. Run ad
 separately. Record the input revision, counts, ignored cases and failures
 for each mode. A passing default run alone cannot establish full coverage.
 
-- Set `TSONIC_RUST_CASE_RELEASE=1` for release shared calls. Use Cargo’s
+- Set `TSONIC_RUST_CASE_RELEASE=1` for release shared calls and programs, including the Ticket client. Use Cargo’s
   `CARGO_PROFILE_RELEASE_PANIC` to select `abort` or `unwind`.
 - Set `TSONIC_RUST_CASE_MIRI` to `stacked` or `tree` to interpret the joined
   clients after checking compilation. Set `TSONIC_RUST_RUNTIME_MIRI` to the
@@ -119,12 +119,14 @@ starts another. Call a Rust export without an installed loop.
   repeatedly. Each walk checks every visit. Native runs still use 300,000
   or 1,000,000 nodes.
 - Run `events::tests::immediate_exit_runs_once_even_when_the_hook_exits`
-  natively. Miri isolation cannot resolve and start the test executable
-  as a subprocess to inspect its exit status.
+  and `events::tests::unhandled_background_error_sets_status_and_prints_its_own_line`
+  natively. Both require a subprocess and its exit status.
+- Run `turns::tests::a_stalled_entry_stays_pending_until_an_inbox_notification`
+  natively for the blocking thread park.
 - Run `wait::signal_tests::idle_time_belongs_to_the_installed_loop`
   natively. Miri can advance its virtual clock to the deadline before an
   actual blocking wait. The timer and idle counter both use `Instant`.
-- Tests starting pool workers join them on exit. Keep Miri leak checks on.
+- Run all four native-only tests in the native group. Tests starting pool workers join them on exit. Keep Miri leak checks on except for the separate invocation of `start::tests::forgotten_future_cannot_resume_a_read_or_its_child`. This one deliberately forgets a future and proves only that neither it nor its child resumes a read.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
 - **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.
@@ -218,7 +220,7 @@ to zero or form a pointer to a substitute element.
 
 ## 7. Limits of a run
 
-Every build and every program runs with a limit for memory (8 GB), without swap, with a limit for processes and processors, and with a limit of time. A program that is stopped by one of them has failed.
+Run each release check inside an outer job with a memory limit of at most 8 GB, no swap, a process limit, a CPU limit and a deadline. For example on Linux use `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 -p TasksMax=400 -p CPUQuota=400% timeout 2h npm test` with the prepared toolchains. The job contains the compiler, Cargo and all descendants. A plain npm invocation cannot certify those limits. Give runtime test children a timeout too. Any limit termination fails the run.
 
 ## 8. Clients of installed libraries
 
