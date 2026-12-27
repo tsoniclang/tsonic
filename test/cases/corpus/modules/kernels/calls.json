@@ -5,6 +5,23 @@
       "noRuntime": "The test declares the native launch and checks the compiler response. Installed GPU clients exercise launch and execution.",
       "cases": [
         {
+          "name": "device-later-callback",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each, repeat } from \"./native\"; export function run(): void { each(i => { repeat(() => {}); }); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void; export declare function repeat(f: owned<() => void>): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}},
+                {"id": "test#repeat", "name": "repeat", "facts": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "device": true, "inputs": [{"escapes": "no", "accepts": "native", "keeps": true, "calls": ["later"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "f: owned<() => void>", "start": 91, "end": 111, "related": [{"module": ["app", "native.ts"], "at": "export declare function repeat(f: owned<…", "start": 60, "end": 119}]}]
+        },
+        {
           "name": "entry-needs-static-function",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; export function run(f: (i: uint32) => void): void { each(f); }"},

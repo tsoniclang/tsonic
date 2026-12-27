@@ -397,7 +397,8 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         const plain = supportsCopy(types, type, implicitCopy, reports, site);
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
-        if (!agrees(types, input, stated)) {
+        const calls = stated.calls;
+        if ((whole.device && calls !== null && calls.later) || !agrees(types, input, stated)) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
