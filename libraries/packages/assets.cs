@@ -90,7 +90,7 @@ public static class backend_libraries_packages_assets
         return path;
     }
 
-    static string RunReader(string folder, IEnumerable<string> arguments, string? input)
+    static string RunReader(string folder, IEnumerable<string> arguments, string input)
     {
         var start = new ProcessStartInfo("dotnet") {
             WorkingDirectory = folder, UseShellExecute = false,
@@ -100,7 +100,7 @@ public static class backend_libraries_packages_assets
         using var child = Process.Start(start) ?? throw new IOException("Cannot start SDK field reader");
         var output = child.StandardOutput.ReadToEndAsync();
         var error = child.StandardError.ReadToEndAsync();
-        var write = child.StandardInput.WriteAsync(input ?? "");
+        var write = child.StandardInput.WriteAsync(input);
         if (write.Wait(30000)) child.StandardInput.Close();
         if (!write.IsCompleted || !child.WaitForExit(30000))
         {
@@ -112,27 +112,15 @@ public static class backend_libraries_packages_assets
         return text;
     }
 
-    public static string[] inspectFields(string tools, string reference, string source, string[] paths, string[] rows)
+    public static string[] inspectFields(string tools, string reference, string assembly, string[] paths, string[] rows)
     {
-        var directory = Directory.CreateTempSubdirectory("tsonic-fields-");
-        try
-        {
-            var roslyn = Path.Combine(tools, "Roslyn", "bincore");
-            var assembly = Path.Combine(directory.FullName, "Reader.dll");
-            var args = new List<string> { Path.Combine(roslyn,"csc.dll"), "-nologo", "-noconfig", "-out:" + assembly,
-                "-r:" + Path.Combine(roslyn,"Microsoft.CodeAnalysis.dll"),
-                "-r:" + Path.Combine(roslyn,"Microsoft.CodeAnalysis.CSharp.dll") };
-            args.AddRange(Directory.GetFiles(reference, "*.dll").Select(p => "-r:" + p));
-            args.Add(source);
-            RunReader(directory.FullName, args, null);
-            args = ["exec","--runtimeconfig",Path.Combine(roslyn,"csc.runtimeconfig.json"),
-                "--depsfile",Path.Combine(roslyn,"csc.deps.json"),assembly,reference, ..paths];
-            using var result = new StringReader(RunReader(directory.FullName, args, string.Join("\n", rows)));
-            var messages = new List<string>();
-            while (result.ReadLine() is string line) messages.Add(line);
-            return messages.ToArray();
-        }
-        finally { directory.Delete(true); }
+        var roslyn = Path.Combine(tools, "Roslyn", "bincore");
+        string[] args = ["exec","--runtimeconfig",Path.Combine(roslyn,"csc.runtimeconfig.json"),
+            "--depsfile",Path.Combine(roslyn,"csc.deps.json"),assembly,reference, ..paths];
+        using var result = new StringReader(RunReader(Path.GetDirectoryName(assembly)!, args, string.Join("\n", rows)));
+        var messages = new List<string>();
+        while (result.ReadLine() is string line) messages.Add(line);
+        return messages.ToArray();
     }
 
     public static string[] pack(string root, string version, string target)

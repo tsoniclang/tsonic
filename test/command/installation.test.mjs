@@ -51,3 +51,35 @@ test("embedded reader keeps nullable directives and checks the exact module and 
     assert.throws(()=>embed("generated/Exports.cs",api.replace("namespace Tsonic.Generated {",""),owner),/Unknown reader exports/);
     assert.throws(()=>embed("generated/Exports.cs",api,owner+"X"),/Unknown reader exports/);
 });
+
+test("the prepared SDK inspector works without invoking csc in check or build", async () => {
+    const {runtimeSources} = await import("../../scripts/target.mjs");
+    const cwd = mkdtempSync(join(tmpdir(),"inspection "));
+    const runtime = mkdtempSync(join(tmpdir(),"runtime "));
+    const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    const invoke = (action,env) => spawnSync(process.execPath,[command,action],{cwd,env,encoding:"utf8",timeout:60000});
+    const tools = mkdtempSync(join(tmpdir(),"traced sdk "));
+    writeFileSync(join(tools,"dotnet"),'#!/bin/sh\nprintf "%s\\n" "$1" >> "$CALLS"\nPATH="$ORIGINAL" exec dotnet "$@"\n',{mode:0o755});
+    const env = {...process.env, TSONIC_CSHARP_RUNTIME:runtime, ORIGINAL:process.env.PATH,
+        CALLS:join(cwd,"calls"),PATH:tools+delimiter+process.env.PATH};
+    assert.equal(invoke("new",env).status,0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"),'declare function read(): int32;\nexport function main(): void { const n = read(); }');
+    writeFileSync(join(cwd,"src/main.rules.json"),JSON.stringify({read:{
+        thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]
+    }}));
+    writeFileSync(join(cwd,"src/main.cs"),"public static class main { public static int read() => 7; }");
+    const missing = invoke("check",env);
+    assert.equal(missing.status,1);
+    assert.match(missing.stdout+missing.stderr,/CSHARP_PROJECT.*Fields\.dll.*[Rr]einstall/);
+    await runtimeSources(runtime);
+    const assembly = join(runtime,"inspection/Fields.dll");
+    const before = readFileSync(assembly);
+    assert.equal(before.toString("ascii",0,2),"MZ");
+    for (const action of ["check","build"]) {
+        const result = invoke(action,env);
+        assert.equal(result.status,0,result.stdout+result.stderr);
+    }
+    assert.deepEqual(readFileSync(assembly),before);
+    assert.deepEqual(readFileSync(env.CALLS,"utf8").trim().split("\n"),["msbuild","msbuild","exec","msbuild","exec"]);
+});

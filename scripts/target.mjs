@@ -1,4 +1,5 @@
-// Assemble a fresh source project for a C# generation. No SDK invocation.
+// Assemble a generation and prepare its runtime tools outside the user's project.
+import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { commandPackage, root } from "./command-package.mjs";
@@ -55,4 +56,20 @@ export async function runtimeSources(folder) {
         await mkdir(dirname(target),{recursive:true});
         await copyFile(join(path,name),target);
     }
+    await inspector(join(folder,"inspection"));
+}
+
+// Portable IL. Roslyn and its dependencies come from the selected SDK at run time.
+async function inspector(folder) {
+    const options = {encoding:"utf8",timeout:30000};
+    const installed = execFileSync("dotnet",["--list-sdks"],options);
+    const directory = /^11\.0\.100 \[(.+)\]$/m.exec(installed)?.[1];
+    if (!directory) throw Error("Preparing the C# inspector requires SDK 11.0.100.");
+    const roslyn = join(directory,"11.0.100","Roslyn","bincore");
+    const pack = join(directory,"..","packs","Microsoft.NETCore.App.Ref","11.0.0","ref","net11.0");
+    const references = (await readdir(pack)).filter(file => file.endsWith(".dll")).sort();
+    execFileSync("dotnet",[join(roslyn,"csc.dll"),"-nologo","-noconfig","-deterministic+","-optimize+",
+        "-out:" + join(folder,"Fields.dll"), "-r:" + join(roslyn,"Microsoft.CodeAnalysis.dll"),
+        "-r:" + join(roslyn,"Microsoft.CodeAnalysis.CSharp.dll"),
+        ...references.map(file => "-r:" + join(pack,file)),join(folder,"Fields.cs")],options);
 }

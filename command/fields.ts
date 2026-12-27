@@ -7,6 +7,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { kindArray, kindList, kindUnknown } from "@types/domains/domains";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Output } from "@command/output/output";
+import { isFile } from "@command/package/sources";
 import { realpathSync } from "node:fs";
 import { holds } from "@command/settings/paths";
 import { join } from "node:path";
@@ -175,13 +176,18 @@ export class FieldChecks {
         if (this.rows.count === 0) return true;
         const sdk = providers.sdk;
         if (sdk === null) throw new Error("Missing SDK evaluation");
-        const source = join(runtime(), "inspection", "Fields.cs");
+        const assembly = join(runtime(), "inspection", "Fields.dll");
+        if (!isFile(assembly)) {
+            output.refuse("CSHARP_PROJECT", "Missing " + assembly + ". Reinstall the C# command or set TSONIC_CSHARP_RUNTIME to a prepared runtime.");
+            return false;
+        }
+        output.uses(assembly);
         const reference = join(join(sdk.root, "Microsoft.NETCore.App.Ref", referenceVersion), "ref", targetFramework);
         try {
             // Frame the generated declarations separately from the line-oriented contracts.
             let input: string[] = [providers.evaluations.join("\u0000") + "\u0000" + this.declarations + "\u0000"];
             for (const row of this.rows) input.add(row);
-            const messages = inspectFields(sdk.tools, reference, source, this.paths, input);
+            const messages = inspectFields(sdk.tools, reference, assembly, this.paths, input);
             if (messages.count !== this.rows.count) throw new Error("Incomplete SDK declaration report.");
             let valid = true;
             for (let i: uint32 = 0; i < messages.count; i += 1) {

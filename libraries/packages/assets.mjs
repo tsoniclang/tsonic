@@ -1,5 +1,4 @@
-import {tmpdir} from "node:os";
-import {mkdtempSync, rmSync, readFileSync, realpathSync, readdirSync, statSync, existsSync} from "node:fs";
+import {readFileSync, realpathSync, readdirSync, statSync, existsSync} from "node:fs";
 import {resolve, join, dirname, relative, isAbsolute} from "node:path";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -99,19 +98,10 @@ export function publicToken(hex) {
     return createHash("sha1").update(Buffer.from(hex, "hex")).digest().subarray(-8).reverse().toString("hex");
 }
 
-export function inspectFields(tools, reference, source, paths, rows) {
-    const cwd = mkdtempSync(join(tmpdir(), "tsonic-fields-"));
+export function inspectFields(tools, reference, assembly, paths, rows) {
     const roslyn = join(tools, "Roslyn", "bincore");
-    const assembly = join(cwd, "Reader.dll");
-    const options = {cwd, timeout:30000, encoding:"utf8", maxBuffer:4194304};
-    try {
-        execFileSync("dotnet", [join(roslyn,"csc.dll"), "-nologo", "-noconfig", "-out:" + assembly,
-            ...["Microsoft.CodeAnalysis","Microsoft.CodeAnalysis.CSharp"].map(n => "-r:" + join(roslyn,n+".dll")),
-            ...readdirSync(reference).filter(n => n.endsWith(".dll")).map(n => "-r:" + join(reference,n)), source], options);
-        const result = execFileSync("dotnet", ["exec","--runtimeconfig",join(roslyn,"csc.runtimeconfig.json"),
-            "--depsfile",join(roslyn,"csc.deps.json"),assembly,reference,...paths], {...options,input:rows.join("\n")});
-        return result.split(/\r?\n/).slice(0,-1);
-    } finally {
-        rmSync(cwd,{recursive:true,force:true});
-    }
+    const result = execFileSync("dotnet", ["exec","--runtimeconfig",join(roslyn,"csc.runtimeconfig.json"),
+        "--depsfile",join(roslyn,"csc.deps.json"),assembly,reference,...paths],
+        {cwd:dirname(assembly), timeout:30000, encoding:"utf8", maxBuffer:4194304, input:rows.join("\n")});
+    return result.split(/\r?\n/).slice(0,-1);
 }

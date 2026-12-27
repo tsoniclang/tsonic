@@ -5,4 +5,4 @@ export declare function projectImage(evaluation: string): string;
 export declare function pack(root: string, version: string, target: string): string[];
 export declare function assets(project: string, target: string, evaluation: string): string[];
 export declare function publicToken(hex: string): string;
-export declare function inspectFields(tools: string, reference: string, source: string, paths: string[], rows: string[]): string[];
+export declare function inspectFields(tools: string, reference: string, assembly: string, paths: string[], rows: string[]): string[];
