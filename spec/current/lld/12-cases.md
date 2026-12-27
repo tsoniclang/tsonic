@@ -487,9 +487,11 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | `name` | `group/name` |
 | `exports` | names of the first root that the output has to export, or `{ roots }`: every function that these roots export |
 | `worker` | whether the output is for a worker |
-| `providers` | rows `{ source, start, revision, specifier, symbol, locations, evidence }` |
+| `providers` | rows `{ source, symbol, specifier }` for a declaration and its named function in a native file |
 | `files` | texts and bytes for the folder where the output is run. The output is in `out`. In a text, `./out/@entry` is the module of the first export. |
 | `runs` | the arguments of Node for each run, one after the other |
+
+Select the exports with Choices. Prepare the request once and resolve each selected provider id once against the source and symbol of its project link ([part 24, section 12](24-native-targets.md#12-one-link-for-each-function)). Supply these links in the target options when emitting the request.
 
 | Group | Projects |
 | --- | --- |
