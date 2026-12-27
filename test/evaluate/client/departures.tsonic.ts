@@ -227,7 +227,10 @@ class Fixture {
             const previous = this.facts.waiting.at(active).parent;
             return this.depart(parent, event, reason, previous);
         }
-        const resume = is<Normal>(reason) ? directed(reason, new Completed(id)) : this.depart(parent, event, reason, active);
+        // On resumption the finalizer and every waiting transfer it
+        // replaced have gone. Later ends see the restored parent.
+        const later = op.finalizer === null ? event : new Event(event.operation, event.kind, active);
+        const resume = is<Normal>(reason) ? directed(reason, new Completed(id)) : this.depart(parent, later, reason, active);
         if (op.finalizer === null) return resume;
         const route = this.facts.routes.add(resume);
         const saved = this.facts.waiting.add(new Waiting(id, reason, route, active, null));
@@ -251,8 +254,9 @@ class Fixture {
         const parent = new Id<Block>(this.parents.at(id.position));
         if (is<Protect>(op)) return this.guard(block, event, reason, active);
         if (is<Loop>(op)) {
-            if (is<Normal>(reason)) return directed(reason, item.first ? new LoopStep(op.mark) : new LoopBody(op.mark));
-            if (is<Continuing>(reason) && op.mark.same(reason.loop)) return directed(reason, new LoopStep(op.mark));
+            if (is<Normal>(reason) || (is<Continuing>(reason) && op.mark.same(reason.loop))) {
+                return directed(reason, item.first ? new LoopStep(op.mark) : new LoopBody(op.mark));
+            }
             if (is<Breaking>(reason) && op.mark.same(reason.loop)) return directed(reason, new AfterLoop(op.mark));
         }
         const path = is<Normal>(reason) ? directed(reason, new Completed(id)) : this.depart(parent, event, reason, active);
