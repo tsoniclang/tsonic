@@ -1,4 +1,5 @@
 import { assemblyInstance } from "../src/layout/platform";
+import { quoted } from "@command/output/json";
 import { Providers } from "./providers";
 import { realpathSync } from "node:fs";
 import { Answer } from "@command/project/answer";
@@ -11,9 +12,10 @@ import { publish } from "./links";
 // An SDK project has one restored assembly graph. Use all spellings in
 // the saturated question before publishing the first module.
 export class References {
+    images: string[];
     modules: Library[];
     providers: Providers;
-    constructor() { this.providers = new Providers(); this.modules = []; }
+    constructor() { this.providers = new Providers(); this.modules = []; this.images = []; }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
         for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
@@ -34,7 +36,20 @@ export class References {
 
     private read(this: mut<References>, inputs: Inputs, question: Question, answer: mut<Answer>): void {
         let reader = new Reader(536870912, 16777216);
-        try { reader.open(inputs); }
+        try {
+            const stamps = reader.open(inputs);
+            for (const file of inputs.files) {
+                const stamp = stamps[file.path];
+                const row = `{"origin":${quoted(file.origin)},"role":${quoted(file.role)},"identity":${quoted(stamp.identity)},"digest":${quoted(stamp.digest)}}`;
+                let at = this.images.count;
+                this.images.add(row);
+                while (at > 0 && this.images[at - 1].compare(row) > 0) {
+                    this.images[at] = this.images[at - 1];
+                    at -= 1;
+                }
+                this.images[at] = row;
+            }
+        }
         catch (error) { answer.refuse("CSHARP_METADATA", error.message); return; }
         let names = new Map<string, string[]>();
         let spaces: string[] = [];

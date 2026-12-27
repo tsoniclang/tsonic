@@ -7,7 +7,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { content } from "../libraries/packages/digest";
 import { projectImage } from "../libraries/packages/assets";
-import { Inputs } from "../libraries/packages/record";
+import { Inputs, Reference } from "../libraries/packages/record";
 import { Native } from "../libraries/native";
 import { listed, quoted } from "@command/output/json";
 import { projectsAt, projectCode, projectIssue } from "./setup";
@@ -72,8 +72,8 @@ export class Providers {
         return false;
     }
 
-    private expand(this: mut<Providers>, metadata: boolean): string[] {
-        let images: string[] = [];
+    private expand(this: mut<Providers>, metadata: Inputs | null): Reference[] {
+        let images: Reference[] = [];
         for (let i: uint32 = 0; i < this.pending.count; i += 1) {
             const edge = this.pending[i];
             const project = edge.path;
@@ -82,8 +82,10 @@ export class Providers {
             let files: string[] = [];
             let references: ProjectReference[] = [];
             const selected = selectedPack(project, files, references, edge.framework, this.inputs);
-            if (metadata && !this.sourceProject(project)) {
-                images.add(projectImage(selected.evaluation));
+            if (metadata !== null && !this.sourceProject(project)) {
+                const origin = metadata.projects.get(project);
+                if (origin === null) throw new Error("Missing " + project + " in " + metadata.manifest + ". Run dotnet restore");
+                images.add(new Reference(projectImage(selected.evaluation), origin, "compile"));
                 for (const path of files) this.inputs.add(path);
             }
             this.scope(key, selected, references, move(files));
@@ -95,14 +97,14 @@ export class Providers {
         for (const edge of this.pending) {
             if (!inputs.projects.has(edge.path)) throw new Error("Missing " + edge.path + " in " + inputs.manifest + ". Run dotnet restore");
         }
-        const images = this.expand(true);
-        for (const path of images) inputs.files.add(path);
+        const images = this.expand(inputs);
+        for (const file of images) inputs.files.add(file);
         this.inputs.add(inputs.manifest);
-        for (const path of inputs.files) this.inputs.add(path);
+        for (const file of inputs.files) this.inputs.add(file.path);
     }
 
     dependencies(this: mut<Providers>): void {
-        this.expand(false);
+        this.expand(null);
     }
 
     select(this: mut<Providers>, project: string): Project {

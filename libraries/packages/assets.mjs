@@ -16,7 +16,7 @@ export function digest(bytes) {
 
 export function evaluated(project, framework) {
     const text = execFileSync("dotnet", ["msbuild", resolve(project), "-nologo", "-m:1",
-        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects",
+        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects,RuntimeIdentifier",
         "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent,PackageReference,PackageVersion",
         "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants",
         ...(framework ? ["-p:TargetFramework=" + framework] : [])], {
@@ -28,7 +28,7 @@ export function evaluated(project, framework) {
         && row.TargetFramework === p.TargetFramework && row.TargetingPackName === "Microsoft.NETCore.App.Ref");
     const version = item?.TargetingPackVersion ?? "";
     return [p.TargetFramework, p.NETCoreSdkVersion, version, p.NetCoreTargetingPackRoot, p.MSBuildToolsPath,
-        p.AllowUnsafeBlocks, p.Features, join(dirname(resolve(project)), "node_modules"), text, ...Items.Compile.map(row => row.FullPath), "",
+        p.AllowUnsafeBlocks, p.Features, join(dirname(resolve(project)), "node_modules"), text, p.RuntimeIdentifier, ...Items.Compile.map(row => row.FullPath), "",
         ...Items._MSBuildProjectReferenceExistent.filter(row => row.ReferenceOutputAssembly?.toLowerCase() !== "false")
             .flatMap(row => [row.FullPath, row.NearestTargetFramework ?? ""]), "",
         ...p.MSBuildAllProjects.split(";").filter(Boolean).map(path => resolve(dirname(project),path))];

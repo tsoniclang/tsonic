@@ -32,6 +32,8 @@ export function manifestText(project: CSharpProject, refs: References, program: 
         const digest = content(module.content.toBytes());
         packages.add(`{"id":${quoted(id)},"digest":${quoted(digest)}}`);
     }
+    const sdk = refs.providers.sdk;
+    if (sdk === null) throw new Error("Missing SDK evaluation");
     const host = project.host;
     return `{
   "target": "csharp",
@@ -42,6 +44,8 @@ export function manifestText(project: CSharpProject, refs: References, program: 
   "types": ${listed(types)},
   "exports": ${listed(entries)},
   "framework": { "target": ${quoted(targetFramework)}, "sdk": ${quoted(sdkVersion)}, "referencePack": ${quoted(referenceVersion)} },
+  "runtimeId": ${quoted(sdk.runtimeId)},
+  "references": ${listed(refs.images)},
   "files": ${listed(paths)},
   "packages": ${listed(packages)}
 }

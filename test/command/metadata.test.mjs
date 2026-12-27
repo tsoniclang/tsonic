@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, utimesSync } from "node:fs";
@@ -437,6 +438,10 @@ export function main(): void { if (Tools.Next(4) !== 5) throw new Error("project
     refusal();
     execFileSync("dotnet",["build",provider,"-c","Release","-f","net11.0","--no-restore"],options);
     build(cwd,client);
+    const {references} = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
+    const digest = createHash("sha256").update(readFileSync(join(lib,"bin/Release/net11.0/Support.dll"))).digest("hex");
+    assert.deepEqual(references.filter(row => row.origin.startsWith("project/")),
+        [{origin:"project/Support/1.0.0",role:"compile",identity:"Support,1.0.0.0,,",digest}]);
     execFileSync("dotnet",["run","--no-restore","--project",file,"-c","Release"],options);
     writeFileSync(source,"namespace Lib; public static class Tools {}");
     refusal();
@@ -461,6 +466,16 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("read"); 
         writeFileSync(file,original.replace('Version="1.0.0"', `Version="${version}"`));
         build(cwd,client);
     }
+    const {references,runtimeId} = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
+    assert.equal(runtimeId,"");
+    const origin = "package/Probe.Calls/1.0.0";
+    const digest = createHash("sha256").update(readFileSync(join(cwd,"cache/probe.calls/1.0.0/lib/net11.0/Probe.dll"))).digest("hex");
+    assert.deepEqual(references.filter(row => row.origin === origin),
+        ["compile","runtime"].map(role => ({origin,role,identity:"Probe,1.0.0.0,,",digest})));
+    assert.ok(references.some(row => row.origin === "pack/Microsoft.NETCore.App.Ref/11.0.0" && row.identity.startsWith("System.Runtime,")));
+    const rows = references.map(row => JSON.stringify(row));
+    assert.deepEqual(rows,rows.toSorted());
+    assert.ok(rows.every(row => !row.includes(cwd)));
 });
 
 test("a native generic constraint must hold for the exact application at each use", () => {

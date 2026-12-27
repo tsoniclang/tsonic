@@ -1,5 +1,5 @@
 import { Marker, constructors } from "./markers";
-import { Assemblies, Assembly } from "./packages/assemblies";
+import { Assemblies, Assembly, Stamp } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
 import { Item, Link } from "./links";
 import { Omission } from "./reasons";
@@ -186,8 +186,18 @@ export class Reader {
         const source: borrow<Assembly> = this.assemblies.rows[index];
         return constructors(source, path);
     }
-    open(this: mut<Reader>, inputs: Inputs): void {
-        for (let i: uint32 = 0; i < inputs.files.count; i += 1) { this.assemblies.add(inputs.files[i], i < inputs.trusted); }
+    open(this: mut<Reader>, inputs: Inputs): Map<string, Stamp> {
+        let stamps = new Map<string, Stamp>();
+        for (let i: uint32 = 0; i < inputs.files.count; i += 1) {
+            const file = inputs.files[i];
+            if (file.role === "compile" && !stamps.has(file.path)) {
+                stamps.set(file.path, this.assemblies.add(file.path, i < inputs.trusted));
+            }
+        }
+        for (const file of inputs.files) {
+            if (!stamps.has(file.path)) stamps.set(file.path, this.assemblies.runtime(file.path));
+        }
+        return move(stamps);
     }
     read(this: mut<Reader>, space: string, types: string[], members: string[]): Library {
         let lib = new Library(space);

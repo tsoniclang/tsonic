@@ -9,11 +9,13 @@ export class Project implements ImplicitlyCopyable {
     readonly tools: string;
     readonly unsafeCode: boolean;
     readonly asynchronous: boolean;
+    readonly runtimeId: string;
     readonly evaluation: string;
     readonly dependency: string;
 
     constructor(values: string[]) {
         this.evaluation = values[8];
+        this.runtimeId = values[9];
         this.root = values[3];
         this.tools = values[4];
         this.unsafeCode = values[5].trim().lower() === "true";
@@ -25,7 +27,7 @@ export class Project implements ImplicitlyCopyable {
         this.asynchronous = enabled;
         const prefix = values[7].replaceAll("\\", "/") + "/";
         let dependency = "";
-        for (let i: uint32 = 9; i < values.count && !values[i].isEmpty; i += 1) {
+        for (let i: uint32 = 10; i < values.count && !values[i].isEmpty; i += 1) {
             if (values[i].replaceAll("\\", "/").startsWith(prefix)) {
                 dependency = values[i];
                 break;
@@ -54,7 +56,7 @@ export function selectedPack(project: string, sources: mut<string[]>, references
     if (nearest === null && (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion)) {
         throw new Error(`Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`);
     }
-    let index: uint32 = 9;
+    let index: uint32 = 10;
     while (index < values.count && !values[index].isEmpty) {
         sources.add(values[index]);
         index += 1;

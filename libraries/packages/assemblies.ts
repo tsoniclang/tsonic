@@ -32,6 +32,15 @@ export class Assembly {
     }
 }
 
+export class Stamp implements ImplicitlyCopyable {
+    readonly identity: string;
+    readonly digest: string;
+    constructor(identity: string, digest: string) {
+        this.identity = identity;
+        this.digest = digest;
+    }
+}
+
 export class Assemblies {
     rows: Assembly[];
     spellings: Spellings;
@@ -43,7 +52,18 @@ export class Assemblies {
         this.remaining = bytes;
         this.work = work;
     }
-    add(this: mut<Assemblies>, path: string, trusted: boolean): void {
+    // Runtime images share the byte limit but never supply declarations.
+    runtime(this: mut<Assemblies>, path: string): Stamp {
+        try {
+            let data = image(path, this.remaining);
+            this.remaining -= data.count;
+            const digest = content(data);
+            const doc = new Document(move(data));
+            return new Stamp(assembly(doc, 0), digest);
+        } catch (error) { throw new Error(path + ": " + error.message); }
+    }
+
+    add(this: mut<Assemblies>, path: string, trusted: boolean): Stamp {
         try {
             let data = image(path, this.remaining);
             this.remaining -= data.count;
@@ -51,12 +71,14 @@ export class Assemblies {
             for (const other of this.rows) {
                 if (row.id !== other.id) { continue; }
                 if (row.content !== other.content) { throw new Error("Conflicts with " + other.path); }
-                return;
+                return new Stamp(other.id, other.content);
             }
             if (row.doc.count(2) > this.work) { throw new Error("Type index exceeds work limit"); }
             this.work -= row.doc.count(2);
             for (const name of row.members.paths) this.spellings.add(name);
+            const stamp = new Stamp(row.id, row.content);
             this.rows.add(move(row));
+            return stamp;
         } catch (error) { throw new Error(path + ": " + error.message); }
     }
 }

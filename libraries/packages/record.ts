@@ -1,24 +1,38 @@
 import { assets } from "./assets";
-import { framework, targetFramework, type Project } from "./sdk";
+import { framework, referenceVersion, targetFramework, type Project } from "./sdk";
+
+export class Reference implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly origin: string;
+    readonly role: string;
+    constructor(path: string, origin: string, role: string) {
+        this.path = path;
+        this.origin = origin;
+        this.role = role;
+    }
+}
+
 export class Inputs {
-    files: string[];
-    runtime: string[];
-    projects: Set<string>;
+    files: Reference[];
+    projects: Map<string, string>;
     readonly manifest: string;
     readonly trusted: uint32;
     constructor(sdk: Project, project: string) {
-        this.files = framework(sdk.root);
+        this.files = [];
+        const pack = "pack/Microsoft.NETCore.App.Ref/" + referenceVersion;
+        for (const path of framework(sdk.root)) this.files.add(new Reference(path, pack, "compile"));
         this.trusted = this.files.count;
-        this.runtime = [];
-        this.projects = new Set<string>();
+        this.projects = new Map<string, string>();
         const rows = assets(project, targetFramework, sdk.evaluation);
         this.manifest = rows[0];
         if (!current(rows)) throw new Error("Stale " + this.manifest + ". Run dotnet restore '" + project.replaceAll("'", "'\\''") + "'");
         for (let i: uint32 = 1; i < rows.count; i += 3) {
             const path = rows[i + 2];
-            if (rows[i] === "project") { this.projects.add(path); }
-            if (rows[i] === "compile") { this.files.add(path); }
-            if (rows[i] === "runtime") { this.runtime.add(path); }
+            const role = rows[i];
+            if (role === "project") this.projects.set(path, "project/" + rows[i + 1]);
+            if (role === "compile" || role === "runtime") {
+                this.files.add(new Reference(path, "package/" + rows[i + 1], role));
+            }
         }
     }
     missing(path: string): string {

@@ -35,7 +35,7 @@ public static class backend_libraries_packages_assets
             WorkingDirectory = Path.GetDirectoryName(project)!,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
-                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects",
+                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,AllowUnsafeBlocks,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects,RuntimeIdentifier",
                 "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent,PackageReference,PackageVersion",
                 "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants" }
         };
@@ -64,7 +64,7 @@ public static class backend_libraries_packages_assets
             break;
         }
         return [target, Name(properties, "NETCoreSdkVersion"), version, Name(properties, "NetCoreTargetingPackRoot"), Name(properties, "MSBuildToolsPath"),
-            Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"), Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "node_modules"), text,
+            Name(properties, "AllowUnsafeBlocks"), Name(properties, "Features"), Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project))!, "node_modules"), text, Name(properties, "RuntimeIdentifier"),
             ..data.GetProperty("Items").GetProperty("Compile").EnumerateArray().Select(row => Name(row, "FullPath")), "",
             ..data.GetProperty("Items").GetProperty("_MSBuildProjectReferenceExistent").EnumerateArray()
                 .Where(row => !row.TryGetProperty("ReferenceOutputAssembly", out var flag) ||
