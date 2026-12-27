@@ -219,6 +219,19 @@ function sharedPath(file) {
     return rel.replaceAll(sep, "/").replace(/\.[cm]?[tj]s$/, "");
 }
 
+// Tsonic narrows nominal variants. Without a distinct class identity TypeScript
+// may eliminate two variants together when the first is a structural subset.
+function nominalSource(file, version) {
+    if (!file || !sharedPath(file.fileName)) return file;
+    let start = 0, text = "";
+    for (const row of file.statements) {
+        if (!ts.isClassDeclaration(row)) continue;
+        text += file.text.slice(start, row.members.pos) + "private readonly __identity: never;";
+        start = row.members.pos;
+    }
+    return start ? ts.createSourceFile(file.fileName, text + file.text.slice(start), version, true) : file;
+}
+
 // Resolve .js imports to their .ts sources, exactly as for the writer build.
 // Source texts supplied in memory take precedence over disk files.
 function load(files, root) {
@@ -251,7 +264,7 @@ function load(files, root) {
     const disk = host.getSourceFile.bind(host);
     host.getSourceFile = (name, version, ...args) => sources.has(name)
         ? ts.createSourceFile(name, sources.get(name), version, true)
-        : disk(name, version, ...args);
+        : nominalSource(disk(name, version, ...args), version);
     host.fileExists = path => sources.has(path) || ts.sys.fileExists(path);
     host.directoryExists = path => directories.has(path) || ts.sys.directoryExists(path);
     const program = ts.createProgram([...sources.keys()], options, host);
@@ -335,12 +348,28 @@ function assignment(node) {
         parent.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && parent.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
 }
 
+// A constructed output belongs to the target. A binding that can be
+// redirected to an input cannot be used as evidence of fresh storage.
+function constructedHere(checker, expr, name, declaration) {
+    if (!constructible.has(name) || !ts.isIdentifier(expr) || !declaration || !ts.isPropertyDeclaration(declaration)) return false;
+    if (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) return false;
+    const symbol = checker.getSymbolAtLocation(expr);
+    const row = symbol?.valueDeclaration;
+    if (!row || !ts.isVariableDeclaration(row) || !row.initializer || !ts.isNewExpression(row.initializer)) return false;
+    if (!owners(checker, row.initializer).some(owner => owner.name === name)) return false;
+    function rebound(part) {
+        if (ts.isIdentifier(part) && assignment(part) && checker.getSymbolAtLocation(part) === symbol) return true;
+        return ts.forEachChild(part, rebound);
+    }
+    return !rebound(row.parent.parent.parent);
+}
+
 function checkMember(checker, node, expr, key, fail) {
     for (const {path, name, type} of owners(checker, expr)) {
         const label = name + "." + key;
-        if (assignment(node)) fail(node, "write to " + label);
-        if (path.startsWith("base/") || path.startsWith("platform/")) continue;
         const declared = type.getProperty(key)?.declarations?.[0];
+        if (assignment(node) && !constructedHere(checker, expr, name, declared)) fail(node, "write to " + label);
+        if (path.startsWith("base/") || path.startsWith("platform/")) continue;
         const permitted = fields.get(name);
         if (!modules.get(path)?.has(name) || !key || (permitted && !permitted.has(key))) {
             fail(node, "unlisted member " + label);

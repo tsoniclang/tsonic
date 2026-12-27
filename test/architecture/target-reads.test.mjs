@@ -124,3 +124,37 @@ test("implicit core narrows the receiver on the surviving branch", () => {
         }
     `);
 });
+
+test("structurally similar shared variants keep distinct identities across successive tests", () => {
+    const reads = `
+        import { is } from "@platform/core";
+        import { type Exit, BreakExit, ContinueExit } from "@core/operations/control";
+        import { type Constant, ScalarConstant, AbsentConstant } from "@core/storage/constant";
+        import { type Compute, Not, Convert } from "@core/operations/compute";
+        function loop(exit: Exit) {
+            if (is<BreakExit>(exit)) return exit.loop;
+            if (is<ContinueExit>(exit)) return exit.loop;
+        }
+        function type(c: Constant) {
+            if (is<ScalarConstant>(c)) return c.type;
+            if (is<AbsentConstant>(c)) return c.type;
+        }
+        function input(op: Compute) {
+            if (is<Not>(op)) return op.operand;
+            if (is<Convert>(op)) return op.operand;
+        }
+    `;
+    check(reads);
+    assert.throws(() => check(reads.replace("return exit.loop;", "return exit.error;")), /BreakExit.error/);
+});
+
+test("the target may initialize a fresh refusal but cannot overwrite shared input", () => {
+    const lead = `import { Refusal } from "@program/targets/refusal";
+        function make(other: Refusal) {
+            let refusal = new Refusal("JS", "unsupported", null); `;
+    check(lead + "refusal.related = null; }");
+    for (const line of ["other.related = null;", "refusal = other; refusal.related = null;",
+        "let alias = other; alias.related = null;", "refusal.code = 'x';"]) {
+        assert.throws(() => check(lead + line + "}"), /write to Refusal/);
+    }
+});
