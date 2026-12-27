@@ -1,6 +1,6 @@
 import { Observations } from "../../../src/flow/facts.js";
 import { Matches } from "../../../src/flow/routes.js";
-import { type mut, type uint32 } from "../../../src/platform/core.js";
+import { move, type mut, type uint32 } from "../../../src/platform/core.js";
 
 export function observations(): Observations { return new Observations(); }
 export function enter(o: mut<Observations>, point: uint32): boolean { return o.enter(point); }
@@ -56,10 +56,10 @@ export function affected(write: uint32, read: uint32, contents: boolean): boolea
     return false;
 }
 
-class Place {}
+class TestPlace {}
 class Held {}
-class Every implements Merge<Place, Held> {
-    merge(this: mut<Every>, _key: Id<Place>, left: Id<Held> | null, right: Id<Held> | null): Id<Held> | null {
+class Every implements Merge<TestPlace, Held> {
+    merge(this: mut<Every>, _key: Id<TestPlace>, left: Id<Held> | null, right: Id<Held> | null): Id<Held> | null {
         return left !== null && right !== null ? left : null;
     }
 }
@@ -67,13 +67,13 @@ class Every implements Merge<Place, Held> {
 // At its first entry the loop takes x if y is occupied. A second arrival with
 // y vacant cannot reuse that kill even when x itself has not changed.
 export function seeded(keep: boolean): boolean {
-    let facts = new Facts<Place, Held>();
+    let facts = new Facts<TestPlace, Held>();
     let rule = new Every();
-    const x = new Id<Place>(0);
-    const y = new Id<Place>(1);
+    const x = new Id<TestPlace>(0);
+    const y = new Id<TestPlace>(1);
     facts.set(x, new Id<Held>(0));
     facts.set(y, new Id<Held>(1));
-    let head = new Paths<Place, Held>(facts.mark());
+    let head = new Paths<TestPlace, Held>(facts.mark());
     head.collect(facts, rule);
     facts.set(x, null);
     head.collect(facts, rule);
@@ -86,7 +86,7 @@ export function seeded(keep: boolean): boolean {
 }
 
 import { noMembers } from "../../../src/base/identity/sets.js";
-import type { OperationRow } from "../../../src/core/operations/operation.js";
+import { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Region } from "../../../src/flow/regions.js";
 import { Access, by, Entry, granted } from "../../../src/verify/state/entries.js";
 import { noSupport, Supports } from "../../../src/verify/state/supports.js";
@@ -155,7 +155,7 @@ import { type ComparisonAnswers, verifyComparisons } from "../../../src/verify/s
 import { Remaining } from "../../../src/verify/state/remainder.js";
 import { Dispositions } from "../../../src/verify/state/returns.js";
 import { Progress, ready, requested } from "../../../src/verify/state/subjects.js";
-import type { Slot } from "../../../src/core/storage/slot.js";
+import { CaptureSlot, InputSlot, localSlot, Slot, type SlotRole } from "../../../src/core/storage/slot.js";
 
 class Checked implements ComparisonAnswers {
     readonly caller: boolean;
@@ -218,4 +218,105 @@ export function independentProgress(): boolean {
     if (moved === other || progress.producer(moved) !== 1 || !progress.stage(moved).same(requested)) return false;
     const delivered = progress.fact(next, 1, ready);
     return progress.holder(moved).same(next) && progress.holder(source).same(first) && moved !== delivered;
+}
+
+import { BodyRows } from "../../../src/core/bodies/body.js";
+import { Fillers } from "../../../src/core/bodies/fillers.js";
+import { Copy, Write } from "../../../src/core/operations/transfer.js";
+import type { Constant } from "../../../src/core/storage/constant.js";
+import type { InstanceKey } from "../../../src/core/storage/key.js";
+import { rootScope } from "../../../src/core/storage/marks.js";
+import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
+import { Place, type Step } from "../../../src/core/storage/place.js";
+import { Run } from "../../../src/core/storage/run.js";
+import { Counter } from "../../../src/diagnostics/counter.js";
+import { budgetWork } from "../../../src/diagnostics/dimensions.js";
+import { Reports } from "../../../src/diagnostics/reports.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
+import type { Node } from "../../../src/syntax/nodes/node.js";
+import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { type Bodies, type Effect, type EffectId, Effects, Escaped, solve, Summaries } from "../../../src/verify/effects/effects.js";
+import { Suppliers } from "../../../src/verify/effects/suppliers.js";
+import { lenient, possible, settled } from "../../../src/verify/state/state.js";
+
+export function arrivalIsSeparate(): boolean { return !lenient(possible()) && !settled(possible()); }
+
+// A and B call one another. B runs the end of C inside a protected
+// region. Only when C fails does B reach its handler, which throws.
+class Recursion implements Bodies {
+    readonly early: boolean;
+    readonly fails: boolean;
+
+    constructor(early: boolean, fails: boolean) {
+        this.early = early;
+        this.fails = fails;
+    }
+
+    walk(effects: Effects, body: EffectId, _reports: mut<Reports>): Escaped | null {
+        const end: uint32 = this.early ? 0 : 2;
+        if (body.position === end) return new Escaped(false, this.fails);
+        if (body.position !== 1) return effects.of(new Id<Effect>(1));
+        if (effects.fails(new Id<InstanceKey>(end))) return new Escaped(true, true);
+        return effects.of(new Id<Effect>(2 - end));
+    }
+}
+
+export function effectsThroughCleanup(early: boolean, fails: boolean): boolean {
+    let summaries = new Summaries(3);
+    for (let i: uint32 = 0; i < 3; i += 1) summaries.effects.declare(true, false);
+    const a = new Id<InstanceKey>(early ? 2 : 0);
+    const b = new Id<InstanceKey>(1);
+    const end = new Id<InstanceKey>(early ? 0 : 2);
+    summaries.relies(a, b);
+    summaries.relies(b, a);
+    summaries.relies(b, end);
+    summaries.relies(b, end);
+    const limits = new ProjectLimits(new SourceLimits(1, 1000, 1000, 100), new AnalysisLimits(128, 10000, 100),
+        new EvaluationLimits(100, 100, 1000));
+    let reports = new Reports(limits, new Counter(budgetWork, 10000));
+    const effects = solve<Recursion>(move(summaries), new Recursion(early, fails), reports);
+    if (effects === null || reports.stopped()) return false;
+    return effects.written(a) === fails && effects.written(b) === fails && effects.fails(end) === fails && !effects.written(end);
+}
+
+export function delayedEffects(execute: boolean, close: boolean): boolean {
+    let effects = new Effects(1);
+    effects.declare(false, true);
+    const body = new Id<InstanceKey>(0);
+    const id = effects.row(body);
+    let first = new Escaped(execute, execute);
+    effects.fail(id, first);
+    let second = new Escaped(false, false);
+    if (close) second.onClose();
+    effects.fail(id, second);
+    return effects.completes(body) && !effects.fails(body) && effects.executionMayFail(body) === execute
+        && effects.closeMayFail(body) === close;
+}
+
+export function uniqueFunction(kind: uint32): boolean {
+    let rows = new BodyRows();
+    const type = new Id<TypeRow>(0);
+    const role: SlotRole = kind === 0 ? localSlot : kind === 1 ? new InputSlot(0) : new CaptureSlot(0);
+    const slot = rows.slots.add(new Slot(role, type, ownedPassing, null, rootScope()));
+    const place = rows.places.add(new Place(slot, new Run<Step>(0, 0), type));
+    const write = new Write(place, new Id<Constant>(0), null);
+    rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), write));
+    const fillers = new Fillers(rows);
+    const suppliers = new Suppliers(rows, fillers);
+    return suppliers.of(slot) !== null;
+}
+
+export function circularFunction(): boolean {
+    let rows = new BodyRows();
+    const type = new Id<TypeRow>(0);
+    const a = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
+    const b = rows.slots.add(new Slot(localSlot, type, ownedPassing, null, rootScope()));
+    const one = rows.places.add(new Place(a, new Run<Step>(0, 0), type));
+    const two = rows.places.add(new Place(b, new Run<Step>(0, 0), type));
+    const origin = new Origin(new Id<Node>(0), roleWritten);
+    rows.operations.add(new OperationRow(origin, new Copy(a, two)));
+    rows.operations.add(new OperationRow(origin, new Copy(b, one)));
+    const fillers = new Fillers(rows);
+    const suppliers = new Suppliers(rows, fillers);
+    return suppliers.of(a) === null && suppliers.of(b) === null;
 }

@@ -35,8 +35,8 @@ export function includes(state: StateId, part: StateId): boolean {
 
 export function whole(state: StateId): boolean { return (state.position & (absent | building | earlier)) === 0; }
 export function incomplete(state: StateId): boolean { return (state.position & building) !== 0; }
-export function settled(state: StateId): boolean { return (state.position & (declared | building | noFinish)) === 0; }
-export function lenient(state: StateId): boolean { return (state.position & (declared | building)) === 0; }
+export function settled(state: StateId): boolean { return (state.position & (declared | building | noFinish | earlier)) === 0; }
+export function lenient(state: StateId): boolean { return (state.position & (declared | building | earlier)) === 0; }
 export function present(state: StateId): boolean { return state.position !== absent; }
 export function unsure(state: StateId): boolean { return present(state) && (state.position & absent) !== 0; }
 

@@ -388,3 +388,28 @@ test("a saved producer and its progress follow the holder, independent of its ne
     const api = await client;
     assert.equal(api.independentProgress(), true);
 });
+
+test("a recursive supplier wakes its callers when a cleanup first reaches a catch", async () => {
+    const api = await client;
+    for (const early of [false, true]) {
+        assert.equal(api.effectsThroughCleanup(early, true), true);
+        assert.equal(api.effectsThroughCleanup(early, false), true);
+    }
+});
+
+test("entry, later execution and close are independent", async () => {
+    const api = await client;
+    for (const execute of [false, true]) {
+        for (const close of [false, true]) assert.equal(api.delayedEffects(execute, close), true);
+    }
+});
+
+test("a first store is unique only in a local with no incoming callable", async () => {
+    const api = await client;
+    for (const kind of [0, 1, 2]) assert.equal(api.uniqueFunction(kind), kind === 0);
+    assert.equal(api.circularFunction(), true);
+});
+
+test("an arrival comparison does not grant permission to ignore an owner", async () => {
+    assert.equal((await client).arrivalIsSeparate(), true);
+});

@@ -2,23 +2,22 @@ import { Outcome } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
-import { Advance, Await } from "../../core/operations/control.js";
+import { Advance, Await, Produce } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { Split } from "../../core/operations/split.js";
-import { suspends } from "../../core/bodies/walk.js";
 import { is } from "../../platform/core.js";
 import { positions } from "../../types/domains/operators.js";
 import { calleeOf, type Course } from "./course.js";
 
-export const nowhere = new Outcome(false, false, false, false);
+export const nowhere = new Outcome(false, false, false);
 // Reached, without a way out. Also the initial answer for an operation with blocks.
-export const entered = new Outcome(true, false, false, false);
+export const entered = new Outcome(true, false, false);
 
-const completes = new Outcome(true, false, true, false);
-const mayFail = new Outcome(true, true, true, false);
+const completes = new Outcome(true, false, true);
+const mayFail = new Outcome(true, true, true);
 
 function continuing(fails: boolean): Outcome { return fails ? mayFail : completes; }
 
@@ -36,19 +35,19 @@ export function computeFails(operation: Compute): boolean {
 function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
     const body = bodyOfTarget(target);
-    if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body), false);
+    if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body));
     if (is<EvaluationTarget>(target)) {
         const read = row.result;
         return read !== null && course.evidence.isNever(course.body.rows.slots.at(read).type) ? entered : completes;
     }
     if (is<BuiltInTarget>(target)) {
         const fails = target.operation.fails(row.inputs.count);
-        return course.evidence.returns(target, null) ? continuing(fails) : new Outcome(true, fails, false, false);
+        return course.evidence.returns(target, null) ? continuing(fails) : new Outcome(true, fails, false);
     }
     const external = externalOfTarget(target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
-    return new Outcome(true, fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
+    return new Outcome(true, fails, course.evidence.returns(target, calleeOf(course.body, row)));
 }
 
 // The place that an operation reads because the source names it.
@@ -69,9 +68,10 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Await>(operation)) {
         const task = operation.task;
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
-        return new Outcome(true, true, settles, true);
+        const fails = !is<Id<Slot>>(task) || course.executionMayFail(task);
+        return new Outcome(true, fails, settles);
     }
-    if (is<Advance>(operation)) return new Outcome(true, true, true, operation.waits);
+    if (is<Advance>(operation)) return continuing(is<Produce>(operation.item) && course.executionMayFail(operation.source));
     if (is<Split>(operation)) return continuing(operation.fails && !course.before());
-    return suspends(operation) ? new Outcome(true, false, true, true) : completes;
+    return completes;
 }

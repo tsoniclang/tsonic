@@ -122,6 +122,8 @@ export interface Evidence {
     keeps(target: Target, input: uint32): boolean;
     // Whether an external operation can fail, and whether any thread can run it.
     mayFail(external: ExternalId): boolean;
+    executionMayFail(external: ExternalId): boolean;
+    closeMayFail(external: ExternalId): boolean;
     independent(external: ExternalId): boolean;
     // The function that a constant is. Null for any other constant.
     supplied(constant: ConstantId): InstanceId | ExternalId | null;
