@@ -69,7 +69,7 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 | Outcome | Meaning | The driver |
 | --- | --- | --- |
 | `Produced(value: Cell, type)` | the body returned | makes a constant, section 6 |
-| `NeededInstance(id)`, `NeededConstant(id)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation, and nothing is charged for it. | provides it and calls `run` again, or reports CONST02 if it waits for this request |
+| `NeededInstance(id)`, `NeededConstant(id)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation, and nothing is charged for it. | supplies the constant and resumes, or reports CONST02 on re-entry. A missing instance is a compiler error here. A test client can supply either row and resume |
 | `Prohibited(trail, made, member)` | an operation that may not run in the compiler. `made` says that it came to a `code`. `member` is set if the operand of a request reads a union as a member that it does not hold: it names the one that it holds. | CONST03, or CODE03 for a `code` |
 | `Escaped(fault, text, trail)` | an error left the body. `fault` is one of the faults of `types/domains/operators`, or `faultThrow`. `text` is the message of the error that escaped. | CONST04 |
 | `Refused(shortage, trail)` | the account does not have enough. The `Shortage` names the resource, what was in use and what was asked for. | a limit |
@@ -251,7 +251,7 @@ If a single byte charge would exceed the largest `uint32`, report that maximum a
 
 | Rule | Where |
 | --- | --- |
-| CONST02 | driver, from `NeededInstance` and `NeededConstant` |
+| CONST02 | driver, on re-entry into an unfinished value or a prerequisite cycle that needs a value |
 | CONST03 | `Prohibited` |
 | CONST04 | `Escaped`, with every fault of `types/domains/operators` except `LockReentry` and `Group`: no evaluation takes a lock or asks a match |
 | evaluationSteps, evaluationFrames, evaluationBytes | `Refused` |
@@ -289,7 +289,7 @@ The tests:
 
 ## 12. Driver
 
-The compiler owns the order of requests. A declaration may be needed before the signatures that use its value can be checked. The call to `finishDomains` comes after the last answer and validation. The assertion against pending tasks stays in signatures.
+The compiler owns the order of requests. A declaration may be needed before the signatures that use its value can be checked. The call to `finishDomains` comes after validation and the last answer for the original headers. Each round of [`code`](23-code.md) checks its additions before publication. The assertion against pending tasks stays in signatures.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -404,7 +404,7 @@ A read suspends the containing machine and starts the operand through the same d
 | --- | --- |
 | program/templates/sources | Keep the selected source of a helper and find the ordinary declarations with explicit requests |
 
-Names records a declaration when a value use resolves to the core operation. A shadowing declaration does not register. Check the marked functions once, after signature completion. Retain only their selected rows. An ordinary function supplies the empty substitution. Reserve its requests in the same private group as the initializers. In a function, a free constant local can supply its value, a scalar or a text, converted to the type that the local declares. If the tests before the request leave only some members of a union, the initializer decides whether the value is one of them. Then the request reads it as this member. Otherwise it is CONST03 at the name when it is read, and the reason names the member that the value is: "The tested value is null here." or "The tested value is of the type string here." A read that does not run is no finding. The tests themselves supply no value ([Generics](../GENERICS.md#mandatory-evaluation)). If a move or a join has ended the local before the request, the request is LOCAL01, by the same fact as for a static argument ([part 5](05-generics.md)). An arrow around the request does not capture the local for it ([part 6](06-closures.md#5-captures)). Record the origin of an ineligible initializer for CONST03. A request cannot borrow an ordinary call's inputs or storage.
+Names records a declaration when a value use resolves to the core operation. A shadowing declaration does not register. After signature completion check the marked functions. When a generic definition has a request, include all ordinary definitions as roots of the [search for closed requests](05-generics.md#finding-closed-evaluation-requests). Retain only their selected rows. An ordinary function supplies the empty substitution. Reserve its requests in the same private group as the initializers. In a function, a free constant local can supply its value, a scalar or a text, converted to the type that the local declares. If the tests before the request leave only some members of a union, the initializer decides whether the value is one of them. Then the request reads it as this member. Otherwise it is CONST03 at the name when it is read, and the reason names the member that the value is: "The tested value is null here." or "The tested value is of the type string here." A read that does not run is no finding. The tests themselves supply no value ([Generics](../GENERICS.md#mandatory-evaluation)). If a move or a join has ended the local before the request, the request is LOCAL01, by the same fact as for a static argument ([part 5](05-generics.md)). An arrow around the request does not capture the local for it ([part 6](06-closures.md#5-captures)). Record the origin of an ineligible initializer for CONST03. A request cannot borrow an ordinary call's inputs or storage.
 
 Reserve each operand's callees only in the private graph. When collecting a runtime body, skip the entire selected range below each outer request. Runtime lowering consumes the completed answer at the written site. A request in an unused function must complete but contributes no public rows. When a module calls the function, the private code reads the request through its private position. Use the same result in the published body.
 
