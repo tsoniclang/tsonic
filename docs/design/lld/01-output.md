@@ -92,6 +92,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
         release.ts            which types Mojo releases by itself
         shape.ts              the type of Mojo for a closed type
         step.ts               native step numbers for selected release groups
+        thread.ts             native gates and thread boundary types
         union.ts              tag, size and arms of a union
         view.ts               the classes behind each interface
       selection/              what is emitted, into which file, under which name
@@ -159,6 +160,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
           stepped.ts            the step that is written now, and the end of a part in it
           step.ts               the steps of a release of any depth
         slots/                storage and liveness
+          access.ts             slot uses, successors, replacement and suspension facts
           append.ts             emit prefix links at Replace
           home.ts               what stores each slot: a variable, a `Space`, a `Keep`, a field
           incoming.ts           the inputs of a function and their names
@@ -267,6 +269,7 @@ This is the complete list. `test/structure.test.mjs` compares it with the disk i
     test/
       architecture/
         functions.mjs         function lengths and explicit inputs of Mojo
+        gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
       structure.test.mjs
       output.test.mjs         the text of small bodies
