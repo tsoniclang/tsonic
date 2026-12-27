@@ -283,6 +283,7 @@ this list against the checkout in both directions.
       unicode.mjs
     test/
       architecture/
+        labels.tsonic.ts
         rules.ts
         structure.test.mjs
       cases/
@@ -341,29 +342,27 @@ this list against the checkout in both directions.
 
 The import order is tree, runtime, printer, layout, selection, emit, project.
 Only the last four consume checked program facts. The command uses index.ts.
-Options describe target choices. Native adapters consume this one output plan.
-Layout and OutputNames describe closed representations and bindings.
-emitProject orders emitModule and startModule. emitTypes precedes instanceBody
-and writeStatements within each module. printModule renders a Tree.
+Options describe target choices. Layout and OutputNames give closed representations and bindings.
+emitProject reserves methods before emitTypes and emitModule. startModule supplies the application entry. printModule renders a Tree.
 
 ## 3. What is read from Program
 
-The command supplies the checked program, output request, native links,
-framework and package identities and source paths to `emitCSharp`.
+The command supplies the checked program, output request, native links and source paths to `emitCSharp`. It retains framework and package identities for the manifest.
 It returns one project or one [refusal](07-command.md). No file access here.
 Project files are relative names and text, plus requests for the command to
 supply required runtime files. Identical input gives identical output.
 
 ## 4. Tree
 
-The tree is a small C# vocabulary. No checked operation or token string asking the
-printer to choose a language action survives in it. Types distinguish named,
-constructed, array, pointer and byref forms. Arguments carry value, `in`,
-`ref` or `out`. Calls identify their already selected target. Blocks contain
-local declarations, assignments, labels, branches, switches, checked or
-unsafe scopes, returns, throws, catches with filters, finalizers, awaits and
-iterator statements. Each expression knows its type and precedence.
-Reject unresolved names and jumps into a protected region during validation.
+The typed C# tree contains no checked operations. Slots and closed signatures
+give operand and result types. Operator kinds fix precedence. Arguments
+carry value, `in`, `ref` or `out`. Resolve names and access when reserving
+and filling declarations. Use the printer's label collection to check
+jumps before rendering each body. Every emitted goto names one label in
+its own or an enclosing block. Compare its first and last use with that
+block's extent, including the separate arms of a handler. Reject a missing
+or duplicate label and any jump into a sibling or inner block as an internal
+error. A return in the local consumer of part 4 is not a goto.
 
 ## 5. Printer
 
@@ -514,11 +513,12 @@ nullable annotations within sources that need them.
 
 ## 10. Tests
 
-The [structure checks](08-tests.md#5-structure) compare the inventory, imports and generated names.
+The [structure checks](08-tests.md#5-structure) compare inventory, imports and names.
+In a tree fixture move a valid label inside a try, omit it or repeat it. All three must fail.
 
 ## Public CLR signatures for 0.3.0
 
-P means the public form of a component. These rules govern the C# caller only. Reject the first incompatible child at its declaration with CSHARP_EXPORT. Part 06 covers the reverse direction at native calls.
+P means the public form of a component. For a C# caller report the first incompatible child with its path at the selected export under §8 (CSHARP_EXPORT). Part 06 covers the reverse direction at native calls.
 
 | Tsonic | CLR form and direction | Lifetime and cost |
 | --- | --- | --- |
