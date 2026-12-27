@@ -74,7 +74,7 @@ allow("core/storage/delivery", `Delivery`);
 allow("core/storage/key", `InstanceKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
     ExternalId ModuleConstantId`);
 allow("core/storage/layout", `hidden resource laidOut FieldDeclaration Field ClassForm ClassLayout RecordLayout InterfaceLayout Requirement
-    FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType Cleanup`);
+    FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType EndKind NoEnd Storage Cleanup`);
 allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
 allow("core/storage/origin", `roleAcknowledged roleWritten roleTransfer roleImplicitCopy roleTemporary roleArgument roleReceiver roleResult
     roleClosing roleCondition roleOmitted roleSuspension Origin OriginRole`);
@@ -197,7 +197,7 @@ allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing");
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners Outside LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([

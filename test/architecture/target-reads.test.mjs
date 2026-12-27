@@ -171,10 +171,6 @@ test("part 24 permits querying operand slots without constructing new uses", () 
     check(`
         import type { Verified, Use } from "@core/bodies/verified";
         import { base, whole } from "@program/reads/slot-access";
-        import { Outside } from "@program/types/outside";
-        import type { Selection } from "@program/targets/selection/selection";
-        import type { Program } from "@program/rows/program";
-        function boundary(p: Program, s: Selection) { return new Outside(p, s.bodies, s.contents, s.index); }
         function input(code: Verified, use: Use) {
             return whole(code.body, use.subject) ?? base(code.body, use.subject);
         }
@@ -234,4 +230,37 @@ test("the target reads the contained loop while frame analysis owns the traversa
     const imports = 'import type { Frames } from "@program/targets/control/frames"; import type { Stays } from "@program/targets/control/stays"; import type { OperationId } from "@core/operations/operation";';
     check(imports + 'function read(f: Frames, call: OperationId) { return f.traversal(0, call); }');
     assert.throws(() => check(imports + 'function f(s: Stays) {return s.outline;}'), /outline/);
+});
+
+test("targets read outside crossings from the selection and cannot construct another analysis", () => {
+    const imports = `
+        import type { Selection } from "@program/targets/selection/selection";
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        import { Outside as Boundary } from "@program/types/outside";
+    `;
+    check(imports + 'function read(s: Selection, t: TypeId) { const b: Boundary = s.outside; return b.gives(t) || b.crosses(t); }');
+    assert.throws(() => check(imports + 'function f(s: Selection, p: Program) { return new Boundary(p, s.bodies, s.contents, s.index); }'), /cannot construct Outside/);
+    assert.throws(() => check(imports + 'const Make = Boundary; new Make();'), /cannot construct Outside/);
+    assert.throws(() => check(imports + 'function f(s: Selection) { s.outside = s.outside; }'), /write/);
+});
+
+test("a target can distinguish all checked end kinds but cannot create an answer", () => {
+    const imports = `
+        import { is } from "@platform/core";
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        import { type EndKind, NoEnd, Storage, Cleanup } from "@core/storage/layout";
+    `;
+    check(imports + `
+        function read(p: Program, t: TypeId) {
+            const end: EndKind = p.cleanup(t);
+            if (is<NoEnd>(end)) return 0;
+            if (is<Storage>(end)) return 1;
+            if (is<Cleanup>(end)) return 2;
+        }
+    `);
+    for (const kind of ["NoEnd", "Storage", "Cleanup"]) {
+        assert.throws(() => check(imports + `new ${kind}();`), /cannot construct/);
+    }
 });
