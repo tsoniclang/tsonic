@@ -176,9 +176,11 @@ Serialize arrival, resumption, claim and close on the owning dispatcher.
 A posted answer can remain unread. Close can still win until resumption
 takes it. Invalidate that registration before dispatching close. A
 resumption that has already taken the answer has left this pause.
-Neither event can run twice. For a completed task release any unconsumed
-result once. Observing a stored failure neither creates an awaiter nor
-consumes a failure owed to one.
+Neither event can run twice. Under part 9, closing a completed stored
+task consumes its execution error or ends its unread success once.
+Use `Discard(false)` for this case. Report a failing end to the closer.
+Use `Discard(true)` after interrupting a pending frame and report its
+close failure. A background completion uses the thread listener.
 
 For a paused activation enter `Frame.close` in its active context.
 A private Closed signal may wake the C# continuation for that path.
