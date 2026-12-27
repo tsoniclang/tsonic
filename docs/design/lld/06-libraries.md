@@ -339,7 +339,8 @@ Use the published Program and its selection for the checked interface.
 | Function | Rust |
 | --- | --- |
 | `createOptions()` | native provider configuration |
-| `linkFunction(options,id,path)` | register the function's one native provider, including the path or generic path recipe |
+| `linkFunction(options,id,path)` | uniform provider with the same conversions for all applications |
+| `linkApplication(options,program,site,path)` | bind one closed application by its position in externals(program). Use this form throughout a table with application-specific conversions. Supply sees each provider id once. |
 | Native argument bound in that recipe | require the trait at the indicated type argument path of each selected application |
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
