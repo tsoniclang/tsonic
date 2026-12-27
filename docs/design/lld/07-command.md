@@ -228,8 +228,9 @@ graph. Reuse each image's metadata and SHA-256 across roles. For example
 uses a shortened digest here. Write all 64 hexadecimal digits.
 For linked Compile items record the project-relative source path, including
 `../` segments. Use the physical file for inspection and output protection.
-Separate compile and runtime rows. Include forwards, packs and selected
-dependencies. Resolve assets within their owners. Local source remains an SDK input.
+Compile references and requirements use the framework graph. Runtime uses framework/runtimeId when selected,
+otherwise the framework graph. Require restore if either is absent. Include forwards, packs and selected dependencies.
+Resolve assets within their owners. Local source remains an SDK input.
 
 ## 6. How the command is built
 
