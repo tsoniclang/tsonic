@@ -311,7 +311,7 @@ export function main(): void {
     const shape: Shape = new Group();
 }
 `);
-    const releasing = api.releasing(program), types = typesOf(program), group = name => api.releaseGroup(releasing, at(types, name));
+    const selected = api.selectedEntries(program), types = typesOf(program), group = name => api.releaseGroup(selected, at(types, name));
     for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) assert.notEqual(group(name), null, name);
     for (const name of ["Point", "Child", "Waiting", "Lease", "Leases"]) assert.equal(group(name), null, name);
     assert.equal(group("Tree"), group("Branch"));
@@ -319,8 +319,8 @@ export function main(): void {
     assert.equal(group("Group"), group("Shape"));
     assert.notEqual(group("Node"), group("Tree"));
     // Without anything of the platform only a hook does something.
-    assert.deepEqual(["Lease", "Leases", "Node", "Point"].map(name => api.releases(releasing, at(types, name))), [true, true, false, false]);
-    assert.deepEqual(["Lease", "Leases"].map(name => [api.throwing(releasing, at(types, name)), api.hookThrowing(releasing, at(types, name))]), [[false, false], [false, false]]);
+    assert.deepEqual(["Lease", "Leases", "Node", "Point"].map(name => api.releases(program, selected, at(types, name))), [true, true, false, false]);
+    assert.deepEqual(["Lease", "Leases"].map(name => [api.throwing(selected, at(types, name)), api.hookThrowing(selected, at(types, name))]), [[false, false], [false, false]]);
 });
 
 test("an interface of the program has a requirement without an id for each function", () => {
@@ -393,7 +393,7 @@ test("the answers for every program of the corpus are those of a second calculat
         assert.ok(program !== null && other !== null, name);
         programs += 1;
         api.owners(program);
-        api.releasing(program);
+        api.releases(program, api.selectedEntries(program), 0);
         wrong.push(...differences(program, other).map(text => name + ": " + text));
     }
     assert.deepEqual(wrong.slice(0, 20), []);

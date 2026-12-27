@@ -16,16 +16,19 @@ import type { Slot, SlotId } from "../../../src/core/storage/slot.js";
 import type { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
+import { appendRow, createList } from "../../../src/platform/list.js";
+import type { Entry } from "../../../src/program/rows/boundary.js";
+import { Selection } from "../../../src/program/targets/selection/selection.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
-import { Frames, makerOf } from "../../../src/program/targets/frames.js";
+import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
 import { Outside } from "../../../src/program/types/outside.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
-import { Stays } from "../../../src/program/targets/stays.js";
+import { Stays } from "../../../src/program/targets/control/stays.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 
@@ -96,11 +99,11 @@ export function madeType(program: Program, body: uint32, operation: uint32): str
     return slot === null ? "" : textOfType(program, code.rows.slots.at(slot).type);
 }
 export function stays(program: Program, body: uint32): Uint32Vector {
-    const code: borrow<Body> = new BodyList(program).code(program, body).body;
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
     const stays = new Stays(code);
-    let marks = zeros(code.rows.operations.count());
+    let marks = zeros(code.body.operationCount());
     for (let position: uint32 = 0; position < marks.count(); position += 1) {
-        if (stays.inside(new Id<OperationRow>(position))) marks.replace(position, 1);
+        if (stays.inside(program, new Id<OperationRow>(position))) marks.replace(position, 1);
     }
     return move(marks);
 }
@@ -114,11 +117,12 @@ function called(slot: Slot, name: string): boolean {
 
 // The operation that made what is in the slot with this name, or null.
 export function maker(program: Program, body: uint32, name: string): uint32 | null {
-    const rows: borrow<BodyRows> = new BodyList(program).code(program, body).body.rows;
+    const source: borrow<Body> = new BodyList(program).code(program, body).body;
+    const rows: borrow<BodyRows> = source.rows;
     for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
         const id = new Id<Slot>(position);
         if (!called(rows.slots.at(id), name)) continue;
-        const made = makerOf(rows, new Fillers(rows), id);
+        const made = makerOf(source, new Fillers(source), id);
         return made === null ? null : made.position;
     }
     return null;
@@ -154,8 +158,8 @@ function loansAcross(program: Program, body: uint32, missing: boolean): uint32 {
     const code: borrow<Verified> = new BodyList(program).code(program, body);
     const fillers = new Fillers(code.body.rows);
     let count: uint32 = 0;
-    for (let row: uint32 = 0; row < code.facts.operations.count(); row += 1) {
-        const live = code.facts.operations.at(new Id<OperationRow>(row)).live;
+    for (let row: uint32 = 0; row < code.body.operationCount(); row += 1) {
+        const live = code.live(new Id<OperationRow>(row));
         for (let position: uint32 = 0; position < live.count; position += 1) {
             const root = rootAt(code, live, position);
             const loan = root === null ? null : fillers.loan(root);
@@ -174,15 +178,23 @@ export function outsideGives(program: Program, type: uint32): boolean {
     return outside.gives(new Id<TypeRow>(type));
 }
 
-export function owners(program: Program): SharedOwners { return new SharedOwners(program, new BodyList(program)); }
+export function selectedEntries(program: Program): Selection {
+    let entries = createList<Entry>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) appendRow(entries, program.entry(i));
+    return new Selection(program, move(entries));
+}
+
+export function owners(program: Program): SharedOwners { return new SharedOwners(program, selectedEntries(program)); }
 export function cross(owners: SharedOwners, type: uint32): boolean { return owners.cross(new Id<TypeRow>(type)); }
 
 // No type has something of the platform.
-export function releasing(program: Program): Releasing { return new Releasing(program, new BodyList(program), zeros(program.types.count())); }
-export function releases(releasing: Releasing, type: uint32): boolean { return releasing.has(new Id<TypeRow>(type)); }
-export function throwing(releasing: Releasing, type: uint32): boolean { return releasing.throws(new Id<TypeRow>(type)); }
-export function hookThrowing(releasing: Releasing, type: uint32): boolean { return releasing.hookThrows(new Id<TypeRow>(type)); }
-export function releaseGroup(releasing: Releasing, type: uint32): uint32 | null { return releasing.group(new Id<TypeRow>(type)); }
+export function releases(program: Program, selected: Selection, type: uint32): boolean {
+    const releasing = new Releasing(program, selected, zeros(program.types.count()));
+    return releasing.has(new Id<TypeRow>(type));
+}
+export function throwing(selected: Selection, type: uint32): boolean { return selected.contents.throws(new Id<TypeRow>(type)); }
+export function hookThrowing(selected: Selection, type: uint32): boolean { return selected.contents.hookThrows(new Id<TypeRow>(type)); }
+export function releaseGroup(selected: Selection, type: uint32): uint32 | null { return selected.contents.group(new Id<TypeRow>(type)); }
 
 export function interfaceCount(program: Program): uint32 { return program.rows.interfaces.count(); }
 export function interfaceName(program: Program, position: uint32): string { return program.rows.interfaces.at(new Id<InterfaceLayout>(position)).name; }

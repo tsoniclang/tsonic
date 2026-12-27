@@ -1,4 +1,4 @@
-// The releases of a body: which lists it has, which exits need them, and which case of a `try` they are.
+// Project each checked departure with and without native storage.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
@@ -18,15 +18,15 @@ function compile(source, change = project => project) {
     return program;
 }
 
-// How many lists the bodies have together, without the empty one.
-const lists = (program, all) => range(api.bodyCount(program)).reduce((sum, body) => sum + api.listCount(program, api.releasing(program), body, all) - 1, 0);
+// Count retained end actions over all bodies.
+const retained = (program, all) => range(api.bodyCount(program)).reduce((sum, body) => sum + api.retainedCount(program, body, all), 0);
 
 test("a step whose type has nothing to release is left out, except where the target gives the storage back", () => {
     const plain = compile("class Point { x: int32; constructor(x: int32) { this.x = x; } } export function run(): int32 { const p = new Point(1); return p.x; }");
-    assert.equal(lists(plain, false), 0);
-    assert.ok(lists(plain, true) > 0);
+    assert.equal(retained(plain, false), 0);
+    assert.ok(retained(plain, true) > 0);
     const hook = compile("class Point { x: int32; constructor(x: int32) { this.x = x; } @drop end(this: mut<Point>): void { this.x = 0; } } export function run(): int32 { const p = new Point(1); return p.x; }");
-    assert.ok(lists(hook, false) > 0);
+    assert.ok(retained(hook, false) > 0);
 });
 
 test("each function without a body has the one link with its id, and two or none are seen", () => {
@@ -48,16 +48,30 @@ test("each function without a body has the one link with its id, and two or none
     assert.deepEqual(["one", "two", "three"].map(found), [[2, false], [1, true], [null, false]]);
 });
 
-test("in every shared case each exit has its list, once with and once without a step for all storage", async () => {
+test("a failing inner end preserves the handler and outer cleanup in both projections", () => {
+    const program = compile(`
+class Log { @drop close(this: mut<Log>): void {} }
+export function run(flag: boolean, task: owned<Task<void>>): int32 {
+    const outer = new Log();
+    try { const inner = move(task); if (flag) return 1; }
+    catch { return 2; }
+    return 3;
+}
+`);
+    for (const body of range(api.bodyCount(program))) {
+        for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+    }
+});
+
+test("in every shared case the projection preserves every departure with and without native storage", async () => {
     const wrong = [];
     let bodies = 0;
     for (const { name, content } of await readCases()) {
         if (content.accepted === undefined) continue;
         const { program } = api.checkSource(build(api, projectOf(content)));
         assert.ok(program, name);
-        const releasing = api.releasing(program);
         for (const body of range(api.bodyCount(program))) for (const all of [false, true]) {
-            const text = api.wrongIn(program, releasing, body, all);
+            const text = api.wrongIn(program, body, all);
             if (text !== null) wrong.push(`${name} ${body} ${all}: ${text}`);
             bodies += 1;
         }
@@ -139,7 +153,7 @@ function effectsOf(program, name) {
 }
 
 function selected(program, name) {
-    return [...api.selectedBodies(program, "entry.ts", name)].sort();
+    return [...api.selectedBodies(program, "entry", name)].sort();
 }
 
 test("a cleanup-only handler selects the call that lets an error out", () => {
@@ -222,6 +236,6 @@ test("an unselected signature alone does not demand its native class", () => {
     const { program, diagnostics } = api.checkSource(build(api, projectOf(content)));
     assert.deepEqual([...diagnostics].map(d => d.code), []);
     assert.ok(program);
-    assert.deepEqual([...api.selectedExternals(program, "entry.ts", "run")], []);
-    assert.deepEqual([...api.selectedExternals(program, "entry.ts", "discarded")], ["Holder"]);
+    assert.deepEqual([...api.selectedExternals(program, "entry", "run")], []);
+    assert.deepEqual([...api.selectedExternals(program, "entry", "discarded")], ["Holder"]);
 });

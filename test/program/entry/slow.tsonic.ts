@@ -11,7 +11,7 @@ import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../
 import { type Cleanup, type InterfaceLayout, partType } from "../../../src/core/storage/layout.js";
 import type { Operation, OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import type { PlaceId, Taken } from "../../../src/core/storage/place.js";
-import { type LivePlace, Release, type ReleaseStep } from "../../../src/core/bodies/release.js";
+import { type LivePlace, type Release } from "../../../src/core/bodies/release.js";
 import type { CallSignature } from "../../../src/core/storage/signature.js";
 import { isResult, type Slot, type SlotId } from "../../../src/core/storage/slot.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
@@ -152,9 +152,9 @@ class SlowSearch {
         const bodies = new BodyList(program);
         if (bodies.form(program, body).waits) return true;
         const code = bodies.code(program, body);
-        for (let position: uint32 = 0; position < code.facts.releases.count(); position += 1) {
-            const step = code.facts.releases.at(new Id<ReleaseStep>(position));
-            if (is<Release>(step) && !step.plain && this.release(program, step.type)) return true;
+        for (let position: uint32 = 0; position < code.releaseCount(); position += 1) {
+            const step = code.release(new Id<Release>(position));
+            if (!step.plain && this.release(program, step.type)) return true;
         }
         const rows: borrow<BodyRows> = code.body.rows;
         for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
@@ -433,7 +433,7 @@ export function slowCallee(program: Program, body: uint32, operation: uint32): u
     const rows: borrow<BodyRows> = code.body.rows;
     const id = new Id<OperationRow>(operation);
     // A call with no entry cannot contribute an edge, even when its result would stay in the caller.
-    if (!code.facts.operations.at(id).reached) return null;
+    if (!code.reached(id)) return null;
     const call = rows.operations.at(id).operation;
     if (!is<Call>(call) || call.result === null) return null;
     const target = bodyOfTarget(call.target);
