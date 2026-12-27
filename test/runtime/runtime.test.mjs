@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
 import { createAtomic } from "../../dist/runtime/atomic.mjs";
+import { errorFrom } from "../../dist/runtime/library.mjs";
 import * as fault from "../../dist/runtime/fault.mjs";
 import { spreadMap } from "../../dist/runtime/map.mjs";
 import { createMutex, lock, unlock } from "../../dist/runtime/mutex.mjs";
@@ -38,7 +39,7 @@ test("the catalog lists every function and every import of the files", async () 
         // A file can also import what the one that it needs imports itself.
         const near = needs.map(row => files.get(row)), known = near.concat(near.flatMap(file => file.needs.map(row => files.get(row))));
         assert.ok(near.every(file => imports.includes(file.name)) && imports.every(row => known.some(file => file.name === row)), name);
-        const internal = { "fault.mjs": ["group", "missing", "order", "reentry", "separator"], "reader.mjs": ["readMistake", "readPattern"] }[name] ?? [];
+        const internal = { "library.mjs": ["closeInputs"], "fault.mjs": ["group", "missing", "order", "reentry", "separator"], "reader.mjs": ["readMistake", "readPattern"] }[name] ?? [];
         assert.deepEqual([...functions, ...internal].sort(), Object.keys(await import(new URL(name, folder))).sort(), name);
     }
 });
@@ -47,10 +48,12 @@ test("a fault carries its category, operation and place, and the text of the lan
     const site = { packageInstance: "project", source: "main.ts" };
     const texts = {};
     for (const [name, fail] of Object.entries(fault)) {
-        if (name === "uncopied") continue;
+        if (name === "uncopied" || name === "languageError") continue;
         assert.throws(() => fail("Operation", site, 4, 9), error => {
             assert.equal(error.constructor, Error, name);
             assert.deepEqual({ ...error }, { category: error.category, operation: "Operation", packageInstance: "project", source: "main.ts", start: 4, end: 9 });
+            assert.equal(errorFrom(error), error);
+            assert.throws(() => { error.message = "changed"; }, TypeError);
             texts[error.category] = error.message;
             return true;
         });

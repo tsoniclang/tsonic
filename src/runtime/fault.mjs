@@ -1,8 +1,15 @@
+// The message is a value. Native consumers may attach metadata but cannot replace the text.
+export function languageError(text, options) {
+    const error = new Error(undefined, options);
+    Object.defineProperty(error, "message", { value: text });
+    return error;
+}
+
 // The failures of the language. Generated code tests in place and calls one of these only when the test fails. The message is
 // the text of the language, and `category` the name of the failure.
 // `site` names the package and the source file; `start` and `end` are the position of the operation in the source.
 function fault(category, text, operation, site, start, end) {
-    const error = new Error(text);
+    const error = languageError(text);
     error.category = category;
     error.operation = operation;
     error.packageInstance = site.packageInstance;

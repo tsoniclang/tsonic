@@ -263,7 +263,11 @@ test("values of a library are checked where they come in", () => {
     assert.throws(() => library.textFrom("a\ud800"), /surrogate/);
     const own = new TypeError("own"), hostile = { toString() { throw new Error("no"); } }, getter = new Error("x");
     Object.defineProperty(getter, "message", { get: () => "computed" });
-    assert.equal(library.errorFrom(own), own);
+    const snapshot = library.errorFrom(own);
+    own.message = "changed";
+    assert.equal(snapshot.cause, own);
+    assert.equal(snapshot.message, "own");
+    assert.equal(library.errorFrom(snapshot), snapshot);
     assert.deepEqual(["text", 5, null, undefined, "\ud800", hostile, Object.create(null), getter, Symbol("s")].map(value => library.errorFrom(value).message),
         ["text", "5", "null", "undefined", "\ufffd", "An error of a library without a text", "An error of a library without a text", "computed", "Symbol(s)"]);
     assert.equal(library.errorFrom(hostile).cause, hostile);
@@ -304,4 +308,16 @@ test("put ends the old value before installation and retains insertion order on 
     assert.deepEqual(seen, [[1, 1]]);
     assert.equal(map.get("a"), first);
     assert.deepEqual([...map.values()], [{ key: "a", value: 3 }, { key: "b", value: 2 }]);
+});
+
+test("part 0 result examples keep literal replacements, omit captures and preserve signed zero", () => {
+    assert.equal(patterns.swap("a", /(a)/dgu, "$1"), "$1");
+    assert.equal(patterns.swapAll("a", /a/dgu, "$&"), "$&");
+    assert.deepEqual(patterns.divide("a,b", /(,)/dgu), ["a", "b"]);
+    assert.deepEqual(patterns.divide("aba", /(b)/dgu), ["a", "a"]);
+    assert.deepEqual(patterns.divide("😀", /(?:)/dgu), ["😀"]);
+    assert.deepEqual(patterns.divide("", /(?:)/dgu), []);
+    assert.deepEqual(patterns.divide("", /x/dgu), [""]);
+    assert.deepEqual(["+0010", " 1", " 1 ", "1 "].map(value => text.readInteger(value, -128, 127)), [10, null, null, null]);
+    assert.deepEqual([-0, 1e-6, 1e-7, 0.00000015].map(text.showDouble), ["-0", "0.000001", "1e-7", "1.5e-7"]);
 });

@@ -1,13 +1,10 @@
 import { IdList } from "@base/identity/list";
-import type { BodyRows } from "@core/bodies/body";
-import { Call } from "@core/operations/call";
-import { type Outline, Spot } from "@program/rows/outline";
-import { frameBody } from "@program/targets/frames";
+import { runtimeBackground } from "../../runtime/catalog.js";
 import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
 import { wayClosed } from "@core/bodies/edge";
 import type { OperationId } from "@core/operations/operation";
 import { asyncSequenceForm, type BodyForm, sequenceForm, taskForm } from "@core/bodies/function";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut } from "@platform/core";
 import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -75,30 +72,13 @@ export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing
     } else throw new Error("Expected an await or a yield");
 }
 
-// Only a direct async call is certain to make a fresh promise.
-function fresh(source: Source, outline: Outline, id: OperationId, transfer: Background): boolean {
-    const here = outline.spot(id);
-    if (here.position === 0) return false;
-    const rows: borrow<BodyRows> = source.code.body.rows;
-    const previous = outline.operation(rows, new Spot(here.block, here.position - 1));
-    const call = rows.operations.at(previous).operation;
-    if (!is<Call>(call) || call.result === null || !call.result.same(transfer.value)) return false;
-    return frameBody(source.program, source.layout.bodies, call) !== null;
-}
-
-export function background(frame: mut<Frame>, source: Source, outline: Outline, id: OperationId, operation: Background): void {
+export function background(frame: mut<Frame>, source: Source, operation: Background): void {
     const task = incoming(frame, source, operation.value, null).value;
     const type = source.program.types.argument(source.slot(operation.value).type, 0);
-    const cleanup = source.layout.releasing.has(type);
-    if (!cleanup && fresh(source, outline, id, operation)) {
-        frame.effect(task);
-        return;
-    }
-    // An earlier owner may have observed this promise. The continuation has no rejection handler.
     let inputs = new IdList<Expression>();
-    if (cleanup) inputs.append(releaser(frame.link, source.program, source.layout, type));
-    const then = member(frame.link.tree, task, "then");
-    const delivery = invoke(frame.link.tree, then, inputs);
+    inputs.append(task);
+    if (source.layout.releasing.has(type)) inputs.append(releaser(frame.link, source.program, source.layout, type));
+    const delivery = frame.link.invoke(runtimeBackground, inputs);
     frame.effect(delivery);
 }
 

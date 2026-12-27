@@ -224,7 +224,7 @@ class Writer {
         else if (is<Call>(operation)) call(this.frame, this.source, this.homes, id, this.outline);
         else if (is<Advance>(operation)) this.advance(id, operation);
         else if (is<Start>(operation)) start(this.frame, this.source, this.exits, id);
-        else if (is<Background>(operation)) background(this.frame, this.source, this.outline, id, operation);
+        else if (is<Background>(operation)) background(this.frame, this.source, operation);
         else suspend(this.frame, this.source, this.homes, this.closing, id);
     }
 

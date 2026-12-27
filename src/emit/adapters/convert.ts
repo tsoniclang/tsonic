@@ -2,7 +2,7 @@ import { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { ArrayShape, ObjectShape, formNull, formString, FunctionShape, HandleShape, ListShape, PlainShape, replaceable, ResourceShape, type Shape, SliceShape, UnionShape } from "../../layout/model/shape.js";
-import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeErrorFrom, runtimeItemsOf, runtimeKeepRelease, runtimeRejected,
+import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeErrorFrom, runtimeItemsOf, runtimeKeepRelease,
     runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
 import { type ConversionForm, convertAsyncSequence, convertBytes, convertData, convertError, convertFunction, convertList, convertNull, convertPromise, convertRecord,
     convertRest, type Conversions, convertSame, convertSequence, convertSlice, convertSpread, convertTask, convertText, convertUndefined, convertUnion, convertUnknown,
@@ -16,7 +16,7 @@ import { operatorAdd, operatorCoalesce, operatorEqual, operatorInstance, operato
 import { Routine } from "../../tree/routine.js";
 import { Caught, Constant, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
 import type { Closed } from "../frame/closed.js";
-import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, member, nothing, reference, invoke2, text, unary } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, member, nothing, reference, text, unary } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inUnion } from "../values/union.js";
 
@@ -226,10 +226,7 @@ function later(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId
     if (!changes(link, types, item)) return promise;
     const change = converter(link, types, item);
     const then = member(link.tree, promise, "then");
-    if (!way.taking) return invoke1(link.tree, then, change);
-    const handler = link.runtime(runtimeRejected);
-    const reject = reference(link.tree, handler);
-    return invoke2(link.tree, then, change, reject);
+    return invoke1(link.tree, then, change);
 }
 
 // The value and the function that converts what is in it.
