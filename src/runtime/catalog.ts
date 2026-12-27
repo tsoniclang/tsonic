@@ -254,6 +254,7 @@ export const runtimeReleaseshared = new RuntimeName(sharedFile, "releaseshared",
 export const runtimeStartshared = new RuntimeName(sharedFile, "startshared", false);
 export const runtimeStepshared = new RuntimeName(sharedFile, "stepshared", false);
 
+export const runtimeLocalAtomic = new RuntimeName(placeFile, "LocalAtomic", false);
 export const runtimeMutex = new RuntimeName(mutexFile, "Mutex", false);
 export const runtimeGuard = new RuntimeName(mutexFile, "Guard", false);
 export const runtimeLockmutex = new RuntimeName(mutexFile, "lockmutex", true);

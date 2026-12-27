@@ -11,7 +11,7 @@ import { loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from ".
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAsyncSequence, runtimeBox, runtimeGuard, runtimeKeep, runtimeLoop, runtimeMutex, RuntimeName, runtimeOrderedMap, runtimePresent,
+import { runtimeAsyncSequence, runtimeBox, runtimeGuard, runtimeKeep, runtimeLoop, runtimeLocalAtomic, runtimeMutex, RuntimeName, runtimeOrderedMap, runtimePresent,
     runtimeShared, runtimeSpace, runtimeTask, runtimeUnionLoan, runtimeWeak, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicRead, intrinsicSpan,
@@ -133,7 +133,7 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
 }
 
 function container(link: mut<Link>, type: TypeId, kind: Kind): Id<Type> {
-    if (kind.same(kindCallable) || kind.same(kindInterface)) return dispatchType(link, type);
+    if (kind.same(kindCallable) || kind.same(kindInterface)) return structType(link, type);
     if (kind.same(kindSequence)) {
         const binding = link.struct(type);
         return link.plain(binding);
@@ -151,7 +151,7 @@ function container(link: mut<Link>, type: TypeId, kind: Kind): Id<Type> {
         const value = link.runtimeType(runtimePresent);
         return runtime2(link, runtimeOrderedMap, inside, value);
     }
-    return resource(link, first, kind, inside);
+    return resource(link, type, first, kind, inside);
 }
 
 function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
@@ -165,34 +165,34 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
     return typeOf2(link, intrinsicArray, inside, count);
 }
 
-function resource(link: mut<Link>, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
+function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindShared) || kind.same(kindWeak)) {
         const crosses = link.layout.threads.atomic(payload);
         const atomic = link.plain(new TruthName(crosses));
         return runtime2(link, kind.same(kindShared) ? runtimeShared : runtimeWeak, inside, atomic);
     }
     if (kind.same(kindAtomic)) {
-        const atomic = link.library("std.atomic", "Atomic");
+        const atomic = link.layout.threads.exposed(type) ? link.library("std.atomic", "Atomic") : link.runtime(runtimeLocalAtomic);
         // Mojo changes only numbers in one step.
         const bits = link.program.types.kind(payload).same(kindBoolean);
         const cell = bits ? link.plain(intrinsicUInt8) : inside;
         return typeOf1(link, atomic, cell);
     }
-    if (kind.same(kindMutex)) return runtime1(link, runtimeMutex, inside);
-    if (kind.same(kindGuard)) {
-        const from = origin(link, false);
-        return runtime2(link, runtimeGuard, inside, from);
+    if (kind.same(kindMutex) || kind.same(kindGuard)) {
+        const exposed = link.layout.threads.gates.exposed(payload);
+        const gate = link.plain(new TruthName(exposed));
+        if (kind.same(kindMutex)) return runtime2(link, runtimeMutex, inside, gate);
+        const name = link.runtime(runtimeGuard);
+        let parameters = new IdList<Type>();
+        parameters.append(inside);
+        parameters.append(origin(link, false));
+        parameters.append(gate);
+        const run = link.tree.types.run(parameters);
+        return link.tree.types.add(new Type(name, run));
     }
     if (kind.same(kindTask)) return runtime1(link, runtimeTask, inside);
     if (kind.same(kindAsyncSequence)) return runtime1(link, runtimeAsyncSequence, inside);
     throw new Error("A type without a form in Mojo");
-}
-
-// The struct of a function type or of an interface. A loan of a value has the same type.
-function dispatchType(link: mut<Link>, type: TypeId): Id<Type> {
-    const binding = link.struct(type);
-    const from = origin(link, false);
-    return typeOf1(link, binding, from);
 }
 
 // The type of a loan everywhere except in an input.

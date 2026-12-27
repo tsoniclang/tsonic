@@ -355,3 +355,16 @@ test("structural names survive adding an earlier entry and selecting a subset", 
     });
     assert.deepEqual(projects[0], projects[1]);
 });
+
+test("a guard and its mutex share one gate even when only the guard is exposed", async () => {
+    const { compileClient, targetInputs } = await import("@tsonic/host/build");
+    const unit = await compileClient("test/architecture/gates.tsonic.ts", { contracts: targetInputs(".").contracts });
+    assert.equal(unit.gateSpellings(), true);
+    for (const external of [false, true]) {
+        const input = external ? "m:Mutex<int32>" : "";
+        const create = external ? "" : "const m = new Mutex<int32>(12);";
+        const program = checked(`export function run(${input}):int32 { ${create} using g = m.lock(); return g.value; }`);
+        const source = emit(program, select(program)).files.map(file => file.text).join("\n");
+        assert.match(source, external ? /Mutex\[Int32, True\]/ : /Mutex\[Int32, False\]/);
+    }
+});
