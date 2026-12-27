@@ -36,7 +36,7 @@ For an ordinary function that hands back a promise, a synchronous throw stays a 
 
 ## 3. Where a frame lies
 
-Use the JS activation for `frame(start)`. Restore support before positions and inner items. Preserve actual waiting and closing links. Keep the item through its finalizer on a pending jump. Use `live(operation)` only as a union.
+Use the JS activation for `frame(start)`. Keep each proved crossing in stable JS storage through its last use or end on every delivery, failure and close. Retain its backing object, parent right and saved path, including each evaluated index or current entry. Reproject only from those saved values. Never repeat a getter, check or transfer. Restore support before positions and inner items. Preserve actual waiting and closing links. Keep the item through its finalizer on a pending jump. Use `live(operation)` only as a union. Apply part 9 “What lives across a suspension” equally to a local, a temporary, a capture and a loop item. Shared proves support and exclusion. Do not grant or refuse a crossing from its spelling.
 
 | Suspension | Native event and supplied delivery |
 | --- | --- |
