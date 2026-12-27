@@ -237,7 +237,7 @@ The only code that produces JavaScript text.
 
 **Members.** `object.name` if the name is a valid identifier name, otherwise `object["name"]`. In an object literal the field `__proto__` is written `["__proto__"]`, because the plain form sets the prototype.
 
-**Depth.** Print the tree with a stack of items, punctuation and scope exits. A child is printed before its parent's remaining items. Preserve the marks and precedence of both. A long expression can be bound to a temporary in order. Nested functions get their own expression budget. Never reject checked nesting because of the writer's stack.
+**Depth.** Keep recursive printing within the block and constant bounds of parts 4 and 2. Bind long expressions in order with their marks. Include a closure's body height when deciding where to bind an intermediate result. Print a chain of left operands iteratively.
 
 Requests for a helper enter the module's queue once, with the origin of the requesting work for an internal error. Register the binding before the request. Taking another request does not deepen the writer's stack or consume a depth budget.
 
@@ -326,6 +326,8 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | JS_CAPABILITY | JavaScript cannot supply F here | a required unsupported host capability or thread representation |
 | JS_EXPORT | No selected export takes back an owned N | owned outward result with a visible end the caller cannot reach |
 | JS_EXPORT | Export then under a different name for safe dynamic import | the result of `import()` is a module object, and a promise calls its `then` |
+| JS_LIMIT | Statements are nested too deep | the operation opening a block beyond level 384 |
+| JS_LIMIT | Constant is nested too deep | the constant or function requesting a value beyond 256 nested aggregates or filled arrays |
 | JS_EXPORT | Code outside cannot tell the members of T apart | an input or the result has a union whose members look the same, such as `int32 \| float64` or two record types |
 
 Name the export for a public JS conflict. Use `siteOf` at a failed use. Locate disposal at the originating departure or named owner, falling back to the containing declaration at an empty boundary. Give the marker site for a rejected attribute.
@@ -513,4 +515,4 @@ The tests of the output keep the observations that require JavaScript here. [Par
 4. **Runtime.** Each file directly in Node, including two threads for `mutex` and `shared-worker`.
 5. **Catalog.** Equal to the exports of the files. The texts and names of the failures are equal to those of the frontend.
 6. **Project.** Checked examples for each message, unused imports, hook-only dependencies and ordering of roots.
-7. **Modules.** Exercise deep constants, types, blocks and closures on both sides of the former cutoffs of 256 and 384. Require successful output and check the result, the number of calls and the order of ends. Exercise exports, imports and runtime dependencies. A genuine provider refusal still returns no files.
+7. **Modules.** Accept 256 nested constants and 384 nested body blocks including closures. At the next level require JS_LIMIT with the source position. Check successful copy and end through at least 300 nested types. Check the result and call count for long expressions around closures. Exercise exports, imports and runtime dependencies. A genuine provider refusal still returns no files.

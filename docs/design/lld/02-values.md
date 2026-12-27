@@ -284,7 +284,7 @@ Construction writes to private storage cannot expose sharing. Use P24 `form.rece
 
 ## 11. Constants
 
-Decode Scalar halves and width including negative zero. Quote Text. Use checked Pattern flags. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Read the active constant arm, unique optional payload and binding path terminal from P24 `contents`. Bind Callable by Instance or External adapter. Preserve module constant identity. Visit children in order with an explicit stack. Keep the next child and the start of the completed results for each open aggregate or filled array. Build the parent once, when all children have results. No depth cutoff.
+Decode Scalar halves and width including negative zero. Quote Text. Use checked Pattern flags. Absence gives null. Build Aggregate in order and patch FilledArray positions on its zero array. Read the active constant arm, unique optional payload and binding path terminal from P24 `contents`. Bind Callable by Instance or External adapter. Preserve module constant identity. Visit children in order. Count each enclosing aggregate or filled array once. Allow 256. On the next one give JS_LIMIT at the requesting declaration. A scalar inside the last permitted aggregate adds no level.
 
 ## 12. Sizes
 
