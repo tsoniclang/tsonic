@@ -10,6 +10,12 @@ import { calls, missing, required } from "./signatures.mjs";
 
 const S = ts.SymbolFlags;
 
+// A branded primitive can be an intersection too.
+function objectIdentity(type) {
+    if (type.flags & ts.TypeFlags.Object) return true;
+    return type.isIntersection() && type.types.every(objectIdentity);
+}
+
 // Describes the exports in `uses`, a list of { library, names }, and the members with a name in `members`.
 export function describe(folder, uses, members) {
     const program = open(uses.map(row => row.library)), spelled = new Set(members);
@@ -270,6 +276,7 @@ class Description {
         const { checker } = this, at = { home: type.home, name: type.name, depth: 0, generics: type.generics }, access = null;
         const own = { key: type.key, id: type.id, name: type.name, item: type.item, type: mark(type) };
         row.facts.push(["stateFact", type.key, "whole", 0, "category", "handle"]);
+        if (objectIdentity(type.type)) row.facts.push(["stateFact", type.key, "whole", 0, "identity", "yes"]);
         const leave = (name, reason) => this.#omit(row, type, name, null, reason);
         const hidden = item => (ts.getCombinedModifierFlags(item.valueDeclaration ?? item.declarations?.[0] ?? {}) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) !== 0;
         const value = this.#constructors.get(type.key);

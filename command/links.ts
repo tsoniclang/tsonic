@@ -7,6 +7,7 @@ import { Plan } from "@command/project/plan";
 import { existsSync } from "node:fs";
 import { ExternalSite, externals, linkField, linkFunction, linkNothing, linkNumber, linkObject, linkStatic, linkText, linkTruth,
     linkValue } from "../src/index";
+import { providerRefusal } from "../src/selection/library";
 import { JavaScriptOptions } from "../src/selection/options";
 import { Reader, exported, named, pathTo } from "./reader";
 
@@ -16,23 +17,36 @@ export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaSc
     const sites = externals(request);
     const folder = realFolder(plan.output);
     linkNative(sites, plan, folder, options, output);
-    let supplied = new Set<string>();
+    if (output.refusals.count !== 0) return;
+    let supplied = new Map<string, uint32>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (supplied.add(site.id)) reader.site(site.id, site.instance, site.source, site.name);
+        if (supplied.has(site.id)) continue;
+        supplied.set(site.id, position);
+        reader.site(site.id, site.instance, site.source, site.name);
     }
     reader.link(folder);
-    while (reader.next()) step(reader, options, output);
+    while (reader.next()) {
+        if (reader.word() === "refuse") {
+            const position = supplied.get(reader.text(1));
+            if (position === null) throw new Error("The reader refused an unknown provider");
+            const refusal = providerRefusal(request, position, reader.text(0));
+            const site = refusal.site;
+            if (site === null) throw new Error("The demanding application has no site");
+            output.refuseAt(site.instance, site.source, site.start, refusal.code, refusal.message);
+            return;
+        }
+        step(reader, options);
+    }
 }
 
-function step(reader: Reader, options: mut<JavaScriptOptions>, output: mut<Output>): void {
+function step(reader: Reader, options: mut<JavaScriptOptions>): void {
     const word = reader.word();
     if (word === "function") linkFunction(options, reader.text(0), reader.text(1), reader.text(2), reader.text(3), reader.text(4));
     else if (word === "static") linkStatic(options, reader.text(0));
     else if (word === "value") linkValue(options, reader.text(0), uint32(reader.number(1)));
     else if (word === "object") linkObject(options, reader.text(0));
     else if (word === "field") linkField(options, reader.text(0), reader.truth(1));
-    else if (word === "refuse") output.refuse(code, reader.text(0));
     else if (word !== "fixed") throw new Error(`The reader has the unknown step ${word}`);
     else linkFixed(reader, options);
 }

@@ -73,10 +73,10 @@ export function say(text) { return text; }
 import { say } from "words";
 export function main(): void { say("a"); }
 $ check
-! tsonic.json JS_PROVIDER say of words@1.0.0:node_modules/words is in a copy of words that the output cannot load.
+! src/main.ts:2:32 JS_PROVIDER say of words@1.0.0:node_modules/words is in a copy of words that the output cannot load.
 = 1
 $ build
-! tsonic.json JS_PROVIDER say of words@1.0.0:node_modules/words is in a copy of words that the output cannot load.
+! src/main.ts:2:32 JS_PROVIDER say of words@1.0.0:node_modules/words is in a copy of words that the output cannot load.
 = 1
 - inner/js
 

@@ -79,7 +79,7 @@ function* object({ id, fields }) {
 // The links for the functions that a program can reach. `loads` says whether the output can load the module of an import,
 // and `contentOf` gives the state of a library now.
 export function* linkSteps(sites, modules, { loads, contentOf }) {
-    const homes = new Map(modules.map(row => [JSON.stringify([row.instance, row.module]), row])), refused = new Set(), states = new Map();
+    const homes = new Map(modules.map(row => [JSON.stringify([row.instance, row.module]), row])), states = new Map();
     const current = ({ instance, content, origin }) => {
         if (!states.has(instance)) states.set(instance, origin === null || contentOf(origin) === content);
         return states.get(instance);
@@ -88,15 +88,17 @@ export function* linkSteps(sites, modules, { loads, contentOf }) {
         const home = homes.get(JSON.stringify([instance, module]));
         if (home === undefined) continue;
         if (!current(home)) {
-            refused.add(name + " of " + instance + " is described from another state of the library.");
-            continue;
+            yield ["refuse", name + " of " + instance + " is described from another state of the library.", id];
+            return;
         }
         // The backend compares the number of links with the functions.
         for (const link of home.links.filter(row => row.id === id)) {
             if (link.access === undefined || link.access === null || loads(link.access)) yield* call(link);
-            else refused.add(name + " of " + instance + " is in a copy of " + link.access.module + " that the output cannot load.");
+            else {
+                yield ["refuse", name + " of " + instance + " is in a copy of " + link.access.module + " that the output cannot load.", id];
+                return;
+            }
         }
     }
     for (const row of modules) for (const link of row.links) if (link.kind === "data") yield* object(link);
-    for (const reason of refused) yield ["refuse", reason];
 }

@@ -236,3 +236,11 @@ test("one hoisted declaration cannot authorize another executable or subpath", (
     }
     assert.deepEqual(links("p/alias", [dependency, root], root), ["function", "value"]);
 });
+
+test("reader refusals keep the first selected provider even when a declaration has several names", () => {
+    const modules = sample("export declare function first(): string; export declare function second(): string;", ["first", "second"]);
+    const [{ instance, module, items }] = modules;
+    const sites = items.map(({ id, name }) => ({ id, instance, module, name })).reverse();
+    const rows = [...linkSteps(sites, modules, { loads: () => false, contentOf })];
+    assert.deepEqual(rows, [["refuse", sites[0].name + " of " + instance + " is in a copy of sample that the output cannot load.", sites[0].id]]);
+});

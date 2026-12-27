@@ -404,9 +404,14 @@ export function selectLinks(request: JavaScriptRequest, shapes: Shapes, supplied
             } else if (link.form.native && lendsTask(program, external, links.native)) problem = " gets a task that it does not own";
         }
         if (problem === null) continue;
-        const demand = rowAt(request.selection.demand, request.providerUses.at(position));
-        const refusal = new Refusal(codeProvider, concat(external.name, problem), siteOf(program, demand.origin));
-        return demand.body === null ? refusal : inBody(program, demand.body, refusal);
+        return providerRefusal(request, position, concat(external.name, problem));
     }
     return move(links);
+}
+
+// Reader and backend refusals use the same requesting operation.
+export function providerRefusal(request: JavaScriptRequest, position: uint32, message: string): Refusal {
+    const demand = rowAt(request.selection.demand, request.providerUses.at(position));
+    const refusal = new Refusal(codeProvider, message, siteOf(request.program, demand.origin));
+    return demand.body === null ? refusal : inBody(request.program, demand.body, refusal);
 }

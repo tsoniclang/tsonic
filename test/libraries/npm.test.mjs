@@ -421,7 +421,7 @@ test("the output has to load the package that was described", () => {
         writeFileSync(join(at, name), content);
     }
     const { stderr } = build(cwd, { output: "inner/out" }, 1);
-    assert.match(stderr, /^tsonic\.json JS_PROVIDER version of \S+ is in a copy of words that the output cannot load\.\n$/);
+    assert.match(stderr, /^main\.ts:1:69 JS_PROVIDER version of \S+ is in a copy of words that the output cannot load\.\n$/);
     build(cwd, { output: "outer/deep/out" });
     assert.equal(execute(cwd, 'await import("./outer/deep/out/start.mjs");').stdout, "");
 });
@@ -500,4 +500,20 @@ test("a package's listed number and truth inputs are checked before the call", (
         const source = using + `export function value(n: float64, flag: boolean): float64 { return pick(${inputs}); }`;
         built({ limited }, source, ["value"], { reject: /EXTERNAL03/ });
     }
+});
+
+test("an imported Camera and its copy have one identity, unlike a second Camera", () => {
+    const output = built({ sample: {
+        types: "export declare class Camera { focus(): void; }",
+        code: "export class Camera { focus() {} }",
+    } }, `
+        import { Camera } from "sample";
+        export function same(): boolean {
+            const first = new Camera();
+            const second = first;
+            const other = new Camera();
+            return first === second && first !== other;
+        }
+    `, ["same"]);
+    exercise(output, "assert.equal(api.same(), true);");
 });
