@@ -5,6 +5,70 @@
       "noRuntime": "The test declares the native launch and checks the compiler response. Installed GPU clients exercise launch and execution.",
       "cases": [
         {
+          "name": "entry-needs-static-function",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; export function run(f: (i: uint32) => void): void { each(f); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL03", "at": "each(f)", "start": 85, "end": 92}]
+        },
+        {
+          "name": "forwarded-entry-needs-static-function",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function pass(f: (i: uint32) => void): void { each(f); } export function run(f: (i: uint32) => void): void { pass(f); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL03", "at": "pass(f)", "start": 142, "end": 149}]
+        },
+        {
+          "name": "known-caller-does-not-bind-entry",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; export function run(f: (i: uint32) => void): void { each(f); } function k(i: uint32): void {} export function go(): void { run(k); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL03", "at": "each(f)", "start": 85, "end": 92}]
+        },
+        {
+          "name": "entry-captured-function",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; export function run(f: (i: uint32) => void): void { each(i => f(i)); }"},
+            {
+              "instance": "app", "module": "native.ts",
+              "text": "export declare function each(f: (i: uint32) => void): void;",
+              "named": [
+                {"id": "test#each", "name": "each", "facts": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}}
+              ]
+            }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [{"code": "KERNEL03", "at": "f", "start": 95, "end": 96}]
+        },
+        {
           "name": "two-arrows",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": "import { each } from \"./native\"; function touch<T>(x: T): void {} export function run(): void { each(i => touch(i)); each(j => touch(j + 1)); }"},
