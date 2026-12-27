@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkTargetReads } from "./target-reads.mjs";
+
+function check(text, dependencies = []) {
+    checkTargetReads(new Map([["emit/reader.ts", text], ...dependencies]));
+}
+
+test("part 24 permits reading the shared answers and writing target-owned data", () => {
+    check(`
+        import { Id } from "@base/identity/id";
+        import type { Verified as Checked } from "@core/bodies/verified";
+        import type { OperationRow } from "@core/operations/operation";
+        import type { TypeId } from "@types/rows/type-rows";
+        import type { Program } from "@program/rows/program";
+        import type { SlotAccess } from "@program/reads/slot-access";
+        import type { Supply } from "@program/targets/supply";
+        import type { LoanFlow } from "@program/loans/flow";
+        import { identifierStart } from "@patterns/characters";
+        export function read(body: Checked, p: Program, t: TypeId, links: Supply, slots: SlotAccess, flow: LoanFlow) {
+            const local = { rows: 0 };
+            local.rows += 1;
+            return body.reached(new Id<OperationRow>(0)) && p.copies(t) && !links.repeated(0) && identifierStart(65);
+        }
+    `);
+});
+
+test("part 24 follows type-only imports, relative dependencies and re-exports", () => {
+    assert.throws(() => check('import type { Result } from "./barrel.js";', [
+        ["emit/barrel.ts", 'export { Facts as Result } from "@core/bodies/verified";']
+    ]), /Facts/);
+    assert.throws(() => check('import "./helper.js";', [
+        ["emit/helper.ts", 'export * from "@verify/checks/verify";']
+    ]), /verify\/checks\/verify/);
+    assert.throws(() => check('import type { ProgramRows } from "@program/rows/program";'), /ProgramRows/);
+    assert.throws(() => check('import type { Invented } from "@program/targets/supply";'), /Invented/);
+    assert.throws(() => check('type Proof = import("@verify/checks/verify").Result;'), /verify\/checks\/verify/);
+});
+
+test("part 24 denies private constructors, table access and changes through aliases", () => {
+    const imports = 'import { Verified as V } from "@core/bodies/verified"; import type { Program as P } from "@program/rows/program";';
+    assert.throws(() => check(imports + 'const A = V; new A();'), /construct.*Verified/);
+    assert.throws(() => check(imports + 'function f(p: P){const q=p; return q.rows;}'), /Program.rows/);
+    assert.throws(() => check(imports + 'function f(p: P){const { rows } = p; return rows;}'), /Program.rows/);
+    assert.throws(() => check(imports + 'function f(p: P){return p["rows"];}'), /Program.rows/);
+    assert.throws(() => check(imports + 'function f(p: P){p.main = null;}'), /write/);
+    assert.throws(() => check(imports + 'function f(p: P){const v=p.main; if (v) v.position++;}'), /write/);
+});
+
+test("part 24 rejects release-list matching and missing required facts treated as false", () => {
+    const reader = 'import type { Verified } from "@core/bodies/verified"; function read(body: Verified) {';
+    assert.throws(() => check(reader + 'return body.facts.lists.at(0) === body.facts.lists.at(1);}'), /Verified.facts/);
+    assert.throws(() => check(reader + 'const selected = body.reached(0); return selected ?? false;}'), /required/);
+    assert.throws(() => check(reader + 'return body?.reached(0) || false;}'), /required/);
+    check(reader + 'const flag = local(); return flag ?? false;} function local(){return true;}');
+});

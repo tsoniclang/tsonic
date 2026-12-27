@@ -1,0 +1,356 @@
+// Part 24 section 1. This is the shared import boundary for the four writers.
+// Names here permit reading. Only the smaller set below permits construction.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+
+const shared = fileURLToPath(new URL("../../src", import.meta.url));
+const words = text => new Set(text.split(/\s+/).filter(Boolean));
+const modules = new Map();
+function allow(path, names) {
+    const symbols = modules.get(path) ?? new Set();
+    for (const name of words(names)) symbols.add(name);
+    modules.set(path, symbols);
+}
+
+allow("base/identity/arena", `Arena`);
+allow("base/identity/id", `Id`);
+allow("base/identity/list", `IdList`);
+allow("base/identity/pair-index", `PairIndex`);
+allow("base/identity/table", `Table`);
+allow("base/identity/sets", `IdSet SetId noMembers IdSets`);
+allow("base/identity/uint32-vector", `Uint32Vector zeros`);
+allow("base/order/circles", `Circles`);
+allow("base/order/graph", `Graph`);
+allow("base/order/order", `nextMergeWidth OrderedPositions`);
+allow("base/order/range", `fits`);
+allow("base/order/stack", `editLast`);
+allow("base/text/digits", `digit base appendNumber numberEnd`);
+allow("base/text/scalar-rows", `numberAt rowOf has`);
+allow("base/text/text-index", `TextIndex`);
+allow("platform/bits", `NumericBits`);
+allow("platform/text", `unitWidth width16 usesUtf16 length16 width8 hasScalar SourceText`);
+allow("patterns/characters", `decimal identifierStart identifierPart`);
+allow("patterns/pattern", `PatternFlags PatternText PatternMistake`);
+allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainUInt8 domainUInt16 domainUInt32 domainUInt64
+    domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
+    librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
+    librarySequence libraryAsyncSequence libraryError libraryMap librarySet libraryPosition libraryRegExp
+    libraryMatch libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
+    shareable TransferCapability movable copyable implicitlyCopyable`);
+allow("types/domains/domains", `Kind kindInt8 kindInt16 kindInt32 kindInt64 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindFloat16 kindBFloat16
+    kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
+    kindGuard kindTask kindSequence kindAsyncSequence kindError kindMap kindSet kindPosition kindRegExp kindMatch
+    kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindEntry kindStaticValue kindCallable
+    kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements hasEntries grows steps
+    produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
+    convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`);
+allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
+allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultKey faultForeign faultOrder
+    faultSeparator faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
+    NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
+    relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity comparePosition
+    CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
+allow("types/domains/value", `Scalar zeroBits truth`);
+allow("types/builtins/operations", `familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtErrorText
+    builtWeaken builtUpgrade builtLoad builtStore builtLock builtCount builtAdd builtInsert builtAppend
+    builtAppendOwned builtPop builtRemove builtExchange builtClear builtReserve builtResize appends builtPart
+    builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
+    builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount
+    builtCharacterCount builtCompare builtContains builtStartsWith builtEndsWith builtSplit builtReplaceAll
+    builtTrim builtUpper builtLower builtToBytes builtStart builtEnd builtFind builtFindLast builtSlice
+    builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtParse builtFromCode builtFromBytes
+    builtRegExp builtTest builtMatch builtMatches builtSwap builtSwapAll builtRewrite builtRewriteAll builtDivide
+    builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
+    builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
+    BuiltIn`);
+allow("core/storage/block", `Block`);
+allow("core/storage/constant", `ScalarConstant TextConstant PatternConstant AbsentConstant AggregateConstant ChangedElement FilledConstant
+    CallableConstant Constant ConstantId`);
+allow("core/storage/delivery", `Delivery`);
+allow("core/storage/key", `InstanceKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
+    ExternalId ModuleConstantId`);
+allow("core/storage/layout", `hidden resource laidOut FieldDeclaration Field ClassForm ClassLayout RecordLayout InterfaceLayout Requirement
+    FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType Cleanup`);
+allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
+allow("core/storage/origin", `roleAcknowledged roleWritten roleTransfer roleImplicitCopy roleTemporary roleArgument roleReceiver roleResult
+    roleClosing roleCondition roleOmitted roleSuspension Origin OriginRole`);
+allow("core/storage/place", `FieldStep ElementStep EntryStep ArmStep TargetStep PayloadStep MemberField SharedStep Step stepType selector
+    PlaceRoot Place PlaceId Operand Taken`);
+allow("core/storage/run", `Run`);
+allow("core/storage/signature", `Definition Input CallSignature`);
+allow("core/storage/slot", `InputSlot CaptureSlot SlotUse localSlot constantSlot temporarySlot resultSlot loopSlot SlotRole SlotName Slot
+    SlotId isLoop isLocal isResult isTemporary`);
+allow("core/operations/build", `Begin Complete ArrayBuild ArrayFill Capture ClosureBuild InterfaceBuild Widen Join Quoted Build`);
+allow("core/operations/control", `Scope Choose Loop Handler Finalizer Protect ReturnExit BreakExit ContinueExit ThrowExit Exit Leave Start
+    Background Await Yield Advance Control`);
+allow("core/operations/operation", `Operation OperationRow OperationId`);
+allow("core/operations/parts", `Unpack NamedElement OtherElements UnpackList Parts partsOf`);
+allow("core/operations/split", `Split`);
+allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
+allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Find Compute`);
+allow("core/operations/call", `SlotTarget ValueTarget BuiltInTarget Target bodyOfTarget externalOfTarget Call elementUse`);
+allow("core/bodies/function", `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`);
+allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);
+allow("program/rows/attributes", `AttributeMember AttributeSubject AttributeArgument Attribute Inputs Attributes attrInline attrAlign attrCname
+    attrDeprecated CoreMarker attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter
+    AttributePlace`);
+allow("program/rows/kernels", `FixedFunction KernelBinding KernelInstance KernelCapture KernelLaunch Kernels`);
+allow("platform/choice", `Choice isLeft leftValue rightValue`);
+allow("platform/core", `isUint32 invalidRange uint32 int32 float64 borrow mut owned origins ImplicitlyCopyable move is Error`);
+allow("platform/ieee", `FloatCodec createFloatCodec packFloat unpackFloat`);
+allow("platform/input", `ByteWidth InputBytes holdBytes requestWidth narrowWidth byteWidth`);
+allow("platform/list", `List createList rowCount rowAt editRow appendRow replaceRow exchangeRow swapRows popRow`);
+allow("platform/names", `Names createNames nameCount findName nameAt internName`);
+allow("platform/strings", `validLabel unitLength scalarAt sliceUnits startsAt findUnits lastUnits`);
+allow("platform/unicode", `TextPieces createText appendText appendScalar finishText removePart`);
+allow("platform/utf8", `decodeSource`);
+allow("platform/wide", `Wide wideWord wideInteger truncateWide appendDigit addWide subtractWide multiplyWide quotientWide remainderWide
+    andWide orWide xorWide invertWide negateWide shiftLeftWide shiftRightWide signedWide unsignedWide compareWide
+    wideLength lowWord wideBits`);
+allow("platform/words", `hashPair`);
+
+allow("types/rows/type-rows", "Type TypeId TypeRow TypeRange Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId");
+allow("types/rows/origins", "ResultBinding ResultBindingId ResultMode Provider ResultOrigin OriginExtent valueMode readMode mutableMode");
+allow("types/rows/type-names", "TypeKind typeName");
+allow("types/formation/formation", "Types");
+allow("syntax/tokens/operators", "Operator");
+allow("source/project", "ModuleId ModuleKey");
+allow("source/position", "Position");
+allow("source/span", "Span");
+allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
+allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
+    subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
+    calledForeign calledOverlapping AboveMinimum Residual Condition Requires AnyThread ProgramThread InputThread ThreadFact Category
+    categoryValue categoryOwner categoryHandle Identity Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
+    AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`);
+allow("core/operations/control", "Item Element Entry Scalar Produce");
+allow("core/operations/compute", "Comparison below through");
+allow("core/bodies/function", "Constructor constructorForm");
+allow("core/bodies/body", "Body Result");
+allow("core/bodies/edge", "Edge EdgeWay wayCompleted wayFailed wayClosed wayLeft wayYes wayNo wayEnded");
+allow("core/bodies/fillers", "Fillers wholeSlot behind filled");
+allow("core/bodies/inputs", "SlotInput Inputs InputRun OperationInputs resultOf returnedTo partSlots");
+allow("core/bodies/walk", "blocksOf Cursor last suspends");
+allow("core/bodies/verified", `Verified FunctionEnd Effect LivePlace Frame FrameDelivery Support SupportId Use Conversion Prefix PrefixSource Direct Arm
+    NeverFails ReleaseFailureOnly WrittenFailurePossible Read Change Take Put Lend End`);
+allow("core/bodies/release", `Release ReleaseId Flag FlagId FlagChange always Always ByFlag IfReady ScopeExit
+    Action ActionId RunEnd Select Install EndRemaining Lose ActionWork RemainingParts RemainingPartsId
+    Whole Fields Range Unclaimed Result LivePlace Frame FrameDelivery Support SupportId`);
+allow("core/bodies/ways", `StartId Start EnterBody Empty Edge Replace Shorten Suspend FailedEnd Context Closing ClosingId Waiting WaitingId
+    Destination Route RouteId Possible Impossible Proof Answer Action ActionId Replacement Reason Arrival`);
+allow("program/rows/program", "Program");
+allow("program/rows/body-list", "BodyList SlotSpace");
+allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
+allow("program/rows/order", "written allOperations");
+allow("program/rows/outline", "Outline Spot");
+allow("program/rows/operands", "Operands");
+allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots");
+allow("program/reads/read-rule", "Placement Original Moment");
+allow("program/reads/nesting", "Placement placement");
+allow("program/types/type-contents", "TypeContents");
+allow("program/loans/flow", "LoanFlow");
+allow("program/loans/nodes", "inputCount");
+allow("program/loans/sources", "LoanSources");
+allow("program/loans/table", "LentPlace LoanEdge");
+allow("program/targets/reach", "select Selection SelectionIssue ById ByName Demand Entry");
+allow("program/targets/callers", "startsTask uses");
+allow("program/targets/outside", "Outside");
+allow("program/targets/frames", "Frame");
+allow("program/targets/stays", "Stays Mark");
+allow("program/targets/regions", "Region Regions");
+allow("program/targets/cases", "Case Cases");
+allow("program/targets/releases", "Projection project");
+allow("program/targets/type-names", "TypeNames");
+allow("program/targets/supply", "Supply");
+allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
+allow("program/targets/shared-owners", "SharedOwners");
+allow("program/targets/releasing", "Releasing releasedElement");
+
+const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Inputs Operands Fillers Outline Cursor SlotNumbers");
+const fields = new Map([
+    ["Program", words(`main entries attributes kernels aliases site position name types type modules module instances instance closure closures
+        constant constants component components value values delivery deliveries externals external inputs input fields field fieldsOf classLayout recordLayout
+        interfaceLayout requirementAt cleanup copies sendable shareable requiresFinish endKind`)],
+    ["Verified", words(`body row starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
+        live frame uses conversion request prefix state project`)],
+    ["Body", words("inputs captures result root rootScope error row operation")],
+    ["Supply", words("at repeated")],
+    ["Types", words(`at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+        resultBinding resultBindingId name fixed length`)]
+]);
+
+function canonical(file) {
+    return existsSync(file) ? realpathSync(file) : resolve(file);
+}
+function sharedPath(file) {
+    const rel = relative(shared, file);
+    if (rel === ".." || rel.startsWith(".." + sep)) return undefined;
+    return rel.replaceAll(sep, "/").replace(/\.[cm]?[tj]s$/, "");
+}
+
+// Resolve .js imports to their .ts sources, exactly as for the writer build.
+// Source texts supplied in memory take precedence over disk files.
+function load(files, root) {
+    const sources = new Map();
+    for (const [name, text] of files instanceof Map ? files : files.map(name => [name, undefined])) {
+        const file = canonical(resolve(root, name));
+        sources.set(file, text ?? readFileSync(file, "utf8"));
+    }
+    const options = {target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+        noLib: true, types: [], allowJs: true, strictNullChecks: true, noEmit: true, paths: { "@*": [shared + "/*"] }};
+    const host = ts.createCompilerHost(options);
+    const directories = new Set();
+    for (const file of sources.keys()) {
+        for (let d = dirname(file); !directories.has(d); d = dirname(d)) directories.add(d);
+    }
+    const disk = host.getSourceFile.bind(host);
+    host.getSourceFile = (name, version, ...args) => sources.has(name)
+        ? ts.createSourceFile(name, sources.get(name), version, true)
+        : disk(name, version, ...args);
+    host.fileExists = path => sources.has(path) || ts.sys.fileExists(path);
+    host.directoryExists = path => directories.has(path) || ts.sys.directoryExists(path);
+    const program = ts.createProgram([...sources.keys()], options, host);
+    return { program, sources };
+}
+
+function moduleName(checker, specifier) {
+    const declaration = checker.getSymbolAtLocation(specifier)?.valueDeclaration;
+    if (declaration) return sharedPath(canonical(declaration.getSourceFile().fileName));
+    const path = specifier.text;
+    if (path.startsWith("@")) return path.slice(1).replace(/\.[jt]s$/, "");
+    if (!path.startsWith(".") && !path.startsWith("/")) return undefined;
+    return sharedPath(canonical(resolve(dirname(specifier.getSourceFile().fileName), path)));
+}
+
+function namesOf(node) {
+    if (ts.isImportTypeNode(node)) return node.qualifier ? [node.qualifier.getText().split(".")[0]] : [];
+    if (ts.isImportEqualsDeclaration(node)) return [];
+    const clause = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
+    if (!clause || !("elements" in clause)) return [];
+    const names = clause.elements.map(element => (element.propertyName ?? element.name).text);
+    if (node.importClause?.name) names.push("default");
+    return names;
+}
+
+function specifierOf(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
+    if (ts.isImportTypeNode(node)) return node.argument.literal;
+    if (ts.isImportEqualsDeclaration(node)) return node.moduleReference.expression;
+    if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === "require"))) return node.arguments[0];
+}
+
+function checkImport(node, checker, fail) {
+    const specifier = specifierOf(node);
+    if (!specifier) return;
+    if (!ts.isStringLiteralLike(specifier)) return fail(node, "nonliteral dependency");
+    const path = moduleName(checker, specifier);
+    if (path === undefined) {
+        if (specifier.text.startsWith(".") && !checker.getSymbolAtLocation(specifier)) fail(node, "unresolved dependency " + specifier.text);
+        return;
+    }
+    const names = namesOf(node);
+    if (names.length === 0) return fail(node, "named imports required for @" + path);
+    for (const name of names) {
+        if (!modules.get(path)?.has(name)) fail(node, "unlisted @" + path + "." + name);
+    }
+}
+
+// Resolve the receiver type, rather than assuming that any property named
+// "rows" belongs to the compiler. Local writer records have no restrictions.
+function owners(checker, expr) {
+    const type = checker.getNonNullableType(checker.getTypeAtLocation(expr));
+    const result = [];
+    for (const part of type.isUnionOrIntersection() ? type.types : [type]) {
+        const symbol = part.getSymbol();
+        const file = symbol?.declarations?.[0]?.getSourceFile().fileName;
+        const path = file && sharedPath(file);
+        if (path) result.push({path, name: symbol.name, type: part});
+    }
+    return result;
+}
+
+function assignment(node) {
+    const parent = node.parent;
+    if (ts.isParenthesizedExpression(parent)) return assignment(parent);
+    if (ts.isDeleteExpression(parent)) return true;
+    if (ts.isPostfixUnaryExpression(parent) || ts.isPrefixUnaryExpression(parent)) {
+        return parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken;
+    }
+    return ts.isBinaryExpression(parent) && parent.left === node &&
+        parent.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && parent.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
+}
+
+function checkMember(checker, node, expr, key, fail) {
+    for (const {path, name, type} of owners(checker, expr)) {
+        const label = name + "." + key;
+        if (assignment(node)) fail(node, "write to " + label);
+        if (path.startsWith("base/") || path.startsWith("platform/")) continue;
+        const declared = type.getProperty(key)?.declarations?.[0];
+        const permitted = fields.get(name);
+        if (!modules.get(path)?.has(name) || !key || (permitted && !permitted.has(key))) {
+            fail(node, "unlisted member " + label);
+        } else if (declared && ts.getCombinedModifierFlags(declared) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) {
+            fail(node, "private member " + label);
+        } else if (!permitted && !declared) fail(node, "unknown member " + label);
+        else if (declared && ts.isMethodDeclaration(declared) && declared.parameters.some(p =>
+            p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))) fail(node, "write through " + label);
+    }
+}
+
+function required(checker, expr, seen = new Set()) {
+    if (seen.has(expr)) return false;
+    seen.add(expr);
+    if (ts.isParenthesizedExpression(expr) || ts.isNonNullExpression(expr) || ts.isAsExpression(expr)) return required(checker, expr.expression, seen);
+    if (ts.isIdentifier(expr)) {
+        const declaration = checker.getSymbolAtLocation(expr)?.valueDeclaration;
+        return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer && required(checker, declaration.initializer, seen);
+    }
+    if (ts.isCallExpression(expr)) return required(checker, expr.expression, seen);
+    if (!ts.isPropertyAccessExpression(expr) && !ts.isElementAccessExpression(expr)) return false;
+    return owners(checker, expr.expression).some(owner => /^(core|program)\//.test(owner.path)) || required(checker, expr.expression, seen);
+}
+
+function use(checker, node, fail) {
+    checkImport(node, checker, fail);
+    if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
+        for (const {path, name} of owners(checker, node.expression)) {
+            if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)) {
+                fail(node, "cannot construct " + name);
+            }
+        }
+    } else if (ts.isPropertyAccessExpression(node)) checkMember(checker, node, node.expression, node.name.text, fail);
+    else if (ts.isElementAccessExpression(node)) {
+        const key = ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : "";
+        checkMember(checker, node, node.expression, key, fail);
+    } else if (ts.isObjectBindingPattern(node)) {
+        for (const field of node.elements) {
+            const key = (field.propertyName ?? field.name).text;
+            checkMember(checker, field, node, field.dotDotDotToken ? "" : key, fail);
+        }
+    } else if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+        node.operatorToken.kind === ts.SyntaxKind.BarBarToken) && node.right.kind === ts.SyntaxKind.FalseKeyword &&
+        required(checker, node.left)) fail(node, "missing required answer treated as false");
+}
+
+export function checkTargetReads(files, root = process.cwd()) {
+    const {program, sources} = load(files, root);
+    const checker = program.getTypeChecker();
+    const problems = [];
+    for (const source of program.getSourceFiles()) {
+        if (!sources.has(source.fileName) && (sharedPath(source.fileName) || program.isSourceFileFromExternalLibrary(source))) continue;
+        function fail(node, message) {
+            const position = source.getLineAndCharacterOfPosition(node.getStart(source));
+            problems.push(relative(root, source.fileName) + ":" + (position.line + 1) + " " + message);
+        }
+        function visit(node) {
+            use(checker, node, fail);
+            ts.forEachChild(node, visit);
+        }
+        visit(source);
+    }
+    assert.equal(problems.length, 0, problems.join("\n"));
+}
