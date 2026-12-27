@@ -9,6 +9,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
+import type { ComparisonAnswers } from "../state/evidence.js";
 import type { Misuse } from "./journal.js";
 
 const closures: uint32 = 0x8000_0000;
@@ -338,7 +339,7 @@ class Propagation {
 
 // Each registration names an input of the requested comparison. Register both
 // operands before settling any callers. There is no multiplication of may sets.
-export class Comparisons {
+export class Comparisons implements ComparisonAnswers {
     private positions: PairIndex;
     private subjects: PairIndex;
     private keys: PairIndex;
@@ -450,9 +451,12 @@ export class Comparisons {
 
     complete(): boolean { return this.settled; }
 
-    covers(id: RequestId, edge: uint32): boolean {
-        if (!this.settled) return false;
-        const row = rowAt(this.rows, id.position);
+    pointAt(index: uint32): uint32 { return this.at(index).point; }
+    settledAt(index: uint32): boolean { return this.settled && this.answers.reached(index); }
+
+    accounts(index: uint32, edge: uint32): boolean {
+        if (!this.settledAt(index)) return false;
+        const row = rowAt(this.rows, index);
         return row.positions.lookup(edge, 0) !== null;
     }
 

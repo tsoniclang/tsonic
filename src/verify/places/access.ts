@@ -11,7 +11,7 @@ import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { ArmStep, ElementStep, EntryStep, FieldStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
 import { InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
-import type { Region, RegionId, Regions } from "../../flow/regions.js";
+import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
@@ -20,6 +20,9 @@ import { addEnd, by, Entry, Reach, Reached, Touch, Way } from "../state/entries.
 import type { Crossings } from "../effects/crossings.js";
 import type { Evidence } from "../state/evidence.js";
 import { landings, loanCells, positionCells, supportIn, usualIn } from "../state/inside.js";
+import type { Records } from "./records.js";
+import type { Comparisons } from "./demands.js";
+import { cuts, independent } from "./overlap.js";
 import { Makers } from "../state/makers.js";
 import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
@@ -31,7 +34,9 @@ export class Ledger {
     readonly body: borrow<Body, course>;
     readonly evidence: borrow<Evidence, course>;
     readonly inputs: borrow<OperationInputs, course>;
-    readonly scopes: borrow<Scopes, scopes>;
+    readonly scopes: borrow<Scopes, records>;
+    readonly comparisons: borrow<Comparisons, records>;
+    point: uint32 | null;
     readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, course>;
     supports: Supports;
@@ -66,13 +71,15 @@ export class Ledger {
     // What the current operation has cost.
     work: uint32;
 
-    constructor(course: Course, scopes: Scopes, suppliers: Suppliers) {
+    constructor(course: Course, records: Records, suppliers: Suppliers) {
         const body: borrow<Body> = course.body;
         const evidence: borrow<Evidence> = course.evidence;
         this.inputs = course.inputs;
         this.body = body;
         this.evidence = evidence;
-        this.scopes = scopes;
+        this.scopes = records.scopes;
+        this.comparisons = records.comparisons;
+        this.point = null;
         this.suppliers = suppliers;
         this.storage = new Storage(body, evidence);
         this.supports = new Supports();
@@ -116,6 +123,8 @@ export class Ledger {
         this.work = 0;
         this.unlocked.clear();
     }
+
+    operation(): OperationId { return new Id<OperationRow>(this.now); }
 
     waits(slot: SlotId): boolean { return this.suppliers.fillers.waits(slot); }
 
@@ -351,8 +360,9 @@ export class Ledger {
             const places = landings(this.storage, this.supports, held, entry, type);
             for (let at: uint32 = 0; at < rowCount(places); at += 1) {
                 const row: Reached = rowAt(places, at);
-                const all = this.supports.cells.union(used, row.way.through);
-                const needed = this.supports.cells.union(needs, row.way.needs);
+                const separate = independent(entry);
+                const all = this.supports.cells.union(separate ? place.way.through : used, row.way.through);
+                const needed = this.supports.cells.union(separate ? place.way.needs : needs, row.way.needs);
                 addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view)));
             }
         }
@@ -383,25 +393,27 @@ export class Ledger {
     private test(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, at: Reached, touch: Touch): void {
         if (!touch.changes && this.waits(this.rootOf(cell))) return;
         const support = held.get(cell);
-        if (support === null || this.supports.at(support).broken()) return;
+        if (support === null) return;
         const count = this.supports.entryCount(support);
         this.work += count;
+        const root = this.rootOf(cell);
+        const by = this.breaker(root);
+        let conflicts = new IdList<Entry>();
         for (let position: uint32 = 0; position < count; position += 1) {
             const entry = this.supports.entryAt(support, position);
-            if (!this.ends(entry, at.region, touch)) continue;
-            // The finding about the loop says it.
+            if (!cuts(this.storage.regions, this.supports, entry, at.region, touch)) continue;
             if (this.follows(held, cell, support)) return;
-            const root = this.rootOf(cell);
             if (this.guards.at(root.position) !== 0) {
                 this.unlocked.append(root);
                 return;
             }
-            const by = this.breaker(root);
-            held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(by)));
-            this.makers.broken(cell, by, entry.region);
-            this.list(cell);
-            return;
+            conflicts.append(this.supports.entryId(support, position));
+            this.makers.broken(cell, by, entry);
         }
+        if (conflicts.count() === 0) return;
+        const changed = this.supports.conflicts(support, conflicts, new Id<OperationRow>(by));
+        held.set(cell, changed);
+        this.list(cell);
     }
 
     // A loan that begins breaks the others as if it had not waited. One that was made after it is broken now.
@@ -429,16 +441,6 @@ export class Ledger {
         this.begun = null;
     }
 
-    // Whether the loan does not allow this. A change inside of a place does not touch who holds it or only looks for it, but
-    // a change of a loan on the way to it does.
-    private ends(entry: Entry, region: RegionId, touch: Touch): boolean {
-        const regions: borrow<Regions> = this.storage.regions;
-        if (entry.access.pins) return touch.changes && touch.whole && (regions.reaches(entry.region, region) || this.passes(entry, region));
-        if (touch.shallow) return entry.access.changes && regions.reaches(region, entry.region);
-        if (!touch.changes && !entry.access.changes) return false;
-        return regions.overlaps(entry.region, region) || (touch.whole && this.passes(entry, region));
-    }
-
     // Whether the loan in the cell came from the source of a loop that the current operation does not allow, or the source from it.
     private follows(this: mut<Ledger>, held: Lending, cell: RegionId, support: SupportId): boolean {
         for (let position: uint32 = 0; position < this.unlocked.count(); position += 1) {
@@ -451,40 +453,44 @@ export class Ledger {
         return false;
     }
 
-    // Whether everything that the loan depends on came inside of an owned input. The frame of the body does not matter to it.
-    private carried(support: SupportId): boolean {
-        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
-            const region = this.supports.entryAt(support, position).region;
-            const slot: Slot = this.body.rows.slots.at(this.rootOf(region));
-            if (!is<InputSlot>(slot.role) || !slot.content.owned() || !this.storage.behind(region)) return false;
-        }
+    // A caller loan needs a retention guarantee. A direct projection of a
+    // frame owner keeps its identity through the saved place and its indices.
+    private supported(this: mut<Ledger>, slot: SlotId, id: Id<Entry>, crossings: mut<Crossings>): boolean {
+        const entry = this.supports.entry(id);
+        const root = this.rootOf(entry.region);
+        const owner: Slot = this.body.rows.slots.at(root);
+        if (!owner.content.owned() || this.evidence.guard(owner.type)) return false;
+        if (!this.storage.behind(entry.region)) return true;
+        const role = owner.role;
+        if (!is<InputSlot>(role)) return false;
+        const point = this.point;
+        if (point !== null) crossings.add(slot, this.operation(), role.position, point, id);
         return true;
     }
 
-    private note(support: SupportId, slot: SlotId, crossings: mut<Crossings>): void {
-        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
-            const region = this.supports.entryAt(support, position).region;
-            const role = this.body.rows.slots.at(this.rootOf(region)).role;
-            if (!is<InputSlot>(role)) throw new Error("Expected an input");
-            crossings.add(slot, new Id<OperationRow>(this.now), role.position);
+    // A mixed support can keep one grant across the wait and lose another.
+    // The later use or end decides which losses are observable.
+    private crossing(this: mut<Ledger>, held: mut<Lending>, slot: SlotId, cell: RegionId, crossings: mut<Crossings>): void {
+        const support = this.supportOf(held, cell);
+        const count = this.supports.entryCount(support);
+        this.work += 1 + count;
+        let lost = new IdList<Entry>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const id = this.supports.entryId(support, i);
+            if (this.supports.entry(id).status.cut !== null || this.supported(slot, id, crossings)) continue;
+            lost.append(id);
         }
+        if (lost.count() === 0 || this.follows(held, cell, support)) return;
+        if (this.guards.at(slot.position) !== 0) {
+            this.unlocked.append(slot);
+            return;
+        }
+        const by = this.operation();
+        const cut = this.supports.conflicts(support, lost, by);
+        this.store(held, cell, cut);
+        this.list(cell);
     }
 
-    // Whether the loan in this cell is one of a temporary in which there is no loan.
-    private framed(this: mut<Ledger>, held: Lending, slot: SlotId): boolean {
-        const temporary = this.body.rows.slots.at(slot).content.owned() ? null : this.suppliers.temporary(slot);
-        if (temporary === null) return false;
-        const cells = this.storage.ofSlot(temporary);
-        this.work += cells.count();
-        for (let position: uint32 = 0; position < cells.count(); position += 1) {
-            const inside = this.supportOf(held, cells.at(position));
-            if (this.supports.entryCount(inside) !== 0) return false;
-        }
-        return true;
-    }
-
-    // The frame of a body that waits can move to another place. That breaks every loan of something in it, and every loan that
-    // came with a parameter. One that came inside of an owned input stays, and is noted.
     suspend(this: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {
         for (let position: uint32 = 0; position < this.lenders.count(); position += 1) {
             const slot = this.lenders.at(position);
@@ -496,21 +502,7 @@ export class Ledger {
             while (next !== null) {
                 const cell: RegionId = next;
                 next = this.storage.after(cell);
-                const support = this.supportOf(held, cell);
-                this.work += 1 + this.supports.entryCount(support);
-                if (this.supports.at(support).broken()) continue;
-                if (this.carried(support)) {
-                    this.note(support, slot, crossings);
-                    continue;
-                }
-                if (this.framed(held, slot) || this.suppliers.lasts(slot) || this.follows(held, cell, support)) continue;
-                if (isLoop(this.body.rows.slots.at(slot))) {
-                    this.unlocked.append(slot);
-                    continue;
-                }
-                const cut = this.supports.brokenBy(support, new Id<OperationRow>(this.now));
-                this.store(held, cell, cut);
-                this.list(cell);
+                this.crossing(held, slot, cell, crossings);
             }
         }
     }
@@ -580,14 +572,5 @@ export class Ledger {
         }
         while (this.struck.count() > kept) this.struck.pop();
         return found;
-    }
-
-    // Whether the loan was made through a loan in this place.
-    private passes(entry: Entry, region: RegionId): boolean {
-        const count = this.supports.cells.count(entry.way.through);
-        for (let position: uint32 = 0; position < count; position += 1) {
-            if (this.storage.regions.overlaps(this.supports.cells.at(entry.way.through, position), region)) return true;
-        }
-        return false;
     }
 }

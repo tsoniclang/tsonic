@@ -31,8 +31,8 @@ export function halves(ledger: mut<Ledger>, row: Split, split: uint32, loans: mu
         const whole = ledger.storage.typed(place, slot.type);
         const low = ledger.storage.half(whole, split, false);
         const high = ledger.storage.half(whole, split, true);
-        first = ledger.supports.withEntry(first, new Entry(low, entry.access, entry.way.seen(null)));
-        second = ledger.supports.withEntry(second, new Entry(high, entry.access, entry.way.seen(null)));
+        first = ledger.supports.withEntry(first, new Entry(low, entry.access, entry.way.seen(null), entry.status));
+        second = ledger.supports.withEntry(second, new Entry(high, entry.access, entry.way.seen(null), entry.status));
     }
     appendRow(loans, first);
     appendRow(loans, second);

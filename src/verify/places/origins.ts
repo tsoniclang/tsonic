@@ -157,7 +157,7 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
         const entry = ledger.supports.entryAt(support, position);
         const through = kept(ledger, entry.way.through, place);
         const needs = kept(ledger, entry.way.needs, place);
-        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.access, new Way(through, needs, entry.way.view)));
+        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.access, new Way(through, needs, entry.way.view), entry.status));
     }
     return result;
 }

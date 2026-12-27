@@ -11,7 +11,7 @@ import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../..
 import { appendRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Ledger } from "./access.js";
 import { calleeOf, inputOf } from "../effects/course.js";
-import { Access, by, Entry, type Reached, Way } from "../state/entries.js";
+import { Access, by, Entry, granted, type Reached, Way } from "../state/entries.js";
 import { type Lending, noSupport, type SupportId } from "../state/supports.js";
 import { landings, positionCells } from "../state/inside.js";
 
@@ -121,7 +121,8 @@ function lent(ledger: mut<Ledger>, to: SupportId, from: SupportId, way: Way, han
         const needs = ledger.supports.cells.union(entry.way.needs, way.needs);
         const access = new Access(entry.access.changes && !handed.reads, entry.access.pins, entry.access.cleans);
         const region = handed.exact ? entry.region : ledger.storage.inner(entry.region, null);
-        result = ledger.supports.withEntry(result, new Entry(region, access, new Way(through, needs, null)));
+        const status = granted(ledger.operation());
+        result = ledger.supports.withEntry(result, new Entry(region, access, new Way(through, needs, null), status));
     }
     ledger.work += count;
     return result;
