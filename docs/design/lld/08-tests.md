@@ -156,7 +156,8 @@ Clients share a runtime only for identical runtime file sets and message
 requirements. Each client gets a child namespace of its profile.
 For shared fault storage assign disjoint constant site ranges within the
 profile. Keep the embedded reader first. Bind each client's base to the
-end of the preceding range. On failure dispatch to the owning table.
+end of the preceding range by its global name. A client may have a nested
+type C0 with the same name as the first client. On failure dispatch to the owning table.
 For two clients with local site 0 the exceptions must name the respective
 source operations. Never select an active client through mutable state.
 Caller.cs reads only method names and inputs, resolves parameter
