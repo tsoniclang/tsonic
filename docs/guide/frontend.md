@@ -300,13 +300,13 @@ A backend takes the program and the names of the functions that it has to transl
 
 ## Read a program in Tsonic
 
-A backend is written in Tsonic and is compiled together with the frontend. It reads the classes of `src/program` and `src/core` directly. The [design of core and Program](../../spec/current/lld/program/checked-program.md) describes them.
+A backend is written in Tsonic and is compiled together with the frontend. [Part 0](../../spec/current/lld/program/checked-program.md) defines the checked program. [Part 24](../../spec/current/lld/24-native-targets.md) defines what a backend may read. The backend requests a selection for its entries and uses the shared answers for reachable code, loans and cleanup.
 
-[inspect.ts](../examples/inspect.ts) is a small reader. It goes through the functions of a program and finds the arguments that a call can change:
+The [inspection example](../examples/inspect.ts) lists direct calls that receive a mutable loan in a slot. It scans the stored operations of all function instances, including operations that execution may never reach.
 
 | It reads | To find |
 | --- | --- |
-| `program.rows.instances` | Every function of the program, generic ones once for each choice of types |
+| `program.rows.instances` | Each function instance, including the instances of a generic function |
 | `code.body.rows.operations` | The operations of a function |
 | `Call` | Which function is called, and the slots that hold its inputs |
 | `Borrow` | The place that was lent, and whether for reading or for change |

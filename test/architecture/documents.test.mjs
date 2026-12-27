@@ -18,9 +18,20 @@ test("all relative test imports resolve to actual inputs of the test runners", (
 });
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const pages = ["spec", "docs"].flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
-    .concat("README.md").filter(file => file.endsWith(".md"));
+const pages = ["spec", "docs", "launcher/readmes"].flatMap(folder => readdirSync(join(root, folder), { recursive: true }).map(file => join(folder, file)))
+    .concat("README.md", "launcher/README.md", "test/comparisons/libraries/README.md").filter(file => file.endsWith(".md"));
 const textOf = page => readFileSync(join(root, page), "utf8").replace(/^```[\s\S]*?^```/gm, "");
+
+test("the compiler guide quotes the source files it links to", () => {
+    const page = "docs/guide/compiler-source.md";
+    const guide = readFileSync(join(root, page), "utf8");
+    const compact = text => text.trim().replace(/\s+/g, " ");
+    const files = [...guide.matchAll(/\]\((\.\.\/\.\.\/src\/[^)]+\.ts)\)/g)];
+    const sources = files.map(([, file]) => compact(readFileSync(join(root, dirname(page), file), "utf8")));
+    const examples = [...guide.matchAll(/^```ts\n([\s\S]*?)^```/gm)];
+    assert.ok(examples.length > 0);
+    for (const [, example] of examples) assert.ok(sources.some(source => source.includes(compact(example))), example);
+});
 
 // The name that GitHub gives to a heading.
 const anchor = heading => heading.toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[^\p{L}\p{N}\- _]/gu, "").trim().replace(/ /g, "-");
