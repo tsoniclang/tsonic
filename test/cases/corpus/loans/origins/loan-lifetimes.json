@@ -95,8 +95,18 @@
             "export function f(k: A | null, other: A): int32 { let g = new V(other); if (other.n === 1) { const v: borrow<A> = other; g = new V(v); } return g.v.n; }"
           ],
           "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "temporary-loan-ends-9-loses-backing",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: A | null, other: A): int32 { let g = new V(other); if (other.n === 1) { const inner = new A(1); const v: borrow<A> = inner; g = new V(v); } return g.v.n; }"
+          ],
+          "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "g.v.n", "start": 264, "end": 269, "related": [{ "at": "let g = new V(other);", "start": 170, "end": 191 }] }
+            {"code": "LOAN02", "at": "g.v.n", "start": 288, "end": 293, "related": [{"at": "let g = new V(other);", "start": 170, "end": 191}]}
           ]
         }
       ]
@@ -248,8 +258,20 @@
             "export function f(): int32 { const r = new F(3); const o = new P(1); let s = new V(o); { const q: borrow<F> = r; s = new V(q.parsed); } return s.p.n; }"
           ],
           "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "view-through-named-loan-of-block-loses-backing",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } }",
+            "class V { p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { const o = new P(1); let s = new V(o); { const r = new F(3); const q: borrow<F> = r; s = new V(q.parsed); } return s.p.n; }"
+          ],
+          "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "s.p.n", "start": 404, "end": 409, "related": [{ "at": "let s = new V(o);", "start": 330, "end": 347 }] }
+            {"code": "LOAN02", "at": "s.p.n", "start": 404, "end": 409, "related": [{"at": "let s = new V(o);", "start": 310, "end": 327}]}
           ]
         },
         {
@@ -276,8 +298,20 @@
             "export function f(): int32 { const r = new P(3); const o = new P(1); let s = new V(o); { const v = new V(r); s = new V(v.p); } return s.p.n; }"
           ],
           "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "view-through-named-view-of-block-loses-backing",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } }",
+            "class V { p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { const o = new P(1); let s = new V(o); { const r = new P(3); const v = new V(r); s = new V(v.p); } return s.p.n; }"
+          ],
+          "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "s.p.n", "start": 395, "end": 400, "related": [{ "at": "let s = new V(o);", "start": 330, "end": 347 }] }
+            {"code": "LOAN02", "at": "s.p.n", "start": 395, "end": 400, "related": [{"at": "let s = new V(o);", "start": 310, "end": 327}]}
           ]
         },
         {
@@ -349,8 +383,17 @@
             "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up.up.up; head.up.up.up.up.v = 1; return a.v; }"
           ],
           "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "behind-one-class-4-loses-backing",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up.up.up; head.up.up.up.up.up.up.v = 1; return a.v; }"
+          ],
+          "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "a.v", "start": 219, "end": 222, "related": [{ "at": "const a: borrow<N> = head.up.up.up.up.up…", "start": 143, "end": 187 }] }
+            {"code": "LOAN02", "at": "a.v", "start": 225, "end": 228, "related": [{"at": "const a: borrow<N> = head.up.up.up.up.up…", "start": 143, "end": 187}]}
           ]
         },
         {

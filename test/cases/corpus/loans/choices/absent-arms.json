@@ -362,8 +362,18 @@
             "export function f(flag: boolean, x: P | null, k: mut<P>): int32 { const c: borrow<P | null> = flag ? x : k; if (c === null) return 0; const a: borrow<A> = c.a; k.n = 3; return a.n; }"
           ],
           "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "place-without-the-payload-23-loses-backing",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { a: A; n: int32; constructor(a: owned<A>, n: int32) { this.a = move(a); this.n = n; } }",
+            "export function f(flag: boolean, x: P | null, k: mut<P>): int32 { const c: borrow<P | null> = flag ? x : k; if (c === null) return 0; const a: borrow<A> = c.a; k.a = new A(3); return a.n; }"
+          ],
+          "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "a.n", "start": 333, "end": 336, "related": [{ "at": "const c: borrow<P | null> = flag ? x : k…", "start": 223, "end": 264 }] }
+            {"code": "LOAN02", "at": "a.n", "start": 340, "end": 343, "related": [{"at": "const a: borrow<A> = c.a;", "start": 291, "end": 316}]}
           ]
         }
       ]
@@ -398,7 +408,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "x", "start": 435, "end": 436, "related": [{ "at": "const v: borrow<A | B | D> = b.u;", "start": 290, "end": 323 }] }
+            {"code": "LOAN02", "at": "x", "start": 435, "end": 436, "related": [{"at": "const x: borrow<A> = w;", "start": 392, "end": 415}]}
           ]
         },
         {
@@ -413,7 +423,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "x", "start": 448, "end": 449, "related": [{ "at": "const v: borrow<A | B | D> = b.u;", "start": 294, "end": 327 }] }
+            {"code": "LOAN02", "at": "x", "start": 448, "end": 449, "related": [{"at": "const x: borrow<B | D> = w;", "start": 401, "end": 428}]}
           ]
         }
       ]

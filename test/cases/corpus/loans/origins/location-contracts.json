@@ -377,8 +377,17 @@
             "export function run(): int32 { const x: int32 = 4; let v = new V(x); v = new V(v.n); return v.n; }"
           ],
           "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "loan-of-the-old-value-in-the-new-one-loses-backing",
+          "source": [
+            "class V { ownedPart: int32; readonly n: borrow<int32>; constructor(n: int32) { this.ownedPart = 0; this.n = n; } }",
+            "export function run(): int32 { const x: int32 = 4; let v = new V(x); v = new V(v.ownedPart); return v.n; }"
+          ],
+          "library": true,
           "refused": [
-            { "code": "ORIGIN02", "at": "new V(v.n)", "start": 150, "end": 160, "related": [{ "at": "let v = new V(x);", "start": 128, "end": 145 }] }
+            {"code": "ORIGIN02", "at": "new V(v.ownedPart)", "start": 188, "end": 206, "related": [{"at": "let v = new V(x);", "start": 166, "end": 183}]}
           ]
         },
         {

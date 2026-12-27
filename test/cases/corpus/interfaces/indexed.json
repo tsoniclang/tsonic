@@ -135,7 +135,7 @@
           "source": "export function run(items: mut<int32[]>): int32 { const seen: borrow<Indexed<int32>> = items; const one: borrow<int32> = seen.at(0); items.add(3); return one; }",
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "one", "start": 154, "end": 157, "related": [{ "at": "const seen: borrow<Indexed<int32>> = ite…", "start": 50, "end": 93 }] }
+            {"code": "LOAN02", "at": "one", "start": 154, "end": 157, "related": [{"at": "const one: borrow<int32> = seen.at(0);", "start": 94, "end": 132}]}
           ]
         },
         {
@@ -154,7 +154,7 @@
           "source": "export function run(items: mut<int32[]>): int32 { const seen: borrow<Indexed<int32>> = items.slice(1); const one: borrow<int32> = seen.at(0); items.add(3); return one; }",
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "one", "start": 163, "end": 166, "related": [{ "at": "const seen: borrow<Indexed<int32>> = ite…", "start": 50, "end": 102 }] }
+            {"code": "LOAN02", "at": "one", "start": 163, "end": 166, "related": [{"at": "const one: borrow<int32> = seen.at(0);", "start": 103, "end": 141}]}
           ]
         },
         {

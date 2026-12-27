@@ -123,8 +123,7 @@
           "source": "export function run(items: mut<int32[]>): void { const seen: borrow<Indexed<int32>> = items; for (const item of seen) items.add(item); }",
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "items", "start": 118, "end": 123, "related": [{ "at": "seen", "start": 112, "end": 116 }] },
-            { "code": "LOAN02", "at": "item", "start": 128, "end": 132, "related": [{ "at": "const seen: borrow<Indexed<int32>> = ite…", "start": 49, "end": 92 }] }
+            {"code": "LOAN02", "at": "items", "start": 118, "end": 123, "related": [{"at": "seen", "start": 112, "end": 116}]}
           ]
         },
         {
