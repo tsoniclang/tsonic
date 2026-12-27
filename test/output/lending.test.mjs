@@ -274,7 +274,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         // Do not turn that loan into one of an intermediate owned copy.
         if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
         const direct = !expression.startsWith("copy(");
-        assert.equal(/&(?:raw const )?\(\*_v\d+\)\.field0/.test(text), direct, expression);
+        assert.equal(/ = &\(\*_v\d+\)\.field0;/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
     }
 });
