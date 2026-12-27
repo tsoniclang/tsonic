@@ -123,13 +123,13 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
     if (is<Refusal>(selection)) return refused(selection);
     const entries: borrow<List<Entry>> = selection.entries;
     const order = new OutputOrder(program, selection);
-    const functions = selectLinks(program, order.externals, order.origins, options.links);
+    const functions = selectLinks(program, order, options.links);
     if (is<Refusal>(functions)) return refused(functions);
     const layout = new Layout(program, selection, functions.looped());
     const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) return refused(invalid);
     const names = new OutputNames(program, order, layout, move(functions), entries);
-    const problem = checkAttributes(program, layout, names);
+    const problem = checkAttributes(program, layout, names, selection.attributes);
     if (problem !== null) return refused(problem);
     let files = createList<MojoFile>();
     for (let file: uint32 = 0; file < names.modules.count(); file += 1) {

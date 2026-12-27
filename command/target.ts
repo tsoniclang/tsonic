@@ -1,4 +1,6 @@
 // The target `mojo`.
+import { Id } from "@base/identity/id";
+import type { ModuleKey } from "@source/project";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -12,7 +14,7 @@ import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { createOptions, emitMojo, selectEntry } from "../src/index";
+import { createOptions, emitMojo, selectName } from "../src/index";
 import { MojoProject } from "../src/project/emission";
 import { MojoOptions } from "../src/selection/options";
 import { PackageIdentity, Reader } from "../libraries/describe";
@@ -85,13 +87,12 @@ function write(project: MojoProject, output: mut<Output>, folder: string, packag
     output.next(buildLine(shown(folder)));
 }
 
-// The function of the package itself that a caller of the output can use.
+// Resolve the project module. Shared resolves and validates every name in request order.
 function select(program: Program, entry: Entry, options: mut<MojoOptions>, output: mut<Output>): void {
-    for (let position: uint32 = 0; position < program.entries(); position += 1) {
-        const row = program.entry(position);
-        const module = program.module(row.root);
-        if (module.packageInstance !== "project" || module.name !== entry.module || row.name !== entry.name) continue;
-        selectEntry(options, position);
+    for (let position: uint32 = 0; position < program.modules(); position += 1) {
+        const module = program.module(new Id<ModuleKey>(position));
+        if (module.packageInstance !== "project" || module.name !== entry.module) continue;
+        selectName(options, position, entry.name);
         return;
     }
     output.refuse("MOJO_EXPORT", `${entry.module} does not export a function ${entry.name} that code of Mojo can call.`);

@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/selection/selection";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { DeliveryKey } from "@core/storage/key";
@@ -17,10 +18,12 @@ export class Views {
     // By type: one if a slice is seen through this interface. Then the loans of the type have a count beside the object.
     private counted: Uint32Vector;
 
-    constructor(program: Program) {
+    constructor(program: Program, selection: Selection) {
         this.counted = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
-            const delivery = program.delivery(new Id<DeliveryKey>(position));
+            const id = new Id<DeliveryKey>(position);
+            if (!selection.index.delivery(id)) continue;
+            const delivery = program.delivery(id);
             if (program.types.kind(delivery.concrete).same(kindSlice)) this.counted.replace(delivery.seen.position, 1);
         }
     }

@@ -237,6 +237,27 @@ test("a native callback input may have only one wrapper", () => {
     emit(program, options, /Duplicate native callback input/);
 });
 
+test("mixed entry requests keep name order and reject a repeated id", () => {
+    const program = checked("export function one(): int32 { return 1; } export function two(): int32 { return 2; }");
+    const entries = api.programEntries(program);
+    const options = api.createOptions();
+    const second = entries.findIndex(row => row.name === "two");
+    api.selectName(options, entries[second].root, "two");
+    api.selectName(options, entries[second].root, "one");
+    assert.deepEqual(emit(program, options).manifest.exports.map(row => row.name), ["two", "one"]);
+    api.selectEntry(options, second);
+    const { project, diagnostic } = api.emitMojo(program, options);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "MOJO_EXPORT");
+    assert.match(diagnostic.message, /Several selected functions are exported as two/);
+});
+
+test("unselected attributes do not constrain the selected symbols", () => {
+    const program = checked('attr(cname("main")); export function other(): int32 { return 1; } export function run(): int32 { return 2; }');
+    emit(program, select(program));
+    assert.equal(api.emitMojo(program, select(program, "other")).diagnostic.code, "MOJO_ATTRIBUTE");
+});
+
 test("a selection index from outside the program must fit a uint32", () => {
     for (const index of [-1, 2 ** 32, 1.5]) assert.throws(() => api.selectEntry(api.createOptions(), index), /Invalid position/);
 });
@@ -271,13 +292,18 @@ test("native attributes follow the declaration, including fields and a method", 
 });
 
 test("record deprecation stays with the alias and never spreads to an equal layout", () => {
-    const program = checked([
+    const source = [
         'attr(deprecated("Old type"), { value: deprecated("Old field") });',
         'type Old = { value: int32 };',
         'type Fresh = { value: int32 };',
         'export function run(x: Fresh): int32 { return x.value; }',
-    ].join("\n"));
-    const text = emit(program, select(program)).files.map(file => file.text).join("\n");
+    ].join("\n");
+    function output(source) {
+        const program = checked(source);
+        return emit(program, select(program)).files.map(file => file.text).join("\n");
+    }
+    assert.doesNotMatch(output(source), /Old (type|field)/);
+    const text = output(source.replace("x: Fresh", "x: Old"));
     assert.match(text, /# Deprecated "Old at entry\.ts:2:\d+" "Old type"/);
     assert.match(text, /# Deprecated "Old\.value at entry\.ts:2:\d+" "Old field"/);
     assert.doesNotMatch(text, /@deprecated/);

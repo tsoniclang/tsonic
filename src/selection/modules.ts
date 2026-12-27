@@ -55,13 +55,14 @@ export class OutputModules {
         }
         // A structural alias has no generated type of its own. Keep its messages with the source module.
         let aliases = new IdList<Attribute>();
-        for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-            const row = program.attributes.at(i);
+        for (let i: uint32 = 0; i < rowCount(order.selection.attributes); i += 1) {
+            const id = rowAt(order.selection.attributes, i);
+            const row = program.attributes.at(id);
             const marker = row.core;
             if (marker === null || !marker.same(attrDeprecated)) continue;
             if (!row.place.same(attrRecord) && !(row.place.same(attrField) && row.member !== "")) continue;
             groups.replace(program.site(row.subject).module.position, 1);
-            aliases.append(new Id<Attribute>(i));
+            aliases.append(new Id<Attribute>(id));
         }
         // A file cannot have the name of a folder beside it.
         let known = new TextIndex(0xffff_fff0);
@@ -88,8 +89,8 @@ export class OutputModules {
     }
 
     private members(this: mut<OutputModules>, program: Program, order: OutputOrder): void {
-        for (let i: uint32 = 0; i < order.instances.count(); i += 1) {
-            if (order.instances.at(i) === 0) continue;
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            if (!order.selection.index.body(i)) continue;
             const id = new Id<InstanceKey>(i);
             const file = this.position(program.instance(id).module);
             editRow(this.rows, file).functions.append(id);
@@ -102,9 +103,9 @@ export class OutputModules {
         }
         for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
             const body = order.bodies.at(position);
-            if (body < order.instances.count()) continue;
+            if (body < program.instances()) continue;
             const file = this.position(order.homes.at(position));
-            editRow(this.rows, file).closures.append(new Id<ClosureKey>(body - order.instances.count()));
+            editRow(this.rows, file).closures.append(new Id<ClosureKey>(body - program.instances()));
         }
     }
 

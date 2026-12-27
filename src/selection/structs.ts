@@ -135,12 +135,12 @@ export class OutputStructs {
     // By type: one more than its row, or zero.
     private positions: Uint32Vector;
     // By type: one if the output names it.
-    private used: Uint32Vector;
+    private readonly used: borrow<Uint32Vector, order>;
 
     constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
         this.rows = createList<StructName>();
         this.positions = zeros(program.types.count());
-        this.used = order.types(program);
+        this.used = order.types;
         const codes: borrow<TypeNames> = order.selection.names;
         const duplicates = repeated(program, codes);
         const common = program.modules();

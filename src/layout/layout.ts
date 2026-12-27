@@ -61,7 +61,7 @@ export class Layout {
         environments.planned(program, bodies, releasing.owners);
         this.loans = new Loans(program, selection, places);
         this.places = move(places);
-        this.views = new Views(program);
+        this.views = new Views(program, selection);
         this.threads = new Threads(program, selection);
         const callers = new Callers(program, selection);
         const tasks = callers.startsTask();

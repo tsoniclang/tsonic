@@ -141,11 +141,14 @@ def takeelement[T: Movable](view: Span[T, Change], at: UInt32) -> Optional[T]:
 
 
 def skippedof[T: Movable](view: Span[T, Change], gaps: List[UInt32], tail: Int = 0) -> List[T]:
-    """The elements at these positions, in their order."""
-    var skipped = List[T](capacity=len(gaps) + tail)
-    for at in gaps:
-        if Int(at) < len(view):
-            skipped.append(takefrom(view[Int(at)]))
+    """Take disjoint [first, after) intervals, clipped to the source."""
+    var size = tail
+    for i in range(0, len(gaps), 2):
+        size += min(Int(gaps[i + 1]), len(view)) - min(Int(gaps[i]), len(view))
+    var skipped = List[T](capacity=size)
+    for i in range(0, len(gaps), 2):
+        for at in range(Int(gaps[i]), min(Int(gaps[i + 1]), len(view))):
+            skipped.append(takefrom(view[at]))
     return skipped^
 
 

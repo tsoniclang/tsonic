@@ -2,6 +2,7 @@ import { raises } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
+import { rowAt, rowCount, type List } from "@platform/list";
 import type { uint32 } from "@platform/core";
 import { type Attribute, attrAlign, attrClass, attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
@@ -38,7 +39,7 @@ function callable(program: Program, layout: Layout, names: OutputNames, id: Inst
 }
 
 // The shared compiler checked the spelling and uniqueness of source requests.
-function symbols(program: Program, layout: Layout, names: OutputNames): Refusal | null {
+function symbols(program: Program, layout: Layout, names: OutputNames, selected: List<uint32>): Refusal | null {
     let emitted = new PairIndex();
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
@@ -49,8 +50,8 @@ function symbols(program: Program, layout: Layout, names: OutputNames): Refusal 
             return refuse(program, row, "Use a single non-failing host function with a scalar C signature.");
         }
     }
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const row = program.attributes.at(i);
+    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+        const row = program.attributes.at(rowAt(selected, i));
         const marker = row.core;
         if (marker === null || !marker.same(attrCname)) continue;
         if (program.attributes.text(row) === "main") return refuse(program, row, "The symbol main belongs to the launcher.");
@@ -59,10 +60,10 @@ function symbols(program: Program, layout: Layout, names: OutputNames): Refusal 
     return null;
 }
 
-export function checkAttributes(program: Program, layout: Layout, names: OutputNames): Refusal | null {
+export function checkAttributes(program: Program, layout: Layout, names: OutputNames, selected: List<uint32>): Refusal | null {
     let exports = false;
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const row = program.attributes.at(i);
+    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+        const row = program.attributes.at(rowAt(selected, i));
         const marker = row.core;
         if (marker === null) return refuse(program, row, "This library marker has no Mojo implementation.");
         if (marker.same(attrCname)) exports = true;
@@ -71,7 +72,7 @@ export function checkAttributes(program: Program, layout: Layout, names: OutputN
         }
     }
     if (exports) {
-        const problem = symbols(program, layout, names);
+        const problem = symbols(program, layout, names, selected);
         if (problem !== null) return problem;
     }
     return null;

@@ -1,5 +1,4 @@
 import { Id } from "@base/identity/id";
-import type { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
@@ -25,18 +24,6 @@ export class Callable implements ImplicitlyCopyable {
         this.target = target;
         this.number = number;
     }
-}
-
-// The functions of libraries that the output uses.
-class ExternalSet {
-    private marks: Uint32Vector;
-
-    constructor(program: Program, used: IdList<ExternalKey>) {
-        this.marks = zeros(program.externals());
-        for (let position: uint32 = 0; position < used.count(); position += 1) this.marks.replace(used.at(position).position, 1);
-    }
-
-    has(id: ExternalId): boolean { return this.marks.at(id.position) !== 0; }
 }
 
 // What the values of each function type and of each interface can be. Within one type the numbers begin with 0.
@@ -66,13 +53,12 @@ export class Callables {
             const code: borrow<Verified> = bodies.code(program, order.bodies.at(position));
             this.body(program, code);
         }
-        const externals = new ExternalSet(program, order.externals);
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const constant = program.value(new Id<Constant>(position));
             if (!is<CallableConstant>(constant)) continue;
             const target = constant.target;
-            if (is<Id<InstanceKey>>(target) && order.instances.at(target.position) === 0 && !program.kernels.deviceOnly(target.position)) continue;
-            if (is<Id<ExternalKey>>(target) && !externals.has(target)) continue;
+            if (is<Id<InstanceKey>>(target) && !order.selection.index.body(bodies.instance(target)) && !program.kernels.deviceOnly(target.position)) continue;
+            if (is<Id<ExternalKey>>(target) && !order.selection.index.external(target)) continue;
             this.add(constant.type, target);
             this.constants.replace(position, rowCount(this.rows));
         }

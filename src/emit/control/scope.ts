@@ -138,7 +138,7 @@ export class Scopes {
         const id = point(this.source.code, operation, wayFailed);
         if (id === null) return;
         const route = this.source.code.route(this.route(id));
-        if (route.first === null && this.plan.projection.changes(id).count() === 0) {
+        if (!this.plan.projection.matters(id)) {
             if (!is<Finalizer>(route.to)) return;
             const guard = this.finalizers.around();
             if (guard !== null && guard.kinds <= 1) {

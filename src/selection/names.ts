@@ -1,8 +1,7 @@
-import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
-import { type borrow, Error, move, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, move, type origins, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry, ModuleConstant } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -25,7 +24,7 @@ import { TakenNames } from "./taken.js";
 export class OutputNames {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
-    readonly structs: OutputStructs;
+    readonly structs: origins<OutputStructs, order>;
     readonly constructors: Constructors;
     readonly closures: ClosureNames;
     readonly callables: Callables;
@@ -43,14 +42,11 @@ export class OutputNames {
         let names = new TakenNames();
         // In every module of Mojo `main` is the start of a program, and it cannot raise an error of our type.
         for (let position: uint32 = 0; position < program.modules(); position += 1) names.take(position, "main");
-        let selected = zeros(program.instances());
         if (program.main === null) {
             for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
                 const id = rowAt(entries, i).instance;
-                if (selected.at(id.position) !== 0) continue;
                 const item = program.instance(id);
                 names.take(item.module.position, publicName(program, item));
-                selected.replace(id.position, 1);
             }
         }
         const structs = new OutputStructs(program, order, layout, names);
@@ -58,8 +54,8 @@ export class OutputNames {
         this.modules = new OutputModules(program, order, structs);
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             const row: borrow<Instance> = program.instance(new Id<InstanceKey>(position));
-            const own = order.instances.at(position) !== 0 && constructors.type(new Id<InstanceKey>(position)) === null;
-            if (selected.at(position) !== 0) appendRow<string | null>(this.instances, publicName(program, row));
+            const own = order.selection.index.body(position) && constructors.type(new Id<InstanceKey>(position)) === null;
+            if (program.main === null && order.selection.index.entry(new Id<InstanceKey>(position))) appendRow<string | null>(this.instances, publicName(program, row));
             else appendRow<string | null>(this.instances, own ? names.free(row.module.position, row.name) : null);
         }
         for (let position: uint32 = 0; position < program.constants(); position += 1) {

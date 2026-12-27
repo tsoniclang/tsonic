@@ -23,8 +23,6 @@ import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList } from "@types/domains/domains";
 import type { Layout } from "../../layout/layout.js";
 import { plainType } from "../../layout/shape.js";
-import { absence } from "../../layout/union.js";
-import { constructed } from "../../selection/constructors.js";
 
 function temporary(rows: Body, slot: SlotId): boolean {
     const role = rows.slot(slot).role;
@@ -112,7 +110,7 @@ export class Source {
         this.looped = layout.looped(body);
         this.form = layout.bodies.form(program, body);
         this.tasks = this.form.waits ? producers(program, layout, code) : zeros(0);
-        this.object = constructed(code.body);
+        this.object = this.form.receiver;
         this.placements = new Placements(code);
         this.names = zeros(count);
         this.kept = zeros(count);
@@ -122,7 +120,7 @@ export class Source {
         this.nulls = zeros(count);
         this.holes = new IdList<Place>();
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
-        const writes = resultCounts(code);
+        const fillers = new Fillers(code.body);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             // Mojo follows the rest of a value only in a variable.
@@ -132,7 +130,7 @@ export class Source {
                 this.stand(operation.place, true);
                 if (this.placements.original(id)) this.name(code.body, operation.place, operation.result, true);
             }
-            if (is<Widen>(operation) && is<Id<Slot>>(operation.value)) this.widen(operation, operation.value);
+            if (is<Widen>(operation) && is<Id<Slot>>(operation.value)) this.widen(id, operation.value);
             if (is<Advance>(operation)) {
                 this.kept.replace(operation.source.position, 1);
                 const item = operation.item;
@@ -143,15 +141,16 @@ export class Source {
             const back = returnedTo(operation);
             if (back !== null) this.kept.replace(back.position, 1);
             if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
-            else if (is<Borrow>(operation) && writes.at(operation.result.position) === 1) this.name(code.body, operation.place, operation.result, false);
+            else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
     }
 
-    private widen(this: mut<Source>, operation: Widen, value: SlotId): void {
+    private widen(this: mut<Source>, id: OperationId, value: SlotId): void {
         this.arms.replace(value.position, 1);
         // An owned union needs the payload, even if a call only reads the union later.
         if (this.slot(value).content.owned()) this.names.replace(value.position, 0);
-        if (absence(this.program, operation.from) && temporary(this.code.body, value)) this.nulls.replace(value.position, 1);
+        const conversion = this.code.conversion(id);
+        if (conversion.absent && conversion.possible.count === 1 && temporary(this.code.body, value)) this.nulls.replace(value.position, 1);
     }
 
     // While the loan is there, nothing replaces the place or something around it. So a way with only fields and inputs
@@ -282,18 +281,6 @@ export class Source {
     spared(id: OperationId): boolean { return this.placements.nesting.spares(id); }
     fails(id: OperationId): boolean { return this.code.fails(id); }
     completes(id: OperationId): boolean { return this.code.completes(id); }
-}
-
-function resultCounts(code: Verified): Uint32Vector {
-    const body: borrow<Body> = code.body;
-    let counts = zeros(body.slotCount());
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const result = resultOf(body.row(id).operation);
-        if (result === null) continue;
-        const count = counts.at(result.position) + 1;
-        counts.replace(result.position, count);
-    }
-    return move(counts);
 }
 
 // Only a call with a known frame type can deliver and free its frame directly.
