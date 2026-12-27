@@ -22,6 +22,16 @@ npm install @tsonic/node-js @tsonic/globals-js @tsonic/json
 
 The name `js:globals` selects a module of `@tsonic/globals-js`. Install this package even for an application that only imports the console. Choose an explicit import or configure [ambient names](../modules/packages.md#make-names-available-in-every-file).
 
+## Show source lines in stack traces
+
+A compiled library leaves source maps to its caller, so run [`order.mjs`](first-library.md#run-the-caller) with Node's source maps enabled to see the original `.ts` lines in stack traces.
+
+```sh
+node --enable-source-maps order.mjs
+```
+
+To enable maps in JavaScript instead, import `setSourceMapsSupport` from `node:module` and call `setSourceMapsSupport(true, { nodeModules: true })` before loading the library with `await import(...)`.
+
 ## Read a JavaScript package
 
 For a name outside the installed Tsonic libraries, the JavaScript target reads the package's TypeScript declarations. For example, a package describing a function from `number` to `number` gives Tsonic a function from `float64` to `float64`. Here a small installed package contains an implementation and its declaration.
