@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { Action, type ActionId, ScopeExit, ResumeWaiting, type RouteId, type StartId } from "../../core/bodies/release.js";
+import { Action, type ActionId, ByFlag, type Context, IfReady, type Release, ScopeExit, ResumeWaiting, type RouteId, type StartId } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -312,6 +312,51 @@ export class Tail implements ImplicitlyCopyable {
 }
 
 function index(at: ActionId | null): uint32 { return at === null ? 0 : at.position + 1; }
+
+// One index for the body. Pair numbers stand for exact tuples of the
+// same shape. The normal destination belongs to the invoking route.
+export class ReleaseSteps {
+    private pairs: PairIndex;
+    private actions: PairIndex;
+
+    constructor() {
+        this.pairs = new PairIndex();
+        this.actions = new PairIndex();
+    }
+
+    private pair(this: mut<ReleaseSteps>, a: uint32, b: uint32): uint32 {
+        const next = this.pairs.count();
+        return this.pairs.insert(a, b, next) ?? next;
+    }
+
+    private cut(this: mut<ReleaseSteps>, section: Section, tail: Tail): uint32 {
+        const target = section.failure;
+        if (target === null) throw new Error("No transfer for a fallible end");
+        const route = this.pair(target.position, index(tail.failed));
+        const outside = this.pair(section.outside.link, section.crosses ? 1 : 0);
+        return this.pair(route, outside);
+    }
+
+    // A place fixes its type. A release can only clear its own presence flag.
+    claim(this: mut<ReleaseSteps>, section: Section, context: Context, step: Release, tail: Tail,
+        fails: boolean, clears: boolean, evidence: uint32 | null, next: uint32): ActionId | null {
+        const when = step.when;
+        const guard: uint32 = is<ByFlag>(when) ? when.flag.position + 2 : is<IfReady>(when) ? 1 : 0;
+        const plain: uint32 = step.plain ? 2 : 0;
+        const flags = this.pair(guard, clears ? plain + 1 : plain);
+        const slot = this.pair(step.place.position, flags);
+        const use = this.pair(slot, evidence === null ? 0 : evidence + 1);
+        const waiting = context.waiting;
+        const closing = context.closing;
+        const frame = this.pair(waiting === null ? 0 : waiting.position + 1, closing === null ? 0 : closing.position + 1);
+        const owner = this.pair(section.scope.position, frame);
+        const failed: uint32 = fails ? this.cut(section, tail) + 1 : 0;
+        const exit = this.pair(index(tail.normal), failed);
+        const key = this.pair(owner, exit);
+        const known = this.actions.insert(use, key, next);
+        return known === null ? null : new Id<Action>(known);
+    }
+}
 
 // Local to one section. The action for a shared arm depends on both returns.
 export class Suffixes {

@@ -183,6 +183,11 @@ export class UseEvidence {
         return this.publish(records, facts, places, rows, null);
     }
 
+    // A row identifies all traces at this use, including their grant limits.
+    endEvidence(point: uint32, slot: SlotId): uint32 | null {
+        return this.actions.lookup(point, slot.position);
+    }
+
     forAction(this: mut<UseEvidence>, records: Records, facts: mut<Facts>, places: mut<List<NewPlace>>,
         point: uint32, use: OperandUse): UseRights {
         const subject = use.subject;
@@ -191,13 +196,13 @@ export class UseEvidence {
             const count = records.body.placeCount();
             if (subject.position < count) {
                 const root = records.body.place(subject).root;
-                if (is<Id<Slot>>(root)) rows = this.actions.lookup(point, root.position);
+                if (is<Id<Slot>>(root)) rows = this.endEvidence(point, root);
             } else {
                 const slot = rowAt(places, subject.position - count).slot;
-                rows = this.actions.lookup(point, slot.position);
+                rows = this.endEvidence(point, slot);
             }
         }
-        else if (is<Id<Slot>>(subject)) rows = this.actions.lookup(point, subject.position);
+        else if (is<Id<Slot>>(subject)) rows = this.endEvidence(point, subject);
         return this.publish(records, facts, places, rows, null);
     }
 

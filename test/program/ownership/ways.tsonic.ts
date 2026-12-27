@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Action, EndRemaining, type Frame, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
+import { Action, AfterLoop, Caller, CallerError, Closer, EndRemaining, LoopStep, type Frame, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
 import { neverFails, type Verified } from "../../../src/core/bodies/verified.js";
 import { Bound } from "../../../src/core/operations/compute.js";
 import { Advance, Element, Entry, Produce } from "../../../src/core/operations/control.js";
@@ -371,6 +371,45 @@ export function pauseOwner(program: Program): List<string> {
         appendRow(result, end.plain ? "storage" : "cleanup");
         if (ordinary.work(id)) appendRow(result, "required");
         if (physical.work(id)) appendRow(result, "retained");
+    }
+    return move(result);
+}
+
+// Keep both the invoking start and the release identity. A shared end can
+// return to different destinations but has just one failure continuation.
+class Departure {
+    readonly start: uint32;
+    readonly destination: string;
+    readonly action: uint32;
+    readonly failure: uint32 | null;
+
+    constructor(start: uint32, destination: string, action: uint32, failure: uint32 | null) {
+        this.start = start;
+        this.destination = destination;
+        this.action = action;
+        this.failure = failure;
+    }
+}
+
+export function ownerEnds(program: Program): List<Departure> {
+    const bodies = new BodyList(program);
+    const code: borrow<Verified> = bodies.code(program, bodies.instance(program.entry(0).instance));
+    let result = createList<Departure>();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const answer = code.answer(new Id<Start>(i));
+        if (!is<Possible>(answer)) continue;
+        const route = code.route(answer.route);
+        const to = route.to;
+        const destination = is<Caller>(to) ? "return" : is<CallerError>(to) ? "error" : is<Closer>(to) ? "close"
+            : is<AfterLoop>(to) ? "break" : is<LoopStep>(to) ? "step" : "other";
+        for (let id = route.first; id !== null; id = code.action(id).then) {
+            const action = code.action(id);
+            const work = action.work;
+            if (!is<RunEnd>(work) || !isOwner(code, code.release(work.step).place)) continue;
+            const failure = action.failure;
+            const where = is<Possible>(failure) ? failure.route.position : null;
+            appendRow(result, new Departure(i, destination, id.position, where));
+        }
     }
     return move(result);
 }

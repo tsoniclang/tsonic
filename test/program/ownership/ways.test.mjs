@@ -459,3 +459,62 @@ export function add(values: mut<int32[]>, i: uint32, n: int32): int32 {
     // The read and write of += share a single bound. A following read has its own.
     assert.deepEqual(api.elementChecks(program, "add"), [false, true, true, true]);
 });
+
+const logger = "class Log { @drop end(this: mut<Log>): void {} }";
+
+test("a growing prefix of owners has just one published release per owner", () => {
+    for (const n of [3, 6, 12, 24, 48]) {
+        const lines = range(n).map(i => `const x${i} = new Log(); if (n === ${i}) return ${i};`);
+        const program = compile(`${logger}
+            export function run(n: int32): int32 { ${lines.join("\n")} return -1; }`);
+        assert.equal(retained(program, true), n);
+    }
+});
+
+function checkedEnds(source) {
+    const program = compile(source);
+    for (const body of range(api.bodyCount(program))) assert.equal(api.wrongIn(program, body, true), null);
+    return [...api.ownerEnds(program)];
+}
+
+function sharedAt(rows, left, right) {
+    const a = rows.find(row => row.destination === left), b = rows.find(row => row.destination === right);
+    assert.ok(a && b, JSON.stringify(rows));
+    assert.notEqual(a.start, b.start);
+    assert.equal(a.action, b.action);
+}
+
+test("the same tail can return to the caller or carry an error", () => {
+    sharedAt(checkedEnds(`${logger} export function run(ok: boolean): void {
+        const owner = new Log(); if (ok) return; throw new Error("stop");
+    }`), "return", "error");
+});
+
+test("a loop step and a break share the per-round end", () => {
+    sharedAt(checkedEnds(`${logger} export function run(stop: boolean): void {
+        for (let i: int32 = 0; i < 3; i += 1) {
+            const owner = new Log(); if (stop) break; else continue;
+        }
+    }`), "step", "break");
+});
+
+test("the end of one task with different failure cuts keeps two actions", () => {
+    const ends = checkedEnds(`export function run(owner: owned<Task<void>>, ok: boolean): void {
+        if (ok) return; throw new Error("stop");
+    }`);
+    const normal = ends.find(row => row.destination === "return"), error = ends.find(row => row.destination === "error");
+    assert.ok(normal && error, JSON.stringify(ends));
+    assert.notEqual(normal.failure, null);
+    assert.notEqual(error.failure, null);
+    assert.notEqual(normal.failure, error.failure);
+    assert.notEqual(normal.action, error.action);
+});
+
+test("closing while awaiting runs the owner end and keeps the close destination", () => {
+    const ends = checkedEnds(`${logger}
+        async function wait(): Task<void> {}
+        export async function run(): Task<void> { const owner = new Log(); await wait(); }
+    `);
+    assert.ok(ends.some(row => row.destination === "close"), JSON.stringify(ends));
+    assert.ok(ends.some(row => row.destination === "return"), JSON.stringify(ends));
+});

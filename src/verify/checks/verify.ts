@@ -170,8 +170,8 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (work === null) return null;
     let routes = new Routes(rule.records, error, facts);
     routes.build(facts, outcomes);
-    let publisher = new Publication(rule.records, routes, move(work), facts, rule.fallible);
-    publisher.run(survivors, handover.uses, outcomes);
+    let publisher = new Publication(rule.records, routes, move(work), facts, rule.fallible, handover.uses);
+    publisher.run(survivors, outcomes);
     const none = createList<Slot>();
     const homes = move(publisher.homes);
     publisher.homes = move(none);

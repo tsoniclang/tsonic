@@ -35,7 +35,7 @@ import { present, unsure } from "../state/state.js";
 import { failedEnd, type Points } from "../state/recording.js";
 import { FieldSubject, type Subject, type SubjectId } from "../state/subjects.js";
 import { returnOf } from "../state/returns.js";
-import { Chain, Cut, Intervals, Section, Suffixes, Tail, WorkAt } from "./sections.js";
+import { Chain, Cut, Intervals, ReleaseSteps, Section, Suffixes, Tail, WorkAt } from "./sections.js";
 import { Changes } from "./changes.js";
 import { Groups, Routes, type Transfer } from "./routes.js";
 import type { Survivors } from "./suspension.js";
@@ -112,6 +112,8 @@ export class Publication {
     private facts: mut<Facts, facts>;
     private fallible: mut<Fallible, fallible>;
     private changes: origins<Changes, records>;
+    private rights: mut<UseEvidence, rights>;
+    private steps: ReleaseSteps;
     private placed: Uint32Vector;
     private pins: PairIndex;
     private points: Uint32Vector;
@@ -121,7 +123,10 @@ export class Publication {
     private places: List<NewPlace>;
     homes: List<Slot>;
 
-    constructor(records: Records, graph: Routes, work: owned<WorkAt>, facts: mut<Facts>, fallible: mut<Fallible>) {
+    constructor(records: Records, graph: Routes, work: owned<WorkAt>, facts: mut<Facts>,
+        fallible: mut<Fallible>, rights: mut<UseEvidence>) {
+        this.rights = rights;
+        this.steps = new ReleaseSteps();
         this.records = records;
         this.graph = graph;
         this.work = move(work);
@@ -171,6 +176,22 @@ export class Publication {
         return this.facts.actions.add(new Action(section.scope, work, tail.normal, failure, changes));
     }
 
+    private release(this: mut<Publication>, section: Section, row: Release, tail: Tail, fails: boolean): ActionId {
+        // A replacement of an indexed part ends at its own Install. Only
+        // the published owner paths can recur across different departures.
+        const first = this.records.body.placeCount();
+        if (row.place.position >= first) {
+            const slot = rowAt(this.places, row.place.position - first).slot;
+            const evidence = this.rights.endEvidence(section.point, slot);
+            const context = this.graph.actionContext(this.facts, section.point);
+            const clears = this.changes.cleared(section.point, row.place.position) !== null;
+            const known = this.steps.claim(section, context, row, tail, fails, clears, evidence, this.facts.actions.count());
+            if (known !== null) return known;
+        }
+        const step = this.facts.releases.add(row);
+        return this.action(section, new RunEnd(step), tail, fails);
+    }
+
     private end(this: mut<Publication>, section: Section, row: OwnerStep | PartStep, tail: Tail): ActionId {
         let release: Release;
         let fails: boolean;
@@ -188,8 +209,7 @@ export class Publication {
             release = new Release(row.place, type, always, row.plain);
             fails = this.fallible.type(type);
         }
-        const step = this.facts.releases.add(release);
-        return this.action(section, new RunEnd(step), tail, fails);
+        return this.release(section, release, tail, fails);
     }
 
     // A failing end has consumed its duty. It never returns to the
@@ -300,9 +320,8 @@ export class Publication {
         const slot = this.records.body.slot(value);
         const release = new Release(place, slot.type, is<Yield>(op) ? ifReady : always, duty.same(dutyPlain));
         const section = this.section(t, slot.scope, 0, rest);
-        const step = this.facts.releases.add(release);
         const fails = this.fallible.slot(value);
-        return this.action(section, new RunEnd(step), new Tail(rest.head, section.outside.head), fails);
+        return this.release(section, release, new Tail(rest.head, section.outside.head), fails);
     }
 
     private shorten(this: mut<Publication>, t: Transfer, id: OperationId): ActionId {
@@ -426,7 +445,7 @@ export class Publication {
         for (let i: uint32 = 0; i < indices.count(); i += 1) pending.append(indices.at(i));
     }
 
-    private live(this: mut<Publication>, survivors: Survivors, rights: mut<UseEvidence>, id: OperationId, before: uint32 | null): Run<LivePlace> {
+    private live(this: mut<Publication>, survivors: Survivors, id: OperationId, before: uint32 | null): Run<LivePlace> {
         let rows = new IdList<LivePlace>();
         const op = this.records.body.row(id).operation;
         const first = before === null ? survivors.first(id.position) : survivors.firstAt(before);
@@ -447,8 +466,8 @@ export class Publication {
             const subject = this.records.subjects.slot(slot);
             const place = this.place(subject);
             const owner = !this.records.subjects.duty(subject).same(dutyNothing);
-            const evidence = before === null ? rights.forLive(this.facts, id, slot)
-                : rights.forLiveAt(this.records, this.facts, this.places, before, slot);
+            const evidence = before === null ? this.rights.forLive(this.facts, id, slot)
+                : this.rights.forLiveAt(this.records, this.facts, this.places, before, slot);
             let indices = new IdList<Slot>();
             this.retain(evidence, pending, indices);
             const stable = this.pins.lookup(slot.position, 0) !== null;
@@ -497,37 +516,37 @@ export class Publication {
         if (!frame.same(pause.frame)) throw new Error("Suspension out of order");
     }
 
-    private uses(this: mut<Publication>, rights: mut<UseEvidence>, site: OperationId | ActionId, rows: List<OperandUse>): Run<Use> {
+    private uses(this: mut<Publication>, site: OperationId | ActionId, rows: List<OperandUse>): Run<Use> {
         let uses = new IdList<Use>();
         for (let j: uint32 = 0; j < rowCount(rows); j += 1) {
             const row: OperandUse = rowAt(rows, j);
             const evidence: UseRights = is<Id<OperationRow>>(site)
-                ? rights.forOperation(this.records, this.facts, this.places, site, j)
-                : rights.forAction(this.records, this.facts, this.places, this.points.at(site.position), row);
+                ? this.rights.forOperation(this.records, this.facts, this.places, site, j)
+                : this.rights.forAction(this.records, this.facts, this.places, this.points.at(site.position), row);
             const details = new UseDetails(row.recipient, row.access, evidence.support, evidence.until);
             uses.append(this.facts.uses.add(new Use(site, j, row.action, row.subject, details)));
         }
         return this.facts.pool.run(uses);
     }
 
-    private actions(this: mut<Publication>, rights: mut<UseEvidence>): void {
+    private actions(this: mut<Publication>): void {
         for (let i: uint32 = 0; i < this.facts.actions.count(); i += 1) {
             const action = new Id<Action>(i);
             const work = this.facts.actions.at(action).work;
             const place = is<RunEnd>(work) ? this.facts.releases.at(work.step).place : null;
             const rows = place !== null && place.position >= this.records.body.placeCount()
                 ? endUses(place) : orderedActionUses(this.records.body, this.facts, action);
-            const uses = this.uses(rights, action, rows);
+            const uses = this.uses(action, rows);
             this.facts.actionUses.append(uses);
         }
     }
 
-    run(this: mut<Publication>, survivors: Survivors, rights: mut<UseEvidence>, outcomes: List<Outcome>): void {
+    run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): void {
         this.routes();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
             if (t.start === null) continue;
-            rights.start(t.point, t.start);
+            this.rights.start(t.point, t.start);
             const site = this.facts.starts.at(t.start).site;
             if (!is<Edge>(site) || !site.way.same(wayCompleted)) continue;
             const op = this.records.body.row(site.operation).operation;
@@ -539,21 +558,21 @@ export class Publication {
             if (!is<Paused>(pause)) continue;
             const points: borrow<Points> = this.records.points;
             const before = points.from(points.predecessor(t.point, 0));
-            const live = this.live(survivors, rights, pause.point, before);
+            const live = this.live(survivors, pause.point, before);
             this.frame(t, pause, live);
         }
         for (let i: uint32 = 0; i < this.records.body.operationCount(); i += 1) {
             const id = new Id<OperationRow>(i);
             const starts = this.facts.pool.run(this.graph.operations.at(i));
             const waiting = this.facts.pool.run(this.graph.continuations.at(i));
-            const live = this.live(survivors, rights, id, null);
+            const live = this.live(survivors, id, null);
             const rows = orderedUses(this.records.body, id);
-            const uses = this.uses(rights, id, rows);
+            const uses = this.uses(id, rows);
             this.facts.operations.append(new OperationFacts(rowAt(outcomes, i), starts, live, waiting, uses));
             const proof = conversion(this.records, this.facts, id);
             this.facts.conversion.append(proof);
         }
-        this.actions(rights);
+        this.actions();
     }
 
     finish(this: owned<Publication>): List<NewPlace> {
