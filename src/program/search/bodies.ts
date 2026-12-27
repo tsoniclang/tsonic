@@ -14,6 +14,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { Keys } from "../../instances/keys.js";
@@ -26,7 +27,7 @@ import { contained, Groups } from "../templates/groups.js";
 import { ProgramRows } from "../rows/program.js";
 import { direct, Facts, Pending } from "../applications/pending.js";
 import { Expansion } from "../applications/instantiate.js";
-import type { Sources } from "../templates/sources.js";
+import { checkRefused } from "../templates/remaining.js";
 import { Templates } from "../templates/templates.js";
 
 // The function, then its arrows in the order of their numbers.
@@ -189,7 +190,10 @@ export class Bodies {
 
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
 
-    sources(): borrow<Sources, this> { return this.templates.sources; }
+    refused(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): void {
+        checkRefused(bindings, tasks, this.templates.sources, reports);
+    }
+
     has(id: DeclarationId): boolean { return this.templates.sources.has(id); }
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 

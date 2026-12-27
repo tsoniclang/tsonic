@@ -30,7 +30,6 @@ import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
 import { Order } from "../evaluation/prerequisites.js";
 import { Program, ProgramRows } from "../rows/program.js";
-import { checkRefused } from "../templates/remaining.js";
 import { Rounds } from "./rounds.js";
 import { prepareKernels } from "./kernels.js";
 import { lines, sites } from "../applications/sites.js";
@@ -187,7 +186,7 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     let rows = new ProgramRows();
     const start = build(bindings, tasks, roots, rows, reports);
     if (is<Bodies>(start)) {
-        if (!reports.stopped()) checkRefused(bindings, tasks, start.sources(), reports);
+        if (!reports.stopped()) start.refused(bindings, tasks, reports);
         return null;
     }
     if (!bindings.syntax().admitPass(chargePublication, reports)) return null;
