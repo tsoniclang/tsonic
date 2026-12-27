@@ -1,5 +1,6 @@
 import { Id } from "../../../src/base/identity/id.js";
-import { type Action, RunEnd } from "../../../src/core/bodies/release.js";
+import { PairIndex } from "../../../src/base/identity/pair-index.js";
+import { type Action, Always, RunEnd } from "../../../src/core/bodies/release.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { FailedEnd, Possible, type Start } from "../../../src/core/bodies/ways.js";
 import { type borrow, is, type uint32 } from "../../../src/platform/core.js";
@@ -27,4 +28,27 @@ export function closeEffects(program: Program): string {
         return "missing failure start";
     }
     return releases === 0 ? "no end" : "quiet";
+}
+
+export function uniqueEnds(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let ends = new PairIndex();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<Start>(i);
+        const rows = code.exits(start);
+        for (let j: uint32 = 0; j < rows.count; j += 1) {
+            const span = code.exit(code.at(rows, j));
+            let at = span.first;
+            while (at !== null && (span.after === null || !span.after.same(at))) {
+                const action = code.action(at);
+                at = action.then;
+                const work = action.work;
+                if (!is<RunEnd>(work)) continue;
+                const release = code.release(work.step);
+                if (!is<Always>(release.when)) continue;
+                if (ends.insert(i, release.place.position, 0) !== null) return false;
+            }
+        }
+    }
+    return ends.count() !== 0;
 }

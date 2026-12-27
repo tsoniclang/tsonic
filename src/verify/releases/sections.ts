@@ -30,11 +30,19 @@ export class WorkAt {
         this.exits = createList<Departure>();
         this.replacements = new PairIndex();
         this.failures = new PairIndex();
+        let local = new PairIndex();
+        let crossed = new PairIndex();
         for (let i: uint32 = 0; i < records.journal.count(); i += 1) {
             const row = records.journal.at(i);
             if (!is<Departure>(row) && !is<Replacement>(row)) continue;
             const point = records.journal.pointAt(i);
             if (is<Departure>(row)) {
+                // A local finalizer can be visited once per enclosing caller.
+                // The same scope and interned list denote one local exit.
+                // A distinct loss at this boundary is still separate work.
+                const next = local.count();
+                const at = local.insert(point, row.scope.position, next) ?? next;
+                if (crossed.insert(at, row.releases.position, 1) !== null) continue;
                 this.previous.append(this.heads.at(point));
                 appendRow(this.exits, row);
                 this.heads.replace(point, rowCount(this.exits));

@@ -186,7 +186,16 @@ function validIntervals(checked: Verified, id: StartId): boolean {
         if (exit.position >= facts.exits.count()) return false;
         const row = facts.exits.at(exit);
         if (!row.start.same(id) || row.scope.position >= checked.body.rows.scopes.count()) return false;
-        if (row.first === null && row.after !== null) return false;
+        let at = row.first;
+        let limit = facts.actions.count();
+        while (at !== null && (row.after === null || !at.same(row.after))) {
+            if (limit === 0 || at.position >= facts.actions.count()) return false;
+            const action = facts.actions.at(at);
+            if (!action.scope.same(row.scope)) return false;
+            at = action.then;
+            limit -= 1;
+        }
+        if (at === null && row.after !== null) return false;
     }
     return true;
 }

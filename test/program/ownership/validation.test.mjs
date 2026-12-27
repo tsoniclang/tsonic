@@ -82,7 +82,7 @@ test("Ticket crosses the production publication boundary including its failed an
     assert.equal(client.ticketValid(), true);
     for (const bad of ["false exclusion", "exchange jump", "cut cleanup", "wrong use", "swapped uses",
         "lost close", "ready and outstanding", "duplicate delivery", "wrong point", "wrong owner", "no deliveries",
-        "lost index", "lost backing", "missing action use", "missing error", "stale reply"]) {
+        "lost index", "lost backing", "missing action use", "missing error", "wrong interval", "stale reply"]) {
         refused(() => client.ticketMutation(bad), bad);
     }
 });

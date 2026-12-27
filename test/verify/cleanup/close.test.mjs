@@ -4,7 +4,7 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 
 const api = await compileClient("src/index.ts", { roots: ["test/verify/cleanup/close.tsonic.ts"] });
 
-function observed(text) {
+function observed(text, inspect = api.closeEffects) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 10000, 10000, 100);
     api.limitAnalysis(project, 512, 500000000, 100000);
@@ -14,7 +14,7 @@ function observed(text) {
     api.addRoot(project, "app", "entry");
     const result = api.checkSource(project);
     assert.deepEqual(result.diagnostics.map(d => d.code), []);
-    return api.closeEffects(result.program);
+    return inspect(result.program);
 }
 
 const consumer = `
@@ -49,4 +49,21 @@ async function pending(): Task<void> {
 export function run(): void { const task = pending(); }`;
     assert.equal(observed(task), "fails");
     assert.equal(observed(task.replace("finally { break; }", "finally { return; }")), "quiet");
+});
+
+test("sharing the inner finalizer emits one unconditional end per local value and exit", () => {
+    const source = `
+class Mark {
+    n: int32;
+    constructor(n: int32) { if (n === 0) throw new Error("zero"); this.n = n; }
+    @drop end(this: mut<Mark>): void { this.n = 0; }
+}
+export function run(digit: int32): Mark {
+    try { return new Mark(digit); }
+    finally {
+        const other = new Mark(2);
+        try {} finally { const third = new Mark(digit - 1); }
+    }
+}`;
+    assert.equal(observed(source, api.uniqueEnds), true);
 });
