@@ -376,7 +376,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
    - Inputs, locals and temporaries belong to one call.
    - A loan of a capture needed across a suspension must pass [part 9, section 5](09-concurrency.md#5-what-lives-across-a-suspension). Report SUSPEND03 at the site given there if the proof fails.
    - What a library has kept owns everything that it uses. So a call that comes back into the program during another one breaks no loan and no fact of a caller, as with `reenters`.
-2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. Explicit overlap contradicts the type even when another fact would prevent use, including a foreign call or a missing error policy. Check this at admission on inputs and result places (EXTERNAL02, IN10 for a described library). A `mut<F>` in a field, or as an input or the result of a function that the library gets, is LINK10 at the use, and so is a `mut<T>` for which the application has a function. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use, as now.
+2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. Explicit overlap contradicts the type even when another fact would prevent use, including a foreign call or a missing error policy. Check this at admission on inputs and result places (EXTERNAL02, IN10 for a described library). A `mut<F>` in a field, or as an input or the result of a function that the library gets, is LINK10 at the use, and so is a `mut<T>` for which the application has a function. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use.
 3. **A `mut` input of the function itself is not supported yet.** For `(buffer: mut<Buffer>) => void` nobody says that the library gives a different `buffer` to two calls that overlap. Each of them would have exclusive access to the same object. The contract has the reason "a function with a `mut` input whose calls can overlap is not supported yet". The contract has no fact for a guarantee of exclusive access across calls such as Rust’s `&mut`.
 4. **A function at any depth is a function that is given.** `calls` and `accepts` belong to every input through which the library can get a function, and they hold for all functions that it gets there. Without a statement the use is LINK10. A statement at an input that can hold none is EXTERNAL02. `signatures/descriptions/callbacks` gives the one answer. It follows what a value really contains, and in which direction it goes:
 
@@ -398,8 +398,8 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | --- | --- |
 | `map(list, (x) => x)` | accepted |
 | `map(list, move((x) => \`${x}${end}\`))` with a local `end` | accepted, the function owns `end` |
-| `map(list, (x) => \`${x}${end}\`)` | ORIGIN02 as now: the package may keep the function, and nothing in its types says that it does not |
-| `map(list, (x) => { count += 1; return x; })`, with and without `move` | ARROW02 as now |
+| `map(list, (x) => \`${x}${end}\`)` | ORIGIN02 because the package may keep the function, and nothing in its types says that it does not |
+| `map(list, (x) => { count += 1; return x; })`, with and without `move` | ARROW02 |
 | `each(call: () => Promise<void>)` with an async arrow that copies a capture before its first `await` | accepted |
 | the same with a caller loan of the capture needed after the `await` | SUSPEND03 without the proof of part 9 |
 | `run(call: mut<() => void>)` with `"during"` and `"repeated"` | accepted, also for a function that changes a capture |

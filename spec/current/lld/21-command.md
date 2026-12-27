@@ -444,7 +444,7 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 
 | Choice | Instead of |
 | --- | --- |
-| A target has settings and no options. `--worker` of `tsonic-js` becomes `"js": { "worker": true }`, and exports for callers in JavaScript a field of `js` too. | the form `tsonic-js --out DIR --app FILE`, `--library FILE --export NAME`, which is removed. There is one way to build. |
+| Target settings belong to the project. For example, `"js": { "worker": true }` requests a worker. The `js` settings also specify the exports for JavaScript callers. | target-specific command options that would give the same build two sources of settings |
 | `check` makes the output and drops it | a `check` that finds less than `build` |
 | `build` for a library of Tsonic is refused | a `build` that writes nothing |
 | the file `.tsonic` marks an output and names its target | a manifest that only one target has |
