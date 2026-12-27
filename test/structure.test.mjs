@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import test from "node:test";
+import { targetSources } from "@tsonic/host/build";
 import { checkMojo } from "./architecture/functions.mjs";
 import { listing, rules } from "./architecture/rules.ts";
 
@@ -26,6 +27,18 @@ function countLines(text) {
     const breaks = text.split("\n").length - 1;
     return breaks + (text.endsWith("\n") ? 0 : 1);
 }
+
+// Include the generated format declarations and the same roots used by the command and its public API.
+test("the Mojo writer uses only the shared readers of part 24", async () => {
+    const { checkTargetReads } = await shared("target-reads.mjs");
+    const roots = new Map();
+    await targetSources(new URL("../", import.meta.url), (path, bytes) => roots.set(path, bytes.toString()), () => {});
+    for (const folder of ["compiler", "libraries", "command"]) {
+        for (const path of await filesOf(folder)) if (path.endsWith(".ts")) roots.set(path, await readFile(path, "utf8"));
+    }
+    for (const file of ["src/index.ts", "src/platform/format.ts", "compiler/target.d.ts", "command/main.ts"]) assert.ok(roots.has(file), file);
+    checkTargetReads(roots);
+});
 
 test("a folder imports only from earlier ones, and nothing is declared without a use", async () => {
     const files = new Map();
