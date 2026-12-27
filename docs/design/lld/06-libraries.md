@@ -142,15 +142,15 @@ Keep identity for mutation, retention and alias observations regardless of spare
 
 ### Adapter selection
 
-The reader represents each params expansion with the original metadata
-token and the number of packed inputs. The list expansion builds a fresh
-array. Keep the ordinary CLR array handle form. Retain hidden out slots
-in native position order. Preserve generic arity and the constraint list
-on the link. Omit a bound when no closed proof is available. Field reads
-and enum constants use zero-input methods under the external grammar.
-A CLR struct value has no identity. A writable receiver requires
-exclusive access. A project path from the native project settings is required
-before registering a native supplier.
+Keep the token and selected passing on the link, including in, hidden out positions and params count or list.
+Check the closed native signature in its original order. An in input matches &T and passes the exact T by in.
+Use its argument cell directly or name the converted value once. Source ownership is unchanged.
+For Sum(params int[] xs), compare Sum(), Sum(2,3) and Sum(list) against one int[] slot.
+Check each expanded element and construct one typed array, even for zero. Export a list once to a fresh array.
+Pass a ClrArray handle unchanged. Test zero, two, eight, list, collision and in alongside hidden out.
+Preserve generic arity and constraints. Omit a bound without a closed proof. Represent fields and enum
+constants by zero-input methods. A writable struct receiver requires exclusive access. Require the native
+project path from project settings before registering a supplier.
 
 ### Library attributes
 
@@ -252,8 +252,7 @@ a genuine loan can supply `Indexed` with a proved lifetime.
 
 ### Assembly call selection
 
-Keep the resolved supplier's instance flag, member access and metadata
-signature through selection. Map class declaration IDs to their qualified
+Keep the instance flag, passing, access and signature. Map class declaration IDs to qualified
 CLR names. Input zero supplies the receiver on an instance call. It does
 not count as a parameter in the metadata signature. Substitute whole
 method parameter tokens in that signature with the actual CLR names
