@@ -69,7 +69,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. Each run of attributes moves with its declaration. Keep a final run without a subject at the end. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](details/12-case-format.md#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
-| `test/cases/bytes.mjs` | the compiler of this repository with texts in UTF-8: a copy of the frontend or of a target with the frontend whose functions of `platform/strings` count bytes | |
+| `test/cases/bytes.mjs` | the compiler of this repository with texts in UTF-8: a copy of the frontend or of a target with the frontend whose runtime text functions count bytes | |
 | `test/cases/units.test.mjs` | the test: this compiler gives the same rows and the same program for every case with a character beyond ASCII, and with `EVERY_CASE` set for all cases. Both give modules, findings and wanted names in the same order. A number in UTF-16 is charged where the text is walked through, a pass walks through each text once, and a question for wanted modules only through the files that still want one ([part 1](01-source-to-signatures.md#2-base-and-source)) | |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, every case agrees with the current compiler and every call has its required outcome in the interpreter. No list names the cases, so a new one cannot be left out. | |
 
@@ -344,7 +344,7 @@ Paths below are relative to `test/cases/corpus`. A group can have files of its o
 | `constants/requests` | `advice.json`, `comptime.json`, `dependencies.json`, `early-code.json`, `local-inputs.json`, `module-constants.json`, `order.json`, `program-initializers.json`, `question-locals.json` |
 | `constants/values` | `calls.json`, `collections.json`, `captured-values.json`, `copied-values.json`, `moved-inputs.json`, `number-text.json`, `operations.json`, `paths.json`, `positions.json`, `results.json`, `returned-receiver.json`, `text-costs.json`, `unicode.json`, `union-members.json`, `writable-arguments.json` |
 | `failure/handlers` | `constructors.json`, `errors.json`, `facts.json`, `messages.json`, `numeric-origins.json`, `paths.json`, `released-handlers.json` |
-| `failure/releases` | `async-advance.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json` |
+| `failure/releases` | `async-advance.json`, `automatic.json`, `cleanup.json`, `failed-releases.json`, `open-releases.json`, `order.json`, `partial-fields.json`, `remaining-parts.json` |
 | `failure/results` | `and-suspensions.json`, `replaced-values.json`, `returned-before-handler.json`, `suspended-results.json`, `taken-inputs.json`, `waiting.json` |
 | `functions/arguments` | `calls.json`, `entry.json`, `named-arguments.json`, `parameters.json`, `written-types.json` |
 | `functions/control` | `branches.json`, `ended-returns.json`, `loops.json`, `program-exits.json`, `refused-in-loops.json`, `return-expressions.json` |
