@@ -35,10 +35,12 @@ test("a position that is not an unsigned number of 32 bits is refused in the cal
     const options = api.createOptions(false);
     api.linkFunction(options, "id", "function", "library", "named", "run");
     const choices = api.createChoices();
+    const invalid = error => error instanceof Error && error.name === "Error" && error.message === "Invalid position"
+        && error.cause instanceof RangeError && error.cause.message === error.message;
     for (const wrong of [-1, 1.5, NaN, 2 ** 32, "0", null, undefined]) {
-        assert.throws(() => api.selectName(choices, wrong, "run"), RangeError);
-        assert.throws(() => api.selectEntry(choices, wrong), RangeError);
-        assert.throws(() => api.linkValue(options, "union", wrong), RangeError);
+        assert.throws(() => api.selectName(choices, wrong, "run"), invalid);
+        assert.throws(() => api.selectEntry(choices, wrong), invalid);
+        assert.throws(() => api.linkValue(options, "union", wrong), invalid);
     }
 });
 
