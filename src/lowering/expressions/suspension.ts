@@ -31,7 +31,7 @@ export function own(frame: mut<Frame>, locals: Locals): void {
         const slot = frame.builder.local(input.type, ownedPassing, name, scope, false);
         const lent = frame.slot(id);
         const place = through(frame, lent);
-        frame.emit(new Origin(input.site, roleImplicitCopy), new Copy(slot, place, false));
+        frame.emit(new Origin(input.site, roleImplicitCopy), new Copy(slot, place));
         frame.replace(id, slot);
     }
 }

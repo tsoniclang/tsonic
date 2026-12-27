@@ -2,8 +2,8 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { builtAdd, builtAppend, builtAppendOwned, builtCount, builtUnits } from "../../types/builtins/operations.js";
-import { Bound, Compare, Convert, Find } from "../../core/operations/compute.js";
+import { builtAdd, builtAppend, builtAppendOwned, builtCount } from "../../types/builtins/operations.js";
+import { below, Bound, Compare, Convert, Find } from "../../core/operations/compute.js";
 import { StaticConstant } from "../../core/storage/constant.js";
 import { Choose } from "../../core/operations/control.js";
 import { Origin, roleCondition, roleResult, roleWritten } from "../../core/storage/origin.js";
@@ -14,7 +14,7 @@ import { NumericBits } from "../../platform/bits.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List, popRow } from "../../platform/list.js";
-import { kindAbsence, kindBoolean, kindSlice, kindString, kindUInt32, lengthVaries, kindEntry, hasEntries } from "../../types/domains/domains.js";
+import { kindAbsence, kindBoolean, kindSlice, kindUInt32, lengthVaries, kindEntry, hasEntries } from "../../types/domains/domains.js";
 import { relationLess } from "../../types/domains/operators.js";
 import { mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -42,7 +42,7 @@ export function extentOf(frame: mut<Frame>, term: TypeId): Taken {
     return unsigned(frame, size);
 }
 
-// The number of elements that a list has now, or of units that a text has.
+// The number of elements that a list has now.
 function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): SlotId {
     const held = read(frame, node, list, readPassing);
     let inputs = new IdList<Taken>();
@@ -50,16 +50,15 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     inputs.append(receiver);
     const domain = frame.targets.primitive(kindUInt32);
     const count = frame.temporary(domain);
-    const operation = frame.targets.kind(type).same(kindString) ? builtUnits : builtCount;
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(operation, type, null), taken));
+    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(builtCount, type, null), taken));
     return count;
 }
 
-// How many elements the array or the list has. `bound` is the extent of an array, or the type of a list or a text.
+// How many elements the array or the list has. `bound` is the extent of an array, or the type of a list or slice.
 export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound: TypeId): Taken {
     const kind = frame.targets.kind(bound);
-    return lengthVaries(kind) || kind.same(kindString) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
+    return lengthVaries(kind) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
 }
 
 // The key is a loan or a value of its own.
@@ -172,8 +171,7 @@ export class Snapshot implements ImplicitlyCopyable {
             const length = list === null ? extentOf(frame, bound) : lengthOf(frame, row.node, list, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
-            const source = rows.expressions.at(part.base).node;
-            check = frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, source, true, rows.acknowledged(this.id))).position;
+            check = frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, below, true, rows.acknowledged(this.id))).position;
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));
         frame.remember(this.id, step);

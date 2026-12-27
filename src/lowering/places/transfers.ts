@@ -1,5 +1,5 @@
 import { Id } from "../../base/identity/id.js";
-import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer } from "../../core/storage/origin.js";
+import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer, roleWritten } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
@@ -26,16 +26,16 @@ export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pa
         return result;
     }
     const result = frame.temporary(type);
-    frame.emit(new Origin(node, roleImplicitCopy), new Copy(result, place, false));
+    frame.emit(new Origin(node, roleImplicitCopy), new Copy(result, place));
     return result;
 }
 
 export function explicit(frame: mut<Frame>, node: NodeId, place: PlaceId, moving: boolean): SlotId {
     const type: TypeId = frame.builder.rows.places.at(place).type;
     const result = frame.temporary(type);
-    const origin = new Origin(node, roleTransfer);
+    const origin = new Origin(node, moving ? roleTransfer : roleWritten);
     if (moving) frame.emit(origin, new Move(result, place));
-    else frame.emit(origin, new Copy(result, place, true));
+    else frame.emit(origin, new Copy(result, place));
     return result;
 }
 

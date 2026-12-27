@@ -1,21 +1,18 @@
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { Arithmetic, Bound, Find } from "../../core/operations/compute.js";
+import { Bound, Find, through as inclusive } from "../../core/operations/compute.js";
 import { Choose } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { EntryStep, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import { domainUInt32 } from "../../names/declarations/standard.js";
 import { is, type mut } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { opAdd } from "../../syntax/tokens/operators.js";
-import { kindAbsence, kindBoolean, kindEntry, kindUInt32 } from "../../types/domains/domains.js";
+import { kindAbsence, kindBoolean, kindEntry } from "../../types/domains/domains.js";
 import { builtFound, builtHas, builtInsert, builtLook } from "../../types/builtins/operations.js";
-import { NumericOperation } from "../../types/domains/operators.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
-import { found, lengthOf, unsigned, wanted } from "./arrays.js";
+import { found, lengthOf, wanted } from "./arrays.js";
 import { argumentsOf } from "../calls/calls.js";
 import type { Frame } from "../frame/frame.js";
 import { extended, through } from "../places/places.js";
@@ -88,15 +85,9 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
     const site = new Origin(row.node, roleWritten);
     const place = through(frame, list);
     const length = lengthOf(frame, row.node, place, call.type);
-    const one = unsigned(frame, 1);
-    const left = operand(frame, length);
-    const right = operand(frame, one);
-    const whole = frame.targets.primitive(kindUInt32);
-    const end = frame.temporary(whole);
-    frame.emit(site, new Arithmetic(end, NumericOperation.select(opAdd, domainUInt32, false), left, right, false));
     const index = operand(frame, position);
-    const limit = operand(frame, end);
-    frame.emit(site, new Bound(index, limit, row.node, true, false));
+    const limit = operand(frame, length);
+    frame.emit(site, new Bound(index, limit, inclusive, true, false));
 }
 
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
