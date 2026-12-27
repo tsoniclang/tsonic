@@ -3,7 +3,7 @@ import { PublicOwnership } from "./public-ownership.js";
 import type { Body } from "@core/bodies/body";
 import { textOfType } from "@program/types/type-text";
 import type { Verified } from "@core/bodies/verified";
-import { Possible, Suspend } from "@core/bodies/ways";
+import { Possible, Suspend } from "@core/bodies/release";
 import { hostInput } from "./delegate.js";
 import type { Shapes } from "../layout/size.js";
 import type { Field } from "@core/storage/layout";

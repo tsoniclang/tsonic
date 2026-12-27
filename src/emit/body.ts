@@ -148,7 +148,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     }
     if (is<Bound>(operation) && !operation.check(frame.plan.test)) return null;
     if (is<UnpackList>(operation)) {
-        if (unpackList(frame.plan.shapes, rows, operation, frame.plan.deferredUnpacks.has(id.position), routine)) return null;
+        if (unpackList(frame.plan.shapes, rows, operation, id, routine)) return null;
         return internal("list pattern", siteOf(program, row.origin));
     }
     if (is<Unpack>(operation)) {
@@ -166,7 +166,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
     let result = is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation)
         : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices)
         : is<Join>(operation) ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
-        : transfer(frame.plan.shapes, rows, operation);
+        : transfer(frame.plan.shapes, frame.plan.code, id, operation);
     if (result === null) return internal(is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     bindRead(result, routine);
     append(frame.plan, id, routine, move(result));

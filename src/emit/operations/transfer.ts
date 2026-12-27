@@ -1,15 +1,16 @@
+import type { Body } from "@core/bodies/body";
 import { identity } from "../../layout/class.js";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { tagged } from "../../layout/union.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { movableOnly, storage } from "../../layout/shape.js";
-import type { Body } from "@core/bodies/body";
+import type { Verified } from "@core/bodies/verified";
 import { wholeSlot } from "@core/bodies/fillers";
 import { test, widenValue } from "../values/union.js";
 import { Test } from "@core/operations/compute";
 import { Begin, Widen } from "@core/operations/build";
-import type { Operation } from "@core/operations/operation";
+import type { Operation, OperationId } from "@core/operations/operation";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
 import { Reference } from "../../tree/expression.js";
@@ -19,10 +20,11 @@ import { placeValue } from "../values/place.js";
 import { begin } from "./build.js";
 import { compute } from "./compute.js";
 
-export function transfer(shapes: Shapes, rows: Body, row: Operation): Assign | null {
+export function transfer(shapes: Shapes, code: Verified, id: OperationId, row: Operation): Assign | null {
+    const rows: borrow<Body> = code.body;
     const program: borrow<Program> = shapes.program;
     if (is<Test>(row)) return test(shapes, rows, row);
-    if (is<Widen>(row)) return widenValue(shapes, rows, row);
+    if (is<Widen>(row)) return widenValue(shapes, code, id, row);
     if (is<Begin>(row)) return begin(shapes, row);
     if (is<Write>(row)) {
         const target = placeValue(shapes, rows, row.place);

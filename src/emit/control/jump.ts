@@ -1,4 +1,5 @@
-import { AfterLoop, Caller, type Destination, LoopBody, LoopStep, Value } from "@core/bodies/ways";
+import { AfterLoop, Caller, type Destination, LoopBody, LoopStep } from "@core/bodies/release";
+import { Value } from "@core/bodies/ways";
 import type { Routine } from "../../tree/routine.js";
 import { Goto, Label, giveResult, loopTest, loopStep, loopDone, Return } from "../../tree/statement.js";
 

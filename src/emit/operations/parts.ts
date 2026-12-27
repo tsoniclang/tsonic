@@ -1,6 +1,8 @@
 import { identity } from "../../layout/class.js";
 import type { Shapes } from "../../layout/size.js";
 import { optionalTags } from "../values/union.js";
+import type { OperationId } from "@core/operations/operation";
+import { pattern } from "@program/reads/pattern";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import { Type } from "../../tree/type.js";
@@ -43,7 +45,7 @@ function clear(slot: uint32, routine: mut<Routine>): void {
     routine.statements.add(new ReleaseValue(new Reference(slot), null, true));
 }
 
-export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, deferred: boolean, routine: mut<Routine>): boolean {
+export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: OperationId, routine: mut<Routine>): boolean {
     const program: borrow<Program> = shapes.program;
     const type = rows.slot(row.value).type;
     const form = sequenceType(shapes, type);
@@ -55,11 +57,15 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, deferred
     if (count !== null) routine.statements.add(new Assign(count.position, new CollectionCall(slot, "", "Count")));
     if (skipped !== null) clear(skipped.position, routine);
     const element = program.types.argument(type, 0);
-    let start: uint32 = 0;
+    const partition = pattern(rows, id);
+    if (tail !== null) clear(tail.position, routine);
+    for (let i: uint32 = 0; i < partition.count(); i += 1) {
+        const part = partition.at(i);
+        const destination = part.destination;
+        if (destination !== null) range(destination.position, slot, part.first, part.after ?? 4294967295, routine);
+    }
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
         const named = rows.element(rows.at(row.named, i));
-        if (skipped !== null) range(skipped.position, slot, start, named.position, routine);
-        start = named.position + 1;
         const target = named.slot.position;
         if (count === null && rows.slot(named.slot).type.same(element)) {
             let at = new CollectionCall(slot, "", "TakeAt");
@@ -76,38 +82,17 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, deferred
             routine.statements.add(move(get));
         }
     }
-    if (skipped !== null) range(skipped.position, slot, start, tail === null ? 4294967295 : row.width, routine);
-    if (tail !== null) {
-        clear(tail.position, routine);
-        range(tail.position, slot, row.width, 4294967295, routine);
-    }
-    if (deferred) return true;
-    if (skipped === null && (form.ownsElements() || form.policy !== null)) {
-        endUnclaimed(rows, row, false, routine);
-        return true;
+    if (form.ownsElements() || form.policy !== null) {
+        for (let i = partition.count(); i > 0; i -= 1) {
+            const part = partition.at(i - 1);
+            const after: uint32 = part.after ?? 4294967295;
+            if (part.destination !== null || part.first >= after) continue;
+            let call = new CollectionCall(slot, "", "EndRange");
+            call.arguments.add(new Literal(new Type("uint"), 0, part.first));
+            call.arguments.add(new Literal(new Type("uint"), 0, after));
+            routine.statements.add(new Assign(null, move(call)));
+        }
     }
     routine.statements.add(new Assign(null, new CollectionCall(slot, "", "FinishUnpack")));
     return true;
-}
-
-// No named slot or tail participates in the residual end.
-export function endUnclaimed(rows: Body, row: UnpackList, collect: boolean, routine: mut<Routine>): void {
-    let end: uint32 = row.others.tail === null ? 4294967295 : row.width;
-    let count = row.named.count;
-    while (true) {
-        const next: uint32 = count === 0 ? 0 : rows.element(rows.at(row.named, count - 1)).position;
-        const start: uint32 = count === 0 ? 0 : next + 1;
-        if (start < end) {
-            let call = new CollectionCall(row.value.position, "", "EndRange");
-            call.arguments.add(new Literal(new Type("uint"), 0, start));
-            call.arguments.add(new Literal(new Type("uint"), 0, end));
-            let step = new Assign(null, move(call));
-            step.collect = collect;
-            routine.statements.add(move(step));
-        }
-        if (count === 0) break;
-        count -= 1;
-        end = next;
-    }
-    routine.statements.add(new Assign(null, new CollectionCall(row.value.position, "", "FinishUnpack")));
 }

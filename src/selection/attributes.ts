@@ -1,4 +1,4 @@
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { neverFails } from "@core/bodies/verified";
 import type { ClassLayout } from "@core/storage/layout";
 import type { Routine } from "../tree/routine.js";
@@ -181,8 +181,9 @@ function armBuilder(row: Routine): boolean {
 }
 
 export function applyAttributes(program: Program, options: CSharpOptions, layout: Layout, tree: mut<Tree>, types: mut<Struct[]>): Refusal | null {
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const row = program.attributes.at(i);
+    const requests: borrow<List<uint32>> = layout.shapes.selected.attributes;
+    for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
+        const row = program.attributes.at(rowAt(requests, i));
         const core = row.core;
         if (core !== null && core.same(attrCname)) {
             if (symbol(program, layout, row, tree)) continue;

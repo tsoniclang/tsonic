@@ -1,6 +1,7 @@
 import type { Plan } from "../slots/plan.js";
 import { Edge, type EdgeWay, wayFailed, wayLeft } from "@core/bodies/edge";
-import { Empty, EnterBody, Possible, Returning, Breaking, Continuing, Replace, ResumeWaiting, Shorten, type StartId, Suspend } from "@core/bodies/ways";
+import { Empty, EnterBody, Possible, Replace, ResumeWaiting, Shorten, type StartId, Suspend } from "@core/bodies/release";
+import { Returning, Breaking, Continuing } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
 import { rowAt, rowCount } from "@platform/list";

@@ -1,4 +1,5 @@
-import { Breaking, Caller, Continuing, type Destination, Finalizer, Returning, type WaitingId } from "@core/bodies/ways";
+import { Caller, type Destination, Finalizer, type WaitingId } from "@core/bodies/release";
+import { Breaking, Continuing, Returning } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import type { Routine } from "../../tree/routine.js";

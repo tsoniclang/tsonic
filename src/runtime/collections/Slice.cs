@@ -56,13 +56,16 @@ internal readonly struct Slice<T> where T : unmanaged
     }
 
     internal Slice<T> Part() => this;
-    internal Slice<T> Part(uint start) => Part(start, count);
+    internal Slice<T> Part(uint start)
+    {
+        Bounds.Through(start, count);
+        unsafe { return new Slice<T>(data + start, count - start); }
+    }
 
     internal Slice<T> Part(uint start, uint end)
     {
-        Bounds.Through(start, count);
-        Bounds.Through(end, count);
         if (end < start) throw new Fault(Messages.Order);
+        Bounds.Through(end, count);
         unsafe { return new Slice<T>(data + start, end - start); }
     }
 

@@ -1,5 +1,5 @@
 import { rowAt, rowCount } from "@platform/list";
-import type { StartId } from "@core/bodies/ways";
+import type { StartId } from "@core/bodies/release";
 import type { Region } from "@program/targets/control/regions";
 import type { Routine } from "../../tree/routine.js";
 import { SelectCase } from "../../tree/statement.js";

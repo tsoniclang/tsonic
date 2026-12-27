@@ -11,11 +11,11 @@ const { sources, links } = await commandPackage(platformCheck);
 const cases = process.argv[3] === "--cases";
 const fixtures = new Map();
 if (cases) {
-    for (const [unit, name] of [["ticket", "ticketProgram"], ["ending", "failingTicketProgram"]]) {
+    for (const [unit, name] of [["ticket-uses", null], ["ticket", "ticketProgram"], ["ending", "failingTicketProgram"]]) {
         const path = "test/program/ownership/" + unit + ".tsonic.ts";
         const text = await readFile(join(host, path), "utf8");
         sources.set(path, text.replaceAll('from "../../../src/', 'from "../../../frontend/'));
-        fixtures.set("src/" + path, [name]);
+        if (name !== null) fixtures.set("src/" + path, [name]);
     }
 }
 await mkdir(".temp", { recursive: true });

@@ -1,16 +1,13 @@
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
-import { type ActionId, ByFlag, EndRemaining, Fields, FirstStore, IfReady, Install, Lose, Range, Release, type RemainingParts, reverseAcquisition, RunEnd, Select, Unclaimed, Whole } from "@core/bodies/release";
-import { FailedEnd, Possible, type Start, type StartId, Value } from "@core/bodies/ways";
+import { type ActionId, ByFlag, EndRemaining, FirstStore, IfReady, Install, Lose, Range, Release, RunEnd, Select, Whole, FailedEnd, Possible, type Start, type StartId } from "@core/bodies/release";
+import { Value } from "@core/bodies/ways";
 import type { ScopeId } from "@core/storage/marks";
 import { Call } from "@core/operations/call";
-import { UnpackList } from "@core/operations/parts";
 import { call } from "../operations/call.js";
-import { endUnclaimed } from "../operations/parts.js";
 import { append } from "../slots/append.js";
 import { Write } from "@core/operations/transfer";
-import { fieldAt, fieldRun, identity } from "../../layout/class.js";
-import { Member, Reference } from "../../tree/expression.js";
+import { Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Else, End, IfFlag, IfReleaseFailed, Propagate } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
@@ -29,34 +26,6 @@ export function releaseIssue(plan: Plan): string | null {
     return null;
 }
 
-function endField(plan: Plan, parts: RemainingParts, position: uint32, routine: mut<Routine>): void {
-    const type = plan.code.body.slot(parts.source).type;
-    let value = new Reference(parts.source.position);
-    if (identity(plan.program, type)) value.fields.add(new Member("object", type.position));
-    value.fields.add(new Member("f", position));
-    const field = fieldAt(plan.program, type, position);
-    stepRelease(new Steps(plan.shapes, plan.releasing), field.type, value, routine, null);
-}
-
-function fields(plan: Plan, parts: RemainingParts, live: Fields, routine: mut<Routine>): void {
-    const run = live.positions;
-    if (parts.order.same(reverseAcquisition)) {
-        for (let i = run.count; i > 0; i -= 1) {
-            const field = plan.code.field(plan.code.at(run, i - 1));
-            endField(plan, parts, field.position, routine);
-        }
-        return;
-    }
-    let present = new Set<uint32>();
-    for (let i: uint32 = 0; i < run.count; i += 1) {
-        present.add(plan.code.field(plan.code.at(run, i)).position);
-    }
-    const type = plan.code.body.slot(parts.source).type;
-    for (let i = fieldRun(plan.program, type).count; i > 0; i -= 1) {
-        if (present.has(i - 1)) endField(plan, parts, i - 1, routine);
-    }
-}
-
 function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void {
     const parts = plan.code.remaining(work.parts);
     const live = parts.live;
@@ -65,11 +34,6 @@ function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void 
         const type = rows.slot(parts.source).type;
         const steps = new Steps(plan.shapes, plan.releasing);
         stepRelease(steps, type, new Reference(parts.source.position), routine, null);
-    } else if (is<Fields>(live)) fields(plan, parts, live, routine);
-    else if (is<Unclaimed>(live)) {
-        const unpack = rows.row(live.unpack).operation;
-        if (!is<UnpackList>(unpack)) throw new Error("Unclaimed needs a list pattern");
-        endUnclaimed(rows, unpack, routine.collecting, routine);
     } else {
         const op = rows.row(live.bounds).operation;
         if (!is<Call>(op)) throw new Error("Range needs a collection call");
@@ -100,7 +64,7 @@ function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<
     } else if (is<Install>(work)) {
         const write = plan.code.body.row(work.write).operation;
         if (!is<Write>(write)) throw new Error("Install must name a write");
-        let item = transfer(plan.shapes, plan.code.body, write);
+        let item = transfer(plan.shapes, plan.code, work.write, write);
         if (item === null) throw new Error("Missing installation address");
         if (replace !== null && is<FirstStore>(plan.code.replaced(replace))) item.install = false;
         routine.statements.add(move(item));
@@ -174,7 +138,7 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
         if (is<ByFlag>(guard)) routine.statements.add(new IfFlag(guard.flag.position));
         on(plan, id, routine);
         // The detach and the mutation share one instruction, even for plain elements.
-        if (needed || (is<EndRemaining>(work) && is<Range | Unclaimed>(plan.code.remaining(work.parts).live))) {
+        if (needed || (is<EndRemaining>(work) && is<Range>(plan.code.remaining(work.parts).live))) {
             routine.collecting = plan.projection.fails(id);
             workAt(plan, id, replace, routine);
             if (plan.projection.fails(id)) failedEnd(plan, handler, id, routine);

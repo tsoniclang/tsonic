@@ -1,5 +1,4 @@
-import type { ActionId } from "@core/bodies/release";
-import type { StartId } from "@core/bodies/ways";
+import type { ActionId, StartId } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
 import type { Routine } from "../../tree/routine.js";
 import { SetFlag } from "../../tree/statement.js";
