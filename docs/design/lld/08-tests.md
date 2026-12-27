@@ -1,6 +1,6 @@
 # 8. Tests
 
-Check parts 1–7 and 9 against P0 and P24. Replay records the baseline.
+Check parts 1–7 and 9 against P0 and P24. Whole programs exercise the current JavaScript command and its clients.
 
 The shared `scripts/handbook.mjs` uses `--target=js` by default. It
 checks printed diagnostics as well as codes on this target.
@@ -360,7 +360,7 @@ Each JSON file under `test/replay/corpus` contains these fields.
 | `runs` | ordered client arguments and environment after a successful build |
 | `expected` | accepted with manifest and runs, refused with ordered diagnostics, or limited with its dimension |
 
-Use `node test/replay/run.mjs compare dist/start.mjs` with optional case or group names. Write each project to its own fresh directory with an ES module package. Use `out` for output. A client may use `./out/@entry` for the module of the first export. Load only after a successful command.
+The ordinary test run must check every project with the built command through `test/replay/replay.test.mjs`. Use the same runner in `node test/replay/run.mjs compare dist/start.mjs` with optional case or group names. Write each project to its own fresh directory with an ES module package. Use `out` for output. A client may use `./out/@entry` for the module of the first export. Load only after a successful command.
 
 Compare the complete manifest including public names, convention of every parameter and result, links and declarations. Number modules by first appearance in exports, carrying the matching declaration along. Check the compiler name and version against the installed package. Check each run's exit status, exact standard output and first named error. A missing file, abnormal termination, timeout or internal error is never a permitted result. Check the code and primary place of every diagnostic in order. Compare a limit by dimension.
 
