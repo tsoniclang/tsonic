@@ -323,7 +323,19 @@ steps. Never call the whole Pair end for a part.
 
 Key `Messages.cs` by check in [part 0, Language faults](../../../../tsonic/spec/current/lld/program/checked-program.md#language-faults).
 Use the fixed text verbatim and the shared pattern reader for dynamic
-errors. `xs[i]` uses `throw Fault.At(site,Messages.Bounds);`.
+errors. Each failing check records its checked body and operation,
+source path and one-based line and column. Keep these ids even for
+a hidden source line. Use the operation's own origin before placement.
+Direct throws such as checked overflow use `Fault.At(site,text)`.
+For a check inside a runtime method such as `Bounds.Below(i,n)`,
+mark its Fault as a check when creating it. Emit a CLR exception
+filter at the calling instruction. The filter fills that check's
+missing site once and returns false. It never handles the exception
+or changes the route. Build the site only on failure, before cleanup
+on that edge, without a thread variable or a stack trace. For
+`try { xs[i] } finally { log() }` the fault still names the index
+check after log. Never stamp a supplied error from throw, an end,
+a callback, a later wait or a rethrow.
 `builtError` moves one immutable Text into the error. `builtErrorText`
 retains that same range. For `use(e.message,e.message); throw e`
 both reads share the block. Preserve the error through callback, await
