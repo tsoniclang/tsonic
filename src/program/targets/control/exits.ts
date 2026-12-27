@@ -10,7 +10,7 @@ import { Call, BuiltInTarget } from "../../../core/operations/call.js";
 import { builtPut } from "../../../types/builtins/operations.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { Place, type PlaceId } from "../../../core/storage/place.js";
-import { is, type mut, type uint32 } from "../../../platform/core.js";
+import { invalidRange, is, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import { TypeRow, type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
@@ -33,10 +33,13 @@ function domain(id: Retained): uint32 {
 class Storage {
     private keys: PairIndex;
 
-    constructor(kept: List<Retained>) {
+    constructor(program: Program, code: Verified, kept: List<Retained>) {
         this.keys = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(kept); i += 1) {
             const id = rowAt(kept, i);
+            const count = is<Id<TypeRow>>(id) ? program.types.count() : is<Id<Place>>(id) ? code.body.placeCount()
+                : is<Id<RemainingParts>>(id) ? code.remainingCount() : code.actionCount();
+            if (position(id) >= count) invalidRange("Invalid retained id");
             this.keys.insert(domain(id), position(id), 1);
         }
     }
@@ -86,7 +89,7 @@ export class Actions {
         this.n = n;
         this.needed = zeros(n + n + code.facts.flags.count());
         this.failing = zeros(n);
-        const storage = new Storage(kept);
+        const storage = new Storage(program, code, kept);
         let graph = new Graph(this.needed.count());
         for (let i: uint32 = 0; i < n; i += 1) {
             const id = new Id<Action>(i);
@@ -126,8 +129,13 @@ export class Actions {
         }
     }
 
-    work(id: ActionId): boolean { return this.needed.at(id.position) !== 0; }
+    private index(id: ActionId): uint32 {
+        if (id.position >= this.n) invalidRange("Action outside the projected body");
+        return id.position;
+    }
+
+    work(id: ActionId): boolean { return this.needed.at(this.index(id)) !== 0; }
     fails(id: ActionId): boolean { return this.failing.at(id.position) !== 0; }
-    suffix(id: ActionId): boolean { return this.needed.at(this.n + id.position) !== 0; }
+    suffix(id: ActionId): boolean { return this.needed.at(this.n + this.index(id)) !== 0; }
     reads(flag: uint32): boolean { return this.needed.at(this.n + this.n + flag) !== 0; }
 }

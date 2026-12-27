@@ -13,7 +13,7 @@ import { Await } from "../../../core/operations/control.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { type borrow, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { type borrow, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import { Stays } from "./stays.js";
@@ -132,7 +132,10 @@ export class Frames {
 
     // Whether the frame lies in that of the body with the call. A frame that contains itself has no size.
     inside(body: uint32, call: OperationId): boolean {
-        const callee = this.inner.at(this.starts.at(body) + call.position);
+        const first = this.starts.at(body);
+        const after = body + 1 === this.starts.count() ? this.inner.count() : this.starts.at(body + 1);
+        if (call.position >= after - first) invalidRange("Operation outside its frame body");
+        const callee = this.inner.at(first + call.position);
         if (callee === 0) return false;
         const circle = this.circle(body);
         if (circle === null) return true;

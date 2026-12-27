@@ -194,3 +194,30 @@ export function afterClear(old: boolean): boolean {
     if (presence || changes.count() !== 2) return !old;
     return result;
 }
+
+// The next packed table starts exactly where these out-of-body ids point.
+export function unknownAction(): boolean {
+    const program = ticketProgram();
+    const bodies = new BodyList(program);
+    const count = bodies.code(program, 0).actionCount();
+    const projection = project(program, bodies, 0, createList<Retained>());
+    return projection.work(new Id<Action>(count));
+}
+
+export function unknownCall(): boolean {
+    const program = failingTicketProgram();
+    const bodies = new BodyList(program);
+    const count = bodies.code(program, 0).body.operationCount();
+    const frames = new Frames(program, bodies);
+    return frames.inside(0, new Id<OperationRow>(count));
+}
+
+export function unknownRetention(place: boolean): boolean {
+    const program = ticketProgram();
+    const bodies = new BodyList(program);
+    const code = bodies.code(program, 0);
+    let keep = createList<Retained>();
+    if (place) appendRow<Retained>(keep, new Id<Place>(code.body.placeCount()));
+    else appendRow<Retained>(keep, new Id<Action>(code.actionCount()));
+    return project(program, bodies, 0, keep).work(new Id<Action>(0));
+}
