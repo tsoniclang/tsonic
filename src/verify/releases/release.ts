@@ -1,8 +1,10 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { BodyRows } from "../../core/bodies/body.js";
 import { type Edge, wayCompleted } from "../../core/bodies/edge.js";
 import type { ScopeId } from "../../core/storage/marks.js";
+import { FieldStep, type Place, stepType } from "../../core/storage/place.js";
 import { Advance, Produce, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { InputSlot, Slot } from "../../core/storage/slot.js";
@@ -10,7 +12,7 @@ import type { Write } from "../../core/operations/transfer.js";
 import { issueFINISH02, issueMOVE02 } from "../../diagnostics/codes.js";
 import { chargeFlow } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { ordered, Remaining } from "../obligations/arrival.js";
 import { dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../state/evidence.js";
@@ -294,16 +296,32 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
     return noReleases();
 }
 
+// A field without a tracked subject has a step through the receiver before it.
+function displacedSource(records: Records, place: Place, site: Span): Span {
+    const rows: borrow<BodyRows> = records.body.rows;
+    const steps = place.steps;
+    if (steps.count >= 2) {
+        const last = rows.steps.at(rows.pool.at(steps, steps.count - 1));
+        if (is<FieldStep>(last)) {
+            const parent = rows.steps.at(rows.pool.at(steps, steps.count - 2));
+            const origin = records.evidence.field(stepType(parent), last.position).origin;
+            if (origin !== null) return records.evidence.span(origin);
+        }
+    }
+    const root = place.root;
+    return is<Id<Slot>>(root) ? records.source(records.subjects.slot(root), site) : site;
+}
+
 // The same for a part that has no state of its own.
 export function replacedPart(records: mut<Records>, row: Write, operation: OperationId): ListId {
     const place = row.place;
     const duty = dutyOf(records.evidence, records.judges, row.view ?? records.body.rows.places.at(place).type);
     if (duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.part(place, duty.same(dutyPlain));
-    const root = records.body.rows.places.at(place).root;
+    const target = records.body.rows.places.at(place);
     const site = records.span(operation);
-    const related = is<Id<Slot>>(root) ? records.source(records.subjects.slot(root), site) : site;
-    const type = records.body.rows.places.at(place).type;
+    const related = displacedSource(records, target, site);
+    const type = target.type;
     owed(records, type, new Loss(site, related));
     return noReleases();
 }

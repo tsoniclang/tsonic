@@ -24,7 +24,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "h.slot = new Tx()", "start": 294, "end": 311, "related": [{ "at": "h: mut<H>", "start": 275, "end": 284 }] }
+            { "code": "FINISH02", "at": "h.slot = new Tx()", "start": 294, "end": 311, "related": [{ "at": "slot", "start": 102, "end": 106 }] }
           ]
         },
         {
@@ -36,7 +36,20 @@
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "h.slot = null", "start": 294, "end": 307, "related": [{ "at": "h: mut<H>", "start": 275, "end": 284 }] }
+            { "code": "FINISH02", "at": "h.slot = null", "start": 294, "end": 307, "related": [{ "at": "slot", "start": 102, "end": 106 }] }
+          ]
+        },
+        {
+          "name": "over-a-field-of-an-indexed-receiver",
+          "source": [
+            "class Tx { @finish end(this: owned<Tx>): void {} }",
+            "class H { tx: Tx; constructor(tx: owned<Tx>) { this.tx = move(tx); } }",
+            "",
+            "export function put(hs: mut<H[]>): void { hs[0].tx = new Tx(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "hs[0].tx = new Tx()", "start": 165, "end": 184, "related": [{ "at": "tx", "start": 61, "end": 63 }] }
           ]
         }
       ]
