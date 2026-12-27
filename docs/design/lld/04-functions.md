@@ -292,7 +292,7 @@ Read `request(loop)` once. Null uses section 8 including numeric and user Indexe
         // ended block and its checked exit
     }
 
-The wait adapter performs the first closed action under part 5. `close_request(c)` follows its outcome without ending the request again. For waits=false match request directly and omit Closed. A direct error return assumes bare propagation. A null item is present. Delegation uses the supplied Yield.
+The wait adapter performs the first closed action under part 5. `close_request(c)` follows its outcome without ending the request again. For waits=false use part 5 §7 when the loop may consume without pausing. Otherwise match the request directly and omit Closed. A direct error return assumes bare propagation. A null item is present. Delegation uses the supplied Yield.
 
 The iterator holds progress. Keep the current position independently for every dependent access. Save both through suspension as in part 5. When an address cannot survive a pause, use a Rust loop with a saved cursor over the same backing. Nested loops have separate state. No second probe or advance occurs on resume.
 

@@ -153,7 +153,7 @@ Concurrent wake tokens contain no reference to the consumed frame. Retire queue 
 
 Give a Sequence a single owned producer. `numbers(3)` holds the inputs at Start. Closing before the first request runs Start.closed. Caller(Void) means Exhausted.
 
-For a direct synchronous producer, part 24 Frames.traversal names the sole consuming loop when the frame stays in its caller and a round cannot wait. Use the supplied request. Pass the round to the producer as a borrowed generic FnMut. At Call store the arguments. Run no user code until Advance. Emit one body tree. Specialize only the input gate and the yield points for this calling convention.
+For a direct synchronous producer, part 24 Frames.traversal names the sole consuming loop when the frame stays in its caller and a round cannot wait. Use the supplied request. Pass the round to the producer as a borrowed generic FnMut. At Call store the arguments. Run no user code until Advance. Emit one body tree. Specialize the gates at Start and Yield and the nested loops selected below. Keep the same operations and checked exits.
 
     // for (const x of numbers(n)) { if (x == 7) break; sum += x; }
     |x| {
@@ -166,7 +166,20 @@ At each Yield give the item directly to the round. Continue enters the supplied 
 
 When a route leaves the round, divide it at the RunEnd of the producer. Run the prefix inside the callback. Break carries the index of the remaining route and any current error. Keep a pending return in the caller until the original return or Lose takes it. Match the index outside the callback. Continue that same route at the end, including its changes, guard and error branch. Repeat at each enclosing producer. Neither the consumer error nor the pending return enters a producer handler.
 
-Without a traversal grant keep the ordinary sequence. For a contained producer with holders of the same type reserve its future with `pin!` and one item cell in the caller. Otherwise use an independent pinned allocation. Hand off Yield through the cell in section 6. Poll again only on request. Part 4, Loops over values, uses a synchronous match. Delegation uses the same Advance and Yield rows.
+### Choosing a traversal
+
+Read part 24 §7 once per loop form. `Frames.walk(body, loop, running)` permits a consuming round without a pause. The sequence may come from a field or argument. Set running only in the run entry of the enclosing synchronous producer. In the request entry the same Yield pauses. A false answer uses Advance requests. Do not infer consumption from a call or a type.
+
+A synchronous sequence passed as a value owns its inputs once. Its unopened form can offer two entries of one producer.
+
+- `run(consumer)` takes the inputs and lends each round a callback for the duration of the traversal. Use a borrowed `dyn FnMut` at an erased boundary. Keep the consumer transfer in its caller. Only the choice to continue or break crosses the boundary. When closing without opening, run Start.closed without delivering an item.
+- `start()` moves the same inputs into the pinned frame for individual requests. A first next or a waiting round takes this entry. A sequence that has begun always continues at the current request position, even in a consuming loop. Never restart it. Keep a close result until its RunEnd, as above.
+
+Emit run only for a contained sole traversal with no other selected use. Emit the request form only for an async producer or when every selected use needs requests. Keep both for an exported, indirect or escaping synchronous maker and for mixed use. The ordinary Sequence owns one erased input record when it needs both entries. A concrete call with a traversal grant still uses its inputs directly, without that allocation. For contained single-request use with uniform holders keep the future and item cell in the caller. Otherwise pin the frame independently. Poll only on request. Providers with only requests keep their own continuation.
+
+Inside run, only `Frames.relay(body, loop)` identifies a direct forwarding Yield. Pass the same consumer down through every level of recursive `yield*`. Do not add one callback per level. On a break follow the named Yield.closed and apply the inner close at the supplied RunEnd. Retain every surrounding cleanup and failure route. Inner failure takes Advance.failed. A transformed item, such as `yield x + 1`, uses the actual round to compute and deliver the new item.
+
+Exercise a moved parameter, destructured field, delegated and recursive producers, an already requested sequence, a changed item and a failing inner close on break. Check that each input is consumed or closed once. Compare every form with the ordered results and costs in part 8.
 
 ## 8. Async sequences
 

@@ -185,8 +185,10 @@ periodically and a synchronous producer with a waiting body. Drive both
 clients to completion. Use one native tick contract on both sides. Tick
 wakes its caller, yields Pending once and succeeds on the next poll.
 Check the count of real suspensions and the sum separately on every run.
-Keep measurements for all three. Defer speed work on these three until
-after the release. This does not change the synchronous limits.
+Report both times and the ratio for all three. Rust lacks native async
+generators. These suspension-capable loops use a frame and a poll per item.
+Until after this release only answers and actual turns gate these three pairs.
+This does not change the synchronous limits.
 
 On shared `56e773021`, 100,000 inputs gave the following minimum times over
 15 measured runs per side. Each client returned 3333266667.
