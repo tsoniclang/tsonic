@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { Worker } from "node:worker_threads";
-import { run } from "../../program/source.mjs";
+import { run } from "../../support/source.mjs";
 
 function handles(payload, definitions = "") {
     return `${definitions}

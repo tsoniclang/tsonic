@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checked, run } from "../../program/source.mjs";
+import { checked, run } from "../../support/source.mjs";
 import { resizeList } from "../../../dist/runtime/array.mjs";
 import { compile, exercise, text } from "../../support/project.mjs";
 import { foreign, lent } from "../../support/foreign.mjs";

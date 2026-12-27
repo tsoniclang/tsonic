@@ -1,4 +1,4 @@
-import { bits, text, Writer } from "../program/writer.mjs";
+import { bits, text, Writer } from "../support/writer.mjs";
 
 const integers = ["int32", "uint8", "int16", "uint32", "int64", "uint64"], floats = ["float64", "float32"];
 const numbers = [...integers, ...floats];

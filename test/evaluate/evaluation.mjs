@@ -1,7 +1,7 @@
 import { compileClient } from "@tsonic/host/build";
 import { accepted, collect, emitted, prepared } from "../../scripts/project.mjs";
 import { target } from "../../scripts/target.mjs";
-import { store } from "../project/build.mjs";
+import { store } from "../support/build.mjs";
 
 export function compiler() {
     return compileClient("test/evaluate/session.ts", {

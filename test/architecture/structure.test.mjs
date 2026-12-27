@@ -104,7 +104,7 @@ test("no written file has more than 600 lines and each folder has one subject", 
     const files = (await Promise.all([...layers, "test"].map(filesOf))).flat();
     checkFolders(files);
     for (const file of files) {
-        if (/\.(ts|js|mjs|mts)$|^test\/replay\/corpus\/.*\.json$/.test(file)) checkLength(file, await readFile(file, "utf8"));
+        if (/\.(ts|js|mjs|mts)$|^test\/programs\/corpus\/.*\.json$/.test(file)) checkLength(file, await readFile(file, "utf8"));
     }
     for (const ending of ["", "\n"]) {
         const lines = count => Array.from({ length: count }, () => "// one").join("\n") + ending;

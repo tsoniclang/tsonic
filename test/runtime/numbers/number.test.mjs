@@ -17,7 +17,7 @@ const native = (type, value) => wide(type) ? value : Number(value);
 let functions, text;
 
 before(async () => {
-    const client = await compileClient("test/program/numbers.ts", {
+    const client = await compileClient("test/support/numbers.ts", {
         contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
     });
     const root = { instance: "app", module: "src/main.ts", bytes: Buffer.from("export function sample(): void {}"), named: null };

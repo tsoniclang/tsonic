@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { run } from "../../program/source.mjs";
+import { run } from "../../support/source.mjs";
 import { Failure } from "../../../dist/runtime/fault.mjs";
 import * as list from "../../../dist/runtime/bytes.mjs";
 import * as library from "../../../dist/runtime/library.mjs";
