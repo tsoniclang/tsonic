@@ -3,6 +3,33 @@ import test from "node:test";
 import { runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
+test("plain recursive storage ends iteratively on return and failure in debug Rust", () => {
+    const { project, diagnostic } = emit(`
+class Link {
+    readonly items: Link[];
+    constructor(items: owned<Link[]>) { this.items = move(items); }
+}
+function chain(count: int32): Link {
+    let value = new Link([]);
+    for (let i = 1; i < count; i += 1) value = new Link([move(value)]);
+    return move(value);
+}
+export function run(count: int32, fail: boolean): int32 {
+    const top = chain(count);
+    const others = [chain(count)];
+    if (fail) throw new Error("failed");
+    return 7;
+}`);
+    assert.equal(diagnostic, null);
+    const module = project.files.find(file => /tsonic_program\/m\d+\.rs$/.test(file.path));
+    assert.match(module.text, /tsonic_runtime::Release::release\(/);
+    runClient(project, `
+fn main() {
+    assert_eq!(library::run(50000, false).unwrap(), 7);
+    assert_eq!(library::run(50000, true).unwrap_err().message().as_str(), "failed");
+}`);
+});
+
 const pending = `
 use tsonic_runtime::{Owned, TryRelease, task::{begin, Task}, native_future, fault};
 use std::{cell::RefCell, rc::Rc};

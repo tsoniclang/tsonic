@@ -391,7 +391,8 @@ export class Ending {
         const held = at.held;
         const owner = held !== null && held.end.same(id)
             ? tree.verified(new Method(held.address, "read")) : this.owner(tree, release);
-        if (release.plain || !this.frame.layout.releasing.has(release.type)) {
+        // A plain end can still need the iterative release of recursive storage.
+        if (!this.frame.layout.releasing.has(release.type)) {
             out.append(tree.addStatement(new Destroy(owner, true)));
         } else this.end(tree, id, owner, at, out);
     }
