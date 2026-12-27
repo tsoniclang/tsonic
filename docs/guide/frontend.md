@@ -135,6 +135,18 @@ IN10 text native.ts
 
 `subject` is `"whole"`, `"receiver"`, `"input"` or `"type"`, and `position` is the number of the input or of the type parameter, or 0. What a class contains stands in its text as private fields. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
 
+### Answer requests for modules
+
+Call `wantedModules(project)` after adding the roots and after each batch of answers. While the state is `open`, the rows identify the missing paths and library names. Supply files with `addModule` and resolve library names with `mapModule`. If the state is `stopped`, call `checkSource` for the failure. Only `complete` means every request has an answer and no failure has been reported so far.
+
+| Function | Answer |
+| --- | --- |
+| `answerMissing(project, instance, path)` | The file is missing (`LINK01`). |
+| `answerUnknown(project, instance, specifier, reason)` | No library supplies the name (`LINK07`). |
+| `answerSeveral(project, instance, specifier, reason)` | More than one library supplies the name (`LINK02`). |
+
+Resolve all files before describing libraries. A new file can introduce more imports or use more members. Send the remaining requests and `spelledMembers(project)`, the names written after a dot in the sources, to the target together. Give the resulting [descriptions in one batch](../../spec/current/lld/11-interface.md#with-parts-13-and-14).
+
 ### Libraries without a source
 
 A target describes a library with the text of its declarations and with statements. The program below calls a function of a module that has no file.
