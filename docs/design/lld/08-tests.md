@@ -213,6 +213,20 @@ then counts UTF-8 bytes directly. The C# control uses two integer
 offsets into one managed string and a span. Neither side copies the
 substring. Keep the ordinary limit for `largeCut`.
 
+Use these allowances within the ordinary ceiling. The handwritten
+methods keep their native forms. Keep reporting the ratio and reason.
+
+| Case | Limit | Additional work |
+| --- | --- | --- |
+| calls | 1.50 | Recursive calls pass the address of each prepared read argument under part 3. The CLR reference takes integer bits. |
+| sorted | 1.30 | Sift reads the current size through a mutable list, checks unsigned bounds and exchanges two checked places. The reference passes one fixed span. |
+| texts | 1.40 | Each label owns native text storage with a claim that ends after the comparison. The CLR string has managed storage. |
+| words | 1.40 | Each list element owns a text claim. End them in reverse before returning the block. The reference leaves the list and strings to the collector. |
+| removals | 1.50 | Keep insertion order, mix each integer key with the process seed and retain gaps until compaction. The CLR dictionary uses integer hashes and reusable slots. |
+| caught | 1.50 | A thrown fault keeps an immutable message claim for its entire managed lifetime. Reading and ending the message in the catch preserve that claim. |
+| floatText | 1.50 | Apply the language exponent rules to the shortest digits. Write and release an owned text. The reference uses the CLR round-trip string. |
+| items | 1.40 | Each Advance takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
+
 For changes to map lookup compare successful reads, missing reads and
 insertion separately against the previous runtime. Check simultaneous
 readers and a Put after removal and after reading a different table.
