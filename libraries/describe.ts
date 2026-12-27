@@ -53,6 +53,9 @@ export class DescribedModule {
     readonly instance: string;
     readonly module: string;
     readonly content: string;
+    // The first declaration names a whole overload group for a forwarding module.
+    first: Map<string, string>;
+    passed: Map<string, string>;
     functions: DescribedFunction[];
     omissions: DescribedOmission[];
 
@@ -60,6 +63,8 @@ export class DescribedModule {
         this.instance = instance;
         this.module = module;
         this.content = content;
+        this.first = new Map<string, string>();
+        this.passed = new Map<string, string>();
         this.functions = [];
         this.omissions = [];
     }
@@ -130,9 +135,11 @@ function inside(path: string, folder: string): boolean {
 }
 
 function condition(module: string, row: DocFunction, version: string): string {
-    const documented = row.text.trim() === "" ? "" : ` Its documentation says: "${row.text.split("\n").join(" ").trim()}"`;
+    const text = row.text.split("\r\n").join(" ").split("\r").join(" ").split("\n").join(" ").trim();
+    const documented = text === "" ? "" : ` Its documentation says: "${text}"`;
     const end = row.signature.split("def ").join(`${module}.`);
-    return `${end}, ${version}: Mojo does not state whether this call is safe.${documented} By unsafe you state for these inputs that the call uses `
+    const suffix = version === "" ? "" : `, ${version}`;
+    return `${end}${suffix}: Mojo does not state whether this call is safe.${documented} By unsafe you state for these inputs that the call uses `
         + "only memory that it may use, that the library keeps no input after it has returned, and that its result can be released at any later time.";
 }
 
@@ -141,58 +148,68 @@ export class Reader {
     inputs: string[];
     // The links of everything that was described.
     links: NativeLink[];
-    private libraries: Map<string, Library>;
-    private described: Set<string>;
+    packages: PackageIdentity[];
 
     constructor() {
         this.inputs = [];
         this.links = [];
-        this.libraries = new Map<string, Library>();
-        this.described = new Set<string>();
-    }
-
-    // Once per path, in the order the packages were read.
-    packages(): PackageIdentity[] {
-        let result: PackageIdentity[] = [];
-        for (const entry of this.libraries) result.add(entry.value.identity);
-        return move(result);
-    }
-
-    // The module that a program imports, with the names that it uses and that were not asked for before.
-    read(this: mut<Reader>, folder: string, specifier: string, names: string[], installation: Installation): DescribedModule | NotFound {
-        const folders = searched(folder);
-        const found = find(specifier, folders);
-        if (found === null) return new NotFound(folders.count === 0 ? "There is no environment of pixi here." : `No package in ${folders.join(", ")} has this name.`);
-        if (!this.libraries.has(found.path)) {
-            this.inputs.add(found.path);
-            const own = found.name === "std" ? pinned : installation.version(found.name);
-            try {
-                const identity = new PackageIdentity(found.name, own, contentOf(found.path));
-                this.libraries.set(found.path, new Library(identity, documentOf(folder, found.path, "")));
-            } catch (error) {
-                return new NotFound(`Mojo cannot read ${found.path}. ${error.message}`);
-            }
-        }
-        const library: borrow<Library> = this.libraries[found.path];
-        if (!library.has(specifier)) return new NotFound(`The package ${found.path} has no module ${specifier}.`);
-        const id = library.identity;
-        let module = new DescribedModule(id.version === "" ? id.name : `${id.name}@${id.version}`, specifier, id.content);
-        for (const name of names) {
-            if (this.described.add(`${specifier}#${name}`)) describe(library, specifier, name, module, this.links);
-        }
-        return move(module);
+        this.packages = [];
     }
 }
 
-// Everything that a name stands for.
-function describe(library: Library, specifier: string, name: string, module: mut<DescribedModule>, links: mut<NativeLink[]>): void {
+// One question sees one installation. Keep the documents only while preparing the answer.
+export class Descriptions {
+    private folder: string;
+    private folders: string[];
+    private libraries: Map<string, Library | NotFound>;
+    modules: Map<string, DescribedModule>;
+
+    constructor(folder: string) {
+        this.folder = folder;
+        this.folders = searched(folder);
+        this.libraries = new Map<string, Library | NotFound>();
+        this.modules = new Map<string, DescribedModule>();
+    }
+
+    read(this: mut<Descriptions>, specifier: string, names: string[], installation: Installation, reader: mut<Reader>): string | NotFound {
+        const found = find(specifier, this.folders);
+        if (found === null) return new NotFound(this.folders.count === 0 ? "There is no environment of pixi here." : `No package in ${this.folders.join(", ")} has this name.`);
+        if (!this.libraries.has(found.path)) {
+            reader.inputs.add(found.path);
+            const own = found.name === "std" ? pinned : installation.version(found.name);
+            try {
+                const identity = new PackageIdentity(found.name, own, contentOf(found.path));
+                this.libraries.set(found.path, new Library(identity, documentOf(this.folder, found.path, "")));
+                reader.packages.add(identity);
+            } catch (error) {
+                this.libraries.set(found.path, new NotFound(`Mojo cannot read ${found.path}. ${error.message}`));
+            }
+        }
+        const library: borrow<Library | NotFound> = this.libraries[found.path];
+        if (is<NotFound>(library)) return new NotFound(library.reason);
+        if (!library.has(specifier)) return new NotFound(`The package ${found.path} has no module ${specifier}.`);
+        const id = library.identity;
+        const instance = id.version === "" ? id.name : `${id.name}@${id.version}`;
+        if (!this.modules.has(specifier)) this.modules.set(specifier, new DescribedModule(instance, specifier, id.content));
+        for (const name of names) describe(library, specifier, name, this.modules, reader.links);
+        return instance;
+    }
+}
+
+function describe(library: Library, specifier: string, name: string, modules: mut<Map<string, DescribedModule>>, links: mut<NativeLink[]>): void {
     const homes = library.homes(specifier, name);
     if (homes.count !== 1) {
-        if (homes.count > 1) module.omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "several modules of the package have it", null));
-        else if (library.structed(specifier, name)) module.omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "it is a struct. A class in a native file can use it", null));
+        if (homes.count > 1) modules[specifier].omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "several modules of the package have it", null));
+        else if (library.structed(specifier, name)) modules[specifier].omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "it is a struct. A class in a native file can use it", null));
         return;
     }
     const home: borrow<DocModule> = library.modules[homes[0]];
+    if (!modules.has(home.path)) {
+        const instance = modules[specifier].instance;
+        modules.set(home.path, new DescribedModule(instance, home.path, library.identity.content));
+    }
+    const forward = home.path !== specifier;
+    const declared = modules[home.path].first.has(name);
     // By the types of the inputs: the row that is described. One without a conversion comes first.
     let known = new Set<string>();
     let omitted = new Map<string, uint32>();
@@ -202,21 +219,27 @@ function describe(library: Library, specifier: string, name: string, module: mut
             const overloads = overloadsOf(row);
             if (is<Omission>(overloads)) {
                 if (converts) continue;
-                const first = functionId(home.path, row.signature, "omitted");
+                const first = functionId(specifier, row.signature, "omitted");
                 const number: uint32 = omitted.has(first) ? omitted[first] + 1 : 1;
                 omitted.set(first, number);
                 const id = number === 1 ? first : `${first}#${number}`;
-                module.omissions.add(new DescribedOmission(id, freeName(name), overloads.reason, overloads.apart ? row.inputs.count : null));
+                modules[specifier].omissions.add(new DescribedOmission(id, freeName(name), overloads.reason, overloads.apart ? row.inputs.count : null));
                 continue;
             }
+            if (declared) continue;
             for (const overload of overloads) {
                 if (overload.converts() !== converts || !known.add(overload.form)) continue;
                 const described = new DescribedFunction(home.path, row, overload, library.identity.version);
                 let link = new NativeLink(described.id, home.path, "", row, new Before(0, false, ""));
                 for (const conversion of overload.conversions) link.conversions.add(conversion);
-                module.functions.add(move(described));
+                if (!modules[home.path].first.has(name)) modules[home.path].first.set(name, described.id);
+                modules[home.path].functions.add(move(described));
                 links.add(move(link));
             }
         }
+    }
+    if (forward && modules[home.path].first.has(name)) {
+        const first = modules[home.path].first[name];
+        modules[specifier].passed.set(freeName(name), first);
     }
 }

@@ -4,6 +4,7 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "@platf
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/selection/selection";
 import { Refusal } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
@@ -122,11 +123,16 @@ function definitions(program: Program, contents: TypeContents, names: OutputName
 }
 
 export function emitProject(program: Program, options: MojoOptions): MojoEmission {
-    const selection = selectExports(program, options);
+    const selection = selectExports(program, options.entries);
     if (is<Refusal>(selection)) return refused(selection);
-    const entries: borrow<List<Entry>> = selection.entries;
     const order = new OutputOrder(program, selection);
-    const functions = selectLinks(program, order.externals, order.origins, order.types, options.links);
+    return emitSelected(program, order, options);
+}
+
+export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions): MojoEmission {
+    const selection: borrow<Selection> = order.selection;
+    const entries: borrow<List<Entry>> = selection.entries;
+    const functions = selectLinks(program, order, options.links);
     if (is<Refusal>(functions)) return refused(functions);
     const layout = new Layout(program, selection, functions.looped());
     const invalid = checkArguments(program, layout, order, options.links);

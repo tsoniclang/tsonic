@@ -1,12 +1,11 @@
-import type { IdList } from "@base/identity/list";
-import type { Origin } from "@core/storage/origin";
+import type { OutputOrder } from "./exports.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ExternalId, ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -353,57 +352,56 @@ export class FunctionLinks {
     }
 }
 
-// Finds the link of each function in `used`. `origins` has the first use of each.
-export function selectLinks(program: Program, used: IdList<ExternalKey>, origins: List<Origin>, types: Uint32Vector, supplied: SuppliedLinks): FunctionLinks | Refusal {
-    const supply = new Supply(program, used, supplied.ids);
+// Preserve the order of first use across class and function bindings.
+export function selectLinks(program: Program, order: OutputOrder, supplied: SuppliedLinks): FunctionLinks | Refusal {
+    const supply = new Supply(program, order.externals, supplied.ids);
     let result = new FunctionLinks(program, supplied);
-    for (let position: uint32 = 0; position < used.count(); position += 1) {
-        const id: Id<ExternalKey> = used.at(position);
+    let next: uint32 = 0;
+    for (let i: uint32 = 0; i < order.providers.count(); i += 1) {
+        const use = rowAt(order.selection.demand, order.providers.at(i));
+        const key = use.subject;
+        if (is<Id<TypeRow>>(key)) {
+            const layout: borrow<ClassLayout | null> = program.classLayout(key);
+            if (layout === null || layout.form.external === null) throw new Error("A selected native type needs its external id");
+            const link = supplied.typeOf(layout.form.external);
+            if (link === null) return new Refusal("MOJO_LINK", concat("No link for ", layout.form.external), siteOf(program, use.origin));
+            result.addType(key.position, link);
+            continue;
+        }
+        const position = next;
+        next += 1;
+        const id: Id<ExternalKey> = order.externals.at(position);
         const rules = program.external(id).rules.id;
         const found = supply.at(position);
-        if (found === null) return new Refusal("MOJO_LINK", concat("No link for ", rules), siteOf(program, rowAt(origins, position)));
-        if (supply.repeated(position)) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, rowAt(origins, position)));
+        if (found === null) return new Refusal("MOJO_LINK", concat("No link for ", rules), siteOf(program, use.origin));
+        if (supply.repeated(position)) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, use.origin));
         if (program.types.kind(program.external(id).signature.result).same(kindAsyncSequence)) {
-            return new Refusal("MOJO_LINK", "A native AsyncSequence result needs a pending item and a close protocol", siteOf(program, rowAt(origins, position)));
+            return new Refusal("MOJO_LINK", "A native AsyncSequence result needs a pending item and a close protocol", siteOf(program, use.origin));
         }
         result.add(id, rowAt(supplied.rows, found));
         if (!result.parameters(program, id, supplied)) {
-            return new Refusal("MOJO_LINK", "Missing explicit native parameter", siteOf(program, rowAt(origins, position)));
+            return new Refusal("MOJO_LINK", "Missing explicit native parameter", siteOf(program, use.origin));
         }
         const inputs = program.external(id).signature.inputs;
         for (let i: uint32 = 0; i < rowCount(supplied.bounds); i += 1) {
             const bound = rowAt(supplied.bounds, i);
             if (bound.row !== found) continue;
-            if (bound.input >= inputs.count) return new Refusal("MOJO_LINK", "Missing callback input", siteOf(program, rowAt(origins, position)));
+            if (bound.input >= inputs.count) return new Refusal("MOJO_LINK", "Missing callback input", siteOf(program, use.origin));
             const input = program.input(program.at(inputs, bound.input));
-            if (!program.types.kind(input.type).same(kindCallable)) return new Refusal("MOJO_LINK", "Expected a function input", siteOf(program, rowAt(origins, position)));
+            if (!program.types.kind(input.type).same(kindCallable)) return new Refusal("MOJO_LINK", "Expected a function input", siteOf(program, use.origin));
             if (program.external(id).rules.effects.device !== null) {
                 if (result.deviceBound(id, bound.input, bound.trait)) continue;
-                return new Refusal("MOJO_LINK", "Duplicate device callback input", siteOf(program, rowAt(origins, position)));
+                return new Refusal("MOJO_LINK", "Duplicate device callback input", siteOf(program, use.origin));
             }
             const name = concat("Edge_", decimal(rowCount(result.edges) + 1));
             const edge = new Edge(input.type.position, bound.trait, input.content.owned(), name);
             if (!result.bind(id, bound.input, edge)) {
-                return new Refusal("MOJO_LINK", "Duplicate native callback input", siteOf(program, rowAt(origins, position)));
+                return new Refusal("MOJO_LINK", "Duplicate native callback input", siteOf(program, use.origin));
             }
         }
         if (result.missingDeviceCallback(program, id)) {
-            return new Refusal("MOJO_LINK", "Missing device callback trait", siteOf(program, rowAt(origins, position)));
+            return new Refusal("MOJO_LINK", "Missing device callback trait", siteOf(program, use.origin));
         }
     }
-    return linkedTypes(program, move(result), supplied, types);
-}
-
-function linkedTypes(program: Program, links: owned<FunctionLinks>, supplied: SuppliedLinks, types: Uint32Vector): FunctionLinks | Refusal {
-    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
-        if (types.at(position) === 0) continue;
-        const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(position));
-        if (layout === null) continue;
-        const id = layout.form.external;
-        if (id === null) continue;
-        const link = supplied.typeOf(id);
-        if (link === null) return new Refusal("MOJO_LINK", concat("No link for ", id), siteOf(program, layout.origin));
-        links.addType(layout.type.position, link);
-    }
-    return move(links);
+    return move(result);
 }

@@ -196,13 +196,65 @@ test("identical omitted overloads retain distinct identities", () => {
     assert.match(errors.trim(), /^src\/main\.ts:1:10 LINK10 "test" .*asynchronous.*$/);
 });
 
+function dualImports(first, second) {
+    return [
+        'import { ping } from "' + first + '";',
+        'import { ping as other } from "' + second + '";',
+        "export function main(): void { unsafe(() => ping()); unsafe(() => other()); }",
+    ].join("\n");
+}
+
+for (const [first, second] of [["acme", "acme.child"], ["acme.child", "acme"]]) {
+    test("one defining function through parent and child starting at " + first, () => {
+        const doc = { name: "acme", modules: [moduleOf([signature("ping")], "child")] };
+        const { code, errors } = recorded("forward-" + first, doc, dualImports(first, second));
+        assert.equal(code, 0, errors);
+    });
+}
+
+test("both imports keep the first package documentation failure", () => {
+    const at = placed("failed-doc", "test/libraries/forms", [acme]);
+    writeFileSync(join(at, "src/main.ts"), dualImports("acme", "acme.child"));
+    writeFileSync(join(at, ".pixi/envs/default/bin/mojo"), [
+        "#!/bin/sh", 'if [ "$1" = --version ]; then echo "Mojo 1.3.0"; exit 0; fi',
+        'echo call >>calls', 'echo "first-error-$(wc -l <calls | tr -d " ")" >&2', "exit 1",
+    ].join("\n"));
+    const { code, errors } = run(at, "check");
+    assert.equal(code, 1, errors);
+    assert.equal(readFileSync(join(at, "calls"), "utf8"), "call\n");
+    assert.equal(errors.match(/LINK07 .*first-error-1/g)?.length, 2, errors);
+});
+
+test("the first demanded implementation reports its call site and unused declarations need no file", () => {
+    const at = placed("native-order", "test/command/hello", []);
+    for (const name of ["first", "second"]) {
+        writeFileSync(join(at, "src", name + ".ts"), "export declare function " + name + "(): void;\n");
+        const rules = { [name]: { fails: false, requires: "nothing", inputs: [], thread: "program" } };
+        writeFileSync(join(at, "src", name + ".rules.json"), JSON.stringify(rules));
+    }
+    for (const names of [[], ["first", "second"], ["second", "first"]]) {
+        writeFileSync(join(at, "src/main.ts"), [
+            'import { first } from "./first";', 'import { second } from "./second";',
+            "export function main(): void {", ...names.map(name => "    " + name + "();"), "}",
+        ].join("\n"));
+        for (const word of ["check", "build"]) {
+            const { code, errors } = run(at, word);
+            assert.equal(code, names.length ? 1 : 0, errors);
+            if (!names.length) continue;
+            assert.equal(errors.match(/MOJO_LINK/g)?.length, 1, errors);
+            assert.match(errors, /^src\/main\.ts:4:5 MOJO_LINK /);
+            assert.ok(errors.includes(names[0] + ".mojo"), errors);
+        }
+    }
+});
+
 test("the reader decodes documentation escapes before displaying the unsafe condition", () => {
     const text = JSON.stringify({ decl: moduleOf([signature("explain", { summary: "words" })]) })
-        .replace("words", "a\\u0042\\u00cA\\uD83D\\ude04\\b\\f\\rZ");
+        .replace("words", "a\\u0042\\u00cA\\uD83D\\ude04\\b\\f\\rZ\\r\\nY\\nX");
     const { code, errors } = recorded("escapes", text, use("explain").replace("unsafe(() => explain())", "explain()"));
     assert.equal(code, 1, errors);
     assert.match(errors, /aBÊ😄/);
-    assert.ok(errors.includes("\b\f\rZ"), JSON.stringify(errors));
+    assert.ok(errors.includes("\b\f Z Y X"), JSON.stringify(errors));
 });
 
 for (const [name, text, reason] of [

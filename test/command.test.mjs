@@ -75,11 +75,11 @@ test("native files: later results, states, failures, a class, a folder beside a 
 
 // One change of a native file, and what `build` says.
 for (const [title, path, change, wanted] of [
-    ["a span of unspecified origin", "src/clock.mojo", text => text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, _]").replace("buffer[1] = 9", "_ = buffer[1]"), /clock\.ts:16:1 MOJO_LINK .*another change/],
-    ["a read-only span", "src/clock.mojo", text => text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, ImmUnsafeAnyOrigin]").replace("buffer[1] = 9", "_ = buffer[1]"), /clock\.ts:16:1 MOJO_LINK .*another change/],
-    ["a mutable binding", "src/clock.mojo", text => text.replace("def change(buffer", "def change(mut buffer"), /clock\.ts:16:1 MOJO_LINK .*another change/],
-    ["another type", "src/clock.mojo", text => text.replace("ms: UInt32", "ms: UInt64"), /src\/clock\.ts:1:1 MOJO_LINK .*another sleep\. The declaration needs sleep\(UInt32\) -> Pending\[NoneType\]/],
-    ["another convention", "src/clock.mojo", text => text.replace("def parse(text", "def parse(mut text"), /src\/clock\.ts:5:1 MOJO_LINK .*another parse/],
+    ["a span of unspecified origin", "src/clock.mojo", text => text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, _]").replace("buffer[1] = 9", "_ = buffer[1]"), /main\.ts:82:5 MOJO_LINK .*another change/],
+    ["a read-only span", "src/clock.mojo", text => text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, ImmUnsafeAnyOrigin]").replace("buffer[1] = 9", "_ = buffer[1]"), /main\.ts:82:5 MOJO_LINK .*another change/],
+    ["a mutable binding", "src/clock.mojo", text => text.replace("def change(buffer", "def change(mut buffer"), /main\.ts:82:5 MOJO_LINK .*another change/],
+    ["another type", "src/clock.mojo", text => text.replace("ms: UInt32", "ms: UInt64"), /src\/main\.ts:59:11 MOJO_LINK .*another sleep\. The declaration needs sleep\(UInt32\) -> Pending\[NoneType\]/],
+    ["another convention", "src/clock.mojo", text => text.replace("def parse(text", "def parse(mut text"), /src\/main\.ts:76:30 MOJO_LINK .*another parse/],
     ["an input too many", "src/clock.mojo", text => text.replace("def reset(mut meter", "def reset(mut counts: Counts, mut more: Counts, mut meter"), /has another reset/],
     ["a state after the inputs", "src/clock.mojo", text => text.replace("mut counts: Counts, mut meter: Meter, label: String", "mut meter: Meter, label: String, mut counts: Counts"), /has another counted/],
     ["a missing function", "src/clock.mojo", text => text.replace("def parse(", "def read(").replace("raises -> Int32", "raises -> Int32"), /has no parse/],
@@ -126,7 +126,7 @@ for (const [kind, hidden, raises] of [["loop", "mut loop: Loop, ", ""], ["state"
         const at = placed(`mark-${kind}-${order}`, "test/command/natives", [greeter], "src/clock.mojo", changed);
         const { code, errors } = run(at, "check");
         assert.equal(code, 1, errors);
-        assert.match(errors, /src\/clock\.ts:13:1 MOJO_LINK .*has several implementations of mark\(String\)/);
+        assert.match(errors, /src\/main\.ts:32:9 MOJO_LINK .*has several implementations of mark\(String\)/);
     });
 }
 

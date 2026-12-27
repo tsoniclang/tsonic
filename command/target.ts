@@ -14,8 +14,10 @@ import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { createOptions, emitMojo, selectName } from "../src/index";
-import { MojoProject } from "../src/project/emission";
+import { createOptions, selectName } from "../src/index";
+import { Refusal } from "@program/targets/refusal";
+import { emitSelected, MojoProject } from "../src/project/emission";
+import { OutputOrder, selectExports } from "../src/selection/exports";
 import { MojoOptions } from "../src/selection/options";
 import { PackageIdentity, Reader } from "../libraries/describe";
 import { input } from "../libraries/bytes";
@@ -23,7 +25,7 @@ import { pinned } from "../libraries/standard";
 import { program, runtime } from "../libraries/tool";
 import { buildLine } from "./build";
 import { describe } from "./describe";
-import { link } from "./links";
+import { link, supplied } from "./links";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
@@ -49,9 +51,14 @@ export class Mojo implements Target {
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);
-        link(program, plan, options, this.reader, output);
         if (output.refusals.count > 0) return;
-        const emission = emitMojo(program, options);
+        const selection = selectExports(program, options.entries);
+        if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
+        const order = new OutputOrder(program, selection);
+        supplied(options, this.reader);
+        link(program, order, plan, options, output);
+        if (output.refusals.count > 0) return;
+        const emission = emitSelected(program, order, options);
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;
@@ -59,7 +66,7 @@ export class Mojo implements Target {
             else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
         }
         const project: borrow<MojoProject | null> = emission.project;
-        if (project !== null) write(project, output, plan.output, this.reader.packages());
+        if (project !== null) write(project, output, plan.output, this.reader.packages);
     }
 
     setup(): string {

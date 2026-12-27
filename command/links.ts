@@ -8,7 +8,12 @@ import { shown } from "@command/package/sources";
 import { Plan } from "@command/project/plan";
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
-import { externalClasses, externals, linkBound, linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkTrait, linkValue } from "../src/index";
+import { Id } from "@base/identity/id";
+import type { TypeRow } from "@types/rows/type-rows";
+import type { ExternalKey } from "@core/storage/key";
+import { siteOf, SourceSite } from "@program/targets/refusal";
+import { OutputOrder } from "../src/selection/exports";
+import { linkBound, linkCallback, linkClass, linkExplicit, linkFunction, linkNeeds, linkParameter, linkTrait, linkValue } from "../src/index";
 import { ExternalSite, ExternalType } from "../src/selection/native";
 import { MojoOptions } from "../src/selection/options";
 import { Reader } from "../libraries/describe";
@@ -27,17 +32,27 @@ function supply(options: mut<MojoOptions>, row: NativeLink): void {
     linkNeeds(options, row.raises, row.looped, row.state);
 }
 
-export function link(program: Program, plan: Plan, options: mut<MojoOptions>, reader: Reader, output: mut<Output>): void {
+export function supplied(options: mut<MojoOptions>, reader: Reader): void {
     for (const row of reader.links) supply(options, row);
+}
+
+export function link(program: Program, order: OutputOrder, plan: Plan, options: mut<MojoOptions>, output: mut<Output>): void {
     let files = new Natives();
-    const classes = externalClasses(program);
-    for (let position: uint32 = 0; position < rowCount(classes); position += 1) files.type(rowAt(classes, position), plan, options, output);
-    const sites = externals(program);
-    for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
-        const site = rowAt(sites, position);
-        if (site.intrinsic) continue;
-        const found = files.site(site, plan, output);
-        if (found !== null) files.supply(found, position, options);
+    for (let i: uint32 = 0; i < order.providers.count(); i += 1) {
+        const use = rowAt(order.selection.demand, order.providers.at(i));
+        const at = siteOf(program, use.origin);
+        const key = use.subject;
+        if (is<Id<TypeRow>>(key)) {
+            const layout = program.classLayout(key);
+            if (layout === null || layout.form.external === null) throw new Error("A selected native type needs its external id");
+            files.type(new ExternalType(program, layout.form.external, layout), plan, options, output, at);
+        } else if (is<Id<ExternalKey>>(key)) {
+            const site = new ExternalSite(program, program.external(key));
+            if (site.intrinsic) continue;
+            const found = files.site(site, plan, output, at);
+            if (found !== null) files.supply(found, key.position, options);
+        }
+        if (output.refusals.count > 0) return;
     }
 }
 
@@ -87,7 +102,7 @@ function fileOf(path: string): string {
 
 class Natives {
     private packages: Map<string, NativePackage>;
-    // The ids that have a link, and the sentences that were written.
+    // Supply each shared id once. Its applications can need different type arguments.
     private known: Set<string>;
 
     constructor() {
@@ -96,14 +111,13 @@ class Natives {
     }
 
     // Finds the module of a native file, or writes what is wrong with it.
-    private find(this: mut<Natives>, site: ExternalType | ExternalSite, name: string, plan: Plan, output: mut<Output>): string | null {
+    private find(this: mut<Natives>, site: ExternalType | ExternalSite, name: string, plan: Plan, output: mut<Output>, at: SourceSite): string | null {
         const instance = site.instance;
         const source = site.source;
-        const start = site.start;
         const native = plan.native(instance, source);
         if (native === null) return null;
         const path = fileOf(native);
-        if (!existsSync(path)) return this.refuse(instance, source, start, `There is no native file ${shown(native)} for ${name}.`, output);
+        if (!existsSync(path)) return this.refuse(at, `There is no native file ${shown(native)} for ${name}.`, output);
         if (!this.packages.has(instance)) {
             const own = instance.split(".").join("_").split("/").join("_");
             output.link(`tsonic_native/${own}`, instance);
@@ -111,46 +125,46 @@ class Natives {
         }
         const files: borrow<NativePackage> = this.packages[instance];
         const failure = files.failure;
-        if (failure !== null) return this.refuse(instance, source, start, `Mojo cannot read the native files of this package. ${failure}`, output);
+        if (failure !== null) return this.refuse(at, `Mojo cannot read the native files of this package. ${failure}`, output);
         return path;
     }
 
-    private missing(this: mut<Natives>, site: ExternalType | ExternalSite, path: string, output: mut<Output>): null {
+    private missing(at: SourceSite, path: string, output: mut<Output>): null {
         const message = `The folder of ${shown(path)} is no package of Mojo. It needs a file __init__.mojo, which can be empty.`;
-        return this.refuse(site.instance, site.source, site.start, message, output);
+        return this.refuse(at, message, output);
     }
 
-    private refuse(this: mut<Natives>, instance: string, source: string, start: uint32, sentence: string, output: mut<Output>): null {
-        if (this.known.add(sentence)) output.refuseAt(instance, source, start, code, sentence);
+    private refuse(at: SourceSite, sentence: string, output: mut<Output>): null {
+        output.refuseAt(at.instance, at.source, at.start, code, sentence);
         return null;
     }
 
-    type(this: mut<Natives>, row: ExternalType, plan: Plan, options: mut<MojoOptions>, output: mut<Output>): void {
-        const path = this.find(row, row.name, plan, output);
+    type(this: mut<Natives>, row: ExternalType, plan: Plan, options: mut<MojoOptions>, output: mut<Output>, at: SourceSite): void {
+        const path = this.find(row, row.name, plan, output, at);
         if (path === null) return;
         const module = this.packages[row.instance].module(path);
         if (module === null) {
-            this.missing(row, path, output);
+            this.missing(at, path, output);
             return;
         }
         const struct = structOf(module, row.name);
         if (struct === null) {
-            this.refuse(row.instance, row.source, row.start, `The native file ${shown(path)} has no struct ${row.name}.`, output);
+            this.refuse(at, `The native file ${shown(path)} has no struct ${row.name}.`, output);
             return;
         }
         if (row.identity && !has(struct.traits, "Identifiable")) {
-            this.refuse(row.instance, row.source, row.start, `The handle ${row.name} with identity needs Identifiable in Mojo.`, output);
+            this.refuse(at, `The handle ${row.name} with identity needs Identifiable in Mojo.`, output);
             return;
         }
         if (struct.parameters.count !== row.parameters) {
-            this.refuse(row.instance, row.source, row.start, `The native struct ${row.name} needs ${row.parameters} type parameters.`, output);
+            this.refuse(at, `The native struct ${row.name} needs ${row.parameters} type parameters.`, output);
             return;
         }
         for (let i: uint32 = 0; i < rowCount(row.fields); i += 1) {
             const field = rowAt(row.fields, i);
             const problem = fieldProblem(struct, row.receiver, field.name, field.type);
             if (problem !== null) {
-                this.refuse(row.instance, row.source, field.start, problem, output);
+                output.refuseAt(row.instance, row.source, field.start, code, problem);
                 return;
             }
         }
@@ -161,15 +175,15 @@ class Natives {
         linkClass(options, row.id, this.packages[row.instance].path(path), row.name);
     }
 
-    site(this: mut<Natives>, row: ExternalSite, plan: Plan, output: mut<Output>): NativeLink | null {
-        const path = this.find(row, row.declaringClass ?? row.name, plan, output);
+    site(this: mut<Natives>, row: ExternalSite, plan: Plan, output: mut<Output>, at: SourceSite): NativeLink | null {
+        const path = this.find(row, row.declaringClass ?? row.name, plan, output, at);
         if (path === null) return null;
         const files: borrow<NativePackage> = this.packages[row.instance];
         const module: borrow<DocModule | null> = files.module(path);
-        if (module === null) return this.missing(row, path, output);
+        if (module === null) return this.missing(at, path, output);
         const found = implement(declarationOf(row), module, files.path(path));
         if (is<NativeLink>(found)) return move(found);
-        return this.refuse(row.instance, row.source, row.start, `The native file ${shown(path)} ${found}.`, output);
+        return this.refuse(at, `The native file ${shown(path)} ${found}.`, output);
     }
 
     supply(this: mut<Natives>, found: NativeLink, position: uint32, options: mut<MojoOptions>): void {

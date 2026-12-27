@@ -6,15 +6,14 @@ import type { Origin } from "@core/storage/origin";
 import { type borrow, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { ById, select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import { ById, select, type Choice, type Selection, SelectionIssue } from "@program/targets/selection/selection";
 import { concat, decimal } from "../platform/format.js";
 import { Refusal } from "@program/targets/refusal";
 import type { ModuleKey } from "@source/project";
 import type { TypeRow } from "@types/rows/type-rows";
-import type { MojoOptions } from "./options.js";
 
-export function selectExports(program: Program, options: MojoOptions): Selection | Refusal {
-    let result = select(program, options.entries);
+export function selectExports(program: Program, entries: List<Choice>): Selection | Refusal {
+    let result = select(program, entries);
     if (!is<SelectionIssue>(result)) return move(result);
     const position = result.position;
     if (position === null) {
@@ -23,7 +22,7 @@ export function selectExports(program: Program, options: MojoOptions): Selection
     }
     const index = concat("Export request at index ", decimal(position));
     if (result.reason === "InvalidId") return new Refusal("MOJO_EXPORT", concat(index, ". The selected position belongs to another program."), null);
-    const choice = rowAt(options.entries, position);
+    const choice = rowAt(entries, position);
     const name = is<ById>(choice) ? program.entry(choice.entry.position).name : choice.name;
     if (result.reason === "InvalidRoot") return new Refusal("MOJO_EXPORT", concat(index, concat(". InvalidRoot export ", name)), null);
     const root = is<ById>(choice) ? program.entry(choice.entry.position).root : choice.root;
@@ -42,6 +41,8 @@ export class OutputOrder {
     readonly homes: IdList<ModuleKey>;
     readonly externals: IdList<ExternalKey>;
     readonly origins: List<Origin>;
+    // Positions in selection.demand for first uses of native classes and calls, interleaved.
+    readonly providers: Uint32Vector;
 
     constructor(program: Program, selection: Selection) {
         this.selection = selection;
@@ -54,11 +55,16 @@ export class OutputOrder {
         let homes = new IdList<ModuleKey>();
         let externals = new IdList<ExternalKey>();
         let origins = createList<Origin>();
+        let providers = new Uint32Vector(0xffff_ffff);
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
             const row = rowAt(selection.demand, i);
             const key = row.subject;
-            if (is<Id<TypeRow>>(key)) types.replace(key.position, 1);
-            else if (is<Id<ModuleConstantKey>>(key)) constants.replace(key.position, 1);
+            if (is<Id<TypeRow>>(key)) {
+                if (types.at(key.position) !== 0) continue;
+                types.replace(key.position, 1);
+                const layout = program.classLayout(key);
+                if (layout !== null && layout.form.external !== null) providers.append(i);
+            } else if (is<Id<ModuleConstantKey>>(key)) constants.replace(key.position, 1);
             else if (is<Id<InstanceKey>>(key)) {
                 if (!selection.index.body(selection.bodies.instance(key)) || instances.at(key.position) !== 0) continue;
                 instances.replace(key.position, 1);
@@ -74,6 +80,7 @@ export class OutputOrder {
                 // Placement and capability questions alone use no executable symbol.
                 if ((row.reason !== "External" && row.reason !== "Device") || linked.at(key.position) !== 0) continue;
                 linked.replace(key.position, 1);
+                providers.append(i);
                 externals.append(key);
                 appendRow(origins, row.origin);
             }
@@ -84,6 +91,7 @@ export class OutputOrder {
         this.homes = move(homes);
         this.externals = move(externals);
         this.origins = move(origins);
+        this.providers = move(providers);
     }
 
 }

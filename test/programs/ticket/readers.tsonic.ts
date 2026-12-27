@@ -35,7 +35,7 @@ function stores(code: Verified, expected: uint32): boolean {
 export function effects(program: Program, expected: uint32): boolean {
     let options = new MojoOptions();
     options.select(0);
-    const selection = selectExports(program, options);
+    const selection = selectExports(program, options.entries);
     if (is<Refusal>(selection) || rowCount(selection.entries) !== 1) return false;
     const output = new OutputOrder(program, selection);
     if (output.bodies.count() !== expected - 1 || output.externals.count() !== expected + 2) return false;
