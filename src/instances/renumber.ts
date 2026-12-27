@@ -7,7 +7,7 @@ import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Comple
 import { Call, type Target, ValueTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { Constant } from "../core/storage/constant.js";
-import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
+import { Background, Advance, Element, Entry, type Item, Produce, Scalar, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
     ReturnExit, Scope, ThrowExit, Yield } from "../core/operations/control.js";
 import { resultOf } from "../core/bodies/inputs.js";
 import type { ScopeId } from "../core/storage/marks.js";
@@ -129,7 +129,7 @@ export class Renumbering {
 
     private transfer(op: Transfer): Transfer {
         if (is<Move>(op)) return new Move(this.slot(op.result), this.place(op.place));
-        if (is<Copy>(op)) return new Copy(this.slot(op.result), this.place(op.place), op.written);
+        if (is<Copy>(op)) return new Copy(this.slot(op.result), this.place(op.place));
         if (is<Borrow>(op)) return new Borrow(this.slot(op.result), this.place(op.place), op.access, op.view);
         if (is<Pin>(op)) return new Pin(this.slot(op.result), this.place(op.place));
         if (is<Unpin>(op)) return new Unpin(this.slot(op.pin));
@@ -137,7 +137,7 @@ export class Renumbering {
     }
 
     private compute(pool: mut<Pool>, op: Compute): Compute {
-        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.source, op.fails, op.acknowledged);
+        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.comparison, op.fails, op.acknowledged);
         const result = this.filled(op);
         if (is<Arithmetic>(op)) {
             const pair = new NumericOperation(op.operator, op.domain, op.policy);
@@ -203,6 +203,13 @@ export class Renumbering {
             : new Finalizer(this.slot(finalizer.pending), this.block(result, id, last)));
     }
 
+    private item(item: Item): Item {
+        if (is<Element>(item)) return new Element(this.slot(item.at));
+        if (is<Entry>(item)) return new Entry(this.slot(item.at));
+        if (is<Scalar>(item)) return new Scalar(this.slot(item.value));
+        return new Produce(this.slot(item.value), item.waits);
+    }
+
     private control(result: mut<BodyRows>, id: OperationId, op: Control): Control {
         if (is<Scope>(op)) return new Scope(this.scope(op.mark), this.block(result, id, 0));
         if (is<Choose>(op)) {
@@ -219,7 +226,7 @@ export class Renumbering {
         if (is<Background>(op)) return new Background(this.slot(op.value));
         if (is<Yield>(op)) return new Yield(this.value(op.value));
         if (!is<Advance>(op)) return op;
-        return new Advance(this.slot(op.result), this.slot(op.sequence), this.block(result, id, 0), op.waits);
+        return new Advance(this.slot(op.source), this.item(op.item), this.block(result, id, 0));
     }
 
     operation(result: mut<BodyRows>, id: OperationId, op: Operation): Operation {

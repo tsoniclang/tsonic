@@ -60,7 +60,7 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
     if (result === null) throw new Error("A required expression must have a value");
     const type = rows.slots.at(result).type;
     const steps = new Run<Step>(0, 0);
-    if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)), false);
+    if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)));
     return new Write(rows.places.add(new Place(result, steps, type)), value, null);
 }
 
@@ -84,7 +84,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
         return new Convert(op.result, conversion, map.operand(op.operand), map.fails(position, op.fails));
     }
     if (is<Bound>(op)) {
-        return new Bound(map.operand(op.index), map.operand(op.length), op.source, map.fails(position, op.fails), op.acknowledged);
+        return new Bound(map.operand(op.index), map.operand(op.length), op.comparison, map.fails(position, op.fails), op.acknowledged);
     }
     if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails, op.misses);
     if (is<Test>(op)) return test(fields, map, op, rows);
