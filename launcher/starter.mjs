@@ -66,6 +66,12 @@ function prepareLock() {
     const file = join(folder, "package-lock.json");
     if (lock) copyFileSync(lock, file);
     else run(folder, "npm", "install", "--package-lock-only", ...npmFlags);
+    verifyLock(file);
+    console.log("Shared lock", file);
+    return file;
+}
+
+function verifyLock(file) {
     const { packages: entries } = JSON.parse(readFileSync(file, "utf8"));
     for (const [name, spec] of Object.entries({ ...dependencies, ...optionalDependencies })) {
         const entry = entries["node_modules/" + name];
@@ -75,8 +81,6 @@ function prepareLock() {
     for (const entry of Object.values(entries)) {
         if (entry.resolved) assert.ok(entry.resolved.startsWith("file:../packages/"), entry.resolved);
     }
-    console.log("Shared lock", file);
-    return file;
 }
 
 function files(folder) {
@@ -140,11 +144,18 @@ function starter(folder, key) {
 }
 
 prepare();
-const shared = prepareLock();
+const shared = all ? prepareLock() : null;
 for (const key of keys) {
     const folder = project(key);
-    copyFileSync(shared, join(folder, "package-lock.json"));
-    run(folder, "npm", "ci", ...npmFlags);
+    const file = join(folder, "package-lock.json");
+    if (shared) {
+        copyFileSync(shared, file);
+        run(folder, "npm", "ci", ...npmFlags);
+    } else {
+        // A partial inventory lacks the other host's optional binary.
+        run(folder, "npm", "install", ...npmFlags);
+        verifyLock(file);
+    }
     verifyInstall(folder);
     starter(folder, key);
 }
