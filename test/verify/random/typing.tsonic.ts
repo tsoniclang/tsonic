@@ -152,10 +152,7 @@ function layoutOf(bindings: Bindings, headers: mut<Headers>, kind: uint32, repor
     const site = bindings.syntax().span(bindings.nameNode(last));
     let layouts = new Layouts(bindings);
     layouts.include(headers, root);
-    for (let i: uint32 = 0; i < layouts.count(); i += 1) {
-        const type = layouts.at(i);
-        if (!layouts.expand(headers, type, site, reports)) return "expansion";
-    }
+    if (!layouts.components(headers, site, null, reports)) return "expansion";
     layouts.propagate();
     if (kind === 1) return ordered(bindings, headers, root, reports);
     if (kind === 2) return originsOf(bindings, headers, root, reports);
@@ -164,7 +161,7 @@ function layoutOf(bindings: Bindings, headers: mut<Headers>, kind: uint32, repor
     for (let i: uint32 = 0; i < contents.count(); i += 1) if (contents.at(i).same(root)) seen += 1;
     if (seen !== 1 || layouts.count() !== 2) return "layout closure";
     let rows = new ProgramRows();
-    for (let i: uint32 = 0; i < layouts.count(); i += 1) layouts.publish(headers, layouts.at(i), null, rows);
+    for (let i: uint32 = 0; i < layouts.count(); i += 1) layouts.publish(headers, layouts.at(i), null, true, rows);
     const layout = rows.classLayout(root);
     if (layout === null || layout.fields.count !== 2) return "members";
     const first = rows.fields.at(rows.pool.at(layout.fields, 0));
