@@ -180,17 +180,24 @@ export function checkTestImports(files: string[], supplied: ReadonlySet<string>)
 }
 
 // Target decisions walk the reached operations of Verified. A dense structural walk names its full extent.
+function checkCount(file: string, count: ts.CallExpression): void {
+    const parent = count.parent;
+    if (ts.isCallExpression(parent) && ts.isIdentifier(parent.expression) && parent.expression.text === "zeros") return;
+    assert.ok(ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name) && parent.name.text === "allOperations",
+        file + " must use Verified.nextReached or explicitly name allOperations");
+}
+
 function checkWalk(file: string, node: ts.PropertyAccessExpression): void {
     const use = node.parent;
+    if (node.name.text === "operationCount") {
+        assert.ok(ts.isCallExpression(use) && use.expression === node, file + " aliases operationCount");
+        return checkCount(file, use);
+    }
     if (ts.isCallExpression(use) && use.expression === node) return;
     assert.notEqual(node.name.text, "reached", file + " must ask Verified.reached about an operation");
     if (node.name.text !== "operations") return;
     assert.ok(ts.isPropertyAccessExpression(use) && ts.isCallExpression(use.parent), file + " aliases operations");
-    if (use.name.text === "at") return;
-    const parent = use.parent.parent;
-    if (ts.isCallExpression(parent) && ts.isIdentifier(parent.expression) && parent.expression.text === "zeros") return;
-    assert.ok(ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name) && parent.name.text === "allOperations",
-        file + " must use Verified.nextReached or explicitly name allOperations");
+    if (use.name.text !== "at") checkCount(file, use.parent);
 }
 
 // The files that this one imports. It throws at the first thing that breaks a rule.
