@@ -369,7 +369,7 @@ applies to patterns, Unknown, shared handles, atomics and platform power.
 
 ## 8. Clients of installed libraries
 
-For the shared globals and node suites import `runClient(folder, provider, options = [])`
+For the shared globals and node suites import `runClient(folder, provider)`
 from `test/libraries/client.mjs`. The library supplies a fresh folder with
 `src/main.ts`, optional servers, expected results and checks on repeat runs.
 Use the provider project setup from `test/support/project.mjs` in that folder.
