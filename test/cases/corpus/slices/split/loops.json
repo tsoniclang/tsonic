@@ -60,9 +60,8 @@
             "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4, 5]; let rest = new Rest(xs); let n = 0; while (rest.part.count > 1) { const [low, high] = rest.part.split(2); n = n * 10 + low[1]; rest = new Rest(high); } return n * 10 + rest.part[0]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ORIGIN02", "at": "new Rest(high)", "start": 522, "end": 536, "related": [{ "at": "let rest = new Rest(xs);", "start": 388, "end": 412 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 245}]
         },
         {
           "name": "an-earlier-half-that-is-used-after-the-next-split",
@@ -87,9 +86,8 @@
             "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const ys: int32[] = [0]; let kept = new Rest(ys); let n = 0; for (let i: uint32 = 0; i < 3; i += 1) { const [low, high] = xs.split(i); n = n * 10 + high[0] + total(kept.part); kept = new Rest(low); } return n; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "LOAN02", "at": "kept.part", "start": 548, "end": 557, "related": [{ "at": "let kept = new Rest(ys);", "start": 409, "end": 433 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 124}]
         },
         {
           "name": "one-side-or-the-other",
@@ -235,12 +233,24 @@
         {
           "name": "a-half-after-an-await",
           "source": [
-            "async function wait(): Task<void> {}",
+            "import { later } from \"./turn\";",
+            "async function wait(): Task<void> { await later(); }",
             "export async function run(): Task<int32> { const xs: int32[] = [1, 2]; const [low, high] = xs.split(1); await wait(); return high[0]; }"
           ],
           "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [{"call": "run", "gives": 2, "evaluation": "CONST03"}]
+        },
+        {
+          "name": "a-half-of-a-lent-list-after-an-await",
+          "source": [
+            "async function wait(): Task<void> {}",
+            "export async function run(xs: int32[]): Task<int32> { const [low, high] = xs.split(1); await wait(); return high[0]; }"
+          ],
+          "library": true,
           "refused": [
-            { "code": "SUSPEND03", "at": "high[0]", "start": 162, "end": 169, "related": [{ "at": "high", "start": 120, "end": 124 }] }
+            {"code": "SUSPEND03", "at": "high[0]", "start": 145, "end": 152, "related": [{"at": "high", "start": 103, "end": 107}]}
           ]
         },
         {
@@ -255,12 +265,12 @@
         {
           "name": "a-half-after-a-yield",
           "source": [
-            "export function* run(xs: owned<int32[]>): Sequence<int32> { const [low, high] = xs.split(1); yield low[0]; yield high[0]; }"
+            "function* halves(xs: owned<int32[]>): Sequence<int32> { const [low, high] = xs.split(1); yield low[0]; yield high[0]; }",
+            "export function run(): int32 { let n: int32 = 0; for (const x of halves([2, 5])) n = n * 10 + x; return n; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SUSPEND03", "at": "high[0]", "start": 113, "end": 120, "related": [{ "at": "high", "start": 72, "end": 76 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 25, "evaluation": "CONST03"}]
         },
         {
           "name": "a-half-in-an-arrow",
