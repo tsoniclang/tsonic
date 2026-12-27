@@ -101,6 +101,23 @@ test("two diagnostic capacity publishes sorted ENTRY02 and BODY01", () => {
     assert.equal(secondDiagnostic?.related[0]?.end, 31);
 });
 
+test("equal primary spans use code priority before the first related span", () => {
+    const unit = unitOf(sourceText);
+    const reports = reportsFor(unit);
+    const early = newSpan(unit.key(), 7, 15);
+    const late = newSpan(unit.key(), 16, 20);
+    assert.equal(reports.report(Finding.entryResult(resultSpan, kindBoolean)), true);
+    assert.equal(reports.report(Finding.duplicate(resultSpan, late)), true);
+    assert.equal(reports.report(Finding.duplicate(resultSpan, early)), true);
+    const findings = unitDiagnostics(reports, unit).diagnostics;
+    assert.equal(findings.length, 3);
+    assert.equal(findings[0]?.code, "BIND01");
+    assert.equal(findings[0]?.related[0]?.start, 7);
+    assert.equal(findings[1]?.code, "BIND01");
+    assert.equal(findings[1]?.related[0]?.start, 16);
+    assert.equal(findings[2]?.code, "ENTRY02");
+});
+
 test("reverse BIND01 attempts sort by span and keep first name as related", () => {
     const text = "// 😀\r\nfunction alpha(): void {} function alpha(): void {} function alpha(): void {}";
     const unit = unitOf(text);
