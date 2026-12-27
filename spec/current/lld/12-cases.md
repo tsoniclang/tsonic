@@ -425,7 +425,7 @@ The following files have these particular obligations. The check of each branch 
 | `syntax/statements.json` | missing tokens and reserved bindings in statements |
 | `syntax/import-aliases.json` | aliases formed from names that are also keywords |
 | `unions/disjunctions.json` | both branches of a disjunction of presence tests |
-| `unions/value-cases.json` | [Part 20 `5](20-records-and-patterns.md#5-switch) on flat switches with 1,000 integer cases and 1,000 text cases. Call each program at the first, middle, last and default arms. |
+| `unions/value-cases.json` | [Part 20 section 5](20-records-and-patterns.md#5-switch) on flat switches with 1,000 integer cases and 1,000 text cases. Call each program at the first, middle, last and default arms. |
 
 ## [2. Format of a file](details/12-case-format.md#2-format-of-a-file)
 
@@ -441,7 +441,7 @@ The case and project runners check the same current language. Preserve every cor
 
 Pair acceptance with refusal, destination with ordered effects and normal execution with failed release and close. Include missing-case mutations in tests of verification and a wrong destination in a consumer test. Keep the expected trace independent of the implementation under test.
 
-Read the same sources, roots, libraries and contracts for verification and measurement. Each named project has one form. Verification compares the frontend outcome with the expected case before checking output and clients. Measurement alone cannot certify a result.
+Read the same sources, roots, libraries and contracts for verification and measurement. Each named project has one form. For verification, `judge.mjs` asks the project’s `checkOutcome` about the frontend result before inspecting output and client status, then asks `checkRuns` about the results of successful clients, where the project supplies these checks. Measurement alone cannot certify a result.
 
 ### Files
 
