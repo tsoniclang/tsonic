@@ -40,7 +40,9 @@ export function internal(storage: Storage, target: RegionId, backing: RegionId):
 
 // The holder, its parent grants and the backing have different invalidators.
 // A pin protects the identity of the path without reading its contents.
-export function cuts(regions: Regions, supports: Supports, entry: Entry, region: RegionId, touch: Touch): boolean {
+export function cuts(ledger: Ledger, cell: RegionId, entry: Entry, region: RegionId, touch: Touch): boolean {
+    const regions: borrow<Regions> = ledger.storage.regions;
+    const supports: borrow<Supports> = ledger.supports;
     if (entry.status.cut !== null) return false;
     if (entry.access.pins) {
         if (!touch.changes || !touch.whole) return false;
@@ -53,7 +55,11 @@ export function cuts(regions: Regions, supports: Supports, entry: Entry, region:
     }
     const through = entry.way.through;
     for (let position: uint32 = 0; position < supports.cells.count(through); position += 1) {
-        if (regions.overlaps(supports.cells.at(through, position), region)) return true;
+        const parent = supports.cells.at(through, position);
+        // Transferring the whole carrier keeps a sibling parent with its
+        // child. Conflicting grants to external storage still reach handoff.
+        if (!entry.access.pins && regions.within(cell, region) && regions.within(parent, region)) continue;
+        if (regions.overlaps(parent, region)) return true;
     }
     return false;
 }

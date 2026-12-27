@@ -407,7 +407,7 @@ export class Ledger {
         let conflicts = new IdList<Entry>();
         for (let position: uint32 = 0; position < count; position += 1) {
             const entry = this.supports.entryAt(support, position);
-            if (!cuts(this.storage.regions, this.supports, entry, at.region, touch)) continue;
+            if (!cuts(this, cell, entry, at.region, touch)) continue;
             if (this.follows(held, cell, support)) return;
             if (this.guards.at(root.position) !== 0) {
                 this.unlocked.append(root);
