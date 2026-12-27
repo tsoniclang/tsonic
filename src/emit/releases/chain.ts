@@ -3,11 +3,10 @@ import { IdList } from "@base/identity/list";
 import type { Slot } from "@core/storage/slot";
 import { type Action, type Closing, type Waiting, type ActionId, CallerError, Closer, type Destination, Finalizer, Handler, Possible, type RouteId, RunEnd,
     type StartId } from "@core/bodies/release";
-import { ClosingBody, Raising, type Reason } from "@core/bodies/ways";
+import { ClosingBody, Raising } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
-import { Block } from "../../tree/block.js";
 import { Assign } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { Caught, Evaluate, If, Protect, Raise, type Statement, Variable } from "../../tree/statement.js";
@@ -60,8 +59,7 @@ function sameCut(code: Verified, start: StartId, action: ActionId, after: Action
 
 // Find the straight suffix in one pass. A different suffix, a split or
 // an iterator collision must keep its own checked escape.
-export function common(routes: Routes, first: ActionId | null, after: ActionId | null, context: Reason | Block): ActionId | null {
-    if (is<Block>(context)) return null;
+export function common(routes: Routes, first: ActionId | null, after: ActionId | null): ActionId | null {
     const code: borrow<Verified> = routes.flags.source.code;
     let head: ActionId | null = null;
     let failure: RouteId | null = null;

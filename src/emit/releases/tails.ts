@@ -4,8 +4,8 @@ import type { ScopeId } from "@core/storage/marks";
 import { ClosingBody, Raising, type Reason, Value } from "@core/bodies/ways";
 import type { Projection } from "@program/targets/control/releases";
 import type { Verified } from "@core/bodies/verified";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import { Block } from "../../tree/block.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import type { Block } from "../../tree/block.js";
 import { Binding } from "../../tree/binding.js";
 import { Caught, Evaluate, Group, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
@@ -45,6 +45,18 @@ export function crossed(frame: mut<Frame>, routes: Routes, start: StartId, scope
     return move(rows);
 }
 
+// The successful arms share their final Install, in the scope of later reads.
+// A failed arm installs in its own catch before propagating the error.
+export class Installation implements ImplicitlyCopyable {
+    readonly store: Block;
+    readonly failed: boolean;
+
+    constructor(store: Block, failed: boolean) {
+        this.store = store;
+        this.failed = failed;
+    }
+}
+
 // A failed Replace still owes the operation prefix, through Install.
 // The enclosing native finally clauses perform their own scope intervals.
 function beforeExit(frame: mut<Frame>, routes: Routes, start: StartId, store: Block): IdList<Statement> {
@@ -53,12 +65,12 @@ function beforeExit(frame: mut<Frame>, routes: Routes, start: StartId, store: Bl
     if (!is<Possible>(answer)) throw new Error("Missing failed replacement route");
     const exits = code.exits(start);
     const after = exits.count === 0 ? null : code.exit(code.at(exits, 0)).first;
-    return actions(frame, routes, code.route(answer.route).first, after, store);
+    return actions(frame, routes, code.route(answer.route).first, after, new Installation(store, true));
 }
 
 // A throw from one end skips its success tail. Only the failed start
 // supplies the next case of each enclosing scope and the local suffix.
-function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statement, context: Reason | Block): Statement {
+function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statement, context: Reason | Installation): Statement {
     const start = routes.failure(id);
     const source: borrow<Source> = routes.flags.source;
     const row = source.code.action(id);
@@ -67,7 +79,7 @@ function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statemen
     frame.enter();
     routes.select(frame, start);
     routes.flags.apply(frame, start);
-    const suffix = is<Block>(context) ? beforeExit(frame, routes, start, context) : crossed(frame, routes, start, row.scope);
+    const suffix = is<Installation>(context) ? beforeExit(frame, routes, start, context.store) : crossed(frame, routes, start, row.scope);
     for (let i: uint32 = 0; i < suffix.count(); i += 1) frame.include(suffix.at(i));
     const changes = frame.leave();
     if (changes.count() === 0 && !preserve) return work;
@@ -83,7 +95,7 @@ function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statemen
     return new Protect(body, new Caught(binding, frame.link.tree.block(handler), null));
 }
 
-function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reason | Block): void {
+function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reason | Installation): void {
     const source: borrow<Source> = flags.source;
     const work = source.code.action(id).work;
     flags.apply(frame, id);
@@ -96,9 +108,10 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reaso
             frame.statement(end);
         }
     } else if (is<Install>(work)) {
-        if (!is<Block>(context)) throw new Error("Install without a prepared write");
-        for (let i: uint32 = 0; i < context.count; i += 1) {
-            const store = frame.link.tree.identity(context, i);
+        if (!is<Installation>(context)) throw new Error("Install without a prepared write");
+        if (!context.failed) return;
+        for (let i: uint32 = 0; i < context.store.count; i += 1) {
+            const store = frame.link.tree.identity(context.store, i);
             frame.include(store);
         }
     } else if (is<EndRemaining>(work)) remaining(frame, source, source.code.remaining(work.parts));
@@ -113,11 +126,11 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reaso
 }
 
 // An exit carries a reason. A replacement carries the prepared store.
-export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | null, after: ActionId | null, context: Reason | Block): IdList<Statement> {
+export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | null, after: ActionId | null, context: Reason | Installation): IdList<Statement> {
     const source: borrow<Source> = routes.flags.source;
     const projection: borrow<Projection> = routes.flags.projection;
     let list = new IdList<Statement>();
-    const head = common(routes, first, after, context);
+    const head = is<Installation>(context) ? null : common(routes, first, after);
     let chain: Chain | null = null;
     for (let id = first; id !== null; id = source.code.action(id).then) {
         if (after !== null && id.same(after)) break;

@@ -1,7 +1,5 @@
 import { IdList } from "@base/identity/list";
-import { Edge, type EdgeWay, wayCompleted } from "@core/bodies/edge";
 import type { ScopeId } from "@core/storage/marks";
-import type { OperationId } from "@core/operations/operation";
 import { Binding } from "../../tree/binding.js";
 import { Assign, Choice, type Expression } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
@@ -10,9 +8,9 @@ import type { Tree } from "../../tree/tree.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type ActionId, type Flag, type FlagChange, type FlagId, Possible, type StartId } from "@core/bodies/release";
+import { type ActionId, type Flag, type FlagChange, type FlagId, type StartId } from "@core/bodies/release";
 import type { Projection } from "@program/targets/control/releases";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
 
 // Read changes at their original start or action. Projection has already
 // put the guarded assignments before the unconditional ones.
@@ -48,23 +46,13 @@ export class Flags {
 
     value(tree: mut<Tree>, flag: FlagId): ExpressionId { return reference(tree, this.bindings.at(flag.position)); }
 
-    on(frame: mut<Frame>, operation: OperationId, way: EdgeWay): void {
-        const starts = this.source.code.starts(operation);
-        for (let i: uint32 = 0; i < starts.count; i += 1) {
-            const id = this.source.code.at(starts, i);
-            const site = this.source.code.start(id).site;
-            if (!is<Edge>(site) || !site.way.same(way) || !is<Possible>(this.source.code.answer(id))) continue;
-            this.apply(frame, id);
-            return;
-        }
-    }
-
     apply(frame: mut<Frame>, at: StartId | ActionId): void {
         const changes: borrow<IdList<FlagChange>> = this.projection.changes(at);
         for (let i: uint32 = 0; i < changes.count(); i += 1) this.set(frame, this.source.code.change(changes.at(i)));
     }
 
-    before(this: mut<Flags>, frame: mut<Frame>, start: StartId): void {
+    // The restore runs outside the selected arm. Keep its snapshot in the same scope.
+    save(this: mut<Flags>, frame: mut<Frame>, start: StartId): void {
         const changes: borrow<IdList<FlagChange>> = this.projection.changes(start);
         for (let i: uint32 = 0; i < changes.count(); i += 1) {
             const flag = this.source.code.change(changes.at(i)).flag;
@@ -74,7 +62,6 @@ export class Flags {
             this.flags.append(flag);
             this.values.append(reference(frame.link.tree, binding));
         }
-        this.apply(frame, start);
     }
 
     private set(frame: mut<Frame>, edge: FlagChange): void {
@@ -90,7 +77,7 @@ export class Flags {
         frame.statement(new Evaluate(row));
     }
 
-    // Takes back what `before` has set, because the operation has neither failed nor been closed.
+    // Takes back the tentative changes, because the operation has neither failed nor been closed.
     restore(this: mut<Flags>, frame: mut<Frame>): void {
         for (let position = this.flags.count(); position > 0; position -= 1) {
             const target = this.value(frame.link.tree, this.flags.at(position - 1));
@@ -99,10 +86,5 @@ export class Flags {
         }
         this.flags.clear();
         this.values.clear();
-    }
-
-    completed(this: mut<Flags>, frame: mut<Frame>, operation: OperationId): void {
-        this.restore(frame);
-        this.on(frame, operation, wayCompleted);
     }
 }

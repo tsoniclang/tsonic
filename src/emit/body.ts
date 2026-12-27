@@ -347,7 +347,7 @@ class Writer {
 
     private part(this: mut<Writer>, id: OperationId, way: EdgeWay, block: Block): Part {
         this.frame.enter();
-        this.scopes.routes.flags.on(this.frame, id, way);
+        this.scopes.branch(this.frame, id, way);
         this.block(block);
         return ended(this.frame);
     }
@@ -368,7 +368,7 @@ class Writer {
             }
             appendRow(open, new Alternative(id, test, move(yes), this.frame.link.tree.current));
             this.frame.enter();
-            this.scopes.routes.flags.on(this.frame, id, wayNo);
+            this.scopes.branch(this.frame, id, wayNo);
             this.range(choose.no, 0, next);
             id = this.source.code.body.operation(choose.no, next);
             this.declarations.before(this.frame, this.source, id);

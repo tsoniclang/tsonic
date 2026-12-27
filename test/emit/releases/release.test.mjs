@@ -414,3 +414,41 @@ test("small fixed arrays release their elements once in reverse order at every e
         assert.deepEqual([0, 1, 2, 3, 4].map(api.run), [121121, 21, 21, 21, 2121]);
     `);
 });
+
+test("failed replacement in a finalizer loses only the pending return and installs once", async () => {
+    const { api, seen, job } = await host(`
+        export function pick(which: boolean, a: owned<Job>, b: owned<Job>, old: owned<Job>, fresh: owned<Job>): Job {
+            let x = move(old);
+            try { if (which) return move(a); return move(b); }
+            finally { x = move(fresh); }
+        }`);
+    for (const which of [true, false]) {
+        const pending = which ? 1 : 2, other = which ? 2 : 1;
+        const call = (fails, later) => api.pick(which, job(1), job(2), job(3, fails), job(4, later));
+        assert.deepEqual(seen(() => call(true, false)), [3, pending, 4, other, "closing 3"]);
+        assert.deepEqual(seen(() => call(true, true)), [3, pending, 4, other, "closing 4"]);
+        let kept;
+        assert.deepEqual(seen(() => { kept = call(false, false); }), [3, 4, other]);
+        assert.deepEqual(seen(() => kept.return()), [pending]);
+    }
+});
+
+test("replacement in a finalizer follows a suspended close or normal completion", async () => {
+    const { api, seen, job } = await host(`
+        export function* rows(old: owned<Job>, fresh: owned<Job>): Job {
+            let x = move(old);
+            try {
+                try { yield 1; }
+                finally { x = move(fresh); }
+            } catch (error) { record(9); }
+        }`);
+    for (const close of [true, false]) {
+        const finish = broken => {
+            const rows = api.rows(job(3, broken), job(4));
+            assert.equal(rows.next().value, 1);
+            return seen(() => close ? rows.return() : rows.next());
+        };
+        assert.deepEqual(finish(false), [3, 4]);
+        assert.deepEqual(finish(true), close ? [3, 4, "closing 3"] : [3, 9, 4]);
+    }
+});
