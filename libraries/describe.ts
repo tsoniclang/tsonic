@@ -1,3 +1,4 @@
+import { Tools } from "./cargo";
 import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
 import { spelling } from "./signatures";
@@ -25,9 +26,17 @@ function header(lib: mut<Library>, rows: string[]): uint32 {
     return count + 7;
 }
 
-function selected(module: string, rows: owned<string[]>, requested: string[], reader: mut<Reader>): Library {
+function selected(folder: string, module: string, requested: string[], reader: mut<Reader>): Library {
+    const root = module.split("::")[0];
+    const reason = reader.tools.missing(folder, root !== "std" && root !== "core" && root !== "alloc");
+    if (reason !== null) {
+        let refused = new Library(module);
+        refused.code = "RUST_VERSION";
+        refused.error = reason;
+        return move(refused);
+    }
     const modules: string[] = [module];
-    let result = indexed(module.split("::")[0], move(rows), modules, requested, reader);
+    let result = indexed(root, documentation(folder, root), modules, requested, reader);
     return result.remove(0);
 }
 
@@ -100,6 +109,7 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
 }
 
 export class Reader {
+    tools: Tools;
     files: Set<string>;
     symbols: Set<string>;
     crates: Crate[];
@@ -114,6 +124,7 @@ export class Reader {
     private links: Link[];
 
     constructor() {
+        this.tools = new Tools();
         this.files = new Set<string>();
         this.symbols = new Set<string>();
         this.crates = [];
@@ -130,11 +141,11 @@ export class Reader {
     select(this: mut<Reader>, folder: string, specifier: string, requested: string[]): Library {
         let parts = specifier.split("::");
         parts[0] = parts[0].replaceAll("-", "_");
-        let lib = selected(parts.join("::"), documentation(folder, parts[0]), requested, this);
+        let lib = selected(folder, parts.join("::"), requested, this);
         this.remember(lib);
         if (!lib.redirect.isEmpty) {
             const destination = lib.redirect;
-            lib = selected(destination, documentation(folder, destination.split("::")[0]), requested, this);
+            lib = selected(folder, destination, requested, this);
             this.remember(lib);
         }
         for (const item of lib.items) {

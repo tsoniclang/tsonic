@@ -2,6 +2,15 @@
 use super::{Checked, Table, Toml, cargo, path};
 use std::path::{Path, PathBuf};
 
+pub(super) fn runtime(root: &Path, manifest: &Table) -> Option<Table> {
+    let dep = manifest.get("dependencies")?.get("tsonic_runtime")?;
+    if dep.get("optional").and_then(Toml::as_bool) == Some(true) { return None; }
+    if dep.get("package").is_some_and(|v| v.as_str() != Some("tsonic_runtime")) { return None; }
+    let folder = root.join(dep.get("path")?.as_str()?).canonicalize().ok()?;
+    if folder != root.join("node_modules/@tsonic/rust/runtime").canonicalize().ok()? { return None; }
+    cargo(&folder).ok()
+}
+
 fn inherited(value: Option<&Toml>) -> bool {
     value.and_then(|v| v.get("workspace")).and_then(Toml::as_bool) == Some(true)
 }

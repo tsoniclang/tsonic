@@ -1,5 +1,7 @@
 // Command version and declared Cargo fields. A nonempty first element describes a read or parse failure.
 export declare function version(): string;
+// The version response of a required inspection tool, empty if it cannot run.
+export declare function toolVersion(folder: string, name: string): string;
 export declare function manifest(folder: string): string[];
 export declare function roots(folder: string): string[];
 

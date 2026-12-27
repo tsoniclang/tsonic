@@ -227,3 +227,54 @@ test("a feature change invalidates the crate answer for check and build", async 
         }
     }
 });
+
+function importForInspection(native) {
+    const { root, write } = inspectionProject("tools");
+    if (native) {
+        write("src/main.ts", 'import { twice } from "./two"; export function main(): void { const n = twice(2); }');
+        write("src/two.ts", "export declare function twice(value: int32): int32;");
+        write("src/two.rs", "pub fn twice(value: i32) -> i32 { value * 2 }");
+        write("src/two.rules.json", JSON.stringify({
+            twice: { fails: false, thread: "any", requires: "nothing", reenters: false, inputs: [{}] },
+        }));
+    }
+    return root;
+}
+
+test("inspection checks the active compiler and locates a missing tool before reading a crate", async () => {
+    for (const cmd of await commandsForInputs()) {
+        for (const native of [false, true]) {
+            const root = importForInspection(native);
+            const old = join(root, "old rustc");
+            writeFileSync(old, '#!/bin/sh\necho "rustc 1.97.0 (test)"\n', { mode: 0o755 });
+            for (const [env, reason] of [
+                [{ ...withoutTools, RUSTC: "" }, /rustc.*1\.98\.1/],
+                [{ ...process.env, RUSTC: old }, /rustc.*1\.97\.0.*1\.98\.1/],
+            ]) {
+                for (const action of ["check", "build"]) {
+                    const text = commandResult(cmd, root, action, 1, env);
+                    assert.match(text, native ? /src\/two\.ts:1:\d+ RUST_VERSION/ : /tsonic\.json RUST_VERSION/);
+                    assert.match(text, reason);
+                    assert.equal(text.match(/RUST_VERSION/g)?.length, 1);
+                    assert.doesNotMatch(text, /cargo fetch|RUST_LINK/);
+                    assert.equal(existsSync(join(root, "out")), false);
+                }
+            }
+        }
+    }
+});
+
+test("a missing documentation tool or Cargo names that tool", async () => {
+    for (const cmd of await commandsForInputs()) {
+        const root = importForInspection(false);
+        writeFileSync(join(root, "rustc"), '#!/bin/sh\necho "rustc 1.98.1 (test)"\n', { mode: 0o755 });
+        const env = { ...process.env, PATH: root, RUSTC: "" };
+        for (const tool of ["rustdoc", "cargo"]) {
+            const result = commandResult(cmd, root, "check", 1, env);
+            assert.match(result, /tsonic\.json RUST_VERSION/);
+            assert.ok(result.includes(tool), result);
+            assert.doesNotMatch(result, /cargo fetch/);
+            writeFileSync(join(root, tool), '#!/bin/sh\necho "' + tool + ' 1.98.1 (test)"\n', { mode: 0o755 });
+        }
+    }
+});

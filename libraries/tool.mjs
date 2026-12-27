@@ -93,6 +93,13 @@ function run(folder, command, args, inspect = false, architecture = null) {
     });
 }
 
+export function toolVersion(folder, name) {
+    if (name !== "rustc" && name !== "cargo" && name !== "rustdoc") return "";
+    const program = name === "rustc" ? process.env.RUSTC || name : name;
+    try { return run(folder, program, ["-V"]).trim(); }
+    catch { return ""; }
+}
+
 function digest(value) {
     return createHash("sha256").update(value).digest("hex");
 }

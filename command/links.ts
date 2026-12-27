@@ -9,7 +9,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { ExternalId } from "@core/storage/key";
 import { External } from "@program/rows/boundary";
 import { Program } from "@program/rows/program";
-import { Refusal, siteOf } from "@program/targets/refusal";
+import { Refusal, siteOf, SourceSite } from "@program/targets/refusal";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindBoolean, kindCallable, kindTask } from "@types/domains/domains";
@@ -129,6 +129,7 @@ function packageFolder(path: string): string {
 // Collect the reached modules before reading any one of them. A file can
 // refer to its siblings through crate:: even during documentation discovery.
 export class NativeFiles {
+    private first: SourceSite | null;
     private paths: Map<string, uint32>;
     private modules: string[];
     private libraries: Library[];
@@ -138,6 +139,7 @@ export class NativeFiles {
     lines: string[];
 
     constructor() {
+        this.first = null;
         this.paths = new Map<string, uint32>();
         this.modules = [];
         this.libraries = [];
@@ -155,6 +157,14 @@ export class NativeFiles {
         }
         this.collect(plan, program, selected, output);
         if (output.refusals.count > 0) return null;
+        const first = this.first;
+        if (first !== null) {
+            const reason = reader.tools.missing(plan.folder, true);
+            if (reason !== null) {
+                output.refuseAt(first.instance, first.source, first.start, "RUST_VERSION", reason);
+                return null;
+            }
+        }
         this.dependencies(plan, reader, output);
         if (output.refusals.count > 0) return null;
         for (let i: uint32 = 0; i < rowCount(selected.selection.attributes); i += 1) {
@@ -198,13 +208,17 @@ export class NativeFiles {
         this.lines.add("#[path = " + quoted(path) + "] mod " + name + ";");
     }
 
-    private include(this: mut<NativeFiles>, plan: Plan, instance: string, source: string, start: uint32, output: mut<Output>): void {
+    private include(this: mut<NativeFiles>, plan: Plan, site: SourceSite, output: mut<Output>): void {
+        const instance = site.instance;
+        const source = site.source;
+        const start = site.start;
         const path = plan.native(instance, source);
         if (path === null || this.paths.has(path)) return;
         if (!existsSync(path)) {
             output.refuseAt(instance, source, start, "RUST_LINK", "Missing native file " + path);
             return;
         }
+        if (this.first === null) this.first = site;
         if (instance === "project") this.add(plan, path, source);
         else {
             this.paths.set(path, 0);
@@ -216,7 +230,7 @@ export class NativeFiles {
         for (let i: uint32 = 0; i < selection.providers.externals.count(); i += 1) {
             const row = program.external(selection.providers.externals.at(i));
             const site = siteOf(program, row.origin);
-            this.include(plan, site.instance, site.source, site.start, output);
+            this.include(plan, site, output);
         }
         const selected: borrow<OutputStructs> = selection.structs;
         let types = new Map<string, uint32>();
@@ -234,7 +248,7 @@ export class NativeFiles {
             types.set(id, this.classes.count);
             const site = new ExternalType(program, id, layout);
             this.classes.add({ site: site, uses: [type] });
-            this.include(plan, site.instance, site.source, site.start, output);
+            this.include(plan, siteOf(program, layout.origin), output);
         }
     }
 
@@ -306,7 +320,7 @@ export class NativeFiles {
             return move(link);
         }
         const reason = lib.error.isEmpty ? "Missing Rust type " + wanted : lib.error;
-        output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", reason);
+        output.refuseAt(site.instance, site.source, site.start, lib.error.isEmpty ? "RUST_LINK" : lib.code, reason);
         return null;
     }
 
@@ -343,6 +357,7 @@ export class NativeFiles {
         const path = plan.native(site.instance, site.source);
         if (path === null) return;
         const lib: borrow<Library> = this.libraries[this.paths[path]];
+        if (!lib.error.isEmpty) return output.refuseAt(site.instance, site.source, site.start, lib.code, lib.error);
         const wanted = declaration(program, row, lib.module);
         const matched = compareAt(lib, wanted, actuals(program, row));
         supply(options, program, key, matched, output);

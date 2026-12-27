@@ -25,13 +25,13 @@ fn field(row: Option<&Toml>, name: &str) -> Text {
     }
 }
 
-fn runtime(root: &Path, manifest: &Table) -> Option<Table> {
-    let dep = manifest.get("dependencies")?.get("tsonic_runtime")?;
-    if dep.get("optional").and_then(Toml::as_bool) == Some(true) { return None; }
-    if dep.get("package").is_some_and(|v| v.as_str() != Some("tsonic_runtime")) { return None; }
-    let folder = root.join(dep.get("path")?.as_str()?).canonicalize().ok()?;
-    if folder != root.join("node_modules/@tsonic/rust/runtime").canonicalize().ok()? { return None; }
-    cargo(&folder).ok()
+pub fn toolVersion(folder: &str, name: &str) -> Text {
+    let exe = match name {
+        "rustc" => rustc(),
+        "rustdoc" | "cargo" => name.to_owned(),
+        _ => return text(""),
+    };
+    text(run(Path::new(folder), &exe, &["-V"], false).unwrap_or_default().trim())
 }
 
 pub fn manifest(folder: &str) -> Vec<Text> { fields(folder).unwrap_or_else(problem) }
@@ -41,7 +41,7 @@ fn fields(folder: &str) -> Checked<Rows> {
     let mut doc = cargo(root)?;
     let inherited = workspace::package(root, &mut doc)?;
     let package = doc.get("package");
-    let rt = runtime(root, &doc);
+    let rt = workspace::runtime(root, &doc);
     let native = rt.as_ref().and_then(|m| m.get("package"));
     let mut result = vec![text(""), field(package, "edition"), field(package, "rust-version"), field(native, "name"), field(native, "version")];
     if let Some(file) = inherited { result.push(text(path(&file)?)); }

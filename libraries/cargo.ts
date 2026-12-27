@@ -1,4 +1,4 @@
-import { manifest, version } from "./tool";
+import { manifest, version, toolVersion } from "./tool";
 
 export const pinned = "1.98.1";
 export const edition = "2024";
@@ -32,4 +32,35 @@ export function mismatch(folder: string, files: mut<Set<string>>): string | null
         return `Installed runtime version "${fields[4]}" differs from ${version()}. Install @tsonic/rust@${version()}. ` + add;
     }
     return null;
+}
+
+// Toolchains can differ by working directory. A standard library document
+// can be read without Cargo. A later crate still needs the other tools.
+export class Tools {
+    private compilers: Set<string>;
+    private projects: Set<string>;
+
+    constructor() {
+        this.compilers = new Set<string>();
+        this.projects = new Set<string>();
+    }
+
+    missing(this: mut<Tools>, folder: string, project: boolean): string | null {
+        if (!this.compilers.has(folder)) {
+            const report = toolVersion(folder, "rustc");
+            const words = report.split(" ");
+            if (words.count < 2 || words[0] !== "rustc" || words[1].isEmpty ||
+                !compatible(words[1].split("-")[0])) {
+                const found = report.isEmpty ? "unavailable" : report;
+                return `rustc is ${found}. Install Rust ${pinned} or later and check RUSTC and PATH.`;
+            }
+            this.compilers.add(folder);
+        }
+        if (project && !this.projects.has(folder)) {
+            if (toolVersion(folder, "rustdoc").isEmpty) return "Cannot run rustdoc. Install Rust with rustdoc on PATH.";
+            if (toolVersion(folder, "cargo").isEmpty) return "Cannot run cargo. Install Cargo and check PATH.";
+            this.projects.add(folder);
+        }
+        return null;
+    }
 }

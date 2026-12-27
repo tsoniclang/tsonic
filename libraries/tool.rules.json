@@ -24,6 +24,16 @@
             {}
         ]
     },
+    "toolVersion": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {},
+            {}
+        ]
+    },
     "documentation": {
         "fails": true,
         "reenters": false,
