@@ -8,19 +8,24 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
 
-test("integer map updates require the same key and a plain fallback", () => {
-    for (const [key, fallback, fused] of [["k", "7", true], ["other", "7", false], ["k", "read()", false]]) {
-        const { project, diagnostic } = emit(`
-function read(): int32 { return 7; }
-export function run(k: int32, other: int32): int32 {
+test("map updates check the actual key and evaluate the fallback only on a miss", () => {
+    const { project, diagnostic } = emit(`
+function read(fail: boolean): int32 { if (fail) throw new Error("fallback"); return 7; }
+export function run(k: int32, other: int32, fail: boolean): int32 {
     let m = new Map<int32, int32>();
-    m.set(k, (m.get(${key}) ?? ${fallback}) + 2);
-    return m.get(k) ?? 0;
+    m.set(k, (m.get(k) ?? 7) + 2);
+    m.set(other, (m.get(k) ?? 7) + 2);
+    m.set(k, (m.get(k + 1) ?? read(fail)) + 2);
+    return (m.get(k) ?? 0) * 100 + (m.get(other) ?? 0);
 }`);
-        assert.equal(diagnostic, null);
-        const code = project.files.map(file => file.text).join("\n");
-        assert.equal(code.includes("map::add_copy"), fused);
-    }
+    assert.equal(diagnostic, null);
+    runClient(project, `
+fn main() {
+    assert_eq!(library::run(4, 5, true).unwrap(), 1311);
+    assert_eq!(library::run(4, 6, false).unwrap(), 911);
+    assert_eq!(library::run(4, 4, false).unwrap(), 909);
+    assert!(library::run(4, 6, true).is_err());
+}`);
 });
 
 test("an exported view preserves the lifetime of a copied scalar provider", () => {

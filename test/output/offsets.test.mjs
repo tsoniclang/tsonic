@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
+import { runClient } from "../support/build.mjs";
 
-test("only positions confined to a common immutable source become offsets", () => {
+test("positions keep their sources and order checks even in a local byte count", () => {
     for (const other of ["s", "t"]) {
         const { project, diagnostic } = emit(`
 export function size(s: string, t: string): uint32 {
@@ -12,9 +13,15 @@ export function size(s: string, t: string): uint32 {
     return 0;
 }`);
         assert.equal(diagnostic, null);
-        const code = project.files.map(f => f.text).join("\n");
-        assert.equal(code.includes("position::find_offset("), other === "s");
-        assert.equal(code.includes("position::offset_byte_count("), other === "s");
+        runClient(project, `
+use tsonic_runtime::Text;
+fn main() {
+    let size = |a: &str, b: &str| library::size(&Text::from(a), &Text::from(b));
+    assert_eq!(size("{π}", "{π}").unwrap(), 3);
+    assert_eq!(size("empty", "}").unwrap(), 0);
+    assert!(size("}π{", "}π{").is_err());
+    ${other === "s" ? 'assert_eq!(size("{π}", "}").unwrap(), 3);' : 'assert!(size("{π}", "}").is_err());'}
+}`);
     }
 });
 

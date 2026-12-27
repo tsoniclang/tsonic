@@ -70,7 +70,7 @@ mod tests {
             assert_eq!(contains(&text, scalar), contains(&text, &word));
             assert_eq!(starts_with(&text, scalar), starts_with(&text, &word));
             assert_eq!(ends_with(&text, scalar), ends_with(&text, &word));
-            assert_eq!(find_offset(&text, scalar), text.find(scalar));
+            assert_eq!(find(&text, scalar), text.find(scalar).map(|n| position(&text, n)));
             assert_eq!(find(&text, scalar), find(&text, &word));
             assert_eq!(find_last(&text, scalar), find_last(&text, &word));
             let from = next(&start(&text)).unwrap();

@@ -175,29 +175,12 @@ fn measured_slice_validates_both_positions() {
     assert!(bytes(start(&a), end(&b)).is_err());
 }
 
-// Generated only for nonescaping searches on the same immutable text.
-#[inline]
-pub fn find_offset(text: &Text, needle: impl Needle) -> Option<usize> {
-    Needle::first_in(text, needle)
-}
-
-#[inline]
-pub fn slice_offsets(text: &Text, from: &usize, to: &usize, site: &'static str) -> Result<Text, Failure> {
-    if from > to { return Err(fault::wrongorder(site)); }
-    Ok(Text::from(&text[*from..*to]))
-}
-
-#[inline]
-pub fn offset_byte_count(_: &Text, from: &usize, to: &usize, site: &'static str) -> Result<u32, Failure> {
-    to.checked_sub(*from).map(list::count).ok_or_else(|| fault::wrongorder(site))
-}
-
 #[test]
 fn common_origin_does_not_guarantee_order() {
     let text = Text::literal("}π{");
-    let left = find_offset(&text, &Text::literal("{")).unwrap();
-    let right = find_offset(&text, &Text::literal("}")).unwrap();
-    assert!(offset_byte_count(&text, &left, &right, "slice").is_err());
-    assert!(slice_offsets(&text, &left, &right, "slice").is_err());
-    assert_eq!(offset_byte_count(&text, &right, &left, "slice").unwrap(), 3);
+    let left = find(&text, &Text::literal("{")).unwrap();
+    let right = find(&text, &Text::literal("}")).unwrap();
+    assert!(slice_byte_count(&text, &left, &right, "slice").is_err());
+    assert!(slice(&text, &left, &right, "slice").is_err());
+    assert_eq!(slice_byte_count(&text, &right, &left, "slice").unwrap(), 3);
 }
