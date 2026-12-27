@@ -173,7 +173,7 @@ Once materialized, a `Slice<T>` is one object `{ data, start, count }` in every 
 
 - An earlier version of this design gave a slice to a function as three inputs. 200,000 calls with a part of 16 elements took 1.4 ms with three inputs and 1.6 ms with an object (J3); a copy of the part took 4.3 ms and `subarray` 5.4 ms. The difference does not pay for a second form, which every function value, table of an interface, closure and result would have to know.
 
-- `checkPart` checks both bounds before order. `Split` checks its one cut and creates both descriptors. Use P0 “Language faults” for the exact messages.
+- For `checkPart` follow the check order of `builtPart` and `builtPartToChange` in P0 “Operations”. `Split` checks its one cut and creates both descriptors. Use P0 “Language faults” for the exact messages.
 - Pass a slice descriptor for reading. A change loan that can replace a slot uses part 3.
 - **An element of a slice** has the address `part.data` and `part.start + i`. So a loan for change of an element works as for an array.
 - An expression of an element uses the slice twice. So a temporary that is the beginning of such a place gets a variable.
