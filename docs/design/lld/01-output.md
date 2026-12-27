@@ -355,6 +355,8 @@ this list against the checkout in both directions.
         structure.test.mjs
       cases/
         cases.test.mjs
+        generated.test.mjs
+        exits.mjs
       command/
         command.test.mjs
         installation.test.mjs
@@ -396,6 +398,7 @@ this list against the checkout in both directions.
         project.mjs
         adapter.mjs
         Caller.cs
+        direct.mjs
         CaseProvider.cs
         build.mjs
 

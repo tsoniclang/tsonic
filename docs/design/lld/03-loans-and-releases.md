@@ -159,13 +159,12 @@ of an earlier branch.
 | `ended` | At exhausted `Advance`, after the sequence is gone. |
 | `released` | At failure of cleanup after the old place, shortened collection or abandoned scope has its final state. |
 
-Choose the exceptional edge for the operation before writing its handler.
-When Exits.shortensThrows holds, the operation can throw during release
-even if its own fails bit is false. Use released for this unwind. Otherwise
-use failed for a fallible operation. Use the same edge for deciding whether
-a handler is needed and for updating flags and selecting scope lists inside
-it. Normal completion still follows completed. Replacement and scope-end
-releases retain their own failure points.
+A CLR unwind can represent both failed and released. Check the ordinary
+failure and Exits.shortensThrows independently. Apply the applicable flag
+changes and select all affected scopes before unwinding. Execute a given
+scope list once. Replacement (replacedThrows) and scope completion
+(endThrows) have their own release points and use released there. A normal
+collection operation follows completed without taking a release failure.
 
 Initialize each flag to `start` on entry. Compute all conditional changes
 with `unless` from the values before that operation, then apply them on
@@ -330,3 +329,13 @@ and a checked operation needs no failure handler solely to select it.
 Keep flag updates, enclosing selections, and the distinction between
 normal and failing exits in a failure-only region. Do not move cleanup
 across any handler, hook, callback or other live slot.
+
+### Generated release checks
+
+Run shared forms, releases, chains and trees with sequence and task
+fixtures. Include constants, unions, combinations and a matrix of exits
+through finalizers. Check every trace in the batch before reporting
+failures. Use the same statically bound calls on the CLR and with
+TSONIC_CSHARP_AOT=1 under NativeAOT. The generated tests use integer
+arguments and integer, text or integer array results, including tasks.
+No test entry depends on runtime method discovery.
