@@ -107,8 +107,9 @@ function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup 
 function extend(symbols: Symbols, step: Extend): string {
     const target = operand(symbols, step.prefix);
     const held = operand(symbols, step.held);
+    if (step.direct) return `Text.Extend(ref ${target}, ${held});`;
     const call = step.text
-        ? `${held}.Set(Text.Extend(ref ${target}, ${held}.Take()));`
+        ? `Text.Extend(ref ${target}, ${held}.Take()); ${held} = ${target}.Take();`
         : `${target}.AppendOwned(0, ${held}.Take()); ${held}.Set(${target}.Take());`;
     return step.flag === null ? call : `if (flag${step.flag}) { ${call} }`;
 }

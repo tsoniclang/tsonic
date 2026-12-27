@@ -15,6 +15,34 @@ function invoke(cwd, action, status) {
     return report;
 }
 
+test("adjacent text installation keeps the suffix claim without extra owner slots", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "text installation "));
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(join(cwd,"src/main.ts"), `class Output {
+    text: string;
+    constructor() { this.text = ""; }
+    put(this: mut<Output>, value: string): void { this.text += value; }
+}
+function twice(value: string): string {
+    let s = "";
+    for (let i: int32 = 0; i < 2; i += 1) s += value;
+    return s;
+}
+export function main(): void {
+    let output = new Output();
+    output.put(twice("é"));
+    const old = output.text;
+    output.put(old);
+    if (old !== "éé" || output.text !== "éééé") throw new Error("changed suffix");
+}`);
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.equal(code.match(/Text\.Extend\(ref v\d+, v\d+\.Copy\(\)\);/g)?.length,2);
+    assert.doesNotMatch(code,/Text\.Extend\(ref v\d+, v\d+\.Take\(\)\)/);
+    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"],{cwd,timeout:90000});
+});
+
 test("a type-only import selects the provider value even with no visible fields", () => {
     const cwd = mkdtempSync(join(tmpdir(), "native opaque "));
     invoke(cwd, "new", 0);

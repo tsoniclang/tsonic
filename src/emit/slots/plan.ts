@@ -41,7 +41,7 @@ export class Plan {
         this.choices = choices;
         this.program = program;
         this.code = code;
-        this.prefixes = new Prefixes(code);
+        this.prefixes = new Prefixes(code, this.shapes, this.nesting, routine);
         this.counts = new TextCounts(program, code, this.nesting, routine);
         this.localEnvironments = localEnvironments(program, code);
         this.outline = new Outline(code.body);

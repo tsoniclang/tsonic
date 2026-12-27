@@ -62,6 +62,7 @@ function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<
             stepRelease(steps, result.type, new Reference(result.slot.position), routine, null);
         }
     } else if (is<Install>(work)) {
+        if (plan.prefixes.install(plan.shapes, plan.code, work, routine)) return;
         const write = plan.code.body.row(work.write).operation;
         if (!is<Write>(write)) throw new Error("Install must name a write");
         let item = transfer(plan.shapes, plan.code, work.write, write);

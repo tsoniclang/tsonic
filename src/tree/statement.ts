@@ -18,11 +18,13 @@ export class Extend {
     readonly held: Reference;
     readonly text: boolean;
     readonly flag: uint32 | null;
-    constructor(prefix: owned<Reference>, held: owned<Reference>, text: boolean, flag: uint32 | null) {
+    readonly direct: boolean;
+    constructor(prefix: owned<Reference>, held: owned<Reference>, text: boolean, flag: uint32 | null, direct: boolean) {
         this.prefix = move(prefix);
         this.held = move(held);
         this.text = text;
         this.flag = flag;
+        this.direct = direct;
     }
 }
 

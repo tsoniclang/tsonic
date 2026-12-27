@@ -131,28 +131,30 @@ internal partial struct Text
 
     // Replace receives one prepared text. Its claim protects every
     // suffix unit, including a range in the destination's own block.
-    internal static Text Extend(ref Text destination, Text suffix)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void Extend(ref Text prefix, Text suffix)
     {
-        uint size = unchecked(destination.units + suffix.units);
-        if (size < destination.units) Environment.FailFast("Tsonic storage exhausted");
-        var prefix = destination.Take();
         unsafe
         {
             if (suffix.units != 0)
             {
+                ulong size = (ulong)prefix.units + suffix.units;
                 bool unique = prefix.first == 0 && TextBlock.Unique(prefix.block);
                 if (!unique || prefix.block->Capacity < size) Reserve(ref prefix, size, unique);
                 ulong bytes = (ulong)suffix.units * sizeof(char);
-                Buffer.MemoryCopy(suffix.Data, prefix.Data + prefix.units, bytes, bytes);
-                prefix.units = size;
+                // A nonempty source owns a block. Reserve leaves a
+                // private destination starting at zero, even for a view.
+                Buffer.MemoryCopy(suffix.block->Data + suffix.first, prefix.block->Data + prefix.units, bytes, bytes);
+                prefix.units = (uint)size;
             }
             TextBlock.Release(suffix.block);
         }
-        return prefix;
     }
 
-    private static void Reserve(ref Text prefix, uint needed, bool unique)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Reserve(ref Text prefix, ulong needed, bool unique)
     {
+        if (needed > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         uint size = (uint)Math.Min(uint.MaxValue, Math.Max(needed, (ulong)prefix.units * 2));
         if (unique) { unsafe { prefix.block = TextBlock.Resize(prefix.block, size); } return; }
         unsafe

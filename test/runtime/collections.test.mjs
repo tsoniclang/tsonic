@@ -172,7 +172,7 @@ class Probe
             try
             {
                 if (i == 1) throw new Fault("before");
-                text = Text.Extend(ref text, suffix);
+                Text.Extend(ref text, suffix);
                 list.AppendOwned(0, pending.Take());
                 if (i == 2) throw new Fault("after");
             }
@@ -209,7 +209,8 @@ class Probe
         var old = text.Copy();
         var suffix = Text.Import("🌙");
         var tail = Text.Concat([Text.Part.Of(suffix.Take()), Text.Part.Of(-12), Text.Part.Of(false)]);
-        var held = Text.Extend(ref text, tail.Take());
+        Text.Extend(ref text, tail.Take());
+        var held = text.Take();
         if (!Text.IsEmpty(text) || Show(held) != "abc🌙-12false" || Show(old) != "abc") throw new Exception("claim");
         text = held.Take();
         uint scan = 0;
@@ -220,15 +221,16 @@ class Probe
         var whole = Text.Import(" abc ");
         var view = Text.Trim(whole);
         whole.End();
-        held = Text.Extend(ref view, old.Copy());
+        Text.Extend(ref view, old.Copy());
+        held = view.Take();
         if (Show(held) != "abcabc" || Show(old) != "abc") throw new Exception("slice");
         var other = Text.Concat([Text.Part.Of(old.Copy()), Text.Part.Of(old.Copy())]);
         if (Show(other) != "abcabc" || Show(old) != "abc") throw new Exception("copy");
         other.End(); old.End(); held.End();
         var self = Text.Import("pair");
-        self = Text.Extend(ref self, self.Copy());
+        Text.Extend(ref self, self.Copy());
         if (Show(self) != "pairpair") throw new Exception("same block");
-        self = Text.Extend(ref self, default);
+        Text.Extend(ref self, default);
         if (Show(self) != "pairpair") throw new Exception("empty suffix");
         self.End();
     }

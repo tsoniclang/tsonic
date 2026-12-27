@@ -1,11 +1,14 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { Arm, Direct, type Prefix, type Verified } from "@core/bodies/verified";
+import { Install, Possible, Replace } from "@core/bodies/release";
 import type { Operation, OperationId } from "@core/operations/operation";
 import { Join } from "@core/operations/build";
 import { Copy, Write } from "@core/operations/transfer";
 import { Call } from "@core/operations/call";
 import type { Slot } from "@core/storage/slot";
+import type { PlaceId } from "@core/storage/place";
+import { Site, type Nesting } from "@program/reads/nesting";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindString } from "@types/domains/domains";
 import { armTag, tagged } from "../../layout/union.js";
@@ -63,21 +66,85 @@ class Links {
     }
 }
 
+// An adjacent Install can consume both the extension and its destination.
+// Leave all selectors, flag changes and later work on their supplied route.
+function adjacent(code: Verified, write: OperationId): boolean {
+    const starts = code.starts(write);
+    let found = false;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        if (!is<Replace>(code.start(start).site)) continue;
+        const answer = code.answer(start);
+        if (!is<Possible>(answer)) continue;
+        const first = code.route(answer.route).first;
+        if (first === null) return false;
+        const action = code.action(first).work;
+        if (!is<Install>(action) || !action.write.same(write)) return false;
+        found = true;
+    }
+    return found;
+}
+
 export class Prefixes {
     empty: Set<uint32>;
     skipFirst: Set<uint32>;
     writes: Map<uint32, Grant>;
     stores: Map<uint32, SetFlag>;
+    private direct: Map<uint32, PlaceId>;
+    private nested: Set<uint32>;
 
-    constructor(code: Verified) {
+    constructor(code: Verified, shapes: Shapes, nesting: Nesting, routine: mut<Routine>) {
         this.empty = new Set<uint32>();
         this.skipFirst = new Set<uint32>();
         this.writes = new Map<uint32, Grant>();
         this.stores = new Map<uint32, SetFlag>();
+        this.direct = new Map<uint32, PlaceId>();
+        this.nested = new Set<uint32>();
         if (code.prefixRowCount() === 0) return;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            if (is<Write>(code.body.row(id).operation)) this.index(code, id);
+            if (!is<Write>(code.body.row(id).operation)) continue;
+            this.index(code, id);
+            const grant = this.writes.get(id.position);
+            if (grant !== null && grant.flag === null && shapes.program.types.kind(grant.type).same(kindString)) {
+                this.nest(code, id, nesting, routine);
+            }
         }
+    }
+
+    private nest(this: mut<Prefixes>, code: Verified, id: OperationId, nesting: Nesting, routine: mut<Routine>): void {
+        const write = code.body.row(id).operation;
+        if (!is<Write>(write)) return;
+        const result = nesting.at(new Site(id, 0));
+        if (result === null || !result.here || !this.skipFirst.has(result.producer.position)) return;
+        const join = code.body.row(result.producer).operation;
+        if (!is<Join>(join) || join.parts.count !== 2) return;
+        const type = code.body.slot(join.result).type;
+        if (!code.body.place(write.place).type.same(type)) return;
+        const first = nesting.at(new Site(result.producer, 0));
+        const last = nesting.at(new Site(result.producer, 1));
+        if (first === null || !first.here || !this.empty.has(first.producer.position) || last === null || !last.here) return;
+        const prefix = code.body.row(first.producer).operation;
+        const suffix = code.body.row(last.producer).operation;
+        if (!is<Copy>(prefix) || !is<Copy>(suffix) || !code.body.place(suffix.place).type.same(type)) return;
+        if (!adjacent(code, id)) return;
+        this.direct.set(id.position, suffix.place);
+        this.nested.add(first.producer.position);
+        this.nested.add(last.producer.position);
+        this.nested.add(result.producer.position);
+        routine.omitted.add(prefix.result.position);
+        routine.omitted.add(suffix.result.position);
+        routine.omitted.add(join.result.position);
+    }
+
+    install(shapes: Shapes, code: Verified, work: Install, routine: mut<Routine>): boolean {
+        const source = this.direct.get(work.write.position);
+        if (source === null) return false;
+        const target = placeValue(shapes, code.body, work.place);
+        let suffix = placeValue(shapes, code.body, source);
+        if (target === null || suffix === null) throw new Error("Missing text extension location");
+        suffix.retain = true;
+        routine.statements.add(new Extend(move(target), move(suffix), true, null, true));
+        return true;
     }
 
     private index(this: mut<Prefixes>, code: Verified, write: OperationId): void {
@@ -119,6 +186,7 @@ export class Prefixes {
     }
 
     supplyEmpty(id: OperationId, operation: Operation, routine: mut<Routine>): boolean {
+        if (this.nested.has(id.position)) return true;
         if (!this.empty.has(id.position)) return false;
         if (is<Copy>(operation)) {
             let empty = new Assign(operation.result.position, new DefaultValue());
@@ -132,7 +200,7 @@ export class Prefixes {
         const mark = this.stores.get(id.position);
         if (mark !== null) routine.statements.add(mark);
         const grant = this.writes.get(id.position);
-        if (grant === null) return;
+        if (grant === null || this.direct.has(id.position)) return;
         const write = code.body.row(id).operation;
         if (!is<Write>(write) || !is<Id<Slot>>(write.value)) throw new Error("A linked write needs a held value");
         let target = placeValue(shapes, code.body, write.place);
@@ -148,6 +216,6 @@ export class Prefixes {
         }
         if (grant.flag !== null) routine.flags.add(grant.flag);
         const text = shapes.program.types.kind(grant.type).same(kindString);
-        routine.statements.add(new Extend(move(target), move(held), text, grant.flag));
+        routine.statements.add(new Extend(move(target), move(held), text, grant.flag, false));
     }
 }
