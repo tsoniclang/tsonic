@@ -301,7 +301,7 @@ A move before a shared finalizer can leave a slot initialized on only some resum
 
 Use Space only for genuinely addressable partial storage that cannot use separate Rust locals or Options. Its MaybeUninit payload has no automatic end. Track exactly the initialized pieces, including storage-only claims, through every commit, transfer and destruction. Use write into an empty address. Never call assume_init until fully initialized. No reference may cover an unwritten field. If a Rust-only claim has no checked action, honor its physical lifetime in its holder without inventing a source action.
 
-**A call that never ends** has the type `!`, and Rust knows that nothing follows it. An owner that is still there is not an error.
+**A call without a normal successor** retains its checked error and release edges. Use [part 2, Divergence](02-values.md#2-the-form-of-each-type) for the impossible return. Divergence alone does not end a live owner.
 
 A native panic is outside source failure. Use the panic policy of part 6. No panic is used for a normal absent value, failed check or fallible release.
 

@@ -38,9 +38,9 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | other unions | a generated `enum` | the same |
 | function | `Function<F>` of the runtime: two pointers, environment and code | `Box<dyn FnMut>`, `&mut dyn FnMut` |
 | interface | `Box<dyn Shape>` with a generated trait | `Box<dyn Shape>`, `&dyn Shape` |
-| `null` alone | `()`. A slot of this type has no variable. | the same |
-| `void` as a result | no result | the same |
-| `never` | `Infallible` inside of another type. A function that gives it has the result `!`, or `Result<Infallible, Failure>` if it can fail. A read of such a place is `match *p {}`, behind which Rust knows that nothing follows. | the same |
+| `null` alone | `Option<Infallible>`. Its sole value is `None`. This keeps absence distinct from void, including behind a loan. | the same |
+| `void` as a result | `()`, also when Rust omits the return type | the same |
+| `never` | `Infallible` in every type position, including a result. | `!` for a diverging expression |
 | immutable scalar loan | a Rust reference, or the loaded scalar at its last use | the same |
 | loan for reading of another union | the union of the loans of its arms ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | a reference |
 | any other loan as an input | a reference | the same |
@@ -55,6 +55,8 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | a type of a crate | that type with the lifetimes of its origins ([part 6](06-libraries.md#5-forms)) | the same |
 
 Use part 0, Field vocabulary and Components of the program tables. Primitive Entry is a collection position with a missing sentinel. An Index is a u32. StaticValue supplies bits for specialization, never a runtime parameter. Class with no category uses section 3. Value, Owner and Handle use the native value, unique resource and identity binding of part 6. Keep requiresFinish and field visibility independent of Rust destructors. Boolean uses bool. Emit constants Scalar from typed bits (Bits), Text from a literal, Absence from its empty representation, Pattern through part 4, Aggregate and FilledArray per section 11, and Callable via the declared instance or external.
+
+**Divergence.** A native diverging expression coerces to `Infallible`. If the checked call has no normal successor, emit its failure and release edges and finish the impossible success path with `unreachable!()`. A broken native promise must never lead to unchecked execution.
 
 **Small numbers.** `numbers/small.rs` owns both encodings. Use the
 rounded bits in `Program` for a constant. Convert a runtime value from
@@ -74,8 +76,13 @@ Read a provider's plain requirement at its parameter. Check the native ABI there
 
     @reference class Point { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
 
-    pub struct Point { pub x: i32, pub y: i32 }
-    impl Point { pub fn new(x: i32, y: i32) -> Self { Point { x, y } } }
+    pub struct T0 {
+        pub(crate) stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(i32, i32)>() == 0) as usize],
+        pub(crate) field0: i32,
+        pub(crate) field1: i32,
+    }
+
+The public alias is `types::Point`. A Rust caller gets it from an exported function. Only ordinary records have a public field constructor (part 1, Names).
 
 - **Fields** are named in the written order in a class. In a record they have the order of `RecordLayout`, which is sorted by name. Rust orders them in memory as it likes, which leaves the fewest gaps. A program cannot see it.
 - **A record** is a struct like a class. One closed record type has one struct in `tsonic_types.rs`, whatever modules use it.
@@ -92,7 +99,7 @@ Read a provider's plain requirement at its parameter. Check the native ABI there
       Ok(Pair { left, right })
 
   Keep fields through local catches and pending returns. Constructor completes at delivery. For an ordinary Begin group stores into a struct only with part 24's complete construction run. Otherwise emit separate stores and Complete.
-- **Several constructors** are several functions: `Point::new`, `Point::new_1`.
+- **Several constructors** have separate private instance names, such as `m0::f1` and `m0::f2`. Their callers supply the checked arguments in order.
 - **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
 
 Use selection.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from part 24, Structure.
@@ -375,9 +382,3 @@ are numbers, false, absence or arrays of zeros, so none owns storage.
 This keeps a sparse array of nullable text in a static initializer.
 Rust cannot evaluate the destructor of an overwritten Option<Text>
 there even when its value is None.
-
-Use `core::convert::Infallible` for `never` in a type position, including
-inside Result. A native diverging expression coerces to it. If the
-verified call has no normal successor, finish the success path with
-`unreachable!()` after emitting its failure and release edges. A violated
-native non-return promise must never lead to unchecked execution.
