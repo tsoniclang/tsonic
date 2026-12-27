@@ -168,6 +168,8 @@ For a failed proof of the loop source report SUSPEND03 at the suspension once pe
 
 For each suspension supply every part needed by a later use or by cleanup on any way out. Keep backing, indices, unfinished duties and waiting transfers. A dead view with no end needs no slot. Preserve the MOVE02 check for a partial owner that cannot be released on close. In `use(new P(1),await step())` the frame still owes the first temporary if the wait fails or closes. See the [checker method](details/03-checker.md#7-suppliers-and-suspension).
 
+On paths that actually suspend, omit an owner from `Frame.live` if only its storage remains to be reclaimed and it has no later use. Reclaim the storage by the suspension. A later plain end for that occupant records the discharge of the obligation. It reads no dead slot and reclaims nothing twice. A path that bypasses the wait still performs the ordinary end, even at a shared exit. A later use, a backing requirement, a mandatory finish or an observable end, including an end of a nested owner, requires the live entry.
+
 **Closing twice** (CLOSE01, same walk). When a finalizer runs for a `closed` edge, the body has the fact `Closing`. A join keeps it if one path has it. A suspension that is reached with it is CLOSE01, with the whole `try`. This includes one after the finalizer:
 
     while (ask()) { try { yield 1; } finally { break; } }
