@@ -393,7 +393,7 @@ the start of the aligned allocation and the cleared payload after one
 alignment unit, at least eight bytes. A typed descriptor reads that
 pointer for its ref properties. The original owner frees both together.
 Part 10 places field metadata on the actual storage cell, also for a
-reference payload. Refuse a required missing declaring member there.
+reference payload. The field lives on the storage cell.
 
 ### Storage at unreachable and narrowed positions
 

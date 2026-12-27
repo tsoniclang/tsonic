@@ -57,8 +57,7 @@ Read text as a literal and scalar from its bits.
 
 On separately backed products and reference payloads place field-only
 metadata on the actual field in the nested cell at its offset. Access
-that field by ref. If the contract requires the outer declaring member,
-refuse at the marker. Property markers use the accessor. An inline auto-property needs a plain field
+that field by ref. Property markers use the accessor. An inline auto-property needs a plain field
 without owner storage or an address. Check every reached use before
 selecting a property. Refuse conflicting destinations on one member in
 either order. A constructor lowered to a method cannot satisfy a marker
