@@ -136,10 +136,10 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             return null;
         }
     }
-    if (providers.evaluations.count > 1 || hasExternal) {
+    if (providers.parts.count > 1 || hasExternal) {
         try { providers.dependencies(output); }
         catch (error) { output.refuse("CSHARP_LINK", error.message); return null; }
     }
-    for (const scope of providers.parts) checks.include(scope.value, plan.output, output);
+    checks.include(providers, plan.output, output);
     return move(checks);
 }

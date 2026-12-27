@@ -9,6 +9,7 @@ import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Output } from "@command/output/output";
 import { isFile } from "@command/package/sources";
 import { realpathSync } from "node:fs";
+import { quoted } from "@command/output/json";
 import { holds } from "@command/settings/paths";
 import { join } from "node:path";
 import { inspectFields } from "../libraries/packages/assets";
@@ -85,6 +86,7 @@ function contract(adapter: Adapter): string {
 
 export class FieldChecks {
     private declarations: string;
+    private evaluations: string[];
     private paths: string[];
     private seen: Set<string>;
     types: TypeId[];
@@ -95,6 +97,7 @@ export class FieldChecks {
 
     constructor() {
         this.declarations = "";
+        this.evaluations = [];
         this.paths = [];
         this.seen = new Set<string>();
         this.types = [];
@@ -115,12 +118,19 @@ export class FieldChecks {
     }
 
     // SDK projects may split one supplier class across several Compile items.
-    include(this: mut<FieldChecks>, sources: string[], generated: string, output: mut<Output>): void {
+    include(this: mut<FieldChecks>, providers: Providers, generated: string, output: mut<Output>): void {
         if (this.paths.count === 0) return;
-        for (const path of sources) {
-            if (holds(generated, path) || !this.seen.add(realpathSync(path))) continue;
-            this.paths.add(realpathSync(path));
-            output.uses(path);
+        for (const scope of providers.parts) {
+            let inputs: string[] = [];
+            for (const path of scope.value.files) {
+                if (holds(generated, path)) continue;
+                const actual = realpathSync(path);
+                inputs.add(quoted(actual));
+                if (!this.seen.add(actual)) continue;
+                this.paths.add(actual);
+                output.uses(path);
+            }
+            this.evaluations.add(scope.value.describe(scope.key, inputs));
         }
     }
 
@@ -185,7 +195,7 @@ export class FieldChecks {
         const reference = join(join(sdk.root, "Microsoft.NETCore.App.Ref", referenceVersion), "ref", targetFramework);
         try {
             // Frame the generated declarations separately from the line-oriented contracts.
-            let input: string[] = [providers.evaluations.join("\u0000") + "\u0000" + this.declarations + "\u0000"];
+            let input: string[] = [this.evaluations.join("\u0000") + "\u0000" + this.declarations + "\u0000"];
             for (const row of this.rows) input.add(row);
             const messages = inspectFields(sdk.tools, reference, assembly, this.paths, input);
             if (messages.count !== this.rows.count) throw new Error("Incomplete SDK declaration report.");

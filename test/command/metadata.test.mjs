@@ -477,3 +477,18 @@ export function main(): void {
     const partial = genericClient("T id<T>(T value) where T : System.IComparable<int>");
     assert.match(build(partial,two,1), /main\.ts:4:.*CSHARP_LINK.*CS0315/);
 });
+
+test("the first SDK inspection excludes explicit generated sources before path resolution", () => {
+    const cwd = project({main:"src/main.ts",targets:["csharp"]});
+    const file = join(cwd,"Example.csproj");
+    writeFileSync(file,readFileSync(file,"utf8").replace("</ItemGroup>",
+        '<Compile Remove="out/csharp/generated/Start.cs"/><Compile Include="out/csharp/generated/Start.cs"/></ItemGroup>'));
+    writeFileSync(join(cwd,"src/main.rules.json"),JSON.stringify({next:{
+        thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]
+    }}));
+    writeFileSync(join(cwd,"src/main.cs"),"public static class main { public static int next() => 3; }");
+    const client = "declare function next(): int32; export function main(): void { if(next() !== 3) throw new Error('next'); }";
+    build(cwd,client);
+    build(cwd,client);
+    execFileSync("dotnet",["run","--project",file,"-c","Release"],{cwd,timeout:60000});
+});

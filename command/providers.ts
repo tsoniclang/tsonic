@@ -12,15 +12,29 @@ import { Native } from "../libraries/native";
 import { listed, quoted } from "@command/output/json";
 import { projectsAt } from "./setup";
 
+export class ProjectFiles {
+    readonly files: string[];
+    readonly edges: string;
+    readonly evaluation: string;
+    constructor(files: owned<string[]>, edges: string, evaluation: string) {
+        this.files = move(files);
+        this.edges = edges;
+        this.evaluation = evaluation;
+    }
+
+    describe(project: string, inputs: string[]): string {
+        return `{"path":${quoted(project)},"references":${this.edges},"files":${listed(inputs)},"sdk":${this.evaluation}}`;
+    }
+}
+
 // Installed folders are supplied by the shared package reader. Do not
 // resolve npm names a second time or guess the package from its directory.
 export class Providers {
     roots: string[];
-    evaluations: string[];
     private pending: ProjectReference[];
     private paths: Map<string, string>;
     private packages: Map<string, string>;
-    parts: Map<string, string[]>;
+    parts: Map<string, ProjectFiles>;
     private suppliers: Set<string>;
     sdk: Project | null;
     private restored: Inputs | null;
@@ -29,11 +43,10 @@ export class Providers {
 
     constructor() {
         this.roots = [];
-        this.evaluations = [];
         this.pending = [];
         this.paths = new Map<string, string>();
         this.packages = new Map<string, string>();
-        this.parts = new Map<string, string[]>();
+        this.parts = new Map<string, ProjectFiles>();
         this.suppliers = new Set<string>();
         this.sdk = null;
         this.restored = null;
@@ -48,12 +61,7 @@ export class Providers {
             this.pending.add(new ProjectReference(target, edge.framework));
             edges.add(quoted(edge.framework + ":" + target));
         }
-        let inputs: string[] = [];
-        for (const path of files) {
-            inputs.add(quoted(realpathSync(path)));
-        }
-        this.parts.set(project, move(files));
-        this.evaluations.add(`{"path":${quoted(project)},"references":${listed(edges)},"files":${listed(inputs)},"sdk":${result.evaluation}}`);
+        this.parts.set(project, new ProjectFiles(move(files), listed(edges), result.evaluation));
     }
 
     private sourceProject(project: string): boolean {
@@ -162,7 +170,7 @@ export class Providers {
                 const provider = selectedPack(project, files, references, null);
                 this.scope(key, provider, references, move(files));
             }
-            for (const part of this.parts[key]) {
+            for (const part of this.parts[key].files) {
                 remember(this.identities, name + "/" + within(folder, part), part);
             }
             output.uses(manifest);
