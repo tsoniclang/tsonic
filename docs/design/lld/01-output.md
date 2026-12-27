@@ -297,6 +297,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       programs/
         entry.ts
         programs.test.mjs
+        ticket.rs             hand-written provider for the checked Ticket trace
+        ticket.test.mjs       selection through close on the validated hand program
         memory.test.mjs
       libraries/
         libraries.test.mjs
