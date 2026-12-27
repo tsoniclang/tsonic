@@ -82,7 +82,7 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /Some\(payload\) => payload/);
-    assert.match(text, /Some\(crate::tsonic_types::Union_\d+::Arm\d+\(payload\)\) => crate::tsonic_types::Union_/);
+    assert.match(text, /Some\(crate::tsonic_types::Union_\d+::[A-Za-z]+_[0-9a-f]{8}\(payload\)\) => crate::tsonic_types::Union_/);
 });
 
 test("widening a read loan keeps the borrowed object address", () => {
@@ -171,7 +171,7 @@ for (const [operation, body, call] of [
         assert.equal(diagnostic, null);
         const source = project.files.find(file => file.text.includes(call)).text;
         assert.match(source, /None => None/);
-        assert.match(source, /Some\(crate::tsonic_types::Union_\d+::Arm\d+\(payload\)\) => Some\(/);
+        assert.match(source, /Some\(crate::tsonic_types::Union_\d+::(?:Int32_1adaaabc|String_1027a409)\(payload\)\) => Some\(/);
     });
 }
 

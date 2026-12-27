@@ -7,12 +7,12 @@ import type { Program } from "@program/rows/program";
 import type { TypeNames } from "@program/types/public-names";
 import type { TypeId } from "@types/rows/type-rows";
 import { Forms, valueType } from "../emit/types/typing.js";
-import { kindSequence, kindAsyncSequence, kindCallable, kindMap, labelOf } from "@types/domains/domains";
+import { kindSequence, kindAsyncSequence, kindCallable, kindMap } from "@types/domains/domains";
 import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
 import { concat, decimal } from "../platform/format.js";
 import { structName } from "../layout/class.js";
 import { viewName } from "../layout/view.js";
-import { tagged, unionName, loanName } from "../layout/union.js";
+import { tagged, unionName, loanName, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
 import { arrowName, publicIdentifier, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
@@ -65,34 +65,30 @@ function projection(program: Program, names: TypeNames, type: TypeId): Projectio
     return new Projection(type, path, alias === null ? concat("Record_", code) : alias.name, structName(type), "record");
 }
 
-function part(program: Program, names: TypeNames, type: TypeId): string {
-    return concat(labelOf(program.types.kind(type)), concat("_", names.code(type)));
-}
-
 function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustPublicType>): void {
     const fields = program.fieldsOf(type);
     if (program.types.kind(type).same(kindSequence) || program.types.kind(type).same(kindAsyncSequence)) {
-        appendRow(item.parts, part(program, names, program.types.argument(type, 0)));
+        appendRow(item.parts, partName(program, names, program.types.argument(type, 0)));
     } else if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
-            if (!field.restricted) appendRow(item.parts, concat(field.name, concat(": ", part(program, names, field.type))));
+            if (!field.restricted) appendRow(item.parts, concat(field.name, concat(": ", partName(program, names, field.type))));
         }
     } else if (tagged(program, type)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-            appendRow(item.parts, part(program, names, program.types.member(type, i)));
+            appendRow(item.parts, partName(program, names, program.types.member(type, i)));
         }
     } else if (program.types.kind(type).same(kindCallable)) {
         for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
-            appendRow(item.parts, part(program, names, program.types.parameterType(type, i)));
+            appendRow(item.parts, partName(program, names, program.types.parameterType(type, i)));
         }
-        appendRow(item.parts, concat("result: ", part(program, names, program.types.resultType(type))));
+        appendRow(item.parts, concat("result: ", partName(program, names, program.types.resultType(type))));
     } else {
         const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
         if (view === null) return;
         for (let i: uint32 = 0; i < view.requirements.count; i += 1) {
             const signature = program.requirement(program.requirementAt(type, i)).signature;
-            appendRow(item.parts, concat("call_", concat(decimal(i), concat(": ", part(program, names, signature.result)))));
+            appendRow(item.parts, concat("call_", concat(decimal(i), concat(": ", partName(program, names, signature.result)))));
         }
     }
 }

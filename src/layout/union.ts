@@ -2,7 +2,8 @@ import { optionalPayload } from "@program/types/type-contents";
 import type { uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Program } from "@program/rows/program";
-import { kindAbsence, kindUnion } from "@types/domains/domains";
+import type { TypeNames } from "@program/types/public-names";
+import { kindAbsence, kindUnion, labelOf } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function absence(program: Program, type: TypeId): boolean {
@@ -23,14 +24,9 @@ export function nullable(program: Program, type: TypeId): boolean {
 export function unionName(type: TypeId): string { return concat("Union_", decimal(type.position)); }
 export function unionPath(type: TypeId): string { return concat("crate::tsonic_types::", unionName(type)); }
 
-export function armName(type: TypeId): string { return concat("Arm", decimal(type.position)); }
-
-export function armPath(type: TypeId, arm: TypeId): string {
-    return concat(concat(unionPath(type), "::"), armName(arm));
+export function partName(program: Program, names: TypeNames, type: TypeId): string {
+    return concat(labelOf(program.types.kind(type)), concat("_", names.code(type)));
 }
 
 export function loanName(type: TypeId): string { return concat(unionName(type), "_Loan"); }
 export function loanPath(type: TypeId): string { return concat("crate::tsonic_types::", loanName(type)); }
-export function loanArm(type: TypeId, arm: TypeId): string {
-    return concat(concat(loanPath(type), "::"), armName(arm));
-}

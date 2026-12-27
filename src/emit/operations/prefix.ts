@@ -20,6 +20,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Parameter, Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import { Access, place } from "../values/place.js";
+import { Forms } from "../types/typing.js";
 import { tag } from "../values/union.js";
 
 // A fixed suffix needs one local per addition. Link the additions by
@@ -202,13 +203,14 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
     const old = tree.expressions.add(new Address(target, true, true));
     const next = tree.expressions.add(new Address(suffix, true, true));
     const type = code.body.slot(value).type;
+    const forms = new Forms(program, frame.layout);
     if (is<Copy>(op)) {
         const member = code.body.place(op.place).type;
-        return new Grow(old, next, at.active, program.types.kind(type).same(kindUnion) ? tag(program, type, member, false) : null, null);
+        return new Grow(old, next, at.active, program.types.kind(type).same(kindUnion) ? tag(forms, type, member, false) : null, null);
     }
     if (!is<Call>(op)) throw new Error("Missing prefix append");
     const call = op.target;
     if (!is<BuiltInTarget>(call)) throw new Error("Expected a list append");
-    const arm = program.types.kind(type).same(kindUnion) ? tag(program, type, call.type, false) : null;
+    const arm = program.types.kind(type).same(kindUnion) ? tag(forms, type, call.type, false) : null;
     return new Grow(old, next, at.active, arm, at.elements);
 }

@@ -385,3 +385,56 @@ fn main() {
     assert!(library::pick(3).is_err());
 }`);
 });
+
+test("an earlier class preserves the public value and loan arms of a union", () => {
+    const source = `
+export class Circle { n: int32; constructor(n: int32) { this.n = n; } }
+export type Item = Circle | string | int32;
+export function make(n: int32): Item { return n; }
+export function read(x: Item): int32 { if (is<int32>(x)) return x; return 0; }`;
+    const before = `
+export class Earlier { v: string; constructor(v: string) { this.v = v; } }
+export function extra(x: Earlier): boolean { return false; }`;
+    const client = `
+use library::types::{Item, Item_Loan};
+fn main() {
+    let Item::Int32_1adaaabc(n) = library::make(42) else { panic!("wrong variant") };
+    assert_eq!(n, 42);
+    let _ = Item::Int32_1adaaabc(n);
+    let _ = Item_Loan::Int32_1adaaabc(n);
+}`;
+    let parts;
+    for (const prefix of ["", before]) {
+        const { project, diagnostic } = emit(prefix + source);
+        assert.equal(diagnostic, null);
+        const item = project.manifest.types.find(row => row.name === "Item");
+        parts ??= item.parts;
+        assert.deepEqual(item.parts, parts);
+        assert.equal(parts.length, 3);
+        for (const name of parts) {
+            for (const owner of ["Item", "Item_Loan"]) {
+                const found = project.files.flatMap(file => file.variants)
+                    .filter(v => v.owner === "crate::types::" + owner && v.name === name);
+                assert.equal(found.length, 1, name);
+            }
+        }
+        runClient(project, client);
+    }
+});
+
+test("absence, void and a diverging result have distinct Rust types", () => {
+    const { project, diagnostic } = emit(`
+export function absent(): null { return null; }
+export function nothing(): void {}
+export function forever(): never { return forever(); }
+`);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+use core::convert::Infallible;
+fn main() {
+    let _: fn() -> Infallible = library::forever;
+    let _: () = library::nothing();
+    let value: Option<Infallible> = library::absent();
+    assert!(value.is_none());
+}`);
+});

@@ -131,7 +131,7 @@ export function optional(x: mut<A | null>): void {
     const source = project.files.map(file => file.text).join("\n");
     assert.match(source, /place::project\(base, &payload\./);
     assert.match(source, /Some\(payload\) => tsonic_runtime::place::project\(base, payload\)\.cast_mut/);
-    assert.match(source, /::Arm\d+\(payload\) => tsonic_runtime::place::project\(base, payload\)\.cast_mut/);
+    assert.match(source, /::Record_[0-9a-f]{8}\(payload\) => tsonic_runtime::place::project\(base, payload\)\.cast_mut/);
 });
 
 test("empty array views use aligned empty slices for both access modes", () => {

@@ -9,11 +9,17 @@ import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindCallable } from "@types/domains/domains";
-import { absence, loanArm, armPath, nullable, tagged } from "../../layout/union.js";
+import { concat } from "../../platform/format.js";
+import { absence, loanPath, partName, unionPath, nullable, tagged } from "../../layout/union.js";
 import { readPassing } from "@types/rows/type-rows";
 import { pointer } from "../../layout/loan.js";
 import { Common, Field, Extract, Method, Load, Payload, Projection, VariantPath, Builtin, type Expression, Optional } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
+
+export function armPath(forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
+    const path = loan ? loanPath(union) : unionPath(union);
+    return concat(concat(path, "::"), partName(forms.program, forms.layout.selection.names, arm));
+}
 
 export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
     const program: borrow<Program> = forms.program;
@@ -28,7 +34,7 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
     let values = new IdList<Expression>();
     values.append(inner);
     const args = tree.expressions.run(values);
-    const payload = tree.expressions.add(new Builtin(armPath(union, arm), args, false));
+    const payload = tree.expressions.add(new Builtin(armPath(forms, union, arm, false), args, false));
     if (!nullable(program, union)) return payload;
     return tree.expressions.add(new Optional(payload));
 }
@@ -51,7 +57,7 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
         const field = code.body.member(code.body.at(step.fields, i));
         const at = field.position;
         if (at === null || forms.program.fieldsOf(field.member) === null) return null;
-        const tag = new VariantPath(owner.loan ? loanArm(type, field.member) : armPath(type, field.member), optional);
+        const tag = new VariantPath(armPath(forms, type, field.member, owner.loan), optional);
         fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), fieldName(forms.program, forms.layout.fields, field.member, at))));
     }
     const run = tree.projections.run(fields);
@@ -84,7 +90,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
         let item: Id<Expression>;
         if (only !== null) item = tree.expressions.add(new Method(owner.value, "unwrap"));
         else {
-            const tag = new VariantPath(loanArm(owner.type, arm), nullable(forms.program, owner.type));
+            const tag = new VariantPath(armPath(forms, owner.type, arm, true), nullable(forms.program, owner.type));
             item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
         }
         if (!pointer(forms.program, arm, readPassing, forms.layout)) return item;
@@ -93,6 +99,6 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
     }
     const boxed = forms.layout.boxes.has(arm);
     if (only !== null) return tree.expressions.add(new Payload(owner.value, write, boxed));
-    const tag = new VariantPath(armPath(owner.type, arm), nullable(forms.program, owner.type));
+    const tag = new VariantPath(armPath(forms, owner.type, arm, false), nullable(forms.program, owner.type));
     return tree.expressions.add(new Extract(owner.value, tag, write, false, boxed));
 }
