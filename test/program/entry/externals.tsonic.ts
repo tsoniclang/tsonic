@@ -1,6 +1,11 @@
+import { appendRow, createList, rowCount } from "../../../src/platform/list.js";
+import { kindString } from "../../../src/types/domains/domains.js";
+import { activeType, bindingType, optionalPayload } from "../../../src/program/types/type-contents.js";
+import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
-import { ExternalKey } from "../../../src/core/storage/key.js";
+import { ExternalKey, type ModuleConstantKey } from "../../../src/core/storage/key.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type borrow, Error, is, type uint32 } from "../../../src/platform/core.js";
 import type { External } from "../../../src/program/rows/boundary.js";
@@ -56,3 +61,41 @@ export function canSend(program: Program, position: uint32): boolean {
 export function canShare(program: Program, position: uint32): boolean {
     return program.shareable(new Id<TypeRow>(position));
 }
+
+export function selectedBody(program: Program): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) return false;
+    return rowCount(selected.entries) === 1 && selected.index.entry(program.entry(0).instance);
+}
+
+export function activeText(program: Program): boolean {
+    if (program.constants() !== 1) return false;
+    const c = program.constant(new Id<ModuleConstantKey>(0));
+    const arm = activeType(program, c.type, c.value);
+    return arm !== null && program.types.kind(arm).same(kindString) && optionalPayload(program, c.type) === null;
+}
+
+export function optionalPath(program: Program): boolean {
+    const signature = program.instance(program.entry(0).instance).signature;
+    const root = program.input(program.at(signature.inputs, 0)).type;
+    const payload = optionalPayload(program, root);
+    let path = createList<uint32>();
+    const original = bindingType(program, root, path);
+    if (payload === null || original === null || !root.same(original)) return false;
+    appendRow<uint32>(path, 0);
+    const list = bindingType(program, root, path);
+    if (list === null || !payload.same(list)) return false;
+    appendRow<uint32>(path, 0);
+    const item = bindingType(program, root, path);
+    if (item === null || !program.types.kind(item).same(kindString)) return false;
+    appendRow<uint32>(path, 0);
+    let bad = createList<uint32>();
+    appendRow<uint32>(bad, 1);
+    return bindingType(program, root, path) === null && bindingType(program, root, bad) === null;
+}
+
+export function entryFailure(program: Program): boolean { return at(program, 0).rules.effects.mayFail; }
+export function executionFailure(program: Program): boolean { return at(program, 0).rules.effects.executionMayFail; }
+export function closeFailure(program: Program): boolean { return at(program, 0).rules.effects.closeMayFail; }

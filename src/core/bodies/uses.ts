@@ -4,7 +4,7 @@ import { appendRow, createList, type List } from "../../platform/list.js";
 import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { ArrayBuild, ClosureBuild, Complete, InterfaceBuild, Widen } from "../operations/build.js";
 import { Call } from "../operations/call.js";
-import { Background } from "../operations/control.js";
+import { Background, Leave, ReturnExit } from "../operations/control.js";
 import type { Operation, OperationId } from "../operations/operation.js";
 import type { Parts } from "../operations/parts.js";
 import { Borrow, Move, Pin, Write } from "../operations/transfer.js";
@@ -90,7 +90,11 @@ class Accesses implements InputSink {
     }
 
     outputs(this: mut<Accesses>, op: Operation): void {
-        if (is<Write>(op)) {
+        if (is<Leave>(op)) {
+            // Only the pending return acquires the slot. A displaced return still needs its Lose.
+            const exit = op.exit;
+            if (is<ReturnExit>(exit) && exit.value !== null) this.operand(exit.value, true);
+        } else if (is<Write>(op)) {
             const root = this.body.place(op.place);
             const slot = root.root;
             const access = is<Id<Slot>>(slot) && root.steps.count === 0 ? this.body.slot(slot).content : ownedPassing;

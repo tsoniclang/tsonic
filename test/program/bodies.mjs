@@ -16,6 +16,7 @@ export async function checkBodyForms() {
     assert.equal(rows.bodyReaders(), true);
     assert.equal(rows.exactUses(), true);
     assert.equal(rows.indexedUses(), true);
+    assert.equal(rows.returnUses(), true);
     assert.equal(rows.operationForms(), true);
     assert.equal(rows.pathInputs(), true);
     assert.equal(rows.builtInForms(), true);

@@ -5,12 +5,14 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { neverFails } from "../../core/bodies/verified.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import type { DeliveryKey } from "../../core/storage/key.js";
-import { type ClassLayout, Cleanup, type InterfaceLayout } from "../../core/storage/layout.js";
+import { AbsentConstant, AggregateConstant, CallableConstant, type ConstantId, FilledConstant, PatternConstant, ScalarConstant, TextConstant } from "../../core/storage/constant.js";
+import { type ClassLayout, type InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
-    kindSlice, grows, produces } from "../../types/domains/domains.js";
+    kindAbsence, kindSlice, kindString, grows, produces } from "../../types/domains/domains.js";
+import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
 import type { Program } from "../rows/program.js";
@@ -212,8 +214,9 @@ class Duties {
                 this.failures.replace(i, 1);
                 this.visible.replace(i, 1);
             }
-            const end = program.cleanup(type);
-            if (!is<Cleanup>(end)) continue;
+            // The interner also contains types with no storage in this program. Only a published plan can have a hook.
+            const end = program.rows.cleanup(type);
+            if (end === null) continue;
             const hook = end.hook;
             if (hook === null) continue;
             this.visible.replace(i, 1);
@@ -262,4 +265,61 @@ export class TypeContents {
     owned(): borrow<Graph> { return this.found.owned; }
     named(): borrow<Graph> { return this.found.named; }
     exposure(): borrow<Graph> { return this.found.expose; }
+}
+
+// A union constant stores one component. Text constants have no stored type id.
+export function activeType(program: Program, type: TypeId, value: ConstantId): TypeId | null {
+    const types: borrow<Types> = program.types;
+    const wrapped = program.value(value);
+    const union = types.kind(type).same(kindUnion);
+    let part = value;
+    if (union && is<AggregateConstant>(wrapped) && wrapped.type.same(type)) {
+        if (wrapped.components.count !== 1) return null;
+        part = program.at(wrapped.components, 0);
+    }
+    const component = program.value(part);
+    let stored: TypeId | null = null;
+    if (is<AggregateConstant>(component)) stored = component.type;
+    else if (is<AbsentConstant>(component)) stored = component.type;
+    else if (is<CallableConstant>(component)) stored = component.type;
+    else if (is<FilledConstant>(component)) stored = component.type;
+    else if (is<PatternConstant>(component)) stored = component.type;
+    else if (is<ScalarConstant>(component)) stored = component.type;
+    else if (!is<TextConstant>(component)) return null;
+    let found: TypeId | null = null;
+    const count: uint32 = union ? types.alternativeCount(type) : 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const arm = union ? types.alternative(type, i) : type;
+        const matches = stored === null ? types.kind(arm).same(kindString) : arm.same(stored);
+        if (!matches) continue;
+        if (found !== null) return null;
+        found = arm;
+    }
+    return found;
+}
+
+export function optionalPayload(program: Program, type: TypeId): TypeId | null {
+    const types: borrow<Types> = program.types;
+    if (!types.kind(type).same(kindUnion) || types.alternativeCount(type) !== 2) return null;
+    const left = types.alternative(type, 0);
+    const right = types.alternative(type, 1);
+    const a = types.kind(left).same(kindAbsence);
+    const b = types.kind(right).same(kindAbsence);
+    return a === b ? null : a ? right : left;
+}
+
+export function bindingType(program: Program, type: TypeId, path: List<uint32>): TypeId | null {
+    let current = type;
+    for (let i: uint32 = 0; i < rowCount(path); i += 1) {
+        const position = rowAt(path, i);
+        if (program.types.kind(current).same(kindUnion)) {
+            const payload = optionalPayload(program, current);
+            if (position !== 0 || payload === null) return null;
+            current = payload;
+        } else {
+            if (!program.types.applied(current) || position >= program.types.argumentCount(current)) return null;
+            current = program.types.argument(current, position);
+        }
+    }
+    return current;
 }
