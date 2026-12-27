@@ -9,12 +9,12 @@ import { type Action, type ActionId, ByFlag, EndRemaining, IfReady, Install, Run
     Paused, Possible, Replace, ResumeWaiting, type Route, Context, type ClosingId, type WaitingId, type Waiting, type Closing,
     Shorten, type Start, type StartId, Suspend, type Site } from "../../core/bodies/release.js";
 import type { Facts, Verified } from "../../core/bodies/verified.js";
-import { BlockWalk, suspends } from "../../core/bodies/walk.js";
+import { suspends } from "../../core/bodies/walk.js";
 import { Breaking, Continuing, Returning, Unreachable, Value, ClosingBody,
     Normal, NoSuchOutcome, Raising, type Reason, Void } from "../../core/bodies/ways.js";
-import { validIntervals, validOldPart, validProof, validShortening } from "./evidence.js";
+import { Blocks, validIntervals, validOldPart, validProof, validShortening } from "./evidence.js";
 import { Call } from "../../core/operations/call.js";
-import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, Scope, ThrowExit } from "../../core/operations/control.js";
+import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ThrowExit } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Block } from "../../core/storage/block.js";
@@ -34,8 +34,6 @@ function validAnswer(facts: Facts, answer: Answer): boolean {
     if (is<Possible>(answer)) return answer.route.position < facts.routes.count();
     return answer.proof.position < facts.proofs.count();
 }
-
-function sameBlock(a: Block, b: Block): boolean { return a.first === b.first && a.count === b.count; }
 
 class Pending implements ImplicitlyCopyable {
     readonly id: ActionId;
@@ -153,60 +151,6 @@ export function validInstall(checked: Verified, write: OperationId, route: Route
     }
     const failed = failures(counts, route.first);
     return stores(counts, route.first) === 1 && (failed === null || failed === 1);
-}
-
-// Block occurrence identity is independent of the slice. In particular,
-// two empty children can have equal slices and different destinations.
-export class Blocks {
-    loops: Uint32Vector;
-    scope: Uint32Vector;
-    outer: Uint32Vector;
-    parent: Uint32Vector;
-    arm: Uint32Vector;
-    enclosing: Uint32Vector;
-    sibling: Uint32Vector;
-
-    constructor(blocks: uint32, operations: uint32, loops: uint32, scopes: uint32) {
-        this.loops = zeros(loops);
-        this.scope = zeros(blocks);
-        this.outer = zeros(scopes);
-        this.parent = zeros(blocks);
-        this.arm = zeros(blocks);
-        this.enclosing = zeros(operations);
-        this.sibling = zeros(operations);
-    }
-
-    check(this: mut<Blocks>, checked: Verified): boolean {
-        const facts: borrow<Facts> = checked.facts;
-        const rows: borrow<BodyRows> = checked.body.rows;
-        let walk = new BlockWalk(checked.body);
-        let next: uint32 = 0;
-        while (walk.more()) {
-            const child = walk.next(checked.body);
-            const block = child.block;
-            if (next >= facts.blocks.count() || !sameBlock(block, facts.blocks.at(new Id<Block>(next)))) return false;
-            let scope = rootScope().position;
-            if (child.owner !== 0) {
-                const owner = child.owner - 1;
-                const parent = rows.operations.at(new Id<OperationRow>(owner)).operation;
-                this.parent.replace(next, owner);
-                if (is<Loop>(parent)) this.loops.replace(parent.mark.position, this.enclosing.at(owner));
-                const side: uint32 = child.first ? 0 : is<Protect>(parent) && parent.handler !== null && child.last && parent.finalizer !== null ? 2 : 1;
-                this.arm.replace(next, side);
-                const outside = this.scope.at(this.enclosing.at(owner));
-                scope = is<Scope>(parent) ? parent.mark.position : outside;
-                if (is<Scope>(parent)) this.outer.replace(scope, outside);
-            }
-            this.scope.replace(next, scope);
-            for (let j: uint32 = 0; j < block.count; j += 1) {
-                const id = rows.operation(block, j);
-                this.enclosing.replace(id.position, next);
-                if (j + 1 < block.count) this.sibling.replace(id.position, rows.operation(block, j + 1).position + 1);
-            }
-            next += 1;
-        }
-        return next === facts.blocks.count();
-    }
 }
 
 function edgeKey(way: EdgeWay): uint32 | null {

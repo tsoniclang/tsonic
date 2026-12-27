@@ -1,11 +1,11 @@
-import type { Blocks } from "./departures.js";
 import type { Conditions } from "../places/conditions.js";
 import { fits } from "../../base/order/range.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayNo, wayYes } from "../../core/bodies/edge.js";
-import { suspends } from "../../core/bodies/walk.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import { BlockWalk, suspends } from "../../core/bodies/walk.js";
 import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -18,8 +18,10 @@ import { type Facts, Callee, None, type Recipient, type Subject, Thread, type Ve
 import { ExcludedArm, Normal, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
 import { Call, elementUse } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
-import { Advance, Await, Choose, Leave, Start as Initial, Yield } from "../../core/operations/control.js";
+import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
+import type { Block } from "../../core/storage/block.js";
+import { rootScope } from "../../core/storage/marks.js";
 import { FieldStep, type Place, type Taken } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
@@ -268,6 +270,62 @@ function delivers(checked: Verified, route: Route, to: Caller): boolean {
     if (!is<Returning>(reason) || declared === null || !declared.type.same(result.type) || !declared.content.same(result.mode)) return false;
     const value = reason.result;
     return is<Value>(value) && value.type.same(result.type) && value.slot.same(result.slot) && value.mode.same(result.mode);
+}
+
+function sameBlock(a: Block, b: Block): boolean { return a.first === b.first && a.count === b.count; }
+
+// Block occurrence identity is independent of the slice. In particular,
+// two empty children can have equal slices and different destinations.
+export class Blocks {
+    loops: Uint32Vector;
+    scope: Uint32Vector;
+    outer: Uint32Vector;
+    parent: Uint32Vector;
+    arm: Uint32Vector;
+    enclosing: Uint32Vector;
+    sibling: Uint32Vector;
+
+    constructor(blocks: uint32, operations: uint32, loops: uint32, scopes: uint32) {
+        this.loops = zeros(loops);
+        this.scope = zeros(blocks);
+        this.outer = zeros(scopes);
+        this.parent = zeros(blocks);
+        this.arm = zeros(blocks);
+        this.enclosing = zeros(operations);
+        this.sibling = zeros(operations);
+    }
+
+    check(this: mut<Blocks>, checked: Verified): boolean {
+        const facts: borrow<Facts> = checked.facts;
+        const rows: borrow<BodyRows> = checked.body.rows;
+        let walk = new BlockWalk(checked.body);
+        let next: uint32 = 0;
+        while (walk.more()) {
+            const child = walk.next(checked.body);
+            const block = child.block;
+            if (next >= facts.blocks.count() || !sameBlock(block, facts.blocks.at(new Id<Block>(next)))) return false;
+            let scope = rootScope().position;
+            if (child.owner !== 0) {
+                const owner = child.owner - 1;
+                const parent = rows.operations.at(new Id<OperationRow>(owner)).operation;
+                this.parent.replace(next, owner);
+                if (is<Loop>(parent)) this.loops.replace(parent.mark.position, this.enclosing.at(owner));
+                const side: uint32 = child.first ? 0 : is<Protect>(parent) && parent.handler !== null && child.last && parent.finalizer !== null ? 2 : 1;
+                this.arm.replace(next, side);
+                const outside = this.scope.at(this.enclosing.at(owner));
+                scope = is<Scope>(parent) ? parent.mark.position : outside;
+                if (is<Scope>(parent)) this.outer.replace(scope, outside);
+            }
+            this.scope.replace(next, scope);
+            for (let j: uint32 = 0; j < block.count; j += 1) {
+                const id = rows.operation(block, j);
+                this.enclosing.replace(id.position, next);
+                if (j + 1 < block.count) this.sibling.replace(id.position, rows.operation(block, j + 1).position + 1);
+            }
+            next += 1;
+        }
+        return next === facts.blocks.count();
+    }
 }
 
 function scopeOf(blocks: Blocks, op: OperationId): uint32 {
