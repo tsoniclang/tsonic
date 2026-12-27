@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { sourceProject } from "../support/adapter.mjs";
 import * as api from "@tsonic/rust";
-import { execute } from "../support/build.mjs";
+import { execute, target } from "../support/build.mjs";
 
 const file = path => fileURLToPath(new URL(path, import.meta.url));
 const runtime = file("../../runtime");
@@ -41,6 +41,7 @@ const limits = {
     passed: 2.50, stored: 2.50, // Part 8 §6. The producer is erased across the parameter or field.
     records: 1.5, // Part 8 §6. Conditional addition versus Rust's vectorized filter and sum.
     countedWords: 1.5, // Map insertion receives an owned key even on a hit.
+    words: 1.25, // Part 8 §6. The current row retains its claim. Handwritten Rust uses a borrowed string.
     joined: 1.5, // Each list element claims and releases a Text. The Rust client borrows.
     cuts: 3.0, // Part 8. Positions keep their sources and check both against the receiver before the order check.
 };
@@ -191,18 +192,31 @@ for (const group of Object.keys(pairs)) {
         const selected = Object.keys(pairs[group]);
         const project = compile(group, selected);
         const folder = client(group, project);
-        const run = execute(folder, "cargo", ["run", "--release", "--offline", "--quiet"]);
-        assert.equal(run.status, 0, run.stderr);
-        const rows = run.stdout.trim().split("\n").map(row => row.split(" "));
-        assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
+        const built = execute(folder, "cargo", ["build", "--release", "--offline", "--quiet"]);
+        assert.equal(built.status, 0, built.stderr);
+        const binary = join(target(folder), "release", "cost");
+        const samples = new Map(selected.map(name => [name, []]));
+        for (let index = 0; index < 5; index++) {
+            const run = execute(folder, binary, []);
+            assert.equal(run.status, 0, run.stderr);
+            assert.equal(run.stderr, "");
+            const rows = run.stdout.trim().split("\n").map(row => row.split(" "));
+            assert.deepEqual(rows.map(row => row[0]).sort(), selected.sort());
+            for (const [name, hand, emitted] of rows) {
+                const ratio = Number(emitted) / Number(hand);
+                assert.ok(Number(hand) > 0 && Number(emitted) > 0 && Number.isFinite(ratio), name);
+                samples.get(name).push({ hand, emitted, ratio });
+            }
+        }
         const defects = [];
-        for (const [name, hand, emitted] of rows) {
-            const ratio = Number(emitted) / Number(hand);
+        for (const [name, observations] of samples) {
+            const ratios = observations.map(row => row.ratio);
+            const { hand, emitted, ratio } = observations.sort((a, b) => a.ratio - b.ratio)[2];
             const pending = turns[name];
-            const timing = name + " " + hand + " ns by hand, " + emitted + " ns generated, ratio " + ratio;
+            const timing = name + " " + hand + " ns by hand, " + emitted + " ns generated, median " + ratio + ", ratios " + ratios.join(", ");
             context.diagnostic(pending === undefined ? timing : timing + ", pending " + pending);
             const limit = limits[name] ?? 1.1;
-            if (!(Number(hand) > 0 && Number(emitted) > 0 && Number.isFinite(ratio) && (pending !== undefined || ratio <= limit))) defects.push(name + " ratio " + ratio);
+            if (pending === undefined && ratio > limit) defects.push(name + " ratio " + ratio);
         }
         assert.deepEqual(defects, []);
     });
