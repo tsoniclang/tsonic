@@ -407,7 +407,7 @@ export class Links {
             }
             available = group.answer;
         } else if (ambient) {
-            const match = this.ambient(syntax, heads, source.position, asked.name);
+            const match = this.ambient(syntax, heads, source.position, asked.name, asked.typeOnly);
             if (match !== null && !is<Targets>(match)) {
                 const finding = ambientFinding(match, syntax.span(asked.requested), asked.name);
                 if (finding !== null) reports.report(move(finding));
@@ -457,21 +457,30 @@ export class Links {
     }
 
     // What the ambient modules of its package offer to a file under this name. Null if none has it.
-    ambient(syntax: Syntax, heads: Heads, file: uint32, name: string): AmbientMatch | null {
-        let match: AmbientMatch | null = null;
+    ambient(syntax: Syntax, heads: Heads, file: uint32, name: string, typeOnly: boolean): AmbientMatch | null {
+        let match: Targets | AmbientOmission | null = null;
+        let typeRoute: AmbientModule | null = null;
+        let valueRoute: AmbientModule | null = null;
         const key = syntax.file(file).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, file, key);
             const found = row === null ? null : this.offered(syntax, heads, row, name);
             if (row === null || found === null) continue;
             if (is<AmbientFailure>(found)) return found;
-            if (match === null) match = is<Targets>(found) && !this.ambients.allowed(row, file) ? new AmbientRestriction(row) : found;
+            if (match === null) match = found;
             else {
                 const both = is<Targets>(match) && is<Targets>(found) ? shared(match, found) : null;
                 if (both === null) return new AmbientConflict(row);
                 match = both;
             }
+            // Choose a route for each meaning without hiding a conflicting declaration.
+            if (!is<Targets>(found)) continue;
+            const allowed = this.ambients.allowed(row, file);
+            if (found.type !== null && (typeRoute === null || allowed)) typeRoute = row;
+            if (found.value !== null && (valueRoute === null || allowed)) valueRoute = row;
         }
+        const route = typeOnly ? typeRoute ?? valueRoute : valueRoute ?? typeRoute;
+        if (route !== null && !this.ambients.allowed(route, file)) return new AmbientRestriction(route);
         return match === null && this.ambients.lacks(key.instance) ? new AmbientFailure() : match;
     }
 

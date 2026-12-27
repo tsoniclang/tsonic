@@ -132,3 +132,37 @@ test("a local export asks ambient modules only for a name the whole file cannot 
     api.useAmbient(project, "app", "g", "tsonic.json", 0, 3);
     assert.deepEqual(further(api.wantedModules(project).rows.find(row => row.specifier === "g")), ["free"]);
 });
+
+function forwarded(order, source) {
+    const project = begin(source);
+    add(project, "p.ts", "export class C { static readonly size: uint32 = 3; } export function now(): int32 { return 1; }", "lib");
+    add(project, "q.ts", "export function now(): int32 { return 2; }", "lib");
+    order.forEach((name, i) => {
+        const pass = name === "types" ? 'export type { C } from "./p.js";'
+            : name === "other" ? 'export { now } from "./q.js";' : 'export { C, now } from "./p.js";';
+        add(project, name + ".ts", pass, "lib");
+        api.mapModule(project, "app", name, "lib", name + ".ts");
+        api.useAmbient(project, "app", name, "tsonic.json", i * 10, i * 10 + name.length);
+        if (name.startsWith("only")) api.restrictModule(project, "lib", name + ".ts");
+    });
+    return check(project);
+}
+
+test("ambient forwarding compares declarations before availability in either order", () => {
+    for (const order of [["onlyA", "all"], ["all", "onlyA"]]) {
+        assert.notEqual(forwarded(order, use).program, null);
+        assert.notEqual(forwarded(order, "export { now };").program, null);
+    }
+    assert.deepEqual(forwarded(["onlyA", "onlyB"], use).codes, ["LINK09"]);
+    assert.deepEqual(forwarded(["onlyA", "other"], use).codes, ["LINK02"]);
+    assert.notEqual(forwarded(["onlyA", "other"], "export const unused: int32 = 1;").program, null);
+});
+
+test("an ambient type-only route cannot make the constructor available", () => {
+    for (const order of [["types", "onlyA"], ["onlyA", "types"]]) {
+        assert.notEqual(forwarded(order, "export type { C };").program, null);
+        assert.notEqual(forwarded(order, "export function f(x: C): void {}").program, null);
+        assert.deepEqual(forwarded(order, "export function f(): C { return new C(); }").codes, ["LINK09"]);
+        assert.deepEqual(forwarded(order, "export type Fixed = int32[C.size];").codes, ["LINK09"]);
+    }
+});
