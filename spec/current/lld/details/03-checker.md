@@ -8,6 +8,10 @@ This chapter describes a way to produce the answers. Changing a search, cache, j
 
 Use the ordered operations of part 0. Generate the applicable starts from their definitions before checking supplied results. At a step check all relevant reads, writes, transfers, supports and pending duties against the same incoming state. Record the state after the part already performed on each way out. A single before and after pair cannot describe both errors of a replacement.
 
+Every pass of the forward walk numbers the same visited sites, phases and local frames in visit order. Index the before and after points of the body frame directly by operation and phase. Index other points by site, phase and frame. Neither numbering nor matching a return depends on storing predecessor lists.
+
+Keep every predecessor, route and matching link in the ownership walk that supplies verification. An effect scan needs this relation for tracing an escaping failure back to a close, so keep it whenever the body contains any operation that can suspend. Without such an operation there is no close edge to trace. The loan, suspension and open-template outcome walks use their own point numbers but do not read back their predecessor lists. Omit storage for those lists only. The walk still traverses each transfer and matches each return. Reading an unrecorded predecessor relation is an internal error.
+
 The state is `Facts<K, V>` of `flow`: values by key with an undo log. A fork is a mark in the log, a join is a `Paths`. So the state of a long body is not copied at a branch, and typing and verify join in the same way. `V` is an id of a row that the rule owns.
 
 A rule can have separate storage. It cannot assume that another rule proved a precondition without consuming its answer. Check obligations on hidden accesses as well. For example, omitting a slot from the loan walk is sound only if neither its own use nor any operation through it has a loan or an effect on another live right. Recheck the exclusion after substitution.
