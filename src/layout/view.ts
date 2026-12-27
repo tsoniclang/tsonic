@@ -9,12 +9,12 @@ import type { Verified } from "@core/bodies/verified";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
-import { Outside } from "@program/types/outside";
+import type { Outside } from "@program/types/outside";
 import type { CallSignature } from "@core/storage/signature";
 
 // Identity numbers come directly from the shared body and delivery tables.
 export class Alternatives {
-    readonly outside: Outside;
+    readonly outside: borrow<Outside, selected>;
     readonly bodies: borrow<BodyList, selected>;
     functions: Map<uint32, Set<uint32>>;
     suppliers: Map<uint32, Set<uint32>>;
@@ -24,7 +24,7 @@ export class Alternatives {
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
         this.bodies = selected.bodies;
-        this.outside = new Outside(program, selected.bodies, selected.contents, selected.index);
+        this.outside = selected.outside;
         this.deliveries = new Map<uint32, Set<uint32>>();
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const need = rowAt(selected.demand, i);
