@@ -16,10 +16,10 @@ function emit(program, names) {
     const options = api.createOptions(false);
     const choices = api.createChoices();
     api.selectName(choices, 0, "run");
-    const request = api.prepareJavaScript(program, choices);
-    assert.equal(request.reason, undefined);
+    const { request, issue } = api.prepareJavaScript(program, choices);
+    assert.equal(issue, null);
     assert.deepEqual(api.externals(request).map(row => row.name).sort(), [...names].sort());
-    for (const name of names) api.linkFunction(options, name, "native", "./ticket.mjs", "named", name);
+    for (const name of names) api.linkFunction(options, name, "native", "../ticket.mjs", "named", name);
     const output = api.emitJavaScript(request, options);
     assert.equal(output.internal, null);
     assert.equal(output.diagnostic, null);

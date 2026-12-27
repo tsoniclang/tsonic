@@ -2,20 +2,19 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { BreakExit, ContinueExit, Leave, Loop, Protect, Scope, Yield } from "@core/operations/control";
-import { wayClosed } from "@core/bodies/edge";
+import { Possible, Suspend } from "@core/bodies/ways";
 import type { LoopId } from "@core/storage/marks";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import type { Verified } from "@core/bodies/verified";
-import { type borrow, Error, is, move, type mut } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
 import { Assign, YieldValue } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { Evaluate, If, Raise, type Statement, Variable } from "../../tree/statement.js";
-import type { Exits } from "@program/targets/exits";
+import type { Projection } from "@program/targets/control/releases";
 import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Outline } from "@program/rows/outline";
-import type { Releases } from "@program/targets/releases";
 import type { Source } from "../frame/source.js";
 
 // Closing a generator runs its `finally` blocks. An error in one of them would be caught by a `catch` further out, but
@@ -31,7 +30,7 @@ export class Closing {
     // A variable that is true while the body waits, and stays true if it is closed.
     private closing: Id<Binding> | null;
 
-    constructor(source: Source, outline: Outline, exits: Exits) {
+    constructor(source: Source, outline: Outline, projection: Projection) {
         const code: borrow<Verified> = source.code;
         const allOperations = code.body.operationCount();
         this.handlers = zeros(allOperations);
@@ -42,7 +41,7 @@ export class Closing {
         this.closing = null;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
-            if (!source.form.waits && is<Yield>(operation)) this.outward(code, source.releases, outline, exits, id);
+            if (!source.form.waits && is<Yield>(operation)) this.outward(code, outline, projection, id);
         }
         if (this.needed) this.transfers(code, outline);
     }
@@ -64,13 +63,13 @@ export class Closing {
     }
 
     // Goes from the suspension to the root. What ends on the way can fail from the first such release or finalizer on.
-    private outward(this: mut<Closing>, code: Verified, releases: Releases, outline: Outline, exits: Exits, wait: OperationId): void {
+    private outward(this: mut<Closing>, code: Verified, outline: Outline, projection: Projection, wait: OperationId): void {
         let fails = false;
         let block = outline.spot(wait).block;
         while (block !== 0) {
             const owner = new Id<OperationRow>(outline.owner(block) - 1);
             const operation = code.body.row(owner).operation;
-            if (is<Scope>(operation) && closeThrows(code, releases, exits, wait, operation)) fails = true;
+            if (is<Scope>(operation) && closeThrows(code, projection, wait, operation)) fails = true;
             if (is<Protect>(operation)) {
                 if (fails && operation.handler !== null && block === outline.inside(owner)) {
                     this.handlers.replace(owner.position, 1);
@@ -163,12 +162,20 @@ function one(frame: mut<Frame>, statement: Statement): IdList<Statement> {
 }
 
 // Whether a release of the scope can fail when the body is closed at this operation.
-function closeThrows(code: Verified, releases: Releases, exits: Exits, wait: OperationId, scope: Scope): boolean {
-    let next = exits.first(wait);
-    while (next !== null) {
-        const exit = code.facts.exits.at(next);
-        next = exits.after(next);
-        if (exit.scope.same(scope.mark) && exit.edge.way.same(wayClosed) && releases.throws(releases.of(exit.releases))) return true;
+function closeThrows(code: Verified, projection: Projection, wait: OperationId, scope: Scope): boolean {
+    const starts = code.starts(wait);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = code.at(starts, i);
+        if (!is<Suspend>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+        const exits = code.exits(code.frame(start).close);
+        for (let j: uint32 = 0; j < exits.count; j += 1) {
+            const exit = code.exit(code.at(exits, j));
+            if (!exit.scope.same(scope.mark)) continue;
+            for (let at = exit.first; at !== null; at = code.action(at).then) {
+                if (exit.after !== null && at.same(exit.after)) break;
+                if (projection.fails(at)) return true;
+            }
+        }
     }
     return false;
 }

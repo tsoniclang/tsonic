@@ -153,10 +153,9 @@ function elements(frame: mut<Frame>, source: Source, type: TypeId, object: Expre
     return is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed) ? member(frame.link.tree, object, "data") : object;
 }
 
-// The object that holds the value of an entry. A loop has it in its cursor.
+// The saved map cell or set key of the current round.
 function entryOf(frame: mut<Frame>, source: Source, step: EntryStep): ExpressionId {
-    const entry = slotValue(frame, source, step.entry);
-    return source.cursor(step.entry) ? member(frame.link.tree, entry, "value") : entry;
+    return slotValue(frame, source, step.entry);
 }
 
 // The key or the value of an entry. A set has only keys, and they are its entries.

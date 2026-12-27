@@ -2,26 +2,24 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
-import { Advance } from "@core/operations/control";
+import { Advance, Produce } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
-import { BuiltInTarget, Call } from "@core/operations/call";
-import { Copy, Pin, Write } from "@core/operations/transfer";
-import type { Operation, OperationId } from "@core/operations/operation";
+import { Pin } from "@core/operations/transfer";
+import type { OperationId } from "@core/operations/operation";
 import { type Place, type PlaceId, selector } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
-import { type Nesting, nesting } from "@program/reads/nesting";
+import { type Nesting, nesting, ordered, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import type { BodyForm } from "@core/bodies/function";
-import { builtFirst, builtFollowing } from "@types/builtins/operations";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { temporary } from "../../layout/loans/place.js";
 import { rootType, throughSlice } from "../../layout/model/place.js";
 import { replaceable } from "../../layout/model/shape.js";
 import { FaultSite } from "./frame.js";
-import { Releases } from "@program/targets/releases";
+import { inputSlot } from "../../layout/model/input.js";
 
 // The body that is translated, with the answers about it. Nothing here changes.
 export class Source {
@@ -30,14 +28,12 @@ export class Source {
     readonly code: borrow<Verified, code>;
     readonly body: uint32;
     readonly form: BodyForm;
-    readonly releases: Releases;
+    private inline: Uint32Vector;
     private readonly nesting: Nesting;
     // Temporaries with a loan that a closure takes, and loans that only name a place.
     private captured: Uint32Vector;
     // Results of a `Pin`. They hold nothing.
     private pins: Uint32Vector;
-    // Entries of a loop over a map or a set.
-    private cursors: Uint32Vector;
     private iterators: Uint32Vector;
     // Temporaries in the places of both.
     private kept: Uint32Vector;
@@ -48,13 +44,12 @@ export class Source {
         this.code = code;
         this.body = body;
         this.form = form;
-        this.releases = new Releases(code, layout.releasing, zeros(code.facts.releases.count()));
-        this.nesting = nesting(code);
+        this.nesting = nesting(code, ordered);
         this.captured = zeros(code.body.slotCount());
         this.kept = zeros(code.body.slotCount());
         this.pins = zeros(code.body.slotCount());
         this.iterators = zeros(form.waits ? code.body.slotCount() : 0);
-        this.cursors = zeros(code.body.slotCount());
+        this.inline = zeros(code.body.slotCount());
         for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
             const named = this.named(new Id<Slot>(position));
             if (named !== null) this.keep(code.body, named);
@@ -63,9 +58,16 @@ export class Source {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             if (is<ClosureBuild>(operation)) this.captures(code.body, operation);
-            else if (is<Advance>(operation) && operation.waits) this.iterators.replace(operation.sequence.position, 1);
+            else if (is<Advance>(operation) && is<Produce>(operation.item) && operation.item.waits) this.iterators.replace(operation.source.position, 1);
             else if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
-            else this.walks(code.body, operation);
+            const uses = code.uses(id);
+            for (let j: uint32 = 0; j < uses.count; j += 1) {
+                const use = code.use(code.at(uses, j));
+                const at = this.nesting.at(new Site(id, use.order));
+                if (at === null || !at.here) continue;
+                const slot = inputSlot(code, use);
+                if (slot !== null) this.inline.replace(slot.position, 1);
+            }
         }
     }
 
@@ -76,23 +78,6 @@ export class Source {
         return slot !== null && this.iterators.at(slot.position) !== 0;
     }
 
-    // The entry of a loop goes from the call that gives it into the slot of the loop, and from there into temporaries.
-    private walks(this: mut<Source>, rows: Body, operation: Operation): void {
-        if (is<Call>(operation)) {
-            const target = operation.target;
-            const result = operation.result;
-            if (result === null || !is<BuiltInTarget>(target)) return;
-            if (target.operation.same(builtFirst) || target.operation.same(builtFollowing)) this.cursors.replace(result.position, 1);
-        } else if (is<Copy>(operation)) {
-            const from = rows.place(operation.place);
-            const root = from.root;
-            if (from.steps.count === 0 && is<Id<Slot>>(root) && this.cursor(root)) this.cursors.replace(operation.result.position, 1);
-        } else if (is<Write>(operation)) {
-            const to = rows.place(operation.place).root;
-            const value = operation.value;
-            if (is<Id<Slot>>(value) && is<Id<Slot>>(to) && this.cursor(value)) this.cursors.replace(to.position, 1);
-        }
-    }
 
     private captures(this: mut<Source>, rows: Body, build: ClosureBuild): void {
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
@@ -132,7 +117,7 @@ export class Source {
 
     // Whether the value of a temporary is written where it is used.
     nested(id: SlotId): boolean {
-        return this.nesting.nests(id) && !this.pin(id) && this.named(id) === null && this.captured.at(id.position) === 0 && this.kept.at(id.position) === 0;
+        return this.inline.at(id.position) !== 0 && !this.pin(id) && this.named(id) === null && this.captured.at(id.position) === 0 && this.kept.at(id.position) === 0;
     }
 
     // Whether nobody uses what the operation computes. The output has nothing for it.
@@ -144,8 +129,6 @@ export class Source {
     named(id: SlotId): PlaceId | null { return this.layout.loans.named(this.body, id); }
     // Whether the slot only says that a place is held. The output has nothing for it.
     pin(id: SlotId): boolean { return this.pins.at(id.position) !== 0; }
-    // Whether the slot holds the entry of a loop, which moves on, and not one that was searched.
-    cursor(id: SlotId): boolean { return this.cursors.at(id.position) !== 0; }
     boxed(id: SlotId): boolean { return this.layout.loans.boxed(this.body, id); }
 
     // The node of a slot that holds a loan for change.

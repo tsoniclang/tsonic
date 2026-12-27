@@ -39,7 +39,7 @@ export class Layout {
     readonly shapes: Shapes;
     readonly tags: Tags;
     readonly fixed: FixedTypes;
-    readonly releasing: Releasing;
+    readonly releasing: origins<Releasing, selection>;
     readonly loans: origins<Loans, selection>;
     readonly views: Views;
     readonly memory: SharedMemory;
@@ -53,11 +53,11 @@ export class Layout {
         this.tags = new Tags(program, shapes);
         this.fixed = new FixedTypes(program, shapes, bodies);
         const own = countedTypes(program, shapes);
-        this.releasing = new Releasing(program, bodies, own);
+        this.releasing = new Releasing(program, selection, own);
         this.loans = new Loans(program, shapes, bodies, selection.loans);
         this.views = new Views(program);
         this.memory = new SharedMemory(program, shapes);
-        this.threads = new Threads(program, shapes, this.memory, bodies, worker);
+        this.threads = new Threads(program, shapes, this.memory, selection, worker);
         this.bodies = bodies;
         this.shapes = move(shapes);
     }

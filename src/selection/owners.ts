@@ -1,5 +1,6 @@
 import { Id } from "@base/identity/id";
-import type { uint32 } from "@platform/core";
+import { Cleanup, FieldPart } from "@core/storage/layout";
+import { is, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { categoryOwner } from "@source/facts";
@@ -8,8 +9,8 @@ import { concat } from "../platform/format.js";
 import type { Layout } from "../layout/layout.js";
 import { codeProvider } from "./diagnostic.js";
 
-// The first class of a library that asks for something that JavaScript does not have. An object of a library has no release
-// and no copy that knows the types of the program.
+// An owner can have a checked end hook. It cannot expose the private
+// storage of a native provider to generated field cleanup.
 export function checkOwners(program: Program, layout: Layout): Refusal | null {
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
@@ -19,8 +20,16 @@ export function checkOwners(program: Program, layout: Layout): Refusal | null {
         const category = row.form.category;
         if (category === null || !category.same(categoryOwner)) continue;
         let problem: string | null = null;
-        if (layout.releasing.has(type)) problem = " holds a value with a release, and JavaScript does not release what a library holds";
-        else if (program.copies(type)) problem = " cannot be Copyable, because JavaScript does not copy an object of a library";
+        const cleanup = program.cleanup(type);
+        if (is<Cleanup>(cleanup)) {
+            for (let i: uint32 = 0; i < cleanup.parts.count; i += 1) {
+                const part = program.part(program.at(cleanup.parts, i));
+                if (!is<FieldPart>(part) || !layout.releasing.has(part.type)) continue;
+                const field = program.field(program.at(row.fields, part.position));
+                if (field.restricted) problem = " holds a value with a release in private native storage";
+            }
+        }
+        if (program.copies(type)) problem = " cannot be Copyable, because JavaScript does not copy an object of a library";
         if (problem !== null) return new Refusal(codeProvider, concat(row.name, problem), siteOf(program, row.origin));
     }
     return null;

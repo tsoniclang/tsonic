@@ -92,8 +92,8 @@ export function position(api, program, instance, module) {
 }
 
 export function prepared(api, program, choices) {
-    const request = api.prepareJavaScript(program, choices);
-    if ("reason" in request) throw new Error("Entry selection " + request.reason + " at " + request.position);
+    const { request, issue } = api.prepareJavaScript(program, choices);
+    if (issue !== null) throw new Error("Entry selection " + issue.reason + " at " + issue.position);
     return request;
 }
 

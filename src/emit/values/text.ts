@@ -7,10 +7,10 @@ import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
 import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating } from "@types/domains/domains";
-import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
+import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
-    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim, builtUnits,
-    builtUpper, builtWidth } from "@types/builtins/operations";
+    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
+    builtUpper } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { scalarAt, unitLength } from "@platform/strings";
@@ -42,7 +42,7 @@ function sameMethod(operation: BuiltIn): string | null {
     if (operation.same(builtContains)) return "includes";
     if (operation.same(builtStartsWith)) return "startsWith";
     if (operation.same(builtEndsWith)) return "endsWith";
-    return operation.same(builtCodeAt) ? "codePointAt" : null;
+    return null;
 }
 
 // The runtime function that takes the same inputs and cannot fail, or null.
@@ -158,14 +158,6 @@ function parse(frame: mut<Frame>, source: Source, type: TypeId, value: Expressio
 }
 
 // How many units of UTF-16 a character has: code > 0xffff ? 2 : 1
-function widthOf(tree: mut<Tree>, code: ExpressionId): ExpressionId {
-    const last = integer(tree, 0xffff);
-    const test = binary(tree, operatorGreater, code, last);
-    const two = integer(tree, 2);
-    const one = integer(tree, 1);
-    return tree.expressions.add(new Choice(test, two, one));
-}
-
 // The call of an operation of a text or of a position. The type of `target` is the number type of `parse`.
 export function textCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: IdList<Expression>): ExpressionId {
     const operation: BuiltIn = target.operation;
@@ -174,8 +166,6 @@ export function textCall(frame: mut<Frame>, source: Source, id: OperationId, tar
     const needed = sameFunction(operation);
     if (needed !== null) return frame.link.invoke(needed, inputs);
     const first = inputs.at(0);
-    if (operation.same(builtUnits)) return member(frame.link.tree, first, "length");
-    if (operation.same(builtWidth)) return widthOf(frame.link.tree, first);
     if (operation.same(builtParse)) return parse(frame, source, target.type, first);
     if (operation.same(builtJoin)) return join(frame, source, target.type, inputs);
     if (operation.same(builtIsEmpty)) {

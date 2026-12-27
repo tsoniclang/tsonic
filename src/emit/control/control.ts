@@ -163,22 +163,6 @@ export function separated(tree: mut<Tree>, label: Id<Label>, body: IdList<Statem
     return move(result);
 }
 
-// The private slots of Core's traversal carry the whole loan and the index. A user-written
-// counted loop has no such slots. A packed list can have spare capacity outside its length.
-class Walk implements ImplicitlyCopyable {
-    readonly list: SlotId;
-    readonly item: SlotId;
-    readonly round: Block;
-    readonly setup: uint32;
-
-    constructor(list: SlotId, item: SlotId, round: Block, setup: uint32) {
-        this.list = list;
-        this.item = item;
-        this.round = round;
-        this.setup = setup;
-    }
-}
-
 function numberIs(source: Source, id: ConstantId, value: uint32): boolean {
     const row = source.program.value(id);
     return is<ScalarConstant>(row) && row.value.bits.high === 0 && row.value.bits.low === value;
@@ -237,96 +221,4 @@ export function countedStep(tree: mut<Tree>, test: ExpressionId, step: Expressio
     const one = tree.expressions.at(sum.right);
     if (!is<IntegerLiteral>(one) || one.negative || one.magnitude !== 1) return step;
     return tree.expressions.add(new Assign(write.target, mask.left));
-}
-
-function traversal(source: Source, homes: Homes, block: Block, loop: Loop): Walk | null {
-    const rows: borrow<Body> = source.code.body;
-    if (loop.body.count !== 1 || loop.step.count !== 1) return null;
-    const scope = rows.row(rows.operation(loop.body, 0)).operation;
-    if (!is<Scope>(scope) || scope.body.count < 4) return null;
-    const round = scope.body;
-    const compare = rows.row(rows.operation(round, 0)).operation;
-    const leave = rows.row(rows.operation(round, 1)).operation;
-    const read = rows.row(rows.operation(round, 2)).operation;
-    const write = rows.row(rows.operation(round, 3)).operation;
-    if (!is<Compare>(compare) || !is<Choose>(leave) || !is<Borrow>(read) || !is<Write>(write)) return null;
-    const place = rows.place(read.place);
-    const root = place.root;
-    if (!is<Id<Slot>>(root) || !isLoop(source.slot(root)) || !source.slot(root).content.read()) return null;
-    if (place.steps.count !== 2 || !is<TargetStep>(rows.step(rows.at(place.steps, 0)))) return null;
-    const element = rows.step(rows.at(place.steps, 1));
-    if (!is<ElementStep>(element) || element.bound !== null || !read.access.read()) return null;
-    const index = element.index;
-    if (!is<Id<Slot>>(index) || !isLoop(source.slot(index))) return null;
-    const start = rows.row(rows.operation(block, block.count - 2)).operation;
-    if (!is<Write>(start) || !uses(rows, start.place, index)) return null;
-    const zero = start.value;
-    if (is<Id<Slot>>(zero) || !numberIs(source, zero, 0) || !unitStep(source, loop, index)) return null;
-    if (!compare.relation.same(relationLess) || !uses(rows, compare.left, index)) return null;
-    const limit = compare.right;
-    const item = wholeSlot(rows.place(write.place));
-    if (item === null || source.addressed(item) || source.boxed(item) || source.addressed(read.result)) return null;
-    const from = write.value;
-    if (!is<Id<Slot>>(from) || !from.same(read.result) || !homes.receiver(item).same(item)) return null;
-    const home = homes.at(item);
-    if (home === null || !home.constant || source.named(item) !== null || source.lent(item)) return null;
-    const shape = source.layout.shapes.at(source.slot(root).type);
-    if (is<ArrayShape>(shape) && !shape.half && !is<Id<Place>>(limit) && numberIs(source, limit, shape.length)) {
-        return new Walk(root, item, round, 1);
-    }
-    if (!is<ListShape>(shape) || shape.packed || block.count < 6) return null;
-    const length = rows.row(rows.operation(block, block.count - 4)).operation;
-    if (!is<Call>(length)) return null;
-    const target = length.target;
-    if (!is<BuiltInTarget>(target) || !target.operation.same(builtCount)) return null;
-    const store = rows.row(rows.operation(block, block.count - 3)).operation;
-    if (!is<Write>(store)) return null;
-    const count = wholeSlot(rows.place(store.place));
-    if (count === null || !isLoop(source.slot(count)) || !uses(rows, limit, count)) return null;
-    return new Walk(root, item, round, 4);
-}
-
-// Select the whole traversal before emitting its setup. The round remains a normal scope,
-// including every release, break and continue after the element binding.
-export class Walks {
-    private skip: Uint32Vector;
-    private lists: Uint32Vector;
-    private items: Uint32Vector;
-
-    constructor(source: Source, homes: Homes) {
-        const rows: borrow<Body> = source.code.body;
-        const count = rows.loopCount();
-        const allOperations = rows.operationCount();
-        this.skip = zeros(count === 0 ? 0 : allOperations);
-        this.lists = zeros(count);
-        this.items = zeros(count);
-        if (count === 0) return;
-        for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-            const scope = rows.row(id).operation;
-            if (!is<Scope>(scope) || scope.body.count < 3) continue;
-            const block = scope.body;
-            const last = block.count - 1;
-            const loop = rows.row(rows.operation(block, last)).operation;
-            if (!is<Loop>(loop)) continue;
-            const walk = traversal(source, homes, block, loop);
-            if (walk === null) continue;
-            this.lists.replace(loop.mark.position, walk.list.position + 1);
-            this.items.replace(loop.mark.position, walk.item.position);
-            for (let i = last - walk.setup; i < last; i += 1) this.skip.replace(rows.operation(block, i).position, 1);
-            for (let i: uint32 = 0; i < 4; i += 1) this.skip.replace(rows.operation(walk.round, i).position, 1);
-        }
-    }
-
-    omitted(id: OperationId): boolean { return this.skip.count() !== 0 && this.skip.at(id.position) !== 0; }
-
-    begin(frame: mut<Frame>, source: Source, loop: LoopId): Constant | null {
-        const row = this.lists.at(loop.position);
-        if (row === 0) return null;
-        const item = new Id<Slot>(this.items.at(loop.position));
-        const binding = frame.link.tree.bindings.add(new Binding(source.name(item)));
-        frame.settle(binding);
-        const value = reference(frame.link.tree, binding);
-        frame.storage.place(item, value);
-        return new Constant(binding, frame.storage.home(new Id<Slot>(row - 1)));
-    }
 }

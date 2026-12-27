@@ -1,10 +1,10 @@
 import { IdList } from "@base/identity/list";
 import { runtimeBackground } from "../../runtime/catalog.js";
 import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
-import { wayClosed } from "@core/bodies/edge";
+import { Possible, Suspend } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import { asyncSequenceForm, type BodyForm, sequenceForm, taskForm } from "@core/bodies/function";
-import { Error, type ImplicitlyCopyable, is, type mut } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -12,7 +12,7 @@ import { Anonymous, type Expression, Unary, YieldValue } from "../../tree/expres
 import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
 import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import type { Closing } from "./closing.js";
-import type { Exits } from "@program/targets/exits";
+import type { Projection } from "@program/targets/control/releases";
 import { type ExpressionId, invoke, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
@@ -34,18 +34,19 @@ export class Written implements ImplicitlyCopyable {
 }
 
 // Whether a sequence that is closed before its first request has something to release. Then its body begins with a `yield`.
-function prepared(source: Source, exits: Exits): boolean {
+function prepared(source: Source, projection: Projection): boolean {
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        if (is<Start>(source.code.body.row(id).operation)) return starts(source, exits, id);
+        if (is<Start>(source.code.body.row(id).operation)) return starts(source, projection, id);
     }
     return false;
 }
 
-function starts(source: Source, exits: Exits, id: OperationId): boolean {
-    let next = exits.first(id);
-    while (next !== null) {
-        if (exits.matters(next) && source.code.facts.exits.at(next).edge.way.same(wayClosed)) return true;
-        next = exits.after(next);
+function starts(source: Source, projection: Projection, id: OperationId): boolean {
+    const starts = source.code.starts(id);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const start = source.code.at(starts, i);
+        if (!is<Suspend>(source.code.start(start).site) || !is<Possible>(source.code.answer(start))) continue;
+        if (projection.matters(source.code.frame(start).close)) return true;
     }
     return false;
 }
@@ -53,8 +54,8 @@ function starts(source: Source, exits: Exits, id: OperationId): boolean {
 export function waits(operation: Control): boolean { return is<Start | Await | Background | Yield>(operation); }
 
 // Only a synchronous generator enters the cleanup region before its first request.
-export function start(frame: mut<Frame>, source: Source, exits: Exits, id: OperationId): void {
-    if (!source.form.waits && starts(source, exits, id)) wait(frame, null);
+export function start(frame: mut<Frame>, source: Source, projection: Projection, id: OperationId): void {
+    if (!source.form.waits && starts(source, projection, id)) wait(frame, null);
 }
 
 export function suspend(frame: mut<Frame>, source: Source, homes: Homes, closing: Closing, id: OperationId): void {
@@ -113,11 +114,11 @@ function sequenceOf(link: mut<Link>, body: Block): Block {
 }
 
 // The function around a complete body.
-export function around(link: mut<Link>, source: Source, exits: Exits, routine: Routine): Written {
+export function around(link: mut<Link>, source: Source, projection: Projection, routine: Routine): Written {
     const form: BodyForm = source.form;
     if (form.same(taskForm)) return new Written(asyncRoutine, routine);
     if (form.same(asyncSequenceForm)) return new Written(asyncGeneratorRoutine, routine);
     if (!form.same(sequenceForm)) return new Written(plainRoutine, routine);
-    if (!prepared(source, exits)) return new Written(generatorRoutine, routine);
+    if (!prepared(source, projection)) return new Written(generatorRoutine, routine);
     return new Written(plainRoutine, new Routine(routine.parameters, sequenceOf(link, routine.body)));
 }

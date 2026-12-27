@@ -5,7 +5,7 @@ import { libraryAsyncSequence, libraryGuard, libraryMutex, librarySequence, libr
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import { ArrayShape, FunctionShape, ListShape, MapShape, ObjectShape, ResourceShape, UnionShape, ViewShape } from "../../layout/model/shape.js";
+import { ArrayShape, FunctionShape, ListShape, MapShape, HandleShape, ObjectShape, ResourceShape, UnionShape, ViewShape } from "../../layout/model/shape.js";
 import { stepName } from "../../layout/model/view.js";
 import { runtimeClearMap, runtimeCutList, runtimeSpreadMap, runtimeUnwind } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -293,6 +293,11 @@ function releaseHidden(link: mut<Link>, types: Closed, type: TypeId, value: Expr
 // What releases one value. `work` is the list of the pending work in a step, and null in the release of a type without a group.
 function statementsOf(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
     const shape = types.layout.shapes.at(type);
+    if (is<HandleShape>(shape)) {
+        const row = types.program.classLayout(type);
+        if (row === null) throw new Error("Missing native owner layout");
+        return releaseClass(link, types, new Part(type, value), new ObjectShape(row.fields, row.form), work);
+    }
     if (is<ObjectShape>(shape)) return releaseClass(link, types, new Part(type, value), shape, work);
     if (is<UnionShape>(shape)) return releaseUnion(link, types, type, value, work);
     if (is<ArrayShape>(shape)) return releaseSequence(link, types, new Part(type, value), shape.element, work);

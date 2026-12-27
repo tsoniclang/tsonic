@@ -1,8 +1,8 @@
-import { type float64, type ImplicitlyCopyable, invalidRange, isUint32, move, type mut, type origins, type uint32 } from "@platform/core";
+import { type float64, type ImplicitlyCopyable, invalidRange, is, isUint32, move, type mut, type origins, type uint32 } from "@platform/core";
 import { createFloatCodec, packFloat } from "@platform/ieee";
 import { appendRow, createList, type List } from "@platform/list";
 import type { External, Module } from "@program/rows/boundary";
-import type { SelectionIssue } from "@program/targets/selection/selection";
+import { SelectionIssue } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { JavaScriptChoices, type JavaScriptRequest, prepare } from "./selection/request.js";
 import { plain } from "./layout/model/shape.js";
@@ -30,8 +30,26 @@ export function selectName(choices: mut<JavaScriptChoices>, root: uint32, name: 
 
 export function selectEntry(choices: mut<JavaScriptChoices>, entry: uint32): void { choices.entry(position(entry)); }
 
-export function prepareJavaScript(program: Program, choices: JavaScriptChoices): origins<JavaScriptRequest | SelectionIssue, program> {
-    return prepare(program, choices);
+// Keep the checked union tag private to the compiler. The host reads
+// one of two nullable fields without knowing any internal type id.
+export class JavaScriptPreparation {
+    readonly request: origins<JavaScriptRequest | null, program>;
+    readonly issue: SelectionIssue | null;
+
+    constructor(program: Program, choices: JavaScriptChoices) {
+        const result = prepare(program, choices);
+        if (is<SelectionIssue>(result)) {
+            this.issue = result;
+            this.request = null;
+        } else {
+            this.request = move(result);
+            this.issue = null;
+        }
+    }
+}
+
+export function prepareJavaScript(program: Program, choices: JavaScriptChoices): origins<JavaScriptPreparation, program> {
+    return new JavaScriptPreparation(program, choices);
 }
 
 // A function without a body: its id, its package, its module, the offset there, its name, whether its first input is its
