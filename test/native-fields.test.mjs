@@ -117,3 +117,61 @@ test("a native union arm keeps its provider alignment through a loan and a move"
     assert.equal(code, 0, errors);
     assert.equal(out, "end 42\n");
 });
+
+test("a copied native handle in a nullable union ends on each exit and replacement", () => {
+    const at = placed("nullable handles", "test/command/hello", [], "src/main.ts", () => [
+        'import { Token, valid } from "./token";',
+        "function use(value: Token | null, mode: int32): boolean {",
+        "    const held = value;",
+        "    if (mode === 1) return held !== null;",
+        '    if (mode === 2) throw new Error("early");',
+        "    return held !== null && valid(held);",
+        "}",
+        "class Box {",
+        "    value: Token | null;",
+        "    constructor(value: Token) { this.value = value; }",
+        "    clear(this: mut<Box>): void { this.value = null; }",
+        "}",
+        "function other(value: Token | int32 | null): boolean {",
+        "    const held = value;",
+        "    return is<Token>(held) && valid(held);",
+        "}",
+        "export function main(): void {",
+        "    const token = new Token();",
+        '    if (!use(token, 0) || !use(token, 1) || use(null, 0)) throw new Error("read");',
+        '    try { use(token, 2); throw new Error("missed"); } catch (e) { if (e.message !== "early") throw move(e); }',
+        '    if (!other(token) || other(3) || other(null)) throw new Error("variant");',
+        "    const unused = new Token();",
+        "    let box = new Box(token);",
+        "    box.clear();",
+        "}",
+    ].join("\n"));
+    writeFileSync(join(at, "src/token.ts"), "export declare class Token implements ImplicitlyCopyable { constructor(); } export declare function valid(value: Token): boolean;\n");
+    writeFileSync(join(at, "src/__init__.mojo"), "");
+    const call = { fails: false, requires: "nothing", inputs: [], thread: "program" };
+    writeFileSync(join(at, "src/token.rules.json"), JSON.stringify({
+        Token: { category: "handle", identity: true, sendable: false, shareable: false },
+        "Token.constructor": call,
+        valid: { ...call, inputs: [{}] },
+    }));
+    writeFileSync(join(at, "src/token.mojo"), [
+        "struct Token(ImplicitlyCopyable, Identifiable):",
+        "    var n: Int",
+        "    def __init__(out self):",
+        "        self.n = 1",
+        "    def __init__(out self, *, copy: Self):",
+        "        self.n = copy.n",
+        '        print("copy")',
+        "    def __is__(self, other: Self) -> Bool:",
+        "        return self.n == other.n",
+        "    def __deinit__(deinit self):",
+        '        print("end")',
+        "def valid(value: Token) -> Bool:",
+        "    return value.n == 1",
+    ].join("\n") + "\n");
+    const { code, out, errors } = builtBy(at);
+    assert.equal(code, 0, errors);
+    const copies = out.match(/^copy$/gm)?.length ?? 0;
+    assert.ok(copies >= 5, out);
+    assert.equal(out.match(/^end$/gm)?.length, copies + 2, out);
+});

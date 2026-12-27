@@ -193,7 +193,7 @@ export function give(frame: mut<Frame>, source: Source, variables: Variables, sl
     }
     if (!variables.read(slot)) {
         // Nothing has to be released, for example `null` in a union with an owner.
-        const ended = row.content.owned() && frame.link.layout.releasing.has(row.type);
+        const ended = row.content.owned() && source.manual(row.type);
         if (!ended && is<ListLiteral>(frame.link.tree.expressions.at(value))) {
             frame.keep(value, type);
             return;

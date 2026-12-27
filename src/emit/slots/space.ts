@@ -18,7 +18,8 @@ import { Value } from "@core/bodies/ways";
 import { appendRow, createList, type List } from "@platform/list";
 import type { Retained } from "@program/targets/control/releases";
 import type { Verified } from "@core/bodies/verified";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import type { Source } from "../frame/source.js";
 import type { Releasing } from "../../layout/release.js";
 
 // An outer jump leaves each scope between an intervening loop and its target.
@@ -53,23 +54,25 @@ export class Spaces {
     // destructor cannot run on the remaining parts.
     private marks: Uint32Vector;
 
-    constructor(code: Verified, releasing: Releasing, object: SlotId | null, outline: Outline) {
+    constructor(source: Source, outline: Outline) {
+        const code: borrow<Verified> = source.code;
+        const object = source.object;
         this.marks = zeros(code.body.slotCount());
         let endless = false;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             if (is<Call>(operation) && !code.completes(id)) endless = true;
-            if (is<Test>(operation)) this.tested(code.body, releasing, operation.place);
+            if (is<Test>(operation)) this.tested(source, operation.place);
             if (is<Move>(operation)) this.part(code.body, operation.place);
-            this.absence(code.body, releasing, operation);
+            this.absence(source, operation);
         }
         this.handlers(code, outline);
-        if (endless) this.planned(code, releasing);
+        if (endless) this.planned(source);
         if (code.body.loopCount() > 1) this.jumps(code, outline);
         // Mojo follows the fields of out self except when a release depends on a flag or an order of arrival.
         if (object !== null) this.marks.replace(object.position, 0);
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
-            this.release(code, releasing, code.action(new Id<Action>(position)).work, object);
+            this.release(code, source.layout.releasing, code.action(new Id<Action>(position)).work, object);
         }
     }
 
@@ -150,25 +153,28 @@ export class Spaces {
     }
 
     // Where a question says that no arm with a release is there, the plan has no release, but Mojo wants one of a variable.
-    private tested(this: mut<Spaces>, rows: Body, releasing: Releasing, id: PlaceId): void {
+    private tested(this: mut<Spaces>, source: Source, id: PlaceId): void {
+        const rows: borrow<Body> = source.code.body;
         const place = rows.place(id);
-        if (place.steps.count === 0 && releasing.has(place.type)) this.mark(rows, id);
+        if (place.steps.count === 0 && source.manual(place.type)) this.mark(rows, id);
     }
 
     // The plan has no release for `null` in a union with owners, but Mojo wants one of a variable.
-    private absence(this: mut<Spaces>, rows: Body, releasing: Releasing, operation: Operation): void {
+    private absence(this: mut<Spaces>, source: Source, operation: Operation): void {
+        const rows: borrow<Body> = source.code.body;
         const nothing = is<Widen>(operation) && is<Id<Constant>>(operation.value);
-        if (nothing && is<Widen>(operation) && releasing.has(operation.to)) this.requireCell(operation.result);
+        if (nothing && is<Widen>(operation) && source.manual(operation.to)) this.requireCell(operation.result);
         if (!is<Write>(operation) || rows.place(operation.place).steps.count !== 0) return;
         const value = operation.value;
-        if (is<Id<Slot>>(value) ? this.has(value) : releasing.has(rows.place(operation.place).type)) this.mark(rows, operation.place);
+        if (is<Id<Slot>>(value) ? this.has(value) : source.manual(rows.place(operation.place).type)) this.mark(rows, operation.place);
     }
 
     // Mojo wants to see the release of an owner also before a call that never ends.
-    private planned(this: mut<Spaces>, code: Verified, releasing: Releasing): void {
+    private planned(this: mut<Spaces>, source: Source): void {
+        const code: borrow<Verified> = source.code;
         for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
             const row = code.body.slot(new Id<Slot>(position));
-            if (row.content.owned() && releasing.has(row.type)) this.requireCell(new Id<Slot>(position));
+            if (row.content.owned() && source.manual(row.type)) this.requireCell(new Id<Slot>(position));
         }
     }
 

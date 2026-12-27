@@ -7,7 +7,7 @@ import type { Verified } from "@core/bodies/verified";
 import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
-import { Storage } from "@core/storage/layout";
+import { NoEnd, Storage } from "@core/storage/layout";
 import type { PlaceId } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Protect } from "@core/operations/control";
@@ -98,7 +98,10 @@ export class Homes {
                     continue;
                 }
             }
-            if (spaces.has(slot)) this.stores.replace(position, 1);
+            if (!spaces.has(slot)) continue;
+            // A jump may require a cell even for an implicit copy with no RunEnd.
+            const automatic = !spaces.partial(slot) && is<NoEnd>(source.program.cleanup(source.slot(slot).type));
+            this.stores.replace(position, automatic ? 2 : 1);
         }
     }
 

@@ -1,6 +1,8 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Handlers } from "../../layout/raising.js";
+import { NoEnd } from "@core/storage/layout";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import { Widen } from "@core/operations/build";
 import { Fillers } from "@core/bodies/fillers";
@@ -170,6 +172,12 @@ export class Source {
             if (is<SharedStep>(this.code.body.step(this.code.body.at(steps, position)))) return true;
         }
         return false;
+    }
+
+    // Native storage can need a destructor even when the checked program
+    // gives the copy no end. In that case Mojo must keep its own destructor.
+    manual(type: TypeId): boolean {
+        return this.layout.releasing.has(type) && !is<NoEnd>(this.program.cleanup(type));
     }
 
     // A planned release of a type without a hook. The nesting of the shared compiler does not see it.
