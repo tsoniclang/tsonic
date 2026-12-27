@@ -5,10 +5,13 @@ import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import { type Place, stepType } from "../../core/storage/place.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { kindAbsence, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence, kindString, kindTask, kindUnion, kindVoid } from "../../types/domains/domains.js";
+import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence,
+    kindString, kindTask, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { zeroOf } from "../../evaluate/state/constants.js";
+import type { Types } from "../../types/formation/formation.js";
 import { type ConditionFacts } from "../../verify/places/conditions.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease } from "../../verify/state/evidence.js";
-import { TypeContents } from "../types/type-contents.js";
+import { activeType, TypeContents } from "../types/type-contents.js";
 import type { BodyForm } from "../../core/bodies/function.js";
 import type { Body } from "../../core/bodies/body.js";
 import { CaptureSlot, InputSlot, localSlot, resultSlot, type Slot, type SlotId, SlotUse } from "../../core/storage/slot.js";
@@ -17,7 +20,7 @@ import { ReplayDuties } from "../../verify/checks/occupancy.js";
 import { Id } from "../../base/identity/id.js";
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
-import { AggregateConstant, type Constant, type ConstantId, ScalarConstant, storedType, FilledConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, type Constant, type ConstantId, ScalarConstant, storedType, FilledConstant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.js";
@@ -26,6 +29,54 @@ import { type borrow, is, type uint32 } from "../../platform/core.js";
 import { ownedPassing, sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { type ClosedOperations, validateBody } from "../../verify/checks/coverage.js";
 import type { Program, ProgramRows } from "../rows/program.js";
+
+// Null denotes a malformed element. In a nullable array only the absent arm
+// is zero. For numbers compare the bits, since negative zero must survive.
+function zeroElement(program: Program, element: TypeId, id: ConstantId): boolean | null {
+    const item = program.value(id);
+    const type = storedType(item);
+    const kind = program.types.kind(element);
+    if (type === null) return kind.same(kindString) ? false : null;
+    if (!type.same(element)) return null;
+    if (kind.same(kindUnion)) {
+        if (!is<AggregateConstant>(item)) return null;
+        const arm = activeType(program, element, id);
+        return arm === null ? null : program.types.kind(arm).same(kindAbsence);
+    }
+    if (kind.same(kindAbsence)) return is<AbsentConstant>(item) ? true : null;
+    if (!kind.same(kindBoolean) && numeric(kind) === null) return false;
+    if (!is<ScalarConstant>(item) || !item.value.kind.same(kind)) return null;
+    return item.value.bits.high === 0 && item.value.bits.low === 0;
+}
+
+// Check the representation without visiting any unwritten element.
+function validArray(program: Program, value: AggregateConstant | FilledConstant): boolean {
+    const types: borrow<Types> = program.types;
+    const type = storedType(value);
+    if (type === null || !types.kind(type).same(kindArray)) return is<AggregateConstant>(value);
+    const element = types.argument(type, 0);
+    const length = types.size(types.extent(type));
+    if (length === null) return false;
+    if (is<FilledConstant>(value)) {
+        const count = value.changes.count;
+        if (count > length || length - count <= count || zeroOf(types, element) === null) return false;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const part = program.component(program.at(value.changes, i));
+            if (part.position >= length) return false;
+            const zero = zeroElement(program, element, part.value);
+            if (zero === null || zero) return false;
+        }
+        return true;
+    }
+    if (value.components.count !== length) return false;
+    let zeros: uint32 = 0;
+    for (let i: uint32 = 0; i < length; i += 1) {
+        const zero = zeroElement(program, element, program.at(value.components, i));
+        if (zero === null) return false;
+        if (zero) zeros += 1;
+    }
+    return zeros <= length - zeros;
+}
 
 // Follow value containment. Recursive type references and callable
 // references contribute no edges, and sharing a component is legal.
@@ -328,6 +379,10 @@ function validOwners(program: Program, code: Verified, form: BodyForm, contents:
 export function validateProgram(program: Program): boolean {
     const rows: borrow<ProgramRows> = program.rows;
     if (!validValueGraph(rows)) return false;
+    for (let i: uint32 = 0; i < program.values(); i += 1) {
+        const value = program.value(new Id<Constant>(i));
+        if (is<AggregateConstant | FilledConstant>(value) && !validArray(program, value)) return false;
+    }
     const main = program.main;
     if (main !== null) program.instance(main);
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
