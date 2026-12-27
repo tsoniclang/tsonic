@@ -38,10 +38,10 @@ test("the Rust writer and its public declarations use only the published program
     const { target } = await import("../../scripts/target.mjs");
     const sources = new Map();
     await target.extend((path, bytes) => sources.set(path, bytes.toString()), () => {});
-    for (const file of await filesOf("compiler")) {
+    for (const file of [...await filesOf("compiler"), ...await filesOf("command")]) {
         if (file.endsWith(".ts")) sources.set(file, await readFile(file, "utf8"));
     }
-    assert.ok(sources.has(target.target) && sources.has("compiler/target.d.ts"));
+    assert.ok(sources.has(target.target) && sources.has("compiler/target.d.ts") && sources.has("command/links.ts"));
     for (const contract of target.contracts) assert.ok(sources.has(contract.source));
     checkTargetReads(sources);
 });

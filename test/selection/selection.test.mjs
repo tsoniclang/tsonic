@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
-import { shared } from "../support/adapter.mjs";
+import { shared, sourceProject } from "../support/adapter.mjs";
 
 const { build } = await shared("current.mjs");
 const { limits } = await shared("read.mjs");
@@ -96,7 +96,7 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
     }
 });
 
-function nativeExample(declaration, entryText, name, conversions, waits) {
+function nativeExample(declaration, entryText, name, conversions, waits, close = null) {
     const edge = input("edge", declaration);
     const facts = { fails: false, thread: "program", requires: "nothing", inputs: conversions.slice(0, -1).map(() => conversions.at(-1) === "borrow" ? { escapes: "result" } : {}) };
     edge.named = [{ name, id: "edge#" + name, facts }];
@@ -107,7 +107,7 @@ function nativeExample(declaration, entryText, name, conversions, waits) {
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#" + name, "native::" + name);
     for (const conversion of conversions) api.linkValue(options, conversion);
-    api.linkNeeds(options, "none", waits ? "none" : null, null, "safe");
+    api.linkNeeds(options, "none", waits ? "none" : null, close, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.find(row => row.path === "lib.rs").text;
@@ -120,12 +120,16 @@ test("a borrowed native result retains the argument address", () => {
 });
 
 test("a native future starts under the loop and propagates close", () => {
-    const root = nativeExample("export declare function later(): Task<int32>;",
-        "export async function run(): Task<int32> { return await later(); }", "later", ["direct"], true);
+    const emit = close => nativeExample("export declare function later(): Task<int32>;",
+        "export async function run(): Task<int32> { return await later(); }", "later", ["direct"], true, close);
     // Only the returned future may cross the suspension, never the call's input loans.
-    const order = /(_v\d+) = tsonic_runtime::native\(\|\| native::later\(\)\);\s*[^;]*task::begin\(async move \{ Ok\(tsonic_runtime::native_future\(\1\)\.await\?/;
-    assert.match(root, order);
-    assert.doesNotMatch(root.replace(/native_future\(_v\d+\)/, "native_future(native::later())"), order);
+    const order = /(_v\d+) = tsonic_runtime::native\(\|\| native::later\(\)\);\s*[^;]*task::begin_with\(tsonic_runtime::native_future\(\1, /;
+    for (const close of [null, "native::close"]) {
+        const root = emit(close);
+        assert.match(root, order);
+        assert.ok(root.includes(", " + (close ?? "|_| Ok(())") + "), |"));
+        assert.doesNotMatch(root.replace(/native_future\(_v\d+,/, "native_future(native::later(),"), order);
+    }
 });
 
 test("a reached native class has exactly one Rust type path", () => {
@@ -474,4 +478,30 @@ test("missing native safety or an unacknowledged unsafe declaration fails at the
         assert.equal(diagnostic.code, "RUST_LINK");
         assert.ok(diagnostic.site);
     }
+});
+
+test("selection keeps dense marks distinct from their program positions", () => {
+    const source = sourceProject(false);
+    api.addModule(source, "project", "main.ts", Buffer.from(`
+        attr(cname("main"));
+        export function skipped(): int32 { return 1; }
+        attr(deprecated("only this one"));
+        export function selected(): int32 { return 2; }
+    `));
+    api.addRoot(source, "project", "main.ts");
+    const checked = api.checkSource(source);
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const entries = api.programEntries(checked.program);
+    const choose = (...names) => {
+        const options = api.createOptions();
+        for (const name of names) api.selectEntry(options, entries.findIndex(entry => entry.name === name));
+        return api.emitRust(checked.program, options);
+    };
+    const { project, diagnostic } = choose("selected");
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/deprecated\(note = "only this one"\)/g)?.length, 1);
+    assert.doesNotMatch(text, /export_name/);
+    assert.equal(choose("skipped").diagnostic.code, "RUST_ATTRIBUTE");
+    assert.equal(choose("selected", "selected").diagnostic.message, "Repeated");
 });

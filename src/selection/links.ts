@@ -1,3 +1,5 @@
+import { PairIndex } from "@base/identity/pair-index";
+import { TextIndex } from "@base/text/text-index";
 import { Run } from "../tree/run.js";
 import { has } from "@base/text/scalar-rows";
 import { unitWidth } from "@platform/text";
@@ -115,6 +117,8 @@ export class Link implements ImplicitlyCopyable {
 export class Links {
     ids: List<string>;
     private rows: List<Link>;
+    private applications: PairIndex;
+    private templates: TextIndex;
     private path: string;
     private count: uint32;
     private values: List<string>;
@@ -122,20 +126,40 @@ export class Links {
     constructor() {
         this.ids = createList<string>();
         this.rows = createList<Link>();
+        this.applications = new PairIndex();
+        this.templates = new TextIndex(0xffff_fff0);
         this.path = "";
         this.count = 0;
         this.values = createList<string>();
     }
 
+    // A uniform API provider has one row. The command supplies one row
+    // per closed application, with only the template id visible to Supply.
     begin(this: mut<Links>, id: string, path: string): void {
+        if (this.applications.count() !== 0) throw new Error("Uniform binding in a template table");
         if (rowCount(this.ids) !== rowCount(this.rows)) this.finish("", null, null, "");
         appendRow(this.ids, id);
         this.path = path;
         this.count = 0;
     }
 
+    bind(this: mut<Links>, id: string, site: uint32, path: string): void {
+        if (rowCount(this.rows) !== this.applications.count()) throw new Error("Expected a complete template table");
+        const position = this.templates.intern(id);
+        if (position === null) throw new Error("Too many native templates");
+        if (position === rowCount(this.ids)) appendRow(this.ids, id);
+        if (this.applications.insert(position, site, rowCount(this.rows)) !== null) throw new Error("Repeated native application");
+        this.path = path;
+        this.count = 0;
+    }
+
+    private pending(): boolean {
+        const required = this.applications.count() === 0 ? rowCount(this.ids) : this.applications.count();
+        return required !== rowCount(this.rows);
+    }
+
     value(this: mut<Links>, conversion: string): void {
-        if (rowCount(this.ids) === rowCount(this.rows)) throw new Error("Missing linkFunction");
+        if (!this.pending()) throw new Error("Missing linkFunction");
         appendRow(this.values, conversion);
         this.count += 1;
     }
@@ -147,7 +171,7 @@ export class Links {
     }
 
     finish(this: mut<Links>, error: string, completion: string | null, close: string | null, safety: string): void {
-        if (rowCount(this.ids) === rowCount(this.rows)) throw new Error("Missing linkFunction");
+        if (!this.pending()) throw new Error("Missing linkFunction");
         const conversions = new Run<string>(rowCount(this.values) - this.count, this.count);
         appendRow(this.rows, new Link(this.path, conversions, new Effects(error, completion, close), safety));
     }
@@ -157,8 +181,9 @@ export class Links {
         return rowAt(this.values, link.start + index);
     }
 
-    at(position: uint32): Link | null {
-        return position < rowCount(this.rows) ? rowAt(this.rows, position) : null;
+    at(position: uint32, site: uint32): Link | null {
+        const index = this.applications.count() === 0 ? position : this.applications.lookup(position, site);
+        return index !== null && index < rowCount(this.rows) ? rowAt(this.rows, index) : null;
     }
 
     find(id: string): Link | null {
@@ -166,7 +191,7 @@ export class Links {
         for (let i: uint32 = 0; i < rowCount(this.ids); i += 1) {
             if (rowAt(this.ids, i) !== id) continue;
             if (match !== null) return null;
-            match = this.at(i);
+            match = this.at(i, 0);
         }
         return match;
     }
@@ -224,14 +249,12 @@ export function pendingKernel(program: Program, providers: Providers): Refusal |
 // Keep the exact checked rows in first-use order. An unselected declaration
 // has no obligation to supply a native implementation.
 export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link> | Refusal {
-    const kernel = pendingKernel(program, providers);
-    if (kernel !== null) return kernel;
     const supply = new Supply(program, providers.externals, links.ids);
     let result = createList<Link>();
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const row = program.external(providers.externals.at(i));
         const index = supply.at(i);
-        const link = checked(program, row, links, index === null || supply.repeated(i) ? null : links.at(index));
+        const link = checked(program, row, links, index === null || supply.repeated(i) ? null : links.at(index, providers.externals.at(i).position));
         if (is<Refusal>(link)) return link;
         appendRow(result, link);
     }

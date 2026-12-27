@@ -1,16 +1,29 @@
-import { appendRow, createList } from "@platform/list";
-import { is, move, type uint32 } from "@platform/core";
+import { is, move, type owned } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import { ById, type Choice, select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import { select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import { pendingKernel, Providers } from "./links.js";
 import type { RustOptions } from "./options.js";
+import { OutputStructs } from "./structs.js";
 
-export function selectExports(program: Program, options: RustOptions): Selection | Refusal {
-    let choices = createList<Choice>();
-    for (let i: uint32 = 0; i < options.entries.count(); i += 1) {
-        appendRow<Choice>(choices, new ById(options.entries.at(i)));
+// Native discovery and emission use the same selected positions and type order.
+export class Selected {
+    readonly selection: Selection;
+    readonly providers: Providers;
+    structs: OutputStructs;
+
+    constructor(program: Program, selection: owned<Selection>, providers: owned<Providers>) {
+        this.structs = new OutputStructs(program, selection);
+        this.selection = move(selection);
+        this.providers = move(providers);
     }
-    const result = select(program, choices);
+}
+
+export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
+    const result = select(program, options.entries);
     if (is<SelectionIssue>(result)) return new Refusal("RUST_EXPORT", result.reason, null);
-    return move(result);
+    const providers = new Providers(result);
+    const kernel = pendingKernel(program, providers);
+    if (kernel !== null) return kernel;
+    return new Selected(program, move(result), move(providers));
 }

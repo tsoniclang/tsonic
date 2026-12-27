@@ -6,7 +6,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindBoolean, kindVoid, kindFloat16, kindBFloat16 } from "@types/domains/domains";
 import { type mut, type uint32 } from "@platform/core";
-import { rowAt } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import type { Layout } from "../layout/layout.js";
 import { Mark } from "../tree/attribute.js";
 import type { Tree } from "../tree/tree.js";
@@ -30,8 +30,8 @@ export function compatible(program: Program, signature: CallSignature): boolean 
 
 export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin: Origin, type: TypeId | null): Run<Mark> {
     let ids = new IdList<Mark>();
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const row = program.attributes.at(i);
+    for (let i: uint32 = 0; i < rowCount(layout.attributes); i += 1) {
+        const row = program.attributes.at(rowAt(layout.selection.attributes, i));
         const mark = rowAt(layout.attributes, i);
         if (mark.name === "notice") continue;
         if (row.subject.node.same(origin.node) && !row.place.same(attrField)) {

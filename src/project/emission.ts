@@ -1,3 +1,4 @@
+import type { OutputStructs } from "../selection/structs.js";
 import { neverFails } from "@core/bodies/verified";
 import { exposeTypes, Spellings } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
@@ -21,9 +22,9 @@ import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
 import { printModule } from "../printer/module.js";
-import { OutputStructs } from "../selection/structs.js";
-import { Providers, resolveLinks } from "../selection/links.js";
-import { selectExports } from "../selection/exports.js";
+import type { Selection } from "@program/targets/selection/selection";
+import { type Providers, resolveLinks } from "../selection/links.js";
+import { type Selected, selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
@@ -58,15 +59,20 @@ export class RustEmission {
 function refused(diagnostic: Refusal): RustEmission { return new RustEmission(null, diagnostic); }
 
 export function emitProject(program: Program, options: RustOptions): RustEmission {
-    const selection = selectExports(program, options);
-    if (is<Refusal>(selection)) return refused(selection);
-    const providers = new Providers(selection);
+    let output = selectExports(program, options);
+    if (is<Refusal>(output)) return refused(output);
+    return emitSelected(program, options, output);
+}
+
+export function emitSelected(program: Program, options: RustOptions, output: mut<Selected>): RustEmission {
+    const selection: borrow<Selection> = output.selection;
+    const providers: borrow<Providers> = output.providers;
     const links = resolveLinks(program, providers, options.links);
     if (is<Refusal>(links)) return refused(links);
-    let structs = new OutputStructs(program, selection);
-    const problem = structs.resolve(program, options.classes, options.fields);
+    const problem = output.structs.resolve(program, options.classes, options.fields);
     if (problem !== null) return refused(problem);
-    const attributes = plan(program, options);
+    const structs: borrow<OutputStructs> = output.structs;
+    const attributes = plan(program, selection, options);
     if (is<Refusal>(attributes)) return refused(attributes);
     const context = new EntryContext(program, options.test, options.loops);
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
@@ -114,9 +120,9 @@ export function emitProject(program: Program, options: RustOptions): RustEmissio
 }
 
 function notices(root: mut<Tree>, program: Program, layout: Layout): void {
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
+    for (let i: uint32 = 0; i < rowCount(layout.attributes); i += 1) {
         const mark = rowAt(layout.attributes, i);
-        if (mark.name === "notice") root.items.add(new Notice(program.attributes.at(i).label, mark.text));
+        if (mark.name === "notice") root.items.add(new Notice(program.attributes.at(rowAt(layout.selection.attributes, i)).label, mark.text));
     }
 }
 
@@ -136,10 +142,10 @@ function fieldsOf(options: RustOptions): List<FieldName> {
     return move(fields);
 }
 
-function plan(program: Program, options: RustOptions): List<Mark> | Refusal {
+function plan(program: Program, selection: Selection, options: RustOptions): List<Mark> | Refusal {
     let attributes = createList<Mark>();
-    for (let i: uint32 = 0; i < program.attributes.count(); i += 1) {
-        const mark = resolved(program, options.markers, i);
+    for (let i: uint32 = 0; i < rowCount(selection.attributes); i += 1) {
+        const mark = resolved(program, options.markers, rowAt(selection.attributes, i));
         if (is<Refusal>(mark)) return mark;
         appendRow(attributes, mark);
     }
