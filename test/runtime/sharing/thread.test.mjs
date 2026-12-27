@@ -18,13 +18,15 @@ function handles(payload, definitions = "") {
 test("the main thread counts owners with a number", async context => {
     const { api, text } = await run(handles("Task<int32>"));
     const task = Promise.resolve(1), observer = context.mock.method(task, "catch");
-    const first = api.make(task), second = api.again(first), watcher = api.watch(first);
+    const first = api.make(task), observed = observer.mock.callCount();
+    assert.equal(observed, 1);
+    const second = api.again(first), watcher = api.watch(first);
     api.drop(first);
     const third = api.upgrade(watcher);
     api.drop(second);
-    assert.equal(observer.mock.callCount(), 0);
+    assert.equal(observer.mock.callCount(), observed);
     api.drop(third);
-    assert.equal(observer.mock.callCount(), 1);
+    assert.equal(observer.mock.callCount(), observed + 1);
     assert.equal(api.upgrade(watcher), null);
     assert.doesNotMatch(text, /Across|keepLocal/);
 });
@@ -33,13 +35,15 @@ test("a value that has to stay in its thread cannot be posted, and its owners ar
     const program = handles("Task<int32>");
     const { api, text } = await run(program, { worker: true });
     const task = Promise.resolve(1), observer = context.mock.method(task, "catch");
-    const first = api.make(task), second = api.again(first);
+    const first = api.make(task), observed = observer.mock.callCount();
+    assert.equal(observed, 1);
+    const second = api.again(first);
     assert.throws(() => structuredClone(first), { name: "DataCloneError" });
     assert.throws(() => structuredClone({ inside: [api.watch(first)] }), { name: "DataCloneError" });
     api.drop(first);
-    assert.equal(observer.mock.callCount(), 0);
+    assert.equal(observer.mock.callCount(), observed);
     api.drop(second);
-    assert.equal(observer.mock.callCount(), 1);
+    assert.equal(observer.mock.callCount(), observed + 1);
     assert.doesNotMatch(text, /Across/);
 });
 

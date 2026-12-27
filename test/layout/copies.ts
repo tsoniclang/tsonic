@@ -1,11 +1,13 @@
+import { Id } from "@base/identity/id";
+import type { InstanceKey } from "@core/storage/key";
 import type { Instance } from "@core/bodies/function";
 import type { Program } from "@program/rows/program";
-import { type borrow, Error, move, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type owned, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { siteOf } from "@program/targets/refusal";
 import { textOfInstance, textOfType } from "@program/types/type-text";
 import { writeHelpers } from "../../src/emit/adapters/helper.js";
-import { Link } from "../../src/emit/frame/link.js";
+import { itemOrigin, Link } from "../../src/emit/frame/link.js";
 import { Layout } from "../../src/layout/layout.js";
 import type { JavaScriptRequest } from "../../src/selection/request.js";
 import { Export } from "../../src/tree/module.js";
@@ -36,17 +38,19 @@ export function requestCopy(request: JavaScriptRequest): string | Problem {
     let link = new Link(program, linked, 0);
     const id = rowAt(request.selection.entries, 0).instance;
     const instance: borrow<Instance> = program.instance(id);
-    link.begin(program, instance.origin);
+    link.begin(program, id);
     const input = program.input(program.at(instance.signature.inputs, 0));
     const binding = link.copy(input.type);
     try {
         writeHelpers(link, program, layout);
     } catch (error) {
-        const origin = link.cause();
+        const item = link.cause();
         const type = link.subject;
-        if (origin === null || type === null || !origin.node.same(instance.origin.node)) throw new Error("Lost the copy request");
+        if (!is<Id<InstanceKey>>(item) || !item.same(id) || type === null) throw new Error("Lost the copy request");
+        const origin = itemOrigin(program, item);
+        if (!origin.node.same(instance.origin.node)) throw new Error("Lost the request site");
         const site = siteOf(program, origin);
-        return new Problem(textOfInstance(program, id), textOfType(program, type), site.source, site.start, move(error));
+        return new Problem(textOfInstance(program, item), textOfType(program, type), site.source, site.start, move(error));
     }
     link.item(new Export(binding, "copied"));
     return print(link);
