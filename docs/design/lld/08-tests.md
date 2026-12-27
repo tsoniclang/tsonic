@@ -24,6 +24,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | test/emit/values/construction.test.mjs | constructors, conversion of a record with a loan-holding class, unreachable operands and ignored sequence values | |
 | test/emit/values/constants.test.mjs | all shared choices of constants and their results after a call or a wait | |
 | test/printer/source-maps.test.mjs | the mappings, and the lines in the stack of an error | |
+| test/emit/control/advance.test.mjs | loop requests, changed exit destination and finally reading an entry | |
 | test/emit/control/cleanup.test.mjs, test/emit/operations/closure.test.mjs, test/emit/operations/closure-release.test.mjs, test/layout/loans/loans.test.mjs | releases on every way out, closures and what they own, random functions on loans | |
 | test/layout/model/views.test.mjs, test/selection/selection.test.mjs, test/layout/model/unions.test.mjs, test/emit/values/parts.test.mjs, test/layout/model/records.test.mjs, test/emit/values/records-in-programs.test.mjs | tests and tags of unions, fields that several members have, records | |
 | test/runtime/collections/elements.test.mjs, test/runtime/text/values.test.mjs, test/runtime/collections/slices.test.mjs, test/runtime/text/letters.test.mjs | arrays, lists, maps, texts, slices, upper and lower case | |
@@ -80,7 +81,7 @@ Keep tests under their subject. The inventory includes command inputs, client fi
 | `test/cost/waits` | `test/cost/waits/hand.js` |
 | `test/emit` | `test/emit/body.test.mjs`, `test/emit/module.test.mjs` |
 | `test/emit/adapters` | `test/emit/adapters/dispatch.test.mjs`, `test/emit/adapters/library-links.test.mjs`, `test/emit/adapters/native-values.test.mjs` |
-| `test/emit/control` | `test/emit/control/cleanup.test.mjs`, `test/emit/control/combinations.test.mjs`, `test/emit/control/conditions.test.mjs`, `test/emit/control/pairs.test.mjs`, `test/emit/control/scope.test.mjs`, `test/emit/control/suspension.test.mjs` |
+| `test/emit/control` | `test/emit/control/advance.test.mjs`, `test/emit/control/cleanup.test.mjs`, `test/emit/control/combinations.test.mjs`, `test/emit/control/conditions.test.mjs`, `test/emit/control/pairs.test.mjs`, `test/emit/control/scope.test.mjs`, `test/emit/control/suspension.test.mjs` |
 | `test/emit/frame` | `test/emit/frame/bodies.test.mjs`, `test/emit/frame/inputs.test.mjs` |
 | `test/emit/operations` | `test/emit/operations/callee.test.mjs`, `test/emit/operations/closure-release.test.mjs`, `test/emit/operations/closure.test.mjs`, `test/emit/operations/specialization.test.mjs` |
 | `test/emit/releases` | `test/emit/releases/chains.test.mjs`, `test/emit/releases/given-away.test.mjs`, `test/emit/releases/known-arms.test.mjs`, `test/emit/releases/nested-releases.test.mjs`, `test/emit/releases/order.test.mjs`, `test/emit/releases/release.test.mjs` |
