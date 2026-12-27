@@ -114,7 +114,10 @@ Compare these traces with the corresponding checked answers.
 Implement `emit(program, root, names)` for `calledCases` and `runCalls`.
 Supply a native `runAll(rows)`. After every called row passes, run shared
 `checkForms` on those same rows. In the separate `everyOutput` test
-count compiled closed projects and accepted cases without calls.
+count compiled closed projects and accepted cases without calls. Also check the
+original accepted libraries without calls, including module projects. Compile all
+closed roots as internal functions. Exercise both public entries in the two common
+modules of alpha and beta. Require two CLR classes and retain root order.
 Compile isolated modules in batches where
 identities allow. Compile the host and C# backend together with the same
 JavaScript command used to bootstrap applications. Read direct entries

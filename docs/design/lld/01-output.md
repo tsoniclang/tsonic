@@ -441,8 +441,8 @@ Use `Tsonic.Exports.Package` followed by each package name scalar encoded
 as an underscore and decimal digits. For unnamed libraries use the fixed
 `Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
 Use the file stem with an initial capital for the module class. On a module
-collision or a method matching its class name use Module and the encoded
-source path. Escape keywords. Report incompatible fixed names with CSHARP_EXPORT.
+collision or a method matching its class name use Module, the encoded package instance, a double underscore
+and the encoded module name. Compare both fields of the root. Escape keywords. Refuse incompatible fixed names with CSHARP_EXPORT.
 Include part 5’s Host in this namespace only where required.
 
 ## 7. Runtime
@@ -504,7 +504,7 @@ The shared command owns `.tsonic` and replacement. The manifest contains
 `target`, `program` with version, `profile` (net11.0), evaluated framework,
 SDK and reference pack, qualified `host` or null, `start` (null for a library),
 `files`, `exports` in request order, `types`, `packages` and reference identities
-and content digests per part 7. Record each export’s root, name, CLR owner,
+and content digests per part 7. Record each export’s root (instance and module), name, CLR owner,
 method, wait and failure flags. Read its signature in Exports.cs.
 Use stable relative paths without timestamps, installation prefixes or SDK products.
 
@@ -545,7 +545,7 @@ Use `selection.names` for selected roots, first alias, structural codes and
 collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.
-List each generated public type transitively under `types` with kind, parts, origin, other `aliases` as {module,name} even for the same name in another root, qualified CLR `type` and `collided`. Omit private types.
+List each generated public type transitively under `types` with kind, parts, origin, other `aliases` as {instance,module,name} even for the same name in another root, qualified CLR `type` and `collided`. Omit private types.
 Use Encoded_Cell and Encoded_Receive inside handles, so Cell keeps its name. Qualify a handle named Dispose under §6 to preserve the public Dispose method.
 
 ### Reference ownership
