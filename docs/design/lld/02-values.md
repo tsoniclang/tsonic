@@ -214,14 +214,17 @@ The count is always atomic. `SharedOwners` proves for one block that its owners 
 | `characterCount` | `chars().count()` |
 | `slice(p)`, `slice(p, q)` | the check of the positions, then a new text of these bytes |
 
-**Lending a text field.** A direct field read (including through a receiver)
-can replace an implicit copy followed by a loan only when the shared
-`lateNesting` permits both operations at their uses. Require single-use
-temporaries, no release or flag change on those operations, and only
-scalar copies and reads up to a synchronous native call. Its first input
-must be a non-retained read, its other inputs immutable scalars, and its
-result a scalar or an owned string with no origins. Otherwise keep the copy. The nesting
-answers alone do not establish confinement.
+**Reading an input without making its copy.** Select the address at the original
+copy operation when `Facts.spare` marks that operation. The shared verifier
+has checked the entire interval through the call, including later arguments,
+changes, moves and suspension. Use the same address for the loan of the
+temporary. Keep projections, failure sites and unrelated cleanup in order.
+The omitted copy acquires no claim and needs no drop. The receiver, path
+length, kind of callee and result type do not decide whether a copy is spare.
+
+A native input that retains a value needs its own claim. A widening that
+constructs a different owned representation still needs storage for that
+representation. Keep explicit copies and all copies without the fact.
 
 **Extending a text in its place.** `s += part` in a loop has to take linear time. If the text is the only owner of its block, `extend` writes behind the last byte and takes a block of twice the size when there is no room. Otherwise it makes a new block. The emitter recognizes a copy of the held place, a text suffix,
 a join and a store to the same place. Format multiple suffix parts using the same rules as a normal join. A single string passes directly. Removed temporaries

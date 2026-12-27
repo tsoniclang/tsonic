@@ -83,7 +83,7 @@ An operation that `spares` names has no output, and neither has one that is not 
 | Part | In Rust |
 | --- | --- |
 | instance of a function, a class, a record | a function or a struct of its own, named with a number |
-| input that is copied before the call (`T` with `ImplicitlyCopyable`) | a `Copy` of core. If `Verified.spare` names it, the call gets the place itself. |
+| input that is copied before the call (`T` with `ImplicitlyCopyable`) | a `Copy` of core. If `Facts.spare` names it, the call gets the place itself. |
 | default of a type parameter, types that follow from a claim | nothing. The instance has the types that were found. |
 | `...xs` as a list of types | nothing. The instance has one input for each. |
 | union as a bound, `typefn` with an entry for each arm or each type of numbers | nothing. The instance has the arm or the type that was chosen, and the operation of this type. |
@@ -139,7 +139,7 @@ Three places need care:
 | `Slice<T>`, `mut<Slice<T>>` | `x: &[T]`, `x: &mut [T]` | a part, or the whole |
 | any of these, in an async function or a generator | [part 5](05-tasks-and-threads.md#4-await) | |
 
-- **A copy that nobody can see.** `Verified.spare` proves that the loan of an implicit copy for a call could have used the original place instead. Then the call gets the place.
+- **A copy that nobody can see.** `Facts.spare` proves that the loan of an implicit copy for a call could have used the original place instead. Then the call gets the place.
 - The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
 - **Inputs that lend to the result** use `*const T` or `*mut T` in place of the references above. Use the signature's result origins, including the receiver and loans carried by aggregates or closures. Retain value forms and existing loan handles. The declaration and the caller use the same input positions. A fresh Rust reference would give the result a new tag that a later read of a neighbouring field could invalidate. Public wrappers still expose references with their declared lifetimes.
 - **The result** is `T`, or `Result<T, Failure>` if the function can fail. A result that is a loan has the form of part 3. No input or result has a written lifetime: the references are only inputs, and the results are pointers.

@@ -121,7 +121,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           entry.ts              single-probe wrapping updates of integer map entries
           incoming.ts           the inputs of a function and their names (not written yet)
           level.ts              the blocks of the output, and the innermost one around two operations (not written yet)
-          lending.ts            stable reads of record fields and union arms
+          lending.ts            pair spare input copies with their loans
           literal.ts            objects that are written with all fields at once
           mention.ts            where a body uses each slot and each loan of it (not written yet)
           moved.ts              moves out of a place (not written yet)
