@@ -136,7 +136,11 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
         const content = codeOf(source, id).body.rows.slots.at(into).content;
         // Taking an owned constant with parts can exhaust the allocation allowance.
         const cell = lentConstant(taken, content) ?? take(machine, source, account, from, taken);
-        if (cell === null) return;
+        if (cell === null) {
+            // The reservation is not yet on the machine's stack.
+            account.leave();
+            return;
+        }
         if (seen === null || position !== 0) machine.memory.write(slots, into.position, cell);
         else {
             const first = receiver(machine, seen, content.owned());

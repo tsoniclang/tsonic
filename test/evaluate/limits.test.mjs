@@ -199,36 +199,67 @@ test("the exact amount is enough, and one less is refused with the resource and 
 // Each operation gets its constant as an input. A separate store would charge for the constant earlier.
 test("each allocation in a constant, copy or unpack is charged once", () => {
     const cases = {
-        "point in an array": [48 + 64, (code, program, type, value) => {
+        "point in an array": [[48, 64], (code, program, type, value) => {
             code.items(code.temporary(program.array(type, 1)), [{ constant: value }]);
         }],
-        "point in a union": [64, (code, program, type, value) => {
+        "point in a union": [[64], (code, program, type, value) => {
             code.widen(code.temporary(program.union(type, program.absence)), type, { constant: value });
         }],
-        "nested constant and its copy": [2 * (48 + 64), (code, program, type, value) => {
+        "nested constant and its copy": [[48, 64, 48, 64], (code, program, type, value) => {
             const outer = program.array(type, 1), place = [code.local(outer)];
             code.writeConstant(place, program.aggregate(outer, [value]));
             code.copy(code.temporary(outer), place);
         }],
-        "filled constant and its copy": [2 * (48 + 2 * 32), (code, program) => {
+        "filled constant and its copy": [[48, 64, 48, 64], (code, program) => {
             const type = program.array(program.int32, 12), place = [code.local(type)];
             code.writeConstant(place, program.filled(type, { 1: program.number(2), 9: program.number(3) }));
             code.copy(code.temporary(type), place);
         }],
-        "the elements before and after a named one": [80 + 64, (code, program) => {
+        "the elements before and after a named one": [[80, 64], (code, program) => {
             const type = program.array(program.int32, 3), gaps = program.array(program.int32, 2);
             const items = code.items(code.temporary(type), [1, 2, 3].map(n => ({ constant: program.number(n) })));
             code.unpackList(items, { width: 3, named: [[1, code.temporary(program.int32)]], skipped: code.temporary(gaps) });
         }],
     };
-    for (const [name, [bytes, write]] of Object.entries(cases)) {
-        const [, used, outcome] = cost((code, program) => {
-            const type = point(program);
+    for (const [name, [charges, write]] of Object.entries(cases)) {
+        const make = limits => {
+            const program = new Program(), code = program.code(), type = point(program);
             write(code, program, type, program.aggregate(type, [program.number(3), program.number(4)]));
-        });
-        assert.equal(outcome, "produced", name);
-        assert.equal(used, bytes, name);
+            return [program.evaluate(code.done("start"), limits), 64 + 16 * code.types.length];
+        };
+        const [full, frame] = make({});
+        assert.equal(full.run(), "produced", name);
+        let paid = frame;
+        for (const charge of charges) {
+            const [cut] = make({ bytes: paid + charge - 1 });
+            assert.equal(cut.run(), "refused: bytes", name);
+            assert.equal(cut.requested(), charge, name);
+            assert.deepEqual(cut.used().slice(1), [0, paid], name);
+            paid += charge;
+        }
+        assert.deepEqual(full.used().slice(1), [0, paid], name);
     }
+});
+
+test("a shortage while loading an owned argument returns the reserved frame", () => {
+    const make = limits => {
+        const program = new Program(), type = point(program), inner = program.code(), code = program.code();
+        inner.input(type);
+        const value = program.aggregate(type, [program.number(1), program.number(2)]);
+        code.call(inner.done("use"), [{ constant: value }]);
+        return program.evaluate(code.done("start"), limits);
+    };
+    const frames = 64 + 64 + 16;
+    for (const [resource, limit, spent, requested] of [["steps", 1, 1, 2], ["bytes", frames, 3, 64]]) {
+        const cut = make({ [resource]: limit });
+        assert.equal(cut.run(), "refused: " + resource);
+        assert.deepEqual(cut.used(), [spent, 0, frames]);
+        assert.equal(cut.requested(), requested);
+        assert.equal(cut.trail().length, 1);
+    }
+    const full = make({ bytes: frames + 64 });
+    assert.equal(full.run(), "produced");
+    assert.deepEqual(full.used().slice(1), [0, frames + 64]);
 });
 
 test("making the constant of a result has a cost and a limit", () => {
