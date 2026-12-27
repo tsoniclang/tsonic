@@ -1,6 +1,6 @@
 import type { Plan } from "../slots/plan.js";
 import { Edge, type EdgeWay, wayFailed, wayLeft } from "@core/bodies/edge";
-import { Empty, EnterBody, Possible, Raising, Replace, ResumeWaiting, Shorten, type StartId, Suspend } from "@core/bodies/ways";
+import { Empty, EnterBody, Possible, Returning, Breaking, Continuing, Replace, ResumeWaiting, Shorten, type StartId, Suspend } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
 import { rowAt, rowCount } from "@platform/list";
@@ -24,13 +24,13 @@ function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
     on(plan, id, routine);
     selectCases(plan, id, routine);
     const route = plan.code.route(answer.route);
-    if (is<Replace | Shorten>(site)) release(plan, id, route.first, null, routine);
+    if (is<Replace | Shorten>(site)) release(plan, null, route.first, null, routine);
     const to = route.to;
     if (is<ResumeWaiting>(to)) {
         const next = plan.code.route(plan.code.waiting(to.waiting).resume);
         depart(plan.code, next.to, false, routine);
     } else {
-        const leaving = is<Edge>(site) && site.way.same(wayLeft) && !is<Raising>(route.reason);
+        const leaving = is<Edge>(site) && site.way.same(wayLeft) && is<Returning | Breaking | Continuing>(route.reason);
         depart(plan.code, to, leaving, routine);
     }
     if (waiting !== null) routine.statements.add(new End());
@@ -81,7 +81,7 @@ export function handler(frame: Frame, scope: ScopeId, region: Region, routine: m
             const exit = frame.plan.code.exit(frame.plan.code.at(exits, j));
             if (!exit.scope.same(scope) || exit.first === null) continue;
             routine.statements.add(new SelectCase(scope.position, item.number, true));
-            release(frame.plan, start, exit.first, exit.after, routine);
+            release(frame.plan, scope, exit.first, exit.after, routine);
             routine.statements.add(new End());
         }
     }

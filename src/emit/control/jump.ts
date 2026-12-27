@@ -1,10 +1,11 @@
-import { AfterLoop, Caller, type Destination, LoopStep, Value } from "@core/bodies/ways";
+import { AfterLoop, Caller, type Destination, LoopBody, LoopStep, Value } from "@core/bodies/ways";
 import type { Routine } from "../../tree/routine.js";
-import { Goto, Label, giveResult, loopStep, loopDone, Return } from "../../tree/statement.js";
+import { Goto, Label, giveResult, loopTest, loopStep, loopDone, Return } from "../../tree/statement.js";
 
 // A result with storage transfers after the last protected scope has ended.
 export function jump(to: Destination, routine: mut<Routine>): void {
     if (is<AfterLoop>(to)) routine.statements.add(new Goto(new Label(to.loop.position, loopDone)));
+    else if (is<LoopBody>(to)) routine.statements.add(new Goto(new Label(to.loop.position, loopTest)));
     else if (is<LoopStep>(to)) routine.statements.add(new Goto(new Label(to.loop.position, loopStep)));
     else if (is<Caller>(to)) {
         const result = to.result;

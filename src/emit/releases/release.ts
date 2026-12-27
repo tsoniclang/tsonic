@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import { type ActionId, ByFlag, EndRemaining, Fields, IfReady, Install, Lose, Release, RunEnd, Select, Whole } from "@core/bodies/release";
 import { FailedEnd, Possible, type StartId, Value } from "@core/bodies/ways";
+import type { ScopeId } from "@core/storage/marks";
 import { Write } from "@core/operations/transfer";
 import { fieldAt } from "../../layout/class.js";
 import { Member, Reference } from "../../tree/expression.js";
@@ -67,27 +68,27 @@ function workAt(plan: Plan, id: ActionId, routine: mut<Routine>): void {
 }
 
 // The failed action is already consumed. Only its failure route can now run.
-function failedEnd(plan: Plan, source: StartId, id: ActionId, routine: mut<Routine>): void {
+function failedEnd(plan: Plan, handler: ScopeId | null, id: ActionId, routine: mut<Routine>): void {
     const action = plan.code.action(id);
     const points = plan.code.boundaries(action.scope);
-    const context = plan.code.start(source);
+    // The closed edge enters a new close. Its incoming context can differ
+    // from the one already bound to this action's FailedEnd.
+    const outcome = action.failure;
+    if (!is<Possible>(outcome)) throw new Error("Impossible failure of an end");
     for (let i: uint32 = 0; i < points.count; i += 1) {
         const at = plan.code.at(points, i);
         const start = plan.code.start(at);
         const site = start.site;
         if (!is<FailedEnd>(site) || !site.action.same(id)) continue;
         const answer = plan.code.answer(at);
-        if (!is<Possible>(answer)) continue;
-        const closing = start.closing;
-        const active = context.closing;
-        if (closing === null ? active !== null : active === null || !closing.same(active)) continue;
+        if (!is<Possible>(answer) || !answer.route.same(outcome.route)) continue;
         routine.fallible = true;
         routine.statements.add(new IfReleaseFailed(at.position));
         on(plan, at, routine);
         selectCases(plan, at, routine);
         const route = plan.code.route(answer.route);
         depart(plan.code, route.to, false, routine);
-        release(plan, at, route.first, null, routine);
+        release(plan, handler, route.first, protectedTail(plan, at, handler), routine);
         routine.statements.add(new Propagate(at.position));
         routine.statements.add(new End());
         return;
@@ -95,7 +96,19 @@ function failedEnd(plan: Plan, source: StartId, id: ActionId, routine: mut<Routi
     throw new Error("Missing failure start for an active end");
 }
 
-export function release(plan: Plan, start: StartId, first: ActionId | null, after: ActionId | null, routine: mut<Routine>): void {
+// The current finally cannot run again. The next outer one will run
+// while Propagate unwinds. Keep its suffix in that handler alone.
+function protectedTail(plan: Plan, start: StartId, handler: ScopeId | null): ActionId | null {
+    const exits = plan.code.exits(start);
+    for (let i: uint32 = 0; i < exits.count; i += 1) {
+        const exit = plan.code.exit(plan.code.at(exits, i));
+        if (handler !== null && exit.scope.same(handler)) continue;
+        if (plan.projection.region(exit.scope) !== null) return exit.first;
+    }
+    return null;
+}
+
+export function release(plan: Plan, handler: ScopeId | null, first: ActionId | null, after: ActionId | null, routine: mut<Routine>): void {
     let current = first;
     while (current !== null) {
         const id = current;
@@ -108,9 +121,9 @@ export function release(plan: Plan, start: StartId, first: ActionId | null, afte
             on(plan, id, routine);
             if (!needed) continue;
             routine.statements.add(new IfFlag(work.flag.position));
-            release(plan, start, work.yes, null, routine);
+            release(plan, handler, work.yes, null, routine);
             routine.statements.add(new Else());
-            release(plan, start, work.no, null, routine);
+            release(plan, handler, work.no, null, routine);
             routine.statements.add(new End());
             continue;
         }
@@ -121,7 +134,7 @@ export function release(plan: Plan, start: StartId, first: ActionId | null, afte
         if (needed) {
             routine.collecting = plan.projection.fails(id);
             workAt(plan, id, routine);
-            if (plan.projection.fails(id)) failedEnd(plan, start, id, routine);
+            if (plan.projection.fails(id)) failedEnd(plan, handler, id, routine);
         }
         if (is<ByFlag>(guard)) routine.statements.add(new End());
     }
