@@ -532,7 +532,8 @@ the selected native commands, launcher version, initial files, editor suffix
 and setup instructions.
 
 The C# command carries `share/tsonic-csharp` with its version and runtime,
-including the generated reader. The Rust wrapper carries the runtime crate
+including the generated pattern reader and the prepared SDK inspector
+`inspection/Fields.dll` alongside `inspection/Fields.cs`. The Rust wrapper carries the runtime crate
 with its versioned `Cargo.toml` and generated `pattern_reader.rs`. Each command
 package includes the frontend licence, its own `LICENSE` and the corresponding
 `NOTICE-dotnet.txt` or `NOTICE-rust.txt`. Verify the installed version.
