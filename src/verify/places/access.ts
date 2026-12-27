@@ -10,7 +10,7 @@ import type { Constant } from "../../core/storage/constant.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
-import { InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
+import { CaptureSlot, InputSlot, isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -23,7 +23,7 @@ import { landings, loanCells, positionCells, supportIn, usualIn } from "../state
 import type { Records } from "./records.js";
 import type { Comparisons } from "./demands.js";
 import { UseEvidence, liveUses } from "./uses.js";
-import { cuts, dependents, follows, independent, lockIdentity } from "./overlap.js";
+import { cuts, dependents, follows, independent, lockIdentity, viaFailedLoop } from "./overlap.js";
 import { Makers } from "../state/makers.js";
 import type { Scopes } from "../state/scopes.js";
 import { Storage } from "../state/storage.js";
@@ -367,7 +367,8 @@ export class Ledger {
             for (let at: uint32 = 0; at < rowCount(places); at += 1) {
                 const row: Reached = rowAt(places, at);
                 const separate = independent(entry);
-                const all = this.supports.cells.union(separate ? place.way.through : used, row.way.through);
+                const relay = separate && !isLoop(this.body.rows.slots.at(this.rootOf(cell)));
+                const all = this.supports.cells.union(relay ? place.way.through : used, row.way.through);
                 const needed = this.supports.cells.union(separate ? place.way.needs : needs, row.way.needs);
                 addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view)));
             }
@@ -473,7 +474,7 @@ export class Ledger {
         const entry = this.supports.entry(id);
         const root = this.rootOf(entry.region);
         const owner: Slot = this.body.rows.slots.at(root);
-        if (!owner.content.owned() || this.evidence.guard(owner.type)) return false;
+        if (!owner.content.owned() || is<CaptureSlot>(owner.role) || this.evidence.guard(owner.type)) return false;
         if (!this.storage.behind(entry.region)) return true;
         const role = owner.role;
         if (!is<InputSlot>(role)) return false;
@@ -488,14 +489,18 @@ export class Ledger {
         const support = this.supportOf(held, cell);
         const count = this.supports.entryCount(support);
         this.work += 1 + count;
+        const certain = this.guards.at(slot.position) !== 0;
+        const guard = certain && this.body.rows.slots.at(slot).content.owned();
         let lost = new IdList<Entry>();
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = this.supports.entryId(support, i);
-            if (this.supports.entry(id).status.cut !== null || this.supported(slot, id, crossings)) continue;
+            const entry = this.supports.entry(id);
+            if (entry.status.cut !== null || (!guard && this.supported(slot, id, crossings))) continue;
+            if (!certain && viaFailedLoop(this, entry)) continue;
             lost.append(id);
         }
-        if (lost.count() === 0 || follows(this, held, cell, support)) return;
-        if (this.guards.at(slot.position) !== 0) {
+        if (lost.count() === 0) return;
+        if (certain) {
             this.unlocked.append(slot);
             return;
         }

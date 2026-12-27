@@ -14,7 +14,7 @@ import type { Operation, OperationId, OperationRow } from "../../core/operations
 import { type Parts, Unpack } from "../../core/operations/parts.js";
 import { Split } from "../../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
-import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { RegionId, Regions } from "../../flow/regions.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Course } from "../effects/course.js";
@@ -72,6 +72,18 @@ export function follows(ledger: mut<Ledger>, held: Lending, cell: RegionId, supp
         const source = ledger.supports.needs(held.get(cells.at(0)) ?? noSupport());
         const needs = ledger.supports.needs(support);
         if (ledger.supports.cells.contains(source, cell) || ledger.supports.cells.contains(needs, cells.at(0))) return true;
+    }
+    return false;
+}
+
+// A read can pass through a failed loop source without depending on its continuing authority.
+export function viaFailedLoop(ledger: mut<Ledger>, entry: Entry): boolean {
+    for (let i: uint32 = 0; i < ledger.unlocked.count(); i += 1) {
+        const slot = ledger.unlocked.at(i);
+        ledger.work += 1;
+        if (!isLoop(ledger.body.rows.slots.at(slot))) continue;
+        const cells = ledger.storage.ofSlot(slot);
+        if (cells.count() === 1 && ledger.supports.cells.contains(entry.way.through, cells.at(0))) return true;
     }
     return false;
 }
