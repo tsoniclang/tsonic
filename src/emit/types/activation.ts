@@ -11,7 +11,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/c
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { runtimeHead, runtimeStoredcell, runtimeUnopened, runtimeAddress, runtimeBase, runtimeBeginsequence, runtimeFailure, runtimeMakeframe, runtimePlaceas, runtimePlaceat, runtimeRunframe,
+import { runtimeAddressof, runtimeHead, runtimeStoredcell, runtimeUnopened, runtimeAddress, runtimeBase, runtimeBeginsequence, runtimeFailure, runtimeMakeframe, runtimePlaceas, runtimePlaceat, runtimeRunframe,
     runtimeStep, runtimeStepped, runtimeSuspended } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
@@ -20,7 +20,7 @@ import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
-import { applied, applied2, runtimeCall3 } from "../adapters/apply.js";
+import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
 import { captureCount, capturedInput, environmentPointer, settleCaptures } from "./environment.js";
 import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, member, method0, method1, named, reference,
@@ -307,6 +307,16 @@ function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incomi
     return move(statements);
 }
 
+// A nested visitor can capture this address for the step, but cannot capture a frame with wildcard origins.
+function stepPlace(frame: mut<Frame>, source: Source, self: Id<Binding>, form: Id<Type>): ExpressionId {
+    const place = reference(frame.link.tree, self);
+    if (!source.visits || !(source.layout.frameReads(source.body) || source.layout.frameChanges(source.body))) return place;
+    const address = runtimeCall(frame.link, runtimeAddressof, place);
+    const type = frame.link.runtimeType(runtimeAddress);
+    const at = frame.keep(address, type);
+    return applied(frame.link, runtimePlaceat, form, at);
+}
+
 // The function of the source for a body that waits or that gives a sequence. It adds the struct of the frame and the function with
 // the code.
 export function activation(link: mut<Link>, program: Program, layout: Layout, body: uint32): Routine {
@@ -320,7 +330,9 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
     const inner = innerType(source);
     let frame = new Frame(link, code.body.slotCount());
     const self = frame.link.tree.bindings.add(new Binding("frame"));
-    frame.fields.frame = self;
+    const form = frameType(frame.link, body);
+    const place = stepPlace(frame, source, self, form);
+    frame.fields.frame = place;
     let extra = new IdList<Parameter>();
     const arrow = arrowOf(frame.link, body);
     if (arrow !== null && captureCount(program, arrow) !== 0) {
@@ -334,7 +346,6 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
     let incoming = new Incoming(frame.link, source, extra);
     slotFields(frame, source, plan);
     let inputs = new IdList<Parameter>();
-    const form = frameType(frame.link, body);
     inputs.append(frame.link.tree.parameters.add(new Parameter(conventionChange, self, form)));
     frame.loop = source.looped ? loopParameter(frame.link, inputs) : null;
     writeStatements(frame, source, plan);

@@ -8,7 +8,7 @@ import { Evaluate, If, type Statement } from "../../tree/statement.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { endKnown } from "../types/environment.js";
 import { ending } from "./ending.js";
-import { type ExpressionId, member, method0, reference } from "../frame/expression.js";
+import { type ExpressionId, member, method0 } from "../frame/expression.js";
 import type { Flags } from "./flags.js";
 import type { Frame } from "../frame/frame.js";
 import { whole } from "../slots/operand.js";
@@ -81,8 +81,7 @@ export function release(frame: mut<Frame>, source: Source, flags: Flags, id: Act
     if (is<IfReady>(condition)) {
         const home = frame.fields.frame;
         if (home === null) throw new Error("Expected an item home");
-        const self = reference(frame.link.tree, home);
-        const base = member(frame.link.tree, self, "base");
+        const base = member(frame.link.tree, home, "base");
         ready = member(frame.link.tree, base, "value");
         guard = member(frame.link.tree, ready, "there");
     }

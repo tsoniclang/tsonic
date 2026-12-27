@@ -4,7 +4,6 @@ import type { SlotId } from "@core/storage/slot";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { TakenNames } from "../../selection/taken.js";
-import type { Binding } from "../../tree/binding.js";
 import type { Type } from "../../tree/type.js";
 import type { ExpressionId } from "../frame/expression.js";
 
@@ -23,8 +22,8 @@ export class FrameField implements ImplicitlyCopyable {
 }
 
 export class FrameFields {
-    // The name of the frame in the function with the code. Null for a body that does not wait, which has no fields.
-    frame: Id<Binding> | null;
+    // The place of the frame in the function with the code. Null for a body that does not wait, which has no fields.
+    frame: ExpressionId | null;
     private rows: List<FrameField>;
     private names: TakenNames;
     // By slot: one more than its field, or zero.

@@ -35,8 +35,7 @@ export function innerType(source: Source): TypeId {
 export function basePart(frame: mut<Frame>, name: string): ExpressionId {
     const own = frame.fields.frame;
     if (own === null) throw new Error("A body that waits without a frame");
-    const self = reference(frame.link.tree, own);
-    const base = member(frame.link.tree, self, "base");
+    const base = member(frame.link.tree, own, "base");
     return member(frame.link.tree, base, name);
 }
 

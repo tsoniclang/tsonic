@@ -232,8 +232,7 @@ export class Frame {
         const frame = this.fields.frame;
         if (frame === null) return null;
         const name = this.fields.add(wanted, type, value);
-        const self = reference(this.link.tree, frame);
-        return member(this.link.tree, self, name);
+        return member(this.link.tree, frame, name);
     }
 
     // What stands for a slot: its variable, the place behind the pointer in it, or a field of an environment.
@@ -390,9 +389,8 @@ export class Frame {
                 if (is<Variable>(last) && last.binding.same(row.binding)) return;
             }
         } else if (is<Member>(row) && this.fields.count() !== 0) {
-            const base = this.link.tree.expressions.at(row.value);
             const field = this.fields.row(this.fields.count() - 1);
-            if (is<Reference>(base) && base.binding.same(frame) && field.name === row.name) return;
+            if (row.value.same(frame) && field.name === row.name) return;
         }
         throw new Error("Expected storage at function entry or in the frame");
     }
