@@ -361,6 +361,7 @@ this list against the checkout in both directions.
       libraries/
         libraries.test.mjs
       programs/
+        checked.test.mjs
         union-storage.test.mjs
         memory.test.mjs
         programs.test.mjs

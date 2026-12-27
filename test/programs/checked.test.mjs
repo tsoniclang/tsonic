@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { providerProject } from "../support/project.mjs";
+
+const { shutdown } = await import(new URL("../test/cases/command/shutdown.mjs", import.meta.resolve("@tsonic/host/build")));
+
+function trace({source, trace, code, error}) {
+    const cwd = providerProject(source, [
+        ["node-csharp",process.env.TSONIC_NODE_CSHARP ?? resolve("../node-csharp")],
+        ["globals-csharp",process.env.TSONIC_GLOBALS_CSHARP ?? resolve("../globals-csharp")]
+    ]);
+    const options = {cwd, timeout:90000, encoding:"utf8"};
+    execFileSync("dotnet",["restore","Example.csproj","--disable-parallel"],options);
+    execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],options);
+    execFileSync("dotnet",["build","Example.csproj","-c","Release","--no-restore","--disable-build-servers"],options);
+    const run = spawnSync("dotnet",["bin/Release/net11.0/Example.dll"],{...options,timeout:15000});
+    if (run.error) throw run.error;
+    assert.equal(run.status,code,run.stderr);
+    if (error) assert.ok(run.stderr.includes(error),run.stderr);
+    else assert.equal(run.stderr,"");
+    assert.equal(readFileSync(join(cwd,"trace"),"utf8"),trace);
+}
+
+for (const sample of shutdown) test("shutdown " + sample.name, () => trace(sample));
+
+// The child cannot complete on its own. A waiting close would time out.
+// The iterator's failure bypasses the enclosing source catch during close.
+for (const departure of ["break;",'throw new Error("body");']) {
+    test("C# closes a pending child before the iterator's failing end on " + departure, () => trace({
+        code:0,
+        trace:"start\nitem\nchild\nend\ncleanup\n",
+        source:`import { appendFileSync } from "node:fs";
+import { setImmediate } from "node:timers/promises";
+async function child(): Task<void> {
+    appendFileSync("trace","start\\n");
+    try { while (true) await setImmediate(); }
+    finally { appendFileSync("trace","child\\n"); }
+}
+async function* stream(): AsyncSequence<int32> {
+    try {
+        try {
+            const pending = child();
+            yield 1;
+            await pending;
+        } finally {
+            appendFileSync("trace","end\\n");
+            throw new Error("cleanup");
+        }
+    } catch (error) { appendFileSync("trace","caught inside\\n"); }
+}
+export async function main(): Task<void> {
+    try {
+        for await (const n of stream()) {
+            if (n === 1) appendFileSync("trace","item\\n");
+            ${departure}
+        }
+    } catch (error) { appendFileSync("trace",error.message + "\\n"); }
+}`
+    }));
+}
+
+test("entry loans survive continue, break and their finalizers", () => trace({
+    code:0,
+    trace:"aA\nbB\n",
+    source:`import { appendFileSync } from "node:fs";
+export function main(): void {
+    let map = new Map<string,string>();
+    map.set("a","A"); map.set("b","B"); map.set("c","C");
+    for (const {key,value} of map) {
+        try { if (key === "a") continue; break; }
+        finally { appendFileSync("trace",key + value + "\\n"); }
+    }
+}`
+}));
+
+test("a call retains its first argument across the second argument's wait", () => trace({
+    code:0,
+    trace:"local!\ninline!\n",
+    source:`import { appendFileSync } from "node:fs";
+import { setImmediate } from "node:timers/promises";
+class Name {
+    text:string;
+    constructor(text:string) { this.text = text; }
+}
+function log(value: Name, suffix:string): void {
+    appendFileSync("trace",value.text + suffix + "\\n");
+}
+async function step(): Task<string> { await setImmediate(); return "!"; }
+export async function main(): Task<void> {
+    const local = new Name("local");
+    log(local,await step());
+    log(new Name("inline"),await step());
+}`
+}));

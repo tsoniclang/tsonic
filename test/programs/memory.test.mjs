@@ -1,34 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
-
-function stage(folder, name) {
-    const provider = join(folder,"node_modules/@tsonic",name);
-    const common = join(process.env.TSONIC_LIBRARIES ?? resolve("../libs"),name);
-    mkdirSync(provider,{recursive:true});
-    cpSync(join(common,"src"),join(provider,"src"),{recursive:true});
-    for (const file of ["package.json","tsonic.json",name + ".csproj"])
-        copyFileSync(join(common,file),join(provider,file));
-    return "@tsonic/" + name;
-}
+import { application, providerProject } from "../support/project.mjs";
 
 function client(name, source, extra = []) {
-    const folder = mkdtempSync(join(tmpdir(),"tsonic storage "));
-    mkdirSync(join(folder,"src"));
-    application(folder);
-    const keys = [name, ...extra].map(item => stage(folder, item));
-    const dependencies = Object.fromEntries(keys.map(key => [key, "*"]));
-    writeFileSync(join(folder,"package.json"),JSON.stringify({private:true,dependencies}));
-    writeFileSync(join(folder,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    writeFileSync(join(folder,"src/main.ts"),source);
-    const project = join(folder,"Example.csproj");
-    const reference = keys.map(key =>
-        `<ProjectReference Include="node_modules/${key}/${key.split("/")[1]}.csproj" />`).join("\n");
-    writeFileSync(project,readFileSync(project,"utf8").replace("</ItemGroup>",reference + "</ItemGroup>"));
+    const root = process.env.TSONIC_LIBRARIES ?? resolve("../libs");
+    const folder = providerProject(source,[name,...extra].map(key => [key,join(root,key)]));
     const options = {cwd:folder,timeout:60000};
     execFileSync("dotnet",["restore","Example.csproj"],options);
     execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],options);

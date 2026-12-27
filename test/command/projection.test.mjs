@@ -524,3 +524,16 @@ test("changing just an empty exit's destination breaks the client trace", () => 
         {cwd, timeout:90000, encoding:"utf8"});
     assert.equal(wrong.status, 23, wrong.stdout + wrong.stderr);
 });
+
+test("only a selected signature demands the provider of an otherwise unused Holder", () => {
+    const cwd = library(["run"], `import { Holder } from "./edge";
+export function run(): int32 { return 42; }
+export function discarded(x: Holder<int32>): void {}`);
+    writeFileSync(join(cwd,"src/edge.ts"),"export declare class Holder<T> { private data: T[]; }");
+    writeFileSync(join(cwd,"src/edge.rules.json"),JSON.stringify({Holder:{category:"owner",release:"platform"}}));
+    run(cwd,`class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
+    writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run","discarded"]}}}}));
+    const result = command(cwd,"build",1);
+    assert.match(result,/CSHARP_LINK/);
+    assert.match(result,/edge|Holder/);
+});
