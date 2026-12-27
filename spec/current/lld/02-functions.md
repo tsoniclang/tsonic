@@ -47,7 +47,7 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 | lowering/statements/loops | Initializer, guarded body, step and targeted exits | Loop analysis |
 | lowering/statements/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
 | lowering/statements/lower | Typed body traversal, scopes, returns and body construction | Syntax |
-| verify/state/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
+| verify/state/evidence | `Evidence` describes the source and constants. `constantType(id)` gives the type at the use. The shared `core/storage/constant.storedType(row)` reads the type carried by the row, with null only for text. In that case use the prepared string type. | Reports |
 | verify/effects/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
 | verify/effects/outcome | Whether one operation can fail and whether it can complete, given the effects and what the walk asks for | Reachability |
 | verify/checks/scan | [The errors that leave one body](08-failure.md#5-effects), and the bodies that it names | Order of the bodies |
