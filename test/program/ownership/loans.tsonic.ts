@@ -82,6 +82,15 @@ export function edgesTo(flow: LoanFlow, node: uint32): Uint32Vector {
     for (let edge = flow.firstTo(node); edge !== 0; edge = flow.nextTo(edge)) found.append(edge - 1);
     return move(found);
 }
+export function lentSteps(flow: LoanFlow, node: uint32): Uint32Vector {
+    let found = new Uint32Vector(0xffff_ffff);
+    for (let edge = flow.firstFrom(node); edge !== 0; edge = flow.nextFrom(edge)) {
+        const place = flow.edge(edge - 1).place;
+        if (place !== null) found.append(place.steps);
+    }
+    return move(found);
+}
+
 export function beginning(flow: LoanFlow, edge: uint32): uint32 { return flow.edge(edge).from; }
 // `lends` for an edge with a place, else `same`, `part`, or `crossing part`.
 export function kindOf(flow: LoanFlow, edge: uint32): string {

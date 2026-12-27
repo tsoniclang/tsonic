@@ -288,3 +288,18 @@ test("an unselected signature alone does not demand its native class", () => {
     assert.deepEqual([...api.selectedExternals(program, "entry", "run")], []);
     assert.deepEqual([...api.selectedExternals(program, "entry", "discarded")], ["Holder"]);
 });
+
+test("a returned loan through a field reaches just the selected capture and its source", () => {
+    const program = compile(`
+class Point { x: int32; constructor(x: int32) { this.x = x; } }
+class View { readonly p: borrow<Point, p>; constructor(p: Point) { this.p = p; } }
+function read(watched: Point): int32 { return watched.x; }
+function pick(a: Point): borrow<Point> { return a; }
+function use(p: Point): int32 { const view = new View(p); return read(pick(view.p)); }
+function call(f: () => int32): int32 { return f(); }
+export function one(): int32 { const left = new Point(1); return call(() => use(left)); }
+export function two(): int32 { const right = new Point(2); return call(() => use(right)); }
+`);
+    assert.deepEqual([...api.selectedOrigins(program, "one")], ["left", "left"]);
+    assert.deepEqual([...api.selectedOrigins(program, "two")], ["right", "right"]);
+});

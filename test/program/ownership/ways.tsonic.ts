@@ -1,7 +1,7 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
-import type { Body } from "../../../src/core/bodies/body.js";
+import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Action, EndRemaining, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
 import { neverFails, type Verified } from "../../../src/core/bodies/verified.js";
 import { Advance, Element, Entry, Produce } from "../../../src/core/operations/control.js";
@@ -9,6 +9,7 @@ import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js"
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../src/platform/list.js";
+import type { LoanFlow } from "../../../src/program/loans/flow.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
@@ -270,4 +271,32 @@ export function traversals(program: Program): List<Traversal> {
         }
     }
     return move(result);
+}
+
+// Both exports use the same field and the same reader. Look through every
+// body, even an unselected one, so an extra incoming edge is observable.
+export function selectedOrigins(program: Program, entry: string): List<string> {
+    const selected = named(program, "entry", entry);
+    const flow: borrow<LoanFlow> = selected.loans;
+    let marks = zeros(flow.nodes.count());
+    for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
+        const rows: borrow<BodyRows> = selected.bodies.code(program, i).body.rows;
+        for (let n: uint32 = 0; n < rows.slots.count(); n += 1) {
+            const slot = new Id<Slot>(n);
+            const name = rows.slots.at(slot).name;
+            if (name !== null && name.text !== null && name.text === "watched") marks.replace(flow.nodes.slot(i, slot), 1);
+        }
+    }
+    flow.towardsOrigins(marks, zeros(flow.edgeCount()));
+    let origins = createList<string>();
+    for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
+        const rows: borrow<BodyRows> = selected.bodies.code(program, i).body.rows;
+        for (let n: uint32 = 0; n < rows.slots.count(); n += 1) {
+            const slot = new Id<Slot>(n);
+            const name = rows.slots.at(slot).name;
+            if (name === null || name.text === null || marks.at(flow.nodes.slot(i, slot)) === 0) continue;
+            if (name.text === "left" || name.text === "right") appendRow(origins, name.text);
+        }
+    }
+    return move(origins);
 }
