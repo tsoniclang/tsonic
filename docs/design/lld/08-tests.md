@@ -43,7 +43,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/output/emit/control/conditions.test.mjs | programs of the frontend that rely on a condition with several parts: with each member of the union, everything that is made ends once. STEP=1 takes all conditions with up to three tests. The same for a write behind a condition, with a change in between | |
 | test/output/emit/releases/known-arms.test.mjs | programs of the frontend with a union that has an arm that has to be finished: each object ends exactly once, for every answer of the conditions | |
 | test/output/emit/values/number-bounds.test.mjs | functions with a bound such as `int32 \| float64`: every operation with every pair of numeric types, and generated bodies, against the same body with the type written into it. EVERY=1 takes all pairs, COUNT and FROM choose the generated bodies | |
-| test/programs/examples/examples.test.mjs, test/programs/examples/recorder.test.mjs, with `examples/recorder/` | the programs of `examples`, and one larger program | |
+| test/programs/examples/examples.test.mjs, test/programs/examples/recorder.test.mjs, with `test/support/recorder.mjs` reading `test/programs/examples/recorder/` | the programs of `examples`, and one larger program | |
 | test/cost/pairs.test.mjs | compare the five shared cost groups and the JavaScript async depths with handwritten implementations | section 6 |
 | test/cost/cost.test.mjs, with `cost/` | results and output checks for local and worker programs | |
 | test/architecture/declarations.test.mjs, test/architecture/dist.test.mjs | package declarations in `compiler/target.d.ts`, the initial and writable `test` flag, and whether `dist` matches the sources | |
