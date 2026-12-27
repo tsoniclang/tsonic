@@ -141,15 +141,57 @@ test("the design names every file of the build, the launcher and the comparisons
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
 
-test("every code of the compiler has a number of its own, a row in the handbook and a sentence in the command", () => {
-    const issues = [...readFileSync("src/diagnostics/codes.ts", "utf8").matchAll(/^export const issue([A-Z]+\d+) = new [\w<>]+\("([A-Z]+\d+)", (\d+)\);$/gm)];
-    assert.ok(issues.length > 100);
-    assert.equal(issues.length, readFileSync("src/diagnostics/codes.ts", "utf8").split("export const issue").length - 1);
-    for (const [, name, code] of issues) assert.equal(name, code);
-    const twice = values => values.filter((value, position) => values.indexOf(value) !== position);
-    assert.deepEqual([twice(issues.map(([, , code]) => code)), twice(issues.map(([, , , number]) => number))], [[], []]);
+function declaredCodes(source) {
+    const names = new Set(), numbers = new Set();
+    for (const line of source.split("\n").filter(line => /^export const\b/.test(line))) {
+        const row = /^export const issue([A-Z]+\d{2}) = new (?:Code<\w+>|DiagnosticCode)\("([A-Z]+\d{2})", (\d+)\);$/.exec(line);
+        assert.ok(row, line);
+        const [, name, code, number] = row;
+        assert.equal(name, code, "mismatched code " + name);
+        assert.ok(!names.has(code), "duplicate code " + code);
+        assert.ok(!numbers.has(Number(number)), "duplicate number " + number);
+        names.add(code);
+        numbers.add(Number(number));
+    }
+    assert.ok(names.size > 0, "missing diagnostic declarations");
+    return [...names];
+}
+
+// A range like OP01–03 includes both ends. Its second number belongs to the same family.
+function missingCodes(codes, documents) {
+    const found = new Set();
+    for (const page of documents) {
+        for (const [code] of page.matchAll(/\b[A-Z]+\d{2}\b/g)) found.add(code);
+        for (const [, family, low, high] of page.matchAll(/\b([A-Z]+)(\d{2})–(\d{2})\b/g)) {
+            for (let value = Number(low); value <= Number(high); value += 1) {
+                found.add(family + String(value).padStart(2, "0"));
+            }
+        }
+    }
+    return codes.filter(code => !found.has(code));
+}
+
+const declarations = readFileSync(join(root, "src/diagnostics/codes.ts"), "utf8");
+
+test("every diagnostic has a unique number and appears in the current specification and handbook", () => {
+    const codes = declaredCodes(declarations);
+    assert.ok(codes.length > 100);
+    const current = pages.filter(page => page.startsWith(join("spec", "current") + "/"));
+    assert.deepEqual(missingCodes(codes, current.map(page => readFileSync(join(root, page), "utf8"))), []);
     const rows = new Set([...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]));
-    assert.deepEqual(issues.map(([, , code]) => code).filter(code => !rows.has(code)), []);
+    assert.deepEqual(codes.filter(code => !rows.has(code)), []);
+});
+
+test("diagnostic coverage rejects a missing token, a shortened range and incorrect declarations", () => {
+    const codes = ["CAP04", "OP01", "OP02", "OP03"];
+    assert.deepEqual(missingCodes(codes, ["CAP04, OP01–03"]), []);
+    assert.deepEqual(missingCodes(codes, ["CAP040 XCAP04 OP01–03"]), ["CAP04"]);
+    assert.deepEqual(missingCodes(codes, ["CAP04 OP01–02 DROP03"]), ["OP03"]);
+    assert.deepEqual(missingCodes(codes, ["CAP04 OP01–CAP03"]), ["OP02", "OP03"]);
+    const code = 'export const issueCAP04 = new DiagnosticCode("CAP04", 9);';
+    assert.throws(() => declaredCodes(code.replace('"CAP04"', '"CAP03"')), /mismatched code CAP04/);
+    assert.throws(() => declaredCodes(code + "\n" + code.replace("9", "10")), /duplicate code CAP04/);
+    assert.throws(() => declaredCodes(code + "\n" + code.replaceAll("CAP04", "CAP03")), /duplicate number 9/);
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
