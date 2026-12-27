@@ -98,7 +98,8 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         const value = taken(tree, ending.frame, program, op.value);
         const ready = paths.ready;
         if (value === null || ready === null) throw new Error("Missing ready item");
-        const policy = ending.frame.layout.releasePolicy(code.body.slot(ready).type);
+        // A synchronous request always claims its item before another close.
+        const policy: uint32 = ending.frame.waits ? ending.frame.layout.releasePolicy(code.body.slot(ready).type) : 0;
         out.append(tree.addStatement(new Offer(value, policy, closed)));
     } else if (is<Start>(op)) out.append(tree.addStatement(new Offer(null, 0, closed)));
     else throw new Error("Expected a suspension");

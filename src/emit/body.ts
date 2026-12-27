@@ -141,7 +141,9 @@ export class Writer {
         const code: borrow<Verified> = this.ending.code;
         const op = code.body.row(id).operation;
         const action = is<Call>(op) ? launch(tree, this.ending, program, id, statement) : statement;
-        const failed = this.ending.block(tree, starts(code, id, wayFailed), false);
+        const errors = is<Call>(op) && this.ending.inputs.at(id.position) === 2 && !code.fails(id)
+            ? this.ending.shortened(id) : starts(code, id, wayFailed);
+        const failed = this.ending.block(tree, errors, false);
         if (failed === null && is<Assign>(action) && this.frame.uses.nested(id) && !tree.bindings.at(action.target).manual) {
             tree.substitute(action.target, action.value);
             return;
@@ -149,7 +151,7 @@ export class Writer {
         const output = tree.addStatement(action);
         if (failed === null) {
             out.append(output);
-            if (is<Call>(op) && starts(code, id, wayCompleted).count() === 0) this.ending.stop(tree, out);
+            if (is<Call | Copy | Borrow | Move>(op) && starts(code, id, wayCompleted).count() === 0) this.ending.stop(tree, out);
         } else {
             const completes = starts(code, id, wayCompleted).count() !== 0;
             out.append(tree.addStatement(new Guarded(output, failed, completes)));

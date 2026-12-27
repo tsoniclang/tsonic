@@ -38,9 +38,12 @@ function literal(value, type) {
 
 const scalar = /^(?:[iu](?:8|16|32|64)|bool|f32|f64|tsonic_runtime::(?:B?F16|Text))$/;
 
-export function unionAnswers(project) {
+export function resultAnswers(project) {
     const variants = project.files.flatMap(file => file.variants);
-    const implementations = [];
+    // The invocation has no expected answer. An error-only program can
+    // still have a nominal success type, including inside Task or Owned.
+    const implementations = project.manifest.types.filter(row => row.category === "class").map(row =>
+        'impl Answer for crate::types::' + row.name + ' { fn json(&self) -> String { panic!("class result needs a public projection") } }');
     for (const [type, arms] of Map.groupBy(variants, row => row.owner)) {
         if (!arms.every(arm => scalar.test(arm.payload))) continue;
         const cases = arms.map(arm => "Self::" + arm.name + "(item) => item.json(),");
@@ -95,7 +98,6 @@ export function invocation(project, call) {
         ? "finish(async { use tsonic_runtime::task::Delivery::*; match " + handle +
           ".wait().await { Delivered(value) => Ok(value), Failed(e) => Err(e), Closed(_) => unreachable!() } })"
         : "enter(|| " + result + ")";
-    const success = Object.hasOwn(call, "throws") ? 'panic!("expected an error")' : "answer(value)";
     return locals.join("\n") + "\n    match tsonic_runtime::start::" + entered +
-        " { Ok(value) => " + success + ", Err(error) => failed(error) }";
+        " { Ok(value) => answer(value), Err(error) => failed(error) }";
 }

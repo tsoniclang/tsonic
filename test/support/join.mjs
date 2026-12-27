@@ -5,7 +5,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCalls, execute, runtime } from "./build.mjs";
 import { miri } from "./miri.mjs";
-import { invocation, unionAnswers } from "./emission.mjs";
+import { invocation, resultAnswers } from "./emission.mjs";
 
 const heap = fileURLToPath(new URL("./heap.rs", import.meta.url));
 
@@ -53,6 +53,9 @@ impl Answer for tsonic_runtime::Text {
         result
     }
 }
+impl<T: Answer> Answer for tsonic_runtime::Owned<T> {
+    fn json(&self) -> String { self.get().json() }
+}
 impl<T: Answer> Answer for Option<T> {
     fn json(&self) -> String { self.as_ref().map_or_else(|| String::from("null"), Answer::json) }
 }
@@ -82,7 +85,7 @@ function client(folder, row) {
             if (row.output.support) warm.push("    crate::boundary::prepare();");
             const finish = row.output.support ? "\n        crate::boundary::finish();" : "";
             const calls = row.calls.map(call => "    measure(|| {\n" + invocation(row.output, call) + finish + "\n    });");
-            text += "\npub mod ts0_client {\n" + support + unionAnswers(row.output) + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n}\n";
+            text += "\npub mod ts0_client {\n" + support + resultAnswers(row.output) + "\npub fn client(measure: fn(fn())) {\n" + [...warm, ...calls].join("\n") + "\n}\n}\n";
         }
         writeFileSync(path, text);
     }

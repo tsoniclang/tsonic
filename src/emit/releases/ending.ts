@@ -1,4 +1,4 @@
-import { type ActionId, ByFlag, IfReady, Install, Lose, type Release, RunEnd, Select, AfterLoop, Caller, CallerError,
+import { type ActionId, ByFlag, EndRemaining, IfReady, Install, Lose, type Release, RunEnd, Select, AfterLoop, Caller, CallerError,
     Closer, Completed, type Context, Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace,
     ResumeWaiting, type RouteId, Shorten, Start, type StartId, Stop } from "@core/bodies/release";
 import { Id } from "@base/identity/id";
@@ -81,7 +81,10 @@ export class Ending {
         this.inputs = releasedInputs(program, code, frame.layout.releasing);
     }
 
-    shortensThrows(id: OperationId): boolean {
+    // The collection helper detaches and finishes the entire range, including
+    // a pending installation. Its Err belongs to the action, not the call.
+    shortened(id: OperationId): IdList<Start> {
+        let failures = new IdList<Start>();
         const starts = this.code.starts(id);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const start = this.code.at(starts, i);
@@ -89,9 +92,10 @@ export class Ending {
             const answer = this.code.answer(start);
             if (!is<Possible>(answer)) continue;
             const action = this.code.route(answer.route).first;
-            if (action !== null && this.plan.fails(action)) return true;
+            if (action === null || !is<EndRemaining>(this.code.action(action).work)) throw new Error("Missing detached range");
+            if (this.plan.fails(action)) failures.append(failedEnd(this.code, action, this.code.start(start)));
         }
-        return false;
+        return move(failures);
     }
 
     block(tree: mut<Tree>, ids: IdList<Start>, closed: boolean): Block | null {
@@ -308,9 +312,16 @@ export class Ending {
         return detached(tree, this.frame, code, release.place, read);
     }
 
+    private fallibleType(id: ActionId): boolean {
+        const work = this.code.action(id).work;
+        if (is<RunEnd>(work)) return this.frame.layout.releasing.throws(this.code.release(work.step).type);
+        if (is<Lose>(work) && is<Value>(work.result)) return this.frame.layout.releasing.throws(this.code.body.slot(work.result.slot).type);
+        throw new Error("Missing type for a released owner");
+    }
+
     private end(tree: mut<Tree>, id: ActionId, value: Id<Expression> | null, at: Position, out: mut<IdList<Statement>>): void {
         if (!this.plan.fails(id)) {
-            const statement: Statement = value === null ? new End(null, null) : new Destroy(value, false);
+            const statement: Statement = value === null || this.fallibleType(id) ? new End(value, null) : new Destroy(value, false);
             out.append(tree.addStatement(statement));
             return;
         }

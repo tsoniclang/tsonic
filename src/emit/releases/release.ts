@@ -23,7 +23,7 @@ export function releasedInputs(program: Program, code: Verified, releasing: Rele
             if (releasing.has(payload)) inputs.replace(i, releasing.throws(payload) ? 2 : 1);
         }
         const element = releasedElement(program.types, op);
-        if (element !== null && releasing.has(element)) inputs.replace(i, 1);
+        if (element !== null && releasing.has(element)) inputs.replace(i, releasing.throws(element) ? 2 : 1);
     }
     return move(inputs);
 }
