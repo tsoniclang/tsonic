@@ -157,7 +157,7 @@ export function frameSlots(plan: Plan, row: mut<Routine>): void {
 }
 
 export function directIterator(row: Routine): boolean {
-    if (!row.iterator || row.captures.count !== 0 || row.environments.count !== 0 || row.fallible) return false;
+    if (!row.iterator || row.captures.count !== 0 || row.cells.count !== 0 || row.fallible) return false;
     for (const id of row.inputs) if (row.slots[id].mode !== "") return false;
     for (const slot of row.slots) {
         if (slot.type.storage() || slot.type.address || slot.type.borrowed || slot.type.view) return false;

@@ -25,7 +25,7 @@ function paired(row: Routine, index: uint32, ready: Set<uint32>): uint32 | null 
 function immediate(row: Routine, ready: Set<uint32>): Map<uint32, uint32> | null {
     const outcome = row.outcome;
     if (outcome === null || row.result.item !== "" || row.iterator || row.captures.count !== 0 ||
-        outcome.storage() || outcome.address || row.environments.count !== 0) return null;
+        outcome.storage() || outcome.address || row.cells.count !== 0) return null;
     let pairs = new Map<uint32, uint32>();
     for (let i: uint32 = 0; i < row.statements.count; i += 1) {
         const item: borrow<Statement> = row.statements[i];

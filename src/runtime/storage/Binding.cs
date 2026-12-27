@@ -74,19 +74,20 @@ internal struct Binding : PendingAction
         unsafe
         {
             T* block = Allocation.Create<T>(1);
-            *block = value;
-            return new Binding(delivery) { payload = block, finish = &Work<Action>.Dispatch, allocated = true };
+            // A fresh block holds one T until Consume or the last pending step.
+            var binding = Local<T, Action>(delivery, ref *block, value);
+            binding.allocated = true;
+            return binding;
         }
     }
 
-    internal static Binding Local<T>(uint target, ref T frame, T value) where T : unmanaged, PendingAction
+    internal static Binding Local<T, Action>(uint target, ref T cell, T value)
+        where T : unmanaged where Action : struct, PendingAction
     {
-        frame = value;
-        unsafe { return new Binding(target) { payload = Unsafe.AsPointer(ref frame), finish = &Work<T>.Dispatch }; }
+        cell = value;
+        // The native block or the proven local site stays fixed until the descriptor ends.
+        unsafe { return new Binding(target) { payload = Unsafe.AsPointer(ref cell), finish = &Work<Action>.Dispatch }; }
     }
-
-    internal static Binding Create<T>(uint target, T value) where T : unmanaged, PendingAction =>
-        Box<T, T>(target, value);
 
     internal T Consume<T>() where T : unmanaged
     {

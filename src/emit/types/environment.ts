@@ -4,6 +4,7 @@ import type { Slot } from "@core/storage/slot";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { CaptureValue, Environment } from "../../tree/expression.js";
+import { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
@@ -13,7 +14,7 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
     const program: borrow<Program> = plan.program;
     const bodies: borrow<BodyList> = plan.shapes.selected.bodies;
     const method = bodies.closure(row.body);
-    const local = row.captures.count !== 0 && plan.localEnvironments.has(id.position);
+    const local = plan.localCells.has(id.position) ? id.position : null;
     let closure = new Environment(method, local);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const capture = plan.code.body.capture(plan.code.body.at(row.captures, i));
@@ -27,7 +28,7 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
         if (loan && routine.outcome !== null && !slot.captured) routine.nativeSlots.add(source);
         closure.captures.add(new CaptureValue(source, loan, field.content.owned() && slot.type.storage()));
     }
-    if (local) routine.environments.add(method);
+    if (local !== null) routine.cells.set(local, new Type(`E${method}`));
     let assignment = new Assign(row.result.position, move(closure));
     assignment.install = true;
     routine.statements.add(move(assignment));

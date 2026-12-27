@@ -74,6 +74,7 @@ export class Negated {
 }
 
 export class View implements ImplicitlyCopyable {
+    local: uint32 | null;
     readonly armIndex: uint32;
     readonly source: uint32;
     readonly own: boolean;
@@ -81,6 +82,7 @@ export class View implements ImplicitlyCopyable {
     readonly concrete: uint32;
     constructor(armIndex: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
         this.type = type;
+        this.local = null;
         this.concrete = concrete;
         this.armIndex = armIndex;
         this.source = source;
@@ -305,9 +307,9 @@ export class CaptureValue implements ImplicitlyCopyable {
 
 export class Environment {
     readonly method: uint32;
-    readonly local: boolean;
+    readonly local: uint32 | null;
     captures: CaptureValue[];
-    constructor(method: uint32, local: boolean) {
+    constructor(method: uint32, local: uint32 | null) {
         this.method = method;
         this.local = local;
         this.captures = [];

@@ -124,7 +124,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 
 function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     localsByType(symbols, lines, row, inputs);
-    for (const id of row.environments) lines.add(`        E${id} storage${id} = default;`);
+    for (const cell of row.cells) lines.add(`        ${typeName(cell.value)} storage${cell.key} = default;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];

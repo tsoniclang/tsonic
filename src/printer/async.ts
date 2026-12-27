@@ -27,7 +27,7 @@ function block(lines: mut<string[]>, row: Routine): void {
         const storage = slot.mode === "" ? name : `Address<${name}>`;
         lines.add(`            internal ${storage} f${i};`);
     }
-    for (const id of row.environments) lines.add(`            internal E${id} storage${id};`);
+    for (const cell of row.cells) lines.add(`            internal ${typeName(cell.value)} storage${cell.key};`);
     lines.add("        }");
     lines.add("        private Owner slots = Owner.Create<Slots>();");
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
@@ -39,7 +39,7 @@ function block(lines: mut<string[]>, row: Routine): void {
         if (slot.mode !== "") lines.add(`        internal ref Address<${name}> loan${i} => ref ${place};`);
         lines.add(`        internal ref ${name} v${i} => ref ${place}${suffix};`);
     }
-    for (const id of row.environments) lines.add(`        private ref E${id} storage${id} => ref slots.Data<Slots>().storage${id};`);
+    for (const cell of row.cells) lines.add(`        private ref ${typeName(cell.value)} storage${cell.key} => ref slots.Data<Slots>().storage${cell.key};`);
 }
 
 export function activation(lines: mut<string[]>, row: Routine, outcome: Type): void {

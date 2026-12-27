@@ -32,13 +32,13 @@ export class Routine {
     directPlaces: Map<uint32, uint32>;
     atBinding: Set<uint32>;
     captures: uint32[];
-    environments: uint32[];
+    cells: Map<uint32, Type>;
     inputs: uint32[];
     slots: Variable[];
     sites: Line[];
     statements: Statement[];
 
-    hasBlock(): boolean { return this.nativeSlots.count !== 0 || this.environments.count !== 0; }
+    hasBlock(): boolean { return this.nativeSlots.count !== 0 || this.cells.count !== 0; }
 
     constructor(method: uint32, result: Type) {
         this.immediate = null;
@@ -70,7 +70,7 @@ export class Routine {
         this.directPlaces = new Map<uint32, uint32>();
         this.atBinding = new Set<uint32>();
         this.captures = [];
-        this.environments = [];
+        this.cells = new Map<uint32, Type>();
         this.slots = [];
         this.sites = [];
         this.statements = [];

@@ -126,7 +126,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         return internal("suspension operand", siteOf(program, row.origin));
     }
     if (is<InterfaceBuild>(operation)) {
-        if (view(frame.plan, operation, routine)) return null;
+        if (view(frame.plan, id, operation, routine)) return null;
         return internal("interface ownership or receiver storage", siteOf(program, row.origin));
     }
     if (is<ClosureBuild>(operation)) {

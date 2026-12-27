@@ -104,7 +104,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source}.Start, ${source}.Count())`;
         if (!value.own) return `Binding.Borrow(${value.armIndex}U, in ${source})`;
         const argument = value.type.storage() ? source + ".Take()" : source;
-        return `Binding.Box<${typeName(value.type)}, S${value.concrete}>(${value.armIndex}U, ${argument})`;
+        return binding(value.local, value.armIndex, typeName(value.type), `S${value.concrete}`, argument);
     }
     if (is<Environment>(value)) return environment(symbols, value);
     if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(symbols, value.value)}, ${value.type.cross ? "true" : "false"})`;
@@ -277,6 +277,11 @@ function environment(symbols: Symbols, value: Environment): string {
         fields.add(`f${i} = ${input}`);
     }
     const data = `new E${value.method} { ${fields.join(", ")} }`;
-    if (value.local) return `Binding.Local(${value.method}U, ref storage${value.method}, ${data})`;
-    return `Binding.Create(${value.method}U, ${data})`;
+    const type = `E${value.method}`;
+    return binding(value.local, value.method, type, type, data);
+}
+
+function binding(local: uint32 | null, target: uint32, type: string, action: string, data: string): string {
+    if (local === null) return `Binding.Box<${type}, ${action}>(${target}U, ${data})`;
+    return `Binding.Local<${type}, ${action}>(${target}U, ref storage${local}, ${data})`;
 }

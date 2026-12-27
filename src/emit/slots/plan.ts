@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { Protect } from "@core/operations/control";
-import { ClosureBuild } from "@core/operations/build";
+import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
 import { FailedEnd, Possible, Release, type Start, type StartId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { appendRow, createList } from "@platform/list";
@@ -31,7 +31,7 @@ export class Plan {
     readonly choices: borrow<Alternatives, choices>;
     readonly program: borrow<Program, program>;
     readonly code: borrow<Verified, code>;
-    readonly localEnvironments: Set<uint32>;
+    readonly localCells: Set<uint32>;
     readonly outline: Outline;
     readonly projection: Projection;
     readonly failures: Map<uint32, StartId>;
@@ -48,7 +48,7 @@ export class Plan {
         this.code = code;
         this.prefixes = new Prefixes(code, this.shapes, this.nesting, routine);
         this.counts = new TextCounts(program, code, this.nesting, routine);
-        this.localEnvironments = localStorage(program, code, routine);
+        this.localCells = localStorage(program, code, routine);
         this.outline = new Outline(code.body);
         this.failures = failedStarts(code);
         let kept = createList<Retained>();
@@ -83,7 +83,9 @@ function localStorage(program: Program, code: Verified, routine: mut<Routine>): 
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id).operation;
         if (is<Protect>(row) && row.finalizer !== null) routine.omitted.add(row.finalizer.pending.position);
-        if (!is<ClosureBuild>(row) || row.captures.count === 0) continue;
+        const capture = is<ClosureBuild>(row) && row.captures.count !== 0;
+        const object = is<InterfaceBuild>(row) && row.access.owned();
+        if (!capture && !object) continue;
         if (stays === null) stays = new Stays(code);
         if (stays.inside(program, id)) result.add(id.position);
     }

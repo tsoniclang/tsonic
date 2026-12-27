@@ -542,3 +542,50 @@ export async function main(): Task<void> {
     assert.match(code, /internal ref int (v\d+) => ref slots\.Data<Slots>\(\)\.f\d+;[^]*?loan\d+ = Address\.Of\(in \1\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
+
+test("owned interface payloads use distinct local cells, one stable site per loop and a box on escape", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp interface cells "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), `interface Sized { size(): int32; }
+class Box implements Sized {
+    n: int32;
+    log: Shared<Atomic<int32>>;
+    constructor(n: int32, log: Shared<Atomic<int32>>) { this.n = n; this.log = copy(log); }
+    size(): int32 { return this.n; }
+    @drop end(this: mut<Box>): void { this.log.value.store(this.log.value.load() * 10 + this.n); }
+}
+function read(value: Sized): int32 { return value.size(); }
+function give(log: Shared<Atomic<int32>>): Sized { return new Box(3, log); }
+function local(log: Shared<Atomic<int32>>): void {
+    const a: Sized = new Box(1, log);
+    const b: Sized = new Box(2, log);
+    const c = give(log);
+    if (read(a) + read(b) + read(c) !== 6) throw new Error("storage");
+}
+async function ready(): Task<void> {}
+async function wait(log: owned<Shared<Atomic<int32>>>): Task<void> {
+    const item: Sized = new Box(4, log);
+    await ready();
+    if (read(item) !== 4) throw new Error("receiver");
+    throw new Error("after");
+}
+export async function main(): Task<void> {
+    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    local(log);
+    if (log.value.load() !== 321) throw new Error("local ends");
+    try { await wait(copy(log)); } catch (error) { if (error.message !== "after") throw move(error); }
+    for (let i: int32 = 5; i <= 6; i += 1) {
+        const item: Sized = new Box(i, log);
+        if (read(item) !== i) throw new Error("loop");
+    }
+    if (log.value.load() !== 321456) throw new Error("ends");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
+    const code = moduleSource(cwd);
+    assert.equal(code.match(/Binding\.Box</g)?.length, 1);
+    assert.equal(code.match(/Binding\.Local<T\d+, S\d+>/g)?.length, 4);
+    assert.equal(code.match(/private ref T\d+ storage\d+ => ref slots\.Data/g)?.length, 2);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
+});
