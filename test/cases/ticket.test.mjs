@@ -75,6 +75,35 @@ function execute(program) {
     return run(["bin/Debug/net11.0/Example.dll"]).trim().split(/\r?\n/);
 }
 
+test("binding tick precedes public Ticket layout and gives the remedy at the first use", () => {
+    const program = api.ticketProgram();
+    for (const internalOnly of [false, true]) for (const count of [0, 1, 2]) {
+        const options = api.createOptions();
+        options.internalOnly = internalOnly;
+        api.selectEntry(options, 0);
+        for (const id of api.externalIds(program)) {
+            for (let i = 0; i < (id === "tick" ? count : 1); ++i)
+                api.supplySerialSource(program, options, id, "TicketSource" + i, id);
+        }
+        const {project, diagnostic} = api.emitCSharp(program, options);
+        if (count !== 1) {
+            assert.equal(project, null);
+            assert.equal(diagnostic.code, "CSHARP_LINK");
+            assert.deepEqual(diagnostic.site, {instance: "ticket", source: "run", start: 400});
+            assert.match(diagnostic.message, count === 0
+                ? /No supplier for tick\. Add a matching supplier\./
+                : /Multiple suppliers for tick\. Remove duplicate suppliers\./);
+        } else if (internalOnly) {
+            assert.equal(diagnostic, null);
+            assert.ok(project);
+        } else {
+            assert.equal(project, null);
+            assert.equal(diagnostic.code, "CSHARP_EXPORT");
+            assert.match(diagnostic.message, /parameter ticket \(Ticket\)/);
+        }
+    }
+});
+
 test("checked Ticket keeps the pending route through finally and ends the owner once", () => {
     assert.deepEqual(execute(api.ticketProgram()), [
         "more check tick more record end ok",

@@ -18,7 +18,9 @@ import { Shapes } from "../layout/size.js";
 import { Layout } from "../layout/layout.js";
 import { printTypes } from "../printer/struct.js";
 import { emitTypes } from "../emit/types/struct.js";
-import { selectLinks } from "../selection/links.js";
+import { prepareShapes } from "../layout/shape.js";
+import { publications } from "../selection/publication.js";
+import { buildAdapters, selectLinks } from "../selection/links.js";
 import type { CSharpSelection } from "../selection/modules.js";
 import { emitModule, reserveModule } from "../emit/module.js";
 import { printModule } from "../printer/module.js";
@@ -67,14 +69,19 @@ function refused(diagnostic: Refusal): CSharpEmission { return new CSharpEmissio
 
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     const selected: borrow<Selection> = selection.selected;
-    const shapes = new Shapes(program, selection.table, selected);
+    const links = selectLinks(program, selected, options.names);
+    if (is<Refusal>(links)) return refused(links);
+    const table = prepareShapes(program, selected);
+    const shapes = new Shapes(program, table, selected);
+    const exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries) : [];
+    if (is<Refusal>(exports)) return refused(exports);
     let layout = new Layout(shapes, options.test, options.sourceRoot);
-    const adapters = selectLinks(program, selected, layout, options.names);
+    const adapters = buildAdapters(program, layout, options.names, links);
     if (is<Refusal>(adapters)) return refused(adapters);
     let tree = reserveModule(program, selected, layout);
     if (is<Refusal>(tree)) return refused(tree);
     tree.adapters = move(adapters);
-    const handles = preparePublications(selection, layout, tree);
+    const handles = preparePublications(exports, layout, tree);
     let types = emitTypes(program, layout);
     const missing = emitModule(program, selected, layout, tree);
     if (missing !== null) return refused(missing);
@@ -85,11 +92,11 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     used.include(tree, types);
     if (layout.hosted.count !== 0) used.tasks = true;
     if (layout.widths.has(0)) used.collections = true;
-    publicRuntime(selection, used);
+    publicRuntime(exports, used);
     if (selection.main === null && used.text) used.boundary = true;
     if (handles) { used.records = true; used.objects = true; }
     let project = new CSharpProject(runtimeFiles(used));
-    if (handles) addHandles(project, selection);
+    if (handles) addHandles(project, exports);
     if (used.reader) {
         if (options.reader.count === 0) return refused(new Refusal("CSHARP_PROJECT", "Missing dynamic pattern reader. Reinstall the C# command or set TSONIC_CSHARP_RUNTIME to a prepared runtime containing reader/files.txt.", null));
         let known = new Set<string>();
@@ -114,13 +121,13 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.add(new CSharpFile("generated/" + name + ".cs", resolveOwners(part.text(), layout.nativeModules)));
     }
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", resolveOwners(printTypes(types, layout.widths), layout.nativeModules)));
-    if (main === null && !options.internalOnly) publish(project, options, selection, layout.hosted);
+    if (main === null && !options.internalOnly) publish(project, options, exports, layout.hosted);
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
-function publish(project: mut<CSharpProject>, options: CSharpOptions, selection: CSharpSelection, hosted: Set<uint32>): void {
+function publish(project: mut<CSharpProject>, options: CSharpOptions, exports: Publication[], hosted: Set<uint32>): void {
     const key = options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity);
     const space = "Tsonic.Exports." + key;
     if (hosted.count !== 0) {
@@ -129,11 +136,11 @@ function publish(project: mut<CSharpProject>, options: CSharpOptions, selection:
         project.runtime.add("async/Publication.cs");
     }
     let seen = new Set<string>();
-    for (const item of selection.publications) {
+    for (const item of exports) {
         for (const type of item.types) if (seen.add(type.name)) project.types.add(type.copy());
         project.exports.add(new Exported(item, space + "." + item.owner));
     }
-    project.files.add(new CSharpFile("generated/Exports.cs", library(space, selection.publications, hosted)));
+    project.files.add(new CSharpFile("generated/Exports.cs", library(space, exports, hosted)));
 }
 
 // Generic supplier types nest inside other type spellings before linking.
@@ -153,17 +160,17 @@ export function resolveOwners(text: string, owners: Map<uint32, string>): string
     return parts.join("");
 }
 
-function publicRuntime(selection: CSharpSelection, used: mut<Runtime>): void {
-    for (const row of selection.publications) {
+function publicRuntime(exports: Publication[], used: mut<Runtime>): void {
+    for (const row of exports) {
         used.published(row.result);
         for (const shape of row.shapes) for (const field of shape.fields) used.published(field);
         for (const input of row.inputs) used.published(input);
     }
 }
 
-function preparePublications(selection: CSharpSelection, layout: mut<Layout>, tree: mut<Tree>): boolean {
+function preparePublications(exports: Publication[], layout: mut<Layout>, tree: mut<Tree>): boolean {
     let handles = false;
-    for (const publication of selection.publications) {
+    for (const publication of exports) {
         const output = publication.result.handleId;
         if (output !== null) { handles = true; layout.policies.add(output); }
         for (const input of publication.inputs) {
@@ -176,9 +183,9 @@ function preparePublications(selection: CSharpSelection, layout: mut<Layout>, tr
     return handles;
 }
 
-function addHandles(project: mut<CSharpProject>, selection: CSharpSelection): void {
+function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {
     project.runtime.add("storage/Handles.cs");
-    for (const row of selection.publications) {
+    for (const row of exports) {
         for (const type of row.types) if (type.category === "reference") {
             project.runtime.add("storage/ReferenceHandles.cs");
             return;

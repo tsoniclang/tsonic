@@ -1,8 +1,4 @@
 import { internal } from "./diagnostic.js";
-import { prepareShapes } from "../layout/shape.js";
-import { Shapes, type ShapeTable } from "../layout/size.js";
-import type { Publication } from "../tree/publication.js";
-import { publications } from "./publication.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
@@ -12,16 +8,12 @@ import type { CSharpOptions } from "./options.js";
 import { selectExports } from "./exports.js";
 
 export class CSharpSelection {
-    readonly table: ShapeTable;
     readonly main: uint32 | null;
-    publications: Publication[];
     readonly waits: boolean;
     readonly selected: Selection;
 
-    constructor(main: uint32 | null, waits: boolean, selected: owned<Selection>, table: owned<ShapeTable>) {
-        this.table = move(table);
+    constructor(main: uint32 | null, waits: boolean, selected: owned<Selection>) {
         this.main = main;
-        this.publications = [];
         this.waits = waits;
         this.selected = move(selected);
     }
@@ -32,15 +24,7 @@ export function selectProgram(program: Program, options: CSharpOptions): CSharpS
     if (is<Refusal>(selected)) return selected;
     const unavailable = deviceUse(program, selected);
     if (unavailable !== null) return unavailable;
-    const table = prepareShapes(program, selected);
-    if (program.main === null) {
-        if (options.internalOnly) return new CSharpSelection(null, false, move(selected), move(table));
-        const rows = publications(new Shapes(program, table, selected), selected.entries);
-        if (is<Refusal>(rows)) return rows;
-        let library = new CSharpSelection(null, false, move(selected), move(table));
-        library.publications = move(rows);
-        return move(library);
-    }
+    if (program.main === null) return new CSharpSelection(null, false, move(selected));
     const main = rowAt(selected.entries, 0).instance;
     const instance = program.instance(main);
     const result = instance.signature.result;
@@ -48,7 +32,7 @@ export function selectProgram(program: Program, options: CSharpOptions): CSharpS
     if (!program.types.kind(waits ? program.types.argument(result, 0) : result).same(kindVoid) || instance.signature.inputs.count !== 0) {
         return internal("entry other than main(): void or Task<void>", siteOf(program, instance.origin));
     }
-    return new CSharpSelection(main.position, waits, move(selected), move(table));
+    return new CSharpSelection(main.position, waits, move(selected));
 }
 
 // Device work is located by the checked demand, including launches hidden by a provider.
