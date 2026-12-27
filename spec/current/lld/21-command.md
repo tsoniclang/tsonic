@@ -105,7 +105,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             npm.ts              direct dependencies in node_modules
         project/
             collect.ts          the rounds
-            question.ts         the names for the target
+            question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
             rules.ts            <name>.rules.json
             plan.ts             what is built, and where
@@ -139,7 +139,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
-| `project/question` | the names that no Tsonic library covers | the answer |
+| `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
 | `project/rules` | the fields of a rules file, and the calls of the frontend for them | whether a rule fits its declaration |
 | `project/plan` | the folders, the functions for other callers, the place of a native file | whether that file is there |
@@ -233,6 +233,10 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
 | `handbook` | in `new` and `help` | the folder of the target in the handbook |
+
+After `configure`, the command decides once whether the package has an entry (section 1). It passes the package's answer to `describe` as the read-only field `Question.library`. This is true exactly when the package has neither `main` nor a function named by the target for platform callers. Only `check` reaches `describe` in that case. Otherwise both commands require emission on success.
+
+An application and a library can both have no open names. The target uses this field to tell whether it needs the prerequisites of emission, without reading the settings again. A library still needs the prerequisites of the names it asks the target to describe.
 
 If a prerequisite for the entire question is missing, `describe` calls `answer.refuse(code, sentence)` once and returns. This works even when there are no imports. The command reports that one finding at `tsonic.json`, ends collection and returns 1. No individual replies are required and no missing names are reported. A missing module on a working platform still gets its own `missing` reply.
 
@@ -424,7 +428,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | --- | --- |
 | `command` imports only what section 3 allows, compares nothing with the name of a target or library, and has every file in the table | `test/architecture` of `tsonic` |
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
-| The invented target refuses the whole question with imports, without imports and for a library without entries. Only its finding appears. | `command/contract` |
+| The invented target refuses the whole question with and without imports. Only its finding appears. The refusal identifies a library in both cases. With no imports, also check the other answer for `main` and for a platform entry alone. | `command/contract` |
 | With no words or a wrong option, give the usage on the error stream and exit with 2. With `--help`, give the same usage on the output stream and exit with 0. | `test/cases/command/contract.mjs` |
 | Match the short escapes of a rules file to the same characters written as numbers in a source literal. Refuse a different text. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
 | End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `test/cases/command/contract.mjs` |
