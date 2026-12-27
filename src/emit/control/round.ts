@@ -7,6 +7,7 @@ import type { OperationId } from "@core/operations/operation";
 import type { SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { raises } from "../../layout/raising.js";
+import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
@@ -165,7 +166,7 @@ function wrapper(frame: mut<Frame>, source: Source, walk: Walk, work: Id<Binding
     const block = frame.link.tree.block(body);
     frame.statement(new Protect(block, handler, null));
     const code = frame.leave();
-    const visit = frame.link.tree.bindings.add(new Binding("visit"));
+    const visit = frame.link.tree.bindings.add(new Binding(concat("visit_", decimal(walk.id.position))));
     const reads = new IdList<Binding>();
     const run = frame.link.tree.parameters.run(inputs);
     const routine = new Routine(run, new Outcome(result, null), frame.link.tree.block(code), false, null);
@@ -298,7 +299,7 @@ export class Round {
         const no = truth(frame.link.tree, false);
         frame.statement(new Return(no));
         const content = frame.leave();
-        const binding = frame.link.tree.bindings.add(new Binding("body"));
+        const binding = frame.link.tree.bindings.add(new Binding(concat("body_", decimal(walk.id.position))));
         const result = frame.link.plain(intrinsicBool);
         const failure = frame.link.runtimeType(runtimeFailure);
         const parameters = frame.link.tree.parameters.run(this.inputs);
