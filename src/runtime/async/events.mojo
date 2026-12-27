@@ -6,6 +6,7 @@ from .block import Address
 from .callback import Callback, Called
 from .fault import Failure, report
 from .loop import Loop
+from .frame import settle
 
 
 trait Ending(Callback):
@@ -77,7 +78,7 @@ def unhandled(mut loop: Loop, var failure: Failure, task: Bool = True) raises Fa
 
 
 def phase(mut loop: Loop, before: Bool, failed: Bool) raises Failure:
-    if not loop.events.value().ending:
+    if not loop.events or not loop.events.value().ending:
         return
     var call = loop.events.value().ending.value().call
     var at = loop.events.value().ending.value().at
@@ -87,17 +88,25 @@ def phase(mut loop: Loop, before: Bool, failed: Bool) raises Failure:
 
 
 def ending(mut loop: Loop, var previous: Optional[Failure]) -> Optional[Failure]:
-    try:
-        if previous:
+    # Acceptance of an entry error cannot turn cancellation into normal completion.
+    var normal = not previous
+    if previous:
+        try:
             unhandled(loop, previous.take(), False)
-        phase(loop, True, False)
-    except failure:
-        previous = failure^
+        except failure:
+            previous = failure^
+    previous = settle(loop, normal, previous^)
+    if not previous:
+        try:
+            phase(loop, True, False)
+        except failure:
+            previous = failure^
+        previous = settle(loop, normal, previous^)
     try:
         phase(loop, False, Bool(previous))
     except failure:
-        return failure^
-    return previous^
+        previous = failure^
+    return settle(loop, normal, previous^)
 
 
 def exitnow(mut loop: Loop, code: Int32) -> Never:

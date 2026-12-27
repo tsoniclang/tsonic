@@ -2,7 +2,7 @@
 from tsonic_runtime.block import Address, placeat
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.frame import (
-    Answer, AsyncSequence, Base, Keep, Step, Stepped, Suspended, Task, answers, arrived, asks, closed, closeframe, endsequence, finish, makeframe, nextitem,
+    Answer, AsyncSequence, Base, Keep, Step, Stepped, Suspended, Task, answers, arrived, asks, closeframe, endsequence, finish, makeframe, nextitem,
     received, runframe, stepends, stepitem, stepwaits, takeitem, waits,
 )
 from tsonic_runtime.loop import Loop, endprogram
@@ -42,7 +42,7 @@ def pausestep(mut self: Pause, mut loop: Loop) raises Failure -> Step:
     if resume == 1:
         if self.base.head.closing:
             self.m.take().release()
-            raise closed()
+            return stepends
         if waits(self.base.head, 1):
             return stepwaits
     try:
@@ -82,7 +82,7 @@ struct Names(Suspended):
             return stepwaits
         if resume == 1:
             if self.base.head.closing:
-                raise closed()
+                return stepends
             resume = 0
         if resume == 0:
             self.i.fill(0)
@@ -94,7 +94,7 @@ struct Names(Suspended):
                 resume = 2
             if resume == 2:
                 if self.base.head.closing:
-                    raise closed()
+                    return stepends
                 if waits(self.base.head, 2):
                     return stepwaits
                 resume = 0
@@ -105,7 +105,7 @@ struct Names(Suspended):
             if resume == 3:
                 if self.base.head.closing:
                     print("closed at", self.i.at())
-                    raise closed()
+                    return stepends
                 resume = 0
             self.i.at() += 1
         return stepends
@@ -145,7 +145,7 @@ struct All(Suspended):
                 resume = 1
             if resume == 1:
                 if self.base.head.closing:
-                    raise closed()
+                    return stepends
                 if waits(self.base.head, 1):
                     return stepwaits
                 resume = 0
@@ -192,7 +192,7 @@ struct Waiting(Stepped):
 
     def step(mut self) raises Failure -> Step:
         if self.base.head.closing:
-            raise closed()
+            return stepends
         self.base.value.fill(Item(self.releases))
         return stepitem
 
@@ -208,7 +208,7 @@ struct Count(Stepped):
     def step(mut self) raises Failure -> Step:
         if self.base.head.closing:
             print("closed", self.i.at())
-            raise closed()
+            return stepends
         if self.base.head.state == 0:
             self.i.fill(0)
         self.i.at() += 1

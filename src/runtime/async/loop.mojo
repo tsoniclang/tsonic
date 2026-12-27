@@ -8,7 +8,7 @@ from .block import Address, Block
 from .callback import Callback, Called
 from .events import Events, ending, releasehooks, unhandled
 from .fault import Failure, report
-from .frame import drain, headat, resumeone, stopbackgrounds
+from .frame import headat, resumeone, settle
 from .inbox import InboxShare, Letter, Token
 from .poller import Poller
 from .pool import PoolShare
@@ -59,6 +59,7 @@ comptime waitstime = Kind(3)
 comptime waitssignal = Kind(4)
 comptime waitsrefresh = Kind(5)
 comptime waitsbackground = Kind(6)
+comptime retired = Kind(7)
 
 def counted(kind: Kind) -> Bool:
     """A signal counts when sent. A registration counts while scheduled."""
@@ -172,13 +173,7 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         self.made = {}
 
     def end(deinit self, normal: Bool = True) raises Failure:
-        var error: Optional[Failure] = None
-        if normal and self.backgrounds:
-            try:
-                drain(self)
-            except failure:
-                error = failure^
-        error = self.endhandlers(error^)
+        var error = self.endhandlers(normal)
         # First nothing new can arrive. A state can still use a constant, so the constants go last.
         if self.pool:
             self.pool.value().close()
@@ -318,11 +313,11 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
                 self.detached.append(place.called.take())
             self.leave(timer.token)
 
-    def endhandlers(mut self, var error: Optional[Failure] = None) -> Optional[Failure]:
-        """Only release. An end can register another handler or cancel one."""
+    def endhandlers(mut self, normal: Bool) -> Optional[Failure]:
+        """End one batch at a time. Its ends can start tasks and register handlers."""
+        var error: Optional[Failure] = None
         while True:
-            if self.backgrounds:
-                error = stopbackgrounds(self, error^)
+            error = settle(self, normal, error^)
             for i in range(len(self.places)):
                 if self.places[i].called:
                     self.cancel(Timer(Token(UInt32(i), self.places[i].turn)))
@@ -345,6 +340,8 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         if not self.outside:
             self.outside = Outside()
         if len(self.free) == 0:
+            if len(self.places) > 0xffffffff:
+                abort("the loop has no wait slots left")
             self.places.append(Place())
             self.free.append(UInt32(len(self.places) - 1))
         var slot = self.free.pop()
@@ -362,7 +359,8 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         self.woken.append(token)
 
     def valid(self, token: Token) -> Bool:
-        return self.places[Int(token.slot)].turn == token.turn
+        ref place = self.places[Int(token.slot)]
+        return place.turn == token.turn and not place.kind == retired
 
     def leave(mut self, token: Token):
         """Gives a wait up. An answer that is there and that nobody took is released."""
@@ -375,12 +373,15 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
                 self.outside.value().poller.end(place.descriptor, place.kind == waitswriting)
             if spot >= 0:
                 self.unschedule(spot)
-        self.empty(token.slot)
-        self.free.append(token.slot)
+        self.retire(token.slot)
 
-    def empty(mut self, slot: UInt32):
+    def retire(mut self, slot: UInt32):
         ref place = self.places[Int(slot)]
-        place.turn += 1
+        if place.turn == 0xffffffff:
+            place.kind = retired
+        else:
+            place.turn += 1
+            self.free.append(slot)
         place.arrived = False
         place.descriptor = -1
         place.letter = None
@@ -412,15 +413,15 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
                 return True
         return False
 
-    def turn(mut self) raises Failure -> Bool:
-        """One step of a frame, or one answer. Sleeps until there is one. False if nothing outside is waited for."""
+    def turn(mut self, block: Bool = False) raises Failure -> Bool:
+        """A pending owner may require a blocking turn even without a wake source."""
         while len(self.detached) > 0:
             var handler = self.detached.pop()
             handler.finish(handler.at, self)
         if self.resume():
             return True
         while len(self.answers) == 0:
-            if self.waiting == 0:
+            if self.waiting == 0 and not block:
                 return False
             self.collect()
         self.deliver(self.answers.pop())
@@ -433,6 +434,8 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         elif len(self.times) > 0:
             var time = now()
             limit = self.times[0].at - time if self.times[0].at > time else 0
+        if not self.outside:
+            self.outside = Outside()
         ref outside = self.outside.value()
         var ready = List[Token]()
         if outside.poller.sleep(limit, ready):
@@ -502,8 +505,7 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         """Runs until the result is there."""
         try:
             while not pending.ready(self):
-                if not self.turn():
-                    raise Failure("Nothing can end this wait", place)
+                _ = self.turn(True)
         except failure:
             pending^.close(self)
             raise failure^
@@ -582,16 +584,12 @@ def state[T: Defaultable & Deinitable & Movable](mut loop: Loop, number: Int) ->
 
 def endprogram(var loop: Loop, var previous: Optional[Failure] = None):
     """Release the first thread's loop before applying its status."""
-    if not previous and loop.backgrounds:
-        try:
-            drain(loop)
-        except failure:
-            previous = failure^
-    if loop.events:
+    var normal = not previous
+    if loop.events or loop.backgrounds:
         previous = ending(loop, previous^)
     var status = loop.status
     try:
-        loop^.end(False)
+        loop^.end(normal)
     except failure:
         return report(failure)
     if previous:

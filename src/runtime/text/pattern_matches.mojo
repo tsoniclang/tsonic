@@ -2,7 +2,7 @@
 
 from .block import Address
 from .fault import Failure
-from .frame import Base, Step, Stepped, closed, makeframe, stepends, stepitem
+from .frame import Base, Step, Stepped, makeframe, stepends, stepitem
 from .pattern import Match, RegExp, beyond, matched
 from .pattern_search import Range
 
@@ -23,7 +23,7 @@ struct Matches(Stepped):
 
     def step(mut self) raises Failure -> Step:
         if self.base.head.closing:
-            raise closed()
+            return stepends
         if self.at > self.text.byte_length():
             return stepends
         var found = matched(self.pattern, self.text, self.at)

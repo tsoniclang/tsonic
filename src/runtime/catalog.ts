@@ -271,7 +271,6 @@ export const runtimeStepped = new RuntimeName(frameFile, "Stepped", false);
 export const runtimeSuspended = new RuntimeName(frameFile, "Suspended", false);
 export const runtimeHeadat = new RuntimeName(frameFile, "headat", false);
 export const runtimeMakeframe = new RuntimeName(frameFile, "makeframe", false);
-export const runtimeClosed = new RuntimeName(frameFile, "closed", false);
 export const runtimeBeginsequence = new RuntimeName(frameFile, "beginsequence", false);
 export const runtimeRunframe = new RuntimeName(frameFile, "runframe", false);
 export const runtimeCloseframe = new RuntimeName(frameFile, "closeframe", false);

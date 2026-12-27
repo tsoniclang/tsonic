@@ -7,13 +7,13 @@ import type { Constant } from "@core/storage/constant";
 import { Advance, Await, type Background, type Start, Yield } from "@core/operations/control";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeClosed, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
+import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
     runtimeStepwaits, runtimeTakeitem, runtimeWaits } from "../../runtime/catalog.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
-import { Assign, Evaluate, If, Raise, Return } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Return } from "../../tree/statement.js";
 import { applied, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { type ExpressionId, integer, invoke0, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, typeValue } from "../frame/expression.js";
 import { behind, type Frame, heldAs, Result } from "../frame/frame.js";
 import { give, taken, whole } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
@@ -105,11 +105,10 @@ export function wait(frame: mut<Frame>, number: uint32): void {
     frame.statement(new If(test, block, null));
 }
 
-// raise closed()
+// The closed route has run its actions. There is no delivery or error to synthesize.
 export function leaveClosed(frame: mut<Frame>): void {
-    const callee = named(frame, runtimeClosed);
-    const error = invoke0(frame.link.tree, callee);
-    frame.statement(new Raise(error));
+    const step = named(frame, runtimeStepends);
+    frame.statement(new Return(step));
 }
 
 export function background(frame: mut<Frame>, source: Source, operation: Background): void {

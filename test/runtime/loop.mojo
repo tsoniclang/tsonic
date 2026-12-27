@@ -377,12 +377,11 @@ def signals(mut checks: Checks, mut loop: Loop) raises Failure:
     _ = loop.finish(pending^, "a")
     signal.wake(loop)
     checks.that(loop.waiting == 0 and not loop.turn(), "a signal that is given later")
-    var error = String()
+    var idle = Signal(loop).pending()
     try:
-        _ = loop.finish(Signal(loop).pending(), "main.ts:1:4")
-    except failure:
-        error = failure.text
-    checks.that(error == "Nothing can end this wait", "a signal that nobody gives")
+        checks.that(not loop.turn() and not idle.ready(loop), "a signal without a sender stays pending")
+    finally:
+        idle^.close(loop)
 
 
 def waits(mut loop: Loop, writing: Bool, descriptor: Int32) -> Pending[NoneType]:

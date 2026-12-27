@@ -12,6 +12,9 @@ from .inbox import Token
 from .place import Around
 from .task import Pending
 
+# Keep the caller's possible stack alias visible at call boundaries. Only stored links use Address.
+comptime FrameRef = Pointer[NoneType, MutUnsafeAnyOrigin]
+
 
 struct Keep[T: Movable](Movable):
     """The storage of a variable that knows whether something is in it. What is left in it ends with it, except a value whose release
@@ -71,10 +74,11 @@ struct Head(Movable):
 
     # Which generated struct it is.
     var number: UInt32
+    var independent: Bool
     # The point where the body goes on.
     var state: UInt32
     # The slot of an independent root, or no slot. Only the loop can own a background frame.
-    var background: Int32
+    var background: Int
     # An item, the end or an error is there that nobody has taken.
     var answered: Bool
     var ended: Bool
@@ -89,6 +93,7 @@ struct Head(Movable):
 
     def __init__(out self):
         self.number = 0
+        self.independent = False
         self.state = 0
         self.background = -1
         self.answered = False
@@ -142,43 +147,41 @@ def headat(at: Address) -> ref[Around[True]] Head:
 
 
 @always_inline
-def makeframe[F: Deinitable & Movable](var frame: F, number: UInt32) -> Address:
-    """The frame in a block of its own, where it stays."""
-    # Suspension needs a stable address until the typed frame release.
-    var at = unsafe_alloc[F](1)
+def makeframe[F: Deinitable & Movable](
+    var frame: F, number: UInt32, slot: Optional[Pointer[F, MutUnsafeAnyOrigin]] = None,
+) -> Address:
+    """Containment supplies stable uninitialized storage at the caller."""
+    var at = slot.value() if slot else unsafe_alloc[F](1).unsafe_origin_cast[MutUnsafeAnyOrigin]()
+    # Both kinds of storage remain fixed through the last use of the frame.
     at.unsafe_write(frame^)
     var result = at.unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUntrackedOrigin]()
     headat(result).number = number
+    headat(result).independent = not slot
     return result
 
 
 @always_inline
 def freeframe[F: Deinitable & Movable](at: Address):
-    # The last frame owner runs the destructor for the original F.
+    var independent = headat(at).independent
+    # The last owner destroys F once. Only an independent block belongs to the allocator.
     var frame = at.unsafe_bitcast[F]()
     frame.unsafe_deinit_pointee()
-    frame.unsafe_free()
+    if independent:
+        frame.unsafe_free()
 
 
-# The end of a body that is closed. It passes every handler, and nobody sees it.
-comptime closedplace = StaticString("closed")
-
-
-@no_inline
-def closed() -> Failure:
-    return Failure(String(), closedplace)
-
-
-def beginsequence[F: Stepped](at: Address):
+def beginsequence[F: Stepped](home: FrameRef):
     """Runs a sequence up to its first point, where it has not begun yet."""
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     try:
         _ = placeat[F](at).step()
     except failure:
         abort("a defect of the compiler: a sequence that fails before its first request")
 
 
-def runframe[F: Suspended](at: Address, mut loop: Loop):
+def runframe[F: Suspended](home: FrameRef, mut loop: Loop):
     """One step of a frame. Whoever waits for it goes on in the next turn of the loop."""
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     ref head = headat(at)
     try:
         var found = placeat[F](at).step(loop)
@@ -193,44 +196,54 @@ def runframe[F: Suspended](at: Address, mut loop: Loop):
         loop.queue(head.waiter.take())
 
 
-def closeframe[F: Suspended](at: Address, mut loop: Loop) raises Failure:
-    """The end of a frame: first what it waits for, then what nobody took, then its cleanup. The last error goes on."""
+def closeframe[F: Suspended](home: FrameRef, mut loop: Loop) raises Failure:
+    """One frame. An ended task may own a result. An open producer handles IfReady in its closed step."""
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     ref head = headat(at)
     ref frame = placeat[F](at)
-    var pending: Optional[Failure] = None
-    if head.inner:
-        try:
-            loop.close(head.inner.take(), loop)
-        except failure:
-            pending = failure^
-    if head.answered:
-        try:
-            frame.drop(loop)
-        except failure:
-            pending = failure^
-    if not head.ended:
-        try:
-            _ = frame.step(loop)
-            frame.drop(loop)
-        except failure:
-            if failure.place != closedplace:
-                pending = failure^
-    freeframe[F](at)
-    if pending is not None:
-        raise pending.take()
+    try:
+        if head.ended:
+            if head.answered and not head.failure:
+                frame.drop(loop)
+        else:
+            if frame.step(loop) != stepends:
+                abort("a defect of the compiler: a pause during close")
+            if head.failure:
+                raise head.failure.take()
+    finally:
+        freeframe[F](at)
 
 
-def endframe(at: Address, mut loop: Loop) raises Failure:
-    """Closes a task or a sequence. From here on nothing is delivered to it or to what it waits for."""
+def endframe(home: FrameRef, mut loop: Loop) raises Failure:
+    """Detach all waiters before cleanup. Reverse the links for the return from each first RunEnd."""
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     var next = Optional(at)
+    var parent: Optional[Address] = None
     while next:
-        ref head = headat(next.value())
+        var current = next.take()
+        ref head = headat(current)
         head.closing = True
-        head.waiter = None
         loop.unqueue(head.spot)
         head.spot = -1
-        next = head.inner
-    loop.close(at, loop)
+        head.waiter = parent
+        parent = current
+        if head.inner:
+            next = head.inner.take()
+    var error: Optional[Failure] = None
+    while parent:
+        var current = parent.take()
+        ref head = headat(current)
+        if head.waiter:
+            parent = head.waiter.take()
+        # The parent's first action owns the child. Its failed end selects the closing continuation.
+        if error:
+            head.failure = error.take()
+        try:
+            loop.close(current, loop)
+        except failure:
+            error = failure^
+    if error:
+        raise error.take()
 
 
 @always_inline
@@ -304,7 +317,10 @@ def arrived(mut head: Head, mut loop: Loop) raises Failure -> Optional[Address]:
 @always_inline
 def takeitem[T: Movable](at: Address) -> T:
     """The item that a sequence has given, once."""
-    return placeat[Base[T]](at).value.take()
+    ref home = placeat[Base[T]](at).value
+    if not home.there:
+        abort("a defect of the compiler: an item was already claimed")
+    return home.take()
 
 
 struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: a task that is not closed"):
@@ -345,8 +361,9 @@ struct AsyncSequence[T: Movable](Movable, not Deinitable else "a defect of the c
 
 
 @always_inline
-def nextitem[F: Stepped](at: Address) raises Failure -> Optional[Address]:
+def nextitem[F: Stepped](home: FrameRef) raises Failure -> Optional[Address]:
     """The sequence, if it has another item. After its end or an error it is gone."""
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     var found: Step
     try:
         found = placeat[F](at).step()
@@ -360,7 +377,8 @@ def nextitem[F: Stepped](at: Address) raises Failure -> Optional[Address]:
 
 
 @always_inline
-def nextitemlooped[F: Suspended](at: Address, mut loop: Loop) raises Failure -> Optional[Address]:
+def nextitemlooped[F: Suspended](home: FrameRef, mut loop: Loop) raises Failure -> Optional[Address]:
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     var found: Step
     try:
         found = placeat[F](at).step(loop)
@@ -373,20 +391,18 @@ def nextitemlooped[F: Suspended](at: Address, mut loop: Loop) raises Failure -> 
     return None
 
 
-def endsequence[F: Stepped](at: Address) raises Failure:
+def endsequence[F: Stepped](home: FrameRef) raises Failure:
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     headat(at).closing = True
-    var pending: Optional[Failure] = None
     try:
-        _ = placeat[F](at).step()
-    except failure:
-        if failure.place != closedplace:
-            pending = failure^
-    freeframe[F](at)
-    if pending is not None:
-        raise pending.take()
+        if placeat[F](at).step() != stepends:
+            abort("a defect of the compiler: a pause during close")
+    finally:
+        freeframe[F](at)
 
 
-def endsequencelooped[F: Suspended](at: Address, mut loop: Loop) raises Failure:
+def endsequencelooped[F: Suspended](home: FrameRef, mut loop: Loop) raises Failure:
+    var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     headat(at).closing = True
     closeframe[F](at, loop)
 
@@ -410,7 +426,7 @@ struct Answer[T: Deinitable & Movable](Suspended):
     def step(mut self, mut loop: Loop) raises Failure -> Step:
         if self.base.head.closing:
             self.pending.take().close(loop)
-            raise closed()
+            return stepends
         if not self.pending.at().ready(loop):
             self.pending.at().wait(loop, addressof(self))
             return stepwaits
@@ -433,8 +449,7 @@ def finish[T: Movable](var task: Task[T], mut loop: Loop, place: StaticString) r
     var at = task^.leave()
     try:
         while not headat(at).answered:
-            if not loop.turn():
-                raise Failure("Nothing can end this wait", place)
+            _ = loop.turn(True)
     except failure:
         endframe(at, loop)
         raise failure^
@@ -444,7 +459,7 @@ def background(at: Address, mut loop: Loop):
     """Keep the frame even after its caller returns. A completed call is delivered on the next turn."""
     var token = loop.begin(waitsbackground)
     loop.places[Int(token.slot)].waiter = at
-    headat(at).background = Int32(token.slot)
+    headat(at).background = Int(token.slot)
     loop.backgrounds += 1
     if headat(at).answered:
         loop.queue(at)
@@ -464,6 +479,10 @@ def resumeone(at: Address, mut loop: Loop) raises Failure:
         loop.step(at, loop)
     if headat(at).background < 0 or not headat(at).answered:
         return
+    endbackground(at, loop)
+
+
+def endbackground(at: Address, mut loop: Loop) raises Failure:
     detach(at, loop)
     var error: Optional[Failure] = None
     if headat(at).failure:
@@ -471,29 +490,29 @@ def resumeone(at: Address, mut loop: Loop) raises Failure:
     if error:
         headat(at).answered = False
     try:
-        loop.close(at, loop)
+        endframe(at, loop)
     except failure:
         error = failure^
     if error:
         unhandled(loop, error.take())
 
 
-def drain(mut loop: Loop) raises Failure:
-    """Only the remaining background owners prolong the entry."""
-    while loop.backgrounds > 0:
-        if not loop.turn():
-            break
-
-
-def stopbackgrounds(mut loop: Loop, var previous: Optional[Failure]) -> Optional[Failure]:
-    """A close can itself start a background task. Detach each owner before calling it."""
+def settle(mut loop: Loop, normal: Bool, var previous: Optional[Failure]) -> Optional[Failure]:
+    """Use the entry mode even if a task or a previous end has failed."""
+    if normal:
+        while loop.backgrounds > 0:
+            try:
+                _ = loop.turn(True)
+            except failure:
+                previous = failure^
+        return previous^
+    # A close can itself start a background task. Detach each owner first.
     while loop.backgrounds > 0:
         for i in range(len(loop.places)):
             if loop.places[i].kind == waitsbackground and loop.places[i].waiter:
                 var at = loop.places[i].waiter.value()
-                detach(at, loop)
                 try:
-                    endframe(at, loop)
+                    endbackground(at, loop)
                 except failure:
                     previous = failure^
     return previous^
