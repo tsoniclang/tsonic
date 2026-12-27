@@ -37,9 +37,13 @@ Read requested exports in settings order. Resolve them only after publication.
 
 Each key of `exports` is the path of the common file relative to the package.
 Pass the published Program and ordered choices to part 24 `select` once. The command and API use ByName for a root and a name. Numbered API requests use ById. Keep erroneous requests too. For RUST_EXPORT use the first shared issue with its zero-based position. ApplicationChoices and NoLibraryEntry have no position. InvalidId, InvalidRoot, Missing, Ambiguous and Repeated identify the choice. Libraries use `[lib]` with `lib.rs`.
-A source library for other Tsonic programs has neither `main` nor `exports`.
-Its `check` visits all applicable modules and skips emission, including native
-link inspection. Its `build` is a usage error.
+Shared part 21 exposes a source library without a main or exports as
+`Question.library`. Its `check` visits all applicable modules and skips
+emission, including native link inspection. Its `build` is a usage error.
+In `describe`, return without a Cargo project or runtime check exactly when
+`question.library` is true and `question.uses` is empty. A crate request
+still needs the installed dependencies. An application or exported Rust
+library still needs its Cargo project even without any crate request.
 
 Install Tsonic libraries with npm. Pure libraries need no Cargo entry. For a native Rust library add its installed path to the project once, for example `cargo add --path node_modules/@tsonic/node-rust`. RUST_LINK supplies the command for the resolved instance as described in [part 6](06-libraries.md#2-finding). Neither check nor build edits Cargo.toml.
 
@@ -228,6 +232,7 @@ the packed npm backend and native libraries into a clean client.
 | --- | --- |
 | packages that `check` and `build` accept and refuse; the files, the messages, the exit code; the printed line builds the program | command |
 | `new` in an empty folder, in one after `cargo init`, and for a library. Keep Cargo files unchanged. Check the setup text and the single handbook link for both `new` and `help`. | command |
+| Check a source library without Cargo files, then import a Rust crate in it. Only the second needs Cargo. With the same empty imports an application and a library with exports must both diagnose absent Cargo files. | command |
 | each check of versions. Run `--version` and help without platform tools or a Cargo project. | command |
 | no `Cargo.lock`, a crate that is not fetched, a crate that does not build | command |
 | every finding of `build` comes from `check` too, such as a function that is missing in a native file | command |
