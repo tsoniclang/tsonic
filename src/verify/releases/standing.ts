@@ -121,9 +121,16 @@ export class Standing {
         this.asked.replace(slot.position, 0);
         if (!present(state)) return noReleases();
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
-        const own = given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
+        // A failed inner end displaces only the pending return. Other
+        // owners of this outer scope still contribute their ordinary ends.
+        const exit = call.failedEnd ? returnOf(records.body, call.edge.operation) : null;
+        const lost = exit !== null && exit.value !== null && exit.value.same(slot);
+        const need = needOf(records.subjects, held, subject);
+        const guarded = lost && records.returns.loses(call.edge.operation) && !need.same(dutyNothing) && !need.same(dutyFinish);
+        const own = given(records, subject, call.edge) ? noReleases()
+            : guarded ? records.lists.owner(subject, true) : contribution(records, held, subject, call);
         if (own === null) return null;
-        const varies = own.same(noReleases()) || incomplete(state) || terminal(records, subject);
+        const varies = lost || own.same(noReleases()) || incomplete(state) || terminal(records, subject);
         if (varies) this.ask(slot, call.scope);
         return own;
     }
@@ -131,9 +138,6 @@ export class Standing {
     // What the scope releases if control goes out of it by the edge. Null if the work is refused.
     departing(this: mut<Standing>, records: mut<Records>, held: Holdings, call: mut<Request>): ListId | null {
         this.follow(records, held);
-        const edge = call.edge;
-        const exit = call.failedEnd ? returnOf(records.body, edge.operation) : null;
-        if (exit !== null) return this.undelivered(records, held, call, exit.value);
         const scope = call.scope;
         const number = this.numbers.at(scope.position);
         if (number === 0) return noReleases();
@@ -179,18 +183,5 @@ export class Standing {
             work += 1;
         }
         return admitted(records, work, call);
-    }
-
-    // A release has failed after a return. The list of the return itself has everything except the result.
-    private undelivered(records: mut<Records>, held: Holdings, call: mut<Request>, result: SlotId | null): ListId | null {
-        if (result === null || !records.body.rows.slots.at(result).scope.same(call.scope)) return noReleases();
-        const subject = records.subjects.slot(result);
-        const there = present(stateOf(records.subjects, held, subject));
-        if (!there || this.ranks.at(result.position) === 0) return noReleases();
-        if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
-        // An error that comes from a region further inside has released it there.
-        const need = needOf(records.subjects, held, subject);
-        const lost = records.returns.loses(call.edge.operation) && !need.same(dutyNothing) && !need.same(dutyFinish);
-        return lost ? records.lists.owner(subject, true) : contribution(records, held, subject, call);
     }
 }

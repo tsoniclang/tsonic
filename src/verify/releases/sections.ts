@@ -5,6 +5,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Action, type ActionId, ScopeExit } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import { ResumeWaiting, type RouteId, type StartId } from "../../core/bodies/ways.js";
+import type { SlotId } from "../../core/storage/slot.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Run } from "../../core/storage/run.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
@@ -171,10 +172,12 @@ function index(at: ActionId | null): uint32 { return at === null ? 0 : at.positi
 
 // Local to one section. The action for a shared arm depends on both returns.
 export class Suffixes {
+    readonly lost: SlotId | null;
     private pairs: PairIndex;
     private entries: PairIndex;
 
-    constructor() {
+    constructor(lost: SlotId | null) {
+        this.lost = lost;
         this.pairs = new PairIndex();
         this.entries = new PairIndex();
     }

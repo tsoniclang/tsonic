@@ -2,9 +2,9 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Edge, wayCompleted } from "../../core/bodies/edge.js";
-import { type ActionId, Flag, FlagChange, type FlagId, Install, RunEnd, type Work } from "../../core/bodies/release.js";
+import { type ActionId, Flag, FlagChange, type FlagId, Install, Lose, RunEnd, type Work } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
-import type { StartId } from "../../core/bodies/ways.js";
+import { type StartId, Value } from "../../core/bodies/ways.js";
 import { Write } from "../../core/operations/transfer.js";
 import { replacing } from "../state/recording.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -103,6 +103,10 @@ export class Changes {
             const place = facts.releases.at(work.step).place;
             const subject = this.paths.lookup(place.position, 0);
             if (subject !== null) this.clear(facts, ids, id, subject);
+        }
+        if (is<Lose>(work) && is<Value>(work.result)) {
+            const subject = this.records.subjects.slot(work.result.slot);
+            this.clear(facts, ids, id, subject.position);
         }
         if (is<Install>(work)) {
             const count = this.fills.at(work.write.position).count();

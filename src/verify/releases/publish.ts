@@ -140,6 +140,16 @@ export class Publication {
     // A failing end has consumed its duty. It never returns to the
     // Select that invoked this arm, even if its normal end would.
     private step(this: mut<Publication>, section: Section, memo: mut<Suffixes>, row: ListStep, tail: Tail): ActionId {
+        const lost = memo.lost;
+        if (lost !== null && is<OwnerStep>(row) && this.records.subjects.slot(lost).same(row.subject)) {
+            const slot = this.records.body.slot(lost);
+            const work = new Lose(new Value(lost, slot.type, slot.content));
+            const fails = this.fallible.slot(lost);
+            if (!row.flagged) return this.action(section, work, tail, fails);
+            const yes = this.action(section, work, new Tail(null, tail.failed), fails);
+            const guard = new Select(this.changes.flag(row.subject), yes, null);
+            return this.action(section, guard, tail, false);
+        }
         if (!is<ForkStep>(row)) return this.end(section, row, tail);
         const arm = new Tail(null, tail.failed);
         const yes = this.sequence(section, memo, row.first, arm);
@@ -219,7 +229,7 @@ export class Publication {
         const install = this.action(section, work, new Tail(null, null), false);
         const outside = section.outside.head;
         const failed = outside === null ? install : this.action(section, work, new Tail(outside, outside), false);
-        let memo = new Suffixes();
+        let memo = new Suffixes(null);
         return this.sequence(section, memo, list, new Tail(install, failed));
     }
 
@@ -257,18 +267,9 @@ export class Publication {
             const row = this.work.scope(at);
             const section = this.section(t, row.scope, row.scope.position + 1, rest);
             const tail = new Tail(rest.head, section.outside.head);
-            let first: ActionId | null;
             const exit = this.records.points.phase(t.point) === failedEnd ? returnOf(this.records.body, row.edge.operation) : null;
-            if (exit !== null && exit.value !== null && !row.releases.same(noReleases())) {
-                const value = exit.value;
-                const slot = this.records.body.slot(value);
-                const lost = new Lose(new Value(value, slot.type, slot.content));
-                const fails = this.fallible.slot(value);
-                first = this.action(section, lost, tail, fails);
-            } else {
-                let memo = new Suffixes();
-                first = this.sequence(section, memo, row.releases, tail);
-            }
+            let memo = new Suffixes(exit === null ? null : exit.value);
+            const first = this.sequence(section, memo, row.releases, tail);
             rest = this.intervals.enter(row.scope, first, rest);
         }
         const start = t.start;

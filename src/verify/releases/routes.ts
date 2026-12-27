@@ -175,8 +175,7 @@ function left(body: Body, id: OperationId, error: SlotId): Reason {
     if (!is<ReturnExit>(exit)) return new Raising(error);
     const value = exit.value;
     if (value === null) return new Returning(new Void());
-    const result = body.result;
-    if (result === null) throw new Error("Missing return contract");
+    const result = body.slot(value);
     return new Returning(new Value(value, result.type, result.content));
 }
 
