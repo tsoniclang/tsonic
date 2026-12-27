@@ -84,7 +84,10 @@ Equal generations do not prove that the output is right. A fault that both the c
 The build entry exports `targetSources`, `formats` and `targetInputs`. Each
 backend supplies its own root. The helper lists its `src` files and the
 in-memory format declarations in path order and maps each distinct
-`@folder/name` once. The rules and the operation offsets used at bootstrap
+`@folder/name` once. This helper goes away with the seed and reads only
+our compiler sources, whose frontend imports end with ` from "@folder/name";`
+at the end of a line, with no such ending in comments or text.
+The rules and the operation offsets used at bootstrap
 come from the same declarations. Only the released compiler needs a
 `uint32` import. Compute offsets after selecting that header. Preserve
 the contract bytes and the digest of each existing generation.
