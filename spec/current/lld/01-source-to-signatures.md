@@ -243,8 +243,8 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/relations/origin-projection | Project paths through actuals, fields and union arms | flow checks |
 | types/relations/relations | Identity, bottom, inclusion, compatible absence, copy and plain storage requirements. A copy query walks only records and unions, charging each distinct composite once in field or arm order. Other types answer directly. | implicit numeric promotion |
 | types/relations/patterns | Possible and certain matches, matched and residual partitions | flow updates |
-| types/domains/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
-| types/domains/numbers | Read decimal text and encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
+| types/domains/literals | Read the unsigned magnitude, radix and signed exponent | choosing an expected type |
+| types/domains/numbers | Read signed decimal text. Apply the sign and encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
 | types/domains/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/domains/value | Exact scalar values and their domains | closed constants, which are in `core/storage/constant` because one can be a function; mutable evaluation frames |
 
@@ -257,6 +257,10 @@ classification queries. Compare positions, use the numeric position as the
 bit index, and use the family position directly for interning. Look up a
 spelling or a label only when needed. A position is internal to the compiler.
 It does not replace any part of an interned type or appear in output.
+
+The text of a static argument shows the boolean or the whole decimal integer in its domain. For example, the bits `0xff` mean `-1` in an `int8` argument and `255` in a `uint8` argument. To give the same text for every file order, `settledType` shares the remaining budget equally between union arms and sorts their texts once by scalar order with `OrderedPositions`. Both writers put `null` last.
+
+A binary64 midpoint needs at most 768 significant decimal digits. Even in the smallest binade, its numerator has at most 54 bits and its denominator is at most 2 to the power 1075. Converting to decimal multiplies the numerator by at most 5 to the power 1075. Thus 800 significant digits and a bit saying whether any omitted digit is nonzero suffice for all four formats. Beyond a decimal scale of 1200 in either direction, a nonzero retained magnitude must overflow or round to zero.
 
 `types/domains/numbers` selects the fraction length and exponent bias by domain. These pairs are 10 and 15 for `float16`, 7 and 127 for `bfloat16`, 23 and 127 for `float32` and 52 and 1023 for `float64`. Literals and integer sources use the exact ratio once. For arithmetic, `widen16` preserves every finite value in a binary32 encoding. The evaluator uses its existing binary64 operation and passes the original result bits to `narrow16`. The high word contains every retained digit and the first omitted bit. The other bits, including the low word, distinguish a tie from a value above it. This also handles subnormal carry and conversion from `float64` without an intermediate rounding.
 
