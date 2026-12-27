@@ -9,6 +9,15 @@ export function items(count: int32): int64 {
     return sum;
 }
 
+export function early(count: int32): int64 {
+    let sum: int64 = 0;
+    for (const item of numbers(count)) {
+        if (item > (count >> 1)) break;
+        sum += int64(item);
+    }
+    return sum;
+}
+
 async function first(value: int32): Task<int32> { return value % 7; }
 async function second(value: int32): Task<int32> { return await first(value) + 1; }
 async function third(value: int32): Task<int32> { return await second(value) + 1; }

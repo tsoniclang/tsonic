@@ -22,10 +22,12 @@ impl<T> Items<T> {
         unsafe { self.0.as_ref() }
     }
 
+    #[inline]
     pub async fn start(&self) -> Delivery<()> {
         poll_fn(|cx| Poll::Ready(if closing(cx) { Closed(Ok(())) } else { Delivered(()) })).await
     }
 
+    #[inline]
     pub async fn give(&self, value: T, end: fn(T) -> Result<(), Failure>) -> Delivery<()> {
         self.ready().set(Some(value));
         let mut first = true;
@@ -68,18 +70,16 @@ unsafe fn free<T, F>(head: NonNull<Head<T>>) {
 
 struct Owner<T>(Option<NonNull<Head<T>>>);
 
-impl<T> Owner<T> {
-    fn finish(&mut self) {
-        if let Some(head) = self.0.take() {
-            // This allocation always carries its own monomorphized destructor.
-            unsafe { (head.as_ref().free)(head) };
-        }
-    }
+// One delivery protocol for caller storage and independently owned frames.
+trait Producer<T>: Sized {
+    fn resume(&mut self, cx: &mut Context<'_>) -> Poll<Delivery<()>>;
+    fn claim(&self) -> Option<T>;
+    fn transfer(&mut self) -> Self;
+    fn finish(&mut self);
 
-    fn close(&mut self) -> Result<(), Failure> {
-        let Some(head) = self.0 else { return Ok(()) };
-        // The handle stays unique until finish. No ordinary delivery follows.
-        let result = unsafe { (head.as_ref().poll)(head, &mut close_context()) };
+    #[inline]
+    fn end(&mut self) -> Result<(), Failure> {
+        let result = self.resume(&mut close_context());
         self.finish();
         match result {
             Poll::Ready(Closed(end)) => end,
@@ -89,16 +89,14 @@ impl<T> Owner<T> {
         }
     }
 
+    #[inline(always)]
     fn request<S>(&mut self, cx: &mut Context<'_>, wrap: fn(Self) -> S) -> Poll<Advance<S, T>> {
-        if closing(cx) { return Poll::Ready(Advance::Closed(self.close())); }
-        let head = self.0.expect("request owns its producer");
-        // The header pairs the allocation with the exact installed frame.
-        let outcome = unsafe { (head.as_ref().poll)(head, cx) };
-        let answer = match outcome {
+        if closing(cx) { return Poll::Ready(Advance::Closed(self.end())); }
+        let answer = match self.resume(cx) {
             Poll::Pending => {
                 // Only the producer can fill the cell and it is now paused.
-                let Some(value) = (unsafe { head.as_ref() }).ready.take() else { return Poll::Pending };
-                return Poll::Ready(Advance::Item(wrap(Self(self.0.take())), value));
+                let Some(value) = self.claim() else { return Poll::Pending };
+                return Poll::Ready(Advance::Item(wrap(self.transfer()), value));
             }
             Poll::Ready(Delivered(())) => Advance::Exhausted,
             Poll::Ready(Failed(error)) => Advance::Failed(error),
@@ -109,10 +107,91 @@ impl<T> Owner<T> {
     }
 }
 
+impl<T> Producer<T> for Owner<T> {
+    fn resume(&mut self, cx: &mut Context<'_>) -> Poll<Delivery<()>> {
+        let head = self.0.expect("request owns its producer");
+        // The header pairs the allocation with the exact installed frame.
+        unsafe { (head.as_ref().poll)(head, cx) }
+    }
+
+    fn claim(&self) -> Option<T> {
+        let head = self.0.expect("request owns its producer");
+        unsafe { head.as_ref() }.ready.take()
+    }
+
+    fn transfer(&mut self) -> Self { Self(self.0.take()) }
+
+    fn finish(&mut self) {
+        if let Some(head) = self.0.take() {
+            // This allocation always carries its own monomorphized destructor.
+            unsafe { (head.as_ref().free)(head) };
+        }
+    }
+}
+
+pub struct Local<'a, T, F, const WAITS: bool> {
+    frame: Option<Pin<&'a mut Option<F>>>,
+    ready: &'a Cell<Option<T>>,
+}
+
+/// # Safety
+/// Keep Items in this instance of the producer until it finishes. Do not
+/// poll the storage separately. As for sequence, close cannot suspend.
+#[inline]
+pub unsafe fn local<'a, T, F: Future<Output = Delivery<()>>, const WAITS: bool>(
+    slot: &'a mut Pin<&mut Option<F>>, ready: &'a Cell<Option<T>>,
+    build: impl FnOnce(Items<T>) -> F,
+) -> Local<'a, T, F, WAITS> {
+    slot.set(Some(build(Items(NonNull::from(ready)))));
+    Local { frame: Some(slot.as_mut()), ready }
+}
+
+impl<T, F: Future<Output = Delivery<()>>, const W: bool> Producer<T> for Local<'_, T, F, W> {
+    #[inline(always)]
+    fn resume(&mut self, cx: &mut Context<'_>) -> Poll<Delivery<()>> {
+        self.frame.as_mut().unwrap().as_mut().as_pin_mut().unwrap().poll(cx)
+    }
+
+    fn claim(&self) -> Option<T> { self.ready.take() }
+
+    fn transfer(&mut self) -> Self { Self { frame: self.frame.take(), ready: self.ready } }
+
+    fn finish(&mut self) { self.frame.take().unwrap().set(None); }
+}
+
+impl<T, F: Future<Output = Delivery<()>>> Local<'_, T, F, false> {
+    #[inline(always)]
+    pub fn next(mut self) -> Advance<Self, T> {
+        let Poll::Ready(result) = self.request(&mut Context::from_waker(Waker::noop()), |v| v) else {
+            panic!("synchronous producer waited without yielding");
+        };
+        result
+    }
+}
+
+impl<T, F: Future<Output = Delivery<()>>> Local<'_, T, F, true> {
+    pub async fn next(mut self) -> Advance<Self, T> {
+        poll_fn(|cx| self.request(cx, |v| v)).await
+    }
+}
+
+impl<T, F: Future<Output = Delivery<()>>, const W: bool> Local<'_, T, F, W> {
+    pub fn close(mut self) -> Result<(), Failure> { self.end() }
+}
+
+impl<T, F: Future<Output = Delivery<()>>, const W: bool> crate::Release for Local<'_, T, F, W> {
+    fn release(self) { self.close().expect("infallible producer close"); }
+}
+
+impl<T, F: Future<Output = Delivery<()>>, const W: bool> crate::TryRelease for Local<'_, T, F, W> {
+    fn try_release(self) -> Result<(), Failure> { self.close() }
+}
+
 impl<T> Drop for Owner<T> {
     fn drop(&mut self) {
+        if self.0.is_none() { return; }
         if std::thread::panicking() { return self.finish(); }
-        if let Err(error) = self.close() { crate::start::unhandled(error); }
+        if let Err(error) = self.end() { crate::start::unhandled(error); }
     }
 }
 
@@ -155,7 +234,7 @@ impl<T> Sequence<T> {
         result
     }
 
-    pub fn close(mut self) -> Result<(), Failure> { self.0.close() }
+    pub fn close(mut self) -> Result<(), Failure> { self.0.end() }
 }
 
 impl<T> AsyncSequence<T> {
@@ -163,7 +242,7 @@ impl<T> AsyncSequence<T> {
         poll_fn(|cx| self.0.request(cx, Self)).await
     }
 
-    pub fn close(mut self) -> Result<(), Failure> { self.0.close() }
+    pub fn close(mut self) -> Result<(), Failure> { self.0.end() }
 }
 
 impl<T> crate::Release for Sequence<T> {
@@ -184,6 +263,67 @@ impl<T> crate::TryRelease for AsyncSequence<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn contained_producer_uses_the_callers_storage_and_checked_close() {
+        let events = Cell::new(0);
+        let seen = &events;
+        let cell = Cell::new(None);
+        let mut slot = std::pin::pin!(None);
+        for count in 0..=2 {
+            events.set(0);
+            let stream = unsafe { local::<_, _, false>(&mut slot, &cell, |items| async move {
+                if let Closed(end) = items.start().await {
+                    seen.set(1);
+                    return Closed(end);
+                }
+                seen.set(2);
+                if let Closed(end) = items.give(7, |_| panic!("already claimed")).await {
+                    end.unwrap();
+                    seen.set(3);
+                    return Closed(Err(crate::fault::bounds("close")));
+                }
+                seen.set(4);
+                Delivered(())
+            }) };
+            assert_eq!(events.get(), 0);
+            if count == 0 {
+                stream.close().unwrap();
+                assert_eq!(events.get(), 1);
+            } else {
+                let Advance::Item(rest, 7) = stream.next() else { panic!() };
+                assert_eq!(events.get(), 2);
+                if count == 1 {
+                    assert_eq!(rest.close().unwrap_err().place(), "close");
+                    assert_eq!(events.get(), 3);
+                } else {
+                    assert!(matches!(rest.next(), Advance::Exhausted));
+                    assert_eq!(events.get(), 4);
+                }
+            }
+            assert!(slot.is_none());
+            assert!(cell.take().is_none());
+        }
+    }
+
+    #[test]
+    fn contained_request_closes_while_waiting() {
+        let cell = Cell::new(None);
+        let mut slot = std::pin::pin!(None);
+        {
+            let stream = unsafe { local::<u32, _, true>(&mut slot, &cell, |items| async move {
+                if let Closed(end) = items.start().await { return Closed(end); }
+                poll_fn(|cx| if closing(cx) {
+                    Poll::Ready(Closed(Err(crate::fault::bounds("pending"))))
+                } else { Poll::Pending }).await
+            }) };
+            let mut advance = std::pin::pin!(stream.next());
+            assert!(advance.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+            let Poll::Ready(Advance::Closed(Err(error))) = advance.poll(&mut close_context()) else { panic!() };
+            assert_eq!(error.place(), "pending");
+        }
+        assert!(slot.is_none());
+    }
 
     #[test]
     fn unopened_and_claimed_inputs_close_once_after_move() {

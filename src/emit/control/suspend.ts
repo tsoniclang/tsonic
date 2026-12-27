@@ -14,7 +14,7 @@ import type { Program } from "@program/rows/program";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 import { Launch } from "../../tree/expression.js";
-import { Assign, PinnedTask, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
+import { Assign, PinnedFrame, readyTask, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { starts } from "./control.js";
@@ -24,15 +24,14 @@ export function launch(tree: mut<Tree>, ending: Ending, program: Program, id: Op
     const op = row.operation;
     if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) return statement;
     const instance = program.instance(op.target);
-    if (!instance.form.waits || instance.form.yields) return statement;
-    if (!is<Assign>(statement)) throw new Error("Missing task destination");
+    if (!instance.form.waits && !instance.form.yields) return statement;
+    const result = op.result;
+    const local: uint32 = result === null ? 0 : ending.frame.uses.localFrame(result.position);
+    if (instance.form.yields && local === 0) return statement;
+    if (!is<Assign>(statement)) throw new Error("Missing frame destination");
     const type = program.types.argument(instance.signature.result, 0);
     const release = ending.frame.layout.releasePolicy(type);
-    const result = op.result;
-    if (result !== null) {
-        const local = ending.frame.uses.localTask(result.position);
-        if (local === 2 || local === 3) return new PinnedTask(statement.target, statement.value, release, local === 3);
-    }
+    if (local > 1) return new PinnedFrame(statement.target, statement.value, release, local);
     const task = new Launch(statement.value, placeText(program, row.origin), release, false, null);
     return new Assign(statement.target, tree.expressions.add(task));
 }
@@ -94,7 +93,7 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         const target = op.result;
         const failed = ending.block(tree, paths.failed, false);
         const task = op.task;
-        const ready = is<Id<Slot>>(task) && ending.frame.uses.localTask(task.position) === 3;
+        const ready = is<Id<Slot>>(task) && ending.frame.uses.localFrame(task.position) === readyTask;
         const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed, ready);
         out.append(tree.addStatement(row));
     } else if (is<Yield>(op)) {

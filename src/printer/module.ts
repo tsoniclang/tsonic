@@ -1,3 +1,5 @@
+import { binding } from "./names.js";
+import { Error } from "@platform/core";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { scalarAt, findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
@@ -45,15 +47,42 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (task) out.text(">");
     else if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
     if (row.effects.yields) {
-        out.text(" { unsafe { tsonic_runtime::sequence::");
-        out.text(row.effects.waits ? "async_sequence" : "sequence");
-        out.text("(move |items| async move ");
-        block(out, tree, row.body);
-        out.text(") } }");
+        producer(out, tree, row);
     } else {
         out.text(" ");
         block(out, tree, row.body);
     }
+}
+
+// Both storage forms enter the very same future. Only the adapter
+// returning an independent sequence needs a type-erased allocation.
+function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
+    const item = row.result.inner;
+    if (item === null) throw new Error("Missing producer item type");
+    out.text(" { unsafe { tsonic_runtime::sequence::");
+    out.text(row.effects.waits ? "async_sequence" : "sequence");
+    out.text("(move |items| produce_");
+    out.text(row.name);
+    out.text("(items");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        out.text(", ");
+        out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
+    }
+    out.text(")) } }");
+    out.line();
+    out.text("#[inline]");
+    out.line();
+    out.text(row.effects.contract ? "pub(crate) async unsafe fn produce_" : "pub(crate) async fn produce_");
+    out.text(row.name);
+    out.text("(items: tsonic_runtime::sequence::Items<");
+    printType(out, tree, tree.types.at(item));
+    out.text(">");
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        out.text(", ");
+        parameter(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)));
+    }
+    out.text(") -> tsonic_runtime::task::Delivery<()> ");
+    block(out, tree, row.body);
 }
 
 export function printModule(tree: Tree, root: boolean): string {

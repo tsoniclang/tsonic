@@ -43,6 +43,7 @@ impl<T> Delivery<T> {
 // it. A fresh task started during cleanup always gets its own normal context.
 static CLOSE: LazyLock<Waker> = LazyLock::new(|| Waker::noop().clone());
 
+#[inline]
 pub(crate) fn closing(cx: &Context<'_>) -> bool {
     std::ptr::eq(cx.waker(), &*CLOSE)
 }

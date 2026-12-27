@@ -1,3 +1,4 @@
+import { pinTask, readyTask, pinSequence, pinAsyncSequence } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
@@ -72,8 +73,8 @@ function inputs(code: Verified, answers: Nesting, ends: Releasing, producers: mu
 
 // A tagged holder has a fixed Rust payload type. Only a whole chain of
 // ordinary handles can infer the local future type of a contained maker.
-function tasks(program: Program, layout: Layout, body: uint32, code: Verified, stays: Stays): Uint32Vector {
-    if (!layout.selection.bodies.form(program, body).waits) return zeros(0);
+function framesAt(program: Program, layout: Layout, body: uint32, code: Verified, stays: Stays): Uint32Vector {
+    const waiting = layout.selection.bodies.form(program, body).waits;
     let slots = zeros(code.body.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         if (!layout.frames.inside(body, id)) continue;
@@ -82,7 +83,8 @@ function tasks(program: Program, layout: Layout, body: uint32, code: Verified, s
         const target = call.target;
         if (!is<Id<InstanceKey>>(target)) continue;
         const result = call.result;
-        if (result === null || program.instance(target).form.yields) continue;
+        const form = program.instance(target).form;
+        if (result === null || (!form.yields && !waiting)) continue;
         const type = code.body.slot(result).type;
         const holders = stays.holders(result);
         let direct = true;
@@ -90,18 +92,17 @@ function tasks(program: Program, layout: Layout, body: uint32, code: Verified, s
             if (!code.body.slot(holders.at(i)).type.same(type)) direct = false;
         }
         if (!direct) continue;
-        // 1 is a holder of a pinned task, 2 reserves its pin. A ready
-        // delivery (3) needs no separate reservation at its maker.
-        const ready = layout.pending.at(layout.selection.bodies.instance(target)) === 0;
-        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, ready ? 3 : 1);
-        slots.replace(result.position, ready ? 3 : 2);
+        const ready = !form.yields && layout.pending.at(layout.selection.bodies.instance(target)) === 0;
+        const producer = form.waits ? pinAsyncSequence : pinSequence;
+        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, ready ? readyTask : 1);
+        slots.replace(result.position, form.yields ? producer : ready ? readyTask : pinTask);
     }
     return move(slots);
 }
 
 export class Uses {
     readonly stays: origins<Stays, code>;
-    private readonly tasks: Uint32Vector;
+    private readonly framesAt: Uint32Vector;
     private readonly fillers: borrow<Fillers, fillers>;
 
     private readonly placement: Nesting;
@@ -112,7 +113,7 @@ export class Uses {
 
     constructor(fillers: Fillers, code: Verified, program: Program, layout: Layout, body: uint32) {
         const stays = new Stays(code);
-        this.tasks = tasks(program, layout, body, code, stays);
+        this.framesAt = framesAt(program, layout, body, code, stays);
         this.stays = move(stays);
         this.fillers = fillers;
         const placement = nesting(code, late);
@@ -124,7 +125,7 @@ export class Uses {
         this.placement = move(placement);
     }
 
-    localTask(position: uint32): uint32 { return this.tasks.count() === 0 ? 0 : this.tasks.at(position); }
+    localFrame(position: uint32): uint32 { return this.framesAt.count() === 0 ? 0 : this.framesAt.at(position); }
 
     producer(slot: Id<Slot>): boolean { return this.producers.at(slot.position) !== 0; }
 

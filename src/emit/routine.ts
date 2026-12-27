@@ -30,7 +30,7 @@ import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
 import { Convention, Effects, Routine } from "../tree/routine.js";
-import { Assign, Declare, PinnedTask, Storage, type Statement } from "../tree/statement.js";
+import { Assign, Declare, PinnedFrame, readyTask, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { attrCname, attrInline } from "@program/rows/attributes";
@@ -98,7 +98,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const mode = uses.original(i) ? readPassing : slot.content;
         const reference = !waits && !yields && mode.read() && pointer(program, slot.type, mode, layout)
             && uses.reference(program, instance.code, instance.signature, i);
-        const local = uses.localTask(i);
+        const local = uses.localFrame(i);
         const type = local === 0 ? contentType(tree, forms, slot.type, mode, reference) : new Type("_", null, null, null);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
@@ -112,7 +112,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
-        if (local === 2) statements.append(tree.addStatement(new PinnedTask(binding, null, 0, false)));
+        if (local > 1 && local !== readyTask) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
         if (reference) tree.markReference(binding);
         if (building && frame.assembled) continue;
         declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(slot.role));

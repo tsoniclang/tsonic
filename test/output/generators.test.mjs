@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
+
+const heap = readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8");
 
 test("an infallible async advance still routes close through finally", () => {
     const { project, diagnostic } = emit(`
@@ -16,8 +20,18 @@ test("an infallible async advance still routes close through finally", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /\.next\(\)\.await[\s\S]*?if error\.closing/);
-    assert.match(code, /items\.give\([\s\S]*?pending/);
+    // This producer never waits for outside work. Both closing edges
+    // still have to enter their own finally, even if no test can stall it.
+    assert.match(code, /Advance::Closed\(closed\) => \{[^}]*break 'finish\d+/);
+    assert.match(code, /items\.give\([^]*?Delivery::Closed\(closed\) => \{[^}]*break 'finish\d+/);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::finish(async {
+        let value = library::sum()?.wait().await;
+        assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(2)));
+        Ok(())
+    }).unwrap();
+}`);
 });
 
 test("an early return routes release failure to the catch enclosing the released scope", () => {
@@ -30,12 +44,28 @@ test("an early return routes release failure to the catch enclosing the released
         }
     `);
     assert.equal(diagnostic, null);
-    const code = project.files.map(row => row.text).join("\n");
-    // A failure releasing the argument escapes. The loop's iterator belongs inside the try.
-    const routes = text => [...text.matchAll(/let error = cleanup\.unwrap_err\(\);\s*(return Err\(error\)|break 'catch\d+ error);/g)]
-        .map(match => match[1].split(" ")[0]);
-    assert.deepEqual(routes(code), ["return", "break"]);
-    assert.notDeepEqual(routes(code.replace(/(let error = cleanup\.unwrap_err\(\);\s*)return Err\(error\)/, "$1break 'catch0 error")), ["return", "break"]);
+    runClient(project, `
+use tsonic_runtime::{fault, Owned, TryRelease, task::Delivery::*, sequence::async_sequence};
+fn main() {
+    tsonic_runtime::start::finish(async {
+        for stop in [true, false] {
+            let stream = unsafe { async_sequence(|items| async move {
+                if let Closed(_) = items.start().await {
+                    return Closed(Err(fault::bounds("argument")));
+                }
+                let Closed(_) = items.give(2, |_| panic!("already claimed")).await else {
+                    panic!("expected an early return")
+                };
+                Closed(Err(fault::bounds("iterator")))
+            }) };
+            let source = Owned::new(stream, TryRelease::try_release);
+            let answer = library::pump(source, stop)?.wait().await;
+            if stop { assert!(matches!(answer, Failed(error) if error.place() == "argument")); }
+            else { assert!(matches!(answer, Delivered(()))); }
+        }
+        Ok(())
+    }).unwrap();
+}`);
 });
 
 test("a comptime choice assigns its result on every reachable Rust branch", () => {
@@ -75,10 +105,23 @@ export function retry(n: int32): int32 {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const failures = [...code.matchAll(/if cleanup\.is_err\(\) \{([^}]+)\}/g)].map(match => match[1]);
-    assert.match(failures[0], /break 'catch\d+ error/);
-    assert.doesNotMatch(failures[0], /try_release/);
-    assert.match(failures[1], /try_release[\s\S]*return Err\(error\)/);
+    // The request and response are still at Start. No user finally
+    // runs there, so their failure destinations need a structural check.
+    const retry = code.slice(code.indexOf("if let Err(error) = tsonic_runtime::TryRelease"));
+    const end = "tsonic_runtime::TryRelease::try_release";
+    const response = retry.slice(0, retry.indexOf(end, retry.indexOf(end) + 1));
+    assert.match(response, /break 'catch\d+ error/);
+    const request = retry.slice(response.length, retry.indexOf("break 'step"));
+    assert.match(request, /try_release[^]*try_release[^]*return Err\(error\)/);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        assert_eq!(library::retry(0)?, 0);
+        assert_eq!(library::retry(7)?, 7);
+        assert_eq!(library::retry(-1).unwrap_err().message().as_str(), "close");
+        Ok(())
+    }).unwrap();
+}`);
 });
 
 test("a conditional yield uses the same producer from inside and outside the module", () => {
@@ -96,6 +139,30 @@ test("a conditional yield uses the same producer from inside and outside the mod
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /items\.give\(/);
     assert.match(code, /Advance::Item\(/);
+    assert.match(code, /sequence::local::<_, _, false>/);
+    runClient(project, `
+${heap}
+fn main() {
+    tsonic_runtime::start::enter(|| {
+        let before = REQUESTED.load(Relaxed);
+        assert_eq!(library::sum(1000)?, 332667);
+        assert_eq!(REQUESTED.load(Relaxed), before);
+        let mut stream = unsafe { library::values(1000).transfer() };
+        let mut answer = 0;
+        loop {
+            match stream.next() {
+                tsonic_runtime::sequence::Advance::Item(rest, value) => {
+                    answer += value;
+                    stream = rest;
+                }
+                tsonic_runtime::sequence::Advance::Exhausted => break,
+                _ => panic!("unexpected delivery"),
+            }
+        }
+        assert_eq!(answer, 332667);
+        Ok(())
+    }).unwrap();
+}`);
     assert.doesNotMatch(code, /_cursor\(|sequence::cursor\(/);
 });
 
@@ -115,7 +182,6 @@ test("a yield followed by work or protected by finally retains its close path", 
 });
 
 test("always-ready contained calls preserve failure until wait and avoid a second poll", async () => {
-    const { runClient } = await import("../support/build.mjs");
     const { project, diagnostic } = emit(`
 async function one(bad: boolean): Task<int32> {
     if (bad) throw new Error("early");

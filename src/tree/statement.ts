@@ -340,21 +340,27 @@ export class Grow implements ImplicitlyCopyable {
 }
 
 // A null future reserves the pin. Its maker fills it at the actual call.
-export class PinnedTask implements ImplicitlyCopyable {
+// Concrete handles use type inference. Only the maker reserves storage.
+export const pinTask: uint32 = 2;
+export const readyTask: uint32 = 3;
+export const pinSequence: uint32 = 4;
+export const pinAsyncSequence: uint32 = 5;
+
+export class PinnedFrame implements ImplicitlyCopyable {
     readonly target: Id<Binding>;
     readonly future: Id<Expression> | null;
     readonly release: uint32;
 
-    readonly ready: boolean;
-    constructor(target: Id<Binding>, future: Id<Expression> | null, release: uint32, ready: boolean) {
-        this.ready = ready;
+    readonly mode: uint32;
+    constructor(target: Id<Binding>, future: Id<Expression> | null, release: uint32, mode: uint32) {
+        this.mode = mode;
         this.target = target;
         this.future = future;
         this.release = release;
     }
 }
 
-export type Statement = PinnedTask | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | EmptyObject | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {
