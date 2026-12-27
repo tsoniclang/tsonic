@@ -98,7 +98,7 @@ their first step and while a loan is used only by a finalizer in the
 Rust programs group. Also cover a worker whose last background task
 starts another. Call a Rust export without an installed loop.
 
-**Evidence for the backend.** Every shared rule and form has to be exercised by a program that runs, as [part 12](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target) says. Line coverage of the emitter comes from Node, and that of the runtime from `-C instrument-coverage`. Each gap needs a program, the removal of the code, or a reason why only a defect of the compiler can reach it.
+**Evidence for the backend.** Apply [part 12, Evidence for a rule, a form and a target](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/12-cases.md#evidence-for-a-rule-a-form-and-a-target). Observe the actual result, effect or located refusal against the independent expectation. Use the same rule for any exception.
 
 ## 4. Native runs
 
