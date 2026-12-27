@@ -33,6 +33,19 @@ test("a folder imports only from earlier ones, and nothing is declared without a
     assert.deepEqual(unused(files), []);
 });
 
+test("the Rust writer and its public declarations use only the published program", async () => {
+    const { checkTargetReads } = await shared("target-reads.mjs");
+    const { target } = await import("../../scripts/target.mjs");
+    const sources = new Map();
+    await target.extend((path, bytes) => sources.set(path, bytes.toString()), () => {});
+    for (const file of await filesOf("compiler")) {
+        if (file.endsWith(".ts")) sources.set(file, await readFile(file, "utf8"));
+    }
+    assert.ok(sources.has(target.target) && sources.has("compiler/target.d.ts"));
+    for (const contract of target.contracts) assert.ok(sources.has(contract.source));
+    checkTargetReads(sources);
+});
+
 test("the rules refuse a later folder and a stage of the frontend that a program does not refer to", () => {
     const from = path => `import type { A } from "${path}";`;
     inspect(rules, "emit/a.ts", from("../selection/links.js") + from("@core/bodies/body"));
