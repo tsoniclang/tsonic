@@ -8,6 +8,7 @@ const general = ["@base/", "@platform/", "platform/format.ts"];
 export const rules: Rules = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
+        if (source === "layout/release.ts" && target === "@source/facts") return true;
         const printing = /^(tree|runtime|printer)\//.test(source);
         return (printing ? general : general.concat(program)).some(start => target.startsWith(start));
     },

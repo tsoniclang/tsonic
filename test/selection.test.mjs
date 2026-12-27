@@ -216,6 +216,19 @@ test("a generic argument has one identity inside a task, a list and a fixed arra
     assert.equal(site.result.type, "Pending[Array[" + xs + ", 2]]");
 });
 
+test("a list of platform owners must use ordered ends even without a Tsonic hook", () => {
+    for (const spelling of ["Meter[]", "Meter[][]"]) {
+        const program = checked('import { Meter } from "./edge"; export function run(rows: owned<' + spelling + '>): void {}',
+            input("edge", "export declare class Meter {}", { Meter: { category: "owner", release: "platform" } }));
+        const options = select(program);
+        api.linkClass(options, "edge#Meter", "native", "Meter");
+        const files = emit(program, options).files;
+        const text = files.find(file => file.path.endsWith("/entry.mojo")).text;
+        assert.doesNotMatch(text, /endvalue\(rows\^\)/);
+        assert.match(files.map(file => file.text).join("\n"), /endvalue\(takefrom\(/);
+    }
+});
+
 test("an optional record containing only a native handle ends as a whole at its checked release", () => {
     const program = checked('import { Key } from "./edge"; export class Box { key: Key; constructor(key: Key) { this.key = key; } } '
         + 'export function run(box: owned<Box | null>): void {}',
