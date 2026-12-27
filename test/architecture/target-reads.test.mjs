@@ -68,3 +68,15 @@ test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after
     assert.throws(() => check('import { operatorSlot } from "@syntax/tokens/operators";'), /operatorSlot/);
     assert.throws(() => check('import { appliedText } from "@program/types/type-text";'), /appliedText/);
 });
+
+test("part 24 resolves shared command paths and distinguishes command inputs from construction", () => {
+    check(`
+        import { run } from "@command/run";
+        import type { Target } from "@command/target";
+        import { quoted } from "@command/output/json";
+        import { Answer } from "@command/project/answer";
+        import { shift, opShiftLeft } from "@syntax/tokens/operators";
+        function text(value: string) { return shift(opShiftLeft) && quoted(value); }
+    `);
+    assert.throws(() => check('import { allow } from "@command/project/answer";'), /answer.allow/);
+});

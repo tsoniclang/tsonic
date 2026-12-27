@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const shared = fileURLToPath(new URL("../../src", import.meta.url));
+const command = resolve(shared, "../command");
 const words = text => new Set(text.split(/\s+/).filter(Boolean));
 const modules = new Map();
 function allow(path, names) {
@@ -117,7 +118,21 @@ allow("types/rows/origins", "ResultBinding ResultBindingId ResultMode Provider R
 allow("types/rows/type-names", "TypeKind typeName");
 allow("types/formation/formation", "Types");
 allow("syntax/tokens/operators", `NumericOperator opAdd opSubtract opMultiply opDivide opRemainder opPower opBitAnd opBitOr opBitXor
-    opShiftLeft opShiftRight opShiftRightUnsigned opLess opLessEqual opGreater opGreaterEqual opPositive opNegate opComplement`);
+    opShiftLeft opShiftRight opShiftRightUnsigned opLess opLessEqual opGreater opGreaterEqual opPositive opNegate opComplement shift`);
+allow("command/output/json", "listed quoted texts");
+allow("command/output/line", "commandLine pathArgument");
+allow("command/output/output", "Output");
+allow("command/package/metadata", "ObjectValue Value jsonOf");
+allow("command/package/npm", "installed");
+allow("command/package/sources", "isFile shown");
+allow("command/project/answer", "Answer OmittedInput OmittedType");
+allow("command/project/plan", "Entry Plan");
+allow("command/project/question", "Question");
+allow("command/run", "run");
+allow("command/settings/exports", "readExports");
+allow("command/settings/fields", "Fields");
+allow("command/settings/paths", "holds within between");
+allow("command/target", "Installed Target");
 allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
 allow("source/position", "Position");
@@ -215,7 +230,7 @@ function load(files, root) {
         export type float64 = number;
     `);
     const options = {target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
-        noLib: true, types: [], allowJs: true, strictNullChecks: true, noEmit: true, paths: { "@*": [shared + "/*"] }};
+        noLib: true, types: [], allowJs: true, strictNullChecks: true, noEmit: true, paths: { "@command/*": [command + "/*"], "@*": [shared + "/*"] }};
     const host = ts.createCompilerHost(options);
     const directories = new Set();
     for (const file of sources.keys()) {
@@ -231,9 +246,18 @@ function load(files, root) {
     return { program, sources };
 }
 
+function commandPath(file) {
+    const rel = relative(command, file);
+    if (rel === ".." || rel.startsWith(".." + sep)) return undefined;
+    return "command/" + rel.replaceAll(sep, "/").replace(/\.[cm]?[tj]s$/, "");
+}
+
 function moduleName(checker, specifier) {
     const declaration = checker.getSymbolAtLocation(specifier)?.valueDeclaration;
-    if (declaration) return sharedPath(canonical(declaration.getSourceFile().fileName));
+    if (declaration) {
+        const file = canonical(declaration.getSourceFile().fileName);
+        return sharedPath(file) ?? commandPath(file);
+    }
     const path = specifier.text;
     if (path.startsWith("@")) return path.slice(1).replace(/\.[jt]s$/, "");
     if (!path.startsWith(".") && !path.startsWith("/")) return undefined;
@@ -356,7 +380,7 @@ export function checkTargetReads(files, root = process.cwd()) {
     const checker = program.getTypeChecker();
     const problems = [];
     for (const source of program.getSourceFiles()) {
-        if (!sources.has(source.fileName) && (sharedPath(source.fileName) || program.isSourceFileFromExternalLibrary(source))) continue;
+        if (!sources.has(source.fileName) && (sharedPath(source.fileName) || commandPath(source.fileName) || program.isSourceFileFromExternalLibrary(source))) continue;
         function fail(node, message) {
             const position = source.getLineAndCharacterOfPosition(node.getStart(source));
             problems.push(relative(root, source.fileName) + ":" + (position.line + 1) + " " + message);
