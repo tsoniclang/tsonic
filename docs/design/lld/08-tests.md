@@ -369,6 +369,19 @@ applies to patterns, Unknown, shared handles, atomics and platform power.
 
 ## 8. Clients of installed libraries
 
+For the shared globals and node suites import `runClient(folder, provider, options = [])`
+from `test/libraries/client.mjs`. The library supplies a fresh folder with
+`src/main.ts`, optional servers, expected results and checks on repeat runs.
+Use the provider project setup from `test/support/project.mjs` in that folder.
+Install the provider and, for node, its globals dependency. Keep each project
+reference and runtime asset. Restore, run TSONIC_CSHARP_COMMAND with its prepared
+runtime and build Release. Execute the application asynchronously. Never block
+a server in the library runner. Return `command` for repeats, `output` and
+`errors` unchanged and numeric `code` on normal exit, including deliberate exit 1.
+Only a numeric application exit sets `ok`. A build failure returns `ok: false`,
+`code: "build"`, `buildCode` and both streams. Fail on a signal, timeout or launch error.
+Test a globals client, a node client with a nonzero status and a refused build.
+
 Install the packed launcher, backend and exact host archive into a clean
 project on glibc Linux x64 and macOS arm64. Check permissions, CPU and
 libc selection, data lookup, a missing optional dependency, unsupported

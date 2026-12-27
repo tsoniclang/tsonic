@@ -313,6 +313,7 @@ this list against the checkout in both directions.
           clock.cs
           Hand.cs
       libraries/
+        client.mjs
         libraries.test.mjs
       programs/
         checked.test.mjs
@@ -340,7 +341,6 @@ this list against the checkout in both directions.
         build.mjs
 
 ## 2. Imports
-
 The import order is tree, runtime, printer, layout, selection, emit, project.
 Only the last four consume checked program facts. The command uses index.ts.
 Options describe target choices. Layout and OutputNames give closed representations and bindings.
