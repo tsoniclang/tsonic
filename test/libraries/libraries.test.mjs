@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -116,6 +116,38 @@ test("select a renamed dependency by package path and preserve the selected feat
     const rows = documentation(enabled, "calc");
     assert.equal(rows[0], "");
     assert.ok(rows.includes("available"));
+});
+
+test("the invoking workspace member supplies Cargo configuration to each signature read", () => {
+    const root = mkdtempSync(join(tmpdir(), "reader workspace "));
+    const app = join(root, "app");
+    writeFileSync(join(root, "Cargo.toml"), '[workspace]\nmembers=["app","dep"]\nresolver="3"\n');
+    for (const name of ["app", "dep"]) {
+        mkdirSync(join(root, name, "src"), { recursive: true });
+        const manifest = '[package]\nname="' + name + '"\nversion="1.0.0"\nedition="2024"\n';
+        writeFileSync(join(root, name, "Cargo.toml"), manifest +
+            (name === "app" ? '[dependencies]\ndep={path="../dep"}\n' : ""));
+    }
+    writeFileSync(join(app, "src/lib.rs"), "");
+    writeFileSync(join(root, "dep/src/lib.rs"), "#[cfg(test_mode)] pub fn switched() {}\npub fn original() {}");
+    execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: app });
+    function inspect(visible) {
+        const rows = documentation(app, "dep");
+        assert.equal(rows[0], "");
+        assert.ok(rows.includes("original"));
+        assert.equal(rows.includes("switched"), visible);
+        return rows;
+    }
+    const first = inspect(false);
+    mkdirSync(join(app, ".cargo"));
+    const config = join(app, ".cargo/config.toml");
+    writeFileSync(config, '[build]\nrustdocflags=["--cfg","test_mode"]\n');
+    const enabled = inspect(true);
+    assert.notEqual(enabled[1], first[1]);
+    assert.ok(enabled.slice(7, 7 + Number(enabled[3])).includes(realpathSync(config)));
+    assert.equal(inspect(true)[1], enabled[1]);
+    writeFileSync(config, "[build]\nrustdocflags=[]\n");
+    assert.notEqual(inspect(false)[1], enabled[1]);
 });
 
 test("editing the dependency invalidates a successful read, a failed refresh cannot return the old answer", () => {

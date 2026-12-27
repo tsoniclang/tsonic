@@ -373,7 +373,7 @@ impl Sources {
     fn paths(&self) -> Vec<PathBuf> { self.entries.iter().map(|(file,_)| file.clone()).collect() }
 }
 
-fn snapshot(graph: &Json, pkg: &Json, compiler: &str, triple: &str) -> Checked<(Sources, String, String)> {
+fn snapshot(root: &Path, graph: &Json, pkg: &Json, compiler: &str, triple: &str) -> Checked<(Sources, String, String)> {
     let workspace = Path::new(string(&graph["workspace_root"])?);
     let lock = workspace.join("Cargo.lock");
     let locked: Table = fs::read_to_string(&lock)?.parse()?;
@@ -395,7 +395,7 @@ fn snapshot(graph: &Json, pkg: &Json, compiler: &str, triple: &str) -> Checked<(
         }
     };
     let home = env::var_os("CARGO_HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".cargo"));
-    for dir in std::iter::once(home).chain(workspace.ancestors().map(|p| p.join(".cargo"))) {
+    for dir in std::iter::once(home).chain(root.ancestors().map(|p| p.join(".cargo"))) {
         for name in ["config", "config.toml"] {
             let file = dir.join(name);
             if file.is_file() { files.file(&file)?; }
@@ -410,7 +410,7 @@ fn snapshot(graph: &Json, pkg: &Json, compiler: &str, triple: &str) -> Checked<(
 fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Rows> {
     let graph = metadata(root, triple)?;
     let (pkg, lib, features) = selected(&graph, root, alias)?;
-    let (files, key, checksum) = snapshot(&graph, pkg, compiler, triple)?;
+    let (files, key, checksum) = snapshot(root, &graph, pkg, compiler, triple)?;
     let base = root.join("target/tsonic/read").join(&key);
     let cached = base.join("signature-private.json");
     let id = string(&pkg["id"])?;
@@ -432,7 +432,7 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
         let doc = work.path().join(triple).join("doc").join(format!("{}.json", string(&lib["name"])?));
         let contents = fs::read_to_string(&doc)?;
         let next = metadata(root, triple)?;
-        let (after, later, _) = snapshot(&next, selected(&next, root, alias)?.0, compiler, triple)?;
+        let (after, later, _) = snapshot(root, &next, selected(&next, root, alias)?.0, compiler, triple)?;
         if key != later { return Err("Dependency inputs changed during documentation inspection".into()); }
         if !files.uncertain && !after.uncertain {
             serde_json::from_str::<Json>(&contents)?;
