@@ -1,4 +1,3 @@
-import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Edge, type EdgeWay, wayCompleted } from "@core/bodies/edge";
 import type { ScopeId } from "@core/storage/marks";

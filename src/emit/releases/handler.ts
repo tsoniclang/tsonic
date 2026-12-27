@@ -1,4 +1,3 @@
-import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ScopeExit, StartId } from "@core/bodies/release";
 import type { ScopeId } from "@core/storage/marks";
@@ -6,7 +5,6 @@ import type { Verified } from "@core/bodies/verified";
 import { type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Region } from "@program/targets/control/regions";
-import type { Binding } from "../../tree/binding.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Finalized, If, Protect, type Statement } from "../../tree/statement.js";
 import { binary, integer, reference } from "../frame/expression.js";

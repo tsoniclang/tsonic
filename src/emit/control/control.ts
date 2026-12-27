@@ -3,32 +3,22 @@ import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { LoopId, LoopMark } from "@core/storage/marks";
 import type { Body } from "@core/bodies/body";
-import type { Block } from "@core/storage/block";
-import type { OperationId } from "@core/operations/operation";
-import { BuiltInTarget, Call } from "@core/operations/call";
-import { Loop, Scope, Choose } from "@core/operations/control";
-import { Arithmetic, Compare } from "@core/operations/compute";
-import { Borrow, Write } from "@core/operations/transfer";
-import { type ConstantId, ScalarConstant } from "@core/storage/constant";
+import { Loop, Scope } from "@core/operations/control";
+import { Arithmetic } from "@core/operations/compute";
+import { Write } from "@core/operations/transfer";
 import { opAdd } from "@syntax/tokens/operators";
-import { relationLess } from "@types/domains/operators";
-import { ElementStep, type Operand, type Place, TargetStep } from "@core/storage/place";
 import { domainInt32, domainUInt32 } from "@names/declarations/standard";
-import { isLoop, type Slot, type SlotId } from "@core/storage/slot";
-import { builtCount } from "@types/builtins/operations";
-import { ArrayShape, ListShape } from "../../layout/model/shape.js";
-import { wholeSlot } from "@core/bodies/fillers";
+import { type Slot } from "@core/storage/slot";
 import type { Source } from "../frame/source.js";
 import type { Homes } from "../slots/homes.js";
-import { Binding } from "../../tree/binding.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { Label } from "../../tree/binding.js";
 import { Assign, Binary, Choice, type Expression, Reference, Sequence, Unary } from "../../tree/expression.js";
 import { IntegerLiteral, TruthLiteral } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorBitOr, operatorEqual, operatorLess, operatorNot, operatorNotEqual, operatorOr, operatorShiftUnsigned } from "../../tree/operator.js";
-import { Break, Constant, Continue, DoWhile, Evaluate, Group, If, Repeat, type Statement } from "../../tree/statement.js";
+import { Break, Continue, DoWhile, Evaluate, Group, If, Repeat, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { binary, type ExpressionId, reference, unary } from "../frame/expression.js";
+import { binary, type ExpressionId, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 
 export function negated(tree: mut<Tree>, value: ExpressionId): ExpressionId {
@@ -161,31 +151,6 @@ export function separated(tree: mut<Tree>, label: Id<Label>, body: IdList<Statem
     result.append(tree.addStatement(new Group(label, block)));
     for (let position: uint32 = 0; position < step.count(); position += 1) result.append(step.at(position));
     return move(result);
-}
-
-function numberIs(source: Source, id: ConstantId, value: uint32): boolean {
-    const row = source.program.value(id);
-    return is<ScalarConstant>(row) && row.value.bits.high === 0 && row.value.bits.low === value;
-}
-
-function uses(rows: Body, operand: Operand, slot: SlotId): boolean {
-    if (!is<Id<Place>>(operand)) return false;
-    const root = wholeSlot(rows, operand);
-    return root !== null && root.same(slot);
-}
-
-function unitStep(source: Source, loop: Loop, index: SlotId): boolean {
-    const rows: borrow<Body> = source.code.body;
-    const scope = rows.row(rows.operation(loop.step, 0)).operation;
-    if (!is<Scope>(scope) || scope.body.count !== 2) return false;
-    const add = rows.row(rows.operation(scope.body, 0)).operation;
-    const write = rows.row(rows.operation(scope.body, 1)).operation;
-    if (!is<Arithmetic>(add) || !add.operator.same(opAdd) || add.fails || !uses(rows, add.left, index)) return false;
-    const one = add.right;
-    if (is<Id<Place>>(one) || !numberIs(source, one, 1)) return false;
-    if (!is<Write>(write) || !uses(rows, write.place, index)) return false;
-    const result = write.value;
-    return is<Id<Slot>>(result) && result.same(add.result);
 }
 
 // The local needs an initial write before its first test. The second write is the step.

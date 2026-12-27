@@ -116,6 +116,26 @@ class Elements implements ImplicitlyCopyable {
         frame.effect(removed);
         return this.object;
     }
+
+    others(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, row: UnpackList): void {
+        const spans = pattern(source.code.body, id);
+        const skipped = spans.at(0).destination;
+        const hasTail = spans.count() > row.named.count + 1;
+        if (skipped !== null && homes.read(skipped)) {
+            const known = positions(frame, spans, hasTail);
+            let inputs = new IdList<Expression>();
+            inputs.append(this.object);
+            inputs.append(known);
+            const kept = frame.link.invoke(hasTail ? runtimeGaps : runtimeLeaveOut, inputs);
+            give(frame, source, homes, skipped, new Stored(kept, null));
+        }
+        if (!hasTail) return;
+        const rest = spans.at(spans.count() - 1);
+        const tail = rest.destination;
+        if (tail === null || !homes.read(tail)) return;
+        const value = this.rest(frame, source, rest.first);
+        give(frame, source, homes, tail, new Stored(value, null));
+    }
 }
 
 function namedAt(source: Source, named: Run<NamedElement>, position: uint32): NamedElement {
@@ -140,27 +160,8 @@ function positions(frame: mut<Frame>, spans: Pattern, hasTail: boolean): Express
     return list(frame.link.tree, items);
 }
 
-function others(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, row: UnpackList, elements: Elements): void {
-    const spans = pattern(source.code.body, id);
-    const skipped = spans.at(0).destination;
-    const hasTail = spans.count() > row.named.count + 1;
-    if (skipped !== null && homes.read(skipped)) {
-        const known = positions(frame, spans, hasTail);
-        let inputs = new IdList<Expression>();
-        inputs.append(elements.object);
-        inputs.append(known);
-        const kept = frame.link.invoke(hasTail ? runtimeGaps : runtimeLeaveOut, inputs);
-        give(frame, source, homes, skipped, new Stored(kept, null));
-    }
-    if (!hasTail) return;
-    const rest = spans.at(spans.count() - 1);
-    const tail = rest.destination;
-    if (tail === null || !homes.read(tail)) return;
-    const value = elements.rest(frame, source, rest.first);
-    give(frame, source, homes, tail, new Stored(value, null));
-}
-
-function elements(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, value: SlotId, row: UnpackList): void {
+function elements(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, row: UnpackList): void {
+    const value = row.value;
     const object = slotValue(frame, source, value);
     const known = new Elements(source, frame.keep(object, null), source.slot(value).type);
     const count = row.count;
@@ -174,7 +175,7 @@ function elements(frame: mut<Frame>, source: Source, homes: Homes, id: Operation
         const item = known.at(frame, source, named.position);
         give(frame, source, homes, named.slot, new Stored(item, null));
     }
-    others(frame, source, homes, id, row, known);
+    known.others(frame, source, homes, id, row);
 }
 
 // checkPart(xs.length, 0, at, …); const low = { data: xs, start: 0, count: at }; const high = { … };
@@ -202,7 +203,6 @@ export function takeApart(frame: mut<Frame>, source: Source, homes: Homes, id: O
         halves(frame, source, homes, id, operation);
         return;
     }
-    const value = partsOf(operation);
-    if (is<Unpack>(operation)) fields(frame, source, homes, value, operation.parts);
-    else elements(frame, source, homes, id, value, operation);
+    if (is<Unpack>(operation)) fields(frame, source, homes, partsOf(operation), operation.parts);
+    else elements(frame, source, homes, id, operation);
 }

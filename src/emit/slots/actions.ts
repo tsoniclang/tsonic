@@ -19,13 +19,14 @@ export class ActionReads {
     private reads: PairIndex;
 
     constructor(code: Verified, projection: Projection, outline: Outline) {
-        this.heads = zeros(code.body.operationCount() + 1);
+        const allOperations = code.body.operationCount();
+        this.heads = zeros(allOperations + 1);
         this.actions = new IdList<Action>();
         this.reads = new PairIndex();
         let pending = new Pending(code.actionCount());
         // Empty arms have no instruction of their own. Their bindings must
         // already exist where the surrounding statement runs.
-        let empty = zeros(code.body.operationCount());
+        let empty = zeros(allOperations);
         let more = zeros(code.startCount());
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const site = code.start(new Id<Start>(i)).site;

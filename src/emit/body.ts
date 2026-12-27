@@ -364,6 +364,21 @@ class Writer {
         return this.frame.leave();
     }
 
+    private loopStep(this: mut<Writer>, loop: Loop): IdList<Statement> {
+        // The step comes after any `continue`, and the body after any step.
+        this.frame.enter();
+        this.closing.beforeStep(this.frame, loop.mark);
+        const counter = this.index;
+        if (counter !== null) {
+            const index = reference(this.frame.link.tree, counter);
+            const one = integer(this.frame.link.tree, 1);
+            const next = binary(this.frame.link.tree, operatorAdd, index, one);
+            assign(this.frame, index, next);
+        }
+        this.block(loop.step);
+        return this.frame.leave();
+    }
+
     private loop(this: mut<Writer>, id: OperationId, loop: Loop): void {
         this.loops.enter(loop.mark);
         const outerIndex = this.index;
@@ -382,18 +397,7 @@ class Writer {
             }
             if (is<Produce>(item)) waitsForItem = item.waits;
         }
-        // The step comes after any `continue`, and the body after any step.
-        this.frame.enter();
-        this.closing.beforeStep(this.frame, loop.mark);
-        const counter = this.index;
-        if (counter !== null) {
-            const index = reference(this.frame.link.tree, counter);
-            const one = integer(this.frame.link.tree, 1);
-            const next = binary(this.frame.link.tree, operatorAdd, index, one);
-            assign(this.frame, index, next);
-        }
-        this.block(loop.step);
-        const step = this.frame.leave();
+        const step = this.loopStep(loop);
         const value = stepValue(this.frame.link.tree, step);
         // A step that is only the test: `do … while`.
         const late = step.count() === 1 ? headTest(this.frame.link.tree, step) : null;

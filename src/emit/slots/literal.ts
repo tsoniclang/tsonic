@@ -30,15 +30,30 @@ export class Literals {
 
     constructor(source: Source, needs: ActionReads, levels: Levels, outline: Outline) {
         const code: borrow<Verified> = source.code;
-        this.parts = zeros(code.body.operationCount());
-        this.fields = new Uint32Vector(code.body.operationCount());
+        const allOperations = code.body.operationCount();
+        this.parts = zeros(allOperations);
+        this.fields = new Uint32Vector(allOperations);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const open = code.body.row(id).operation;
             if (!is<Begin>(open)) continue;
             const group = construction(source.program, code, outline, id);
             if (group === null || levels.guardedAt(group.complete)) continue;
-            const record = source.layout.shapes.object(open.type).form === null;
-            this.place(needs, levels, id, open.result, group, record);
+            const block = levels.operation(group.complete).block;
+            const start = levels.operation(id).block;
+            if (!levels.opens(start, block) && !levels.opens(block, start)) continue;
+            if (needs.at(id, open.result)) continue;
+            let moved = false;
+            let visible = true;
+            for (let i: uint32 = 0; i < group.count(); i += 1) {
+                const store = group.at(i);
+                // A value saved inside a try must still be visible at Complete.
+                if (!levels.opens(levels.operation(store.operation).block, block) || needs.at(store.operation, open.result)) {
+                    visible = false;
+                    break;
+                }
+                if (store.field !== i) moved = true;
+            }
+            if (visible && (!moved || source.layout.shapes.object(open.type).form === null)) this.mark(id, group, moved);
         }
     }
 
@@ -48,20 +63,7 @@ export class Literals {
         return this.fields.at(this.parts.at(end.position) - 2 + index);
     }
 
-    private place(this: mut<Literals>, needs: ActionReads, levels: Levels, begin: OperationId,
-        object: SlotId, group: Construction, record: boolean): void {
-        const block = levels.operation(group.complete).block;
-        const start = levels.operation(begin).block;
-        if (!levels.opens(start, block) && !levels.opens(block, start)) return;
-        if (needs.at(begin, object)) return;
-        let moved = false;
-        for (let i: uint32 = 0; i < group.count(); i += 1) {
-            const store = group.at(i);
-            // A value saved inside a try must still be visible at Complete.
-            if (!levels.opens(levels.operation(store.operation).block, block) || needs.at(store.operation, object)) return;
-            if (store.field !== i) moved = true;
-        }
-        if (moved && !record) return;
+    private mark(this: mut<Literals>, begin: OperationId, group: Construction, moved: boolean): void {
         this.parts.replace(begin.position, 1);
         this.parts.replace(group.complete.position, moved ? this.fields.count() + 2 : 1);
         for (let i: uint32 = 0; i < group.count(); i += 1) {

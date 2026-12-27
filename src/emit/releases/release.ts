@@ -10,7 +10,7 @@ import { libraryAsyncSequence, librarySequence, libraryTask } from "@names/decla
 import { Cleanup } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type mut } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { wholeSlot } from "@core/bodies/fillers";
 import { ArrayShape, ResourceShape } from "../../layout/model/shape.js";

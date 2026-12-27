@@ -20,9 +20,9 @@ import { type RuntimeFunction, runtimeAfterText, runtimeCodeAt, runtimeCompareTe
     runtimeReadHalf, runtimeReadBFloat, runtimeShowHalf, runtimeShowBFloat,
     runtimePreviousPlace, runtimeReadDouble, runtimeReadInteger, runtimeReadSingle, runtimeReadWide, runtimeReplaceText, runtimeShowDouble, runtimeShowSingle,
     runtimeSliceText, runtimeSplitText, runtimeStartOf, runtimeTextOfCode, runtimeTrimText } from "../../runtime/catalog.js";
-import { Choice, type Expression } from "../../tree/expression.js";
+import { type Expression } from "../../tree/expression.js";
 import { TextLiteral } from "../../tree/literal.js";
-import { operatorAdd, operatorEqual, operatorGreater } from "../../tree/operator.js";
+import { operatorAdd, operatorEqual } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import { binary, type ExpressionId, integer, invoke, member, text } from "../frame/expression.js";
 import type { FaultSite, Frame } from "../frame/frame.js";

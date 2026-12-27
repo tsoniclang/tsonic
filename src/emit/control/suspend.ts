@@ -3,7 +3,7 @@ import { runtimeBackground, runtimeGuardInputs } from "../../runtime/catalog.js"
 import { Await, Background, type Control, Start, Yield } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { asyncSequenceForm, type BodyForm, sequenceForm, taskForm } from "@core/bodies/function";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, is, type mut } from "@platform/core";
 import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
