@@ -450,7 +450,7 @@ Represent the optional caller slot, a callable parameter and a typed nested func
 
 - The spelling of the program stays. A reserved word is written in backticks. Use a plain local name for a read input in a visitor capture list. Mojo rejects backticks there. An input with the name of a convention (`read`, `imm`, `mut`, `out`, `deinit`) gets a `_` at its end, because Mojo refuses these words there also in backticks. In a constructor `self` is the object, also in backticks, so an input or a variable with this name gets a number there. `union`, `enum` and `guard` are reserved since 1.3.0.
 - Reserve launcher, fixed and public names before private allocation. Use one map for definitions, calls, imports and manifest. Refuse incompatible fixed names at their sites.
-- Number private collisions (`value_1`). Separate closed routines so Mojo never resolves an overload again.
+- Number private collisions (`value_1`). Number each generated pair of visitor functions by its Advance. Mojo shares their names across sibling blocks of one routine. Separate closed routines so Mojo never resolves an overload again.
 - `main` is taken in every module except the start file. Mojo sees the start of a program in it wherever it stands, and does not let it raise a `Failure`.
 - Alias any hidden prelude name actually used. Include `UInt`, `StringSpan` and `TrivialRegisterPassable`. For source `main` and a function already named like its generated alias, allocate a fresh symbol once. Test both entry orders.
 - **Between modules.** Keep each root and exported spelling. In the defining module allocate the function once and publish its actual symbol for all reexports. Resolve public collisions by stable source identity.
