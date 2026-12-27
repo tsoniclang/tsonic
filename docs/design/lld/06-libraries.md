@@ -113,7 +113,7 @@ Describe each answer with the declaration, facts and reason for each omitted ite
 | `out` | No input. A single out with no return becomes the result. Otherwise make the record of named outputs and `returned` if present, on normal completion only. Omit a name collision or a field the record cannot own. |
 | `ReadOnlySpan<T>`, `Span<T>` | Read or mutable slice for binary-compatible elements. Borrow the exact storage for the synchronous scope. For a writable span state `contents` on both exits under shared part 14 §4. A writable `ref int` permits `replace`. For a returned slice require a named, stable source, valid bounds and no stronger lifetime. |
 | CLR arrays | Identity-preserving native handle with indexed methods and explicit conversion to a list. A declared by-value copy maps to a fresh array of converted elements only where the signature and effects permit that copy. |
-| `Task`, `Task<T>`, `ValueTask`, `ValueTask<T>` | `Task<void>` or `Task<T>`. Only owned task inputs. Observe a value task once. The declaration’s fails flag covers creation only. Translate a faulted completion at delivery even when creation cannot fail. See [part 5](05-tasks-and-threads.md). |
+| `Task`, `Task<T>`, `ValueTask`, `ValueTask<T>` | `Task<void>` or `Task<T>`. Only owned task inputs. Observe a value task once. The declaration’s fails flag covers creation only. Translate a declared fault at delivery even when creation cannot fail. See [part 5](05-tasks-and-threads.md). |
 | Enumerator | A `GetEnumerator` method giving `Sequence<T>` with make, advance and close links. A count and value indexer alone do not give `Indexed<T>`. |
 | Delegate, event | A function type when invocation, thread and lifetime are known. Expose subscription as a method returning a removable handle when deterministic release is guaranteed. |
 
@@ -194,10 +194,10 @@ remains a provider precondition. No second test of source permissions.
 | allowedValues with AllowedValue | Preserve absent versus a supplied list. Pass Text, Number as decimal text and Truth as boolean to native binding without a new source conversion. |
 | CallRule | Use stated, later and overlapping for callback lifetime and synchronization. An unstated rule gives no extra guarantee. Locate refusal at that use. Kernel work goes to part 9. |
 
-For `readAsync()` a successful `var t=ReadAsync();` can still deliver an
-error at await or fail when ended. Neither is a failure creating t.
-Reject a boundary that cannot implement the selected rule at the call
-or declaration with CSHARP_LINK.
+Bind the closed call to mayFail. Bind native task exception conversion to executionMayFail. Require this edge
+for UTF-16 validation and fixed-length checks at delivery. Detach alone is infallible. A task returning an owner
+needs closeMayFail for Dispose. Send that error to the closer, or to Uncaught after detachment.
+Report a missing edge with CSHARP_LINK at the use. For example, readAsync(): Task<string> needs failslater even with fails false.
 
 Keep state hidden on its program thread and loop. For `on(cb)` keep
 `loop.Add(cb)` until detach. Capture SynchronizationContext.Current there.
