@@ -24,8 +24,7 @@
           "source": "export function run(): int32 { let items: int32[] = [1, 2]; let part: mut<Slice<int32>> = items.slice(1); const first = items[0]; part[0] = first; return first; }",
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "part[0]", "start": 130, "end": 137, "related": [{ "at": "let part: mut<Slice<int32>> = items.slic…", "start": 60, "end": 105 }] },
-            { "code": "LOAN02", "at": "part[0] = first", "start": 130, "end": 145, "related": [{ "at": "let part: mut<Slice<int32>> = items.slic…", "start": 60, "end": 105 }] }
+            { "code": "LOAN02", "at": "part[0]", "start": 130, "end": 137, "related": [{ "at": "let part: mut<Slice<int32>> = items.slic…", "start": 60, "end": 105 }] }
           ]
         },
         {
@@ -55,8 +54,7 @@
           "source": "export function run(): void { let items: int32[] = [1, 2]; let left: mut<Slice<int32>> = items.slice(0, 1); let right: mut<Slice<int32>> = items.slice(1); left[0] = 5; right[0] = 6; }",
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "left[0]", "start": 155, "end": 162, "related": [{ "at": "let left: mut<Slice<int32>> = items.slic…", "start": 59, "end": 107 }] },
-            { "code": "LOAN02", "at": "left[0] = 5", "start": 155, "end": 166, "related": [{ "at": "let left: mut<Slice<int32>> = items.slic…", "start": 59, "end": 107 }] }
+            { "code": "LOAN02", "at": "left[0]", "start": 155, "end": 162, "related": [{ "at": "let left: mut<Slice<int32>> = items.slic…", "start": 59, "end": 107 }] }
           ]
         },
         {

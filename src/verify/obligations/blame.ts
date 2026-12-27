@@ -7,7 +7,7 @@ import { type Edge, wayCompleted } from "../../core/bodies/edge.js";
 import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { InputSlot, isLoop, type Slot, type SlotId } from "../../core/storage/slot.js";
-import { Borrow, Copy, Pin, Write } from "../../core/operations/transfer.js";
+import { Borrow, Copy } from "../../core/operations/transfer.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
@@ -27,12 +27,6 @@ const awaitFirst = "Await it in a statement before, and put the result into a co
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
     return ledger.evidence.place(ledger.body.rows.operations.at(operation).origin);
-}
-
-// The operation that needs a broken loan. An assignment is one as a whole, also when its destination is held. After a suspension the place counts.
-function usedAt(ledger: Ledger, operation: OperationId, code: DiagnosticCode): Span {
-    const row = ledger.body.rows.operations.at(operation);
-    return is<Write | Pin>(row.operation) && code.name === issueLOAN02.name ? ledger.evidence.span(row.origin) : ledger.evidence.place(row.origin);
 }
 
 function named(ledger: Ledger, slot: SlotId): boolean { return ledger.body.rows.slots.at(slot).name !== null; }
@@ -171,7 +165,7 @@ export class Blame {
         const place = spanOf(ledger, operation);
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);
-            const site = since === null ? usedAt(ledger, operation, code) : filledAt(ledger, slot, place);
+            const site = since === null ? place : filledAt(ledger, slot, place);
             this.add(Misuse.advised(code, site, declared(ledger, root, site), ofInput(ledger, root, code)));
             return false;
         }

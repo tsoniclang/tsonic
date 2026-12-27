@@ -60,7 +60,6 @@
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "high[0]", "start": 356, "end": 363, "related": [{ "at": "high", "start": 299, "end": 303 }] },
-            { "code": "LOAN02", "at": "high[0] = 6", "start": 356, "end": 367, "related": [{ "at": "high", "start": 299, "end": 303 }] },
             { "code": "LOAN02", "at": "low[0]", "start": 376, "end": 382, "related": [{ "at": "low", "start": 294, "end": 297 }] }
           ]
         },
@@ -129,7 +128,6 @@
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "high[0]", "start": 355, "end": 362, "related": [{ "at": "high", "start": 298, "end": 302 }] },
-            { "code": "LOAN02", "at": "high[0] = 6", "start": 355, "end": 366, "related": [{ "at": "high", "start": 298, "end": 302 }] },
             { "code": "LOAN02", "at": "low[0]", "start": 375, "end": 381, "related": [{ "at": "low", "start": 293, "end": 296 }] }
           ]
         },
@@ -198,7 +196,6 @@
           "library": true,
           "refused": [
             { "code": "LOAN02", "at": "high[0]", "start": 396, "end": 403, "related": [{ "at": "high", "start": 339, "end": 343 }] },
-            { "code": "LOAN02", "at": "high[0] = 6", "start": 396, "end": 407, "related": [{ "at": "high", "start": 339, "end": 343 }] },
             { "code": "LOAN02", "at": "low[0]", "start": 416, "end": 422, "related": [{ "at": "low", "start": 334, "end": 337 }] }
           ]
         },
@@ -366,8 +363,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "end[0]", "start": 402, "end": 408, "related": [{ "at": "end", "start": 348, "end": 351 }] },
-            { "code": "LOAN02", "at": "end[0] = 2", "start": 402, "end": 412, "related": [{ "at": "end", "start": 348, "end": 351 }] }
+            { "code": "LOAN02", "at": "end[0]", "start": 402, "end": 408, "related": [{ "at": "end", "start": 348, "end": 351 }] }
           ]
         },
         {

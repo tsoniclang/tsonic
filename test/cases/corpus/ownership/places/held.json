@@ -297,7 +297,7 @@
             "export function run(): int32 { let xs: K[] = [new K()]; let p: mut<int32> = xs[0].n; xs[0].m = 7; p = 5; return xs[0].n; }"
           ],
           "library": true,
-          "refused": [{"code": "LOAN02", "at": "p = 5", "start": 172, "end": 177, "related": [{"at": "let p: mut<int32> = xs[0].n;", "start": 130, "end": 158}]}]
+          "refused": [{"code": "LOAN02", "at": "p", "start": 172, "end": 173, "related": [{"at": "let p: mut<int32> = xs[0].n;", "start": 130, "end": 158}]}]
         },
         {
           "name": "another-field",

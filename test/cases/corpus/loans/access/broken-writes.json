@@ -1,8 +1,14 @@
 {
   "rules": [
     {
-      "rule": "a write through a broken loan is reported at the whole assignment, and a compound write at the place that it reads",
+      "rule": "a write through a broken loan names its destination for both simple and compound assignments",
       "cases": [
+        {
+          "name": "write-through-broken-integer-name",
+          "source": "export function run(): int32 { let x = 1; let y: mut<int32> = x; x = 2; y = 3; return x; }",
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "y", "start": 72, "end": 73, "related": [{ "at": "let y: mut<int32> = x;", "start": 42, "end": 64 }] }]
+        },
         {
           "name": "write-through-broken-loan",
           "source": [
@@ -14,7 +20,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p.n = 8", "start": 294, "end": 301, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
+            { "code": "LOAN02", "at": "p.n", "start": 294, "end": 297, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
           ]
         },
         {
@@ -56,7 +62,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p = new P(4)", "start": 294, "end": 306, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
+            { "code": "LOAN02", "at": "p", "start": 294, "end": 295, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
           ]
         },
         {
@@ -84,7 +90,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p.p.n = 8", "start": 292, "end": 301, "related": [{ "at": "let p: mut<F> = r;", "start": 262, "end": 280 }] }
+            { "code": "LOAN02", "at": "p.p.n", "start": 292, "end": 297, "related": [{ "at": "let p: mut<F> = r;", "start": 262, "end": 280 }] }
           ]
         },
         {
@@ -98,7 +104,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p.p = new P(1)", "start": 292, "end": 306, "related": [{ "at": "let p: mut<F> = r;", "start": 262, "end": 280 }] }
+            { "code": "LOAN02", "at": "p.p", "start": 292, "end": 295, "related": [{ "at": "let p: mut<F> = r;", "start": 262, "end": 280 }] }
           ]
         },
         {
@@ -112,7 +118,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p[1] = 8", "start": 309, "end": 317, "related": [{ "at": "let p: mut<int32[2]> = xs;", "start": 271, "end": 297 }] }
+            { "code": "LOAN02", "at": "p[1]", "start": 309, "end": 313, "related": [{ "at": "let p: mut<int32[2]> = xs;", "start": 271, "end": 297 }] }
           ]
         },
         {
@@ -141,7 +147,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "m.p.n = 8", "start": 354, "end": 363, "related": [{ "at": "let m = new M(r);", "start": 327, "end": 344 }] }
+            { "code": "LOAN02", "at": "m.p.n", "start": 354, "end": 359, "related": [{ "at": "let m = new M(r);", "start": 327, "end": 344 }] }
           ]
         },
         {
@@ -171,7 +177,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p.n = eat(r)", "start": 326, "end": 338, "related": [{ "at": "let p: mut<P> = r;", "start": 307, "end": 325 }] }
+            { "code": "LOAN02", "at": "p.n", "start": 326, "end": 329, "related": [{ "at": "let p: mut<P> = r;", "start": 307, "end": 325 }] }
           ]
         },
         {
@@ -201,7 +207,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "m.p.n = 4", "start": 336, "end": 345, "related": [{ "at": "let m = new M(o);", "start": 282, "end": 299 }] }
+            { "code": "LOAN02", "at": "m.p.n", "start": 336, "end": 341, "related": [{ "at": "let m = new M(o);", "start": 282, "end": 299 }] }
           ]
         },
         {
@@ -215,7 +221,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p.n = 8", "start": 307, "end": 314, "related": [{ "at": "let p: mut<P> = r;", "start": 272, "end": 290 }] }
+            { "code": "LOAN02", "at": "p.n", "start": 307, "end": 310, "related": [{ "at": "let p: mut<P> = r;", "start": 272, "end": 290 }] }
           ]
         }
       ]

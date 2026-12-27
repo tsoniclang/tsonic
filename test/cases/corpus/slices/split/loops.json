@@ -73,8 +73,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "kept.part[0]", "start": 542, "end": 554, "related": [{ "at": "let kept = new Rest(ys);", "start": 413, "end": 437 }] },
-            { "code": "LOAN02", "at": "kept.part[0] = 2", "start": 542, "end": 558, "related": [{ "at": "let kept = new Rest(ys);", "start": 413, "end": 437 }] }
+            { "code": "LOAN02", "at": "kept.part[0]", "start": 542, "end": 554, "related": [{ "at": "let kept = new Rest(ys);", "start": 413, "end": 437 }] }
           ]
         },
         {
@@ -110,8 +109,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "b[0]", "start": 568, "end": 572, "related": [{ "at": "let part: mut<Slice<int32>> = left ? low…", "start": 450, "end": 498 }] },
-            { "code": "LOAN02", "at": "b[0] = 8", "start": 568, "end": 576, "related": [{ "at": "let part: mut<Slice<int32>> = left ? low…", "start": 450, "end": 498 }] }
+            { "code": "LOAN02", "at": "b[0]", "start": 568, "end": 572, "related": [{ "at": "let part: mut<Slice<int32>> = left ? low…", "start": 450, "end": 498 }] }
           ]
         },
         {
@@ -135,7 +133,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "kept.n = 6", "start": 495, "end": 505, "related": [{ "at": "let kept = new One(y);", "start": 368, "end": 390 }] }
+            { "code": "LOAN02", "at": "kept.n", "start": 495, "end": 501, "related": [{ "at": "let kept = new One(y);", "start": 368, "end": 390 }] }
           ]
         },
         {

@@ -244,7 +244,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p.n = 2", "start": 221, "end": 228, "related": [{ "at": "let p: mut<C> = x.v;", "start": 179, "end": 199 }] }
+            { "code": "LOAN02", "at": "p.n", "start": 221, "end": 224, "related": [{ "at": "let p: mut<C> = x.v;", "start": 179, "end": 199 }] }
           ]
         },
         {
