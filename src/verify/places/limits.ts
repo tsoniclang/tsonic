@@ -13,10 +13,16 @@ import { beforeOperation, endedRoute, noRoute, type Points, resuming, yesRoute }
 class Edges {
     private out: List<Uint32Vector>;
     private starts: List<IdList<Start>>;
+    private exits: Uint32Vector;
+    private future: Uint32Vector;
+    private marked: Uint32Vector;
 
     constructor() {
         this.out = createList<Uint32Vector>();
         this.starts = createList<IdList<Start>>();
+        this.exits = new Uint32Vector(0xffff_ffff);
+        this.future = new Uint32Vector(0xffff_ffff);
+        this.marked = new Uint32Vector(0xffff_ffff);
     }
 
     start(this: mut<Edges>, at: uint32, id: StartId): void {
@@ -33,6 +39,54 @@ class Edges {
                 editRow(this.out, points.from(edge)).append(edge);
             }
         }
+        this.future.extend(points.count());
+        this.exits.extend(points.count());
+        // A path to a terminal with no matched edges is possible in
+        // every calling context. Other paths still need the matched walk.
+        let pending = new Uint32Vector(0xffff_ffff);
+        for (let i: uint32 = 0; i < points.count(); i += 1) {
+            if (this.count(i) !== 0) continue;
+            this.exits.replace(i, 1);
+            pending.append(i);
+        }
+        while (pending.count() !== 0) {
+            const point = pending.pop();
+            for (let i: uint32 = 0; i < points.incoming(point); i += 1) {
+                const edge = points.predecessor(point, i);
+                const from = points.from(edge);
+                if (this.exits.at(from) !== 0 || points.mate(edge) !== null) continue;
+                this.exits.replace(from, 1);
+                pending.append(from);
+            }
+        }
+    }
+
+    private mark(this: mut<Edges>, point: uint32): void {
+        if (this.future.at(point) !== 0) return;
+        this.future.replace(point, 1);
+        this.marked.append(point);
+    }
+
+    // Mark only paths back from an actual use to its grant. Including
+    // unmatched predecessors here can retain work but cannot drop a use.
+    prepare(this: mut<Edges>, points: Points, reads: PairIndex, first: uint32, grant: uint32): void {
+        while (this.marked.count() !== 0) this.future.replace(this.marked.pop(), 0);
+        let next = first;
+        while (next !== 0) {
+            this.mark(reads.rightAt(next - 1));
+            next = reads.valueAt(next - 1);
+        }
+        for (let i: uint32 = 0; i < this.marked.count(); i += 1) {
+            const point = this.marked.at(i);
+            if (points.phase(point) === beforeOperation && points.site(point) === grant) continue;
+            for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
+                this.mark(points.from(points.predecessor(point, j)));
+            }
+        }
+    }
+
+    done(point: uint32, last: uint32): boolean {
+        return this.future.at(point) === 0 && (last === 0 || this.exits.at(point) !== 0);
     }
 
     count(point: uint32): uint32 { return rowAt(this.out, point).count(); }
@@ -166,7 +220,9 @@ class Search {
                     last = graph.name(facts, point, route);
                     if (last === 0) last = graph.name(facts, points.to(edge), route);
                 }
-                this.follow(points, from, edge, last);
+                if (points.mate(edge) === null && graph.done(points.to(edge), last)) {
+                    if (last !== 0) this.answers.insert(last, 0, 0);
+                } else this.follow(points, from, edge, last);
             }
         }
     }
@@ -182,28 +238,30 @@ class Search {
 export class Limits {
     private graph: Edges;
     private reads: PairIndex;
-    private first: PairIndex;
+    private first: Uint32Vector;
 
     constructor() {
         this.graph = new Edges();
         this.reads = new PairIndex();
-        this.first = new PairIndex();
+        this.first = new Uint32Vector(0xffff_ffff);
     }
 
     start(this: mut<Limits>, point: uint32, id: StartId): void { this.graph.start(point, id); }
 
     use(this: mut<Limits>, grant: OperationId | null, point: uint32): void {
-        if (grant === null || this.reads.insert(grant.position, point, 0) !== null) return;
-        const prior = this.first.insert(grant.position, 0, point);
-        if (prior !== null) this.first.insert(grant.position, 1, point);
+        if (grant === null) return;
+        this.first.extend(grant.position + 1);
+        const previous = this.first.at(grant.position);
+        if (this.reads.insert(grant.position, point, previous) === null) this.first.replace(grant.position, this.reads.count());
     }
 
     find(this: mut<Limits>, points: Points, facts: Facts, grant: OperationId | null, at: uint32): Search {
         let work = new Search(at, grant === null ? 0 : grant.position);
-        if (grant === null || this.first.lookup(grant.position, 0) === null) return move(work);
-        const point = this.first.lookup(grant.position, 0);
-        if (point !== null && point === at && this.first.lookup(grant.position, 1) === null) return move(work);
+        if (grant === null || grant.position >= this.first.count()) return move(work);
+        const first = this.first.at(grant.position);
+        if (first === 0 || (this.reads.rightAt(first - 1) === at && this.reads.valueAt(first - 1) === 0)) return move(work);
         this.graph.index(points);
+        this.graph.prepare(points, this.reads, first, grant.position);
         work.run(this.graph, points, facts, this.reads);
         return move(work);
     }

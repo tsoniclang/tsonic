@@ -39,3 +39,7 @@ test("a use of the original owner invalidates the nested editor", () => {
     const result = check(nested.replace("use(c);", 'x.left.value = "new"; use(c);'));
     assert.deepEqual(result.diagnostics.map(row => row.code), ["LOAN02"]);
 });
+
+test("inclusive last uses follow the two real arms and only the matching finalizer return", () => {
+    assert.equal(api.lastReads(), true);
+});

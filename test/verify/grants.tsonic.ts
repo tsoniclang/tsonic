@@ -1,7 +1,13 @@
+import { IdList } from "../../src/base/identity/list.js";
+import { PairIndex } from "../../src/base/identity/pair-index.js";
+import { Edge, wayCompleted } from "../../src/core/bodies/edge.js";
+import { Start } from "../../src/core/bodies/ways.js";
+import { Limits } from "../../src/verify/places/limits.js";
+import { beforeOperation, completedRoute, noRoute, Points, resuming, yesRoute } from "../../src/verify/state/recording.js";
 import { Id } from "../../src/base/identity/id.js";
 import type { OperationRow } from "../../src/core/operations/operation.js";
 import type { InstanceKey } from "../../src/core/storage/key.js";
-import type { Verified } from "../../src/core/bodies/verified.js";
+import { Facts, neverFails, type Verified } from "../../src/core/bodies/verified.js";
 import { type borrow, Error, type uint32 } from "../../src/platform/core.js";
 import type { Program } from "../../src/program/rows/program.js";
 
@@ -27,4 +33,45 @@ export function depth(program: Program): uint32 {
         }
     }
     return best;
+}
+
+// One arm ends after the common read. The other reads again in a
+// finalizer whose other resume belongs to a different caller.
+export function lastReads(): boolean {
+    let limits = new Limits();
+    let points = new Points();
+    let facts = new Facts(neverFails);
+    const grant = new Id<OperationRow>(0);
+    const root = points.point(0, beforeOperation, 0);
+    const first = points.point(1, beforeOperation, 0);
+    const early = points.point(2, beforeOperation, 0);
+    const call = points.point(3, beforeOperation, 0);
+    const body = points.point(4, beforeOperation, 1);
+    const back = points.point(5, resuming, 0);
+    const other = points.point(6, resuming, 0);
+    const unmatched = points.point(9, resuming, 0);
+    const late = points.point(7, beforeOperation, 0);
+    const end = points.point(8, beforeOperation, 0);
+    points.edge(root, first, completedRoute, null);
+    points.edge(first, early, noRoute, null);
+    points.edge(first, call, yesRoute, null);
+    points.edge(call, body, completedRoute, call);
+    points.edge(body, back, completedRoute, call);
+    points.edge(body, other, completedRoute, early);
+    points.edge(body, unmatched, completedRoute, early);
+    points.edge(back, late, completedRoute, null);
+    points.edge(late, end, completedRoute, null);
+    points.edge(early, end, completedRoute, null);
+    points.edge(other, end, completedRoute, null);
+    for (let i: uint32 = 0; i < 4; i += 1) {
+        const site = i === 0 ? first : i === 1 ? late : i === 2 ? other : body;
+        const edge = new Edge(new Id<OperationRow>(site), wayCompleted);
+        limits.start(site, facts.starts.add(new Start(edge, null, null)));
+        limits.use(grant, site);
+    }
+    let ids = new IdList<Start>();
+    let seen = new PairIndex();
+    const answer = limits.find(points, facts, grant, root);
+    answer.append(ids, seen);
+    return ids.count() === 2 && seen.lookup(0, 0) !== null && seen.lookup(1, 0) !== null;
 }
