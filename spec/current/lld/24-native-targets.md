@@ -304,6 +304,14 @@ The exact recursion group gives the group of bodies that call each other so that
 
 ## 7. What lives across a suspension
 
+**A contained traversal**
+
+    Frames.traversal(body: uint32, call: OperationId) → OperationId?
+
+Return the consumer’s Loop when `Frames.inside(body, call)` holds for a synchronous producer, exactly one reached Advance traverses its result through its holders, and no reached operation of that round can suspend. Otherwise return null. `request(loop)` gives the Advance. An await or yield inside a nested part of the round also prevents this answer. A wait outside the loop does not.
+
+A target may pass that round to the producer. Claim each offered item once. Continue requests the next item. On exit run the consumer’s work up to the end of the producer. There take the closed route of the current yield and feed any close failure to that consumer action’s FailedEnd. Preserve the consumer’s pending transfer and remaining cleanup. A break, return or error from the round is not an error thrown into the producer.
+
 **Live places and rights**
 
 Read `frame(start)` for the exact pause. `live(operation)` is the union over possible contexts. Keep only the required live places, support, indices, progress, pending transfers and flags for this arrival. A wait owns its outstanding task or producer in the frame alone. A Yield frame has a single offer with mutable occupancy.
