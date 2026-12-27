@@ -310,3 +310,13 @@ test("a mutex is in shared memory if code outside can have it and its value has 
     }
     assert.deepEqual(rows.slice(locks.length).map(row => row.way), ["local", "across", "simple", "simple"]);
 });
+
+test("the sum of two fixed fields can exceed shared storage even when each fits", async () => {
+    const locks = ["Mutex<One>", "Mutex<Both>"];
+    const rows = await inspect(`
+        type Block = int32[536870912];
+        type One = { a: Block };
+        type Both = { a: Block, b: Block };
+        export function run(one: Mutex<One>, both: Mutex<Both>): void {}`, locks, true);
+    assert.deepEqual(rows.map(row => row.way), ["across", "local"]);
+});
