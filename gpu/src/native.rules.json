@@ -1,0 +1,6 @@
+{
+    "each": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]},
+    "eachPlane": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]},
+    "eachSpace": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]},
+    "run": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}
+}

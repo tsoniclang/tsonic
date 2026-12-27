@@ -1,0 +1,11 @@
+{
+    "Staging": {"category": "owner", "release": "platform", "types": [{"takes": "any"}], "sendable": false, "shareable": false},
+    "Staging.count": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "Staging.load": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}], "receiver": {"escapes": "no"}},
+    "Staging.store": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}},
+    "staging": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "fill": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "copyTo": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "stageWrite": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "stageRead": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}]}
+}

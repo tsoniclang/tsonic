@@ -19,6 +19,18 @@ export function checkStructure(root) {
         }
     }
     assert.deepEqual(files.sort(), listed.sort(), "File inventory in docs/design.md");
+    const { folders, edges } = inventory(files, read);
+    assert.equal(modules.length, 1);
+    const [[folder], , imports, published, , tests] = modules[0];
+    assert.equal(folder, "src");
+    assert.deepEqual(imports, []);
+    assert.deepEqual(tests.toSorted(), [...folders.keys()].filter(name => name.startsWith("test/") && name !== "test/support").sort());
+    const manifest = JSON.parse(read("tsonic.json"));
+    assert.deepEqual([...edges.keys()].sort(), [...published, ...manifest.internal.map(name => name + ".ts")].map(name => folder + "/" + name).sort());
+    checkEdges(edges);
+}
+
+function inventory(files, read) {
     const folders = new Map(), edges = new Map();
     for (const file of files) {
         const folder = posix.dirname(file);
@@ -31,7 +43,10 @@ export function checkStructure(root) {
         folders.get(folder).add(posix.basename(file).replace(/(?:\.(?:rules|test|d))?\.[^.]+$/, ""));
         const text = read(file), lines = text.split("\n").length - Number(text.endsWith("\n"));
         assert.ok(lines <= 600, file + " has " + lines + " lines, limit 600");
-        if (file.startsWith("src/")) {
+        if (file.startsWith("src/") && /\.(mjs|mojo)$/.test(file)) {
+            assert.doesNotMatch(text, /^\s*(?:import|from)\b/m, file + " must read text without other modules");
+        }
+        if (file.startsWith("src/") && file.endsWith(".ts")) {
             const imports = [...text.matchAll(/^import\b[^;]*?\bfrom\s+"([^"]+)";/gm)].map(([, name]) => {
                 assert.ok(name.startsWith("./"), file + " imports " + name);
                 return posix.join(folder, name + ".ts");
@@ -48,13 +63,10 @@ export function checkStructure(root) {
             assert.ok(counts.get(word) < 3, folder + " needs a folder for " + word);
         }
     }
-    assert.equal(modules.length, 1);
-    const [[folder], , imports, published, , tests] = modules[0];
-    assert.equal(folder, "src");
-    assert.deepEqual(imports, []);
-    assert.deepEqual(tests.toSorted(), [...folders.keys()].filter(name => name.startsWith("test/") && name !== "test/support").sort());
-    const manifest = JSON.parse(read("tsonic.json"));
-    assert.deepEqual([...edges.keys()].sort(), [...published, ...manifest.internal.map(name => name + ".ts")].map(name => folder + "/" + name).sort());
+    return { folders, edges };
+}
+
+function checkEdges(edges) {
     const visiting = new Set(), done = new Set();
     function visit(path) {
         assert.ok(edges.has(path), "Missing module " + path);

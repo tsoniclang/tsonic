@@ -10,7 +10,7 @@ function malformed(s: string, path: string): void {
     throw new Error("accepted malformed input");
 }
 
-function badEscape(source: string, detail: string): void {
+export function badEscape(source: string, detail: string): void {
     try { parse<string>(source); }
     catch (e) {
         if (e.message !== "$ at UTF-16 offset " + detail) throw move(e);
@@ -48,11 +48,31 @@ export function main(): void {
     const scalar = parse<string>(' "\\uD83D\\uDE00\\n\\r\\t\\b\\f\\/\\\\\\"\\u0001" ');
     if (scalar !== '😀\n\r\t\b\f/\\"\u0001') throw new Error("escapes");
     if (parse<string>(stringify<string>(scalar)) !== scalar) throw new Error("escapes on output");
+    badEscape('"雨\\😀"', "5 — invalid escape");
+    badEscape('"雨\\n😀', "6 — unexpected end");
+    badEscape('"雨\\n😀"😀', "7 — trailing input");
+    const mixed = parse<string>('"雪\\n🙂\\u0021根果"');
+    if (mixed !== "雪\n🙂!根果" || parse<string>(stringify<string>(mixed)) !== mixed) {
+        throw new Error("text around escapes");
+    }
+    const embeddedNul = parse<string>('"a\\u0000b\\u0000c"');
+    if (embeddedNul !== 'a\u0000b\u0000c') throw new Error("embedded NUL read");
+    if (stringify<string>(embeddedNul) !== '"a\\u0000b\\u0000c"') throw new Error("embedded NUL write");
+    if (parse<string>(stringify<string>(embeddedNul)) !== embeddedNul) throw new Error("embedded NUL roundtrip");
+    let bytes: uint8[] = [192, 175];
+    if (string.fromBytes(bytes) !== null) throw new Error("overlong UTF-8");
+    bytes = [226, 130];
+    if (string.fromBytes(bytes) !== null) throw new Error("truncated UTF-8");
+    bytes = [237, 160, 128];
+    if (string.fromBytes(bytes) !== null) throw new Error("surrogate UTF-8");
+    bytes = [226, 40, 161];
+    if (string.fromBytes(bytes) !== null) throw new Error("invalid continuation UTF-8");
     let brackets: string[] = [];
-    for (let k = 0; k < 12000; k += 1) brackets.add("[");
+    for (let k = 0; k < 999; k += 1) brackets.add("[");
     const left = brackets.join("");
     brackets.clear();
-    for (let k = 0; k < 12000; k += 1) brackets.add("]");
+    for (let k = 0; k < 999; k += 1) brackets.add("]");
     const doc = parse<Items>('{"unknown":' + left + 'true' + brackets.join("") + ',"items":[]}');
     if (doc.items.count !== 0) throw new Error("skip");
+    malformed('{"unknown":[' + left + 'true' + brackets.join("") + '],"items":[]}', "nested more than 1000 deep");
 }

@@ -1,6 +1,6 @@
 import { parse, stringify } from "@tsonic/json";
 
-export function main(): void {
+function signedLimits(): void {
     if (stringify<int8>(parse<int8>("-128")) !== "-128") throw new Error("int8 boundary");
     if (stringify<int8>(parse<int8>("127")) !== "127") throw new Error("int8 boundary");
     let rejected1 = false;
@@ -33,6 +33,9 @@ export function main(): void {
     let rejected8 = false;
     try { parse<int64>("9223372036854775808"); } catch (e) { rejected8 = e.message.find("expected int64") !== null; }
     if (!rejected8) throw new Error("int64 range 9223372036854775808");
+}
+
+function unsignedLimits(): void {
     if (stringify<uint8>(parse<uint8>("0")) !== "0") throw new Error("uint8 boundary");
     if (stringify<uint8>(parse<uint8>("255")) !== "255") throw new Error("uint8 boundary");
     let rejected9 = false;
@@ -65,6 +68,9 @@ export function main(): void {
     let rejected16 = false;
     try { parse<uint64>("18446744073709551616"); } catch (e) { rejected16 = e.message.find("expected uint64") !== null; }
     if (!rejected16) throw new Error("uint64 range 18446744073709551616");
+}
+
+function floatingLimits(): void {
     if (stringify<float32>(parse<float32>("1.25e+2")) !== "125") throw new Error("exponent float32");
     if (stringify<float32>(parse<float32>("-0")) !== "-0") throw new Error("signed zero float32");
     let rejected17 = false;
@@ -75,6 +81,20 @@ export function main(): void {
     let rejected18 = false;
     try { parse<float64>("1e999"); } catch (e) { rejected18 = e.message.find("expected float64") !== null; }
     if (!rejected18) throw new Error("float64 overflow");
+    for (const spelling of ["1e+308", "5e-324", "1.2345678901234567"]) {
+        const value = parse<float64>(spelling);
+        const written = stringify<float64>(value);
+        if (written !== spelling || parse<float64>(written) !== value) throw new Error("float64 " + spelling);
+    }
+    let overflow = false;
+    try { parse<float64>("1e309"); } catch (e) { overflow = e.message.find("expected float64") !== null; }
+    if (!overflow) throw new Error("float64 1e309");
+}
+
+export function main(): void {
+    signedLimits();
+    unsignedLimits();
+    floatingLimits();
     if (stringify<null>(parse<null>("null")) !== "null") throw new Error("null");
     if (stringify<boolean>(parse<boolean>("true")) !== "true") throw new Error("true");
 }

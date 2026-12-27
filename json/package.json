@@ -1,8 +1,8 @@
 {
     "name": "@tsonic/json",
-    "version": "0.1.0",
+    "version": "0.3.0",
     "license": "MIT",
-    "description": "Read and write JSON with Tsonic types.",
+    "description": "Typed JSON reading and writing for Tsonic on JavaScript, Mojo, C# and Rust.",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/tsoniclang/libs.git",
@@ -10,6 +10,6 @@
     },
     "publishConfig": { "access": "public" },
     "type": "module",
-    "files": ["src", "tsonic.json"],
+    "files": ["src", "Cargo.toml", "tsonic.json", "pixi.toml", "json.csproj"],
     "scripts": { "test": "node test/support/run.mjs" }
 }

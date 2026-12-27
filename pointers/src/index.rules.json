@@ -1,0 +1,16 @@
+{
+    "Pointer": {"category": "handle", "identity": true, "sendable": false, "shareable": false, "types": [{"takes": "any"}]},
+    "Pointer.offset": {"fails": false, "reenters": false, "thread": "any", "requires": {"text": "Use a representable element displacement within one live allocation or one element past its end."}, "receiver": {}, "inputs": [{}]},
+    "Pointer.read": {"fails": false, "reenters": false, "thread": "any", "requires": {"text": "Read one aligned, live, initialized element without conflicting access."}, "receiver": {}, "inputs": []},
+    "Pointer.write": {"fails": false, "reenters": false, "thread": "any", "requires": {"text": "Hold exclusive access to one aligned, live element and supply its complete value."}, "receiver": {}, "inputs": [{"escapes": "no"}]},
+    "pointer": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice."}, "inputs": [{"escapes": "no", "writes": ["none", "none"]}]},
+    "heapAllocate": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "freeBlock": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Return the original heap allocation once with its exact count and no future access."}, "inputs": [{}, {}]},
+    "copyPrefix": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}, "inputs": [{}, {}, {}]},
+    "view": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Keep the initialized prefix readable and unchanged for the loan."}, "inputs": [{"escapes": "result"}, {}]},
+    "edit": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Keep exclusive access to the live initialized range for the loan."}, "inputs": [{"escapes": "result", "writes": ["none", "none"]}, {}, {}]},
+    "Allocator.release": {"requires": {"text": "Return the first address and count from this allocator once, with no future access."}},
+    "Heap.release": {"requires": {"text": "Return the first address and count from this allocator once, with no future access."}},
+    "AllocatedList.constructor": {"requires": {"text": "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds."}},
+    "AllocatedBox.constructor": {"requires": {"text": "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds."}}
+}

@@ -1,0 +1,5 @@
+{
+    "intersection": {"device": true, "deviceRole": "uniform", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}, {"escapes": "no"}]},
+    "leftShift": {"device": true, "deviceRole": "uniform", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}, {}]},
+    "limitedSum": {"device": true, "deviceRole": "uniform", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}, {"escapes": "no"}, {}]}
+}

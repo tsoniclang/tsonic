@@ -1,0 +1,15 @@
+{
+    "name": "@tsonic/pointers",
+    "version": "0.3.0",
+    "license": "MIT",
+    "description": "Raw addresses and custom allocators for Tsonic on Mojo, C# and Rust.",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/tsoniclang/libs.git",
+        "directory": "pointers"
+    },
+    "publishConfig": { "access": "public" },
+    "type": "module",
+    "files": ["src", "Cargo.toml", "tsonic.json", "pixi.toml", "pointers.csproj"],
+    "scripts": { "test": "node ../memory/test/run.mjs pointers" }
+}

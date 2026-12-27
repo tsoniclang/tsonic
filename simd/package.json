@@ -1,0 +1,15 @@
+{
+    "name": "@tsonic/simd",
+    "version": "0.3.0",
+    "license": "MIT",
+    "description": "Fixed-width vectors and masks for Tsonic on JavaScript, Mojo, C# and Rust.",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/tsoniclang/libs.git",
+        "directory": "simd"
+    },
+    "publishConfig": { "access": "public" },
+    "type": "module",
+    "files": ["src", "Cargo.toml", "tsonic.json", "simd.csproj"],
+    "scripts": {"test": "node test/run.mjs"}
+}

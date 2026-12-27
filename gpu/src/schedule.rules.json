@@ -1,0 +1,10 @@
+{
+    "Mark": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "Steps": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "Mark.reached": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {}},
+    "Mark.until": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}], "receiver": {}},
+    "mark": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "after": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "record": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no", "calls": ["during"], "accepts": "passes"}]},
+    "replay": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

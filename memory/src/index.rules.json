@@ -1,0 +1,6 @@
+{
+    "unfilled": {"requires": {"text": "Write all elements before reading, copying, exposing or relocating the list."}},
+    "unfilledArray": {"requires": {"text": "Write all elements before reading, copying or exposing the array."}},
+    "listMemory": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": {"text": "Pass the list kind for T and fill the result before use."}, "inputs": [{}, {}]},
+    "arrayMemory": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Pass N and the fixed array kind for T and fill the result before use."}, "inputs": [{}, {}]}
+}

@@ -1,0 +1,10 @@
+{
+    "name": "@tsonic/gpu",
+    "version": "0.3.0",
+    "license": "MIT",
+    "dependencies": {"@tsonic/simd": "0.3.0"},
+    "description": "Tsonic device queues, buffers and kernels.",
+    "type": "module",
+    "files": ["src", "tsonic.json", "pixi.toml"],
+    "scripts": {"test": "node test/support/structure.mjs && node test/support/run.mjs"}
+}

@@ -1,0 +1,7 @@
+{
+    "Triple": {"category": "value", "device": true},
+    "Grid": {"category": "value", "device": true},
+    "line": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "plane": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "space": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}]}
+}

@@ -1,0 +1,4 @@
+{
+    "name": "@tsonic/memory",
+    "targets": ["js", "mojo", "csharp", "rust"]
+}

@@ -1,0 +1,22 @@
+{
+    "NativeQueue": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeBuffer": {"category": "handle", "identity": true, "sendable": false, "shareable": false, "types": [{"takes": "any"}], "device": true, "encoded": true},
+    "NativeRoom": {"category": "value", "types": [{"takes": "any"}], "device": true, "encoded": true},
+    "countOf": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "capacity": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "firstQueue": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "upload": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "download": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "Limits": {"category": "value"},
+    "allQueues": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "newQueue": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "deviceLimits": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "supports": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "done": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "empty": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "part": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "room": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "writeTo": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no"}]},
+    "write": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "downloadInto": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}]}
+}

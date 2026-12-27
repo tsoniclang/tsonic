@@ -1,0 +1,362 @@
+# GPU package
+
+## Boundary
+
+`@tsonic/gpu` is a library with three public modules. The shared language
+checks kernel reach, captures, static function inputs, Plain, barriers and
+device effects. The target emits the selected instances. A device function
+never owns host storage and never unwinds. This package owns the device
+operations, all feature and launch checks, queue order and resource lifetime.
+The [kernel side](kernel.md) describes the operations of a thread.
+
+The npm dependency `@tsonic/simd` supplies the vector and mask re-exports of `gpu:core`.
+The npm package installs `src`, `tsonic.json` and `pixi.toml`. Both targets
+read the same `gpu:` modules, declaration rules and private module list.
+The Mojo target checks the native dependencies against the project
+environment and compiles the package's Mojo files in place.
+The source roots are `core.ts`,
+`math.ts` and `algorithms.ts`. Every other module is internal. A project that
+uses this package on Mojo uses max-core 26.8.0 and mojo-compiler 1.3.0. The compiler has no
+package-name test. A JavaScript application needs neither MAX nor a GPU
+driver. Its discovery returns no devices. CPU math and vectors remain
+available. There is no JavaScript execution path for a kernel.
+
+Paths in the following table are relative to `src`. External declarations
+share their stem with their `.rules.json`, `.mojo` and `.mjs` companions.
+`__init__.mojo` makes this a Mojo package. Grid dimensions, launch,
+allocation and copies have a single implementation each. No per-algorithm
+device primitive exists.
+
+| Files | Owner | Imports within the package |
+| --- | --- | --- |
+| `core.ts` | gpu:core exports, device discovery, Gpu and Queue | buffer, device, memory, native, schedule, shape, small, transfer |
+| `shape.ts`, `shape.rules.json`, `shape.mojo`, `shape.mjs` | Triple, Grid, line, plane, space, native launch shape | none |
+| `memory.ts`, `memory.rules.json`, `memory.mojo`, `memory.mjs` | NativeQueue, NativeBuffer, NativeRoom, Note, typed device views, basic copies and waits | shape |
+| `buffer.ts` | Buffer, Room and their checked host operations | memory, transfer |
+| `transfer.ts`, `transfer.rules.json`, `transfer.mojo`, `transfer.mjs` | filling, device copies and pinned Staging | memory |
+| `native.ts`, `native.rules.json`, `native.mojo`, `native.mjs` | kernel input boundary, launch, access and feature requirements | shape, memory, device |
+| `schedule.ts`, `schedule.rules.json`, `schedule.mojo`, `schedule.mjs` | marks, queue dependencies, capture and replay | memory |
+| `algorithms.ts` | gpu:algorithms exports | algorithms/linear, algorithms/order, algorithms/matrix |
+| `algorithms/linear.ts` | map, zip, reduce, sum, min, max, scan | core, math, memory |
+| `algorithms/order.ts` | filter, sort | core, algorithms/linear |
+| `algorithms/matrix.ts` | Grid2, Grid3, multiply, transpose | core, algorithms/linear |
+
+The device page owns the inventories for device and math.
+`README.md` gives installation and an example. The structure check enforces
+600 lines per source file, 60 lines per function, five inputs and 20 units
+per folder, with a companion set counted once. The six coordinates of the
+public `space` constructor describe its prescribed signature. No private
+routine needs this exception.
+
+## Devices, shapes and launches
+
+`await Gpu.first()` returns one usable device or null. `await Gpu.all()`
+returns the usable devices in adapter order. An absent driver or a machine
+with no device has the same result as JavaScript. A failure on an available
+adapter reports its context. Each handle keeps its selected queue alive.
+`gpu.queue()` creates a distinct stream on the same device. Queue and Gpu
+provide the same operations. Queue is an alias of Gpu. An operation on a buffer uses its home queue
+unless its caller chooses another queue.
+
+`Triple` has three uint32 fields x, y, z. `Grid` has groups and threads,
+both triples. `line`, `plane` and `space` take group counts followed by
+thread counts, with x first and unused dimensions one. `run(grid, kernel)`
+uses all groups and threads and rejects a zero dimension, an excessive
+axis, excessive threads per group, an index outside uint32 or excessive
+shared memory before submission. Arithmetic checks precede narrowing.
+
+`each(count, kernel)`, `eachPlane(width, height, kernel)` and
+`eachSpace(width, height, depth, kernel)` take logical extents. Empty work
+executes no kernel. For each nonempty axis, the host takes a divisor of
+its length within the device limit and remaining group capacity. The
+group counts times the thread counts give the exact extent, so every
+thread reaches the body, including its barriers and reductions. A prime
+length can require one thread on that axis. Explicit grids also use all
+threads. At counts x fastest, then y, then z.
+
+In `native.ts` the kernel is the last parameter of each launch. The rules
+say `accepts: kernel` and `calls: [during, repeated]`. The compiler supplies
+a concrete value conforming to `Kernel(Movable)` with
+`submit(self, mut plan: Launch) raises`. No function object is copied to
+the card. At submission, generated code gives the plan each requirement,
+each source place, and each native capture through `encode(value, mode)`
+in capture order. The encoded native type exposes `DeviceType`,
+`View[T]` for a buffer and `Room[T]` for a dynamic room.
+`Launch.has(name)` queries the selected queue. `Launch.require(name)`
+reports the missing feature before enqueue. Only the package maps a host handle to a typed view or
+shared-memory offset. Values are copied then. Modes distinguish a read
+view from a write and unrestricted cell access. An active dynamic room uses the cells mode (three).
+A run-time choice of buffers lists both possible sources, including through a helper. A capture in mode zero
+has no active memory access on this device. Pass the buffer view without a
+device check, range, retention or queue dependency. Its count remains
+available. Return an empty room at offset zero without reserving storage. Reject an overlapping
+read-only and writable range in the same allocation even through aliases.
+Two disjoint subranges are independent. Reject foreign device memory.
+Dynamic room sizes contribute their aligned byte ranges to this launch.
+The shared base has alignment 16. Reject an element needing more.
+Zero-sized elements use zero bytes, including when the count is positive.
+
+The closure constructs At from the plan's native grid and note and uses
+the encoded captures. `DeviceCapture` holds the plain bytes of projected
+arrays and unions in register-passable words for this closure. `Launch.enqueue` passes that concrete closure to
+MAX `enqueue_closure` on the selected stream. This operation returns
+without waiting for execution. No host closure reference survives enqueue.
+
+## Memory, ordering and errors
+
+A buffer of Plain T owns aligned device storage in the target layout.
+Allocation checks the byte count before multiplying. The public count comes from the native view alone. Count, part start
+and part length are uint32 elements. Check `start <= size` and
+`length <= size - start` before offsetting. A zero-length part at the
+end is valid. Every copy of a Buffer and every part keeps its allocation
+alive. A view has a typed base pointer and its own count. A kernel gets
+neither a host reference count nor an allocator.
+
+`gpu.buffer<T>(values)` and `write(values)` accept list, array and slice
+through a read-only slice. A transfer to the device snapshots caller
+memory before returning. `empty<T>(count)` initializes all bytes to zero.
+`fill(value)` writes each element in device order. For a multi-byte value
+the first copy targets one element. The following kernel addresses the
+whole selected part. `copyTo(other)` requires
+equal counts. The same range does no work. A partially overlapping copy
+uses a device temporary. A device-to-device transfer uses peer access
+where available. Otherwise the source queue copies to pinned storage,
+the destination waits for that transfer, and then the destination copies
+from that storage. Both ends survive the transfer.
+
+A device allocation is owned by MAX. On its own stream MAX releases
+storage after prior uses. When a different stream uses the allocation,
+remember that stream once on the allocation. At final release order the
+home stream after each such stream. The queue that accepts a launch must
+not block unrelated work on the home stream. If an event cannot be added
+at release, synchronize the individual stream before freeing the storage. Hold the address owner through the enqueue. A recorded graph
+retains every allocation it uses until its last replay finishes. No
+borrowed CPU address crosses a wait.
+
+`await buffer.read()` returns a list. `readInto(values: owned<T[]>)`
+checks the existing length and returns that same owned list filled.
+The caller can assign `values = await buffer.readInto(move(values))`.
+`gpu.staging<T>(count)` makes a reusable pinned CPU buffer. Bounds
+apply to every load and store. Its read and write overloads keep the
+pinned allocation through completion. A write from ordinary memory
+cannot observe a later mutation. Before a staging write can change
+an in-flight source, detach the source. A Staging value has one owner.
+Its load, store and count methods address elements. A transfer from it
+uses a read-only loan. Store after a submitted write copies the previous
+bytes into a fresh pinned region before changing them. A readInto consumes
+the staging area and returns it only when the device is done with it.
+Transfers use the staging area on its own stream.
+
+`gpu.done()` waits for the work already submitted. A mark or read
+waits through its place in the stream. Host waits record an event
+at submission, then transfer that event and all required owned
+storage to the runtime worker pool. A worker synchronizes the event.
+No polling, dedicated thread or device-wide synchronization is needed.
+Dropping a waiter leaves the worker responsible for the transfer
+and release. Its completion cannot write into a departed caller.
+
+A mark records the device event and an ordinal. Errors between marks
+occupy successive snapshots only when there have been launches. Taking
+a wait removes the snapshots up to that ordinal in submission order.
+A mark without a waiter therefore loses no earlier error, and waiting
+again cannot repeat an error. A read or done takes all earlier snapshots.
+
+A stream has a zeroed error slot. `noted(at, code, place)` uses the first
+successful atomic claim. Only that thread writes the place. The compiler
+continues with a zero read, zero quotient or omitted store. A source
+message, file and line belong to the entry for the place. A wait orders
+a copy of the note and a reset ahead of later work. After completion the
+first error becomes a task failure. Later work uses the cleared slot.
+The note code distinguishes an index (1), integer division by zero (2),
+an explicit failure (3), an invalid lane (4), numeric overflow or an
+invalid shift (5), and an invalid conversion (6).
+No device abort, exception unwinding or poisoned device follows a bad
+index, zero divisor or explicit failure.
+
+## Additional queues and features
+
+`queue.mark()` records a point, `after(mark)` inserts a dependency without
+blocking the host, and `await mark.reached()` waits for that point.
+`await first.until(second)` returns nanoseconds of the same device.
+On CUDA a single thread reads the NVIDIA global timer in nanoseconds,
+then the stream copies that value into pinned memory before the event.
+The other devices lack that clock here. Time across devices or backwards
+in time is an error.
+MAX 26.8 events carry no timestamps. With no usable clock the timing flag
+is false. A request for unsupported timing fails before submission.
+
+`gpu.record(queue => ...)` calls the author once with a queue recording
+commands. The returned steps retain captured values and allocation
+ownership. `gpu.replay(steps)` submits the graph on this device. Check
+the device at replay. [MAX DeviceGraphBuilder](https://max.modular.com/api/mojo/max/gpu/host/device_graph/DeviceGraphBuilder/)
+supplies a recording context, scoped to the callback. Tsonic captures
+the supplied queue in a no-argument callback. Runs and copies submit
+through the recording context. Allocations and snapshots use the ordinary
+context. MAX 26.8 on CUDA executes a host-to-device copy made during
+recording immediately. Only private immutable device scratch may take
+that eager copy. A recorded kernel copies from scratch to the user buffer
+on each replay. Device-only copies and fills use the same recorded byte
+kernel. The graph retains input and output buffers and copy temporaries. A replay on another queue of the same device inserts a
+dependency in each direction around the recorded stream. While recording, the queue rejects nested recording, host waits and copies
+from or to another queue. Independent commands on other queues are
+unaffected.
+An error during capture releases the incomplete graph and leaves the
+queue usable. Recording uses the MAX implementation on CUDA and HIP.
+
+`gpu.limits` reports maximum group dimensions, thread dimensions, total
+threads per group, shared bytes per group and device memory. Its fields
+are groups and threads (Triple), threadsPerGroup and sharedBytes (uint32),
+and memoryBytes (uint64). Device discovery queries the count once and
+opens the requested device only when its number is in range. `gpu.has`
+answers float64, float16, bfloat16, int64, atomicFloat, atomic64, waves,
+print, timing, recording and reach from the device. Tiles are false.
+An unknown feature is false. The selected branch of a kernel guards
+its own requirements. A missing requirement raises an error naming
+the feature before enqueue. The device page describes `at.has`.
+
+## Algorithms
+
+The algorithms are Tsonic over the same public operations as a client.
+All take a Gpu or Queue as their first input. A function passed to an
+algorithm is selected at the call and is subject to the device rules.
+Each accessed operand belongs to the selected device. Work follows that
+queue. A one-element reduction copies the element through the pairing
+kernel, so it follows preceding writes on that queue and checks the device.
+An empty operation accesses no operand and submits no kernel.
+
+- `map(gpu, from, to, change)` and `zip(gpu, left, right, to, join)` write
+  one value per input. Require equal counts and disjoint inputs and output.
+- `reduce(gpu, values, identity, join)` combines adjacent entries and
+  carries an odd tail to the next level. The associative join has the given
+  identity. Operand order is fixed. A group combines a tile of up to 256
+  consecutive values. Each lane combines two neighbors into one slot.
+  A barrier separates levels. At each level only the first lane in a
+  pair of runs reads the starts of both and writes their combined value
+  to the first slot. No lane reads a slot that another writes in that
+  level. A tail with no right run keeps its left value.
+  The group size is a power of two up to 128 lanes, bounded by the x
+  dimension, total thread limit and available shared bytes. The private
+  `capacity` operation in memory reports how many elements of the selected
+  native layout fit those bytes. Use the two-element operation if a tile
+  does not fit. Tiles keep the same pairwise grouping as the two-element
+  operation, including for floating point. Use a single workspace for the
+  first two passes. Alternate disjoint parts as the runs get smaller.
+  The same input and target give the same grouping on every run. The
+  task returns the identity for an empty input. Sum, min and max take
+  a numeric buffer and use that same reduction. An empty sum
+  gives zero. An empty minimum or maximum is an error at the wait.
+- `scan(gpu, values)` produces inclusive numeric prefix sums in a new
+  buffer. Each pass adds the value one span to the left, using the previous
+  pass for every input. The span doubles until it covers the whole buffer.
+- `filter(gpu, values, keep)` records decisions, scans their counts and
+  scatters into distinct positions in original order. Its task reads just
+  the last count and returns the corresponding part of the output.
+- `sort(gpu, values, less)` returns a sorted buffer. Each merge pass pairs
+  adjacent runs. Each lane borrows its key once. Run widths are powers of two,
+  so the lower bits give the offset and the next bit selects the right run.
+  Each element finds its rank in the other run by binary
+  search. Right elements follow equal left elements. The comparison must
+  be a strict weak ordering. No pass writes to its input.
+- `new Grid2(values, width, height)` and `new Grid3(values, width, height, depth)`
+  use checked row-major dimensions over a Buffer, with x varying fastest.
+  Multiply checks the inner dimension, loads pairs of eight-by-eight tiles
+  with zero for missing elements and reaches both barriers uniformly.
+  Express the column and line as the thread coordinates modulo eight.
+  The launch already has that shape. The remainder exposes the range
+  to the optimizer inside the separately compiled kernel.
+  Transpose exchanges x and y. Both return Grid2 and need no matrix units.
+
+## Performance checks
+
+`test/cost/operations.ts` and `test/cost/checked.mojo` run the eleven
+algorithms on the card with equal sizes, input values and operations.
+Compare map, zip with SwiGLU, reduce, sum, min, max, scan, filter, sort,
+transpose and tiled matrix multiplication. The implementations use the
+same pairing order, scan strides, merge tie rule, shape checks and
+bounds. Check the results outside the timed intervals. Wait for
+completion on both sides before reading the clock. Each single-value
+reduction returns the scalar and checks the note using two copies with one event
+and one worker. Also show the handwritten synchronous time for a direct
+read as a separate comparison.
+
+`test/support/cost.mjs` runs the programs consecutively under one card
+lock. After a warm-up it compares the best of fifteen times for each side
+in microseconds per operation. Target
+at most 1.10 times the corresponding handwritten Mojo time. A higher
+limit requires a measured reason here and must not exceed 1.50.
+The runner accepts `--cost` for these two optimized programs
+and includes them in a full run. Set `TSONIC_GLOBALS_MOJO` for the clock
+and console used by the client.
+
+The original measurements used a GTX 1070 with Mojo 1.3 at -O3,
+1,048,576 values and 1024 by 1024 matrices. After a warm-up these
+historical ratios used the two medians over five rounds. For reductions, the direct
+synchronous read took 59–60 µs and the checked asynchronous reference
+took 70–79 µs. The package took 87–91 µs. Compare matching waits.
+
+| Operation | Measured ratio | Limit | Cost included in the allowance |
+| --- | ---: | ---: | --- |
+| Map, zip with SwiGLU, multiply, scan | 1.003, 0.988, 1.003, 1.020 | 1.10 | Usual limit |
+| Transpose | 1.164 | 1.40 | The public output buffer is cleared before the transpose writes it. |
+| Reduce, sum, min, max | 1.102, 1.267, 1.288, 1.279 | 1.45 | The three launches check dynamic room and capture bounds, clear the workspace and return through an owned list and task. |
+| Filter | 1.094 | 1.20 | Each pass uses cleared output and the selected count takes an asynchronous checked read. |
+| Sort | 1.110 | 1.30 | The two cleared buffers and the checked comparison reads remain on every merge. |
+
+## Tests
+
+`test/support/install.mjs` prepares a fresh project root. It installs
+the published files in `node_modules/@tsonic/gpu` for both targets.
+The Mojo fixture links the selected compiler, standard library and MAX.
+Its conda records describe the minimum native versions from the package.
+The separate installation trial exercises real Pixi resolution.
+
+`test/support/run.mjs` builds against the installed package and checks
+status, result and diagnostic. `test/support/structure.mjs` checks file
+ownership, limits, import edges and public roots. It reads TypeScript
+from TSONIC_ROOT (default ../../tsonic from the package root).
+`test/support/mojo.mjs` is the unchanged globals-js helper for Mojo
+structure checks. Clients in test/host, test/kernel and test/algorithms build for both
+targets except those marked `.mojo.ts`. Only Mojo permits dropping an
+owned pending task. Its separate test drops a read and checks that the
+next read completes. A shared client holds the read across a timer and
+then awaits it. Both targets receive the same npm files for each Tsonic
+package in their project. The installer also installs `TSONIC_SIMD`, by default the sibling `simd` package. JavaScript runs discovery, numbers, vectors,
+conversions and slices. The remaining
+programs require the device. Mojo runs each plus the standalone programs
+in test/native. The wait case uses the Node timers provider. The scripts
+take TSONIC_JS, TSONIC_MOJO_COMMAND, GPU_MOJO (or TSONIC_MOJO),
+TSONIC_NODE_JS, TSONIC_NODE_MOJO and TSONIC_RUNTIME. Outside the pool, use
+an absolute TSONIC_GPU_LOCK shared by all processes using the card.
+Set TSONIC_POOL to the shared admission command when running on a
+shared host. The --pool option requires that setting. Builds use two
+slots and up to 6 GiB. Device access is exclusive for execution only.
+Each command has a time, output and memory bound. Node reports each failure and
+continues with independent clients. The command accepts one target
+(--js, --mojo, --native) and names without extensions to restrict a rerun. A native-only
+capability with no corresponding hardware is compiled and recorded as
+unexecuted. Report executed successes, compiled-only programs, failures
+and skipped programs separately. A compiled program with no execution
+does not count as a passed execution. Neither the host nor JavaScript
+emulates a GPU.
+
+| Section | Operations | Owner | Program under test |
+| --- | --- | --- | --- |
+| 3 | first, all, no-device discovery and first program | core, memory | `test/host/discovery.ts`, `test/host/scale.ts` |
+| 5 | each, eachPlane, eachSpace, exact coverage, extent, index order and complete group operations | native, shape, device | `test/host/positions.ts`, `test/kernel/complete.ts` |
+| 5 | line, plane, space, run, bad dimensions and group limits | shape, native | `test/host/grid.ts` |
+| 6 | buffer, empty, read, readInto, write, fill, list, fixed array, slice and overlapping single-value reads | buffer, memory | `test/host/transfers.ts` |
+| 6 | part, copyTo, overlap and invalid bounds | buffer, transfer | `test/host/parts.ts` |
+| 6 | staging, snapshot and pending lifetime | transfer | `test/host/staging.ts` |
+| 6, 9 | done, dropped wait, timer progress, first note, a lane fault before a group barrier, source line, post-barrier results and recovery | memory, native | `test/host/waits.ts`, `test/host/abandon.mojo.ts`, `test/host/errors.ts` |
+| 7 | captured aliases, foreign views, static and dynamic room | native, memory | `test/host/aliases.ts` |
+| 12 | queue, queue.write, mark, reached, after and until | schedule, memory | `test/host/queues.ts` |
+| 12 | record, replay, capture failure and retained operands | schedule | `test/host/recording.ts` |
+| 12 | all, peer and staged copies between devices | memory | `test/host/devices.ts` |
+| 13 | limits, has, selected requirements, missing features | memory, native | `test/host/features.ts` |
+| 15 | map, zip, reduce, sum, min, max, scan, ordered records, partial tiles and repeatable floating point | algorithms/linear | `test/algorithms/linear.ts` |
+| 15 | filter, sort, stable ties and empty input | algorithms/order | `test/algorithms/order.ts` |
+| 15 | multiply, transpose, Grid2, Grid3 and non-square edges | algorithms/matrix | `test/algorithms/matrix.ts` |
+| 15 | three matrix products with SwiGLU and ReLU in the handbook layer, each value within 0.00001 of the reference | algorithms/matrix, algorithms/linear, math | `test/algorithms/layer.ts` |
+
+The accepted forms and refusals for language features have their own
+shared compiler corpus. The package tests check resulting behavior.

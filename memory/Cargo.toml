@@ -1,0 +1,13 @@
+[package]
+name = "tsonic-memory"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.98.1"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/native.rs"
+
+[dependencies]
+tsonic_runtime = { path = "../rust/runtime" }

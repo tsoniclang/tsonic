@@ -1,0 +1,8 @@
+{
+    "name": "gpu:",
+    "targets": ["js", "mojo"],
+    "internal": [
+        "buffer", "device", "memory", "native", "shape", "transfer", "schedule", "small",
+        "algorithms/linear", "algorithms/order", "algorithms/matrix"
+    ]
+}

@@ -1,260 +1,205 @@
+import { unitCount, unit, part, plainEnd, same, starts } from "./units";
+import { Token } from "./token";
+import { Jump, validate, locate } from "./scan";
 import { field } from "./path";
 
-class Token {
-    readonly kind: string;
-    readonly value: string;
-    readonly position: uint32;
-    readonly parent: uint32;
-    readonly key: string;
-    readonly ordinal: uint32;
-    readonly table: uint32;
-    after: uint32;
-    size: uint32;
+export const nullKind: uint32 = 0;
+export const booleanKind: uint32 = 1;
+export const numberKind: uint32 = 2;
+export const stringKind: uint32 = 3;
+export const arrayKind: uint32 = 4;
+export const objectKind: uint32 = 5;
 
-    constructor(kind: string, value: string, position: uint32, parent: uint32, key: string, ordinal: uint32, table: uint32) {
-        this.kind = kind;
-        this.value = value;
-        this.position = position;
-        this.parent = parent;
-        this.key = key;
-        this.ordinal = ordinal;
-        this.table = table;
-        this.after = 0;
-        this.size = 0;
-    }
-}
+// A token begins strictly before the end of its source.
+const missing: uint32 = 4294967295;
+export type Place = { at: uint32, id: uint32 };
 
 export class Document {
-    // Slot zero supplies null for an omitted nullable field. The root is at one.
-    tokens: Token[];
-    names: Map<string, uint32>[];
+    readonly source: borrow<string, source>;
+    jumps: Jump[];
 
-    constructor() {
-        this.tokens = [new Token("null", "", 0, 0, "", 0, 0)];
-        this.names = [];
+    constructor(source: string, jumps: owned<Jump[]>) {
+        this.source = source;
+        this.jumps = move(jumps);
     }
 
-    find(i: uint32, key: string): uint32 {
-        const table = this.tokens[i].table;
-        if (!this.names[table].has(key)) return 0;
-        return this.names[table][key];
+    code(at: uint32): uint32 {
+        return unsafe(() => unit(this.source, at));
     }
 
-    path(i: uint32): string {
-        let parts: string[] = [];
-        let p = i;
-        while (p > 1) {
-            const parent = this.tokens[p].parent;
-            if (this.tokens[parent].kind === "array") parts.add(`[${this.tokens[p].ordinal}]`);
-            else parts.add(field(this.tokens[p].key));
-            p = parent;
+    // Outside validated strings, only whitespace has a code at most 32.
+    space(at: uint32): uint32 {
+        let p = at;
+        while (this.code(p) <= 32) p += 1;
+        return p;
+    }
+
+    root(): Place { return { at: this.space(0), id: 0 }; }
+
+    kind(p: Place): uint32 {
+        if (p.at === missing) return nullKind;
+        const c = this.code(p.at);
+        if (c === 123) return objectKind;
+        if (c === 91) return arrayKind;
+        if (c === 34) return stringKind;
+        if (c === 110) return nullKind;
+        if (c === 116 || c === 102) return booleanKind;
+        return numberKind;
+    }
+
+    text(p: mut<Place>): string {
+        const start = p.at + 1;
+        const end = unsafe(() => plainEnd(this.source, start));
+        if (this.code(end) === 34) {
+            p.at = end + 1;
+            return unsafe(() => part(this.source, start, end));
         }
-        let out: string[] = ["$"];
-        for (let i = parts.count; i !== 0; i -= 1) out.add(parts[i - 1]);
-        return out.join("");
+        let t = new Token(this.source, end);
+        const value = t.rest(start, true);
+        p.at = t.at;
+        return value;
     }
 
-    error(i: uint32, message: string): Error {
-        return new Error(`${this.path(i)} — ${message} at UTF-16 offset ${this.tokens[i].position}`);
+    // A container's children have a cursor of their own. The enclosing
+    // cursor can already point past it, even for fields read out of order.
+    enter(p: mut<Place>, expected: uint32, name: string): Place {
+        this.require(p, expected, name);
+        const start: Place = { at: p.at, id: p.id };
+        p.at = this.jumps[p.id].end;
+        p.id = this.jumps[p.id].after;
+        return move(start);
     }
 
-    require(i: uint32, kind: string): void {
-        if (this.tokens[i].kind !== kind) throw this.error(i, "expected " + kind);
+    after(p: mut<Place>): void {
+        let at = p.at;
+        let c = this.code(at);
+        while (c <= 32) {
+            at += 1;
+            c = this.code(at);
+        }
+        p.at = c === 44 ? this.space(at + 1) : at;
     }
 
-    required(i: uint32, key: string): uint32 {
-        const child = this.find(i, key);
-        if (child === 0) throw new Error(this.path(i) + field(key) + " — missing required field");
-        return child;
-    }
-}
-
-function digit(c: uint32): boolean { return c >= 48 && c <= 57; }
-
-class Scanner {
-    source: string;
-    at: Position;
-    doc: Document;
-    parent: uint32;
-    key: string;
-    hasKey: boolean;
-
-    constructor(s: string) {
-        this.source = s;
-        this.at = s.start;
-        this.doc = new Document();
-        this.parent = 0;
-        this.key = "";
-        this.hasKey = false;
+    colon(p: Place): Place {
+        return { at: this.space(this.space(p.at) + 1), id: p.id };
     }
 
-    error(why: string): Error {
-        let path = this.doc.path(this.parent);
-        if (this.hasKey) path += field(this.key);
-        else if (this.parent !== 0 && this.doc.tokens[this.parent].kind === "array") path += `[${this.doc.tokens[this.parent].size}]`;
-        return new Error(`${path} at UTF-16 offset ${this.source.offset16(this.at)} — ${why}`);
-    }
-
-    peek(): uint32 { return this.at.code ?? 1114112; }
-    take(this: mut<Scanner>): uint32 {
-        const c = this.peek();
-        const next = this.at.next();
-        if (next === null) throw this.error("unexpected end");
-        this.at = next;
-        return c;
-    }
-    expect(this: mut<Scanner>, c: uint32): void {
-        if (this.peek() !== c) throw this.error("unexpected token");
-        this.take();
-    }
-    space(this: mut<Scanner>): void {
+    // The syntax pass has proved the spelling. Stop at its first separator.
+    endOfWord(start: uint32): uint32 {
+        let at = start + 1;
         while (true) {
-            const c = this.peek();
-            if (c !== 32 && c !== 9 && c !== 10 && c !== 13) return;
-            this.take();
+            const c = this.code(at);
+            if (c <= 32 || c === 44 || c === 93 || c === 125 || c === 128) return at;
+            at += 1;
         }
     }
-    hex(this: mut<Scanner>): uint32 {
+
+    spelling(p: Place, end: uint32): string {
+        return unsafe(() => part(this.source, p.at, end));
+    }
+
+    first(p: Place): Place { return { at: this.space(p.at + 1), id: p.id + 1 }; }
+
+    more(p: Place): boolean {
+        const c = this.code(p.at);
+        return c !== 93 && c !== 125;
+    }
+
+    next(p: Place): Place {
+        const c = this.code(p.at);
+        let end: uint32 = 0;
+        let id = p.id;
+        if (c === 123 || c === 91) {
+            end = this.jumps[id].end;
+            id = this.jumps[id].after;
+        } else if (c === 34) {
+            let t = new Token(this.source, p.at);
+            t.text(false);
+            end = t.at;
+        } else end = this.endOfWord(p.at);
+        let next: Place = { at: end, id };
+        this.after(next);
+        return move(next);
+    }
+
+    // p points at a member name. The following colon is known to be present.
+    member(p: Place): Place {
+        let t = new Token(this.source, p.at);
+        t.text(false);
+        return { at: this.space(this.space(t.at) + 1), id: p.id };
+    }
+
+    size(p: Place): uint32 {
+        const obj = this.code(p.at) === 123;
+        let child = this.first(p);
         let n: uint32 = 0;
-        for (let i = 0; i < 4; i += 1) {
-            const c = this.take();
-            n *= 16;
-            if (digit(c)) n += c - 48;
-            else if (c >= 97 && c <= 102) n += c - 87;
-            else if (c >= 65 && c <= 70) n += c - 55;
-            else throw this.error("expected hexadecimal digit");
+        while (this.more(child)) {
+            if (obj) child = this.member(child);
+            child = this.next(child);
+            n += 1;
         }
         return n;
     }
-    escape(this: mut<Scanner>): uint32 {
-        const c = this.take();
-        if (c === 34 || c === 47 || c === 92) return c;
-        if (c === 98) return 8;
-        if (c === 102) return 12;
-        if (c === 110) return 10;
-        if (c === 114) return 13;
-        if (c === 116) return 9;
-        if (c !== 117) throw this.error("invalid escape");
-        const high = this.hex();
-        if (high < 55296 || high > 56319) return high;
-        this.expect(92);
-        this.expect(117);
-        const low = this.hex();
-        if (low < 56320 || low > 57343) throw this.error("unpaired high surrogate");
-        return 65536 + (high - 55296) * 1024 + low - 56320;
-    }
-    text(this: mut<Scanner>): string {
-        this.expect(34);
-        let parts: string[] = [];
-        let start = this.at;
-        while (true) {
-            const c = this.peek();
-            if (c === 34 || c === 92) {
-                if (this.at !== start) parts.add(this.source.slice(start, this.at));
-                this.take();
-                if (c === 34) return parts.join("");
-                const ch = string.fromCode(this.escape());
-                if (ch === null) throw this.error("unpaired low surrogate");
-                parts.add(ch);
-                start = this.at;
-            } else {
-                if (c < 32) throw this.error("unescaped control");
-                this.take();
-            }
+
+    present(p: Place): boolean { return p.at !== missing; }
+
+    // Compare the raw range when the name is plain. The syntax pass
+    // proved that the colon and value follow the closing quote.
+    private matches(p: mut<Place>, key: string): boolean {
+        const start = p.at + 1;
+        const end = unsafe(() => plainEnd(this.source, start));
+        let matches = false;
+        if (this.code(end) === 34) {
+            const n = end - start;
+            matches = n === unitCount(key) && unsafe(() => same(this.source, start, key, 0, n));
+            p.at = end + 1;
+        } else {
+            let t = new Token(this.source, end);
+            matches = t.rest(start, true) === key;
+            p.at = t.at;
         }
-    }
-    digits(this: mut<Scanner>): void {
-        if (!digit(this.peek())) throw this.error("expected digit");
-        while (digit(this.peek())) this.take();
-    }
-    number(this: mut<Scanner>): string {
-        const start = this.at;
-        if (this.peek() === 45) this.take();
-        if (this.peek() === 48) this.take();
-        else this.digits();
-        if (this.peek() === 46) {
-            this.take();
-            this.digits();
-        }
-        if (this.peek() === 69 || this.peek() === 101) {
-            this.take();
-            if (this.peek() === 43 || this.peek() === 45) this.take();
-            this.digits();
-        }
-        return this.source.slice(start, this.at);
+        p.at = this.space(this.space(p.at) + 1);
+        return matches;
     }
 
-    // Parent links of open containers are the parser stack. No recursive descent.
-    value(this: mut<Scanner>): void {
-        this.space();
-        const pos = this.source.offset16(this.at);
-        const c = this.peek();
-        let kind = "number";
-        let value = "";
-        const table = this.doc.names.count;
-        if (c === 123 || c === 91) {
-            this.take();
-            if (c === 123) {
-                kind = "object";
-                this.doc.names.add(new Map<string, uint32>());
-            } else kind = "array";
-        } else if (c === 34) {
-            kind = "string";
-            value = this.text();
-        } else if (c === 110 || c === 116 || c === 102) {
-            value = c === 110 ? "null" : c === 116 ? "true" : "false";
-            kind = c === 110 ? "null" : "boolean";
-            for (const letter of value) this.expect(letter);
-        } else value = this.number();
-        const id = this.doc.tokens.count;
-        const parent = this.parent;
-        const ordinal = this.doc.tokens[parent].size;
-        if (this.hasKey) {
-            const t = this.doc.tokens[parent].table;
-            this.doc.names[t].set(this.key, id);
+    find(parent: Place, key: string, label: string, p: mut<Place>): void {
+        if (this.present(p)) {
+            if (unsafe(() => starts(this.source, p.at, label))) {
+                p.at = this.space(p.at + unitCount(label));
+                return;
+            }
+            if (this.more(p) && this.matches(p, key)) return;
         }
-        this.doc.tokens[parent].size += 1;
-        this.doc.tokens.add(new Token(kind, value, pos, parent, this.key, ordinal, table));
-        this.key = "";
-        this.hasKey = false;
-        if (c === 123 || c === 91) this.parent = id;
-        else this.doc.tokens[id].after = id + 1;
+        let child = this.first(parent);
+        while (this.more(child)) {
+            if (this.matches(child, key)) {
+                p.at = child.at;
+                p.id = child.id;
+                return;
+            }
+            child = this.next(child);
+        }
+        p.at = missing;
     }
 
-    scan(this: mut<Scanner>): void {
-        this.value();
-        while (this.parent !== 0) {
-            this.space();
-            const p = this.parent;
-            const obj = this.doc.tokens[p].kind === "object";
-            const close: uint32 = obj ? 125 : 93;
-            if (this.peek() === close) {
-                this.take();
-                this.doc.tokens[p].after = this.doc.tokens.count;
-                this.parent = this.doc.tokens[p].parent;
-                continue;
-            }
-            if (this.doc.tokens[p].size !== 0) {
-                this.expect(44);
-                this.space();
-            }
-            if (obj) {
-                const key = this.text();
-                this.key = key;
-                this.hasKey = true;
-                if (this.doc.find(p, this.key) !== 0) throw this.error("duplicate name");
-                this.space();
-                this.expect(58);
-            }
-            this.value();
+    error(p: Place, message: string): Error {
+        const here = locate(this.source, p.at);
+        return new Error(`${here.path} — ${message} at UTF-16 offset ${here.offset}`);
+    }
+
+    require(p: Place, kind: uint32, name: string): void {
+        if (this.kind(p) !== kind) throw this.error(p, "expected " + name);
+    }
+
+    required(parent: Place, key: string, label: string, child: mut<Place>): void {
+        this.find(parent, key, label, child);
+        if (!this.present(child)) {
+            const here = locate(this.source, parent.at);
+            throw new Error(here.path + field(key) + " — missing required field");
         }
-        this.space();
-        if (this.at !== this.source.end) throw this.error("trailing input");
     }
 }
+
 export function scan(source: string): Document {
-    let s = new Scanner(source);
-    s.scan();
-    const { doc } = move(s);
-    return move(doc);
+    return new Document(source, validate(source));
 }

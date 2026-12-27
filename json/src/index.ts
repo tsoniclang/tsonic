@@ -4,12 +4,14 @@ import { decode, emit } from "./generate";
 
 export function parse<T>(source: string): T {
     const d = scan(source);
-    return decode<T>(d, 1);
+    let cursor = d.root();
+    return decode<T>(d, cursor);
 }
 
 export function stringify<T>(value: T): string { return stringify<T>(value, 0); }
 export function stringify<T>(value: T, indent: uint32): string {
     let w = new Writer(indent);
     emit<T>(w, value);
-    return w.parts.join("");
+    const { out } = move(w);
+    return out;
 }
