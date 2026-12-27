@@ -1,11 +1,59 @@
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { addedTo } from "./added.mjs";
 import { compare } from "./comparison/compare.mjs";
 import { formOf } from "./comparison/forms.mjs";
-import { projectOf } from "./read.mjs";
+import { projectOf, readFileOfCases } from "./read.mjs";
 import { comparableFields } from "./released.mjs";
 import { textOf } from "./text.mjs";
+
+async function readRules(...groups) {
+    await mkdir(".temp", { recursive: true });
+    const folder = await mkdtemp(".temp/case-reader-");
+    const rules = groups.map((cases, i) => ({ rule: "rule " + i, cases }));
+    const path = join(folder, "probe.json");
+    await writeFile(path, JSON.stringify({ rules }));
+    return readFileOfCases(pathToFileURL(folder + "/"), "probe");
+}
+
+test("a case name is unique across rules of one file", async () => {
+    const first = { name: "one", source: "", accepted: [] };
+    const second = { ...first, name: "two" };
+    const rows = await readRules([first], [second]);
+    assert.deepEqual(rows.map(row => row.name), ["probe:one", "probe:two"]);
+    await assert.rejects(readRules([first], [first]), /probe:one: second case with this name/);
+});
+
+test("the case reader rejects unknown fields and requires one input and one expectation", async () => {
+    const base = { name: "one", source: "", accepted: [] };
+    for (const [fields, reason] of [
+        [{ misspelled: true }, /unknown field misspelled/],
+        [{ accepted: undefined, refused: [{ spellingError: "typo" }] }, /unknown detail spellingError/],
+        [{ limits: { calls: 2 } }, /unknown limit calls/],
+        [{ cuts: ["calls"] }, /unknown limit calls/],
+        [{ accepted: undefined }, /needs one expectation/],
+        [{ refused: [] }, /needs one expectation/],
+        [{ source: undefined }, /needs a source or modules/],
+        [{ modules: [] }, /needs a source or modules/],
+        [{ calls: [] }, /calls need an accepted library/],
+        [{ library: true, calls: [{ call: "absent" }] }, /calls absent/],
+    ]) await assert.rejects(readRules([{ ...base, ...fields }]), reason);
+});
+
+test("the case reader checks excerpts of the finding, related places and applications", async () => {
+    const source = "🙂" + "a".repeat(41) + "!";
+    const site = { at: "!", start: 43, end: 44 };
+    const row = { code: "BODY04", at: "a".repeat(40) + "…", start: 2, end: 43,
+        related: [site], applications: [{ ...site, name: "make" }] };
+    const read = fields => readRules([{ name: "one", source, refused: [{ ...row, ...fields }] }]);
+    assert.equal((await read({})).length, 1);
+    await assert.rejects(read({ at: "a".repeat(41) }), /wrong text at 2/);
+    await assert.rejects(read({ related: [{ ...site, at: "?" }] }), /wrong text at 43/);
+    await assert.rejects(read({ applications: [{ ...site, name: "make", at: "?" }] }), /wrong text at 43/);
+});
 
 test("a repeated part accepts source lines and substitutes the position in each", () => {
     const repeat = ["a{i}", "b{i+1}", "c{2-i}"];
