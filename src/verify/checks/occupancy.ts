@@ -103,8 +103,7 @@ class Replay {
             if (child.owner !== 0) {
                 const op = this.code.body.row(new Id<OperationRow>(child.owner - 1)).operation;
                 if (is<Loop>(op)) this.loops.replace(op.mark.position, child.owner - 1);
-                const arm: uint32 = child.first ? 0 : is<Protect>(op) && op.handler !== null && child.last && op.finalizer !== null ? 2 : 1;
-                this.children.insert(child.owner - 1, arm, n);
+                this.children.insert(child.owner - 1, child.ordinal, n);
             }
             n += 1;
         }

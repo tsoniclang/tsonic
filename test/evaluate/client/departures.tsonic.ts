@@ -111,14 +111,11 @@ class Fixture {
 
     private layout(this: mut<Fixture>): void {
         let walk = new BlockWalk(this.body);
-        let sides = zeros(this.body.operationCount() + 1);
         while (walk.more()) {
             const item = walk.next(this.body);
             const index = this.facts.blocks.add(item.block);
             appendRow(this.blocks, item);
-            const side = sides.at(item.owner);
-            this.children.insert(item.owner, side, index.position);
-            sides.replace(item.owner, side + 1);
+            this.children.insert(item.owner, item.ordinal, index.position);
             for (let i: uint32 = 0; i < item.block.count; i += 1) {
                 const id = this.body.rows.operation(item.block, i);
                 this.parents.replace(id.position, index.position);
@@ -221,7 +218,7 @@ class Fixture {
         const op = this.body.rows.operations.at(id).operation;
         if (!is<Protect>(op)) throw new Error("Not a protected block");
         const parent = new Id<Block>(this.parents.at(id.position));
-        if (item.first && is<Raising>(reason) && op.handler !== null) return directed(reason, new Handler(id, op.handler.error));
+        if (item.ordinal === 0 && is<Raising>(reason) && op.handler !== null) return directed(reason, new Handler(id, op.handler.error));
         if (item.last && op.finalizer !== null) {
             if (active === null) throw new Error("No pending departure");
             if (is<Normal>(reason)) return directed(reason, new ResumeWaiting(active));
@@ -256,7 +253,7 @@ class Fixture {
         if (is<Protect>(op)) return this.guard(block, event, reason, active);
         if (is<Loop>(op)) {
             if (is<Normal>(reason) || (is<Continuing>(reason) && op.mark.same(reason.loop))) {
-                return directed(reason, item.first ? new LoopStep(op.mark) : new LoopBody(op.mark));
+                return directed(reason, item.ordinal === 0 ? new LoopStep(op.mark) : new LoopBody(op.mark));
             }
             if (is<Breaking>(reason) && op.mark.same(reason.loop)) return directed(reason, new AfterLoop(op.mark));
         }

@@ -107,7 +107,7 @@ export class Outline {
         this.counts.append(item.block.count);
         this.lasts.append(item.last ? 1 : 0);
         if (item.owner === 0) this.marks.replace(block, rootScope().position + 1);
-        else if (item.first) {
+        else if (item.ordinal === 0) {
             this.contents.replace(item.owner - 1, block);
             const operation = body.row(new Id<OperationRow>(item.owner - 1)).operation;
             if (is<Scope>(operation)) {

@@ -62,20 +62,18 @@ class Tree {
             const item = walk.next(body);
             const index = facts.blocks.add(item.block).position;
             let scope = rootScope();
-            let side: uint32 = 0;
             let current: uint32 = 0;
             if (item.owner !== 0) {
                 const parent = new Id<OperationRow>(item.owner - 1);
                 const op = body.row(parent).operation;
-                if (!item.first) side = is<Protect>(op) && op.handler !== null && item.last && op.finalizer !== null ? 2 : 1;
                 scope = is<Scope>(op) ? op.mark : new Id<ScopeMark>(this.scope.at(this.block.at(parent.position)));
                 current = is<Protect>(op) && op.finalizer !== null && item.last
                     ? item.owner : this.finalizer.at(this.block.at(parent.position));
-                this.children.insert(parent.position, side, index);
+                this.children.insert(parent.position, item.ordinal, index);
             }
             this.finalizer.append(current);
             this.parent.append(item.owner);
-            this.arm.append(side);
+            this.arm.append(item.ordinal);
             this.scope.append(scope.position);
             for (let j: uint32 = 0; j < item.block.count; j += 1) {
                 const id = body.operation(item.block, j);

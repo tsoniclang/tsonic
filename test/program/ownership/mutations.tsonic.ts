@@ -14,12 +14,12 @@ import { Breaking, ClosingBody, Continuing, Normal, NoSuchOutcome, type Proof, R
 import { Borrow, Write } from "../../../src/core/operations/transfer.js";
 import { Blocks, validEvidence } from "../../../src/verify/checks/evidence.js";
 import { validContext, validFailure, validInstall, validPair } from "../../../src/verify/checks/departures.js";
-import { blockOccurrences } from "../../../src/core/bodies/walk.js";
+import { blockOccurrences, BlockWalk } from "../../../src/core/bodies/walk.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Join } from "../../../src/core/operations/build.js";
 import { NamedElement, OtherElements, UnpackList } from "../../../src/core/operations/parts.js";
 import { Split } from "../../../src/core/operations/split.js";
-import { BreakExit, Choose, ContinueExit, Finalizer as Finally, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../../../src/core/operations/control.js";
+import { BreakExit, Choose, ContinueExit, Finalizer as Finally, Handler as Catch, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../../../src/core/operations/control.js";
 import { type Operation, type OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import { AggregateConstant, ChangedElement, type Constant, FilledConstant, TextConstant } from "../../../src/core/storage/constant.js";
 import { CallSignature, Input } from "../../../src/core/storage/signature.js";
@@ -289,7 +289,10 @@ export function occurrences(kind: string): boolean {
     rows.scopes.add(new ScopeMark());
     const empty = new Block(0, 0);
     let root = empty;
-    if (kind === "loop") {
+    if (kind === "guard") {
+        const guard = add(rows, new Protect(empty, new Catch(new Id<Slot>(0), empty), new Finally(new Id<Slot>(1), empty)));
+        root = one(rows, guard);
+    } else if (kind === "loop") {
         const mark = rows.loops.add(new LoopMark());
         const loop = add(rows, new Loop(mark, empty, empty));
         root = one(rows, loop);
@@ -305,6 +308,11 @@ export function occurrences(kind: string): boolean {
     }
     const body = new Body(move(rows), new Run<Slot>(0, 0), new Run<Slot>(0, 0), null, root);
     if (!validTree(body.rows, body.root)) return false;
+    if (kind === "guard") {
+        let walk = new BlockWalk(body);
+        if (walk.next(body).ordinal !== 0 || walk.next(body).ordinal !== 0) return false;
+        return walk.next(body).ordinal === 1 && walk.next(body).ordinal === 2 && !walk.more();
+    }
     const blocks = blockOccurrences(body);
     if (blocks.at(new Id<Block>(0)).count !== 1 || blocks.at(new Id<Block>(2)).count !== 0) return false;
     if (kind === "loop") return blocks.count() === 3 && blocks.at(new Id<Block>(1)).count === 0;

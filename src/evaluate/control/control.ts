@@ -37,15 +37,12 @@ function child(machine: mut<Machine>, code: Verified, owner: OperationId, block:
         return;
     }
     let walk = new BlockWalk(code.body);
-    let offset: uint32 = 0;
     for (let i: uint32 = 0; walk.more(); i += 1) {
         const entry = walk.next(code.body);
-        if (entry.owner !== owner.position + 1) continue;
-        if (offset === index) {
+        if (entry.owner === owner.position + 1 && entry.ordinal === index) {
             first(machine, code, new Id<Block>(i));
             return;
         }
-        offset += 1;
     }
     throw new Error("Missing block occurrence");
 }

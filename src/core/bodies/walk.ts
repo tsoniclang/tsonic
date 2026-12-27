@@ -88,13 +88,13 @@ export function blocksOf(operation: Operation): List<Block> {
 export class Occurrence implements ImplicitlyCopyable {
     readonly block: Block;
     readonly owner: uint32;
-    readonly first: boolean;
+    readonly ordinal: uint32;
     readonly last: boolean;
 
-    constructor(block: Block, owner: uint32, first: boolean, last: boolean) {
+    constructor(block: Block, owner: uint32, ordinal: uint32, last: boolean) {
         this.block = block;
         this.owner = owner;
-        this.first = first;
+        this.ordinal = ordinal;
         this.last = last;
     }
 }
@@ -106,7 +106,7 @@ export class BlockWalk {
 
     constructor(body: Body) {
         this.pending = createList<Occurrence>();
-        appendRow(this.pending, new Occurrence(body.root, 0, true, true));
+        appendRow(this.pending, new Occurrence(body.root, 0, 0, true));
     }
 
     more(): boolean { return rowCount(this.pending) !== 0; }
@@ -118,7 +118,7 @@ export class BlockWalk {
             const children = blocksOf(body.rows.operations.at(id).operation);
             const count = rowCount(children);
             for (let i = count; i !== 0; i -= 1) {
-                appendRow(this.pending, new Occurrence(rowAt(children, i - 1), id.position + 1, i === 1, i === count));
+                appendRow(this.pending, new Occurrence(rowAt(children, i - 1), id.position + 1, i - 1, i === count));
             }
         }
         return entry;

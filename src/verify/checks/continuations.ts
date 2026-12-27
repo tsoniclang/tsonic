@@ -23,13 +23,9 @@ class Blocks {
         let walk = new BlockWalk(body);
         let children = new PairIndex();
         let starts = new Uint32Vector(0xffff_ffff);
-        let positions = new Uint32Vector(body.rows.operations.count() + 1);
-        positions.extend(body.rows.operations.count() + 1);
         while (walk.more()) {
             const row = walk.next(body);
-            const ordinal = positions.at(row.owner);
-            positions.replace(row.owner, ordinal + 1);
-            children.insert(row.owner, ordinal, starts.count());
+            children.insert(row.owner, row.ordinal, starts.count());
             const block = row.block;
             starts.append(block.count === 0 ? 0 : body.rows.operation(block, 0).position + 1);
         }

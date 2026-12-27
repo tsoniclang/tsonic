@@ -18,7 +18,7 @@ import { type Facts, Callee, None, type Recipient, type Subject, Thread, type Ve
 import { ExcludedArm, Normal, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
 import { Call, elementUse } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
-import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start as Initial, Yield } from "../../core/operations/control.js";
+import { Advance, Await, Choose, Leave, Loop, Scope, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Block } from "../../core/storage/block.js";
 import { rootScope } from "../../core/storage/marks.js";
@@ -357,8 +357,7 @@ export class Blocks {
                 const parent = rows.operations.at(new Id<OperationRow>(owner)).operation;
                 this.parent.replace(next, owner);
                 if (is<Loop>(parent)) this.loops.replace(parent.mark.position, this.enclosing.at(owner));
-                const side: uint32 = child.first ? 0 : is<Protect>(parent) && parent.handler !== null && child.last && parent.finalizer !== null ? 2 : 1;
-                this.arm.replace(next, side);
+                this.arm.replace(next, child.ordinal);
                 const outside = this.scope.at(this.enclosing.at(owner));
                 scope = is<Scope>(parent) ? parent.mark.position : outside;
                 if (is<Scope>(parent)) this.outer.replace(scope, outside);

@@ -71,6 +71,7 @@ test("P2 and P6 follow the saved installation through a failing old end", () => 
 test("P5 and P6 number occurrences in written preorder and distinguish identical empty blocks", () => {
     assert.equal(client.occurrences("if"), true);
     assert.equal(client.occurrences("loop"), true);
+    assert.equal(client.occurrences("guard"), true);
 });
 
 test("P2 and P6 replay the outstanding task and the root ticket exactly once", () => {
