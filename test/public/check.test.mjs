@@ -219,3 +219,40 @@ test("an Unknown argument rules out none of the omitted kinds", () => {
         }
     }
 });
+
+test("a nonempty callback statement needs a time on an input or a result place", () => {
+    for (const subject of ["input", "result"]) {
+        const input = subject === "input";
+        const declaration = input ? "export declare function f(c: owned<() => void>): void;"
+            : "export declare function f(): (c: owned<() => void>) => void;";
+        for (const library of [true, false]) {
+            const row = (times, used = false) => {
+                const head = library ? 'import { f } from "m";' : declaration;
+                const call = input ? "f(() => {});" : "f()(() => {});";
+                const text = head + " export function run(): void { " + (used ? call : "") + " }";
+                return described(text, p => {
+                    if (library) {
+                        api.describeModule(p, "lib", "m", "m", "v");
+                        api.declareItem(p, "f", "f", "f", declaration);
+                        api.mapModule(p, "app", "m", "lib", "m");
+                    } else {
+                        api.nameItems(p, "app", "entry.ts", text);
+                        api.nameItem(p, "f", "f");
+                    }
+                    api.stateThread(p, "f", "any", 0);
+                    api.stateRequires(p, "f", "whole", 0, "nothing", null);
+                    api.stateFact(p, "f", subject, 0, "accepts", "native");
+                    for (const word of times) api.stateCalls(p, "f", subject, 0, word);
+                });
+            };
+            for (const words of [["foreign"], ["overlapping"], ["repeated"], ["repeated", "foreign"]]) {
+                const { issue, diagnostics } = row(words);
+                if (library) assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "f"]);
+                else assert.deepEqual(diagnostics.map(d => d.code), ["EXTERNAL02"]);
+            }
+            for (const words of [["never"], ["during", "repeated"], ["overlapping", "later"]]) assert.ok(row(words, true).program);
+            assert.ok(row(["during", "foreign"]).program);
+            assert.deepEqual(row(["during", "foreign"], true).diagnostics.map(d => d.code), ["LINK10"]);
+        }
+    }
+});

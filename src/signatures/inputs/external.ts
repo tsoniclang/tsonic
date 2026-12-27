@@ -100,6 +100,10 @@ class Calls implements ImplicitlyCopyable {
         this.overlapping = overlapping;
     }
 
+    consistent(): boolean {
+        return this.during || this.later || !(this.repeated || this.foreign || this.overlapping);
+    }
+
     and(time: CallTime): Calls {
         return new Calls(this.during || time.same(calledDuring), this.later || time.same(calledLater),
             this.foreign || time.same(calledForeign), this.overlapping || time.same(calledOverlapping), this.repeated || time.same(calledRepeated));
@@ -251,6 +255,7 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const calls = stated.calls;
     const accepts = stated.accepts;
     if (input.position === null) return calls === null && accepts === null;
+    if (calls !== null && !calls.consistent()) return false;
     if (accepts !== null && accepts.kernel) {
         if (calls === null || !calls.during || !calls.repeated || calls.later || calls.foreign || calls.overlapping) return false;
         if (access.mutable() || (stated.keeps ?? false) || (stated.escapes ?? false)) return false;
@@ -304,6 +309,10 @@ function placeRules(item: Item, reports: mut<Reports>, site: Span): List<PlaceRu
         if (!row.subject.same(subjectResult) || known.insert(row.position, 0, 0) !== null) continue;
         if (!reports.admitWork(chargeHeaders, item.count(), site)) return null;
         const stated = new Stated(item, subjectResult, row.position);
+        if (stated.calls !== null && !stated.calls.consistent()) {
+            reports.report(Finding.plain(issueEXTERNAL02, site, null));
+            return null;
+        }
         appendRow(rules, new PlaceRule(row.position, stated.called()));
     }
     return move(rules);
