@@ -25,7 +25,7 @@ pub fn run(entry: impl FnOnce() -> Result<(), Failure>) -> ExitCode {
 }
 
 use crate::turns::Loop;
-use std::{future::poll_fn, pin::{Pin, pin}, rc::Rc, task::Poll};
+use std::{future::poll_fn, pin::{Pin, pin}, rc::Rc};
 
 /// Drive a handwritten asynchronous entry on a fresh loop.
 pub use crate::turns::drive as finish;
@@ -70,7 +70,7 @@ pub(crate) async fn checked<F: Future<Output = Delivery<()>>>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{cell::Cell, task::{Context, Waker}};
+    use std::{cell::Cell, task::{Context, Poll, Waker}};
 
     #[test]
     fn only_an_admitted_entry_constructs_the_child() {

@@ -3,7 +3,7 @@ import { sourceProject } from "../support/adapter.mjs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { runtime, execute } from "../support/build.mjs";
+import { runtime, execute, runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
@@ -46,37 +46,6 @@ export function run(): int32 { return consume(new Item()); }`);
     assert.match(text, /fn call_0\(self: Box<Self>\)/);
     assert.match(text, /::f\d+\(\*self\)/);
 });
-
-function runClient(project, client) {
-    const dir = mkdtempSync(join(tmpdir(), "rust-public-"));
-    function write(name, text) {
-        const file = join(dir, name);
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, text);
-    }
-    for (const file of project.files) write("library/" + file.path, file.text);
-    const dependency = `tsonic_runtime = { path = ${JSON.stringify(runtime)} }`;
-    write("library/Cargo.toml", `[package]
-name = "library"
-edition = "2024"
-version = "0.1.0"
-[lib]
-path = "lib.rs"
-[dependencies]
-${dependency}
-`);
-    write("Cargo.toml", `[package]
-name = "public_client"
-edition = "2024"
-version = "0.1.0"
-[dependencies]
-library = { path = "library" }
-${dependency}
-`);
-    write("src/main.rs", client);
-    const result = execute(dir, "cargo", ["run", "--quiet", "--offline"]);
-    assert.equal(result.status, 0, result.stderr);
-}
 
 test("a separate Rust caller constructs a public record and implements an interface", () => {
     const source = `

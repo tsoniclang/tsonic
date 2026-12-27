@@ -283,7 +283,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         generators.test.mjs   producer delivery, claim and close
         offsets.test.mjs      source identity and search offsets
         joined.test.mjs       growth cost and ends at Replace
-        prefix.test.mjs       explicit copies and permitted reuse (not written yet)
+        prefix.test.mjs       explicit copies and permitted reuse
         output.test.mjs
         source.mjs            shared source to Rust output helper
         storage.test.mjs      move, replacement and conditional cleanup
