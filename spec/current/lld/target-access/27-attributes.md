@@ -109,7 +109,15 @@ a record or a parameter name), `parameter` (its written index or null),
 `Program.attributes.argument(row, index)` gives the argument name (empty
 for positional arguments), text or scalar value, and origin.
 `Program.attributes.text(row)` and `alignment(row)` read argument zero as text or as a byte count.
-The same source identity covers all closed instances. Structural records
+The same source identity covers all closed instances. While bindings are
+available, keep sparse links from written uses to the declarations they
+name, including through aliases, type arguments and fields. Keep no such
+links when the program has no requests. During [selection](../24-native-targets.md#2-selection),
+start at selected declarations, their signatures and layouts, and reached
+uses. Follow each source once and take the requests on the subjects found.
+This includes parameters of a selected function and fields of a selected
+record. The requests and their arguments remain in one table.
+ Structural records
 do not grant their alias's requests to every equal layout. A target unable
 to preserve that distinction must refuse the request.
 

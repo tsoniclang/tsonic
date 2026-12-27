@@ -987,7 +987,7 @@ A closed instance appears once for each distinct declaration, owner type, argume
 | closure, delivery | the operations `ClosureBuild` and `InterfaceBuild` |
 | type | slots, places, signatures, layouts. A client never forms a type. |
 | slot, place, operation, flag | the body that contains them. They mean nothing in another body. |
-| field | its position in `ClassLayout` or `RecordLayout` for access. No declaration id is part of a structural field. A selected source use keeps its separate subject origin and member position for attributes. |
+| field | its position in `ClassLayout` or `RecordLayout` for access. No declaration id is part of a structural field. A selected source use keeps its separate subject origin and member position for [attributes](../target-access/27-attributes.md#publication). [Selection](../24-native-targets.md#2-selection) reports the request positions independently of type identity. |
 | origin | an operation or a declaration. `site(origin)` locates it. Use a declaration origin to look up its attributes. The instance it belongs to is the one that owns the body. |
 
 ### Components of the program tables
