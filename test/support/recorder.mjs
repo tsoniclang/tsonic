@@ -3,7 +3,7 @@ import { lent, quiet } from "./foreign.mjs";
 import { compile, sandbox, write } from "./project.mjs";
 
 export function fixture(file) {
-    return readFileSync(new URL("../examples/recorder/" + file, import.meta.url), "utf8");
+    return readFileSync(new URL("../programs/examples/recorder/" + file, import.meta.url), "utf8");
 }
 
 export function sources() {
