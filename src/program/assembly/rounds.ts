@@ -10,8 +10,7 @@ import type { Declaration, DeclarationId } from "../../names/declarations/declar
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
-import { unitLength } from "../../platform/strings.js";
-import { SourceText } from "../../platform/text.js";
+import { byteLength, SourceText } from "../../platform/text.js";
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { parseComputed } from "../../syntax/declarations/computed.js";
 import { noArguments, type TypeId, type TypeList, type TypeRow } from "../../types/rows/type-rows.js";
@@ -122,11 +121,15 @@ export class Rounds {
         const around = Surroundings.of(this.bindings, waiting.owner);
         const closed = this.closed(waiting, text, around, reports);
         if (closed === null) return null;
-        const unit = this.bindings.nextText(around.home, new SourceText(text.text, unitLength(text.text)));
+        const site = this.bindings.syntax().calleeSpan(waiting.place);
+        const bytes = byteLength(text.text);
+        if (bytes === null) throw new Error("Invalid scalar in generated text");
+        if (!reports.admitText(bytes, site)) return null;
+        const unit = this.bindings.nextText(around.home, new SourceText(text.text, bytes));
         const number = unit.key().text();
         if (number === null) throw new Error("Expected a text");
         const applications = progress.applications(this.bindings, this.tasks.view(), waiting.application);
-        reports.addText(number, new MadeText(this.bindings.syntax().calleeSpan(waiting.place), text.text, move(applications)));
+        reports.addText(number, new MadeText(site, text.text, move(applications)));
         const file = parseComputed(move(unit), around.names(this.bindings), reports);
         if (file === null) return null;
         const task = this.tasks.taskCount();

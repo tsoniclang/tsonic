@@ -26,10 +26,11 @@ export function checkProject(project: mut<SourceProject>): Outcome {
 function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome {
     const problems = move(progress.problems);
     progress.problems = null;
-    const reports = move(progress.reports);
+    let reports = move(progress.reports);
     progress.reports = null;
     if (problems === null) throw new Error("The problems of this project have already been taken");
     if (problems.stopped() || reports === null) return move(problems).issue();
+    reports.continueBytes(move(problems).takeBytes());
     return checkCollected(progress.collection, input, move(reports));
 }
 

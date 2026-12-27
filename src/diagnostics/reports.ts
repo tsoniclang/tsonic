@@ -48,6 +48,7 @@ export class TrialFindings {
 }
 
 export class Reports {
+    private bytes: Counter | null;
     private nodes: Counter;
     private priorNodes: uint32 | null;
     private diagnostics: Counter;
@@ -123,6 +124,7 @@ export class Reports {
         this.flowDepth = 0;
         this.place = null;
         this.made = new MadeTexts();
+        this.bytes = null;
         this.nodes = new Counter(budgetNodes, limits.source.nodes);
         this.diagnostics = new Counter(budgetDiagnostics, limits.source.diagnostics);
         this.work = move(work);
@@ -134,6 +136,18 @@ export class Reports {
     }
 
     standIn(this: mut<Reports>, place: Span): void { this.place = place; }
+
+    continueBytes(this: mut<Reports>, bytes: owned<Counter>): void {
+        if (this.bytes !== null) throw new Error("Source bytes already admitted");
+        this.bytes = move(bytes);
+    }
+
+    admitText(this: mut<Reports>, count: uint32, site: Span): boolean {
+        if (this.stopped()) return false;
+        if (this.bytes === null) throw new Error("Missing source byte account");
+        this.refusal = this.bytes.admitAt(count, chargeFunction, site);
+        return this.refusal === null;
+    }
 
     // Every text is here before the first finding in it.
     addText(this: mut<Reports>, number: uint32, text: owned<MadeText>): void { this.made.add(number, move(text)); }

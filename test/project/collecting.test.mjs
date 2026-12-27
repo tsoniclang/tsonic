@@ -4,7 +4,7 @@ import * as api from "@tsonic/host";
 
 function start(text, limits = {}) {
     const project = api.createProject(false);
-    api.limitSource(project, 100, 100000, limits.nodes ?? 100000, 100);
+    api.limitSource(project, 100, limits.bytes ?? 100000, limits.nodes ?? 100000, 100);
     api.limitAnalysis(project, 128, limits.work ?? 1000000, 100);
     api.limitEvaluation(project, 1000, 64, 10000);
     add(project, "main.ts", text);
@@ -13,6 +13,35 @@ function start(text, limits = {}) {
 }
 
 function add(project, path, text, instance = "app") { api.addModule(project, instance, path, Buffer.from(text)); }
+
+test("code pays for UTF-8 from the remaining source bytes", () => {
+    const text = 'export function run(): int32 { return code<() => int32>({ text: "() => 1 /*λ😀*/", types: [] })(); }';
+    const check = bytes => api.checkSource(start(text, { bytes }));
+    assert.deepEqual(check(102).limit, {
+        kind: "budget", dimension: "bytes", used: 0, requested: 103n, ceiling: 102, operation: "decode",
+        trail: [{ instance: "app", module: "main.ts", start: null, end: null, text: null }],
+    });
+    const place = text.indexOf("code");
+    for (const ceiling of [103, 120]) {
+        assert.deepEqual(check(ceiling).limit, {
+            kind: "budget", dimension: "bytes", used: 103, requested: 18n, ceiling, operation: "function",
+            trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
+        });
+    }
+    assert.ok(check(121).program);
+});
+
+test("two code sites pay for their texts in source order", () => {
+    const call = 'code<() => int32>({ text: "() => 1", types: [] })()';
+    const text = 'export function run(): int32 { return ' + call + ' + ' + call + '; }';
+    const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+    const place = text.lastIndexOf("code");
+    assert.deepEqual(check(13).limit, {
+        kind: "budget", dimension: "bytes", used: text.length + 7, requested: 7n, ceiling: text.length + 13, operation: "function",
+        trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
+    });
+    assert.ok(check(14).program);
+});
 
 // The rows as "package path-or-name: names".
 function open(project) {

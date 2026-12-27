@@ -13,7 +13,7 @@ import { type borrow, Error, is, isUint32, move, type mut, type owned, type uint
 import { requestWidth } from "../platform/input.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import { findUnits, scalarAt, unitLength, validLabel } from "../platform/strings.js";
-import { SourceText, unitWidth, width8 } from "../platform/text.js";
+import { byteLength, SourceText, unitWidth } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, type Statement } from "../source/facts.js";
@@ -30,9 +30,6 @@ const space: uint32 = 0x20;
 const tab: uint32 = 0x09;
 const lineFeed: uint32 = 0x0a;
 const carriageReturn: uint32 = 0x0d;
-const firstHalf: uint32 = 0xd800;
-const lastHalf: uint32 = 0xdfff;
-
 // The length of ` {` and of `}` with the end of the line.
 const typeStart: uint32 = 3;
 const typeEnd: uint32 = 2;
@@ -268,19 +265,6 @@ class Description {
         this.references = move(empty);
         catalog.add(key, new SourcePaths(key.module, key.module, native), new SourceText(text, bytes), new DescribedUnit(move(references)));
         return bytes;
-    }
-}
-
-// The size in UTF-8, by which every source is counted. Null if it has half of a pair.
-function byteLength(text: string): uint32 | null {
-    let bytes: uint32 = 0;
-    let offset: uint32 = 0;
-    while (true) {
-        const scalar = scalarAt(text, offset);
-        if (scalar === null) return offset === unitLength(text) ? bytes : null;
-        if (scalar >= firstHalf && scalar <= lastHalf) return null;
-        bytes += width8(scalar);
-        offset += unitWidth(scalar);
     }
 }
 
