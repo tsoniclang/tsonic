@@ -457,8 +457,10 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("read"); 
         const report = build(cwd,client,1);
         assert.match(report,/CSHARP_PROJECT.*obj\/project\.assets\.json.*dotnet restore .*Example\.csproj/s);
     }
-    writeFileSync(file,original.replace('Version="1.0.0"','Version="1.0"'));
-    build(cwd,client);
+    for (const version of ["1.0","1.0.0+source","1.00.0"]) {
+        writeFileSync(file,original.replace('Version="1.0.0"', `Version="${version}"`));
+        build(cwd,client);
+    }
 });
 
 test("a native generic constraint must hold for the exact application at each use", () => {

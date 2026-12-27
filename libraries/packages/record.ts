@@ -31,8 +31,12 @@ export class Inputs {
 // components. Compare requirements, never the resolved version of a DLL.
 function version(value: string): string {
     if (value.isEmpty || value.contains("*")) return value;
-    const parts = value.split("-");
+    const parts = value.split("+")[0].split("-");
     let numbers = parts[0].split(".");
+    for (let i: uint32 = 0; i < numbers.count; i += 1) {
+        const number = uint32.parse(numbers[i]);
+        if (number !== null) numbers[i] = `${number}`;
+    }
     while (numbers.count < 3) numbers.add("0");
     if (numbers.count === 4 && numbers[3] === "0") numbers.pop();
     let result = numbers.join(".");
