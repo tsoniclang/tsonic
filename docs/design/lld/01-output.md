@@ -377,17 +377,17 @@ The order of the folders is that of what one may use. The steps of a build run i
 
 ## 3. What is read from Program
 
-Follow `nextReached` for dependencies, `reached` in written order and `allOperations` for shape alone. Local printing indices use scoped ids.
+Follow `nextReached` for dependencies, `reached` in written order and `allOperations` for shape alone. Local printing indices use scoped ids. Pass ById and ByName requests in caller order, including repeated names. Use Selection.index for membership and Selection.demand for order, reasons and sites. Visit only Selection.attributes. Command and test callers use the same selection.
 
 | Consumer | Shared input | Mojo decision |
 | --- | --- | --- |
-| selection | entries, demand, names, Outside, deliveries, startsTask, uses | modules, symbols, dispatch |
+| selection | entries, demand, names, deliveries, startsTask, uses (including Outside through Callers) | modules, symbols, dispatch |
 | selection/links | Supply, kernels, signatures, attributes | bindings and argument placement |
 | layout | TypeContents, layouts, EndKind | size, alignment, counters, native ends |
 | emit/frame | Body, uses, inside, frame containment | cells and frame layout |
 | emit/control | answer, arrival, project, frame, request | branches and wake entries |
 | emit/releases | state, projected actions, effects, end, replaced | disposal and stores |
-| emit/slots | placement, prefix, live, supports, conversions | temporaries and saved paths |
+| emit/slots | nesting, SlotAccess through nesting, construction, prefix, live, supports, conversions | temporaries and saved paths |
 | `project` | origins, positions, declaration names, module constants, attributes and entry signatures | UTF-16 diagnostics, imports, launcher and manifest |
 
 Read every variant by tag (parts 2–6 and 9). Fail validation on a missing branch. Locate platform refusals at the selected use.
