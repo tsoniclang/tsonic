@@ -302,6 +302,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           main.ts
           hand.rs
         waits/
+          clock.rs            a counted suspension for both clients
           main.ts
           hand.rs
         cost.test.mjs

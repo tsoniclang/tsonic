@@ -169,6 +169,23 @@ small operations equally. Report both times and retain failing pairs.
 The float timing input is an exactly representable non-midpoint. R26
 checks the other cases independently. The waits group requires slice 6.
 
+Measure suspension and iteration separately. Use identical filters, inputs,
+integer widths, sums, early exits and delegation in each pair. Measure a
+complete synchronous traversal, break, return, a fallible body and outer
+continue. Also measure delegated and recursive generators, a moved function
+argument, a field moved out by destructuring and two successive calls to
+one generator function. A second traversal of the same moved value is a
+shared refusal. The Rust control passes an iterator by value and uses a
+recursive walk in the same order over the same binary tree.
+
+For asynchronous iteration, measure ready delivery, a producer waiting
+periodically and a synchronous producer with a waiting body. Drive both
+clients to completion. Use one native tick contract on both sides. Tick
+wakes its caller, yields Pending once and succeeds on the next poll.
+Check the count of real suspensions and the sum separately on every run.
+Keep measurements for all three. Defer speed work on these three until
+after the release. This does not change the synchronous limits.
+
 For a checked read, inspect the emitted path too. One comparison selects
 failure or one read of the requested element. Never initialize a temporary
 to zero or form a pointer to a substitute element.
