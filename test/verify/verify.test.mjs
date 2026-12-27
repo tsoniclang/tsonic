@@ -245,8 +245,13 @@ test("the receiver of a terminal method ends field by field", () => {
 
 test("an owned input starts with its flag set", () => {
     const { slots, drop, when } = writer(1), body = { slots, operations: [when(drop([0], 1))] }, { answer } = check(body, instances);
-    const { flags } = plain(answer, body);
-    assert.deepEqual(flags.map(({ start, scope, changes }) => [start, scope, changes.map(({ value, operation, way }) => [value, operation, way])]), [[true, 0, [[false, 0, "completed"]]]]);
+    const { flags, exit, action } = plain(answer, body);
+    const move = body.operations[0].yes[0], end = exit(0, body.operations.at(-1).id, "left");
+    assert.deepEqual(end, [{ flag: 0, plain: false, place: [0] }]);
+    // The move consumes the input on one path. On the other the guarded end consumes it.
+    assert.deepEqual(flags.map(({ start, scope }) => [start, scope]), [[true, 0]]);
+    assert.deepEqual(flags[0].changes.map(({ value, operation, way }) => [way, operation, value]).sort(),
+        [["completed", move.id, false], ["end", action(end[0]), false]]);
 });
 
 test("nested loops start with what the last visit has learned", () => {
