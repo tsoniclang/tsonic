@@ -73,7 +73,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
     const waits = instance.form.waits && !instance.form.yields;
     const starts = waits || forms.layout.needsLoop(entry.instance.position);
-    const site = siteOf(forms.program, instance.origin);
+    const site = siteOf(forms.program, entry.origin);
     if (loan && (instance.form.waits || instance.form.yields)) return internal("the owned suspension result", site);
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
     const release: uint32 = signature.content.owned() ? forms.layout.releasePolicy(id) : 0;
