@@ -1,3 +1,6 @@
+export type JavaScriptChoices = Handle<"JavaScriptChoices">;
+export type JavaScriptRequest = Handle<"JavaScriptRequest">;
+export type SelectionIssue = { readonly position: number | null; readonly reason: string };
 export type JavaScriptOptions = Handle<"JavaScriptOptions"> & { test: boolean };
 
 export type TargetProfile = "Node" | "NodeWorker";
@@ -55,9 +58,11 @@ export type JavaScriptEmission =
     | { readonly project: null; readonly diagnostic: Refusal; readonly internal: InternalError | null };
 
 export function createOptions(worker: boolean): JavaScriptOptions;
-export function selectName(options: JavaScriptOptions, root: number, name: string): void;
-export function selectEntry(options: JavaScriptOptions, entry: number): void;
-export function externals(program: Program): readonly ExternalSite[];
+export function createChoices(): JavaScriptChoices;
+export function selectName(choices: JavaScriptChoices, root: number, name: string): void;
+export function selectEntry(choices: JavaScriptChoices, entry: number): void;
+export function prepareJavaScript(program: Program, choices: JavaScriptChoices): JavaScriptRequest | SelectionIssue;
+export function externals(request: JavaScriptRequest): readonly ExternalSite[];
 export function linkFunction(options: JavaScriptOptions, id: string, form: LinkForm, specifier: string, access: LinkAccess, name: string): void;
 export function linkStatic(options: JavaScriptOptions, name: string): void;
 export function linkValue(options: JavaScriptOptions, name: LinkConversion, parts: number): void;
@@ -67,4 +72,4 @@ export function linkText(options: JavaScriptOptions, name: string, value: string
 export function linkTruth(options: JavaScriptOptions, name: string, value: boolean): void;
 export function linkNothing(options: JavaScriptOptions, name: string): void;
 export function linkNumber(options: JavaScriptOptions, name: string, value: number): void;
-export function emitJavaScript(program: Program, options: JavaScriptOptions): JavaScriptEmission;
+export function emitJavaScript(request: JavaScriptRequest, options: JavaScriptOptions): JavaScriptEmission;

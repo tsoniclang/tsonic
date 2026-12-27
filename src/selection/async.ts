@@ -15,7 +15,7 @@ import { type borrow, is, move, type origins, type uint32 } from "@platform/core
 import type { Program, ProgramRows } from "@program/rows/program";
 import { failure } from "@program/targets/exits";
 import { frameBody, makerOf } from "@program/targets/frames";
-import type { Reach } from "@program/targets/reach";
+import type { JavaScriptRequest } from "./request.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindAsyncSequence, kindCallable, kindTask } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -212,10 +212,10 @@ function bodyOf(program: Program, layout: Layout, body: uint32, fields: Uint32Ve
     return null;
 }
 
-export function checkAsync(program: Program, layout: Layout, reach: Reach): Refusal | null {
+export function checkAsync(program: Program, layout: Layout, request: JavaScriptRequest): Refusal | null {
     const fields = taskFields(program);
-    for (let i: uint32 = 0; i < reach.bodies.count(); i += 1) {
-        const result = bodyOf(program, layout, reach.bodies.at(i), fields);
+    for (let i: uint32 = 0; i < request.bodies.count(); i += 1) {
+        const result = bodyOf(program, layout, request.bodies.at(i), fields);
         if (result !== null) return result;
     }
     return null;

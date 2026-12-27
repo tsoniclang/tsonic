@@ -4,9 +4,11 @@ import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Verified } from "@core/bodies/verified";
 import { inputSlot } from "../../src/layout/model/input.js";
-import type { borrow, uint32 } from "@platform/core";
-import { createList } from "@platform/list";
-import { BodyList } from "@program/rows/body-list";
+import { type borrow, is, type uint32 } from "@platform/core";
+import { createList, rowCount } from "@platform/list";
+import { SelectionIssue } from "@program/targets/selection/selection";
+import { OutputModules } from "../../src/selection/modules.js";
+import { JavaScriptChoices, prepare } from "../../src/selection/request.js";
 import { Outline } from "@program/rows/outline";
 import type { Slot } from "@core/storage/slot";
 import { project, type Retained } from "@program/targets/control/releases";
@@ -30,11 +32,16 @@ export function expressionInputs(program: Program, operation: uint32): uint32 {
 }
 
 // Exercise the compiler's binding analysis alone with the shared control fixture.
-// BodyList is the index of all bodies in this hand-built program.
 export function ticketBindings(program: Program): boolean {
-    const bodies = new BodyList(program);
-    const code: borrow<Verified> = bodies.code(program, 0);
-    const projection = project(program, bodies, 0, createList<Retained>());
+    let choices = new JavaScriptChoices();
+    choices.name(0, "run");
+    const request = prepare(program, choices);
+    if (is<SelectionIssue>(request)) return false;
+    if (rowCount(request.selection.entries) !== 1 || request.externals.count() !== program.externals()) return false;
+    const modules = new OutputModules(program, request.selection);
+    if (modules.count() !== 1 || modules.at(0).functions.count() !== program.instances()) return false;
+    const code: borrow<Verified> = request.selection.bodies.code(program, 0);
+    const projection = project(program, request.selection.bodies, 0, createList<Retained>());
     const outline = new Outline(code.body);
     const levels = new Levels(outline, projection, code);
     const actions = new ActionReads(code, projection, outline);

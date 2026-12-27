@@ -14,9 +14,13 @@ before(async () => {
 
 function emit(program, names) {
     const options = api.createOptions(false);
-    api.selectName(options, 0, "run");
+    const choices = api.createChoices();
+    api.selectName(choices, 0, "run");
+    const request = api.prepareJavaScript(program, choices);
+    assert.equal(request.reason, undefined);
+    assert.deepEqual(api.externals(request).map(row => row.name).sort(), [...names].sort());
     for (const name of names) api.linkFunction(options, name, "native", "./ticket.mjs", "named", name);
-    const output = api.emitJavaScript(program, options);
+    const output = api.emitJavaScript(request, options);
     assert.equal(output.internal, null);
     assert.equal(output.diagnostic, null);
     const { project } = output;

@@ -2,7 +2,7 @@ import { declarations } from "./declarations.js";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { checkAttributes, emitModule } from "../emit/module.js";
 import { libraryTask } from "@names/declarations/standard";
 import { LibraryType } from "@types/rows/type-rows";
@@ -12,13 +12,13 @@ import { RuntimeFiles } from "../runtime/files.js";
 import { InternalError } from "../selection/diagnostic.js";
 import { checkAsync } from "../selection/async.js";
 import { checkEntries } from "../selection/entries.js";
-import { selectExports } from "../selection/exports.js";
+import { checkExportNames } from "../selection/exports.js";
 import { selectLinks } from "../selection/library.js";
 import { Links } from "../selection/links.js";
 import { OutputModules } from "../selection/modules.js";
 import { checkOwners } from "../selection/owners.js";
 import { type JavaScriptOptions, type Profile, profileWorker } from "../selection/options.js";
-import { Reach } from "@program/targets/reach";
+import type { JavaScriptRequest } from "../selection/request.js";
 import { JavaScriptFile } from "./files.js";
 import { bindingRows, exportRows, type JavaScriptBinding, type JavaScriptExport } from "./manifest.js";
 import { startModule, startPath } from "./start.js";
@@ -91,22 +91,22 @@ function translate(program: Program, layout: Layout, links: Links, runtime: mut<
     return move(files);
 }
 
-export function emitProject(program: Program, options: JavaScriptOptions): JavaScriptEmission {
-    const publications = selectExports(program, options);
-    if (is<Refusal>(publications)) return refused(publications);
+export function emitProject(request: JavaScriptRequest, options: JavaScriptOptions): JavaScriptEmission {
+    const program: borrow<Program> = request.program;
+    const conflict = checkExportNames(program, request.selection.entries);
+    if (conflict !== null) return refused(conflict);
     const attribute = checkAttributes(program);
     if (attribute !== null) return refused(attribute);
-    const reach = new Reach(program, publications.rows);
-    const layout = new Layout(program, options.profile.same(profileWorker), options.test);
-    const functions = selectLinks(program, layout.shapes, reach.externals, reach.origins, options.links);
+    const layout = new Layout(program, request.selection, options.profile.same(profileWorker), options.test);
+    const functions = selectLinks(program, layout.shapes, request.externals, request.origins, options.links);
     if (is<Refusal>(functions)) return refused(functions);
     const owner = checkOwners(program, layout);
     if (owner !== null) return refused(owner);
-    const waiting = checkAsync(program, layout, reach);
+    const waiting = checkAsync(program, layout, request);
     if (waiting !== null) return refused(waiting);
-    const modules = new OutputModules(program, publications.rows, reach);
-    const links = new Links(program, publications.rows, reach, move(modules), move(functions));
-    const entry = checkEntries(program, layout, publications.rows);
+    const modules = new OutputModules(program, request.selection);
+    const links = new Links(program, request.selection.entries, request, move(modules), move(functions));
+    const entry = checkEntries(program, layout, request.selection.entries);
     if (entry !== null) return refused(entry);
     let runtime = new RuntimeFiles();
     let files = translate(program, layout, links, runtime);
@@ -115,18 +115,18 @@ export function emitProject(program: Program, options: JavaScriptOptions): JavaS
         const diagnostic = files.diagnostic;
         return new JavaScriptEmission(null, diagnostic, move(files));
     }
-    const exports = exportRows(program, layout, links, publications.rows);
+    const exports = exportRows(program, layout, links, request.selection.entries);
     const application = program.main !== null;
     if (application) {
-        const main = rowAt(publications.rows, 0);
+        const main = rowAt(request.selection.entries, 0);
         // The body of an `async` function has no result itself, so the signature says it.
         const result = program.types.at(program.instance(main.instance).signature.result).shape;
         const waits = is<LibraryType>(result) && result.family.same(libraryTask);
         appendRow(files, startModule(rowAt(exports, 0), waits));
     }
     const startup = new Startup(options.profile, application ? startPath : null);
-    const bindings = bindingRows(program, reach.externals, links.functions.rows);
+    const bindings = bindingRows(program, request.externals, links.functions.rows);
     let project = new JavaScriptProject(move(files), runtimeNames(runtime), startup, move(exports), move(bindings));
-    if (!application) project.declarations = declarations(program, layout, links.modules, publications.rows, project.exports);
+    if (!application) project.declarations = declarations(program, layout, links.modules, request.selection.entries, project.exports);
     return new JavaScriptEmission(move(project), null, null);
 }

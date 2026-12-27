@@ -94,7 +94,7 @@ This is the complete inventory of source, command, build and example files, incl
 | `src/runtime/numbers` | `src/runtime/numbers/power.mjs`, `src/runtime/numbers/round.mjs` |
 | `src/runtime/sharing` | `src/runtime/sharing/atomic.mjs`, `src/runtime/sharing/mutex-worker.mjs`, `src/runtime/sharing/mutex.mjs`, `src/runtime/sharing/shared-worker.mjs`, `src/runtime/sharing/shared.mjs` |
 | `src/runtime/text` | `src/runtime/text/pattern-text.mjs`, `src/runtime/text/pattern.mjs`, `src/runtime/text/position.mjs`, `src/runtime/text/text.mjs` |
-| `src/selection` | `src/selection/async.ts`, `src/selection/conversion.ts`, `src/selection/diagnostic.ts`, `src/selection/entries.ts`, `src/selection/exports.ts`, `src/selection/library.ts`, `src/selection/links.ts`, `src/selection/modules.ts`, `src/selection/native.ts`, `src/selection/options.ts`, `src/selection/owners.ts` |
+| `src/selection` | `src/selection/async.ts`, `src/selection/conversion.ts`, `src/selection/diagnostic.ts`, `src/selection/entries.ts`, `src/selection/exports.ts`, `src/selection/library.ts`, `src/selection/links.ts`, `src/selection/modules.ts`, `src/selection/native.ts`, `src/selection/options.ts`, `src/selection/request.ts`, `src/selection/owners.ts` |
 | `src/tree` | `src/tree/binding.ts`, `src/tree/block.ts`, `src/tree/expression.ts`, `src/tree/intrinsic.ts`, `src/tree/literal.ts`, `src/tree/mark.ts`, `src/tree/module.ts`, `src/tree/operator.ts`, `src/tree/precedence.ts`, `src/tree/routine.ts`, `src/tree/rows.ts`, `src/tree/run.ts`, `src/tree/statement.ts`, `src/tree/tree.ts` |
 
 ## 2. Imports
@@ -302,6 +302,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
+| selection/request.ts | collect choices and index the shared demand by JavaScript binding | selecting entries and following dependencies |
 | selection/options.ts | JS binding descriptors, profile and test setting | meaning of the program |
 | selection/diagnostic.ts | codes, refusal with `siteOf(program, origin)`, internal errors | program validity |
 | selection/exports.ts | native export names for published entries | overload resolution |
@@ -480,6 +481,7 @@ For `class Folder { children: Folder[]; }` in a public result with ordinary fiel
 | Function | Does |
 | --- | --- |
 | `createOptions(worker)` | native bindings and worker profile. Test mode retains checks for acknowledged accesses. |
+| `createChoices()`, `selectEntry(choices, entry)`, `selectName(choices, root, name)` | collect the caller’s ordered choices |
 | `prepareJavaScript(program, choices)` | call P24 `select(program, choices)` once. Retain its immutable selection or return the first `SelectionIssue` with position and reason |
 | `externals(request)` | ordered application positions including repeated rules ids, origin and native arity |
 | `linkFunction(options, id, form, specifier, access, name)` | adds a link |

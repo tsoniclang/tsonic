@@ -37,17 +37,18 @@ export function checkAttributes(program: Program): Refusal | null {
 }
 
 function limited(program: Program, layout: Layout, module: OutputModule): Refusal | null {
-    for (let position: uint32 = 0; position < module.members.functions.count(); position += 1) {
-        const origin = tooDeep(program, layout.bodies, module.members.functions.at(position));
+    for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
+        const origin = tooDeep(program, layout.bodies, module.functions.at(position));
         if (origin !== null) return new Refusal(codeLimit, "Statements are nested too deep", siteOf(program, origin));
     }
     return null;
 }
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
-    const code: borrow<Verified> = program.instance(id).code;
+    const body = layout.bodies.instance(id);
+    const code: borrow<Verified> = layout.bodies.code(program, body);
     link.begin(program, program.instance(id).origin);
-    const source = new Source(program, layout, code, layout.bodies.instance(id), program.instance(id).form);
+    const source = new Source(program, layout, code, body, layout.bodies.form(program, body));
     const plan = new Plan(source);
     let frame = new Frame(link, code.body.slotCount());
     const written = writeBody(frame, source, plan);
@@ -83,11 +84,11 @@ function writeExport(link: mut<Link>, program: Program, module: OutputModule, ro
 
 // Everything that the module contains. The order is that of the items.
 function writeAll(link: mut<Link>, program: Program, layout: Layout, module: OutputModule, exports: List<ExportLink>): void {
-    for (let position: uint32 = 0; position < module.members.functions.count(); position += 1) {
-        writeFunction(link, program, layout, module.members.functions.at(position));
+    for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
+        writeFunction(link, program, layout, module.functions.at(position));
     }
-    for (let position: uint32 = 0; position < module.members.constants.count(); position += 1) {
-        writeGlobal(link, program, layout, module.members.constants.at(position));
+    for (let position: uint32 = 0; position < module.constants.count(); position += 1) {
+        writeGlobal(link, program, layout, module.constants.at(position));
     }
     for (let position: uint32 = 0; position < rowCount(exports); position += 1) writeExport(link, program, module, rowAt(exports, position));
     writeHelpers(link, program, layout);
@@ -96,12 +97,12 @@ function writeAll(link: mut<Link>, program: Program, layout: Layout, module: Out
 
 // The name of the function or the constant with this origin.
 function nameAt(program: Program, module: OutputModule, origin: Origin): string {
-    for (let position: uint32 = 0; position < module.members.functions.count(); position += 1) {
-        const id = module.members.functions.at(position);
+    for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
+        const id = module.functions.at(position);
         if (program.instance(id).origin.node.same(origin.node)) return textOfInstance(program, id);
     }
-    for (let position: uint32 = 0; position < module.members.constants.count(); position += 1) {
-        const id = module.members.constants.at(position);
+    for (let position: uint32 = 0; position < module.constants.count(); position += 1) {
+        const id = module.constants.at(position);
         if (program.constant(id).origin.node.same(origin.node)) return constantName(program, id);
     }
     return "a module";

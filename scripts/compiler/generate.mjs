@@ -1,5 +1,5 @@
 import { identity, platformFiles } from "../platform/files.mjs";
-import { emitted, position, write } from "../project.mjs";
+import { emitted, prepared, providers, position, write } from "../project.mjs";
 import { formats } from "@tsonic/host/build";
 
 function verify(evidence, reviewed) {
@@ -12,9 +12,9 @@ function verify(evidence, reviewed) {
 }
 
 // Every external function of the program gets the function of the platform with its name, and no function is left over.
-function linkPlatform(api, options, program, evidence) {
+function linkPlatform(api, options, request, evidence) {
     const unused = new Set(Object.keys(evidence.symbols));
-    for (const { id, name, arity } of api.externals(program)) {
+    for (const { id, name, arity } of providers(api, request)) {
         if (!unused.delete(name)) throw new Error("Unknown or duplicate platform operation " + name);
         if (evidence.symbols[name] !== arity) throw new Error("Wrong Node calling convention for " + name);
         api.linkFunction(options, id, "native", "./platform.mjs", "named", name);
@@ -28,14 +28,15 @@ export async function generate(api, program, { declarations, interfaces }, { dir
     const reviewed = identity(declarations);
     const files = await platformFiles(directory);
     verify(evidence, reviewed);
-    const options = api.createOptions(false);
+    const choices = api.createChoices(), options = api.createOptions(false);
     const roots = interfaces.map(([instance, module]) => position(api, program, instance, module));
-    for (const [entry, { root }] of api.programEntries(program).entries()) if (roots.includes(root)) api.selectEntry(options, entry);
-    const unused = linkPlatform(api, options, program, evidence);
+    for (const [entry, { root }] of api.programEntries(program).entries()) if (roots.includes(root)) api.selectEntry(choices, entry);
+    const request = prepared(api, program, choices);
+    const unused = linkPlatform(api, options, request, evidence);
     // The frontend alone does not use the functions on text.
     if (interfaces.length === 1) for (const name of Object.keys(formats().rules)) unused.delete(name);
     if (unused.size !== 0) throw new Error("Unexpected platform exports " + [...unused].join(", "));
-    const project = emitted(api, program, options);
+    const project = emitted(api, request, options);
     await write(destination, project, { extra: files });
     console.log("Emitted", project.files.length, "modules", project.bindings.length, "required bindings");
 }

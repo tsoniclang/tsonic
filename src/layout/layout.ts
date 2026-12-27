@@ -1,8 +1,9 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type Library, libraryAtomic, libraryError, libraryMutex, libraryWeak } from "@names/declarations/standard";
-import { is, move, type uint32 } from "@platform/core";
-import { BodyList } from "@program/rows/body-list";
+import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
+import type { Selection } from "@program/targets/selection/selection";
+import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -34,30 +35,30 @@ function countedTypes(program: Program, shapes: Shapes): Uint32Vector {
 // How a program is represented in JavaScript. It is computed once, before any body is emitted.
 export class Layout {
     readonly test: boolean;
-    readonly bodies: BodyList;
+    readonly bodies: borrow<BodyList, selection>;
     readonly shapes: Shapes;
     readonly tags: Tags;
     readonly fixed: FixedTypes;
     readonly releasing: Releasing;
-    readonly loans: Loans;
+    readonly loans: origins<Loans, selection>;
     readonly views: Views;
     readonly memory: SharedMemory;
     readonly threads: Threads;
 
     // `worker`: the output runs in a worker, so other threads can exist.
-    constructor(program: Program, worker: boolean, test: boolean) {
+    constructor(program: Program, selection: Selection, worker: boolean, test: boolean) {
         this.test = test;
-        const bodies = new BodyList(program);
+        const bodies: borrow<BodyList> = selection.bodies;
         const shapes = new Shapes(program);
         this.tags = new Tags(program, shapes);
         this.fixed = new FixedTypes(program, shapes, bodies);
         const own = countedTypes(program, shapes);
         this.releasing = new Releasing(program, bodies, own);
-        this.loans = new Loans(program, shapes, bodies);
+        this.loans = new Loans(program, shapes, bodies, selection.loans);
         this.views = new Views(program);
         this.memory = new SharedMemory(program, shapes);
         this.threads = new Threads(program, shapes, this.memory, bodies, worker);
-        this.bodies = move(bodies);
+        this.bodies = bodies;
         this.shapes = move(shapes);
     }
 }

@@ -7,9 +7,9 @@ import type { Field } from "@core/storage/layout";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { move, type uint32 } from "@platform/core";
+import { type borrow, move, type uint32 } from "@platform/core";
 import type { BodyList } from "@program/rows/body-list";
-import { LoanFlow } from "@program/loans/flow";
+import type { LoanFlow } from "@program/loans/flow";
 import { LoanEdges } from "./edges.js";
 import { LoanForms } from "./forms.js";
 import { PlaceLoans } from "./place.js";
@@ -17,19 +17,18 @@ import type { Shapes } from "../model/shape.js";
 
 // The answers about loans for change. The numbers are those of the nodes of `LoanFlow`.
 export class Loans {
-    private readonly flow: LoanFlow;
+    private readonly flow: borrow<LoanFlow, flow>;
     private readonly forms: LoanForms;
     private readonly edges: LoanEdges;
     private readonly boxes: Uint32Vector;
     // By body.
     private readonly names: List<PlaceLoans>;
 
-    constructor(program: Program, shapes: Shapes, bodies: BodyList) {
+    constructor(program: Program, shapes: Shapes, bodies: BodyList, flow: LoanFlow) {
         let names = createList<PlaceLoans>();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             appendRow(names, new PlaceLoans(bodies.code(program, body)));
         }
-        const flow = new LoanFlow(program, bodies);
         let edges = new LoanEdges(program, shapes, bodies, flow, names);
         const forms = new LoanForms(program, bodies, flow, edges);
         let boxes = zeros(flow.nodes.slots.count);
@@ -41,7 +40,7 @@ export class Loans {
         this.forms = move(forms);
         this.boxes = move(boxes);
         this.names = move(names);
-        this.flow = move(flow);
+        this.flow = flow;
     }
 
     // The place that the loan in the slot only names, or null.
