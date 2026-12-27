@@ -213,6 +213,8 @@ The private return of a request can copy a projection, as in `comptime(make()[0]
 
 `Prohibited` with the origin of the operation: a call of an external function except `ast` ([part 22](22-ast.md#11-how-it-is-made)), a call of a body that is a task or a sequence, `Start`, `Background`, `Await`, `Yield`, `Advance` with Produce, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written. See also [the rule for matching a pattern](19-regular-expressions.md#3-the-frontend). The [execution boundary](00-core-and-program.md#execution) applies only to operations with a defined evaluator rule. Pattern and Unknown calls, shared handles, weak claims, locks, atomics and platform-dependent power are outside that subset. The special compiler operation for syntax is outside the published program. Execute Element, Entry and Scalar with their own saved positions. Follow the same failed end and installation routes as a target.
 
+A constructor neither waits nor yields. Its ordinary call frame has no caller-supplied receiver. As in [part 0](00-core-and-program.md), Begin allocates the object and fills the owned receiver slot of this frame. Field writes fill that object. Return delivers it, and an early failure follows the checked route for the parts already present.
+
 ## 8. Costs
 
 | Action | Steps | Bytes | Frames |
