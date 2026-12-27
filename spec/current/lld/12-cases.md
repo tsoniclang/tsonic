@@ -503,7 +503,7 @@ These four groups run only when named. Neither the ordinary case reader nor `npm
 
 | Name | What the project checks |
 | --- | --- |
-| `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift each expected diagnostic and related range in UTF-16 units and set the byte budget to the new UTF-8 length. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
+| `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift expected source ranges in UTF-16 units, keep ranges inside generated text unchanged and use the ordinary byte budget for both texts. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
 | `budgets` | Give each changed single source one byte less. The first admission request must fail with the exact byte count, even for a source with a syntax error. |
 | `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
 | `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/comparisons/libraries/README.md), including sequence closure at every prefix. |
