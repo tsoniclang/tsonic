@@ -191,7 +191,7 @@ This table describes Rust provider discovery before checking. It is not input to
 | `requires` | `nothing` for a safe function. For an `unsafe fn` a text with the part "Safety" of its documentation. The program acknowledges it locally. Without complete evidence, name the operation and the obligation to uphold its safety contract including any retained values and later uses. Keep the documented conditions. This cannot substitute for a missing loan or callback proof. |
 | `fails` | `yes` for `Result`, otherwise `no`. A panic is no error: it ends the program. |
 | `ends` | `no` for the result `!` |
-| `writes` | `&mut`: `replace` after success, and after an error if the function can fail |
+| `writes` | Omit the ordinary mutable input fact. Shared part 14 supplies `contents` for `&mut [T]` and `replace` for other `&mut T` on each possible exit. A field setter states `contents` for the receiver. |
 | `keeps` of an owned input | `yes` unless a stronger contract rules out retention |
 | `escapes` of a loan | `lifetimes`: `no` if its lifetime stands in nothing else; `result` if it stands in the result. If it stands in another input or the receiver, or is `'static`, the function is left out. A lifetime with a bound counts as those that it outlives. |
 | `thread` | `any` where justified by the platform contract. Keep thread affinity independent of `Send`. Missing evidence in a source declaration gives EXTERNAL02. Preserve an unsupported requirement in a crate description for LINK10 at use. |
@@ -380,6 +380,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | part 0 origin extents and roots, `slot(&mut x)` writes through, retained callbacks, failed ends, Drop and explicit close, one link for two applications | libraries |
 | two versions of one crate in one program; a crate under another name; a crate with features | command |
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
+| a crate changing a lent slice and an ordinary mutable value in the same client | command |
 | a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
 | a native file with a wrong input, result or error, and one that is missing | command |
 | native files: a failure, a result that comes later, a class with a constructor and methods, two functions with one name | command |
