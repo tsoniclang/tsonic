@@ -118,12 +118,12 @@ export class Stays {
     private read(this: mut<Stays>, id: OperationId): void {
         const op = this.verified.body.row(id).operation;
         if (is<Write>(op)) {
-            const to = wholeSlot(this.verified.body.rows, op.place);
+            const to = wholeSlot(this.verified.body, op.place);
             this.transfer(op.value, to);
         } else if (is<Widen>(op)) this.transfer(op.value, op.result);
         else if (is<Copy>(op)) this.lose(op.place);
         else if (is<Move>(op)) {
-            const from = wholeSlot(this.verified.body.rows, op.place);
+            const from = wholeSlot(this.verified.body, op.place);
             if (from === null) this.lose(op.place);
             else this.transfer(from, op.result);
         } else if (is<Borrow>(op)) {

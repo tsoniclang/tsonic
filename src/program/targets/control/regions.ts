@@ -59,7 +59,7 @@ export class Regions {
         this.absent = null;
         this.rows = createList<Region>();
         const outline = new Outline(code.body);
-        const count = code.body.rows.scopes.count();
+        const count = code.body.scopeCount();
         this.needed = zeros(count);
         this.mattersHere = zeros(code.facts.starts.count());
         for (let i: uint32 = 0; i < count; i += 1) {

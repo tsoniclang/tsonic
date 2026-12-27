@@ -29,7 +29,7 @@ export function makerOf(body: Body, fillers: Fillers, slot: SlotId): OperationId
         let from: Taken | null = null;
         if (is<Write>(operation)) from = operation.value;
         else if (is<Widen>(operation)) from = operation.value;
-        else if (is<Move>(operation)) from = wholeSlot(body.rows, operation.place);
+        else if (is<Move>(operation)) from = wholeSlot(body, operation.place);
         if (!is<Id<Slot>>(from)) return null;
         at = from;
     }
@@ -86,7 +86,7 @@ function place(program: Program, bodies: BodyList, code: Verified, start: uint32
     }
     if (calls.count() === 0) return;
     const stays = new Stays(code);
-    const fillers = new Fillers(rows.rows);
+    const fillers = new Fillers(rows);
     const live = crossing(code);
     for (let position: uint32 = 0; position < calls.count(); position += 1) {
         const id = new Id<OperationRow>(calls.at(position));

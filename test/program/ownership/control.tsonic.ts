@@ -44,7 +44,7 @@ export function ticketControl(mode: string): boolean {
         if (!p.work(action) || p.fails(action)) return false;
     }
     const awaitId = new Id<OperationRow>(11);
-    const close = code.frame(code.facts.pool.at(code.starts(awaitId), 3)).close;
+    const close = code.frame(code.at(code.starts(awaitId), 3)).close;
     if (!p.matters(close)) return false;
     const inner = p.region(new Id<ScopeMark>(4));
     if (inner === null || inner.first > 1 || inner.after !== 2) return false;
@@ -73,7 +73,7 @@ export function tickFrame(): boolean {
     if (!is<Call>(tick)) return false;
     const slot = tick.result;
     if (slot === null || frameBody(program, bodies, tick) !== null) return false;
-    const source = makerOf(code.body, new Fillers(code.body.rows), slot);
+    const source = makerOf(code.body, new Fillers(code.body), slot);
     if (source === null || !source.same(call)) return false;
     const frames = new Frames(program, bodies);
     const stays = new Stays(code);
