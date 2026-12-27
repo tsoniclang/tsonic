@@ -200,7 +200,7 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 
 ## 7. What a backend does for maps and sets
 
-Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and the loop, which section 5 describes. The type of the target is that of the map or the set. `count`, `clear` and `reserve` are the constants of lists, and the type says which one is meant. The first input is a loan of it, for change if the table says so. A key `K` is a loan if it is a text, and a value if it is a number or a truth value. `E` is an entry.
+Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and the loop, which section 5 describes. The target type is the map or set except for `builtFound`, which operates on an entry. `count`, `clear` and `reserve` are the constants of lists, and the type says which one is meant. A call with a collection receiver borrows it for reading or change as shown. A key `K` is a loan if it is a text, and a value if it is a number or a truth value. `E` is an entry.
 
 | Constants | Inputs | Result |
 | --- | --- | --- |
