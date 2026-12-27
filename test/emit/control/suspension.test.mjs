@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { foreign, lent } from "../../support/foreign.mjs";
+import { exercise } from "../../support/project.mjs";
 import { traced } from "../../support/trace.mjs";
 
 const tokens = `
@@ -317,4 +319,25 @@ test("a JavaScript caller hands off a rejected task before a later await or firs
             assert.deepEqual(eventsSeen, []);
         }
     `);
+});
+
+test("a native callback transfers a rejected promise before the callback waits on its other input", () => {
+    const output = foreign(`
+        import { use } from "./foreign.js";
+        async function both(a: owned<Task<int32>>, b: owned<Task<int32>>): Task<int32> {
+            await move(b);
+            return await move(a);
+        }
+        export async function run(): Task<int32> { return await use(both); }
+    `, ["run"], [{
+        declaration: "use(run: owned<(a: owned<Task<int32>>, b: owned<Task<int32>>) => Task<int32>>): Task<int32>",
+        rules: { fails: true, reenters: true, inputs: [{ ...lent, keeps: true, calls: ["later", "repeated"], accepts: "native" }] },
+    }], { native: `
+        export function use(call) {
+            const first = Promise.reject(new Error("first"));
+            const second = new Promise(resolve => setImmediate(resolve, 2));
+            return call(first, second);
+        }
+    ` });
+    exercise(output, `await assert.rejects(api.run(), { message: "first" });`);
 });
