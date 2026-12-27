@@ -191,6 +191,24 @@ import type { Program } from "../../../src/program/rows/program.js";
 import type { DeliveryKey } from "../../../src/core/storage/key.js";
 import { Cleanup, FieldPart, Storage } from "../../../src/core/storage/layout.js";
 
+import { matchesImplementation } from "../../../src/program/assembly/validation.js";
+
+// The project's countOfList has exactly the language routine's name and explicit first input.
+export function explicitReceiver(program: Program): string {
+    if (program.rows.deliveries.count() !== 1) return "delivery";
+    const delivery = program.delivery(new Id<DeliveryKey>(0));
+    const layout = program.interfaceLayout(delivery.seen);
+    if (layout === null || delivery.functions.count !== 2) return "indexed";
+    const count = program.rows.pool.at(delivery.functions, 0);
+    if (!matchesImplementation(program, layout, delivery.concrete, 0, count)) return "provided count";
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        const entry = program.entry(i);
+        if (entry.name !== "countOfList") continue;
+        return matchesImplementation(program, layout, delivery.concrete, 0, entry.instance) ? "project count" : "ok";
+    }
+    return "missing project count";
+}
+
 export function publishedDelivery(program: Program): string {
     if (program.deliveries() !== 1) return "delivery count";
     const delivery = program.delivery(new Id<DeliveryKey>(0));

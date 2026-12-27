@@ -78,7 +78,11 @@ class Origin implements ImplicitlyCopyable {
 
     // Everything except for the fields, of which each side has its own.
     agrees(other: Origin): boolean {
-        return samePlace(this.parameter, other.parameter) && samePlace(this.inputDepth, other.inputDepth)
+        return samePlace(this.parameter, other.parameter) && this.samePath(other);
+    }
+
+    samePath(other: Origin): boolean {
+        return samePlace(this.inputDepth, other.inputDepth)
             && this.carried === other.carried && this.shape.same(other.shape) && this.access.same(other.access)
             && this.width === other.width;
     }
@@ -120,6 +124,21 @@ export class ResultBinding {
         const origin = this.at(position);
         if (this.fields === null || depth >= origin.fieldCount()) invalidRange("Invalid origin field");
         return this.fields.at(origin.offset + depth);
+    }
+
+    // A language function spells an interface receiver as parameter zero.
+    withExplicitReceiver(given: ResultBinding): boolean {
+        if (!this.access.same(given.access) || this.count() !== given.count()) return false;
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            const wanted = this.at(i);
+            const found = given.at(i);
+            const position: uint32 = wanted.parameter === null ? 0 : wanted.parameter + 1;
+            if (found.parameter === null || found.parameter !== position || !wanted.samePath(found)) return false;
+            for (let j: uint32 = 0; j < wanted.fieldCount(); j += 1) {
+                if (!this.field(i, j).same(given.field(i, j))) return false;
+            }
+        }
+        return true;
     }
 
     count(): uint32 { return rowCount(this.origins); }

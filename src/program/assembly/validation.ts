@@ -3,7 +3,7 @@ import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
-import type { ClosureKey, DeliveryKey, InstanceKey } from "../../core/storage/key.js";
+import type { ClosureKey, DeliveryKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
@@ -38,12 +38,9 @@ export function validValueGraph(rows: ProgramRows): boolean {
 }
 
 // Input zero changes type from the interface to its implementing type.
-// All modes, the other input types and the complete result contract agree.
-export function matchesRequirement(rows: ProgramRows, seen: TypeId, concrete: TypeId,
-    required: CallSignature, actual: CallSignature): boolean {
-    if (!required.receiver || !actual.receiver || required.inputs.count === 0) return false;
-    if (required.inputs.count !== actual.inputs.count || !required.result.same(actual.result)) return false;
-    if (!required.content.same(actual.content) || !required.origins.same(actual.origins)) return false;
+function matchesInputs(rows: ProgramRows, seen: TypeId, concrete: TypeId, required: CallSignature, actual: CallSignature): boolean {
+    if (!required.receiver || required.inputs.count === 0 || required.inputs.count !== actual.inputs.count) return false;
+    if (!required.result.same(actual.result) || !required.content.same(actual.content)) return false;
     for (let i: uint32 = 0; i < required.inputs.count; i += 1) {
         const a = rows.pool.at(required.inputs, i);
         const b = rows.pool.at(actual.inputs, i);
@@ -57,6 +54,23 @@ export function matchesRequirement(rows: ProgramRows, seen: TypeId, concrete: Ty
     return true;
 }
 
+export function matchesRequirement(rows: ProgramRows, seen: TypeId, concrete: TypeId,
+    required: CallSignature, actual: CallSignature): boolean {
+    return actual.receiver && required.origins.same(actual.origins) && matchesInputs(rows, seen, concrete, required, actual);
+}
+
+export function matchesImplementation(program: Program, layout: InterfaceLayout, concrete: TypeId,
+    position: uint32, id: InstanceId): boolean {
+    const rows: borrow<ProgramRows> = program.rows;
+    const required = rows.requirements.at(rows.pool.at(layout.requirements, position)).signature;
+    const target = program.instance(id);
+    const actual = target.signature;
+    if (actual.receiver) return matchesRequirement(rows, layout.type, concrete, required, actual);
+    if (!program.module(program.site(layout.origin).module).language() || !program.module(program.site(target.origin).module).language()) return false;
+    if (!matchesInputs(rows, layout.type, concrete, required, actual)) return false;
+    return program.types.binding(required.origins).withExplicitReceiver(program.types.binding(actual.origins));
+}
+
 function validDelivery(program: Program, delivery: Delivery): boolean {
     const rows: borrow<ProgramRows> = program.rows;
     const layout: borrow<InterfaceLayout | null> = rows.interfaceLayout(delivery.seen);
@@ -64,8 +78,7 @@ function validDelivery(program: Program, delivery: Delivery): boolean {
     const functions = delivery.functions;
     for (let i: uint32 = 0; i < functions.count; i += 1) {
         const id = rows.pool.at(functions, i);
-        const required = rows.requirements.at(rows.pool.at(layout.requirements, i)).signature;
-        if (!matchesRequirement(rows, delivery.seen, delivery.concrete, required, rows.instances.at(id).signature)) return false;
+        if (!matchesImplementation(program, layout, delivery.concrete, i, id)) return false;
     }
     return true;
 }

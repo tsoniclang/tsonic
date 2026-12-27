@@ -4,25 +4,11 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, type mut, type uint32 } from "../../platform/core.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { ResultBinding } from "../../types/rows/origins.js";
 import { Implementation } from "../../types/relations/substitution.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import type { Members } from "../contracts/completed.js";
 import { Contract } from "../contracts/contracts.js";
-
-// The receiver of the interface is the first input of the function.
-function sameOrigins(required: ResultBinding, given: ResultBinding): boolean {
-    if (!required.access.same(given.access) || required.count() !== given.count()) return false;
-    for (let slot: uint32 = 0; slot < required.count(); slot += 1) {
-        const wanted = required.at(slot);
-        const found = given.at(slot);
-        const position: uint32 = wanted.parameter === null ? 0 : wanted.parameter + 1;
-        if (found.parameter === null || found.parameter !== position || !wanted.access.same(found.access)
-            || wanted.fieldCount() !== 0 || found.fieldCount() !== 0) return false;
-    }
-    return true;
-}
 
 // Whether the function does what the interface asks for, with the receiver as its first input.
 function answers(types: Types, required: TypeId, given: TypeId): boolean {
@@ -33,7 +19,7 @@ function answers(types: Types, required: TypeId, given: TypeId): boolean {
             || !types.parameterAccess(required, slot).same(types.parameterAccess(given, slot + 1))) return false;
     }
     return types.resultType(required).same(types.resultType(given))
-        && sameOrigins(types.resultBinding(required), types.resultBinding(given));
+        && types.resultBinding(required).withExplicitReceiver(types.resultBinding(given));
 }
 
 function annotated(bindings: Bindings, formation: SignatureFormation, id: DeclarationId): TypeId {
