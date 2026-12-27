@@ -67,6 +67,24 @@ fn main() {
 }`);
 });
 
+test("joining a single text suffix allocates only the geometric destination buffers", () => {
+    const growth = readFileSync(new URL("../cost/growth/main.ts", import.meta.url), "utf8");
+    const { project, diagnostic } = emit(growth);
+    assert.equal(diagnostic, null);
+    runClient(project, `
+${readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8")}
+fn main() {
+    let piece = tsonic_runtime::Text::from("x");
+    for grow in [library::localText, library::fieldText] {
+        let before = REQUESTED.load(Relaxed);
+        assert_eq!(grow(4096, &piece), 4096);
+        let size = REQUESTED.load(Relaxed) - before;
+        assert!(size > 0 && size < 3 * 4096, "allocated {size} bytes");
+        assert_eq!(piece.as_str(), "x");
+    }
+}`);
+});
+
 test("a finished read may retain the old text and an overlapping suffix sees its snapshot", () => {
     const { project, diagnostic } = emit(`
 function indentOf(s: string): string { return s.byteCount === 2 ? "." : "!"; }

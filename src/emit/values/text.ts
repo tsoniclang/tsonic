@@ -13,7 +13,7 @@ import { scalarAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import type { Program } from "@program/rows/program";
 import { floating, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
-import { Builtin, Character, type Expression, Template } from "../../tree/expression.js";
+import { Builtin, Character, type Expression, Template, TextValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -40,6 +40,14 @@ export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
         if (show === null) return null;
         const part = taken(tree, frame, program, input);
         if (part === null) return null;
+        // An omitted prefix contributes the empty literal. Keep a lone
+        // text operand in its existing representation, including its owner.
+        const value = tree.expressions.at(part);
+        if (is<TextValue>(value) && value.text === "") continue;
+        if (parts.count() === 0 && i + 1 === row.parts.count &&
+            (is<TextValue>(value) || (!is<Id<Constant>>(input) && program.types.kind(code.body.slot(input).type).same(kindString)))) {
+            return new Assign(frame.name(row.result), part);
+        }
         const integer = !show && row.parts.count === 1 && !is<Id<Constant>>(input)
             && program.types.kind(code.body.slot(input).type).numeric();
         if (show || integer) {
@@ -52,6 +60,7 @@ export function join(tree: mut<Tree>, frame: Frame, program: Program, code: Veri
             parts.append(text);
         } else parts.append(part);
     }
+    if (parts.count() === 0) return new Assign(frame.name(row.result), tree.expressions.add(new TextValue("", true)));
     const run = tree.expressions.run(parts);
     return new Assign(frame.name(row.result), tree.expressions.add(new Template(run)));
 }

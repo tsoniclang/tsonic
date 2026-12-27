@@ -76,7 +76,9 @@ export class Prefixes {
         const op = code.body.row(id).operation;
         if (is<Copy>(op)) {
             const empty = tree.expressions.add(new TextValue("", true));
-            out.append(tree.addStatement(new Assign(frame.name(op.result), empty)));
+            const result = frame.name(op.result);
+            if (tree.bindings.at(result).manual) out.append(tree.addStatement(new Assign(result, empty)));
+            else tree.substitute(result, empty);
         } else if (!is<Call>(op)) throw new Error("Expected a checked copying append");
         return true;
     }
