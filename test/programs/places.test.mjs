@@ -114,7 +114,6 @@ test("map updates preserve order and removed keys reenter at the end", () => {
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
 });
 
-
 test("a loan forwarded out of a nested try keeps the scope of its initializer", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp forwarded loan "));
     mkdirSync(join(cwd, "src"));
@@ -504,7 +503,7 @@ export async function main(): Task<void> {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 
-test("one lent root stays stable across either branch without moving unrelated scalars or tasks off the CLR", () => {
+test("one lent root stays stable across a branch or yield without moving unrelated scalars or tasks off the CLR", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp mixed activation "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -525,7 +524,15 @@ async function branch(flag: owned<boolean>): Task<int32> {
     if (flag) add(n, await move(pending)); else return n + 1;
     return n;
 }
+function* held(): Sequence<int32> {
+    let i: int32 = 3;
+    let p: mut<int32> = i;
+    yield 1; p += 1; yield p;
+}
 export async function main(): Task<void> {
+    let total: int32 = 0;
+    for (const n of held()) total = total * 10 + n;
+    if (total !== 14) throw new Error("held");
     if (await count(32) !== 42) throw new Error("mixed");
     if (await branch(true) !== 42 || await branch(false) !== 41) throw new Error("branch");
 }`);
@@ -533,12 +540,14 @@ export async function main(): Task<void> {
     const code = moduleSource(cwd);
     const blocks = code.match(/private struct Slots \{[^}]*\}/g) ?? [];
     const box = blocks.find(text => /Address<T\d+>/.test(text));
-    const branch = blocks.find(text => /Address<int>/.test(text));
-    assert.ok(box && branch);
+    const ints = blocks.filter(text => /Address<int>/.test(text));
+    assert.equal(ints.length, 2);
     assert.doesNotMatch(box, /internal (int|Job<)/);
     assert.equal(box.match(/internal T\d+ f\d+;/g)?.length, 1);
-    assert.doesNotMatch(branch, /internal (bool|Job<)/);
-    assert.equal(branch.match(/internal int f\d+;/g)?.length, 1);
+    for (const block of ints) {
+        assert.doesNotMatch(block, /internal (bool|Job<)/);
+        assert.equal(block.match(/internal int f\d+;/g)?.length, 1);
+    }
     assert.match(code, /internal ref int (v\d+) => ref slots\.Data<Slots>\(\)\.f\d+;[^]*?loan\d+ = Address\.Of\(in \1\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });

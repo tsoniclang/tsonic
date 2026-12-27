@@ -2,12 +2,13 @@ import type { LivePlace } from "@core/bodies/release";
 import type { PlaceId } from "@core/storage/place";
 import { base } from "@program/reads/slot-access";
 import { LoanSources } from "@program/loans/sources";
-import { type Verified, useLend } from "@core/bodies/verified";
+import { type Use, type Verified, useLend, usePut, useRead } from "@core/bodies/verified";
 import type { Plan } from "../slots/plan.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { Start, Yield, Background, Produce, Advance, Await } from "@core/operations/control";
-import type { OperationId } from "@core/operations/operation";
+import type { OperationId, OperationRow } from "@core/operations/operation";
+import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { wayClosed } from "@core/bodies/edge";
 import type { Routine } from "../../tree/routine.js";
 import { whole } from "../slots/operand.js";
@@ -118,17 +119,42 @@ function stable(code: Verified, live: LivePlace, sources: LoanSources, row: mut<
     }
 }
 
+// A tracked scalar ref can read and update a movable local. Passing the
+// ref on, even before a suspension, can expose its backing to the ABI.
+function exposedRefs(code: Verified, row: Routine): Set<uint32> {
+    let exposed = new Set<uint32>();
+    if (row.atBinding.count === 0) return move(exposed);
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        const slot = base(code.body, use.subject);
+        if (slot === null || !row.atBinding.has(slot.position)) continue;
+        const site = use.site;
+        if (is<Id<OperationRow>>(site)) {
+            const op = code.body.row(site).operation;
+            if (is<Borrow>(op) && op.result.same(slot) && use.action.same(usePut)) continue;
+            if (is<Copy>(op) && use.action.same(useRead)) continue;
+            if (is<Write>(op) && use.action.same(usePut)) continue;
+        }
+        exposed.add(slot.position);
+    }
+    return move(exposed);
+}
+
 // Account also for addresses taken by the C# ABI within one segment.
 // Taking a raw pointer to a movable hoisted local is unsafe even there.
 function addresses(code: Verified, row: mut<Routine>): void {
+    const exposed = exposedRefs(code, row);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const uses = code.uses(id);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = code.use(code.at(uses, i));
             if (!use.action.same(useLend)) continue;
             const recipient = use.recipient;
-            if (is<Id<Slot>>(recipient) && row.slots[recipient.position].mode === "" &&
-                row.slots[recipient.position].type.scalar) continue;
+            if (is<Id<Slot>>(recipient) && row.slots[recipient.position].type.scalar) {
+                const slot = recipient.position;
+                if (row.slots[slot].mode === "") continue;
+                if (row.atBinding.has(slot) && !row.nativeSlots.has(slot) && !exposed.has(slot)) continue;
+            }
             const root = base(code.body, use.subject);
             if (root !== null) retain(row, root.position);
         }

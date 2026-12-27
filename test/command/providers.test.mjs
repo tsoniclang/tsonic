@@ -369,6 +369,7 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(code,/IEnumerator<int> Items\d+\(/);
     assert.match(code,/yield return v\d+;/);
+    assert.match(code,/yield return v\d+;[^]*?ref int v\d+ = ref v\d+;/);
     assert.doesNotMatch(code,/Owner\.Create<Slots>|Interrupted/);
     execFileSync("dotnet",["run","--project","Example.csproj","-c","Release"],{cwd, timeout:90000});
 });
