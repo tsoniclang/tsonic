@@ -39,7 +39,8 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));
         }
         if (!pointer(program, path.type, row.access, frame.layout)) return new Assign(result, variable);
-        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), tree.reference(result))));
+        const reference = tree.reference(result);
+        return new Assign(result, tree.expressions.add(new Address(variable, row.access.mutable(), reference)));
     }
     const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
