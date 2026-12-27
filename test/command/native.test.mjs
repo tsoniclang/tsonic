@@ -464,9 +464,12 @@ export function main(): void {
 }`);
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.ok((code.match(/\bv\d+\.f0\b/g) ?? []).length >= 8);
-    assert.match(code, /\.Data<T\d+>\(\)\.f0/);
-    assert.doesNotMatch(code, /\.f0(?:\.Value)?\.Copy\(\)/);
+    // The caller also concatenates a field to form the ticket's text.
+    // Only the reading methods are candidates for spare call inputs.
+    const readers = [...code.matchAll(/internal static uint F\d+\([^]*?\n    \}/g)].map(m => m[0]).join("\n");
+    assert.equal(readers.match(/ = ref v\d+\.f0(?:\.Value)?;/g)?.length, 8);
+    assert.match(readers, / = ref v\d+\.Data<T\d+>\(\)\.f0;/);
+    assert.doesNotMatch(readers, /\.f0(?:\.Value)?\.Copy\(\)/);
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd, timeout:90000});
 });
 
