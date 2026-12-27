@@ -177,7 +177,7 @@ A name without a declaration still gives IN10.
 | `deviceRole` of a function or `uniform` on a readonly device field, `deviceFeature` of a function or class | operation and feature in [part 25](25-kernels.md) | `stateFact` |
 | `accepts` of an input | `"no"`, `"native"`, `"passes"`, `"kernel"` | `stateFact` |
 | `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
-| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. An empty list says that it is never called. | `stateCalls`, once for each word, or once with `"never"` |
+| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. Only an empty list means never. A nonempty list without `during` or `later` contradicts itself on an input or a result place (EXTERNAL02, IN10 in a description). | `stateCalls`, once for each word, or once with `"never"` |
 | `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |
 
 The command that reads the file refuses another field or another value. Everything else is a rule of the frontend: a name that fits no declaration or several is IN10, a fact that is missing or does not fit is EXTERNAL01 or EXTERNAL02, and a declaration without rules is EXTERNAL01.
