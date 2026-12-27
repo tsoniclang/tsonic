@@ -305,6 +305,9 @@ export class OriginExtent {
 }
 export class OriginLayouts {
     private constructor(); private readonly brand: void;
+    close(this: mut<OriginLayouts>, node: NodeId, paths: owned<List<LoanPath>>): void;
+    reopen(this: mut<OriginLayouts>, start: uint32, end: uint32): void;
+    closing(node: NodeId): uint32 | null;
     expand(types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null;
 }
 export class ParameterList {
@@ -553,6 +556,7 @@ export function stateNumber(project: mut<SourceProject>, id: string, position: u
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
+export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean;
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;

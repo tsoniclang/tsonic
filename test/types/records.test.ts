@@ -1,9 +1,10 @@
 import {
-    explicitCopy, implicitCopy, kindBoolean, kindGuard, kindInt32, kindShared, kindString, RecordFields, rowCount, Substitutions, supportsCopy,
-    type TypeId, TypeList, Types,
+    budgetWork, Counter, explicitCopy, implicitCopy, kindBoolean, kindGuard, kindInt32, kindShared, kindString, RecordFields, Reports, rowCount,
+    Substitutions, supportsCopy, supportsPlain, type TypeId, TypeList, Types,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { limitsOf } from "../fixtures/project.ts";
 import { parsed, resolved } from "../fixtures/declarations.ts";
 
 const { syntax, reports } = parsed("function main(): void {}");
@@ -78,6 +79,17 @@ test("a record can be copied as all its fields can", () => {
     const paths = types.layouts.expand(types, deep, reports, site);
     assert.ok(paths);
     assert.equal(rowCount(paths), 0);
+});
+
+test("plain storage charges the fields of each distinct record once", () => {
+    const types = new Types(), number = types.primitive(kindInt32);
+    const inner = recordOf(types, ["x", number], ["y", number]);
+    const outer = recordOf(types, ["a", inner], ["b", inner]);
+    for (const work of [3, 4]) {
+        const check = new Reports(limitsOf({ work }), new Counter(budgetWork, work));
+        assert.equal(supportsPlain(types, outer, check, site), work === 4);
+        assert.equal(check.stopped(), work === 3);
+    }
 });
 
 test("a type argument reaches the fields of a record, and equal members of a union become one", () => {
