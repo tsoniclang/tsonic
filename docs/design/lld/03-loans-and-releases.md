@@ -299,6 +299,12 @@ No second scan of captures or replacement expressions decides failure.
 - **A way through a finalizer of the program.** A list ends at the next finalizer around the operation. The rest of it is written behind the finalizer ([part 4](04-functions.md#11-errors)).
 - A list belongs to an edge of an operation: `completed`, `failed`, `closed`, `left`, `released`, and `yes`, `no`, `ended` for those that branch. `emit/releases/release` takes it from the edge and never works it out.
 - **`closed` and `failed`.** A task that is closed goes on with a failure that has the mark ([part 5](05-tasks-and-threads.md#6-closing)). Use the list of the actual edge. The closing edge bypasses handlers and enters surrounding finalizers. Share a generated suffix only where both release lists, flags and continuations agree. A handler reachable only through `released` still needs its own code and error route.
+- **Resuming after a finalizer.** Release exactly the scopes between the
+  route source and its destination. A failed cleanup replaces the original
+  jump. When execution resumes, its destination is the next finalizer or
+  the enclosing catch, whichever comes first. A value still in scope at
+  the catch belongs to the continuation there. Use this same interval to
+  select actions and to decide whether their releases can fail.
 - **Crossing a catch on a jump.** Group the verified scope exits in their original order by the handler surrounding each scope, stopping at the next finalizer. Check accumulated failure before leaving each handler. A failed release inside the protected block must reach its catch before consuming outer locals. A failed release of an outer local must bypass that catch.
 - **A result that nobody gets.** If a release fails on the way of a `return`, the caller gets the error, and the result that is already stored has to be released. The exit `(return, released)` has a list of its own for this, written in the handler around the releases of the scopes that are left.
 

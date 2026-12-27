@@ -300,6 +300,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         runtime.test.mjs
       cases/
         cases.test.mjs
+        generated.test.mjs
       programs/
         entry.ts
         programs.test.mjs
