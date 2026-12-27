@@ -126,6 +126,9 @@ export function checkImport(source: string, target: string): void {
 }
 
 export function checkBoundaries(owners: ReadonlyMap<string, string>): void {
+    const omitted = new Map(owners);
+    omitted.delete("core/storage/slot.ts");
+    assert.throws(() => checkMap(omitted), /No part owns core\/storage\/slot.ts/);
     assert.throws(() => checkMap(new Map(owners).set("core/storage/unlisted.ts", "00")), assert.AssertionError);
     assert.throws(() => checkImport("typing/choices/operands.ts", "typing/calls/candidates.ts"), /private/);
     assert.throws(() => checkImport("typing/calls/application.ts", "typing/choices/operands.ts"), /cannot import/);

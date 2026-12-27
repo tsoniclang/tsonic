@@ -78,10 +78,13 @@ test("the written files of each stage match the low-level design", () => {
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
+    const present = new Set(files);
+    for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
+    const missing = files.filter(file => !written.has(file));
+    const stale = [...written].filter(file => !present.has(file));
+    assert.deepEqual({ missing, stale }, { missing: [], stale: [] });
     checkMap(owners);
     checkBoundaries(owners);
-    for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
-    assert.deepEqual(files.sort(), [...written].sort());
 });
 
 test("the driver supplies every portable body and host declaration in root order", async () => {
