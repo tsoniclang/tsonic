@@ -4,7 +4,7 @@ import { TextIndex } from "@base/text/text-index";
 import { findUnits } from "@platform/strings";
 import type { FieldName } from "../layout/class.js";
 import type { InterfaceLayout, ClassLayout } from "@core/storage/layout";
-import { validPath, type Links } from "./links.js";
+import { validPath, type Links, type Providers } from "./links.js";
 import { siteOf, Refusal } from "@program/targets/refusal";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
@@ -59,7 +59,7 @@ export class OutputStructs {
         }
     }
 
-    resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>): Refusal | null {
+    resolve(this: mut<OutputStructs>, program: Program, classes: Links, fields: List<FieldName>, selection: Selection, providers: Providers): Refusal | null {
         for (let i: uint32 = 0; i < this.types.count(); i += 1) {
             const layout: borrow<ClassLayout | null> = program.classLayout(this.types.at(i));
             const id = layout === null ? null : layout.form.external;
@@ -68,11 +68,14 @@ export class OutputStructs {
                 continue;
             }
             const link = classes.find(id);
-            if (link === null || !validPath(link.path)) {
-                return new Refusal("RUST_LINK", "Expected exactly one native type path for this class", siteOf(program, layout.origin));
+            if (link === null) {
+                return providers.classProblem(program, selection, this.types.at(i), "Expected exactly one native type path for this class");
+            }
+            if (!validPath(link.path)) {
+                return new Refusal("RUST_LINK", "Invalid native type path for this class", siteOf(program, layout.origin));
             }
             if (!members(program, layout, id, fields)) {
-                return new Refusal("RUST_LINK", "Invalid native field name or repeated mapping", siteOf(program, layout.origin));
+                return providers.classProblem(program, selection, this.types.at(i), "Invalid native field name or repeated mapping");
             }
             appendRow(this.native, link.path);
         }

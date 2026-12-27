@@ -8,6 +8,8 @@ import { kindTask } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { Selection } from "@program/targets/selection/selection";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { internal } from "./diagnostic.js";
 import { Supply } from "@program/targets/supply";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -75,6 +77,23 @@ export class Providers {
                 appendRow(this.origins, row.origin);
             }
         }
+    }
+
+    classProblem(program: Program, selection: Selection, type: TypeId, reason: string): Refusal {
+        for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
+            const owner = program.external(this.externals.at(i)).application.owner;
+            if (owner !== null && owner.position === type.position) {
+                return new Refusal("RUST_LINK", reason, siteOf(program, rowAt(this.origins, i)));
+            }
+        }
+        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
+            const use = rowAt(selection.demand, i);
+            const id = use.subject;
+            if (use.reason === "Type" && is<Id<TypeRow>>(id) && id.position === type.position) {
+                return new Refusal("RUST_LINK", reason, siteOf(program, use.origin));
+            }
+        }
+        return internal("missing demand for native class", null);
     }
 }
 
@@ -197,13 +216,13 @@ export class Links {
     }
 }
 
-function checked(program: Program, external: External, links: Links, link: Link | null): Link | Refusal {
+function checked(program: Program, external: External, links: Links, link: Link | null, use: Origin): Link | Refusal {
     const site = siteOf(program, external.origin);
-    if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", site);
-    if (link.safety !== "safe" && !link.unsafe()) return new Refusal("RUST_LINK", "Missing Rust call safety", site);
+    if (link === null) return new Refusal("RUST_LINK", "Expected exactly one link for this native function", siteOf(program, use));
+    if (link.safety !== "safe" && !link.unsafe()) return new Refusal("RUST_LINK", "Missing Rust call safety", siteOf(program, use));
     if (link.unsafe() && !external.rules.unsafe) return new Refusal("RUST_LINK", "Unsafe Rust function needs a source safety condition", site);
     if (!functionPath(link.path)) return new Refusal("RUST_LINK", "Expected a Rust function path", site);
-    if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", site);
+    if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", siteOf(program, use));
     const form = links.conversion(link, external.signature.inputs.count);
     const field = findUnits(form, "field-copy(", 0);
     if (form === "constant" || form === "field-write" || form === "field-ref" || (field !== null && field === 0)) {
@@ -247,7 +266,8 @@ export function resolveLinks(program: Program, providers: Providers, links: Link
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const row = program.external(providers.externals.at(i));
         const index = supply.at(i);
-        const link = checked(program, row, links, index === null || supply.repeated(i) ? null : links.at(index, providers.externals.at(i).position));
+        const recipe = index === null || supply.repeated(i) ? null : links.at(index, providers.externals.at(i).position);
+        const link = checked(program, row, links, recipe, rowAt(providers.origins, i));
         if (is<Refusal>(link)) return link;
         appendRow(result, link);
     }

@@ -233,8 +233,9 @@ test("text field claims agree with the spare copy decision", async () => {
 function nativeReader(result, body) {
     const source = sourceProject(false);
     const declaration = `export declare function unit(text: string, offset: uint32): ${result};`;
-    api.addModule(source, "project", "main.ts", Buffer.from(`import { unit } from "./units";
-${body}`));
+    const entry = `import { unit } from "./units";
+${body}`;
+    api.addModule(source, "project", "main.ts", Buffer.from(entry));
     api.addModule(source, "project", "units.ts", Buffer.from(declaration));
     api.addRoot(source, "project", "main.ts");
     api.nameItems(source, "project", "units.ts", declaration);
@@ -251,7 +252,7 @@ ${body}`));
     const missing = api.emitRust(checked.program, options);
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
-    assert.equal(missing.diagnostic.site.source, "units.ts");
+    assert.deepEqual(missing.diagnostic.site, { instance: "project", source: "main.ts", start: entry.indexOf("unit(") });
     api.linkFunction(options, "native#unit", "crate::unit");
     for (let i = 0; i < 3; i++) api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");

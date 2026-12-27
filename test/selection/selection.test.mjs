@@ -22,19 +22,18 @@ function example(extra = {}) {
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
-    return { program: checked.program, options };
+    return { program: checked.program, options, use: { instance: "app", source: "entry", start: entry.text.indexOf(call) } };
 }
 
 test("the native link uses the declaration identity and guards the synchronous call", () => {
-    const { program, options } = example();
+    const { program, options, use } = example();
     const [site] = api.externals(program);
     assert.equal(site.id, "edge#tick");
     assert.equal(site.result.type, "i32");
     const missing = api.emitRust(program, options);
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
-    assert.equal(missing.diagnostic.site.source, site.source);
-    assert.equal(missing.diagnostic.site.start, site.start);
+    assert.deepEqual(missing.diagnostic.site, use);
     api.linkFunction(options, site.id, "native::tick");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
@@ -43,16 +42,18 @@ test("the native link uses the declaration identity and guards the synchronous c
     assert.match(project.files.find(row => row.path === "lib.rs").text, /tsonic_runtime::native\(\|\| native::tick\(\)\)/);
 });
 
-test("wrong conversion count, path and effect fail at the declaration", () => {
+test("a missing conversion blames the use and a wrong path or effect blames the declaration", () => {
     for (const [path, count, error] of [["native::tick", 0, "none"], ["tick()", 1, "none"], ["tick", 1, "failure"]]) {
-        const { program, options } = example();
+        const { program, options, use } = example();
         api.linkFunction(options, "edge#tick", path);
         if (count) api.linkValue(options, "direct");
         api.linkNeeds(options, error, null, null, "safe");
         const { diagnostic, project } = api.emitRust(program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "RUST_LINK");
-        assert.ok(diagnostic.site);
+        const [site] = api.externals(program);
+        const declaration = { instance: site.instance, source: site.source, start: site.start };
+        assert.deepEqual(diagnostic.site, count ? declaration : use);
     }
 });
 
@@ -82,7 +83,7 @@ test("a Rust string conversion keeps ordinary errors at the external boundary", 
 
 test("duplicate and unfinished links fail only for selected declarations", () => {
     for (const count of [0, 2]) {
-        const { program, options } = example();
+        const { program, options, use } = example();
         if (!count) api.linkFunction(options, "edge#tick", "native::tick");
         for (let i = 0; i < count; i++) {
             api.linkFunction(options, "edge#tick", "native::tick");
@@ -92,7 +93,7 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
         const result = api.emitRust(program, options);
         assert.equal(result.project, null);
         assert.equal(result.diagnostic.code, "RUST_LINK");
-        assert.ok(result.diagnostic.site);
+        assert.deepEqual(result.diagnostic.site, use);
     }
 });
 
@@ -140,7 +141,13 @@ test("a reached native class has exactly one Rust type path", () => {
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
-    assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
+    function missingClass() {
+        const { project, diagnostic } = api.emitRust(checked.program, options);
+        assert.equal(project, null);
+        assert.equal(diagnostic.code, "RUST_LINK");
+        assert.deepEqual(diagnostic.site, { instance: "app", source: "entry", start: entry.text.indexOf("run(") });
+    }
+    missingClass();
     api.linkClass(options, "edge#Pair", "native::Pair");
     assert.equal(api.emitRust(checked.program, options).diagnostic.message, "Pair requires Rust PartialEq for native identity");
     api.linkTrait(options, "edge#Pair", "core::cmp::PartialEq");
@@ -150,7 +157,7 @@ test("a reached native class has exactly one Rust type path", () => {
     assert.equal(diagnostic, null);
     assert.match(project.files.find(row => row.path === "tsonic_types.rs").text, /pub type \w+ = native::Pair;/);
     api.linkClass(options, "edge#Pair", "native::Other");
-    assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
+    missingClass();
 });
 
 test("nested native containers convert each owned element exactly once", () => {

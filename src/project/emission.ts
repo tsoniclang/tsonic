@@ -69,7 +69,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const providers: borrow<Providers> = output.providers;
     const links = resolveLinks(program, providers, options.links);
     if (is<Refusal>(links)) return refused(links);
-    const problem = output.structs.resolve(program, options.classes, options.fields);
+    const problem = output.structs.resolve(program, options.classes, options.fields, selection, providers);
     if (problem !== null) return refused(problem);
     const structs: borrow<OutputStructs> = output.structs;
     const attributes = plan(program, selection, options);
