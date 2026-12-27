@@ -448,3 +448,99 @@ export function receiverOnFailure(fails: boolean): boolean {
     }
     return delivered && ended === fails;
 }
+
+import { Caller, CallerError, descendingIndex, EndRemaining, Install, Lose, Range, Shorten } from "../../../src/core/bodies/release.js";
+import { Value } from "../../../src/core/bodies/ways.js";
+import { Await } from "../../../src/core/operations/control.js";
+
+// If the loss is conditional, the store must set its flag and the loss
+// must clear it, including when ending the held result fails.
+function selectedLoss(code: Verified, first: ActionId, result: Value): ActionId | null {
+    const action = code.action(first);
+    const select = action.work;
+    if (!is<Select>(select)) return first;
+    if (action.then !== null || select.no !== null || select.yes === null) return null;
+    const flag = code.flag(select.flag);
+    if (flag.start || flag.changes.count !== 2) return null;
+    let set = false;
+    let clear = false;
+    for (let i: uint32 = 0; i < flag.changes.count; i += 1) {
+        const change = code.change(code.at(flag.changes, i));
+        const at = change.at;
+        if (!is<Id<Action>>(at) || change.unless !== null) return null;
+        if (!change.value) clear = at.same(select.yes);
+        else {
+            const work = code.action(at).work;
+            if (!is<Install>(work)) return null;
+            const place = code.body.place(work.place);
+            set = is<Id<Slot>>(place.root) && place.root.same(result.slot) && place.steps.count === 0;
+        }
+    }
+    return set && clear ? select.yes : null;
+}
+
+// The return is owned by the caller if ending a succeeds. Only the failure
+// route may consume b, and neither outcome of that loss can consume it again.
+export function lossAfterEnd(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let seen = false;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<Start>(i);
+        const answer = code.answer(start);
+        if (!is<Possible>(answer)) continue;
+        const route = code.route(answer.route);
+        const delivered = route.to;
+        if (!is<Caller>(delivered)) continue;
+        if (seen || !is<Value>(delivered.result) || route.first === null) return false;
+        const end = code.action(route.first);
+        if (!is<RunEnd>(end.work) || end.then !== null || !is<Possible>(end.failure)) return false;
+        const failed = code.route(end.failure.route);
+        if (!is<CallerError>(failed.to) || failed.first === null) return false;
+        const selected = selectedLoss(code, failed.first, delivered.result);
+        if (selected === null) return false;
+        const loss = code.action(selected);
+        const work = loss.work;
+        if (!is<Lose>(work) || !is<Value>(work.result) || !work.result.slot.same(delivered.result.slot)) return false;
+        if (loss.then !== null || (is<Possible>(loss.failure) && code.route(loss.failure.route).first !== null)) return false;
+        seen = true;
+    }
+    return seen;
+}
+
+// The range records the actual shortening call and its saved receiver.
+// After the range reports failure there is no second traversal of it.
+export function oneRange(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let seen = false;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const site = code.start(id).site;
+        if (!is<Shorten>(site)) continue;
+        const answer = code.answer(id);
+        if (seen || !is<Possible>(answer)) return false;
+        const first = code.route(answer.route).first;
+        if (first === null) return false;
+        const end = code.action(first);
+        const work = end.work;
+        if (!is<EndRemaining>(work) || end.then !== null || !is<Possible>(end.failure)) return false;
+        const parts = code.remaining(work.parts);
+        const call = code.body.row(site.call).operation;
+        if (!is<Call>(call) || !is<Range>(parts.live) || !parts.live.bounds.same(site.call)) return false;
+        const receiver = code.body.taken(code.body.at(call.inputs, 0));
+        if (!is<Id<Slot>>(receiver) || !parts.source.same(receiver) || !parts.order.same(descendingIndex)) return false;
+        const failed = code.route(end.failure.route);
+        if (failed.first !== null || !is<CallerError>(failed.to)) return false;
+        seen = true;
+    }
+    return seen;
+}
+
+export function awaits(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let result = createText();
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        if (is<Await>(code.body.row(id).operation)) appendText(result, code.fails(id) ? "F" : "N");
+    }
+    return finishText(result);
+}

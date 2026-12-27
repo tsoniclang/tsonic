@@ -154,3 +154,30 @@ test("the failed root end of a constructor input releases the receiver exactly o
     assert.equal(api.receiverOnFailure(false), true);
     assert.equal(api.receiverOnFailure(true), true);
 });
+
+test("a return survives a successful input end and is lost once on its failure", async () => {
+    const trace = await runner();
+    const text = "export function give(a: owned<Task<int32>>, b: owned<Task<int32>>): Task<int32> { return move(b); }";
+    assert.equal(trace(text, (await client).lossAfterEnd), true);
+});
+
+test("a failing clear ends the saved range once before leaving the collection", async () => {
+    const trace = await runner();
+    const text = "export function empty(xs: mut<Task<int32>[]>): void { xs.clear(); }";
+    assert.equal(trace(text, (await client).oneRange), true);
+});
+
+test("a moved producer retains its own delayed failure independently of the other task", async () => {
+    const trace = await runner();
+    const tasks = `
+        async function fail(b: boolean): Task<int32> { if (b) throw new Error("later"); return 1; }
+        async function ok(): Task<int32> { return 2; }`;
+    for (const [first, second, expected] of [["fail(b)", "ok()", "NF"], ["ok()", "fail(b)", "FN"]]) {
+        const body = `export async function run(b: boolean): Task<int32> {
+            const a = ${first}; const other = ${second}; const next = move(a);
+            const x = await move(other); const y = await move(next);
+            return x + y;
+        }`;
+        assert.equal(trace(tasks + body, (await client).awaits), expected);
+    }
+});

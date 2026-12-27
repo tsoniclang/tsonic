@@ -391,21 +391,6 @@ test("a missing caller, stale demand or empty proof withholds the result", async
     }
 });
 
-test("a return can be lost on just one continuation and delivered on the other", async () => {
-    const api = await client;
-    assert.equal(api.returnDispositions(), true);
-});
-
-test("a detached part is absent on failure and the outstanding range remains", async () => {
-    const api = await client;
-    assert.equal(api.partStates(), true);
-});
-
-test("a saved producer and its progress follow the holder, independent of its neighbour", async () => {
-    const api = await client;
-    assert.equal(api.independentProgress(), true);
-});
-
 test("a recursive supplier wakes its callers when a cleanup first reaches a catch", async () => {
     const api = await client;
     for (const early of [false, true]) {

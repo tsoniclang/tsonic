@@ -145,9 +145,6 @@ export function pointHistory(): boolean {
 }
 
 import { type ComparisonAnswers, verifyComparisons } from "../../../src/verify/state/evidence.js";
-import { Remaining } from "../../../src/verify/state/remainder.js";
-import { Dispositions } from "../../../src/verify/state/returns.js";
-import { Progress, ready, requested } from "../../../src/verify/state/subjects.js";
 import { CaptureSlot, InputSlot, localSlot, Slot, type SlotRole } from "../../../src/core/storage/slot.js";
 
 class Checked implements ComparisonAnswers {
@@ -175,39 +172,6 @@ export function evidenced(caller: boolean, settled: boolean, completeSet: boolea
     points.edge(from, to, 0, 1);
     verifyComparisons(points, new Checked(caller, settled, completeSet));
     return true;
-}
-export function returnDispositions(): boolean {
-    let results = new Dispositions();
-    const slot = new Id<Slot>(0);
-    const source = new Id<OperationRow>(2);
-    results.save(0, slot, source);
-    results.save(1, slot, source);
-    if (!results.consume(0, slot, true) || results.consume(0, slot, true)) return false;
-    if (!results.consume(1, slot, false)) return false;
-    return results.lost(0, slot) && !results.lost(1, slot);
-}
-export function partStates(): boolean {
-    let rest = new Remaining();
-    const slot = new Id<Slot>(1);
-    const field = rest.field(slot, 0);
-    const range = rest.range(slot, new Id<OperationRow>(0));
-    const before = rest.mark();
-    rest.detach(field);
-    if (rest.present(field) || !rest.present(range)) return false;
-    rest.restore(before);
-    return rest.present(field) && rest.present(range) && !field.same(range);
-}
-
-export function independentProgress(): boolean {
-    let progress = new Progress();
-    const first = new Id<Slot>(0);
-    const next = new Id<Slot>(1);
-    const source = progress.fact(first, 1, requested);
-    const other = progress.fact(next, 0, ready);
-    const moved = progress.transfer(source, next);
-    if (moved === other || progress.producer(moved) !== 1 || !progress.stage(moved).same(requested)) return false;
-    const delivered = progress.fact(next, 1, ready);
-    return progress.holder(moved).same(next) && progress.holder(source).same(first) && moved !== delivered;
 }
 
 import { BodyRows } from "../../../src/core/bodies/body.js";
