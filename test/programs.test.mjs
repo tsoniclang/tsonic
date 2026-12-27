@@ -74,7 +74,7 @@ for (const name of applications) {
 // The platform's loop, diagnostics and a library used from a native entry.
 const programs = [
     ["status", 3, [memory]], ["closing", 1, [memory]], ["early", 1, []],
-    ["fault", 1, []], ["tasks", 0, [memory, thread]], ["latefault", 1, [memory]], ["stuck", 1, [memory]],
+    ["fault", 1, []], ["tasks", 0, [memory, thread]], ["latefault", 1, [memory]],
     ["handler", 1, [memory]], ["cleanup", 1, [memory]], ["loops", 0, [memory, thread]],
 ];
 
@@ -83,6 +83,24 @@ for (const [name, code, checkers] of programs) builds(name, checkers, options =>
     const errors = existsSync(join(folder, "error.txt")) ? readFileSync(join(folder, "error.txt"), "utf8") : "";
     const output = readFileSync(join(folder, "expected.txt"), "utf8");
     assert.deepEqual(invoke(name === "fault" ? fault : folder, [], options, name === "loops"), { code, output, errors });
+});
+
+// A signal with no sender remains pending. Put the deadline on the native
+// process inside the normal test limits, never on the supervisor.
+builds("stuck", [memory], options => {
+    const folder = "test/programs/stuck";
+    const output = compileFolder(folder, { functions });
+    const program = buildMojo(join(output.folder, "start.mojo"), ["-I", output.folder, ...(options.flags ?? options)]);
+    const observe = `
+        const { spawnSync } = require("node:child_process");
+        const child = spawnSync(process.argv[1], [], { timeout: 1500, killSignal: "SIGKILL" });
+        process.stdout.write(child.stdout);
+        process.stderr.write(child.stderr);
+        if (child.error?.code !== "ETIMEDOUT" || child.signal !== "SIGKILL") process.exitCode = 1;
+    `;
+    const result = limited(process.execPath, ["--input-type=commonjs", "-e", observe, program]);
+    assert.deepEqual(result, { code: 0, out: readFileSync(join(folder, "expected.txt"), "utf8"),
+        errors: readFileSync(join(folder, "error.txt"), "utf8") });
 });
 
 test("a function without a link is refused at its first use", () => {

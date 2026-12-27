@@ -4,7 +4,7 @@ import type { Body } from "@core/bodies/body";
 import { Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Test } from "@core/operations/compute";
-import { BreakExit, ContinueExit, Leave, Loop } from "@core/operations/control";
+import { BreakExit, ContinueExit, Leave, Loop, Protect } from "@core/operations/control";
 import { Edge, wayLeft } from "@core/bodies/edge";
 import type { Outline } from "@program/rows/outline";
 import type { Constant } from "@core/storage/constant";
@@ -61,12 +61,49 @@ export class Spaces {
             if (is<Move>(operation)) this.part(code.body, operation.place);
             this.absence(code.body, releasing, operation);
         }
+        this.handlers(code, outline);
         if (endless) this.planned(code, releasing);
         if (code.body.loopCount() > 1) this.jumps(code, outline);
         // Mojo follows the fields of out self except when a release depends on a flag or an order of arrival.
         if (object !== null) this.marks.replace(object.position, 0);
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
             this.release(code, releasing, code.action(new Id<Action>(position)).work, object);
+        }
+    }
+
+    // A return can consume an outer owner inside a native try. If its end
+    // fails the handler is bypassed. Mojo cannot connect the bypass flag
+    // with the vacancy on this path into the native catch.
+    private handlers(this: mut<Spaces>, code: Verified, outline: Outline): void {
+        for (let i: uint32 = 0; i < code.exitCount(); i += 1) {
+            const exit = code.exit(new Id<ScopeExit>(i));
+            if (exit.first === null) continue;
+            const site = code.start(exit.start).site;
+            if (!is<Edge>(site) || !site.way.same(wayLeft)) continue;
+            let block = outline.spot(site.operation).block;
+            const scope = outline.scope(exit.scope);
+            while (block !== 0 && block !== scope) {
+                const owner = new Id<OperationRow>(outline.owner(block) - 1);
+                const operation = code.body.row(owner).operation;
+                if (is<Protect>(operation) && operation.handler !== null && block === outline.inside(owner)) {
+                    this.bypassed(code, exit);
+                    break;
+                }
+                block = outline.spot(owner).block;
+            }
+        }
+    }
+
+    private bypassed(this: mut<Spaces>, code: Verified, exit: ScopeExit): void {
+        let current = exit.first;
+        const after = exit.after;
+        while (current !== null && (after === null || !current.same(after))) {
+            const action = code.action(current);
+            if (is<Possible>(action.failure)) {
+                this.interval(code, exit.first, after);
+                return;
+            }
+            current = action.then;
         }
     }
 
@@ -157,6 +194,10 @@ export class Spaces {
             const action = code.action(next);
             const work = action.work;
             if (is<RunEnd>(work)) this.mark(code.body, code.release(work.step).place);
+            if (is<Lose>(work)) {
+                const result = work.result;
+                if (is<Value>(result) && result.mode.owned()) this.marks.replace(result.slot.position, 1);
+            }
             next = action.then;
         }
     }

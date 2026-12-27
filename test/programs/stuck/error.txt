@@ -1,2 +1,0 @@
-Error: Nothing can end this wait
-    at main.ts:13:1

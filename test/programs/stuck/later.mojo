@@ -7,4 +7,4 @@ def never(mut loop: Loop) -> Pending[NoneType]:
 
 
 def line(text: String):
-    print(text)
+    print(text, flush=True)
