@@ -219,9 +219,10 @@ function inventory(source, dry) {
     return row;
 }
 
-// Either host can supply files. Match a rooted path, not a component
-// such as /home/tables/ in the TypeScript library's web links.
-const buildPath = /(?<![\w./%~-])\/(?:(?:home|Users)\/[^/\0\r\n]+\/|(?:private\/)?(?:tmp|var\/folders)\/)/;
+// File URLs name local paths. A web link can contain /home/tables/ anywhere.
+const buildPath = /(?<![\w./%~-])(?:file:\/\/[^/\s\0]*)?\/(?:(?:home|Users)\/[^/\0\r\n]+\/|(?:private\/)?(?:tmp|var\/folders)\/)/i;
+const buildPrefixes = [homedir() + "/", "/.worktrees/", root + "/"].flatMap(prefix =>
+    [Buffer.from(prefix), Buffer.from(prefix, "utf16le")]);
 
 function inspect(file, folder) {
     const path = file.path;
@@ -229,7 +230,7 @@ function inspect(file, folder) {
     assert.doesNotMatch(path, /(^|\/)(\.temp|\.analysis|tests?|\.git)(\/|$)|\.test\./);
     const bytes = readFileSync(join(folder, path));
     assert.equal(bytes.length, file.size, path);
-    for (const prefix of [homedir() + "/", "/.worktrees/", root + "/"]) {
+    for (const prefix of buildPrefixes) {
         assert.ok(!bytes.includes(prefix), "Local path in " + path);
     }
     assert.ok(!buildPath.test(bytes.toString("latin1")), "Local path in " + path);
