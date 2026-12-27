@@ -412,8 +412,9 @@ these settings. Existing projects retain their analyzer choices.
 Private locals use vN by slot id. Use the supplied origins of operations
 and slots for #line and errors. Keep every role. ImplicitCopy alone grants no substitution.
 Keep authored names on public types, fields, methods and export parameters.
-Escape keywords with @. Encode nonidentifiers and the reserved Encoded_ prefix
-as Encoded followed by decimal scalars prefixed by underscores. Use Encoded_ArgN only for an input without a spelling.
+Use @ only in C# syntax. Compare and publish CLR names without it. Encode nonidentifiers and the reserved Encoded_ prefix
+as Encoded followed by decimal scalars prefixed by underscores. Use Encoded_ArgN only for an unnamed input.
+When a property would have its enclosing type's name, use Encoded_Field and the same scalar suffix. Test event with a field event.
 In Exports.cs keep public declarations in the export namespace. Forward
 arguments and refs in one expression to internal ExportCalls.Encoded_CallN
 in Tsonic.Generated. Put all conversion bodies and projection helpers there.
@@ -544,8 +545,7 @@ Use `selection.names` for selected roots, first alias, structural codes and
 collision extensions. Keep declaration names for classes and interfaces,
 qualify module conflicts by path and distinguish closed applications by code.
 Use the selected alias or shared kind and code for structural definitions.
-Under `types` list each generated public type transitively with kind, parts,
-origin, other `aliases` as {module,name}, qualified CLR `type` and `collided`. Omit private types. For Weight also exported as Mass, list Mass on the one Weight definition.
+List each generated public type transitively under `types` with kind, parts, origin, other `aliases` as {module,name} even for the same name in another root, qualified CLR `type` and `collided`. Omit private types.
 Use Encoded_Cell and Encoded_Receive inside handles, so Cell keeps its name. Qualify a handle named Dispose under §6 to preserve the public Dispose method.
 
 ### Reference ownership
