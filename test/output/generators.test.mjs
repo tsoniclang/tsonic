@@ -81,7 +81,7 @@ export function retry(n: int32): int32 {
     assert.match(failures[1], /try_release[\s\S]*return Err\(error\)/);
 });
 
-test("a local scalar cursor steps after a conditional yield and an escaping one erases once", () => {
+test("a conditional yield uses the same producer from inside and outside the module", () => {
     const { project, diagnostic } = emit(`
         export function* values(n: owned<int32>): Sequence<int32> {
             for (let i: int32 = 0; i < n; i += 1) if (i % 3 !== 0) yield i;
@@ -94,10 +94,9 @@ test("a local scalar cursor steps after a conditional yield and an escaping one 
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /fn next\(&mut self\) -> Option<i32>/);
-    assert.match(code, /crate::m\d+::f\d+_cursor\(/);
-    assert.match(code, /sequence::cursor\(move \|\| Ok\(state.next\(\)\)\)/);
-    assert.doesNotMatch(code, /items\.give|async move/);
+    assert.match(code, /items\.give\(/);
+    assert.match(code, /Advance::Item\(/);
+    assert.doesNotMatch(code, /_cursor\(|sequence::cursor\(/);
 });
 
 test("a yield followed by work or protected by finally retains its close path", () => {

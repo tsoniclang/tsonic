@@ -2,123 +2,53 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import type { PlaceId } from "@core/storage/place";
 import { Detached, type Expression } from "../../tree/expression.js";
-import { passage } from "../control/finalizer.js";
-import { IdList } from "@base/identity/list";
-import type { Outline } from "@program/rows/outline";
 import type { Program } from "@program/rows/program";
-import type { OperationId } from "@core/operations/operation";
-import { Begin, Complete } from "@core/operations/build";
-import { Write } from "@core/operations/transfer";
+import { Begin } from "@core/operations/build";
 import { FieldStep } from "@core/storage/place";
-import type { ScopeExit } from "@core/bodies/release";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { failure } from "@program/targets/exits";
-import { ByFlag, type Continuation, type ReleaseList, Release, type ReleaseStep } from "@core/bodies/release";
+import { ByFlag, type Release } from "@core/bodies/release";
+import { Returning, Value, type Waiting } from "@core/bodies/ways";
 import type { Verified } from "@core/bodies/verified";
 import type { Slot } from "@core/storage/slot";
 import { is, move, type mut, type uint32 } from "@platform/core";
-import type { Releasing } from "@program/targets/releasing";
+import { createList, type List, appendRow } from "@platform/list";
+import type { Retained } from "@program/targets/control/releases";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 
-// Rust's initialization analysis cannot relate a conditional move to a separate boolean.
-export function manualSlots(code: Verified, releasing: Releasing, outline: Outline, program: Program): Uint32Vector {
+// Rust cannot relate a conditional move to a separate boolean.
+export function manualSlots(code: Verified): Uint32Vector {
     let manual = zeros(code.body.slotCount());
-    for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
-        const id = new Id<ReleaseStep>(i);
-        const step = code.facts.releases.at(id);
-        if (!is<Release>(step) || !is<ByFlag>(step.when) || step.plain || !releasing.has(step.type)) continue;
+    for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
+        const step = code.release(new Id<Release>(i));
+        if (!is<ByFlag>(step.when)) continue;
         const root = code.body.place(step.place).root;
         if (is<Id<Slot>>(root)) manual.replace(root.position, 1);
     }
-    // A result waiting across a finalizer is live on its own route only.
-    for (let i: uint32 = 0; i < code.facts.continuations.count(); i += 1) {
-        const row = code.facts.continuations.at(new Id<Continuation>(i));
-        const slot = row.value;
-        if (slot !== null && !failure(code, row.edge)) manual.replace(slot.position, 1);
+    for (let i: uint32 = 0; i < code.waitingCount(); i += 1) {
+        const reason = code.waiting(new Id<Waiting>(i)).reason;
+        if (!is<Returning>(reason)) continue;
+        const result = reason.result;
+        if (is<Value>(result)) manual.replace(result.slot.position, 1);
     }
-    // Do not fold field writes across a release, a scope exit or any
-    // intervening operation. Keep the verified places live in Space.
-    let delayed = new IdList<ReleaseList>();
-    let barriers = zeros(code.body.operationCount());
-    for (let i: uint32 = 0; i < code.facts.exits.count(); i += 1) {
-        const exit = code.facts.exits.at(new Id<ScopeExit>(i));
-        const list = exit.releases;
-        if (list === null) continue;
-        barriers.replace(exit.edge.operation.position, 1);
-        if (code.facts.continuations.count() === 0) continue;
-        const first = passage(outline, code, exit.edge, null);
-        if (!first.includes(outline, exit.scope)) delayed.append(list);
-    }
-    delayedOwners(code, delayed, manual);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (!is<Begin>(op)) continue;
-        const fields = program.fieldsOf(op.type);
-        if (fields === null || fields.count === 0) continue;
-        if (!contiguous(code, outline, id, fields.count, barriers)) manual.replace(op.result.position, 2);
+        if (is<Begin>(op)) manual.replace(op.result.position, 2);
     }
     return move(manual);
 }
 
-// Rust cannot see individual initialized fields behind a raw storage pointer.
-// Keep even releases without a user hook for those roots.
-export function keptStorage(code: Verified, frame: Frame, tree: Tree): Uint32Vector {
-    let kept = zeros(code.facts.releases.count());
-    for (let i: uint32 = 0; i < code.facts.releases.count(); i += 1) {
-        const step = code.facts.releases.at(new Id<ReleaseStep>(i));
-        if (!is<Release>(step)) continue;
+export function keptStorage(code: Verified, frame: Frame, tree: Tree): List<Retained> {
+    let kept = createList<Retained>();
+    for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
+        const step = code.release(new Id<Release>(i));
         const root = code.body.place(step.place).root;
-        if (is<Id<Slot>>(root) && frame.building(root) && frame.assembled) continue;
-        if (is<Id<Slot>>(root) && (frame.building(root) || tree.bindings.at(frame.name(root)).manual)) kept.replace(i, 1);
+        if (!is<Id<Slot>>(root)) continue;
+        if (frame.building(root) && frame.assembled) continue;
+        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) appendRow<Retained>(kept, step.place);
     }
     return move(kept);
-}
-
-function contiguous(code: Verified, outline: Outline, start: OperationId, count: uint32, barriers: Uint32Vector): boolean {
-    const begin = code.body.row(start).operation;
-    if (!is<Begin>(begin)) return false;
-    let current = start;
-    for (let i: uint32 = 0; i <= count; i += 1) {
-        if (barriers.at(current.position) !== 0 || code.facts.operations.at(current).previous !== null) return false;
-        const next = outline.following(code.body.rows, current);
-        if (next === null || !code.reached(next)) return false;
-        const op = code.body.row(next).operation;
-        if (i === count) return is<Complete>(op) && op.object.same(begin.result);
-        if (!is<Write>(op)) return false;
-        const path = code.body.place(op.place);
-        const root = path.root;
-        if (path.steps.count !== 1 || !is<Id<Slot>>(root) || !root.same(begin.result)) return false;
-        if (!is<FieldStep>(code.body.step(code.body.at(path.steps, 0)))) return false;
-        current = next;
-    }
-    return false;
-}
-
-// Rust cannot correlate the saved route number with an earlier move.
-// Only storage released after crossing a finalizer needs this treatment.
-function delayedOwners(code: Verified, work: mut<IdList<ReleaseList>>, manual: mut<Uint32Vector>): void {
-    if (work.count() === 0) return;
-    let seen = zeros(code.facts.lists.count());
-    for (let i: uint32 = 0; i < work.count(); i += 1) {
-        const id = work.at(i);
-        if (seen.at(id.position) !== 0) continue;
-        seen.replace(id.position, 1);
-        const list = code.facts.lists.at(id);
-        const rest = list.rest;
-        if (rest !== null) work.append(rest);
-        const step = code.facts.releases.at(list.step);
-        if (is<Release>(step)) {
-            const root = code.body.place(step.place).root;
-            if (is<Id<Slot>>(root)) manual.replace(root.position, 1);
-        } else {
-            const first = step.first;
-            const second = step.second;
-            if (first !== null) work.append(first);
-            if (second !== null) work.append(second);
-        }
-    }
 }
 
 export function guardedFields(program: Program, layout: Layout, type: TypeId): uint32 {

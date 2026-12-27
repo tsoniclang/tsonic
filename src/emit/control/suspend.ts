@@ -1,115 +1,73 @@
-import type { Instance } from "@core/bodies/function";
 import { Id } from "@base/identity/id";
-import type { Body } from "@core/bodies/body";
-import type { OperationRow } from "@core/operations/operation";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import type { Verified } from "@core/bodies/verified";
+import { IdList } from "@base/identity/list";
+import { frameError, frameValue } from "@core/bodies/verified";
+import { Possible, type Start } from "@core/bodies/ways";
+import { type OperationId } from "@core/operations/operation";
 import { Call } from "@core/operations/call";
 import { Await, Background } from "@core/operations/control";
-import type { Block } from "@core/storage/block";
 import type { InstanceKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
-import { is, move, type owned, type borrow, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Layout } from "../../layout/layout.js";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
-import { concat } from "../../platform/format.js";
-import { Invoke, Launch, Method, Variable, Wait } from "../../tree/expression.js";
-import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
+import { Launch } from "../../tree/expression.js";
+import { Assign, Group, Delivery, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Frame } from "../frame/frame.js";
+import type { Ending } from "../releases/ending.js";
+import { starts } from "./control.js";
 
-// Only an adjacent await can start a lazy Rust future without changing
-// when the callee first runs. A stored task needs an eager runtime start.
-export class Suspension {
-    readonly cursors: Uint32Vector;
-    readonly futures: Uint32Vector;
-    readonly inner: Uint32Vector;
-    readonly releases: Uint32Vector;
-    readonly body: uint32 | null;
-
-    constructor(layout: Layout, body: uint32 | null, code: Verified, program: Program, cursors: owned<Uint32Vector>) {
-        this.cursors = move(cursors);
-        const allOperations = code.body.operationCount();
-        let futures = zeros(code.body.slotCount());
-        let inner = zeros(allOperations);
-        let releases = zeros(allOperations);
-        for (let i: uint32 = 0; i < allOperations; i += 1) {
-            const id = new Id<OperationRow>(i);
-            const op = code.body.row(id).operation;
-            if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) continue;
-            const target: borrow<Instance> = program.instance(op.target);
-            if (!target.form.waits || target.form.yields) continue;
-            const result = op.result;
-            if (result !== null && code.reached(id)) futures.replace(result.position, 1);
-            const output = program.types.argument(target.signature.result, 0);
-            releases.replace(i, layout.releasePolicy(output));
-            if (body !== null) inner.replace(i, layout.frames.inside(body, id) ? 1 : 2);
-        }
-        this.releases = move(releases);
-        this.futures = move(futures);
-        this.inner = move(inner);
-        this.body = body;
-    }
-
-    immediate(code: Verified, block: Block, index: uint32): boolean {
-        if (this.body === null || index + 1 >= block.count) return false;
-        const rows: borrow<Body> = code.body;
-        const id = rows.operation(block, index);
-        if (this.inner.at(id.position) === 0) return false;
-        const call = rows.row(id).operation;
-        if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) return false;
-        const next = rows.operation(block, index + 1);
-        const wait = rows.row(next).operation;
-        const result = call.result;
-        return code.reached(next) && result !== null && is<Await>(wait) && is<Id<Slot>>(wait.task) && result.same(wait.task);
-    }
-
-    launch(tree: mut<Tree>, program: Program, code: Verified, index: uint32, statement: Statement): Statement | null {
-        const row = code.body.row(new Id<OperationRow>(index));
-        const op = row.operation;
-        if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) return statement;
-        const form = program.instance(op.target).form;
-        if (form.yields && op.result !== null && this.cursors.at(op.result.position) !== 0) {
-            if (!is<Assign>(statement)) return null;
-            const call = tree.expressions.at(statement.value);
-            if (!is<Invoke>(call)) return null;
-            const direct = new Invoke(call.module, concat(call.name, "_cursor"), call.inputs, false, call.contract);
-            return new Assign(statement.target, tree.expressions.add(direct));
-        }
-        if (!form.waits || form.yields) return statement;
-        if (!is<Assign>(statement)) return null;
-        const launch = new Launch(statement.value, placeText(program, row.origin), this.releases.at(index), false);
-        return new Assign(statement.target, tree.expressions.add(launch));
-    }
-
-    wait(tree: mut<Tree>, frame: Frame, code: Verified, block: Block, index: uint32): Statement | null {
-        if (this.body === null) return null;
-        const rows: borrow<Body> = code.body;
-        const wait = rows.row(rows.operation(block, index)).operation;
-        if (!is<Await>(wait) || !is<Id<Slot>>(wait.task)) return null;
-        const name = frame.name(wait.task);
-        let value = tree.expressions.add(new Variable(name));
-        let boxed = false;
-        if (index !== 0 && this.immediate(code, block, index - 1)) {
-            if (tree.bindings.at(name).manual) return null;
-            boxed = this.inner.at(rows.operation(block, index - 1).position) === 2;
-        } else {
-            if (tree.bindings.at(name).manual) value = tree.verified(new Method(value, "read"));
-            value = tree.expressions.add(new Method(value, "wait"));
-        }
-        const result = tree.expressions.add(new Wait(value, boxed));
-        const output = wait.result;
-        return output === null ? new Evaluate(result) : new Assign(frame.name(output), result);
-    }
+export function launch(tree: mut<Tree>, ending: Ending, program: Program, id: OperationId, statement: Statement): Statement {
+    const row = ending.code.body.row(id);
+    const op = row.operation;
+    if (!is<Call>(op) || !is<Id<InstanceKey>>(op.target)) return statement;
+    const instance = program.instance(op.target);
+    if (!instance.form.waits || instance.form.yields) return statement;
+    if (!is<Assign>(statement)) throw new Error("Missing task destination");
+    const type = program.types.argument(instance.signature.result, 0);
+    const release = ending.frame.layout.releasePolicy(type);
+    const task = new Launch(statement.value, placeText(program, row.origin), release, false);
+    return new Assign(statement.target, tree.expressions.add(task));
 }
 
-export function detach(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, index: uint32): Statement | null {
-    const row = code.body.row(new Id<OperationRow>(index));
+export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: OperationId): Statement {
+    const code = ending.code;
+    const op = code.body.row(id).operation;
+    if (!is<Await>(op) || !is<Id<Slot>>(op.task)) throw new Error("Missing await owner");
+    const value = taken(tree, ending.frame, program, op.task);
+    if (value === null) throw new Error("Missing task value");
+    let failed = new IdList<Start>();
+    let closed = new IdList<Start>();
+    let completed = new IdList<Start>();
+    const pauses = starts(code, id, null);
+    for (let i: uint32 = 0; i < pauses.count(); i += 1) {
+        const frame = code.frame(pauses.at(i));
+        const owner = frame.outstanding;
+        if (owner === null || !owner.same(op.task)) throw new Error("Wrong wait frame");
+        if (is<Possible>(code.answer(frame.close))) closed.append(frame.close);
+        const deliveries = frame.deliveries;
+        for (let j: uint32 = 0; j < deliveries.count; j += 1) {
+            const edge = code.delivery(code.at(deliveries, j));
+            if (!is<Possible>(code.answer(edge.start))) continue;
+            if (edge.kind.same(frameError)) failed.append(edge.start);
+            else if (edge.kind.same(frameValue)) completed.append(edge.start);
+            else throw new Error("Wrong task delivery");
+        }
+    }
+    const target = op.result;
+    const row = new Delivery(value, target === null ? null : ending.frame.name(target),
+        ending.block(tree, failed, false), ending.block(tree, closed, true));
+    let out = new IdList<Statement>();
+    out.append(tree.addStatement(row));
+    ending.paths(tree, completed, false, out);
+    return new Group(tree.block(out));
+}
+
+export function detach(tree: mut<Tree>, ending: Ending, program: Program, id: OperationId): Statement | null {
+    const row = ending.code.body.row(id);
     const op = row.operation;
     if (!is<Background>(op)) return null;
-    const value = taken(tree, frame, program, op.value);
+    const value = taken(tree, ending.frame, program, op.value);
     if (value === null) return null;
     return new Evaluate(tree.expressions.add(new Launch(value, placeText(program, row.origin), 0, true)));
 }

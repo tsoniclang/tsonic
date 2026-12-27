@@ -169,26 +169,43 @@ export class Storage implements ImplicitlyCopyable {
     }
 }
 
-export class Offer implements ImplicitlyCopyable {
-    readonly value: Id<Expression> | null;
+export class Delivery implements ImplicitlyCopyable {
+    readonly task: Id<Expression>;
+    readonly target: Id<Binding> | null;
+    readonly failed: Block | null;
+    readonly closed: Block | null;
 
-    constructor(value: Id<Expression> | null) { this.value = value; }
+    constructor(task: Id<Expression>, target: Id<Binding> | null, failed: Block | null, closed: Block | null) {
+        this.task = task;
+        this.target = target;
+        this.failed = failed;
+        this.closed = closed;
+    }
 }
 
-export class ReadItem implements ImplicitlyCopyable {
-    readonly source: Id<Binding>;
-    readonly target: Id<Binding>;
-    readonly end: Block;
-    readonly mode: string;
-    readonly fails: boolean;
-
-    constructor(source: Id<Binding>, target: Id<Binding>, end: Block, mode: string, fails: boolean) {
-        this.source = source;
-        this.target = target;
-        this.end = end;
-        this.mode = mode;
-        this.fails = fails;
+export class Finish implements ImplicitlyCopyable {
+    readonly value: Id<Expression> | null;
+    readonly failed: boolean;
+    readonly closed: boolean;
+    constructor(value: Id<Expression> | null, failed: boolean, closed: boolean) {
+        this.value = value;
+        this.failed = failed;
+        this.closed = closed;
     }
+}
+
+export class End implements ImplicitlyCopyable {
+    readonly value: Id<Expression> | null;
+    readonly failed: Block | null;
+    constructor(value: Id<Expression> | null, failed: Block | null) {
+        this.value = value;
+        this.failed = failed;
+    }
+}
+
+export class ErrorValue implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) { this.value = value; }
 }
 
 // Save a failed hook or release without skipping subsequent steps.
@@ -202,48 +219,12 @@ export class Attempt implements ImplicitlyCopyable {
     }
 }
 
-export class Collect implements ImplicitlyCopyable {
-    readonly closing: boolean;
-    constructor(closing: boolean) { this.closing = closing; }
-}
-
-export class OnError implements ImplicitlyCopyable {
-    readonly extra: Block;
-    readonly target: uint32 | null;
-    readonly number: uint32;
-
-    // Null inherits the current catch. Zero escapes, otherwise one plus the catch binding.
-    readonly handler: uint32 | null;
-
-    constructor(extra: Block, target: uint32 | null, number: uint32, handler: uint32 | null) {
-        this.handler = handler;
-        this.extra = extra;
-        this.target = target;
-        this.number = number;
-    }
-}
-
 export class Defer implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly method: string;
     constructor(position: uint32, method: string) {
         this.position = position;
         this.method = method;
-    }
-}
-
-export class CloseRoute implements ImplicitlyCopyable {
-    readonly actions: Block;
-    readonly target: uint32 | null;
-    readonly number: uint32;
-    readonly source: uint32 | null;
-    readonly conditional: boolean;
-    constructor(actions: Block, target: uint32 | null, number: uint32, source: uint32 | null, conditional: boolean) {
-        this.actions = actions;
-        this.target = target;
-        this.number = number;
-        this.source = source;
-        this.conditional = conditional;
     }
 }
 
@@ -259,33 +240,47 @@ export class Selection implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Selection | Installed | FilledObject | CloseRoute | Defer | Collect | OnError | Attempt | Offer | ReadItem | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+export class CatchError implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    constructor(target: Id<Binding>) { this.target = target; }
+}
 
-// A failed call has an error in the match arm. A throw names its
-// expression. A continuing failure takes the saved error of the inner try.
+export class Group implements ImplicitlyCopyable {
+    readonly body: Block;
+    constructor(body: Block) { this.body = body; }
+}
+
+export type Statement = CatchError | Group | Selection | Installed | FilledObject | Delivery | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Construction | Initialize | Store | Declare | Assign | Evaluate | Return | Branch | Repeat | Jump;
+
+// A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {
-    readonly target: uint32 | null;
+    readonly target: uint32;
     readonly number: uint32;
     readonly failure: boolean;
-    readonly source: uint32 | null;
-    readonly thrown: Id<Expression> | null;
-
-    constructor(target: uint32 | null, number: uint32, failure: boolean, source: uint32 | null, thrown: Id<Expression> | null) {
+    constructor(target: uint32, number: uint32, failure: boolean) {
         this.target = target;
         this.number = number;
         this.failure = failure;
-        this.source = source;
-        this.thrown = thrown;
     }
 }
 
 export class Resume implements ImplicitlyCopyable {
     readonly number: uint32;
     readonly body: Block;
-
-    constructor(number: uint32, body: Block) {
+    readonly error: boolean;
+    constructor(number: uint32, body: Block, error: boolean) {
         this.number = number;
         this.body = body;
+        this.error = error;
+    }
+}
+
+export class Cases implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly arms: Block;
+    constructor(label: uint32, arms: Block) {
+        this.label = label;
+        this.arms = arms;
     }
 }
 
@@ -293,15 +288,10 @@ export class Finalized implements ImplicitlyCopyable {
     readonly label: uint32;
     readonly body: Block;
     readonly finalizer: Block;
-    readonly routes: Block;
-    readonly completes: boolean;
-
-    constructor(label: uint32, body: Block, finalizer: Block, routes: Block, completes: boolean) {
+    constructor(label: uint32, body: Block, finalizer: Block) {
         this.label = label;
         this.body = body;
         this.finalizer = finalizer;
-        this.routes = routes;
-        this.completes = completes;
     }
 }
 

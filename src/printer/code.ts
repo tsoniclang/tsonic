@@ -3,7 +3,7 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { type VariantPath, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Wait, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { type VariantPath, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding } from "./names.js";
@@ -46,7 +46,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         out.text("crate::PATTERN_");
         out.text(decimal(row.index));
         out.text(".clone()");
-    } else if (is<Launch | Wait>(row)) launch(out, tree, row, propagate);
+    } else if (is<Launch>(row)) launch(out, tree, row);
     else if (is<Common>(row)) common(out, tree, row);
     else if (is<Dispatch>(row)) dispatch(out, tree, row, propagate);
     else if (is<Captured>(row)) functionValue(out, tree, row.entry, row);
@@ -462,22 +462,15 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     }
 }
 
-function launch(out: mut<Writer>, tree: Tree, row: Launch | Wait, propagate: boolean): void {
-    if (is<Launch>(row)) {
-        if (!row.background) out.text("tsonic_runtime::task::begin(");
-        expression(out, tree, row.value);
-        if (row.background) {
-            out.text(".background(");
-            quote(out, row.place);
-            out.text(")");
-        } else taskResult(out, row.release, row.place);
-        out.text(".expect(\"application task loop\")");
-    } else if (is<Wait>(row)) {
-        if (row.boxed) out.text("Box::pin(");
-        expression(out, tree, row.task);
-        if (row.boxed) out.text(")");
-        out.text(propagate ? ".await?" : ".await");
-    }
+function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
+    if (!row.background) out.text("tsonic_runtime::task::begin(");
+    expression(out, tree, row.value);
+    if (row.background) {
+        out.text(".background(");
+        quote(out, row.place);
+        out.text(")");
+    } else taskResult(out, row.release, row.place);
+    out.text(".expect(\"application task loop\")");
 }
 
 function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {

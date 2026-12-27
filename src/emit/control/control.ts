@@ -1,0 +1,51 @@
+import type { ActionId } from "@core/bodies/release";
+import { Edge, type EdgeWay } from "@core/bodies/edge";
+import { type ClosingId, Empty, EnterBody, FailedEnd, Possible, type StartId, Suspend, type WaitingId } from "@core/bodies/ways";
+import type { Verified } from "@core/bodies/verified";
+import type { OperationId } from "@core/operations/operation";
+import type { ScopeId } from "@core/storage/marks";
+import { Error, is, move, type uint32 } from "@platform/core";
+import { IdList } from "@base/identity/list";
+import type { Start } from "@core/bodies/ways";
+
+// Keep the original ids. In particular an empty block has an occurrence id,
+// even if the operation run is identical to another empty block.
+export function starts(code: Verified, op: OperationId, way: EdgeWay | null): IdList<Start> {
+    let ids = new IdList<Start>();
+    const run = code.starts(op);
+    for (let i: uint32 = 0; i < run.count; i += 1) {
+        const id = code.at(run, i);
+        const site = code.start(id).site;
+        if (way === null ? !is<Suspend>(site) : !is<Edge>(site) || !site.way.same(way)) continue;
+        if (is<Possible>(code.answer(id))) ids.append(id);
+    }
+    return move(ids);
+}
+
+export function boundary(code: Verified, scope: ScopeId, block: uint32 | null): IdList<Start> {
+    let ids = new IdList<Start>();
+    const run = code.boundaries(scope);
+    for (let i: uint32 = 0; i < run.count; i += 1) {
+        const id = code.at(run, i);
+        const site = code.start(id).site;
+        if (block === null ? !is<EnterBody>(site) : !is<Empty>(site) || site.block.position !== block) continue;
+        if (is<Possible>(code.answer(id))) ids.append(id);
+    }
+    return move(ids);
+}
+
+export function failedEnd(code: Verified, action: ActionId, waiting: WaitingId | null, closing: ClosingId | null): StartId {
+    const run = code.boundaries(code.action(action).scope);
+    for (let i: uint32 = 0; i < run.count; i += 1) {
+        const id = code.at(run, i);
+        const start = code.start(id);
+        const site = start.site;
+        if (!is<FailedEnd>(site) || !site.action.same(action)) continue;
+        const w = start.waiting;
+        const c = start.closing;
+        if (waiting === null ? w !== null : w === null || !waiting.same(w)) continue;
+        if (closing === null ? c !== null : c === null || !closing.same(c)) continue;
+        return id;
+    }
+    throw new Error("Missing checked FailedEnd context");
+}

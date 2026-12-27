@@ -24,7 +24,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         tree.ts               one output module
         type.ts               Rust value types, interned by closed type per tree
       printer/                the only place that produces text
-        cursor.ts             retired by Advance
         attributes.ts         print validated Rust attributes and escaped text
         access.ts             scope of a raw place operation
         code.ts               expressions and functions
@@ -81,8 +80,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           foreign.ts            native calls and callback selection
           plain.ts              a declared function or a native one as a function value
         control/              control flow and suspension
-          cursor.ts             retired by Advance
-          control.ts            native branches, loop blocks and labels (not written yet)
+          control.ts            bind checked starts to native control blocks
           finalizer.ts          save the selected waiting payload and render one finalizer
           suspend.ts            waits, items, and requests of a sequence
         frame/                the state of the writer for one body
