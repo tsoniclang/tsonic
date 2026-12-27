@@ -2,8 +2,22 @@
   "rules": [
     {
       "rule": "The loss of the original value takes precedence over a sibling dependency in the same store",
-      "noRuntime": "The installation is invalid before its closure could run.",
       "cases": [
+        {
+          "name": "separate-holder-keeps-both-fields",
+          "library": true,
+          "source": [
+            "class Holder { n: int32; f: () => int32; constructor() { this.n = 1; this.f = (): int32 => 0; } }",
+            "export function run(): int32 {",
+            "    let source = new Holder();",
+            "    let o = new Holder();",
+            "    o.f = (): int32 => source.n + source.f();",
+            "    return o.f();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
         {"name": "sibling-first", "library": true, "source": "class Holder { n: int32; f: () => int32; constructor() { this.n = 1; this.f = (): int32 => 0; } }\nexport function run(): void { let o = new Holder(); o.f = (): int32 => o.n + o.f(); }", "refused": [{"code": "ORIGIN02", "at": "(): int32 => o.n + o.f()", "start": 156, "end": 180, "related": [{"at": "let o = new Holder();", "start": 128, "end": 149}]}]},
         {"name": "origin-first", "library": true, "source": "class Holder { n: int32; f: () => int32; constructor() { this.n = 1; this.f = (): int32 => 0; } }\nexport function run(): void { let o = new Holder(); o.f = (): int32 => o.f() + o.n; }", "refused": [{"code": "ORIGIN02", "at": "(): int32 => o.f() + o.n", "start": 156, "end": 180, "related": [{"at": "let o = new Holder();", "start": 128, "end": 149}]}]}
       ]
