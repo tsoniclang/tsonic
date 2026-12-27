@@ -456,7 +456,7 @@ The project requests the runtime files for its selected forms. The [build output
 2. Schedule `selection.demand` in supplied order by subject, reason and
    exporting home. Keep first sites and process every use. Emit a CLR
    definition once. Respect separate construction, ownership and End demand,
-   including exported results. Read bodies, contents, loans, names, kernels
+   including exported results. Read bodies, contents, loans, names
    and selected attributes from this selection. Use `nextReached` for
    dependencies and `reached` in written order even without completion.
    Keep structural ids. Omit the language module only for empty packageInstance, name and displayPath together.

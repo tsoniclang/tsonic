@@ -2,11 +2,12 @@
 
 Shared part 25 rejects GPU package imports during resolution. For published
 programs apply [shared part 24, Selection](../../../../tsonic/spec/current/lld/24-native-targets.md#2-selection).
-Use only `selection.kernels`. Refuse a required launch such as `gpu.each(n,step)`
-with CSHARP_LINK at its host operation, or a required device execution
-at its use. C# has no device provider. Emit no project on refusal.
+C# has no device provider. Before Supply refuse the first selected demand
+for Placement, DeviceCode or Device with CSHARP_LINK at its origin. For
+`gpu.each(n,step)` this is the host launch. Return no project. Only a
+writer of device code needs the corresponding plan in `selection.kernels`.
 
-Check feature descriptors separately. An unused device row makes no
-request. Keep host uses of a provider distinct from device-only uses.
-No device bodies, bindings, captures or plans need CLR storage.
-CPU vector operations are specified in [part 10](10-target-access.md).
+An unselected launch makes no request. Capability describes a feature
+already checked by shared. It requires no device link. An independent host
+use still goes through Supply. No device bodies, bindings, captures or
+plans need CLR storage. See [part 10](10-target-access.md) for CPU vectors.
