@@ -225,6 +225,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 - It can be held, copied and passed to a library. It has no fields and no operators. `===`, `is` and a type argument do not show what is inside. Only the methods of the table do.
 - `Unknown` has its own type. In `Unknown | string` a text inside the wrapper remains distinct from the outer string alternative. See the [results in part 0](00-core-and-program.md#results) for the two levels of absence. `Unknown.from(null)` passes null to a library.
 
+- An argument of type `never` is allowed under [the rule for abrupt evaluation](02-functions.md#5-verification). In `Unknown.from(fail())` the argument ends control before the call, so there is no value to wrap.
 - Nothing becomes `Unknown` without `Unknown.from(x)`. An object of a class of the program cannot, because the library could keep and change it.
 - It contains no loan and no duty. It is never `Sendable` or `Shareable`, also inside other types. A handle can become an `Unknown` only if its class is `Shareable`, because the library could use it on another thread while the program holds it. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.
