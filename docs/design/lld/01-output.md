@@ -264,6 +264,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         joined.test.mjs       growth cost and ends at Replace
         prefix.test.mjs       explicit copies and permitted reuse
         output.test.mjs
+        spelling.test.mjs     reserved names, nested operators and exact literals
         source.mjs            shared source to Rust output helper
         storage.test.mjs      move, replacement and conditional cleanup
         endings.test.mjs      common release suffixes and last failure delivery
@@ -532,8 +533,8 @@ Use `run` for synchronous main and `run_task` for task main. Both supply the thr
 | Proof | Group |
 | --- | --- |
 | the list of section 1, the imports of section 2, the length of files | structure |
-| the text of each row of the tree; every reserved word as a name of a function, a field, an input and a local; names with `$`; a class called `Vec`, `Option`, `String` or `Result` | output |
-| what Rust computes from every pair of operators | output |
+| the text of each row of the tree. Exercise every reserved word as a public function name and field. For inputs and locals exercise every legal binding and require a syntax error for a reserved Tsonic binding. Include `$` and classes named `Vec`, `Option`, `String` and `Result` | output |
+| both nestings of each type-correct pair of binary operators, compared with independently calculated answers in a Rust client | output |
 | a file beside a folder of its name with a native file each | command |
 | modules in a circle; a record and a union that several modules use | cases |
 | an exported function of each form called from Rust | programs |
