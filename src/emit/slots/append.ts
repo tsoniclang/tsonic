@@ -1,6 +1,6 @@
 import { whole } from "@program/reads/slot-access";
 import { Id } from "@base/identity/id";
-import { isResult, isTemporary, type Slot } from "@core/storage/slot";
+import { isLocal, isResult, isTemporary, type Slot } from "@core/storage/slot";
 import { useTake, usePut } from "@core/bodies/verified";
 import { Site } from "@program/reads/nesting";
 import type { OperationId } from "@core/operations/operation";
@@ -81,26 +81,34 @@ function fold(eligible: uint32, previous: Statement, next: mut<Assign | If>): ui
 }
 
 
-function retarget(previous: mut<Statement>, slot: uint32, dest: uint32): boolean {
+function retarget(previous: mut<Statement>, slot: uint32, dest: uint32, claim: boolean): boolean {
     if (!is<Assign>(previous) || !previous.install || previous.bind) return false;
     const target: borrow<Reference | null> = previous.target;
     if (target === null || target.constant || target.slot !== slot || target.fields.count !== 0) return false;
+    if (claim) {
+        const value: borrow<Expression> = previous.value;
+        if (!is<Reference>(value) || !value.retain || value.take || value.materialize !== null) return false;
+        previous.install = false;
+    }
     previous.target = new Reference(dest);
     return true;
 }
 
-// FirstStore into the protected result takes an adjacent temporary. The
+// FirstStore takes the protected result or a copied Shared descriptor. The
 // producer still runs at its original site, before any outgoing cleanup.
-export function forwardResult(plan: Plan, id: OperationId, routine: mut<Routine>, store: Assign): boolean {
+export function forwardStore(plan: Plan, id: OperationId, routine: mut<Routine>, store: Assign): boolean {
     const dest: borrow<Reference | null> = store.target;
     const input: borrow<Expression> = store.value;
     if (dest === null || dest.constant || dest.fields.count !== 0 || store.bind || routine.outcome !== null) return false;
     if (!is<Reference>(input) || input.constant || input.fields.count !== 0 || !input.take) return false;
-    if (!routine.slots[dest.slot].type.union || routine.statements.count === 0) return false;
+    if (routine.statements.count === 0) return false;
     const from = new Id<Slot>(input.slot);
     const source = plan.code.body.slot(from);
     const result = plan.code.body.slot(new Id<Slot>(dest.slot));
-    if (!isTemporary(source) || !isResult(result) || !source.type.same(result.type)) return false;
+    if (!isTemporary(source) || !source.type.same(result.type)) return false;
+    const target = routine.slots[dest.slot];
+    const claim = target.type.handle === "Shared" && isLocal(result) && target.storage(result.scope.position);
+    if (!claim && (!isResult(result) || !target.type.union)) return false;
     const uses = plan.code.uses(id);
     for (let i: uint32 = 0; i < uses.count; i += 1) {
         const use = plan.code.use(plan.code.at(uses, i));
@@ -111,7 +119,7 @@ export function forwardResult(plan: Plan, id: OperationId, routine: mut<Routine>
         let previous = routine.statements.count;
         while (previous !== 0 && is<Line>(routine.statements[previous - 1])) previous -= 1;
         if (previous === 0) return false;
-        if (!retarget(routine.statements[previous - 1], input.slot, dest.slot)) return false;
+        if (!retarget(routine.statements[previous - 1], input.slot, dest.slot, claim)) return false;
         routine.omitted.add(input.slot);
         return true;
     }

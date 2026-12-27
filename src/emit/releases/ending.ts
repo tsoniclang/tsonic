@@ -12,12 +12,17 @@ export function openStorage(routine: mut<Routine>, scope: uint32): boolean {
     return false;
 }
 
-export function closeStorage(routine: mut<Routine>, scope: uint32): void {
+export function closeStorage(routine: mut<Routine>, scope: uint32, first: uint32): void {
     let ends = new StorageEnd();
     let count = routine.slots.count;
     while (count !== 0) {
         count -= 1;
         if (!routine.omitted.has(count) && routine.slots[count].storage(scope)) ends.slots.add(count);
+    }
+    if (ends.slots.count === 0) {
+        // Every protected temporary was placed in its final destination.
+        routine.statements.remove(first);
+        return;
     }
     routine.statements.add(move(ends));
     routine.statements.add(new End());

@@ -20,7 +20,9 @@ function driver(code, rows) {
         let generated = `M0.${matches[0][1]}()`;
         if (row.waits) generated = row.sequence ? `Complete(Observe(${generated}.Wait(caller)))` : generated + ".Wait(caller).GetResult()";
         const check = call => row.sequence ? `Checked(${call}, ${row.turns}, ${row.sum}L)` : call;
-        return `        Pair("${row.name}", () => ${check(generated)}, () => ${check(row.hand)});`;
+        const pair = `        Pair("${row.name}", () => ${check(generated)}, () => ${check(row.hand)});`;
+        if (row.name !== "labelledBreak") return pair;
+        return pair + `\n        Pair("countedBreak", () => ${generated}, () => Hand.CountedBreak(${groups.operations.labelledBreak}));`;
     });
     // The caller is live for the entire group, including genuine suspension.
     const body = rows.some(row => row.waits) ? `        Loop.Run(() => {

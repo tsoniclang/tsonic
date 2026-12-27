@@ -171,9 +171,10 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
 export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Routine>): Refusal | null {
     const frame = new Frame(plan, mark);
     declare(frame.plan, mark, routine);
+    const first = routine.statements.count;
     const storage = openStorage(routine, mark.position);
     const region = frame.plan.projection.region(mark);
-    if (region !== null && protects(plan, mark, region)) routine.selectors.add(mark.position);
+    if (region !== null && protects(plan, mark, region, block.count, routine)) routine.selectors.add(mark.position);
     if (mark.same(rootScope())) enter(frame, null, routine);
     if (region === null || !routine.selectors.has(mark.position)) {
         const refused = writeStatements(frame, block, frame.plan.outline.scope(mark), routine);
@@ -198,7 +199,7 @@ export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Rout
             routine.statements.add(new Return(slot));
         }
     }
-    if (storage) closeStorage(routine, mark.position);
+    if (storage) closeStorage(routine, mark.position, first);
     return null;
 }
 

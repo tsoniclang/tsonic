@@ -296,3 +296,93 @@ export function main(): void {
     assert.doesNotMatch(moduleSource(cwd), /if \(case\d+ == \d+\) \{\s*\}/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
+
+test("a plain local Shared copy has one end across a labelled break and a failed index", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp shared claim "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd, "src/main.ts"), `
+function sum(index: uint32, stop: int32): int32 {
+    const items = [new Shared<int32>(2), new Shared<int32>(3)];
+    let n: int32 = 0;
+    try {
+        rows: for (let i: int32 = 0; i < 3; i += 1) {
+            const part = copy(items[index]);
+            for (let j: int32 = 0; j < 2; j += 1) {
+                n += part.value;
+                if (n === stop) break rows;
+            }
+        }
+    } catch { return -1; }
+    return n;
+}
+export function main(): void {
+    if (sum(0, 4) !== 4 || sum(1, 0) !== 18 || sum(2, 1) !== -1) throw new Error("sum");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout:60000});
+    const method = moduleSource(cwd).match(/internal static int F\d+\(uint v0, int v1\)[^]*?^    \}/m)[0];
+    const copy = method.match(/(v\d+) = v\d+\.Element\(v\d+\)\.Copy\(\);/);
+    assert.ok(copy, method);
+    assert.equal(method.split(copy[1] + ".End();").length - 1, 1);
+    assert.equal(method.split("Bounds.Below(").length - 1, 1);
+    assert.doesNotMatch(method, /finally \{\s*\}/);
+    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
+});
+
+test("hooks, fields, guarded moves, pending results and frames retain their own cleanup", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp shared exits "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
+    writeFileSync(join(cwd, "src/main.ts"), `
+class Tick {
+    log: Shared<Atomic<int32>>;
+    constructor(log: Shared<Atomic<int32>>) { this.log = copy(log); }
+    @drop end(this: mut<Tick>): void { this.log.value.store(this.log.value.load() + 1); }
+}
+class Pair {
+    first: Shared<Tick>;
+    second: int32;
+    constructor(log: Shared<Atomic<int32>>, fail: boolean) {
+        this.first = new Shared<Tick>(new Tick(log));
+        if (fail) throw new Error("field");
+        this.second = 1;
+    }
+}
+function sink(item: owned<Shared<Tick>>): void {}
+function guarded(log: Shared<Atomic<int32>>, take: boolean): void {
+    const item = new Shared<Tick>(new Tick(log));
+    if (take) sink(move(item));
+    if (log.value.load() !== (take ? 1 : 0)) throw new Error("flag");
+}
+function result(log: Shared<Atomic<int32>>, fail: boolean): Shared<Tick> {
+    try { return new Shared<Tick>(new Tick(log)); }
+    finally { if (fail) throw new Error("lost"); }
+}
+async function ready(): Task<void> {}
+async function hold(log: owned<Shared<Atomic<int32>>>): Task<void> {
+    const held = new Shared<Tick>(new Tick(log));
+    await ready();
+    if (log.value.load() !== 0) throw new Error("frame");
+}
+export async function main(): Task<void> {
+    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    guarded(log, false);
+    if (log.value.load() !== 1) throw new Error("kept");
+    log.value.store(0);
+    guarded(log, true);
+    if (log.value.load() !== 1) throw new Error("moved");
+    try { const pair = new Pair(log, true); } catch (error) { if (error.message !== "field") throw move(error); }
+    if (log.value.load() !== 2) throw new Error("partial");
+    try { const lost = result(log, true); } catch (error) { if (error.message !== "lost") throw move(error); }
+    if (log.value.load() !== 3) throw new Error("loss");
+    { const kept = result(log, false); if (log.value.load() !== 3) throw new Error("early"); }
+    if (log.value.load() !== 4) throw new Error("result");
+    log.value.store(0);
+    await hold(copy(log));
+    if (log.value.load() !== 1) throw new Error("end");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd,timeout:60000});
+    execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
+});

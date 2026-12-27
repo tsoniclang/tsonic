@@ -30,6 +30,7 @@ internal static partial class Measure
         "caught" => (1.50, "The fault owns its message through each catch read and release."),
         "floatText" => (1.50, "Check the shortest digits for exponent conversion and return an owned text."),
         "items" => (1.40, "Restore the cursor only after Current succeeds and consume it on failure."),
+        "labelledBreak" => (2.95, "Copy and end one strong claim per row. Hand uses a CLR reference. See countedBreak for the same claim."),
         "cuts" => (3.00, "Two positions retain and release the source and the slice validates both positions. Hand uses integer offsets."),
         _ => (1.10, "")
     };
@@ -38,7 +39,7 @@ internal static partial class Measure
         where T : IEquatable<T>
     {
         var (limit, reason) = Budget(name);
-        if (!(limit >= 1 && limit <= (name == "cuts" ? 3.00 : 1.50)) || (limit > 1.10 && string.IsNullOrWhiteSpace(reason)))
+        if (!(limit >= 1 && limit <= (name == "cuts" ? 3.00 : name == "labelledBreak" ? 2.95 : 1.50)) || (limit > 1.10 && string.IsNullOrWhiteSpace(reason)))
             throw new ArgumentException(name + " has an invalid budget");
         T expected = hand();
         if (!expected.Equals(generated())) throw new Exception(name + " disagrees with handwritten C#");

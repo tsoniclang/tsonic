@@ -6,7 +6,7 @@ import { ClosingBody, Raising, Value } from "@core/bodies/ways";
 import type { ScopeId } from "@core/storage/marks";
 import { Call } from "@core/operations/call";
 import { call } from "../operations/call.js";
-import { append, forwardResult } from "../slots/append.js";
+import { append, forwardStore } from "../slots/append.js";
 import { Write } from "@core/operations/transfer";
 import { Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
@@ -69,7 +69,7 @@ function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<
         let item = transfer(plan.shapes, plan.code, work.write, write);
         if (item === null) throw new Error("Missing installation address");
         if (replace !== null && is<FirstStore>(plan.code.replaced(replace))) {
-            if (forwardResult(plan, work.write, routine, item)) return;
+            if (forwardStore(plan, work.write, routine, item)) return;
             item.install = false;
         }
         routine.statements.add(move(item));

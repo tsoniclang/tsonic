@@ -1,3 +1,4 @@
+using Claim = Tsonic.Generated.Shared<int, Tsonic.Generated.PlainItems<int>>;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -183,6 +184,37 @@ internal static partial class Hand
         next:;
         }
         return sum;
+    }
+
+    // Same loop with the explicit claim and both possible departures.
+    internal static int CountedBreak(int count, int seed)
+    {
+        Claim[] items = [Claim.Create(seed, false), Claim.Create(seed + 2, false)];
+        try
+        {
+            int sum = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                int stop = (i + seed) & 15;
+                for (int r = 0; r < 3; ++r)
+                {
+                    var part = items[(sum >> 3) & 1].Copy();
+                    try
+                    {
+                        for (int c = 0; c < 4; ++c)
+                        {
+                            sum += (part.Data + c) & 15;
+                            if (r * 4 + c == stop) goto next;
+                        }
+                        sum += r;
+                    }
+                    finally { part.End(); }
+                }
+            next:;
+            }
+            return sum;
+        }
+        finally { items[1].End(); items[0].End(); }
     }
 
     internal static string FloatText(double x) => x.ToString("R", CultureInfo.InvariantCulture);
