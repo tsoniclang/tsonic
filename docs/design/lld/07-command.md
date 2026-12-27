@@ -54,6 +54,8 @@ or writes `package.json`.
 Give part 1 empty application choices. For libraries pass ordered `ByName(root, name)` requests or all published `ById` entries when the filter is absent. Report P24’s first issue, including `Repeated`, at its zero-based position or whole request for null.
 
 - `check` finds everything that `build` finds and writes nothing.
+- On both hosts `exported(path)` returns the names and the file paths read to resolve them. Record each requested file spelling before collapsing aliases by real path. Include explicit and star re-exports, also through a symlink. Omit Node built-ins. The Mojo reader process sends the same two lists. In `links` pass each path to `output.uses` in discovery order. Shared part 21 checks both spellings and real paths.
+- If `bell.mjs` re-exports `now` from inside `out/js`, require FILE04 on check, including through a link. Keep that output untouched. Exercise a link inside the output to a file outside as well.
 - The rounds in which sources are found, the comparison of a folder with what would be written, and the exchange of the output folder are in part 21 of the specification.
 - `target` asks the backend with `emitJavaScript`. When the emission has an internal error, the adapter calls `output.fail` with its message and cause, then returns so the command reports a compiler defect and exits with 3. A refusal of the program has a code of [section 5 of the high-level design](../HLD.md#5-limits-and-refusals) and is printed like one of the frontend. Nothing is written then.
 - `build` does not run the output. An application ends with `node out/js/start.mjs`, using the shared `output/line` formatter with the actual path of the launcher. A library has no next command.
