@@ -479,6 +479,11 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 
 ### Release archives
 
+The frontend and all four backend development manifests set `"private": true`.
+Their bootstrap commands and compiler APIs are for local builds and tests.
+Only the separate launcher and the staged backend and binary manifests
+define the compiler packages for publication.
+
 `launcher/archives.mjs` accepts a snapshot of the repositories and the four native installations.
 Pass the JavaScript and Mojo installations, their runtime library and notice directories,
 then the C# and Rust installations. Use a fresh folder under `.temp` for each run.
