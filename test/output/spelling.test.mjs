@@ -241,3 +241,14 @@ test("the generated reader confines the remaining raw group allowances to statem
     }
     assert.doesNotMatch(reader, /#!\[allow\(unused_parens\)\]/);
 });
+
+test("scalar calls and direct results use their granted expressions", () => {
+    const { diagnostic, project } = emit(`
+        function triple(n: int32): int32 { return n * 3; }
+        export function calc(n: int32): int32 { return triple(n) + triple(n + 1); }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /return \(\w+\)\.wrapping_mul\(3i32\);/);
+    assert.match(body, /return .*\.wrapping_add\(/);
+    assert.equal(body.match(/crate::m0::\w+\(/g)?.length, 2);
+});

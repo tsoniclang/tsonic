@@ -13,10 +13,12 @@ import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { late, nesting, Site, type Original, type Nesting } from "@program/reads/nesting";
-import type { Action } from "@core/bodies/release";
+import { type Action, Caller, Possible } from "@core/bodies/release";
+import { Value } from "@core/bodies/ways";
+import { ScalarConstant } from "@core/storage/constant";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
 import { Bound, below, Arithmetic, Compare, Unary, Not, Convert, Test } from "@core/operations/compute";
-import { Advance, Await, Choose, Produce } from "@core/operations/control";
+import { Advance, Await, Choose, Leave, Produce, ReturnExit } from "@core/operations/control";
 import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
@@ -26,7 +28,7 @@ import { IdList } from "@base/identity/list";
 import type { Program } from "@program/rows/program";
 import { Callee, usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
-import { InputSlot, isLocal, isTemporary, type Slot } from "@core/storage/slot";
+import { InputSlot, isLocal, isResult, isTemporary, type Slot } from "@core/storage/slot";
 import { ElementStep, FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import { wholeSlot, type Fillers } from "@core/bodies/fillers";
@@ -37,6 +39,46 @@ import { Error, is, move, type borrow, type origins, type mut, type uint32 } fro
 // keep their names, in particular a pending result or a checked failure.
 function scalar(operation: Operation): boolean {
     return is<Arithmetic | Unary | Convert | Not | Compare>(operation);
+}
+
+function scalarValue(program: Program, slot: Slot): boolean {
+    const kind = program.types.kind(slot.type);
+    return !slot.content.mutable() && (kind.numeric() || kind.same(kindBoolean));
+}
+
+function scalarCall(program: Program, code: Verified, layout: Layout, call: Call): boolean {
+    const target = call.target;
+    const result = call.result;
+    if (!is<Id<InstanceKey>>(target) || result === null || layout.selection.failures.body(target.position)) return false;
+    const form = program.instance(target).form;
+    if (form.waits || form.yields || !scalarValue(program, code.body.slot(result))) return false;
+    for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+        const input = code.body.taken(code.body.at(call.inputs, i));
+        if (is<Id<Slot>>(input)) {
+            if (!scalarValue(program, code.body.slot(input))) return false;
+        } else if (!is<ScalarConstant>(program.value(input))) return false;
+    }
+    return true;
+}
+
+// The handoff to Leave and the use in the emitted return coincide
+// only on a direct route. Keep the result saved over any action.
+function directReturn(code: Verified, id: OperationId, slot: Id<Slot>): boolean {
+    const op = code.body.row(id).operation;
+    if (!is<Leave>(op) || !is<ReturnExit>(op.exit)) return false;
+    const starts = code.starts(id);
+    let found = false;
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const answer = code.answer(code.at(starts, i));
+        if (!is<Possible>(answer)) continue;
+        const route = code.route(answer.route);
+        const exit = route.to;
+        if (route.first !== null || !is<Caller>(exit)) return false;
+        const result = exit.result;
+        if (!is<Value>(result) || !result.slot.same(slot)) return false;
+        found = true;
+    }
+    return found;
 }
 
 // For a granted call input keep the original address in read slots all
@@ -159,7 +201,7 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
         if (is<Call>(operation) && is<Id<InstanceKey>>(operation.target)
             && layout.selection.bodies.instance(operation.target) === slots.body) slots.callsSelf = true;
         if (is<Advance>(operation) && is<Produce>(operation.item)) slots.producers.replace(operation.source.position, 1);
-        let suffix = scalar(operation) || is<Choose | Write | Call>(operation);
+        let suffix = scalar(operation) || is<Choose | Write | Call | Leave>(operation);
         const reads = code.uses(id);
         for (let j = reads.count; j > 0; j -= 1) {
             const read = code.use(code.at(reads, j - 1));
@@ -184,11 +226,12 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
             const producer = at.producer;
             const made = code.body.row(producer).operation;
             const address = is<Call>(operation) && !is<BuiltInTarget>(operation.target) && is<Borrow>(made);
-            let plain = scalar(made) || is<Test>(made) || (is<Choose>(operation) && is<Write>(made));
-            if (is<Copy>(made) && (scalar(operation) || is<Choose>(operation))) {
-                const type = code.body.slot(made.result).type;
-                const kind = program.types.kind(type);
-                plain = (kind.numeric() || kind.same(kindBoolean)) && !layout.releasing.has(type);
+            let plain = scalar(made) || is<Test>(made);
+            if (is<Write>(made)) plain = is<Choose | Leave>(operation);
+            if (is<Call>(made)) plain = !is<Leave>(operation) && scalarCall(program, code, layout, made);
+            if (is<Copy>(made)) {
+                const slot = code.body.slot(made.result);
+                plain = scalarValue(program, slot) && !layout.releasing.has(slot.type);
             }
             if ((!address && !plain) || code.fails(producer)) {
                 suffix = false;
@@ -329,12 +372,16 @@ export class Uses {
 
     spares(id: OperationId): boolean { return this.placement.spares(id); }
 
-    predicate(code: Verified, id: OperationId, row: Write): boolean {
+    placedStore(program: Program, code: Verified, id: OperationId, row: Write): boolean {
         if (!this.nested(id)) return false;
         const target = wholeSlot(code.body, row.place);
-        if (target === null || !isTemporary(code.body.slot(target))) return false;
+        if (target === null) return false;
         const producer = this.fillers.source(target);
-        return producer !== null && producer.same(id);
+        if (producer === null || !producer.same(id)) return false;
+        const slot = code.body.slot(target);
+        if (isTemporary(slot)) return true;
+        if (!isResult(slot) || !scalarValue(program, slot) || !slot.content.owned()) return false;
+        return directReturn(code, new Id<OperationRow>(this.consumers.at(id.position) - 1), target);
     }
 
     // Count towards the outer use. Every chain is split before the printer

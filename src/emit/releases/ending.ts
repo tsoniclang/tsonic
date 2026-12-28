@@ -357,9 +357,10 @@ export class Ending {
         if (!is<Write>(write)) throw new Error("Expected checked install");
         const store = transfer(tree, this.frame, this.program, this.code, write);
         if (store === null) throw new Error("Missing Rust installation");
-        if (is<Store>(store) && this.frame.uses.predicate(this.code, work.write, write)) {
+        if (is<Store>(store) && this.frame.uses.placedStore(this.program, this.code, work.write, write)) {
             const place = tree.expressions.at(store.place);
-            if (is<Variable>(place)) {
+            const root = this.code.body.place(write.place).root;
+            if (is<Variable>(place) && is<Id<Slot>>(root) && !this.frame.pending(this.code, root)) {
                 tree.substitute(place.name, store.value);
                 return;
             }
