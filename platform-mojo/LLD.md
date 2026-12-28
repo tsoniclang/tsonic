@@ -473,3 +473,7 @@ values, zero and empty names. Common owns the nominal HostFailure and HostKind.
 Executor.enter invokes the body once on this thread with the receiver as
 its executor. Close once after all work, including on failure. End the thread
 only in its outermost exit handler, never between jobs or on leaving an entry.
+
+The start job requests a fresh executor. The checked caller supplies the
+launch wrapper when needed. The native thread runs the supplied job once
+and retires thread slots at exit. It does not wrap or inspect the job.
