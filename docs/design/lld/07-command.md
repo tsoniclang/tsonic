@@ -16,7 +16,7 @@ package folder, even when several paths identify the same installation.
 | File in `command/` | Owns |
 | --- | --- |
 | `main.ts` | Create one target per run. Hand words to shared `run`, return its status. |
-| `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, ending `.cs`. Route each phase and deliver emission to Output. |
+| `target.ts` | Implement `Target` with name `csharp`, program `tsonic-csharp` and version, source ending `.cs`. Route each phase and deliver emission to Output. |
 | `manifest.ts` | Supply C# manifest fields with the shared command JSON functions. |
 | `settings.ts` | Read requested public names. No .NET options. |
 | `describe.ts` | Translate questions and metadata results into `Answer` operations. |
@@ -50,11 +50,11 @@ The equivalent object form below gives the output explicitly.
         "exports": { "src/area.ts": ["area", "perimeter"] }
     } } }
 
-Use the shared `source`, `files`, `native`, `ambient`, `internal`, `name` and
-`main` fields. A source can be `src/text/render.ts`, its target form
-`src/text/render.csharp.ts`, the [native file](06-libraries.md) `src/text/render.cs`
-and its facts `src/text/render.rules.json` with the default patterns. Write
-`./text/render` in an import. Only the shared compiler compares the common
+Use shared `source`, `files`, `autoImport`, `internal`, `name` and `main`.
+Import `./text/render` for a Tsonic source with a possible
+`render.csharp.ts` selection. Import `./text/render.cs` for an
+[explicit native source](06-libraries.md#8-common-step).
+Only the shared compiler compares the common
 header with the target file. `global.json` selects the SDK. Tsonic library versions belong
 in package.json. Install them through npm on every target. Each native
 project declares its own .NET dependencies and versions for NuGet. Use MSBuild properties for
@@ -144,12 +144,8 @@ CSHARP_PROJECT once with all missing XML lines or the corrective command. Use th
 installed SDK to read the framework, Features and Compile
 items in one evaluation. Accept inherited settings. Refuse a Compile item
 under the application’s node_modules with its full path and the removal
-line. Inspect reached native files only during emit. Match the provider's
-file-scoped namespace by SDK syntax, ignoring comments and whitespace.
-For a library's own native file, check its namespace against the package
-name already read for the public output. Read the root manifest once.
-If this provider needs a name and none was given, locate the declaration
-and ask for the name in package.json. An unused file needs no name.
+line. Inspect explicit native source imports with the SDK during
+description. Bind the resulting assembly symbols during emission.
 Filter prior output before resolving Compile paths. An explicit generated/Start.cs
 does not exist before the first build.
 Never run build targets or infer evaluated values from raw XML.

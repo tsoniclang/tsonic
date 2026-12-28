@@ -362,83 +362,48 @@ by assemblyInstance. Select Managed for a handle declared in that instance.
 File declarations also have external IDs. They retain their provider's
 typed representation. Any raw pointer use belongs to the package of part 10.
 
-## 8. Native files
-A local operation needs three files. The declaration is `src/text/render.ts`.
+## 8. Common step
 
-    export declare function width(value: string): uint32;
+Import a source by its explicit relative name including `.cs`. Use the
+same SDK metadata, selected identity, conversions and signature checks
+as for a referenced assembly. Restrict each file's exports to the types
+declared there. Add the actual source once to its project. Neither a
+matching stem nor a package name supplies a declaration. A declaration
+without a described operation, a checked runtime binding or a foreign
+binding has no implementation. Report CSHARP_LINK at its use. Keep
+package roots for dependencies and native images. Use the shared
+`autoImport` list verbatim, with language defaults only when omitted.
 
-`src/text/render.rules.json`
-
-    {
-      "width": {
-        "thread": "any", "requires": "nothing", "fails": false,
-        "inputs": [{ "keeps": false, "escapes": "no" }]
-      }
-    }
-
-`src/text/render.cs`
-
-    public static class text_render
-    {
-        public static uint width(string value) => (uint)value.Length;
-    }
-
-Here `width` counts UTF-16 units in a non-null string. A borrowed input
-needs `"escapes": "no"` or a result origin.
-
-Compile the file with the generated sources in the [user project](07-command.md).
-Use the native project settings for the physical path. The rules file shares the native
-file's stem. A target-specific module `render.csharp.ts` has the same logical
-id as `render.ts`.
-
-* Native program files use the global namespace. Each native library file
-  declares one file-scoped namespace for its npm package. This applies to
-  the root library project and installed packages alike. Remove the initial
-  `@`, split on `/`, replace characters outside the C# identifier alphabet
-  with `_`, prefix a leading digit with `_` and escape keywords with `@`.
-  Join segments with dots. For example, `@tsonic/node-csharp` declares
-  `namespace tsonic.node_csharp;`. Report CSHARP_LINK with the required
-  namespace for a missing or mismatched declaration. Refer to package
-  suppliers by their full name, such as `global::tsonic.node_csharp.timers`.
-  If different linked npm names produce one namespace, report CSHARP_LINK
-  with both names. Generated public exports retain the encoded namespace
-  from part 01. These readable names apply only to native suppliers.
-  A copy in another package defines distinct CLR types.
-* Use one C# identifier alphabet for suppliers, package parts and metadata. In preparation
-  check the compact character ranges in layout/platform.ts against the pinned SDK's SyntaxFacts.
-  Derive a class from the module path without its extension. Replace non-parts by `_`,
-  prefix `_` for a continuation at the start, escape keywords with `@`. Keep `café` distinct from `caf_`.
-  Thus `a.cs` and `a/b.cs` supply `a` and `a_b`. Reject collisions within an
-  assembly, including `a_b.cs` beside `a/b.cs`. Different package namespaces may reuse the same class name.
-* Functions are public static methods of the same name. A declared class
-  is a public nested type with its declared name. Bind its constructors,
-  methods, static members and fields on that type. Type parameters correspond
-  by position. Compare actual substitutions and constraints for every use.
-  Before writing, check visible fields of reached named native types with
-  the SDK Roslyn reader. Bind closed field types and require a public instance
-  member. Report CSHARP_LINK at the declared field for absence or mismatch.
-  Use `Field.restricted` to skip private containment slots, independently
-  of `readonly`. Positional tuple products need no named type. The prepared SDK inspector never builds or runs supplier code.
-  A declared owner with platform release supplies an immediate `Dispose()`.
-  For a consuming owner argument, save the managed object in a local.
-  Convert all arguments in order before detaching any owned handles.
-  A conversion failure leaves cleanup with the adapter. Once detached,
-  the native callee owns disposal on success and failure. An absent
-  optional value has no handle. Borrowed arguments never detach.
-  Keep private state in static fields. Loading cannot have observable effects.
-* Generate a direct qualified call from the declaration with the closed
-  argument and return types, passing conventions and callback conversions.
-  Emit a source line for the Tsonic use. The SDK checks C# accessibility,
-  overload resolution and conversion when the user compiles. A missing
-  file, colliding suppliers or unsupported declaration gives CSHARP_LINK.
-  The native author remains responsible for declared behavior and facts.
-  Use `Class.member(types)` or `Class.constructor(types)` in the rules file
-  for overloads. The shared command reads facts once per file. Attributes
-  on a package cannot silently override the file.
-* For a shape that cannot cross directly, keep the public API in Tsonic
-  and declare a narrower native operation in a private module. For instance
-  pass primitive fields and construct the program's class in Tsonic. A
-  callback is an argument. The C# file never names a generated type.
+* For a static literal field of a CLR enum returning exactly that enum,
+  report fixed, total, non-reentrant and without a precondition. Keep its
+  field identity, native width and evaluation point. Print `FileMode.Create`.
+  Properties, ordinary fields and payload constructors remain operations.
+  Put method and constructor input attributes on the parameter named by
+  the shared subject in the exported declaration. Skip the receiver when
+  numbering written inputs. Never apply the marker to the forwarding call.
+* Carry `char` as `uint`. Text advance already produces the verified scalar
+  bits. Preserve these bits from literals to switches, ordering, zero
+  initialization and `.code`. Use four bytes in arrays and records.
+  Convert `code8` through a checked signed eight-bit bound and `code16`
+  through a checked unsigned sixteen-bit bound. Above 127 or 65535
+  respectively take the conversion-range failure at the call, with
+  normal unwinding. Keep CLR System.Char a UTF-16 code unit with the
+  uint16 surface, converting at the boundary. Omit indistinguishable
+  overloads with a reason.
+* The platform hash engine alone uses a privately owned, independently
+  disposable hash state. Demand an explicit trusted proof for that
+  provider. Its factory and snapshot each return a fresh owner with
+  platform release, transfer allowed, sharing forbidden. Admit no
+  implicit copy, raw handle escape or other producer. Adopt the result
+  once, dispose on failed adoption and release once on final cleanup.
+  Keep the guard of the private mutex across each append, snapshot and
+  digest. Ordinary IncrementalHash references have no transfer proof.
+* In the generated body, express comparison of a stable floating value
+  with itself by its NaN predicate or the negation. Never fold distinct
+  reads of a place or repeat effects. Keep activation storage only for
+  materialized slots. A loan replaced by its binding needs no independent
+  unassigned field. Preserve storage for inputs, captures, results,
+  surviving addresses and cleanup on all exits.
 
 ## 9. Left out
 A selected .NET overload must be expressible unambiguously by explicit type
