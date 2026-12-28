@@ -1,3 +1,4 @@
+import { names as privateNames } from "./plan.mjs";
 import { tokenClass } from "./resources.mjs";
 import { argument, writer } from "./encode.mjs";
 import { decodeResult, typesOf } from "./unpack.mjs";
@@ -200,16 +201,18 @@ function report(info) {
 function reader(row, index, context) {
     const params = row.inputs.map(input => input.name + ": " +
         (input.mode === "read" ? input.label : input.mode + "<" + input.label + ">"));
-    const lines = [zeroed(row.capacity)];
+    const { local } = context;
+    const reply = local("reply");
+    const lines = [zeroed(row.capacity, reply)];
     const args = row.inputs.flatMap(input => argument(input, lines, context));
-    args.push("reply.slice(0)", String(row.capacity));
+    args.push(reply + ".slice(0)", String(row.capacity));
     lines.push("// Stable initialized ranges have exact counts. Each writable range and the fresh reply are exclusive.");
-    lines.push("const status = unsafe(() => entry" + index + "(" + args.join(", ") + "));");
+    lines.push("const " + local("status") + " = unsafe(() => " + local("entry" + index) + "(" + args.join(", ") + "));");
     const { result } = row;
     lines.push(...(decodeResult(result, context)));
     const body = row.fallible ? lines : [
         "try {", ...lines.map(line => "    " + line),
-        "} catch (error) {", '    stop("Damaged shared service at ' + row.key + '");', "}"
+        "} catch (" + local("error") + ") {", "    " + local("stop") + '("Damaged shared service at ' + row.key + '");', "}"
     ];
     return [
         "export function " + row.name + "(" + params.join(", ") + "): " + result.label + " {",
@@ -225,23 +228,25 @@ function moduleText(rows, wire, resources, support) {
     const methods = [];
     if (rows.some(([, row]) => row.result.owners)) imports.get("response").push("takePayload", "discard", "commit");
     const module = rows[0][1].parts.join(".");
-    const { aliases, bits, handles } = typesOf(rows);
+    const { aliases, bits, handles, labels } = typesOf(rows);
+    const authored = rows.flatMap(([, row]) => [row.name, ...row.inputs.map(input => input.name)]);
+    const local = privateNames([...authored, ...labels, ...handles]);
     for (const width of bits) support.bits.add(width);
     if (handles.size) {
         const names = [...handles];
         if (rows.some(([, row]) => row.result.owners)) {
             for (const name of names) methods.push([
-                "function decode" + name + "(reader: mut<Reader>): " + name + " {",
+                "function " + local("decode" + name) + "(reader: mut<" + local("Reader") + ">): " + name + " {",
                 "    const slot = reader.unsigned(8);", "    const turn = reader.unsigned(8);",
                 '    if (slot === 0 || turn === 0) throw new Error("Invalid owner");',
                 "    return new " + name + "(slot, turn);", "}", ""
             ].join("\n"));
         }
-        if (rows.some(([, row]) => row.result.fixedOwners)) {
+        if (rows.some(([, row]) => row.result.fixedOwners || row.result.kind === "resource")) {
             for (const name of names) methods.push([
-                "function decode" + name + "At(reply: Slice<uint8>, at: uint32): " + name + " {",
-                "    const slot = unsigned(reply, at, 8);", "    const turn = unsigned(reply, at + 8, 8);",
-                '    if (slot === 0 || turn === 0) stop("Invalid service owner");',
+                "function " + local("decode" + name + "At") + "(reply: Slice<uint8>, at: uint32): " + name + " {",
+                "    const slot = " + local("unsigned") + "(reply, at, 8);", "    const turn = " + local("unsigned") + "(reply, at + 8, 8);",
+                '    if (slot === 0 || turn === 0) ' + local("stop") + '("Invalid service owner");',
                 "    return new " + name + "(slot, turn);", "}", ""
             ].join("\n"));
         }
@@ -249,7 +254,7 @@ function moduleText(rows, wire, resources, support) {
         const own = resources.filter(item => item.module === module).map(item => item.label);
         if (own.length) methods.push('export { ' + own.join(", ") + ' } from "' + wire + 'handles";');
     }
-    const context = { index: 0, helpers: [], generated: new Map() };
+    const context = { local, index: 0, helpers: [], generated: new Map() };
     imports.set("reader", ["Reader"]);
     if (bits.size) imports.set("bits", [...bits].flatMap(n => ["floatOf" + n, "bitsOf" + n]));
     for (const [index, row] of rows) {
@@ -262,8 +267,12 @@ function moduleText(rows, wire, resources, support) {
         support.writer = true;
         imports.set("writer", ["putWord", "putBytes"]);
     }
+    function imported(name) {
+        return name === local(name) ? name : name + " as " + local(name);
+    }
     const header = [...imports].map(([name, bindings]) =>
-        'import { ' + [...new Set(bindings)].join(", ") + ' } from "' + wire + name + '";');
+        'import { ' + [...new Set(bindings)].map(name === "handles" ? value => value : imported).join(", ") +
+        ' } from "' + wire + name + '";');
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }
 

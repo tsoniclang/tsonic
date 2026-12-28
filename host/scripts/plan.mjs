@@ -72,6 +72,19 @@ function requireBinding(entry, binding) {
     if (entry.result.mode !== "owned") throw Error("borrowing result");
 }
 
+export function names(authored) {
+    const reserved = new Set(authored);
+    const generated = new Map();
+    return key => {
+        if (generated.has(key)) return generated.get(key);
+        let local = key;
+        for (let i = 1; reserved.has(local); i++) local = key + "_" + i;
+        generated.set(key, local);
+        reserved.add(local);
+        return local;
+    };
+}
+
 function describe(key, entry, binding, read, symbols) {
     requireBinding(entry, binding);
     const parts = moduleName(entry.module).split(".");
@@ -79,8 +92,11 @@ function describe(key, entry, binding, read, symbols) {
     if (!parts.every(segment => /^[\p{ID_Start}_][\p{ID_Continue}-]*$/u.test(segment))) {
         throw Error("invalid module path");
     }
+    const authored = entry.inputs.map(part => part.name).filter(Boolean);
+    if (new Set(authored).size !== authored.length) throw Error("Duplicate parameter name");
+    const local = names(authored);
     const inputs = entry.inputs.map((part, i) => {
-        const name = part.name || "input" + i;
+        const name = part.name || local("input" + i);
         if (part.restricted) throw Error(name + " restricted input");
         const shape = read(part.type, name);
         return { shape, name, mode: part.mode, rust: binding.types[i] };
