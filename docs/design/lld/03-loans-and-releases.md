@@ -84,6 +84,19 @@ Never combine alternatives into an invented alias or permission.
    its uses. Each crossing carries its evaluated path, creator, cursor
    and live parts. Part 5 owns timing.
 
+A plain record containing only scalar values and mutable scalar loans
+can itself be the stack context. Require that all occurrences fit a
+synchronous activation, every address field is initialized directly
+from a location, and no collection, nested field, closure, exported
+value, dispatch, return or suspension needs to store it. Construct
+the record at its original evaluation point with a CLR ref field for
+each location. A read or write follows that ref directly. A value copy
+of this record copies the locations. Scope the local to the activation.
+Keep a single representation of the closed record throughout the
+program. If a use requires a longer lifetime, apply the managed backing
+rules above. Test both a public ref through a local record and a
+separate retained record from a managed owner.
+
 A synchronous public slice of an exact scalar enters as Span or
 ReadOnlySpan. Trace its uses through copies, reborrows, windows,
 arguments, returns and dispatch parameters. Choose the CLR span at
