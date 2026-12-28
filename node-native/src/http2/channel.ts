@@ -1,4 +1,4 @@
-import { isEmpty, toBytes } from "common:text";
+import { isEmpty, parseUint32, toBytes } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import { EventSubscription } from "../events";
 import { busyReadMessage, prematureCloseMessage, writeAfterEndMessage } from "../stream/state";
@@ -19,7 +19,7 @@ function outgoing(stream: StreamPlatform, block: Block, end: boolean): void {
 }
 
 function status(block: Block): uint32 {
-    const code = uint32.parse(block.status) ?? 0;
+    const code = parseUint32(block.status) ?? 0;
     if (code < 100 || code > 599) {
         throw new Error("ERR_HTTP2_STATUS_INVALID: Invalid status code " + block.status);
     }

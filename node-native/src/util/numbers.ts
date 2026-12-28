@@ -1,4 +1,4 @@
-import { fromBytes, join, toBytes, trim } from "common:text";
+import { fromBytes, join, parseFloat64, toBytes, trim } from "common:text";
 export function inspectNumber(value: float64, separator: boolean): string {
     if (value !== value) return "NaN";
     const posInf: float64 = 1.0 / 0.0;
@@ -15,7 +15,7 @@ export function inspectNumber(value: float64, separator: boolean): string {
 }
 
 export function numericField(text: string, spec: uint32): float64 {
-    const value = float64.parse(text.trim()) ?? (0.0 / 0.0);
+    const value = parseFloat64(text.trim()) ?? (0.0 / 0.0);
     // A float64 at or above 2^52 in magnitude already has no fraction.
     if (spec !== 105 || value === 0.0 || !(value > -4503599627370496.0 && value < 4503599627370496.0)) return value;
     return float64(int64(value));
