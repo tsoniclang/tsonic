@@ -1,7 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Convert } from "@core/operations/compute";
-import { domainBFloat16, domainFloat16, domainFloat32, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
+import { domainBFloat16, domainFloat16, domainFloat32, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt128, domainUInt8,
     type NumericDomain } from "@names/declarations/standard";
 import { Error, is, type mut } from "@platform/core";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
@@ -105,7 +105,7 @@ function unsigned(domain: NumericDomain): NumericDomain {
     if (domain.same(domainInt8)) return domainUInt8;
     if (domain.same(domainInt16)) return domainUInt16;
     if (domain.same(domainInt32)) return domainUInt32;
-    return domainUInt64;
+    return domain.same(domainInt64) ? domainUInt64 : domainUInt128;
 }
 
 // `>>>` fills with zeros: Mojo does that for an unsigned type.

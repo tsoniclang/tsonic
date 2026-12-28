@@ -140,9 +140,9 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
 // to the inferred source width of one. Only the result DType is explicit.
 export function scalarCasts(): Overload[] {
     let result: Overload[] = [];
-    for (const width of ["8", "16", "32", "64"]) {
+    for (const width of ["8", "16", "32", "64", "128"]) {
         let names: string[] = [];
-        for (const type of wholeNumbers) if (type.endsWith(width)) names.add(type.lower());
+        for (const type of wholeNumbers) if (type === `Int${width}` || type === `UInt${width}`) names.add(type.lower());
         for (const type of floats) if (type.endsWith(width)) names.add(type.lower());
         const choices = names.join(" | ");
         for (const name of names) {

@@ -99,7 +99,7 @@ function element(program: Program, rows: Body, fillers: Fillers, call: Call, pos
     const kind = program.types.kind(rows.slot(root).type);
     if (!kind.same(kindList) && !kind.same(kindArray)) return null;
     const index = program.value(key);
-    return is<ScalarConstant>(index) ? new Element(root, index.value.bits.low, position, value) : null;
+    return is<ScalarConstant>(index) ? new Element(root, index.value.bits.word3, position, value) : null;
 }
 
 // Avoid constructing a producer table in a body without any candidate calls.

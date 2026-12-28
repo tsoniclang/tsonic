@@ -36,15 +36,15 @@ struct TextPiece[O: ImmOrigin](Piece):
         unsafe_memcpy(dest=to, src=self.text.unsafe_ptr(), count=self.text.byte_length())
 
 
-struct DigitsPiece(Piece):
+struct DigitsPiece[D: DType](Piece):
     """An integer. The digits are found from the last one, so their number has to be known first."""
 
-    var magnitude: UInt64
+    var magnitude: Scalar[Self.D]
     var negative: Bool
     var digits: Int
 
     @always_inline
-    def __init__(out self, magnitude: UInt64, negative: Bool):
+    def __init__(out self, magnitude: Scalar[Self.D], negative: Bool):
         self.magnitude = magnitude
         self.negative = negative
         self.digits = 1
@@ -77,10 +77,13 @@ def piece[O: ImmOrigin](text: StringSpan[O]) -> TextPiece[O]:
     return TextPiece(text)
 
 
+comptime DigitWord[D: DType] = DType.uint128 if D == DType.int128 or D == DType.uint128 else DType.uint64
+
+
 @always_inline
-def digits[D: DType](value: Scalar[D]) -> DigitsPiece:
-    var bits = value.cast[DType.uint64]()
-    return DigitsPiece(0 - bits, True) if value < 0 else DigitsPiece(bits, False)
+def digits[D: DType](value: Scalar[D]) -> DigitsPiece[DigitWord[D]]:
+    var bits = value.cast[DigitWord[D]]()
+    return DigitsPiece[DigitWord[D]](0 - bits if value < 0 else bits, value < 0)
 
 
 @always_inline

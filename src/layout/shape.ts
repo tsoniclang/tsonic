@@ -1,4 +1,4 @@
-import { domainBFloat16, domainFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
+import { domainBFloat16, domainFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt128, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt128, domainUInt8,
     type NumericDomain } from "@names/declarations/standard";
 import { Error, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -6,16 +6,16 @@ import { kindAbsence, kindBoolean, kindChar, kindEntry, kindError, kindIndex, ki
     kindVoid, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeFailure, runtimeMatch, type RuntimeName, runtimePosition, runtimeRegExp, runtimeUnknown } from "../runtime/catalog.js";
-import { type Intrinsic, intrinsicInt, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, intrinsicFloat32, intrinsicFloat64, intrinsicInt16, intrinsicInt32, intrinsicInt64, intrinsicInt8,
-    intrinsicNever, intrinsicNoneType, intrinsicString, intrinsicUInt16, intrinsicUInt32, intrinsicUInt64,
-    intrinsicUInt8, numberBFloat16, numberFloat16, numberFloat32, numberFloat64, numberInt16, numberInt32, numberInt64, numberInt8, type NumberName, numberUInt16,
-    numberUInt32, numberUInt64, numberUInt8 } from "../tree/intrinsic.js";
+import { type Intrinsic, intrinsicInt, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, intrinsicFloat32, intrinsicFloat64, intrinsicInt16, intrinsicInt32, intrinsicInt64, intrinsicInt128, intrinsicInt8,
+    intrinsicNever, intrinsicNoneType, intrinsicString, intrinsicUInt16, intrinsicUInt32, intrinsicUInt64, intrinsicUInt128,
+    intrinsicUInt8, numberBFloat16, numberFloat16, numberFloat32, numberFloat64, numberInt16, numberInt32, numberInt64, numberInt128, numberInt8, type NumberName, numberUInt16,
+    numberUInt32, numberUInt64, numberUInt128, numberUInt8 } from "../tree/intrinsic.js";
 import { dispatched, scalar, scalarUnion } from "./union.js";
 
 export function nativeCount(program: Program, type: TypeId): uint32 | null {
     if (!program.types.kind(type).same(kindStaticValue)) return null;
     const value = program.types.staticValue(type);
-    return value.kind.same(kindUInt32) ? value.bits.low : null;
+    return value.kind.same(kindUInt32) ? value.bits.word3 : null;
 }
 
 export function numberKind(domain: NumericDomain): NumberName {
@@ -23,10 +23,12 @@ export function numberKind(domain: NumericDomain): NumberName {
     if (domain.same(domainInt16)) return numberInt16;
     if (domain.same(domainInt32)) return numberInt32;
     if (domain.same(domainInt64)) return numberInt64;
+    if (domain.same(domainInt128)) return numberInt128;
     if (domain.same(domainUInt8)) return numberUInt8;
     if (domain.same(domainUInt16)) return numberUInt16;
     if (domain.same(domainUInt32)) return numberUInt32;
     if (domain.same(domainUInt64)) return numberUInt64;
+    if (domain.same(domainUInt128)) return numberUInt128;
     if (domain.same(domainFloat16)) return numberFloat16;
     if (domain.same(domainBFloat16)) return numberBFloat16;
     return domain.same(domainFloat32) ? numberFloat32 : numberFloat64;
@@ -36,7 +38,9 @@ export function numberType(domain: NumericDomain): Intrinsic {
     if (domain.same(domainInt32)) return intrinsicInt32;
     if (domain.same(domainUInt32)) return intrinsicUInt32;
     if (domain.same(domainInt64)) return intrinsicInt64;
+    if (domain.same(domainInt128)) return intrinsicInt128;
     if (domain.same(domainUInt64)) return intrinsicUInt64;
+    if (domain.same(domainUInt128)) return intrinsicUInt128;
     if (domain.same(domainFloat64)) return intrinsicFloat64;
     if (domain.same(domainFloat16)) return intrinsicFloat16;
     if (domain.same(domainBFloat16)) return intrinsicBFloat16;

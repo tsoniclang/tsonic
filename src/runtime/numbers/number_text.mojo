@@ -162,12 +162,13 @@ def parsewhole[D: DType](text: String) -> Optional[Scalar[D]]:
     # The accepted integer grammar guarantees digits after the optional sign.
     var negative = bytes[0] == 0x2D
     # The largest size with this sign.
-    var limit = UInt64(Scalar[D].max)
+    comptime Word = UInt128 if D == DType.int128 or D == DType.uint128 else UInt64
+    var limit = Word(Scalar[D].max)
     if negative:
         limit = limit + 1 if D.is_signed() else 0
-    var size: UInt64 = 0
+    var size: Word = 0
     for at in range(start, len(bytes)):
-        var digit = UInt64(bytes[at] - 0x30)
+        var digit = Word(bytes[at] - 0x30)
         if size > (limit - min(digit, limit)) // 10 or digit > limit:
             return None
         size = size * 10 + digit

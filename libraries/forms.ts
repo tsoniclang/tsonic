@@ -28,7 +28,7 @@ export class Omission {
     }
 }
 
-export const wholeNumbers: string[] = ["Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64"];
+export const wholeNumbers: string[] = ["Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128"];
 export const floats: string[] = ["Float16", "BFloat16", "Float32", "Float64"];
 
 function noForm(type: TypeText): Omission { return new Omission(`the type ${type.text()} has no form in Tsonic`, true); }

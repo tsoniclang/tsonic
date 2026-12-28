@@ -32,6 +32,8 @@ def unsigned[D: DType]() -> DType:
         return DType.uint32
     if D == DType.int64:
         return DType.uint64
+    if D == DType.int128:
+        return DType.uint128
     return D
 
 
@@ -170,7 +172,7 @@ def minus[D: DType](left: Scalar[D], right: Scalar[D], place: StaticString) rais
 
 @always_inline
 def trytimes[D: DType](left: Scalar[D], right: Scalar[D]) -> Calculated[D]:
-    comptime if is_gpu() and bit_width_of[D]() == 64:
+    comptime if bit_width_of[D]() == 128 or (is_gpu() and bit_width_of[D]() == 64):
         # Bound the magnitude before multiplying. A negative result has
         # one extra unit of range, including the most negative integer.
         var limit = Scalar[D].max.cast[unsigned[D]()]()
@@ -318,12 +320,12 @@ def bfloatBits(bits: UInt16) -> BFloat16:
     return bitcast[.bfloat16](bits)
 
 
-def _rounded(value: UInt64, shift: UInt64) -> UInt64:
-    """Right shift by 1 to 56, with a single round to nearest, ties to even."""
-    var half = UInt64(1) << (shift - 1)
+def _rounded[D: DType](value: Scalar[D], shift: Scalar[D]) -> Scalar[D]:
+    """Right shift by a nonzero count below the word width, with a single round to nearest, ties to even."""
+    var half = Scalar[D](1) << (shift - 1)
     var rest = value & (2 * half - 1)
     var base = value >> shift
-    return base + UInt64(rest > half or (rest == half and base & 1 != 0))
+    return base + Scalar[D](rest > half or (rest == half and base & 1 != 0))
 
 
 def _small64[fraction: Int, bias: Int](value: Float64) -> UInt16:
@@ -360,10 +362,11 @@ def toBfloat[D: DType](value: Scalar[D]) -> BFloat16:
             return bfloatBits(UInt16(bits >> 16) | 0x40)
         return bfloatBits(UInt16((bits + 0x7FFF + ((bits >> 16) & 1)) >> 16))
     else:
-        var size = UInt64(magnitude(value))
+        comptime Word = UInt128 if bit_width_of[D]() == 128 else UInt64
+        var size = Word(magnitude(value))
         if size <= 255:
             return BFloat16(Float32(value))
-        var shift = 56 - count_leading_zeros(size)
+        var shift = Word(bit_width_of[Word.dtype]() - 8) - count_leading_zeros(size)
         var sign = UInt16(0x8000) if value < 0 else UInt16(0)
         var rounded = ((shift + 133) << 7) + _rounded(size, shift)
         return bfloatBits(sign | UInt16(rounded))
@@ -393,7 +396,7 @@ def trywhole[To: DType, From: DType](value: Scalar[From]) -> Calculated[To]:
     comptime if From == DType.float16 or From == DType.bfloat16:
         return trywhole[To](Float32(value))
     else:
-        comptime half = Scalar[From](UInt64(1) << UInt64(bit_width_of[To]() - 1))
+        comptime half = Scalar[From](UInt128(1) << UInt128(bit_width_of[To]() - 1))
         comptime above = half * 2 if To.is_unsigned() else half
         comptime below = Scalar[From](0) if To.is_unsigned() else -half
         var result = trunc(value)
@@ -418,6 +421,8 @@ def numeric_type[T: AnyType]() -> DType:
         return .int32
     elif T == Int64:
         return .int64
+    elif T == Int128:
+        return .int128
     elif T == UInt8:
         return .uint8
     elif T == UInt16:
@@ -426,6 +431,8 @@ def numeric_type[T: AnyType]() -> DType:
         return .uint32
     elif T == UInt64:
         return .uint64
+    elif T == UInt128:
+        return .uint128
     elif T == Float16:
         return .float16
     elif T == BFloat16:
