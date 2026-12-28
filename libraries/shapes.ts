@@ -84,7 +84,7 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
         let member = new Item(lib.instance, name, path + suffix, lib.instance + "::" + owner.path);
         member.link.path = path;
         const forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
-        overload(member, forms, row, false);
+        overload(member, forms, row, "");
         const trait = traits.get(row);
         if (trait !== null) {
             if (trait.isEmpty) { member.reason = "the implementing trait is private"; }
@@ -359,13 +359,14 @@ function recordRanges(lib: mut<Library>, forms: mut<Forms>, home: Home, id: stri
         if (positions.count !== 0) {
             let variant = new Item(lib.instance, name, id + suffix, "");
             variant.link.path = home.path;
-            overload(variant, forms, home.item, false);
+            overload(variant, forms, home.item, "");
             lib.add(move(variant));
         }
-        if (variadic) {
-            let promoted = new Item(lib.instance, name, id + suffix + "#int32", "");
+        if (!variadic) continue;
+        for (const tail of ["int32", "address"]) {
+            let promoted = new Item(lib.instance, name, id + suffix + "#" + tail, "");
             promoted.link.path = home.path;
-            overload(promoted, forms, home.item, true);
+            overload(promoted, forms, home.item, tail);
             lib.add(move(promoted));
         }
     }
@@ -383,7 +384,7 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     item.link.path = home.path;
     let forms = new Forms(doc, homes, inner, "", 0);
     if (kind === "function") {
-        overload(item, forms, home.item, false);
+        overload(item, forms, home.item, "");
         const valid = item.reason.isEmpty;
         lib.add(move(item));
         if (valid) recordRanges(lib, forms, home, id, name);
@@ -419,7 +420,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
         const method = j.field(row, "name");
         let member = new Item(lib.instance, method, home.path + "::" + method, item.id);
         const signature = new Forms(doc, homes, fn, name, inner);
-        overload(member, signature, row, false);
+        overload(member, signature, row, "");
         if (!member.reason.isEmpty || !member.link.receiver || member.link.unsafe) {
             item.reason = "no interface form for " + method + " " + member.reason;
             break;

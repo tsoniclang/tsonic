@@ -41,7 +41,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     if (result === null) return internal("native result", site);
 
     const resultForm = links.conversion(link, signature.inputs.count);
-    const target = foreignName(tree, forms, id, link.path, resultForm);
+    const target = foreignName(tree, forms, id, links, link);
     if (target === null) return internal("native type argument", site);
     let rows = new IdList<Statement>();
     const condition = external.rules.effects.condition;
@@ -89,10 +89,15 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
 }
 
 // Use the closed arguments even when none of the data inputs names T.
-function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, path: string, result: string): ForeignName | null {
+function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links, link: Link): ForeignName | null {
+    const path = link.path;
+    const result = links.conversion(link, link.count - 1);
+    const address = link.count > 1 && links.conversion(link, link.count - 2) === "raw-variadic";
     const actuals = forms.program.external(id).application.actuals;
     let types = new IdList<Type>();
-    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+    // A variadic address closes the storage type of the argument alone.
+    if (address && (!link.unsafe() || actuals.count !== 1)) return null;
+    for (let i: uint32 = 0; !address && i < actuals.count; i += 1) {
         const actual = forms.program.at(actuals, i);
         const type = nativeArgument(tree, forms, actual);
         if (type === null) return null;
