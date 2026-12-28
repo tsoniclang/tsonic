@@ -1233,3 +1233,34 @@ time, a successful and a failing immediate main and an ordinary
 callback sharing the resume type. The installed command must still
 report only one final failure and must select no private driver for
 a synchronous main without executor work.
+
+### 14.1. Two temporary changes through a function value (23)
+
+At an indirect call apply §14's two checked, distinct constant
+subscripts to a single direct, exclusive list root. Require exactly
+these two mutable inputs and an ordinary synchronous scalar or void
+result by value. The arguments must be temporary loans used only
+at this call. Accept a local owner or a mutable list parameter
+with no other loan of that root in the body. Exclude a retained
+address or a pin of an element. A pin of the collection during
+index evaluation does not move any element. Use the verified
+producers, access modes and uses. Never infer that a third element
+is free to move from the difference of the first two indices.
+
+Keep the function value, original bounds and argument order. At
+the call, save both indices and the last index. Exchange the second
+element with the last and pop it into a local. If the first index
+was last, the first element now occupies the second index. Pass the
+list element there or at its unchanged position, and the local,
+to the original function value. No reference to either moved
+element may survive the exchange. Keep the incoming loop argument
+and ordinary failure channel.
+
+In one finally block append the changed local and undo the
+exchange. Pop keeps capacity, so append cannot allocate. Restore
+the list before exposing the result or the failure to the caller.
+Do not copy the elements or shorten the list during input checks.
+Check each order, neither index last, a mutation followed by a
+throw, a failed second bound and a returned value. A live loan
+of element two at a call with zero and one in a three-element
+list excludes this form even when the two arguments are disjoint.
