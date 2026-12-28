@@ -100,6 +100,20 @@ With Box and Box<T>, expose Box and Box_1<T>. A lone Box<T> has no suffix. With 
 If the projected name already exists, refuse the collision. Never silently choose a different declaration.
 Describe each answer with the declaration, facts and reason for each omitted item or input. Test both Box arities together.
 
+A signature may name two types with the same simple name from
+different namespaces, including IList and IList<T> in Socket.Select
+and its neighbours. Keep the requested name and arity for declarations
+in the requested namespace. For a different namespace use a private
+local alias keyed by the full indexed metadata path. Allocate once
+per restored set in assembly and definition order. Avoid collisions
+with all projected names in this module, including arity suffixes.
+A reference-only module can use private aliases throughout. Use the
+same scope for form text, heads, references, receivers, constraints
+and base conversions. Send the alias and the original type identity
+together to refer. Never change the CLR link or disambiguate a real
+conflict of two assemblies this way. Test a single module mentioning
+both generic and nongeneric IList and a local type beside a namesake.
+
 ## 5. Forms
 | Native form | Description and conversion |
 | --- | --- |
