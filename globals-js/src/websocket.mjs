@@ -11,6 +11,20 @@ function webSocketClass() {
 
 export function nativeWebSocketCreate(url, protocols) {
     const WebSocketClass = webSocketClass();
+    const parsed = URL.parse(url);
+    if (parsed && (parsed.protocol === "wss:" || parsed.protocol === "https:")) {
+        if (parsed.href.includes("#") || parsed.username || parsed.password) {
+            throw new Error("ERR_INVALID_ARG_VALUE: Invalid WebSocket URL or protocol");
+        }
+        const seen = new Set();
+        for (const protocol of protocols) {
+            if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(protocol) || seen.has(protocol)) {
+                throw new Error("ERR_INVALID_ARG_VALUE: Invalid WebSocket URL or protocol");
+            }
+            seen.add(protocol);
+        }
+        throw new Error("ERR_TLS_UNAVAILABLE: TLS is not part of the library");
+    }
     try {
         const socket = new WebSocketClass(url, protocols);
         socket.binaryType = "arraybuffer";

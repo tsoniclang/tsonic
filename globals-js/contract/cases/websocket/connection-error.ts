@@ -2,8 +2,13 @@ import { WebSocket, console, ReadableStream } from "js:globals";
 
 export async function main(): Task<void> {
     const endpoint = "ws://127.0.0.1:0";
-    const socket = new WebSocket(endpoint.replaceAll("ws:", "https:"));
-    if (socket.url !== endpoint.replaceAll("ws:", "wss:") + "/") throw new Error("secure URL");
+    for (const scheme of ["https:", "wss:"]) {
+        let refused = false;
+        try { const blocked = new WebSocket(endpoint.replaceAll("ws:", scheme)); }
+        catch (error) { refused = error.message === "ERR_TLS_UNAVAILABLE: TLS is not part of the library"; }
+        if (!refused) throw new Error("secure transport");
+    }
+    const socket = new WebSocket(endpoint);
     const first = socket.onError((value: Error): void => {
         throw new Error("listener failure");
     });

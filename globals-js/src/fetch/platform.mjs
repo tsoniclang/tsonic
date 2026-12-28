@@ -26,12 +26,12 @@ export function headerPairsOf(headers) {
     return result;
 }
 
-export function wrapRequest(request) {
-    return { request, used: false, consumer: null, reader: null, canceled: false, eof: false, cancelMessage: "" };
+export function wrapRequest(request, replayable = true) {
+    return { request, replayable, used: false, consumer: null, reader: null, canceled: false, eof: false, cancelMessage: "" };
 }
 
-export function wrapResponse(response) {
-    return { response, used: false, consumer: null, reader: null, canceled: false, eof: false, cancelMessage: "" };
+export function wrapResponse(response, redirected = response.redirected) {
+    return { response, redirected, used: false, consumer: null, reader: null, canceled: false, eof: false, cancelMessage: "" };
 }
 
 function cancellationError(wrapper) {

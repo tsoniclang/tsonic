@@ -1,4 +1,5 @@
 // Owns the thin JavaScript platform bridge for the fetch family.
+import { fetchPlain } from "./fetch/transport.mjs";
 import {
     beginBody,
     bodyIterable,
@@ -277,8 +278,8 @@ export function nativeFetchGuardFinish(guard) {
 
 export async function nativeFetch(request, guard) {
     try {
-        const response = await fetch(request.request, { signal: guard.controller.signal });
-        const wrapped = wrapResponse(response);
+        const { response, redirected } = await fetchPlain(request, guard.controller.signal);
+        const wrapped = wrapResponse(response, redirected);
         guard.response = wrapped;
         guard.controller = null;
         guard.request = null;
@@ -318,7 +319,7 @@ export function nativeRequestCreate(base, url, options, body, bytes) {
         else if (body.form !== null) value = platformFormData(body.form);
         const init = requestInitFrom(options, value, null);
         const request = base !== null ? new Request(base.request, init) : new Request(url, init);
-        return wrapRequest(request);
+        return wrapRequest(request, value !== null || base === null || base.replayable);
     } catch (error) {
         throw requestError(error);
     }
@@ -331,7 +332,7 @@ export function nativeRequestCreateStream(base, url, options, sequence, blobType
         if (blobType !== "" && !request.headers.has("content-type")) {
             request.headers.append("content-type", blobType);
         }
-        return wrapRequest(request);
+        return wrapRequest(request, false);
     } catch (error) {
         throw requestError(error);
     }
@@ -368,7 +369,7 @@ export function nativeRequestHasBody(request) {
 }
 
 export function nativeRequestClone(request) {
-    return wrapRequest(request.request.clone());
+    return wrapRequest(request.request.clone(), request.replayable);
 }
 
 export function nativeRequestReplaceHeaders(request, pairs) {
@@ -446,7 +447,7 @@ export function nativeResponseDetails(response) {
         statusText: value.statusText,
         ok: value.ok,
         url: value.url,
-        redirected: value.redirected,
+        redirected: response.redirected,
         type: value.type
     };
 }
@@ -465,7 +466,7 @@ export function nativeResponseHasBody(response) {
 }
 
 export function nativeResponseClone(response) {
-    return wrapResponse(response.response.clone());
+    return wrapResponse(response.response.clone(), response.redirected);
 }
 
 export async function nativeResponseReadAll(response) {
