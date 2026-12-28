@@ -29,3 +29,21 @@ tty.ts exports the public stream classes from process/streams.ts. isatty and all
 ## 5. Verification
 
 Check empty variables, invalid names, a worker trying to exit, an exit status change in a listener, identity selector order, an unbounded limit versus zero headroom, malformed counters, command names containing a closing parenthesis, signal aliases on Linux and Darwin, sparse CPU numbers, ordered interfaces, pipes, resize, split UTF-8 and final decoding. Group the compile. Run public cases with the full library verification. The OS, executor, worker adoption and endpoint contracts remain open until their owners supply the actual implementation.
+
+## 6. Package boundaries and process observations
+
+Common may import the selected platform directly. Platform records contain only the values crossing that boundary and never import common. In particular, place the launch input and result, account, interface and CPU data records in the platform contract. In common:process/snapshots validate complete records before publishing them. Build Linux pages in common. Only non-procfs systems request a host CPU page. Public types stay with the public modules.
+
+Use common:process/files for kernel text acquisition through platform:fs.readBytes. Read memory controller counters there from common:process/memory without a caller-supplied reader. In common:process/procfs check unsigned decimal fields, scales, units and products. Read start ticks before uptime. Compare the address space cap with virtual size, the controller ceiling with its own usage and the remaining headroom with available physical memory. A missing optional counter is distinct from a denied read. Keep the four runtime allocation counters separate from residency.
+
+process/status.ts gives the event loop and process.ts the same nominal exit cell through platform:loop.slot. Get and set the nullable value under a short lock. Never retain the lock while calling listeners. Query the executor's original thread separately from the guest process identity. Read both before an operation restricted to the first thread. Send standard endpoints to the stream owner directly. Use the common incremental decoder once for each stdin handle. Synchronous output must finish each partial write and wait on a blocked descriptor without spinning.
+
+## 7. Child processes
+
+In child_process/options.ts and bindings.ts validate user options, select shell and command, and construct one launch plan. Keep an explicit empty environment distinct from inheritance. Strip reserved worker declarations in either case. Preserve PATH search order, including an empty component. A launch takes ownership of its plan once. A failure to start carries an error without a fabricated pid or live pipe. Keep the exact process identity on success. The OS owns executable resolution, opening, launch and reaping.
+
+In common:process/arguments validate strings and environment entries. In common:process/child and pump keep the live channels, byte limits, first failure, timeout and final status together. Use common:process/launch to bind the raw endpoint operations, monotonic clock, process wait, native signal and reap. In child_process/system.ts share one launch with its mutable child through a short lock. A stream transfer consumes exactly its pipe bit. Releasing the launch retires every pipe still held. Wait for exit independently of draining stdout and stderr. Await readiness outside guards and cancel the corresponding subscription on close. For synchronous collection wait for the requested mask with the remaining deadline. Return zero readiness only for timeout or interrupted waits. Reap once and record either the exit code or the negated signal number. Never direct a late signal at a recycled pid.
+
+## 8. Child verification
+
+Cover the empty environment, reserved names, embedded zeros, empty PATH segments, startup failure, an unavailable stream, early stdin close, simultaneous large input and output, independent limits, a blocked writer, expiry during drain, exit before EOF, a signal after reap, transfer followed by release, cancellation and a second collection. Check the shared and public paths together at the group gate.
