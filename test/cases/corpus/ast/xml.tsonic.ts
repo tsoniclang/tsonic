@@ -3,7 +3,8 @@ type XmlCode = { text: string, types: TypeReference[] };
 
 function xmlText(s: string): string {
     let out = "";
-    for (const c of s) {
+    for (const scalar of s) {
+        const c = scalar.code;
         if (c === 38) out += "&amp;";
         else if (c === 60) out += "&lt;";
         else if (c === 62) out += "&gt;";
@@ -12,14 +13,15 @@ function xmlText(s: string): string {
         else if (c === 13) out += "&#13;";
         else if ((c < 32 && c !== 9 && c !== 10) || c === 65534 || c === 65535) {
             throw new Error("invalid XML character");
-        } else out += string.fromCode(c) ?? "";
+        } else out += scalar;
     }
     return out;
 }
 
 function xmlName(name: string): void {
     let first = true;
-    for (const c of name) {
+    for (const scalar of name) {
+        const c = scalar.code;
         const letter = c === 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
         if (!letter && (first || c < 48 || c > 57)) throw new Error("unsupported XML name");
         first = false;

@@ -2,7 +2,6 @@ function text(type: TypeAst): string {
     if (is<BasicType>(type)) return type.name;
     if (is<ListType>(type)) return "[" + next(type.element) + "]";
     if (is<ArrayType>(type)) return "[" + next(type.element) + ` * ${type.length}]`;
-    if (is<MapType>(type)) return "map " + next(type.key) + " to " + next(type.value);
     let all = "";
     if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + " | "; return "(" + all + (type.absent ? "null)" : ")"); }
     if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + ": " + next(field.type) + ", "; return "{ " + all + "}"; }

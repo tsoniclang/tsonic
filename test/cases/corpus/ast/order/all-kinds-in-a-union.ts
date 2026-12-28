@@ -3,7 +3,6 @@ function text(type: TypeAst): string {
     if (is<BasicType>(type)) return type.name;
     if (is<ListType>(type)) return "[" + next(type.element) + "]";
     if (is<ArrayType>(type)) return "[" + next(type.element) + ` * ${type.length}]`;
-    if (is<MapType>(type)) return "map " + next(type.key) + " to " + next(type.value);
     let all = "";
     if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + " | "; return "(" + all + (type.absent ? "null)" : ")"); }
     if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + ": " + next(field.type) + ", "; return "{ " + all + "}"; }
@@ -13,7 +12,13 @@ function text(type: TypeAst): string {
 }
 function next(reference: TypeReference): string {
     const type = ast(reference);
-    return is<ClassType>(type) ? `class with ${type.fields.len()}` : text(type);
+    if (!is<ClassType>(type)) return text(type);
+    const map = ast<Map<string, int32>>();
+    if (!is<ClassType>(map) || !type.sameDeclaration(map)) return `class with ${type.fields.len()}`;
+    const key = type.arguments[0];
+    const value = type.arguments[1];
+    if (key === null || value === null) throw new Error("hidden map argument");
+    return "map " + next(key) + " to " + next(value);
 }
 const shown: string = comptime(text(ast<string | (int32 | string)[] | Key<int32> | { b: int32 } | boolean | null | uint8[2] | uint8[] | float64 | { a: string } | { a: int32, b: string } | Map<string, int32> | uint8[1] | (int32 | null)[] | { a: int32 } | uint64 | float32 | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64>()));
 export function run(): string { return shown; }

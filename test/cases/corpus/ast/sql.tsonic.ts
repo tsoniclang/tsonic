@@ -5,9 +5,10 @@ type SqlCode = { text: string, types: TypeReference[] };
 
 function prefix(s: string): string {
     let out = "";
-    for (const c of s) {
+    for (const scalar of s) {
+        const c = scalar.code;
         if (c === 33 || c === 37 || c === 95) out += "!";
-        out += string.fromCode(c) ?? "";
+        out += scalar;
     }
     return out + "%";
 }
@@ -15,7 +16,8 @@ function prefix(s: string): string {
 // Quote a string in Tsonic source. SQL always receives a bound value.
 function sourceString(s: string): string {
     let out = '"';
-    for (const c of s) {
+    for (const scalar of s) {
+        const c = scalar.code;
         if (c === 34) out += '\\"';
         else if (c === 92) out += "\\\\";
         else if (c < 32 || c === 8232 || c === 8233) {
@@ -29,7 +31,7 @@ function sourceString(s: string): string {
                 if (n === 0) break;
             }
             out += "\\u{" + digits + "}";
-        } else out += string.fromCode(c) ?? "";
+        } else out += scalar;
     }
     return out + '"';
 }
@@ -41,7 +43,7 @@ function columnPath(e: ExpressionAst, input: uint32): string {
     }
     if (!is<FieldRead>(e)) throw new Error("expected field path");
     const parent = columnPath(e.object, input);
-    return parent.isEmpty ? e.name : parent + "." + e.name;
+    return parent.isEmpty() ? e.name : parent + "." + e.name;
 }
 
 function column(e: ExpressionAst): string {

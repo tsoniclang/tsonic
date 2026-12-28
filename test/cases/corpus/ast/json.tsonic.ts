@@ -7,14 +7,15 @@ function hexDigit(n: uint32): string {
 
 function quote(s: string): string {
     let out = '"';
-    for (const c of s) {
+    for (const scalar of s) {
+        const c = scalar.code;
         if (c === 34) out += '\\"';
         else if (c === 92) out += "\\\\";
         else if (c === 10) out += "\\n";
         else if (c === 13) out += "\\r";
         else if (c === 9) out += "\\t";
         else if (c < 32) out += "\\u00" + hexDigit(c / 16) + hexDigit(c % 16);
-        else out += string.fromCode(c) ?? "";
+        else out += scalar;
     }
     return out + '"';
 }
@@ -27,9 +28,9 @@ function finiteNumber(s: string): string {
 class Reader {
     source: string;
     at: Position;
-    constructor(s: string) { this.source = s; this.at = s.start; }
+    constructor(s: string) { this.source = s; this.at = s.start(); }
 
-    peek(): uint32 { return this.at.code ?? 1114112; }
+    peek(): uint32 { return this.at.code() ?? 1114112; }
 
     take(this: mut<Reader>): uint32 {
         const c = this.peek();
@@ -131,7 +132,7 @@ class Reader {
         else if (c === 123) this.fields();
         else if (c === 110 || c === 116 || c === 102) {
             const word = c === 110 ? "null" : c === 116 ? "true" : "false";
-            for (const letter of word) this.expect(letter);
+            for (const letter of word) this.expect(letter.code);
         } else this.number();
         return this.source.slice(start, this.at);
     }
@@ -304,15 +305,20 @@ function jsonCode(t: TypeAst, reading: boolean): JsonCode {
     } else if (is<ArrayType>(t)) {
         refs.push(t.element);
         body = sequenceBody(t, reading);
-    } else if (is<MapType>(t)) {
-        refs.push(t.key);
-        refs.push(t.value);
-        body = mapBody(reading);
     } else if (is<UnionType>(t)) {
         for (const member of t.members) refs.push(member);
         body = unionBody(t, reading);
-    } else if (is<ClassType>(t)) body = objectBody(t, refs, reading);
-    else if (is<RecordType>(t)) body = objectBody(t, refs, reading);
+    } else if (is<ClassType>(t)) {
+        const map = ast<Map<string, int32>>();
+        if (is<ClassType>(map) && t.sameDeclaration(map)) {
+            const key = t.arguments[0];
+            const value = t.arguments[1];
+            if (key === null || value === null) throw new Error("hidden map argument");
+            refs.push(key);
+            refs.push(value);
+            body = mapBody(reading);
+        } else body = objectBody(t, refs, reading);
+    } else if (is<RecordType>(t)) body = objectBody(t, refs, reading);
     else throw new Error("unknown JSON node");
     let names: string[] = [];
     for (let i: uint32 = 0; i < refs.len(); i += 1) names.push(`J${i}`);
