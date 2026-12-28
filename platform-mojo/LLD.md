@@ -27,7 +27,7 @@ operation belongs to this module.
 
 | Demand | Mojo 1.3.0 operation | Rule |
 | --- | --- | --- |
-| system/host.linux | std.sys.info.CompilationTarget.is_linux | The selected CPU target determines the OS. |
+| system/host.linux | checked runtime role `target.linux` | The selected CPU target determines the OS. |
 | os.targetArchitecture | std.sys.info.CompilationTarget.is_x86 | On the supported x86-64 and AArch64 hosts return x86_64 or aarch64. The common layer owns public spelling. |
 | process.programArguments | std.sys.arg.argv | Copy the immutable launch span in order, including argument zero. Keep no reference to the span. |
 | process.changeDirectory | std.os.chdir | Use the validated path and preserve failure. |
@@ -46,6 +46,9 @@ absent code when the API exposes none. No caller may infer a numeric
 code from text. No catch and retry through another provider. Keep the
 standard evidence and three build modes open until reviewed.
 
+The zero-argument linux observation is total, nonreentrant and valid
+on any thread. Use the selected target before resolving inactive names.
+A matching function name has no effect without its checked role.
 The OS plus architecture pair is the target, independent of the kernel
 name. Do not implement the processor allowance with num_logical_cores.
 The system thread count does not account for affinity. Do not use the
@@ -149,9 +152,23 @@ Mojo 1.3.0 `std/memory/alloc.mojo` lines 325–344 and 928–955 separate
 a movable allocation from the untracked pointer. A retained span would
 impose an extra loan. A movable allocation cannot be an implicitly
 copied raw address. Neither a foreign integer nor a copied buffer
-preserves the contract. Keep the implementation unavailable until a
-reviewed projection exists. No raw address crosses the host service.
+preserves the contract. Use `pointer.heapAllocate`, `pointer.freeBlock`, `pointer.copyPrefix`,
+`pointer.offset`, `pointer.read` and `pointer.write`. The checked role
+selects each operation. Keep each link unavailable until the writer
+supplies that checked operation. No raw address crosses the host service.
 
 The joint cases need empty storage, zero-sized elements, aggregate
 transfer, coincident value and target, growth through a user allocator,
 one-past arithmetic and the refusal of cross-thread capture.
+
+Use the four bounded projections of A-2327. After checking the product,
+use unsafe_alloc for a positive byte count or the aligned dangling
+sentinel otherwise. The pinned allocator aborts on exhaustion. Only
+size errors are catchable with this allocator. Pair the nonempty
+allocation with unsafe_free. Copy a positive initialized prefix with
+unsafe_memcpy using its element count. Use unsafe_offset only for the
+representable displacement. Never free a leaked allocation by this path.
+Read with p[] and write a complete saved value with p.write only when
+the closed representation supports that copy and has trivial destruction.
+Each obligation in the source still applies. Keep any unsupported
+layout open for review.
