@@ -1,9 +1,22 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Tsonic.Platform;
 
 public static class WordAccess
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Prefixed<T> where T : unmanaged
+    {
+        public byte Prefix;
+        public T Value;
+    }
+
+    public static ulong ByteSize<T>() where T : unmanaged => (ulong)Unsafe.SizeOf<T>();
+    public static ulong ByteAlignment<T>() where T : unmanaged =>
+        (ulong)(Unsafe.SizeOf<Prefixed<T>>() - Unsafe.SizeOf<T>());
+
     public static unsafe byte* FromAddress(ulong address) => (byte*)(nuint)address;
 
     public static unsafe sbyte ReadInt8(sbyte* p) => Volatile.Read(ref *p);

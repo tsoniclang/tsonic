@@ -1,17 +1,50 @@
 import { attr, native } from "lang:attributes";
-import { Plain } from "lang:capabilities";
+import { Plain, ThreadBound } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
 import { type Pointer, heapAllocate, freeBlock, copyPrefix } from "platform:pointers";
-import { mappedAddress } from "platform:words";
+import { byteAlignment, byteSize, mappedAddress } from "platform:words";
 export { Pointer } from "platform:pointers";
 export { readVolatile, writeVolatile } from "platform:words";
 
+const lastAddress: uint64 = 0xffff_ffff_ffff_ffff;
+
+function requireAddress(address: uint64): void {
+    if (address === 0) throw new Error("A mapped address cannot be zero");
+}
+
 attr(native({ requires: { text: "Supply a mapped address aligned for T and permitted for the intended access. Keep the mapping live and stationary through every use of the pointer and its derivatives." } }));
 export function pointerAt<T extends Plain>(address: uint64): Pointer<T> {
-    if (address === 0) throw new Error("A mapped address cannot be zero");
+    requireAddress(address);
     const bytes = unsafe(() => mappedAddress(address));
     return bytes.cast<T>();
+}
+
+attr({
+    constructor: native({ requires: { text: "Supply the virtual address and byte length of a mapped range. Permit address recovery and keep the entire range mapped and stationary through every use of the region and its pointers." } })
+});
+export class MappedRegion implements ThreadBound {
+    private readonly address: uint64;
+    private readonly byteLength: uint64;
+
+    constructor(address: uint64, byteLength: uint64) {
+        requireAddress(address);
+        if (byteLength !== 0 && byteLength - 1 > lastAddress - address) {
+            throw new Error("Mapped range exceeds the address space");
+        }
+        this.address = address;
+        this.byteLength = byteLength;
+    }
+
+    at<T extends Plain>(offset: uint64): Pointer<T> {
+        if (offset > this.byteLength || byteSize<T>() > this.byteLength - offset) {
+            throw new Error("Access outside the mapped region");
+        }
+        if (offset > lastAddress - this.address) throw new Error("Mapped address overflow");
+        const start = this.address + offset;
+        if (start % byteAlignment<T>() !== 0) throw new Error("Misaligned mapped address");
+        return unsafe(() => pointerAt<T>(start));
+    }
 }
 
 attr(native({ runtime: "pointer.address", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice." } }), { source: native({ escapes: "no", writes: ["none", "none"] }) });

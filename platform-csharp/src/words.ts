@@ -1,7 +1,16 @@
 import { attr, native } from "lang:attributes";
 import { unsafe } from "lang:unsafe";
+import { Plain } from "lang:capabilities";
 import { type Pointer } from "./pointers";
 import { WordAccess } from "./WordAccess.cs";
+
+attr(native({ binds: WordAccess.ByteSize, thread: "any", fails: false, reenters: false,
+    requires: "nothing", types: [{ takes: "any" }] }));
+export declare function byteSize<T extends Plain>(): uint64;
+
+attr(native({ binds: WordAccess.ByteAlignment, thread: "any", fails: false, reenters: false,
+    requires: "nothing", types: [{ takes: "any" }] }));
+export declare function byteAlignment<T extends Plain>(): uint64;
 
 attr(native({ binds: WordAccess.FromAddress, thread: "any", fails: false, reenters: false,
     requires: { text: "Supply a nonzero mapped address with permission to recover the pointer. Keep its storage live and stationary through every use." } }),

@@ -1,7 +1,8 @@
 import { attr, native } from "lang:attributes";
+import { Plain } from "lang:capabilities";
 import { type Pointer } from "./pointers";
 import {
-    from_address,
+    byte_size, byte_alignment, from_address,
     read_i8, write_i8,
     read_u8, write_u8,
     read_i16, write_i16,
@@ -12,6 +13,14 @@ import {
     read_u64, write_u64,
     fence_acquire, fence_release, fence_acquire_release, fence_sequential
 } from "./word_ops.mojo";
+
+attr(native({ binds: byte_size, thread: "any", fails: false, reenters: false,
+    requires: "nothing", types: [{ takes: "any" }] }));
+export declare function byteSize<T extends Plain>(): uint64;
+
+attr(native({ binds: byte_alignment, thread: "any", fails: false, reenters: false,
+    requires: "nothing", types: [{ takes: "any" }] }));
+export declare function byteAlignment<T extends Plain>(): uint64;
 
 attr(native({ binds: from_address, thread: "any", fails: false, reenters: false,
     requires: { text: "Supply a nonzero mapped address with permission to recover the pointer. Keep its storage live and stationary through every use." } }),

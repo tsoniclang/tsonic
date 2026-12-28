@@ -1,4 +1,13 @@
 from std.atomic import Ordering, fence
+from std.sys import align_of, size_of
+
+
+def byte_size[T: AnyType]() -> UInt64:
+    return UInt64(size_of[T]())
+
+
+def byte_alignment[T: AnyType]() -> UInt64:
+    return UInt64(align_of[T]())
 
 
 def from_address(address: UInt64) -> Pointer[UInt8, MutUntrackedOrigin]:
