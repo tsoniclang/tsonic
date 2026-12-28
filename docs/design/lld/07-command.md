@@ -457,3 +457,12 @@ a same-named local type, a generic projection and a concrete variadic
 address in test/command/host-graph.test.mjs. Check a function sharing
 its name with a record, distinct address and slice projections and a
 request from an installed package.
+
+## 12. Native source suffix
+
+In command/target.ts Rust supplies `.rs` to Target.sourceEnding().
+Shared part 13 uses it for an explicit file import. Use.source holds
+the resolved absolute file or null for a library. Keep the independent
+Target.ending() entry for existing providers until their cutover. Neither
+entry authorizes a search by stem. Check both against the shared command
+interface when building the installed Rust command.
