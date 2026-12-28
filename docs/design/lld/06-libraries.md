@@ -496,7 +496,12 @@ A standard module reexport with no item in the local index has a
 destination in rustdoc paths. Resolve that module by its own document.
 For a type reexport keep the public spelling as its Rust call path,
 and ask the command to describe the defining module and pass its type
-through. Unsupported destinations stay omissions.
+through. In `libraries/homes.ts` map each definition path to its actual
+public home by rustdoc identity. In `libraries/describe.ts` resolve
+a forwarded item through this index before queuing it. Bind that
+item and its members through the original public reexport. A request
+for a private module itself gains no access. Reject missing or
+ambiguous definitions without guessing a shorter path.
 
 
 Copy nested immutable references only under an independent scalar or

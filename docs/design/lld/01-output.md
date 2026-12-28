@@ -17,7 +17,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static
         literal.ts            numbers, texts, truth values
         operator.ts           operators
-        report.ts             selected record, detail arms and native error mappings (not written yet)
+        report.ts             selected record, detail arms and native error mappings
         service.ts            admitted file service signatures (not written yet)
         routine.ts            inputs, result, error, body, whether it is async
         rows.ts               rows of one type with lists of them
@@ -31,13 +31,14 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         code.ts               expressions and functions
         enum.ts               enums, their loans and the functions for their arms
         foreign.ts            native path, type arguments and the single acknowledged invocation
+        runtime.ts            closed runtime operation expression
         frame.ts              caller storage and direct frame creation
         module.ts             the use lines and the order of the items
         names.ts              names of bindings, global values and variant patterns
         loop.ts               loop opening, condition and jump spelling
         numbers.ts            numeric literals
         parts.ts              binding patterns for records and sequences
-        report.ts             failure module of a project-local runtime (not written yet)
+        report.ts             failure module of a project-local runtime
         service.ts            private file boundary and result delivery (not written yet)
         statement.ts          statements, with the labels of blocks and loops
         step.ts               iterative release of structs and enums
@@ -80,6 +81,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           conversion.ts         shared native element, tuple and range conversions
           entry.ts              bind the lifetimes of public results
           foreign.ts            native calls and callback selection
+          runtime.ts            closed runtime operation selection
           plain.ts              a declared function or a native one as a function value
         control/              control flow and suspension
           control.ts            bind checked starts to native control blocks
@@ -133,7 +135,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         emission.ts           the order of the steps, and the result
         files.ts              a generated file
         manifest.ts           the data of manifest.json
-        report.ts             checked report types and native kind cases (not written yet)
+        report.ts             checked report types and native kind cases
         service.ts            checked file entries and manifest signatures (not written yet)
         start.ts              startModule for main.rs or lib.rs
     runtime/                the crate tsonic_runtime
@@ -249,6 +251,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       build.mjs               builds dist
       build-host.mjs          stage a requested Rust service, its provider and its static archive
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
+      host-command.ts         optional reader entry for a checked project graph
       native-command.mjs      the finished command as a crate
       notices.mjs             collect terms for the standard library and the command's locked crates
       pattern-reader.mjs      pattern_reader.rs from src/patterns of the shared compiler
@@ -290,6 +293,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         waits.test.mjs        task delivery, unread errors and close
       selection/
         native-owner.test.mjs   native resource transfers and allocation
+        report.test.mjs         checked failure layout and substitutions
+        runtime.test.mjs        checked role and native address selection
         selection.test.mjs
       runtime/
         runtime.test.mjs
@@ -309,6 +314,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         cli.mjs                 stage the command and run the same inputs on each host
         command.test.mjs
         manifest.test.mjs       package creation, Cargo manifests, paths and versions
+        host-graph.test.mjs     ordinary and projected command builds
       self/
         self.test.mjs           compiler parity, nesting and host independence
       cost/

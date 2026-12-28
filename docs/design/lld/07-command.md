@@ -296,7 +296,10 @@ for the generator to diagnose. Use arrays named `operations` and
 `shapes` matching the reader's Operation and Shape records, including
 instance, module, source and body ids, receiver, effects, passing modes,
 visibility, open types, extent and exact labels. Shape ids may be sparse.
-Use the shared JSON string encoder. No type reconstruction from text.
+Write `aliases` from checkedAliases with module, instance, name and
+type id. Write `failureDetail` as the selected report detail id or
+null if absent. Include both sets of roots in shape traversal. Use
+the shared JSON string encoder. No type reconstruction from text.
 `test/command/host-graph.test.mjs` checks separate staging and projection
 including repeated shapes and failures. Check a real native import
 through the staged command and absence of the graph in ordinary builds.
@@ -306,7 +309,9 @@ through the staged command and absence of the graph in ordinary builds.
 `scripts/build-host.mjs` stages a fresh platform project with the
 selected common provider, typed reader, matching versions, a locked
 Cargo project and a private runtime. Require a library and use its
-emitted manifest and checked graph together. Resolve the manifest's
+emitted manifest and checked graph together. Pass those inputs to
+generateDetached with the package identity, version, instance, chosen
+prefix, requested systems and consumer targets. Resolve the manifest's
 library path before handing its entries to the generator. Put generated
 Rust entries in that crate and its emitted fault module in that private
 runtime. Never overwrite an installation. Build the static library

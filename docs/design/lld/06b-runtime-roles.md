@@ -51,6 +51,11 @@ ordinary list, allocator policy and ownership protocol in source.
 | pointer.read | Read a complete initialized Plain value from the live aligned address. |
 | pointer.write | Obtain the entire new Plain value before the raw write. Never read the destination as part of replacement. |
 
+In `src/selection/arguments.ts`, the selected representation proves
+PartialEq and Clone for this handle independently of T. Keep the
+ordinary bounds and retention checks on every user of that handle.
+Record only the exact sites under row 24 in `test/architecture/approved.tsv`.
+
 Only the checked source condition authorizes the raw caller operations.
 Use a local safety argument for allocation. Limit every Rust unsafe
 block to the operation that requires it. Preserve the checked call
