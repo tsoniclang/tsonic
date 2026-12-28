@@ -143,7 +143,8 @@ class Dispatch {
             this.passes(values, 1);
             let steps = new IdList<Statement>();
             deliver(this.link, owner, answer, values.at(0), steps);
-            this.branch(driverNumber(this.link, type), true, steps);
+            const supplier = driverNumber(this.link, type);
+            this.branch(supplier, true, steps);
             return;
         }
         if (entry === null || plan === null) return;
