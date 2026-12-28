@@ -16,7 +16,7 @@ once. Do not demand the unused idle body. Select the single
 registration body readyWhile(port, writing, referenced). The two-input
 ready calls it like any other source caller. Anchor the other five
 requests at a reached operation of that body through the shared provider
-mechanism. An unreachable registration needs no broker output. Test
+mechanism. Register requests only on a fresh local Providers. Preserve the returned request id for each host failure adapter and check its selected source and adapter against the checked factory and the demand. An unreachable registration needs no broker output. Test
 each caller alone and together. Require every selected identity
 before emission. Never identify a method by spelling or use the
 underlying driver as another executor provider.
