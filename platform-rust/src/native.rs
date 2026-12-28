@@ -4,6 +4,8 @@ use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::sync::atomic::{AtomicI32, Ordering};
 
+pub mod word_ops;
+
 static WRITE: [AtomicI32; 128] = [const { AtomicI32::new(-1) }; 128];
 
 extern "C" fn notify(n: i32) {
