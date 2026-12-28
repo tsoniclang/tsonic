@@ -252,3 +252,33 @@ test("scalar calls and direct results use their granted expressions", () => {
     assert.match(body, /return .*\.wrapping_add\(/);
     assert.equal(body.match(/crate::m0::\w+\(/g)?.length, 2);
 });
+
+test("source inputs and locals keep spelling across a Rust keyword and a write", () => {
+    const { project, diagnostic } = emit(`
+        function bump(n: mut<int32>): void { n += 1; }
+        export function add(firstValue: int32): int32 {
+            let match = firstValue;
+            bump(match);
+            return match;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(code, /firstValue: i32/);
+    assert.match(code, /let mut r#match: i32;/);
+    assert.match(code, /r#match = firstValue;/);
+    assert.match(code, /::bump\(&mut r#match\)/);
+});
+
+test("the loop index leaves an input named at visible", () => {
+    const { project, diagnostic } = emit(`
+        export function total(at: int32, xs: int32[]): int32 {
+            let sum: int32 = 0;
+            for (const n of xs) sum += n + at;
+            return sum;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(code, /fn total\(at: i32,/);
+    assert.match(code, /let Some\(\(ts0_at, /);
+    assert.match(code, /\.wrapping_add\(at\)/);
+});

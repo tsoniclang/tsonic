@@ -45,11 +45,11 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     let type: TypeId;
     let content: PassingMode = ownedPassing;
     if (is<Id<Slot>>(root)) {
-        const slot = code.body.slot(root);
-        value = tree.place(frame.name(root), access.write, false);
+        const through = path.steps.count > 0 && is<TargetStep>(code.body.step(code.body.at(path.steps, 0)));
+        value = tree.place(frame.name(root), access.write && !through, false);
         if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.dereference(value);
-        type = slot.type;
-        content = slot.content;
+        type = code.body.slot(root).type;
+        content = code.body.slot(root).content;
     } else {
         if (access.write) return null;
         type = program.constant(root).type;

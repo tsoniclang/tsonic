@@ -16,7 +16,7 @@ import type { Origin } from "@core/storage/origin";
 import { callerLoan, lendsInput, pointer } from "../layout/loan.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
-import { CaptureSlot, InputSlot, type Slot } from "@core/storage/slot";
+import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -25,12 +25,12 @@ import type { Layout } from "../layout/layout.js";
 import { guardedFields, keptStorage, manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
 import { ConstructionPlan } from "../selection/constructors.js";
-import { closureName } from "../selection/names.js";
-import { concat } from "../platform/format.js";
+import { closureName, RustNames } from "../selection/names.js";
+import { concat, decimal } from "../platform/format.js";
 import { Closures } from "./operations/closure.js";
 import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
-import { Binding, Member } from "../tree/binding.js";
+import { Binding, Member, SourceName } from "../tree/binding.js";
 import { Convention, Effects, Routine, RoutineName } from "../tree/routine.js";
 import { Assign, Declare, directSequence, immediateTask, PinnedFrame, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -88,6 +88,37 @@ function physicalLocal(tree: mut<Tree>, program: Program, uses: Uses, slot: Slot
     return uses.localFrame(index) === 0 ? null : new Type("_", null, null, null);
 }
 
+function spelling(slot: Slot): string | null {
+    const name = slot.name;
+    if (name === null || !(isLocal(slot) || is<InputSlot>(slot.role))) return null;
+    return name.text;
+}
+
+function words(body: Body, first: uint32, yields: boolean): RustNames {
+    let names = new RustNames();
+    if (yields) {
+        names.occupy("", "items");
+        names.occupy("", "opened");
+        names.occupy("", "each");
+    }
+    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
+        const slot = body.slot(new Id<Slot>(i));
+        const text = spelling(slot);
+        if (text === null) names.occupy("", concat("_v", decimal(first + i)));
+        else {
+            names.reserve("", text);
+            if (text === "Some" || text === "None" || text === "Ok" || text === "Err" || text === "drop") names.occupy("", text);
+        }
+    }
+    return move(names);
+}
+
+function named(names: mut<RustNames>, slot: Slot, generated: boolean): SourceName | null {
+    const text = spelling(slot);
+    if (generated || text === null) return null;
+    return new SourceName(names.claim("", text), is<InputSlot>(slot.role));
+}
+
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
@@ -107,6 +138,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const references = form.waits || form.yields ? null : uses.references(program, instance.code, instance.signature, manual);
     const locals = layout.rounds.locals(bodyId, instance.code, uses.stays.outline);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
+    let names = words(body, frame.first, form.yields);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
@@ -126,7 +158,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         }
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
-        const binding = tree.bindings.add(new Binding(guards, null, special, null));
+        const binding = tree.bindings.add(new Binding(guards, named(names, slot, special || pending || building), special, null));
         if (local > 1 && local !== immediateTask && local !== directSequence) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
         if (reference) tree.markReference(binding);
         if (building && frame.assembled || uses.choices.temporary(i)) continue;
@@ -142,10 +174,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const writer = new Writer(frame, move(ending), move(closures), new Outline(body), new Prefixes(instance.code, tree, statements, program, uses.stays.outline));
     const refused = writer.root(tree, statements);
     if (refused !== null) return refused;
-    const parameters = tree.parameters.run(inputs);
     const effects = routineEffects(tree, program, instance, frame, first);
-    const functionRow = new Routine(instance.name, parameters, result, tree.block(statements), effects);
-    tree.items.add(functionRow);
+    const block = tree.block(statements);
+    tree.items.add(new Routine(instance.name, tree.parameters.run(inputs), result, block, effects));
     return null;
 }
 

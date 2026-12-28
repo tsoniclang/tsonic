@@ -68,7 +68,7 @@ test("constructors initialize storage before moving the result", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /pub struct T\d+/);
-    assert.match(code, /part(\d+) = _v\d+;[\s\S]*field0: part\1\b/);
+    assert.match(code, /part(\d+) = x;[\s\S]*field0: part\1\b/);
     assert.doesNotMatch(code, /Space::</);
 });
 
@@ -333,7 +333,7 @@ export function rest(values: owned<int32[]>): int32[] {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /source\.drain\(\.\.source\.len\(\)\.min\(2\)\)/);
+    assert.match(code, /ts0_source\.drain\(\.\.ts0_source\.len\(\)\.min\(2\)\)/);
     assert.doesNotMatch(code, /remove\(0\)/);
 });
 
@@ -577,7 +577,7 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\(&\(\*\(\*_v\d+\)\.field0\)\)\.call_0\(/);
+    assert.match(text, /\(&\(\*\(\*x\)\.field0\)\)\.call_0\(/);
     checkClient(project, `assert_eq!(library::run()?, 7);`);
 });
 

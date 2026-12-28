@@ -9,7 +9,7 @@ import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, Catch
 import type { Tree } from "../tree/tree.js";
 import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding, keyPattern } from "./names.js";
+import { binding, bindingAttributes, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function single(out: mut<Writer>, tree: Tree, row: Statement): void {
@@ -66,6 +66,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     else if (is<Storage | Destroy | Initialize>(row)) initialize(out, tree, row);
     else if (is<Declare>(row)) {
         if (tree.declared(row.variable.name)) return;
+        bindingAttributes(out, tree, row.variable.name);
         out.text("let ");
         parameter(out, tree, row.variable);
     } else if (is<Store>(row)) store(out, tree, row);
@@ -122,22 +123,22 @@ function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
     if (row.item === "element") {
         const current = tree.element(row.target);
         if (current === null) throw new Error("Missing iterator element");
-        out.text("(at, ");
+        out.text("(ts0_at, ");
         out.text(binding(tree, current));
         out.text(")");
-    } else if (row.item === "entry") out.text("(at, _, _)");
-    else if (row.item === "scalar") out.text("ch");
+    } else if (row.item === "entry") out.text("(ts0_at, _, _)");
+    else if (row.item === "scalar") out.text("ts0_ch");
     else throw new Error("Unknown iterator item");
-    out.text(") = iter");
+    out.text(") = ts0_iter");
     out.text(decimal(row.request));
     out.text(".next() else ");
     block(out, tree, row.exhausted);
     out.text(";");
     out.line();
     out.text(binding(tree, row.target));
-    if (row.item === "element") out.text(" = at as u32;");
-    else if (row.item === "entry") out.text(" = at;");
-    else out.text(" = u32::from(ch);");
+    if (row.item === "element") out.text(" = ts0_at as u32;");
+    else if (row.item === "entry") out.text(" = ts0_at;");
+    else out.text(" = u32::from(ts0_ch);");
 }
 
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {

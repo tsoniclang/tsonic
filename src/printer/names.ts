@@ -20,6 +20,8 @@ export function binding(tree: Tree, id: Id<Binding>): string {
         if (tree.bindings.at(id).manual) return concat("(&raw mut ", concat(field, ")"));
         return field;
     }
+    const source = tree.bindings.at(id).source;
+    if (source !== null) return source.word;
     const wanted = tree.bindings.at(id).wanted;
     return concat(wanted === null ? "_v" : wanted, decimal(id.position));
 }
@@ -47,6 +49,13 @@ export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void
     out.text(tag.path);
     out.text(bind ? "(payload)" : "(_)");
     if (tag.optional) out.text(")");
+}
+
+export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
+    const source = tree.bindings.at(id).source;
+    if (source === null || tree.receiver(id)) return;
+    if (!tree.observedName(id)) out.text("#[allow(unused_variables)] ");
+    functionSpelling(out, source.word);
 }
 
 export function globalName(out: mut<Writer>, row: Global): void {

@@ -13,7 +13,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { CatchError, Jump, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, type MatchArm, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Assign, CatchError, Decompose, Handled, Jump, Pair, ReadNext, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, type MatchArm, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -109,6 +109,7 @@ export class Tree {
     // Only an unlabelled local exit can use Rust's implicit destination.
     // Step state is per label. A new function can reuse the same numbers.
     directLoop: uint32;
+    repeating: boolean;
     private exits: Uint32Vector;
     private continues: Uint32Vector;
 
@@ -147,6 +148,7 @@ export class Tree {
 
     read(this: mut<Tree>, slot: Id<Binding>): Id<Expression> {
         if (this.inlined(slot)) return new Id<Expression>(this.nested.at(slot.position) - 1);
+        if (this.bindings.at(slot).source !== null) this.observed.insert(slot.position, 0, 1);
         return this.expressions.add(new Variable(slot));
     }
 
@@ -157,21 +159,61 @@ export class Tree {
     }
 
     private placeWrites: Uint32Vector;
+    private observed: PairIndex;
+
+    observedName(id: Id<Binding>): boolean { return this.observed.lookup(id.position, 0) !== null; }
 
     // The first write initializes a separately declared constructor part.
     // Any later change or mutable address needs a mutable binding.
     place(this: mut<Tree>, id: Id<Binding>, write: boolean, part: boolean): Id<Expression> {
-        if (write && (part || this.receiver(id))) {
-            this.placeWrites.extend(id.position + 1);
-            const count = this.placeWrites.at(id.position);
-            this.placeWrites.replace(id.position, count + 1);
+        if (write && (part || this.receiver(id) || this.bindings.at(id).source !== null)) {
+            const repeated = !part && this.repeating;
+            this.writeBinding(id, repeated);
+            if (this.bindings.at(id).source !== null) return this.expressions.add(new Variable(id));
         }
         return this.read(id);
+    }
+
+    private writeBinding(this: mut<Tree>, id: Id<Binding>, repeated: boolean): void {
+        this.placeWrites.extend(id.position + 1);
+        const count = this.placeWrites.at(id.position);
+        const writes: uint32 = repeated ? 2 : 1;
+        this.placeWrites.replace(id.position, count + writes);
+    }
+
+    private assigned(this: mut<Tree>, id: Id<Binding> | null, repeated: boolean): void {
+        if (id !== null && this.bindings.at(id).source !== null) this.writeBinding(id, repeated);
+    }
+
+    // Destinations printed without going through a place expression.
+    private destinationsOf(this: mut<Tree>, row: Statement): void {
+        const loop = this.repeating;
+        if (is<Handled>(row)) this.assigned(row.error, loop);
+        else if (is<Assign>(row)) this.assigned(row.target, loop);
+        else if (is<ReadNext>(row)) this.assigned(row.target, loop);
+        else if (is<Pair>(row)) {
+            this.assigned(row.first, loop);
+            this.assigned(row.second, loop);
+        } else if (is<Decompose>(row)) {
+            const form = row.pattern;
+            const repeated = loop && (form === null || !form.declare);
+            for (let i: uint32 = 0; i < row.named.count; i += 1) {
+                const target = this.destinations.at(this.destinations.item(row.named, i)).target;
+                this.assigned(target, repeated);
+            }
+            const rest = row.rest;
+            if (rest === null) return;
+            this.assigned(rest.count, repeated);
+            this.assigned(rest.tail, repeated);
+            this.assigned(rest.skipped, repeated);
+        }
     }
 
     mutable(id: Id<Binding>): boolean {
         const writes: uint32 = id.position < this.placeWrites.count() ? this.placeWrites.at(id.position) : 0;
         if (this.receiver(id)) return writes !== 0;
+        const source = this.bindings.at(id).source;
+        if (source !== null) return source.input ? writes !== 0 : writes > 1;
         const name = this.bindings.at(id).wanted;
         if (name === null) return true;
         if (name === "environment") return false;
@@ -243,11 +285,13 @@ export class Tree {
         this.localKeys = new Uint32Vector(0xffff_ffff);
         this.declarations = new IdList<Statement>();
         this.directLoop = 0;
+        this.repeating = false;
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
         this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
+        this.observed = new PairIndex();
         this.references = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);
@@ -290,6 +334,7 @@ export class Tree {
     saved(body: uint32, number: uint32): boolean { return this.labels.lookup(body + 1, number) !== null; }
 
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
+        this.destinationsOf(statement);
         if (is<CatchError>(statement)) this.labels.insert(0, statement.target.position, 1);
         if (is<Jump>(statement)) {
             const label = statement.label;

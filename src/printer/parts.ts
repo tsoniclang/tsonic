@@ -1,5 +1,5 @@
 import type { Id } from "@base/identity/id";
-import { Matches, Method, type Expression } from "../tree/expression.js";
+import { Matches, Method, Variable, type Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
@@ -25,7 +25,7 @@ function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string |
 function gap(out: mut<Writer>, count: uint32, keep: boolean): void {
     if (count === 0) return;
     out.line();
-    out.text(keep ? "skipped.extend(items.by_ref().take(" : "items.by_ref().take(");
+    out.text(keep ? "ts0_skipped.extend(ts0_items.by_ref().take(" : "ts0_items.by_ref().take(");
     out.text(decimal(count));
     out.text(keep ? "));" : ").for_each(drop);");
 }
@@ -34,30 +34,30 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
     const count = rest.count;
     const skipped = rest.skipped;
     const tail = rest.tail;
-    if (count !== null) assign(out, tree, count, "tsonic_runtime::list::count(source.len())");
+    if (count !== null) assign(out, tree, count, "tsonic_runtime::list::count(ts0_source.len())");
     if (skipped !== null) {
         out.line();
-        out.text("let mut skipped = Vec::new();");
+        out.text("let mut ts0_skipped = Vec::new();");
     }
     out.line();
     if (tail !== null && count !== null) {
-        out.text("let mut items = source.drain(..source.len().min(");
+        out.text("let mut ts0_items = ts0_source.drain(..ts0_source.len().min(");
         out.text(decimal(row.width));
         out.text("));");
-    } else out.text("let mut items = source.into_iter();");
+    } else out.text("let mut ts0_items = ts0_source.into_iter();");
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
         const target = tree.destinations.at(tree.destinations.item(row.named, i));
         gap(out, target.gap, skipped !== null);
         const next = target.next;
-        if (next === null) assign(out, tree, target.target, "items.next().unwrap()");
+        if (next === null) assign(out, tree, target.target, "ts0_items.next().unwrap()");
         else assign(out, tree, target.target, next);
     }
     gap(out, rest.gap, skipped !== null);
     out.line();
-    if (tail === null && skipped !== null) out.text("skipped.extend(items);");
-    else if (tail === null || count !== null) out.text("drop(items);");
-    if (skipped !== null) assign(out, tree, skipped, rest.fixed ? "skipped.try_into().ok().unwrap()" : "skipped");
-    if (tail !== null) assign(out, tree, tail, count === null ? "items.collect()" : "source");
+    if (tail === null && skipped !== null) out.text("ts0_skipped.extend(ts0_items);");
+    else if (tail === null || count !== null) out.text("drop(ts0_items);");
+    if (skipped !== null) assign(out, tree, skipped, rest.fixed ? "ts0_skipped.try_into().ok().unwrap()" : "ts0_skipped");
+    if (tail !== null) assign(out, tree, tail, count === null ? "ts0_items.collect()" : "ts0_source");
 }
 
 function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPattern): void {
@@ -75,7 +75,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
             out.text(part.field);
             out.text(": ");
         }
-        if (form.declare) out.text("mut ");
+        if (form.declare && tree.mutable(part.target)) out.text("mut ");
         out.text(binding(tree, part.target));
     }
     out.text(structure === null ? "] = " : ", .. } = ");
@@ -85,7 +85,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
 export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     const form = row.pattern;
     if (form !== null) return pattern(out, tree, row, form);
-    out.text("{ let mut source = ");
+    out.text("{ let mut ts0_source = ");
     expression(out, tree, row.owner);
     out.text(";");
     out.depth += 1;
@@ -94,7 +94,7 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     else {
         for (let i: uint32 = 0; i < row.named.count; i += 1) {
             const target = tree.destinations.at(tree.destinations.item(row.named, i));
-            assign(out, tree, target.target, concat("source.", target.field));
+            assign(out, tree, target.target, concat("ts0_source.", target.field));
         }
     }
     out.depth -= 1;
@@ -193,6 +193,9 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObj
 }
 
 export function store(out: mut<Writer>, tree: Tree, row: Store): void {
+    const place = tree.expressions.at(row.place);
+    const unused = is<Variable>(place) && tree.bindings.at(place.name).source !== null && !tree.observedName(place.name);
+    if (unused) out.text("#[allow(unused_assignments)] { ");
     const raw = rawPlace(tree, row.place);
     const enclosing = out.access;
     if (raw) out.access = true;
@@ -201,6 +204,7 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
     out.text(" = ");
     expression(out, tree, row.value);
     if (raw) out.text(" }");
+    if (unused) out.text("; }");
     out.access = enclosing;
 }
 

@@ -45,7 +45,7 @@ export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         const output = code.body.slot(part.slot).type;
         let value: Id<Expression> | null = null;
         if (row.count !== null) {
-            const next = tree.expressions.add(new Builtin("items.next", empty, false));
+            const next = tree.expressions.add(new Builtin("ts0_items.next", empty, false));
             value = lift(tree, new Forms(program, frame.layout), element, output, next);
         }
         const gap = gaps.at(i);

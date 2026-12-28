@@ -158,7 +158,7 @@ export function run(): int32 { let n = 2; increment(n); return n; }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /#!\[deny\(unsafe_op_in_unsafe_fn\)\]/);
-    assert.match(text, /::increment\(&mut _v\d+\)/);
+    assert.match(text, /::increment\(&mut n\)/);
     assert.doesNotMatch(text, /&raw mut|unsafe \{/);
 });
 
@@ -187,7 +187,7 @@ function read(s: Source): int32 { return s.next(); }
 export function run(): int32 { const s: Source = new One(); return read(s); }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
-    assert.match(code, /::read\(&.*\*_v\d+/);
+    assert.match(code, /::read\(&\(\*s\)\)/);
 });
 
 test("an indexed adapter discharges the retained receiver contract at its call", () => {
@@ -212,8 +212,8 @@ test("a raw address of the original pointer accesses no storage", () => {
     const { project, diagnostic } = emit("export function pass(x: mut<int32>): mut<int32> { return x; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
-    assert.match(code, /(?:return|=) _v0;/);
-    assert.doesNotMatch(code, /&raw mut \(\*_v\d+\)/);
+    assert.match(code, /(?:return|=) x;/);
+    assert.doesNotMatch(code, /&raw mut \(\*x\)/);
 });
 
 test("text field claims agree with the spare copy decision", async () => {
@@ -283,7 +283,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         // Do not turn that loan into one of an intermediate owned copy.
         if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
         const direct = !expression.startsWith("copy(");
-        assert.equal(/(?: = &\(\*_v\d+\)\.field0;|external_\d+\(&\(\*_v\d+\)\.field0,)/.test(text), direct, expression);
+        assert.equal(/(?: = &\(\*self\)\.field0;|external_\d+\(&\(\*self\)\.field0,)/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
     }
 });
@@ -450,7 +450,7 @@ test("a write consumes the old owner before the install, once per assignment", (
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.match(body, /Release::release\((_v\d+)\);\s+\1 = _v\d+;/);
+    assert.match(body, /Release::release\(first\);\s+first = _v\d+;/);
 });
 
 test("the checked request creates one iterator and retains each round's index", () => {
@@ -467,8 +467,8 @@ test("the checked request creates one iterator and retains each round's index", 
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.equal(body.match(/\.enumerate\(\)/g)?.length, 1);
-    assert.match(body, /let mut iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?let Some\(\(at, _v\d+\)\) = iter\1\.next\(\) else \{/);
-    assert.match(body, /let Some\(\(at, (_v\d+)\)\)[\s\S]*?= at as u32;[\s\S]*?= \(\*\1\);/);
+    assert.match(body, /let mut ts0_iter(\d+) = [^;]+;[\s\S]*?loop \{[\s\S]*?let Some\(\(ts0_at, _v\d+\)\) = ts0_iter\1\.next\(\) else \{/);
+    assert.match(body, /let Some\(\(ts0_at, (_v\d+)\)\)[\s\S]*?= ts0_at as u32;[\s\S]*?= \*\1;/);
     assert.doesNotMatch(body, /\.as_ptr\(\)\.add\(/);
 });
 
@@ -527,7 +527,7 @@ test("a record created inside a choice keeps the same backing for its later end"
     const slots = [...body.matchAll(/let mut (space_v\d+) =/g)].map(row => row[1]);
     assert.ok(slots.length > 0);
     assert.deepEqual(slots, [...new Set(slots)]);
-    assert.match(body, /let mut space_v\d+ =[\s\S]*if _v\d+ \{[\s\S]*if live\d+/);
+    assert.match(body, /let mut space_v\d+ =[\s\S]*if b \{[\s\S]*if live\d+/);
 });
 
 test("a borrowed replacement saves the destination and input until Install", () => {

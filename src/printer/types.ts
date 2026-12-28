@@ -1,4 +1,4 @@
-import { binding, typeSpelling } from "./names.js";
+import { binding, bindingAttributes, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import type { Captured, FunctionValue } from "../tree/expression.js";
 import type { Arrow } from "../tree/item.js";
@@ -10,6 +10,8 @@ import type { Parameter, Type } from "../tree/type.js";
 import type { Writer } from "./writer.js";
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
+    const source = tree.bindings.at(row.name).source;
+    if (source !== null && source.input) bindingAttributes(out, tree, row.name);
     if (tree.mutable(row.name)) out.text("mut ");
     out.text(binding(tree, row.name));
     out.text(": ");

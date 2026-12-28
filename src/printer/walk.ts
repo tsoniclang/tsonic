@@ -38,8 +38,9 @@ export function walker(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.line();
     out.text("let Self(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        out.text("mut ");
-        out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
+        const name = tree.parameters.at(tree.parameters.item(row.inputs, i)).name;
+        if (tree.mutable(name)) out.text("mut ");
+        out.text(binding(tree, name));
         out.text(", ");
     }
     out.text(") = self;");

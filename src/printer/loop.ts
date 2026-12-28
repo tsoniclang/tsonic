@@ -13,7 +13,7 @@ export function jump(out: mut<Writer>, row: Jump): void {
 export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     const scan = row.traversal;
     if (scan !== null) {
-        out.text("let mut iter");
+        out.text("let mut ts0_iter");
         out.text(decimal(scan.request));
         out.text(" = ");
         expression(out, tree, scan.iterator);

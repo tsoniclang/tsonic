@@ -277,6 +277,9 @@ export class Writer {
         const label = op.mark.position;
         const traversalLoop = code.request(id) !== null;
         const enclosing = tree.openLoop(label, !traversalLoop && op.step.count === 0);
+        const repeating = tree.repeating;
+        const source = this.frame.layout.rounds.source(this.frame.uses.body, id);
+        tree.repeating = source === 0;
         const grant = this.frame.uses.condition(code, id);
         let prepare = new IdList<Statement>();
         let condition: Id<Expression> | null = null;
@@ -303,11 +306,11 @@ export class Writer {
         const right = this.write(tree, op.step, this.sibling(number), second);
         if (right !== null) return right;
         tree.directLoop = enclosing;
+        tree.repeating = repeating;
         const a = tree.block(first);
         const b = tree.block(second);
         const head = new LoopHead(tree.block(prepare), condition, tree.outer(label), tree.step(label));
         const loop = new Repeat(label, a, b, traversal(tree, this.frame, program, code, id), head);
-        const source = this.frame.layout.rounds.source(this.frame.uses.body, id);
         return source === 0 ? loop : tree.visit(this.frame.first + source - 1, loop);
     }
 

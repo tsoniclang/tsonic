@@ -147,7 +147,7 @@ test("a conditionally moved plain owner needs only Rust's native drop flag", () 
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(body, /if _v\d+ \{/);
+    assert.match(body, /if b \{/);
     assert.doesNotMatch(body, /Space::|live\d+|_released|Release::release|\.read\(\)/);
 });
 
