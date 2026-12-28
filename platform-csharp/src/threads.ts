@@ -17,12 +17,12 @@ export declare class Handle implements Unsafe<Send> {
 // Fail before acceptance or invoke the job once. On a failed handoff
 // the original ets cleanup runs. There is no retry after acceptance.
 attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+    { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
 export declare function start(job: owned<once<() => void> & Send>): Handle;
 
 attr(native({ thread: "program", executor: "caller", requires: "nothing",
     fails: true, reenters: false, failslater: true, failsclose: true }),
-    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+    { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
 export declare function pooled(job: owned<once<() => void> & Send>): Task<void>;
 
 attr(native({ binds: NativeGroup, category: "owner", release: "platform" }), {

@@ -1,7 +1,10 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Clone } from "lang:capabilities";
+import { operators } from "lang:arithmetic";
+import { Arc } from "../arc";
+import { Mutex } from "../mutex";
+import { slot, executor } from "../threads";
 import { standardStream, NativeStream } from "../stream/port";
-import { rawMode, terminal } from "platform:process/native";
+import { terminal, terminalState, updateRawMode, type TerminalState } from "platform:process/native";
 import { Utf8State, decodeUtf8, finishUtf8 } from "../text/utf8";
 
 export function isTerminal(fd: int32): boolean { return fd >= 0 && terminal(fd) !== null; }
@@ -10,6 +13,13 @@ export function terminalSize(fd: int32): uint32 | null {
     if (fd < 0) return null;
     const data = terminal(fd);
     return data === null ? null : data.size;
+}
+
+// The provider lends the terminal to this executor until its slot ends.
+// A size query never creates a mode owner.
+function rawMode(enabled: boolean | null): boolean {
+    const state = slot<TerminalState>(executor, terminalState);
+    return updateRawMode(state.value, enabled);
 }
 
 export function stdinIsRaw(): boolean { return rawMode(null); }
@@ -39,22 +49,28 @@ class Decoder {
     }
 }
 
-export class ReadStreamHandle implements Copyable {
-    private readonly decoder: Shared<Mutex<Decoder>>;
+export class ReadStreamHandle implements Clone {
+    private readonly decoder: Arc<Mutex<Decoder>>;
 
     constructor() {
-        this.decoder = new Shared<Mutex<Decoder>>(new Mutex<Decoder>(new Decoder()));
+        this.decoder = new Arc<Mutex<Decoder>>(new Mutex<Decoder>(new Decoder()));
+    }
+
+    private constructor(decoder: owned<Arc<Mutex<Decoder>>>) { this.decoder = move(decoder); }
+
+    [operators.clone](this: ReadStreamHandle): ReadStreamHandle {
+        return new ReadStreamHandle(this.decoder.clone());
     }
 
     stream(): NativeStream { return standardStream(0); }
 
     decodeWrite(data: Slice<uint8>): string {
-        using guard = this.decoder.value.lock();
+        let guard = this.decoder.value.lock();
         return guard.value.decode(data, false);
     }
 
     decodeEnd(): string {
-        using guard = this.decoder.value.lock();
+        let guard = this.decoder.value.lock();
         return guard.value.decode([], true);
     }
 }

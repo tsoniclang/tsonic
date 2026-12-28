@@ -1,28 +1,22 @@
 import { once } from "lang:ownership";
 import { unsafe } from "lang:unsafe";
-import { Executor, endthread } from "platform:loop";
+import { Executor } from "platform:loop";
 import { beginMain, endMain, run } from "./loop";
 
 type Action = once<() => void>;
 type AsyncAction = once<() => Task<void>>;
 
-// All shutdown steps run. A later failure cannot replace the first one.
+// The same thread may run another job. Only the thread exit path
+// retires its slots. Executor cleanup cannot hide a main failure.
 function drive(body: owned<Action>): void {
+    let executor = unsafe(() => new Executor());
     let first: Error | null = null;
     try {
-        let executor = unsafe(() => new Executor());
-        try {
-            unsafe(() => executor.enter(move(body)));
-        } catch (error) {
-            first = move(error);
-        } finally {
-            try { unsafe(() => executor.close()); }
-            catch (error) { if (first === null) first = move(error); }
-        }
+        unsafe(() => executor.enter(move(body)));
     } catch (error) {
-        if (first === null) first = move(error);
+        first = move(error);
     } finally {
-        try { unsafe(() => endthread()); }
+        try { unsafe(() => executor.close()); }
         catch (error) { if (first === null) first = move(error); }
     }
     if (first !== null) throw move(first);

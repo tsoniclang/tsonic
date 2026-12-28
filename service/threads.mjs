@@ -8,7 +8,7 @@ function owner(module, name) {
         case "bridge/mode": return ["fs", "changeMode"];
         case "bridge/rights": return ["worker_threads/native", name];
         case "bridge/signal": return ["process", "signalSource"];
-        case "process/native": return [module, name === "terminal" ? name : "rawMode"];
+        case "process/native": return [module, name === "retireTerminal" ? "terminalState" : name];
         case "bridge/child":
             return ["child_process/system", name === "signalChild" || name === "reapChild" ? name : "startChild"];
         case "bridge/watch": return ["fs/watch", name === "watchNext" ? name : "watchOpen"];

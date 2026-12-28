@@ -1,13 +1,26 @@
 {
-    "rawMode": {
-        "inputs": [{"name": "enabled", "type": "boolean | null", "mode": "read", "escapes": false}],
+    "terminalState": {
+        "inputs": [],
+        "result": "TerminalState",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Own the original stdin attributes until the executor slot ends. Creation does not change stdin.",
+        "demand": "common/src/process/terminal.ts#terminalState"
+    },
+    "updateRawMode": {
+        "inputs": [
+            {"name": "state", "type": "TerminalState", "mode": "read", "escapes": false},
+            {"name": "enabled", "type": "boolean | null", "mode": "read", "escapes": false}
+        ],
         "result": "boolean",
         "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Observe terminal raw mode on null or apply it to stdin, restoring the original attributes on disable and shutdown.",
-        "demand": "common/src/process/terminal.ts#rawMode"
+        "reason": "Observe raw mode on null or change it on stdin. Restore the saved settings on disable or retirement.",
+        "demand": "common/src/process/terminal.ts#updateRawMode"
     },
     "terminal": {
         "inputs": [{"name": "fd", "type": "int32", "mode": "read", "escapes": false}],

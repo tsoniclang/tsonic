@@ -1,5 +1,6 @@
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+import { UnsafeCell, enclose, access } from "lang:cell";
+import { Lock } from "../threads";
 import { unsafe } from "lang:unsafe";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
@@ -8,7 +9,6 @@ import {
     winsize, TIOCGWINSZ, termios, tcgetattr, tcsetattr, cfmakeraw, TCSANOW,
     VMIN, VTIME, EINTR, ENOTTY, EBADF, EINVAL
 } from "libc";
-import { slot, executor } from "../loop";
 
 export type Terminal = { size: uint32 | null };
 
@@ -85,13 +85,22 @@ class Attributes {
 }
 
 export class TerminalState {
-    private readonly attributes: Mutex<Attributes>;
+    private readonly lock: Lock;
+    private readonly attributes: UnsafeCell<Attributes>;
 
-    constructor() { this.attributes = new Mutex<Attributes>(new Attributes()); }
+    constructor() {
+        this.lock = new Lock();
+        this.attributes = enclose(new Attributes());
+    }
 
     update(enabled: boolean | null): boolean {
-        using guard = this.attributes.lock();
-        return guard.value.update(enabled);
+        if (!this.lock.enter()) throw new Error("Recursive terminal mode change");
+        try {
+            // No reference to the attributes survives the held grant.
+            return unsafe(() => access(this.attributes)).update(enabled);
+        } finally {
+            unsafe(() => this.lock.leave());
+        }
     }
 }
 
@@ -103,9 +112,4 @@ export function updateRawMode(state: TerminalState, enabled: boolean | null): bo
 
 export function retireTerminal(state: owned<TerminalState>): void {
     // Dropping the removed owner restores the original attributes.
-}
-
-export function rawMode(enabled: boolean | null): boolean {
-    const state = slot<TerminalState>(executor, terminalState);
-    return updateRawMode(state.value, enabled);
 }

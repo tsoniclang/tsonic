@@ -24,7 +24,7 @@ export declare class Executor implements ThreadBound {
 }
 
 attr(native({ thread: "any", fails: true, reenters: true,
-    requires: { text: "End the current thread's slots once after its last executor has closed." } }));
+    requires: { text: "Retire slots once on actual thread exit, after its last executor. Never end them between pool jobs." } }));
 export declare function endthread(): void;
 
 export class ProcessScope {}
