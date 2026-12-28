@@ -180,3 +180,36 @@ now, sample DateTimeOffset.UtcNow once in Unix milliseconds, then construct
 one UTC DateTime at that millisecond for both requests. Interpret signed
 seconds independently of the fraction. Form both DateTime values before
 either write. Explicitly reject the unsupported no-follow route.
+
+## 7. Network calls
+
+Follow the [network contracts](../common/contracts/network) and keep the
+provider thin. Shared code owns validation independent of the OS, defaults,
+retry loops, ordering, protocol parsing, limits and waits across operations.
+Only an individual OS or CLR operation and its representation cross here.
+
+* Represent an address by the managed endpoint. Use IPAddress.TryParse and
+  IPEndPoint for numeric hosts, retaining scope on IPv6. Pass the endpoint
+  as EndPoint to Socket. Reject forms admitted by the CLR but outside
+  the caller's grammar, including abbreviated and non-decimal IPv4. Print
+  IP addresses without a zone, preserve the original Unix path including
+  a leading zero, and respect the two Unix path capacities. Select a scope
+  from a matching NetworkInterface and its IPv6 interface index.
+* Use one managed Socket per live identity. Stage nonblocking mode before
+  publication. Dispose on failure during setup and on close. Identity and
+  closure are shared by all copies. Use the BCL endpoint query, Bind,
+  Listen, Poll, Accept, Shutdown and option methods. Keep local and peer,
+  IPv4 and IPv6, broadcast and loopback, and receive and send distinct.
+  Use the OS-specific raw socket option numbers only to distinguish address
+  reuse from port reuse where the BCL combines them. Pass one managed
+  integer in native byte order. Never expose a descriptor.
+* Preserve short writes and empty datagrams. A stream read that succeeds
+  with no data is EOF. Classify a would-block result only from the typed
+  host failure. A readiness operation must survive a close race and observe
+  a terminal failure. No spinning, blocking on the program thread or retrying
+  an operation after a partial transfer. Release a cancelled accept result.
+* DNS with flags, service lookup, exact Unix endpoint cleanup, datagram
+  membership, typed socket failures and source registration require separate
+  evidence. Keep these open when the available platform operation cannot
+  implement the contract. No platform-local DNS codec, timer, pool,
+  cancellation state machine or default settings.
