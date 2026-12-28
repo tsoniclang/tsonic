@@ -124,3 +124,10 @@ tests. Writer tests exercise retained instructions and ordinary source
 declarations. Runtime dependencies of tasks and sequences remain until
 the driver change. Application startup and the command have their own
 separate contract.
+
+For destructuring, read an ordinary list element once and coalesce
+a missing element to absence. Packed lists still test the live count.
+Keep only the runtime entry points generated code calls. Number
+formatting uses the rounding module internally. Byte growth keeps
+its capacity helper. Neither requires a direct writer binding.
+Remove the wide byte transfers used only by packed library locks.
