@@ -1,6 +1,9 @@
+use std::cell::UnsafeCell;
 use std::collections::VecDeque;
-use std::sync::{Condvar, Mutex};
-use std::thread::{self, JoinHandle, ThreadId};
+use std::mem::ManuallyDrop;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Condvar, Mutex, MutexGuard};
+use std::thread::{self, JoinHandle};
 use tsonic_runtime::Failure;
 
 pub struct Handle(JoinHandle<Result<(), Failure>>);
@@ -62,56 +65,76 @@ pub fn submit(job: impl FnOnce() + Send + 'static) -> Result<(), Failure> {
     Ok(())
 }
 
+thread_local! { static IDENTITY: u8 = const { 0 }; }
+
+#[inline]
+fn current() -> usize { IDENTITY.with(|id| std::ptr::from_ref(id).addr()) }
+
 #[derive(Default)]
 pub struct Lock {
-    holder: Mutex<Option<ThreadId>>,
-    free: Condvar,
+    mutex: Mutex<()>,
+    holder: AtomicUsize,
+    grant: UnsafeCell<Option<ManuallyDrop<MutexGuard<'static, ()>>>>,
 }
+
+// SAFETY: moving the owner cannot run the stored guard. Only its acquiring thread may extract it.
+unsafe impl Send for Lock {}
+// SAFETY: the standard mutex excludes concurrent slot access. The holder only detects reentry.
+unsafe impl Sync for Lock {}
 
 impl Lock {
     pub fn new() -> Self { Self::default() }
 
+    #[inline]
+    fn keep(&self, guard: MutexGuard<'_, ()>) {
+        // SAFETY: only this mutex's guard enters the slot. Extraction restores the lock lifetime.
+        let kept = unsafe { std::mem::transmute::<MutexGuard<'_, ()>, MutexGuard<'static, ()>>(guard) };
+        // SAFETY: the acquired mutex grants this thread exclusive access to its empty slot.
+        unsafe { *self.grant.get() = Some(ManuallyDrop::new(kept)) };
+        self.holder.store(current(), Relaxed);
+    }
+
+    #[inline]
     pub fn enter(&self) -> bool {
-        let current = thread::current().id();
-        let guard = self.holder.lock().unwrap();
-        if *guard == Some(current) { return false; }
-        let mut guard = self.free.wait_while(guard, |owner| owner.is_some()).unwrap();
-        *guard = Some(current);
+        if self.holder.load(Relaxed) == current() { return false; }
+        self.keep(self.mutex.lock().unwrap());
         true
     }
 
-    pub fn leave(&self) {
-        let mut guard = self.holder.lock().unwrap();
-        assert_eq!(*guard, Some(thread::current().id()));
-        *guard = None;
-        self.free.notify_one();
+    // SAFETY: the caller holds the current grant at its original address.
+    #[inline]
+    unsafe fn take(&self) -> MutexGuard<'_, ()> {
+        debug_assert_eq!(self.holder.load(Relaxed), current());
+        // SAFETY: only the owning thread removes its own guard, before unlocking the mutex.
+        let held = unsafe { (*self.grant.get()).take().unwrap() };
+        self.holder.store(0, Relaxed);
+        ManuallyDrop::into_inner(held)
+    }
+
+    /// # Safety
+    /// Return the calling thread's grant once, with the lock unmoved since enter.
+    #[inline]
+    pub unsafe fn leave(&self) {
+        // SAFETY: the caller returns its current grant at the same lock identity.
+        drop(unsafe { self.take() });
     }
 }
 
 #[derive(Default)]
-pub struct WaitSet {
-    ready: Condvar,
-    admission: Mutex<()>,
-}
+pub struct WaitSet(Condvar);
 
 impl WaitSet {
     pub fn new() -> Self { Self::default() }
 
-    pub fn wait(&self, lock: &Lock) {
-        // No notification can pass between releasing the lock and enrollment.
-        let admission = self.admission.lock().unwrap();
-        lock.leave();
-        drop(self.ready.wait(admission).unwrap());
-        assert!(lock.enter());
+    /// # Safety
+    /// Hold the grant of the same unmoved lock and end its content loans before waiting.
+    pub unsafe fn wait(&self, lock: &Lock) {
+        // SAFETY: the caller holds this lock's grant, which wait atomically relinquishes.
+        let guard = unsafe { lock.take() };
+        lock.keep(self.0.wait(guard).unwrap_or_else(|poisoned| poisoned.into_inner()));
     }
 
-    pub fn notify_one(&self) {
-        let _admission = self.admission.lock().unwrap();
-        self.ready.notify_one();
-    }
+    pub fn notify_one(&self) { self.0.notify_one(); }
 
-    pub fn notify_all(&self) {
-        let _admission = self.admission.lock().unwrap();
-        self.ready.notify_all();
-    }
+    pub fn notify_all(&self) { self.0.notify_all(); }
 }

@@ -1,7 +1,6 @@
 import {
     Fault as NativeFault,
     fault as nativeFault,
-    message as nativeMessage,
     claim as nativeClaim,
     damaged as nativeDamaged,
     stack as nativeStack
@@ -23,8 +22,6 @@ export declare class Fault {
 attr(native({ binds: nativeFault, thread: "any", requires: "nothing", fails: false, reenters: false }));
 export declare function fault(error: Error): Fault | null;
 
-attr(native({ binds: nativeMessage }));
-export declare function message(error: Error): string;
 attr(native({ binds: nativeClaim }));
 export declare function claim(error: mut<Error>): boolean;
 attr(native({ binds: nativeDamaged }));

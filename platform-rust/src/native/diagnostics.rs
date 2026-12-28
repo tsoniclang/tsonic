@@ -50,7 +50,6 @@ pub fn fault(error: &Failure) -> Option<Fault> {
     Some(Fault { kind: kind(cause), code: cause.raw_os_error() })
 }
 
-pub fn message(error: &Failure) -> Text { error.message() }
 pub fn claim(error: &mut Failure) -> bool { !std::mem::replace(&mut error.offered, true) }
 
 pub fn damaged(message: &str) -> ! {
