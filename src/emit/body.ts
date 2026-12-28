@@ -1,3 +1,4 @@
+import { scalarExit, finishArm, type ScalarExit } from "./control/result.js";
 import type { Chain } from "@program/reads/chain";
 import type { TypeRow } from "@types/rows/type-rows";
 import { operand } from "./slots/operand.js";
@@ -45,7 +46,7 @@ import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
 
 
-function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: boolean): Refusal | null {
+function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: boolean, exit: ScalarExit | null): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
     const code: borrow<Verified> = frame.plan.code;
     const row: OperationRow = code.body.row(id);
@@ -54,7 +55,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
     const rows: borrow<Body> = code.body;
     routine.add(location(frame.plan, id));
     if (is<Scope>(operation)) return scope(frame.plan, operation.mark, operation.body, routine);
-    if (is<Choose>(operation)) return choose(frame, id, operation, routine);
+    if (is<Choose>(operation)) return choose(frame, id, operation, routine, exit);
     if (is<Advance>(operation)) return advance(frame, id, operation, routine, guarded);
     if (is<Loop>(operation)) return repeat(frame, id, operation, routine);
     if (is<Leave>(operation)) {
@@ -71,8 +72,8 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
     return data(id, routine, frame);
 }
 
-function choose(frame: Frame, id: OperationId, operation: Choose, routine: mut<Routine>): Refusal | null {
-    const choices = cases(frame.plan, id);
+function choose(frame: Frame, id: OperationId, operation: Choose, routine: mut<Routine>, exit: ScalarExit | null): Refusal | null {
+    const choices = exit === null ? cases(frame.plan, id) : null;
     if (choices !== null) return dispatch(frame, choices, routine);
     const test = predicate(frame.plan, id, operation);
     if (test === null) return internal("branch operand", siteOf(frame.plan.program, frame.plan.code.body.row(id).origin));
@@ -80,8 +81,10 @@ function choose(frame: Frame, id: OperationId, operation: Choose, routine: mut<R
     const first = frame.plan.outline.inside(id);
     if (selected !== null) {
         edge(frame, id, selected ? wayYes : wayNo, routine);
-        return selected ? writeStatements(frame, operation.yes, first, routine)
+        const issue = selected ? writeStatements(frame, operation.yes, first, routine)
             : writeStatements(frame, operation.no, first + 1, routine);
+        finishArm(frame.plan, exit, routine);
+        return issue;
     }
     const yes = routine.child();
     const no = routine.child();
@@ -89,11 +92,13 @@ function choose(frame: Frame, id: OperationId, operation: Choose, routine: mut<R
     edge(frame, id, wayYes, routine);
     const positive = writeStatements(frame, operation.yes, first, routine);
     if (positive !== null) return positive;
+    finishArm(frame.plan, exit, routine);
     routine.leave();
     routine.enter(no);
     edge(frame, id, wayNo, routine);
     const negative = writeStatements(frame, operation.no, first + 1, routine);
     if (negative !== null) return negative;
+    finishArm(frame.plan, exit, routine);
     routine.leave();
     const hasYes = routine.blocks[yes].work;
     const hasNo = routine.blocks[no].work;
@@ -300,8 +305,10 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
         frame.plan.prefixes.prepare(frame.plan.shapes, frame.plan.code, id, routine);
         const installed = before(frame, id, routine);
         if (!installed && !frame.plan.nesting.spares(id) && !frame.plan.placement.inside.has(id.position)) {
-            const invalid = write(id, routine, frame, failure);
+            const tail = failure ? null : scalarExit(frame.plan, block, i, end, routine);
+            const invalid = write(id, routine, frame, failure, tail);
             if (invalid !== null) return invalid;
+            if (tail !== null) break;
         }
         if (failure) routine.leave();
         if (routine.makers.count !== 0) round(routine, id);

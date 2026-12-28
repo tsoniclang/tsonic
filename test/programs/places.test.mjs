@@ -250,16 +250,16 @@ export function main(): void {
     if (plain(4,1) !== 4 || plain(1,4) !== 4 || explicit(4,3,2) !== 14) throw new Error("choice");
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    const methods = moduleSource(cwd).match(/^[^\n]*internal static int F\d+\([^)]*\)\n[^]*?^    \}/gm);
+    const methods = moduleSource(cwd).match(/^[^\n]*internal static int @?\w+\([^)]*\)\n[^]*?^    \}/gm);
     assert.equal(methods.length, 4);
     const find = parameters => methods.find(method => method.includes("(" + parameters + ")"));
     const hint = /MethodImplOptions\.AggressiveInlining/g;
-    for (const [signature, hints] of [["int v0",1], ["int v0, int v1",0], ["int v0, int v1, int v2",1]]) {
+    for (const [signature, hints] of [["int n",1], ["int n, int m",0], ["int n, int m, int a",1]]) {
         const code = find(signature);
         assert.equal((code.match(hint) ?? []).length, hints, code);
         assert.match(code, /return v\d+;\s*\} else \{[^]*return v\d+;\s*\}/, code);
     }
-    assert.doesNotMatch(find("int v0, ref int v1"), hint);
+    assert.doesNotMatch(find("int n, ref int mark"), hint);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 

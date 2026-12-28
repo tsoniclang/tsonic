@@ -37,6 +37,7 @@ export class Routine {
     authored: string;
     receiver: uint32 | null;
     constructs: boolean;
+    scalarChoice: boolean;
     switches: uint32;
     loops: LoopScope[];
     crossings: Set<string>;
@@ -147,6 +148,7 @@ export class Routine {
         this.authored = "";
         this.receiver = null;
         this.constructs = false;
+        this.scalarChoice = false;
         this.switches = 0;
         this.loops = [];
         this.crossings = new Set<string>();

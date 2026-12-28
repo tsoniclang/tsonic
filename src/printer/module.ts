@@ -56,7 +56,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const owner = receiver === null ? "" : row.slots[receiver].type.keyword;
     const signature = row.constructs ? (args.count === 0 ? "public " : "internal ") + owner :
         `internal ${modifier}${typeName(row.result)} ${symbols.method(row.method)}`;
-    lines.add(`    ${automatic(row, row.result.scalar)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
+    lines.add(`    ${automatic(row, row.scalarChoice)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
     lines.add("    {");
     const outcome = row.outcome;
     if (outcome !== null && row.immediate !== null) wrapper(symbols, lines, row, outcome, args.join(", "));
