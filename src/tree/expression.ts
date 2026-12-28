@@ -499,7 +499,9 @@ export class Converted implements ImplicitlyCopyable {
     readonly container: string;
     readonly body: Id<Expression>;
 
-    constructor(source: Id<Expression>, local: Id<Binding>, container: string, body: Id<Expression>) {
+    readonly close: string | null;
+    constructor(source: Id<Expression>, local: Id<Binding>, container: string, body: Id<Expression>, close: string | null) {
+        this.close = close;
         this.source = source;
         this.local = local;
         this.container = container;

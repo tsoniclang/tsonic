@@ -83,13 +83,10 @@ impl Drop for Tick {
 pub fn endTicket() -> tsonic_runtime::sequence::Sequence<i32> {
     use tsonic_runtime::task::Delivery::Closed;
     note("endTicket");
-    // SAFETY: the item handle never leaves this future. It suspends only at start.
-    unsafe {
-        tsonic_runtime::sequence::sequence(|items| async move {
-            let Closed(result) = items.start().await else { panic!("unexpected request") };
-            note("E");
-            if MODE.get() == "empty" { Closed(result) }
-            else { Closed(Err(Failure::new(Text::literal("E_error"), "E"))) }
-        })
-    }
+    tsonic_runtime::sequence::sequence(|items| async move {
+        let Closed(result) = items.start().await else { panic!("unexpected request") };
+        note("E");
+        if MODE.get() == "empty" { Closed(result) }
+        else { Closed(Err(Failure::new(Text::literal("E_error"), "E"))) }
+    })
 }

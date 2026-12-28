@@ -417,7 +417,6 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
     if (!row.exhaustive) out.text("_ => unreachable!()");
     out.text(lent ? " }))" : " } })");
 }
-
 function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean): void {
     out.text("{ let text = ");
     expression(out, tree, tree.expressions.item(row.inputs, 0));
@@ -456,7 +455,6 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.text(")");
     }
 }
-
 function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
     const completion = row.completion;
     if (completion !== null) {
@@ -490,7 +488,6 @@ function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
         }
     } else if (is<Payload>(row)) projected(out, tree, row);
 }
-
 function template(out: mut<Writer>, tree: Tree, row: Template): void {
     out.text("tsonic_runtime::template(format_args!(\"");
     for (let i: uint32 = 0; i < row.parts.count; i += 1) out.text("{}");
@@ -520,7 +517,6 @@ export function taskResult(out: mut<Writer>, release: uint32, place: string | nu
     quote(out, place);
     out.text(")");
 }
-
 function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
     if (is<Tuple>(row)) {
         out.text("(");
@@ -553,6 +549,10 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
         out.text(name);
         out.text("| ");
         expression(out, tree, row.body);
+        if (iterator) {
+            out.text(", ");
+            out.text(row.close ?? "|_| Ok(())");
+        }
         out.text(row.container === "vec" ? ").collect::<Vec<_>>()" : ")");
     }
 }

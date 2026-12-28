@@ -79,7 +79,9 @@ export class Side implements ImplicitlyCopyable {
     readonly type: Type;
     readonly input: boolean;
     readonly temporary: boolean;
-    constructor(id: TypeId, type: Type, input: boolean, temporary: boolean) {
+    readonly close: string | null;
+    constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: string | null) {
+        this.close = close;
         this.temporary = temporary;
         this.id = id;
         this.type = type;
@@ -174,11 +176,11 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
         if (type === null) return null;
         const local = tree.bindings.add(new Binding(0, null, false, null));
         const variable = tree.expressions.add(new Variable(local));
-        const body = convert(tree, forms, variable, child, new Side(item, type, side.input, side.temporary));
+        const body = convert(tree, forms, variable, child, new Side(item, type, side.input, side.temporary, null));
         if (body === null) return null;
         const empty = spelling === "array" && emptyArray(side.type);
         const source = empty && side.input ? tree.expressions.add(new Method(value, "into_array")) : value;
-        const result = tree.expressions.add(new Converted(source, local, spelling, body));
+        const result = tree.expressions.add(new Converted(source, local, spelling, body, side.close));
         return empty && !side.input ? tree.expressions.add(new Adapt(result, "empty-array")) : result;
     }
     return null;
@@ -219,7 +221,7 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
         if (type === null) return null;
         const field = side.input ? tree.expressions.add(new Field(source, localField(j)))
             : tree.expressions.add(new NativeField(source, i, parts.range));
-        const part = convert(tree, forms, field, child, new Side(id, type, side.input, side.temporary));
+        const part = convert(tree, forms, field, child, new Side(id, type, side.input, side.temporary, null));
         if (part === null) return null;
         if (side.input) args.append(part);
         else fields.append(tree.initializers.add(new Initializer(localField(j), part)));
@@ -228,7 +230,7 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
     const initializers = tree.initializers.run(fields);
     const body = side.input ? tree.expressions.add(new Tuple(values))
         : tree.expressions.add(new ObjectValue(structPath(side.id), initializers, false));
-    return tree.expressions.add(new Converted(value, local, "product", body));
+    return tree.expressions.add(new Converted(value, local, "product", body, null));
 }
 
 // The native caller supplies values in the reverse direction of an
@@ -276,7 +278,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         names.append(name);
         const variable = tree.expressions.add(new Variable(name));
         const conversion = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, i);
-        const part = argument(tree, forms, variable, conversion, new Side(field, expected, false, true));
+        const part = argument(tree, forms, variable, conversion, new Side(field, expected, false, true, null));
         if (part === null) return null;
         args.append(part);
     }
@@ -286,7 +288,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     const output = forms.program.types.resultType(type);
     const expectedResult = valueType(tree, forms, output);
     if (expectedResult === null) return null;
-    const result = convert(tree, forms, call, last, new Side(output, expectedResult, true, false));
+    const result = convert(tree, forms, call, last, new Side(output, expectedResult, true, false, null));
     if (result === null) return null;
     const bindings = tree.bindings.run(names);
     return tree.expressions.add(new Callback(input.source, local, bindings, result, input.owned));

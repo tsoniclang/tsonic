@@ -35,7 +35,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         const variable = tree.expressions.add(new Variable(name));
-        const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !lendsInput(program, signature, i)));
+        const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !lendsInput(program, signature, i), null));
         if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);
     }
@@ -65,7 +65,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;
     const conversion = resultConversion(resultForm);
     if (conversion === null) return new Refusal("RUST_LINK", "Malformed native field conversion", site);
-    const converted = convert(tree, forms, raw, conversion, new Side(idResult, payload, false, true));
+    const converted = convert(tree, forms, raw, conversion, new Side(idResult, payload, false, true, link.waits ? null : link.close));
     if (converted === null) return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     let call = converted;
     if (link.waits) {

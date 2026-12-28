@@ -1,15 +1,17 @@
+#![forbid(unsafe_code)]
+
 // The sole owner pins the producer. Only a successful request returns it.
 // A pending request owns the frame until it receives the answer or closes.
 use crate::{Failure, task::{Delivery::{self, *}, close_context, closing}};
 use std::cell::Cell;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
-use std::ptr::NonNull;
+use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 #[path = "traversal.rs"]
 mod traversal;
-pub use traversal::{Direct, Round, Sequence, Walk, prepare, relay, walk};
+pub use traversal::{Cursor, cursor, Direct, Round, Sequence, Walk, prepare, relay, walk};
 
 pub enum Advance<S, T> {
     Item(S, T),
@@ -18,12 +20,19 @@ pub enum Advance<S, T> {
     Closed(Result<(), Failure>),
 }
 
-pub struct Items<T>(NonNull<Cell<Option<T>>>);
+pub struct Items<'a, T>(Area<'a, T>);
 
-impl<T> Items<T> {
+enum Area<'a, T> {
+    Here(&'a Cell<Option<T>>),
+    Held(Rc<Cell<Option<T>>>),
+}
+
+impl<T> Items<'_, T> {
     fn ready(&self) -> &Cell<Option<T>> {
-        // The sole handle is confined to the frame paired with this header.
-        unsafe { self.0.as_ref() }
+        match &self.0 {
+            Area::Here(cell) => cell,
+            Area::Held(cell) => cell,
+        }
     }
 
     #[inline]
@@ -46,35 +55,12 @@ impl<T> Items<T> {
     }
 }
 
-#[repr(C)]
-struct Head<T> {
-    ready: Cell<Option<T>>,
-    poll: unsafe fn(NonNull<Head<T>>, &mut Context<'_>) -> Poll<Delivery<()>>,
-    free: unsafe fn(NonNull<Head<T>>),
+struct Frame<T> {
+    future: Pin<Box<dyn Future<Output = Delivery<()>>>>,
+    ready: Rc<Cell<Option<T>>>,
 }
 
-#[repr(C)]
-struct Block<T, F> {
-    head: Head<T>,
-    frame: Option<F>,
-}
-
-unsafe fn step<T, F: Future<Output = Delivery<()>>>(
-    head: NonNull<Head<T>>, cx: &mut Context<'_>,
-) -> Poll<Delivery<()>> {
-    // repr(C) puts the header first. Project only the disjoint frame.
-    // The owner never moves the installed frame, even while closing it.
-    let block = head.cast::<Block<T, F>>().as_ptr();
-    let frame = unsafe { Pin::new_unchecked(&mut (*block).frame) };
-    frame.as_pin_mut().expect("producer installed").poll(cx)
-}
-
-unsafe fn free<T, F>(head: NonNull<Head<T>>) {
-    // No other handle survives. Drop the frame in its original allocation.
-    unsafe { drop(Box::from_raw(head.cast::<Block<T, F>>().as_ptr())) }
-}
-
-struct Owner<T>(Option<NonNull<Head<T>>>);
+struct Owner<T>(Option<Frame<T>>);
 
 // One delivery protocol for caller storage and independently owned frames.
 trait Producer<T>: Sized {
@@ -115,24 +101,17 @@ trait Producer<T>: Sized {
 
 impl<T> Producer<T> for Owner<T> {
     fn resume(&mut self, cx: &mut Context<'_>) -> Poll<Delivery<()>> {
-        let head = self.0.expect("request owns its producer");
-        // The header pairs the allocation with the exact installed frame.
-        unsafe { (head.as_ref().poll)(head, cx) }
+        let frame = self.0.as_mut().expect("request owns its producer");
+        frame.future.as_mut().poll(cx)
     }
 
     fn claim(&self) -> Option<T> {
-        let head = self.0.expect("request owns its producer");
-        unsafe { head.as_ref() }.ready.take()
+        self.0.as_ref().expect("request owns its producer").ready.take()
     }
 
     fn transfer(&mut self) -> Self { Self(self.0.take()) }
 
-    fn finish(&mut self) {
-        if let Some(head) = self.0.take() {
-            // This allocation always carries its own monomorphized destructor.
-            unsafe { (head.as_ref().free)(head) };
-        }
-    }
+    fn finish(&mut self) { self.0 = None; }
 }
 
 pub struct Local<'a, T, F, const WAITS: bool> {
@@ -140,15 +119,14 @@ pub struct Local<'a, T, F, const WAITS: bool> {
     ready: &'a Cell<Option<T>>,
 }
 
-/// # Safety
-/// Keep Items in this instance of the producer until it finishes. Do not
-/// poll the storage separately. As for sequence, close cannot suspend.
+// The cell outlives the concrete future, including when the caller
+// reuses the same slot for a later activation.
 #[inline]
-pub unsafe fn local<'a, T, F: Future<Output = Delivery<()>>, const WAITS: bool>(
-    slot: &'a mut Pin<&mut Option<F>>, ready: &'a Cell<Option<T>>,
-    build: impl FnOnce(Items<T>) -> F,
+pub fn local<'a, 'cell: 'a, T, F: Future<Output = Delivery<()>>, const WAITS: bool>(
+    slot: &'a mut Pin<&mut Option<F>>, ready: &'cell Cell<Option<T>>,
+    build: impl FnOnce(Items<'cell, T>) -> F,
 ) -> Local<'a, T, F, WAITS> {
-    slot.set(Some(build(Items(NonNull::from(ready)))));
+    slot.set(Some(build(Items(Area::Here(ready)))));
     Local { frame: Some(slot.as_mut()), ready }
 }
 
@@ -201,34 +179,22 @@ impl<T> Drop for Owner<T> {
     }
 }
 
-fn make<T, F: Future<Output = Delivery<()>>>(build: impl FnOnce(Items<T>) -> F) -> Owner<T> {
-    let head = Head { ready: Cell::new(None), poll: step::<T, F>, free: free::<T, F> };
-    let raw = Box::into_raw(Box::new(Block::<T, F> { head, frame: None }));
-    // Keep the allocation under the owner's unwind guard from here on.
-    let owner = Owner(NonNull::new(raw).map(NonNull::cast));
-    // Expose only the item cell. Install the disjoint frame before any
-    // poll without reborrowing the whole allocation.
-    let items = Items(NonNull::new(unsafe { &raw mut (*raw).head.ready }).unwrap());
-    let frame = build(items);
-    unsafe { (*raw).frame = Some(frame) };
-    owner
+fn make<T: 'static, F: Future<Output = Delivery<()>> + 'static>(
+    build: impl FnOnce(Items<'static, T>) -> F,
+) -> Owner<T> {
+    let ready = Rc::new(Cell::new(None));
+    let future = Box::pin(build(Items(Area::Held(ready.clone()))));
+    Owner(Some(Frame { future, ready }))
 }
 
 pub struct AsyncSequence<T>(Owner<T>);
 
-/// # Safety
-/// Keep Items exclusively inside the returned frame. All backing must
-/// outlive the sequence. Enter through start and suspend only at give.
-/// On close, complete the selected cleanup synchronously.
-pub unsafe fn sequence<T, F: Future<Output = Delivery<()>>>(
-    build: impl FnOnce(Items<T>) -> F,
+pub fn sequence<T: 'static, F: Future<Output = Delivery<()>> + 'static>(
+    build: impl FnOnce(Items<'static, T>) -> F,
 ) -> Sequence<T> { traversal::started(make(build)) }
 
-/// # Safety
-/// As for sequence. Each asynchronous wait must additionally accept a
-/// close poll and end its outstanding work before returning Closed.
-pub unsafe fn async_sequence<T, F: Future<Output = Delivery<()>>>(
-    build: impl FnOnce(Items<T>) -> F,
+pub fn async_sequence<T: 'static, F: Future<Output = Delivery<()>> + 'static>(
+    build: impl FnOnce(Items<'static, T>) -> F,
 ) -> AsyncSequence<T> { AsyncSequence(make(build)) }
 
 impl<T> AsyncSequence<T> {
@@ -258,7 +224,7 @@ mod tests {
         let mut slot = std::pin::pin!(None);
         for count in 0..=2 {
             events.set(0);
-            let stream = unsafe { local::<_, _, false>(&mut slot, &cell, |items| async move {
+            let stream = local::<_, _, false>(&mut slot, &cell, |items| async move {
                 if let Closed(end) = items.start().await {
                     seen.set(1);
                     return Closed(end);
@@ -271,7 +237,7 @@ mod tests {
                 }
                 seen.set(4);
                 Delivered(())
-            }) };
+            });
             assert_eq!(events.get(), 0);
             if count == 0 {
                 stream.close().unwrap();
@@ -297,12 +263,12 @@ mod tests {
         let cell = Cell::new(None);
         let mut slot = std::pin::pin!(None);
         {
-            let stream = unsafe { local::<u32, _, true>(&mut slot, &cell, |items| async move {
+            let stream = local::<u32, _, true>(&mut slot, &cell, |items| async move {
                 if let Closed(end) = items.start().await { return Closed(end); }
                 poll_fn(|cx| if closing(cx) {
                     Poll::Ready(Closed(Err(crate::fault::bounds("pending"))))
                 } else { Poll::Pending }).await
-            }) };
+            });
             let mut advance = std::pin::pin!(stream.next());
             assert!(advance.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
             let Poll::Ready(Advance::Closed(Err(error))) = advance.poll(&mut close_context()) else { panic!() };
@@ -315,34 +281,33 @@ mod tests {
     fn unopened_and_claimed_inputs_close_once_after_move() {
         fn pass<T>(s: Sequence<T>) -> Sequence<T> { s }
         for started in [false, true] {
-            let seen = &Cell::new(0);
-            let stream = unsafe {
-                sequence(|items| async move {
-                    if let Closed(end) = items.start().await {
-                        seen.set(10);
-                        return Closed(end);
-                    }
-                    seen.set(1);
-                    let answer = items.give(7, |_| panic!("claimed item")).await;
-                    seen.set(seen.get() + 10);
-                    answer
-                })
-            };
-            assert_eq!(seen.get(), 0);
+            let events = Rc::new(Cell::new(0));
+            let seen = events.clone();
+            let stream = sequence(|items| async move {
+                if let Closed(end) = items.start().await {
+                    seen.set(10);
+                    return Closed(end);
+                }
+                seen.set(1);
+                let answer = items.give(7, |_| panic!("claimed item")).await;
+                seen.set(seen.get() + 10);
+                answer
+            });
+            assert_eq!(events.get(), 0);
             let stream = pass(stream);
             let rest = if started {
                 let Advance::Item(rest, 7) = stream.next() else { panic!() };
                 rest
             } else { stream };
             rest.close().unwrap();
-            assert_eq!(seen.get(), if started { 11 } else { 10 });
+            assert_eq!(events.get(), if started { 11 } else { 10 });
         }
     }
 
     #[test]
     fn close_on_first_poll_ends_only_the_offered_item() {
         let cell = Cell::new(None);
-        let items = Items(NonNull::from(&cell));
+        let items = Items(Area::Here(&cell));
         let offer = std::pin::pin!(items.give(4, |item| {
             assert_eq!(item, 4);
             Err(crate::fault::bounds("first"))
@@ -357,7 +322,7 @@ mod tests {
     fn claimed_offer_resumes_or_closes_without_another_end() {
         for close in [false, true] {
             let cell = Cell::new(None);
-            let items = Items(NonNull::from(&cell));
+            let items = Items(Area::Here(&cell));
             let mut offer = std::pin::pin!(items.give(8, |_| panic!("already claimed")));
             let mut normal = Context::from_waker(Waker::noop());
             assert!(offer.as_mut().poll(&mut normal).is_pending());
@@ -375,7 +340,7 @@ mod tests {
     fn unread_item_is_taken_before_its_end_fails() {
         let cell = Cell::new(None);
         // This test polls the producer without performing the handoff.
-        let items = Items(NonNull::from(&cell));
+        let items = Items(Area::Here(&cell));
         let mut yield_once = std::pin::pin!(items.give(7, |value| {
             assert_eq!(value, 7);
             Err(crate::fault::bounds("item"))
@@ -388,12 +353,10 @@ mod tests {
 
     #[test]
     fn async_stream_exhausts_once() {
-        let stream = unsafe {
-            async_sequence(|items| async move {
-                if let Closed(end) = items.start().await { return Closed(end); }
-                items.give("word", |_| Ok(())).await
-            })
-        };
+        let stream = async_sequence(|items| async move {
+            if let Closed(end) = items.start().await { return Closed(end); }
+            items.give("word", |_| Ok(())).await
+        });
         crate::turns::drive(async {
             let Advance::Item(rest, "word") = stream.next().await else { panic!() };
             assert!(matches!(rest.next().await, Advance::Exhausted));
@@ -404,14 +367,14 @@ mod tests {
     #[test]
     fn close_bypasses_the_suspended_handler_but_next_can_fail() {
         for closing in [true, false] {
-            let stream = unsafe { sequence(|items| async move {
+            let stream = sequence(|items| async move {
                 if let Closed(end) = items.start().await { return Closed(end); }
                 match items.give(1, |_| Ok(())).await {
                     Closed(_) => Closed(Err(crate::fault::bounds("finally"))),
                     Delivered(()) => Failed(crate::fault::bounds("next")),
                     Failed(_) => unreachable!(),
                 }
-            }) };
+            });
             let Advance::Item(rest, 1) = stream.next() else { panic!() };
             if closing {
                 assert_eq!(rest.close().unwrap_err().place(), "finally");
@@ -428,7 +391,7 @@ mod tests {
             let calls = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
             let trace = calls.clone();
             crate::turns::drive(async {
-                let stream = unsafe { async_sequence::<i32, _>(|items| async move {
+                let stream = async_sequence::<i32, _>(|items| async move {
                     if let Closed(end) = items.start().await { return Closed(end); }
                     let child = trace.clone();
                     let task = crate::task::begin(poll_fn(move |cx| {
@@ -440,7 +403,7 @@ mod tests {
                     trace.borrow_mut().push("owner");
                     if fails { crate::remember(&mut end, Err(crate::fault::bounds("owner"))); }
                     Closed(end)
-                }) };
+                });
                 let mut advance = std::pin::pin!(stream.next());
                 assert!(advance.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
                 let Poll::Ready(Advance::Closed(Err(error))) = advance.poll(&mut close_context()) else { panic!() };

@@ -70,7 +70,9 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
         argumentsOf(out, tree, row);
         out.text("| ");
     }
-    out.text("unsafe { tsonic_runtime::sequence::");
+    if (row.effects.contract) {
+        out.text("unsafe { tsonic_runtime::sequence::");
+    } else out.text("tsonic_runtime::sequence::");
     out.text(row.effects.waits ? "async_sequence" : "sequence");
     out.text("(move |items| produce_");
     out.text(row.name);
@@ -79,11 +81,12 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.text(", ");
         out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
     }
-    out.text(mixed ? ")) }) }" : ")) } }");
+    out.text(row.effects.contract ? ")) }" : "))");
+    out.text(mixed ? ") }" : " }");
     out.line();
     out.text(row.effects.contract ? "pub(crate) async unsafe fn produce_" : "pub(crate) async fn produce_");
     out.text(row.name);
-    out.text("(items: tsonic_runtime::sequence::Items<");
+    out.text("(items: tsonic_runtime::sequence::Items<'_, ");
     printType(out, tree, tree.types.at(item));
     out.text(">");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {

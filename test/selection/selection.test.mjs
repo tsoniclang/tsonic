@@ -108,7 +108,7 @@ function nativeExample(declaration, entryText, name, conversions, future) {
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#" + name, "native::" + name);
     for (const conversion of conversions) api.linkValue(options, conversion);
-    api.linkNeeds(options, "none", future ? "none" : null, future ? future.close : null, "safe");
+    api.linkNeeds(options, "none", future && !future.iterator ? "none" : null, future?.close ?? null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.find(row => row.path === "lib.rs").text;
@@ -587,4 +587,13 @@ test("named requests preserve missing, repeated and invalid choices for shared s
     api.selectEntry(options, 0);
     api.selectNamedEntry(options, 0, "a");
     assert.equal(api.emitRust(checked.program, options).diagnostic.message, "Repeated at choice 1");
+});
+
+test("a native iterator delivers directly and binds only its specified close", () => {
+    for (const close of [null, "native::close"]) {
+        const root = nativeExample("export declare function values(): Sequence<int32>;",
+            "export function run(): Sequence<int32> { return values(); }", "values", ["iterator(direct)"], { iterator: true, close });
+        assert.match(root, /tsonic_runtime::native_iterator\(/);
+        assert.ok(root.includes(", " + (close ?? "|_| Ok(())") + ")"), root);
+    }
 });

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use super::{Advance, Owner, Producer};
 use crate::{Failure, task::Delivery::{self, *}};
 use std::task::{Context, Poll, Waker};
@@ -108,12 +110,50 @@ fn visitor_keeps_the_consumer_transfer_out_of_the_producer() {
 }
 
 // A synchronous handle owns either still-unopened arguments or the only
-// token for a pinned producer. No earlier item is available in the latter.
+// continuation of a started producer. No earlier item is available.
 pub type Sequence<T> = Direct<Source<T>>;
 pub struct Source<T>(State<T>);
 enum State<T> {
     Inputs(Box<dyn Open<T>>),
     Started(Owner<T>),
+    Cursor(Stored<T>),
+}
+
+pub trait Cursor<T> {
+    fn step(&mut self) -> Result<Option<T>, Failure>;
+    fn close(self: Box<Self>) -> Result<(), Failure>;
+}
+
+pub fn cursor<T>(input: impl Cursor<T> + 'static) -> Sequence<T> {
+    Direct::Live(Source(State::Cursor(Stored(Some(Box::new(input))))))
+}
+
+struct Stored<T>(Option<Box<dyn Cursor<T>>>);
+
+impl<T> Stored<T> {
+    fn close(mut self) -> Result<(), Failure> {
+        self.0.take().unwrap().close()
+    }
+
+    fn next(mut self) -> Advance<Sequence<T>, T> {
+        let mut state = self.0.take().unwrap();
+        match state.step() {
+            Ok(Some(value)) => {
+                self.0 = Some(state);
+                Advance::Item(Direct::Live(Source(State::Cursor(self))), value)
+            }
+            Ok(None) => Advance::Exhausted,
+            Err(error) => Advance::Failed(error),
+        }
+    }
+}
+
+impl<T> Drop for Stored<T> {
+    fn drop(&mut self) {
+        let Some(state) = self.0.take() else { return };
+        if std::thread::panicking() { return; }
+        if let Err(error) = state.close() { crate::start::unhandled(error); }
+    }
 }
 
 trait Open<T> {
@@ -159,12 +199,8 @@ impl<T> Sequence<T> {
     pub fn next(self) -> Advance<Self, T> {
         let Self::Live(Source(state)) = self else { unreachable!("request after end") };
         let mut owner = match state {
-            State::Inputs(input) => {
-                let Self::Live(Source(State::Started(owner))) = input.start() else {
-                    unreachable!("start must return a suspended producer")
-                };
-                owner
-            }
+            State::Inputs(input) => return input.start().next(),
+            State::Cursor(state) => return state.next(),
             State::Started(owner) => owner,
         };
         let Poll::Ready(result) = owner.request(&mut Context::from_waker(Waker::noop()), started) else {
@@ -184,6 +220,8 @@ impl<T> Walk for Source<T> {
             State::Inputs(input) => return input.run(opened, each.erased()),
             State::Started(mut owner) if !opened => return Closed(owner.end()),
             State::Started(owner) => started(owner),
+            State::Cursor(state) if !opened => return Closed(state.close()),
+            State::Cursor(state) => Direct::Live(Source(State::Cursor(state))),
         };
         loop {
             match handle.next() {
@@ -215,7 +253,7 @@ fn opening_transfers_inputs_once_and_a_started_sequence_keeps_its_position() {
     }
     fn start(input: Steps) -> Sequence<u32> {
         assert_eq!(input.0.replace(2), 0);
-        unsafe { super::sequence(|items| async move {
+        super::sequence(|items| async move {
             if let Closed(end) = items.start().await { return Closed(end); }
             for n in [1, 2] {
                 if let Closed(_) = items.give(n, |_| panic!("claimed")).await {
@@ -223,7 +261,7 @@ fn opening_transfers_inputs_once_and_a_started_sequence_keeps_its_position() {
                 }
             }
             Delivered(())
-        }) }
+        })
     }
     let calls = Rc::new(Cell::new(0));
     let make = || prepare(Steps(calls.clone()), start);

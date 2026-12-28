@@ -1,24 +1,41 @@
+#![forbid(unsafe_code)]
+
 use crate::{
-    Text, task::Delivery::{Closed, Delivered},
+    Failure, Text,
     pattern::{Match, RegExp, after},
-    sequence::{Sequence, sequence},
+    sequence::{Cursor, Sequence, cursor},
 };
 
-pub fn matches(pattern: &RegExp, text: &Text) -> Sequence<Match> {
-    let pattern = pattern.clone();
-    let text = text.clone();
-    // Both inputs are owned and the only suspension is the item handoff.
-    unsafe {
-        sequence(move |items| async move {
-            if let Closed(end) = items.start().await { return Closed(end); }
-            let mut cursor = 0;
-            while let Some(found) = pattern.find(&text, cursor) {
-                let next = after(&text, &found.span());
-                if let Closed(end) = items.give(found, |_| Ok(())).await { return Closed(end); }
-                let Some(byte) = next else { break };
-                cursor = byte;
-            }
-            Delivered(())
-        })
+struct Matches {
+    pattern: RegExp,
+    text: Text,
+    next: Option<usize>,
+}
+
+impl Cursor<Match> for Matches {
+    fn step(&mut self) -> Result<Option<Match>, Failure> {
+        let Some(at) = self.next.take() else { return Ok(None) };
+        let Some(found) = self.pattern.find(&self.text, at) else { return Ok(None) };
+        self.next = after(&self.text, &found.span());
+        Ok(Some(found))
     }
+
+    fn close(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
+}
+
+pub fn matches(pattern: &RegExp, text: &Text) -> Sequence<Match> {
+    cursor(Matches { pattern: pattern.clone(), text: text.clone(), next: Some(0) })
+}
+
+#[test]
+fn one_request_per_scalar_boundary_and_one_at_end() {
+    use crate::sequence::Advance;
+    let empty = RegExp::literal("(?:)", false, false, false);
+    let mut source = matches(&empty, &Text::from("π😀"));
+    for at in [0, 2, 6] {
+        let Advance::Item(rest, item) = source.next() else { panic!() };
+        assert_eq!(item.span(), at..at);
+        source = rest;
+    }
+    assert!(matches!(source.next(), Advance::Exhausted));
 }

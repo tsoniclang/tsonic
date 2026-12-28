@@ -236,8 +236,9 @@ function checked(program: Program, external: External, links: Links, link: Link 
         return new Refusal("RUST_LINK", "A native future requires a Task result", site);
     }
     const close = link.close;
-    if (close !== null && (!link.waits || !functionPath(close))) {
-        return new Refusal("RUST_LINK", "Expected a close adapter for a native future", site);
+    const iterator = findUnits(form, "iterator(", 0);
+    if (close !== null && ((!link.waits && (iterator === null || iterator !== 0)) || !functionPath(close))) {
+        return new Refusal("RUST_LINK", "Expected a close adapter for a native future or iterator", site);
     }
     const completion = link.completion;
     if (!errorMode(link.error) || (completion !== null && !errorMode(completion))) return new Refusal("RUST_LINK", "Invalid native error conversion", site);

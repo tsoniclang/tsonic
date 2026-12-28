@@ -3,7 +3,6 @@ import test from "node:test";
 import { heap, runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
-
 for (const exposed of [false, true]) {
     test("recursive delegation runs without nested frames, public maker = " + exposed, () => {
         const { project, diagnostic } = emit(`
@@ -80,6 +79,8 @@ test("an infallible async advance still routes close through finally", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /sequence::Items<'_, i32>/);
+    assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::(?:local|async_sequence)/);
     // This producer never waits for outside work. Both closing edges
     // still have to enter their own finally, even if no test can stall it.
     assert.match(code, /Advance::Closed\(closed\) => \{[^}]*break 'finish\d+/);
@@ -109,7 +110,7 @@ use tsonic_runtime::{fault, Owned, TryRelease, task::Delivery::*, sequence::asyn
 fn main() {
     tsonic_runtime::start::finish(async {
         for stop in [true, false] {
-            let stream = unsafe { async_sequence(|items| async move {
+            let stream = async_sequence(|items| async move {
                 if let Closed(_) = items.start().await {
                     return Closed(Err(fault::bounds("argument")));
                 }
@@ -117,7 +118,7 @@ fn main() {
                     panic!("expected an early return")
                 };
                 Closed(Err(fault::bounds("iterator")))
-            }) };
+            });
             let source = Owned::new(stream, TryRelease::try_release);
             let answer = library::pump(source, stop)?.wait().await;
             if stop { assert!(matches!(answer, Failed(error) if error.place() == "argument")); }
@@ -201,6 +202,7 @@ test("a conditional yield uses the same producer from inside and outside the mod
     assert.match(code, /sequence::relay\(&mut \w+, &mut \|value\|/);
     assert.doesNotMatch(code, /sequence::walk\(/);
     assert.doesNotMatch(code, /sequence::local::<_, _, false>/);
+    assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::sequence/);
     runClient(project, `
 ${heap}
 fn main() {
@@ -391,20 +393,21 @@ fn main() {
     tsonic_runtime::start::enter(|| {
         for changed in [false, true] {
             for (stop, fail) in [(false, false), (true, false), (true, true)] {
-                let events = &Cell::new(0);
-                let xs = unsafe { sequence(|items| async move {
+                let events = std::rc::Rc::new(Cell::new(0));
+                let trace = events.clone();
+                let xs = sequence(|items| async move {
                     if let Closed(end) = items.start().await { return Closed(end); }
                     for x in [1, 2, 3] {
-                        events.set(events.get() * 10 + x);
+                        trace.set(trace.get() * 10 + x);
                         if let Closed(end) = items.give(x, |_| panic!("claimed")).await {
-                            events.set(events.get() * 10 + 4);
+                            trace.set(trace.get() * 10 + 4);
                             if fail { return Closed(Err(tsonic_runtime::fault::bounds("inner"))); }
                             return Closed(end);
                         }
                     }
-                    events.set(events.get() * 10 + 5);
+                    trace.set(trace.get() * 10 + 5);
                     Delivered(())
-                }) };
+                });
                 let Advance::Item(rest, 1) = xs.next() else { panic!() };
                 let input = Owned::new(rest, TryRelease::try_release);
                 let stream = if changed { library::plus(input) } else { library::relay(input) };

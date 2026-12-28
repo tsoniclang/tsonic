@@ -37,7 +37,9 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     } else if (yields) {
         const call = tree.expressions.at(future);
         if (!is<Invoke>(call)) throw new Error("Missing local producer call");
-        out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
+        if (call.contract) {
+            out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
+        } else out.text("tsonic_runtime::sequence::local::<_, _, ");
         out.text(mode === pinAsyncSequence ? "true" : "false");
         out.text(">(&mut pin");
         out.text(index);
@@ -52,7 +54,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
             out.text(", ");
             expression(out, tree, tree.expressions.item(call.inputs, i));
         }
-        out.text(")) }");
+        out.text(call.contract ? ")) }" : "))");
     } else {
         out.text("tsonic_runtime::task::local(&mut pin");
         out.text(index);

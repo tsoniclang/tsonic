@@ -60,30 +60,8 @@ runtime/async/poller.rs	receive	Ok((n > 0).then(|| unsafe { event.assume_init().
 runtime/async/poller.rs	receive	let n = unsafe {
 runtime/async/poller.rs	receive	let n = unsafe { libc::epoll_wait(self.queue.as_raw_fd(), &mut event, 1, ms) };
 runtime/async/poller.rs	wait	unsafe { libc::read(self.wake.as_raw_fd(), bytes.as_mut_ptr().cast(), bytes.len()); }
-runtime/async/sequence.rs	Head	free: unsafe fn(NonNull<Head<T>>),
-runtime/async/sequence.rs	Head	poll: unsafe fn(NonNull<Head<T>>, &mut Context<'_>) -> Poll<Delivery<()>>,
-runtime/async/sequence.rs	async_sequence	pub unsafe fn async_sequence<T, F: Future<Output = Delivery<()>>>(
-runtime/async/sequence.rs	async_stream_exhausts_once	let stream = unsafe {
-runtime/async/sequence.rs	claim	unsafe { head.as_ref() }.ready.take()
-runtime/async/sequence.rs	close_bypasses_the_suspended_handler_but_next_can_fail	let stream = unsafe { sequence(|items| async move {
-runtime/async/sequence.rs	contained_producer_uses_the_callers_storage_and_checked_close	let stream = unsafe { local::<_, _, false>(&mut slot, &cell, |items| async move {
-runtime/async/sequence.rs	contained_request_closes_while_waiting	let stream = unsafe { local::<u32, _, true>(&mut slot, &cell, |items| async move {
-runtime/async/sequence.rs	finish	unsafe { (head.as_ref().free)(head) };
-runtime/async/sequence.rs	free	unsafe fn free<T, F>(head: NonNull<Head<T>>) {
-runtime/async/sequence.rs	free	unsafe { drop(Box::from_raw(head.cast::<Block<T, F>>().as_ptr())) }
-runtime/async/sequence.rs	local	pub unsafe fn local<'a, T, F: Future<Output = Delivery<()>>, const WAITS: bool>(
-runtime/async/sequence.rs	make	let items = Items(NonNull::new(unsafe { &raw mut (*raw).head.ready }).unwrap());
-runtime/async/sequence.rs	make	unsafe { (*raw).frame = Some(frame) };
-runtime/async/sequence.rs	pass	let stream = unsafe {
-runtime/async/sequence.rs	pending_advance_ends_child_then_owner_and_keeps_last_failure	let stream = unsafe { async_sequence::<i32, _>(|items| async move {
-runtime/async/sequence.rs	ready	unsafe { self.0.as_ref() }
-runtime/async/sequence.rs	resume	unsafe { (head.as_ref().poll)(head, cx) }
-runtime/async/sequence.rs	sequence	pub unsafe fn sequence<T, F: Future<Output = Delivery<()>>>(
-runtime/async/sequence.rs	step	let frame = unsafe { Pin::new_unchecked(&mut (*block).frame) };
-runtime/async/sequence.rs	step	unsafe fn step<T, F: Future<Output = Delivery<()>>>(
 runtime/async/start.rs	reader	Poll::Ready(Delivery::Delivered(unsafe { *value }))
 runtime/async/start.rs	reader	fn reader(value: *const u32, count: Rc<Cell<u32>>) -> impl Future<Output = Delivery<u32>> {
-runtime/async/traversal.rs	start	unsafe { super::sequence(|items| async move {
 runtime/async/turns.rs	Loop	polling: Cell<Option<(usize, *const Waker)>>,
 runtime/async/turns.rs	poll	let previous = self.polling.replace(Some((id, &raw const waker)));
 runtime/collections/map.rs	crate	unsafe impl<K, V: crate::Step> crate::Step for Entry<K, V> {
@@ -264,9 +242,6 @@ runtime/storage/function.rs	step	unsafe {
 runtime/storage/function.rs	step	unsafe { (value.code.release)(value.environment, Some(steps)) }
 runtime/storage/function.rs	try_release	fn try_release(self) -> Result<(), Failure> { unsafe { (self.code.release)(self.environment, None) } }
 runtime/storage/function.rs	try_release	fn try_release(self) -> Result<(), Failure> { unsafe { *self.0 += 1; } Ok(()) }
-runtime/storage/guard.rs	drop	native(|| unsafe { ManuallyDrop::drop(&mut self.0) });
-runtime/storage/guard.rs	native_future	let inner = unsafe { guard.as_mut().map_unchecked_mut(|wrapper| &mut *wrapper.0) };
-runtime/storage/guard.rs	native_iterator	unsafe {
 runtime/storage/place.rs	Pair	let base = &raw mut value;
 runtime/storage/place.rs	Pair	let left = &raw const (*block.payload()).0;
 runtime/storage/place.rs	Pair	let right = &raw mut (*block.payload().cast_mut()).1;
@@ -300,7 +275,6 @@ runtime/storage/space.rs	project_mut	pub unsafe fn project_mut(&mut self) -> &mu
 runtime/storage/space.rs	take	pub unsafe fn take(&mut self) -> T { unsafe { self.0.assume_init_read() } }
 runtime/storage/space.rs	transfer	pub unsafe fn transfer(self) -> T { self.value }
 runtime/storage/space.rs	write	pub unsafe fn write<T>(&mut self, index: usize, at: *mut T, value: T) {
-runtime/text/pattern_matches.rs	matches	unsafe {
 src/emit/adapters/conversion.ts	outgoing	if (form === "borrow" && type.name === "*const") return tree.expressions.add(new Adapt(value, form));
 src/emit/adapters/conversion.ts	outgoing	if (form === "mut" && type.name === "*mut") return tree.expressions.add(new Adapt(value, form));
 src/emit/routine.ts	environmentInput	inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
@@ -372,13 +346,10 @@ test/libraries/libraries.test.mjs	missing	pub unsafe fn missing() {}
 test/libraries/libraries.test.mjs	wrong	pub fn wrong(_x: *const i32) {}
 test/output/generators.test.mjs	main	let mut stream = unsafe { library::values(1000).transfer() };
 test/output/generators.test.mjs	main	let mut xs = unsafe { library::outer(4)?.transfer() };
-test/output/generators.test.mjs	main	let stream = unsafe { async_sequence(|items| async move {
-test/output/generators.test.mjs	main	let xs = unsafe { sequence(|items| async move {
 test/output/storage.test.mjs	run	checkClient(project, `let task = unsafe { library::run()?.transfer() };
 test/output/waits.test.mjs	main	let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
 test/output/waits.test.mjs	main	let task = unsafe { library::later()?.transfer() };
 test/output/waits.test.mjs	main	let task = unsafe { library::run()?.transfer() };
-test/programs/ticket.rs	endTicket	unsafe {
 test/support/boundary/native.rs	Action	type Action = Function<unsafe fn(*mut ()) -> Result<(), Failure>>;
 test/support/boundary/native.rs	Consumer	type Consumer = Function<unsafe fn(*mut (), i32, Action) -> Result<(), Failure>>;
 test/support/boundary/native.rs	Forward	type Forward = Function<unsafe fn(*mut (), Action) -> Result<(), Failure>>;
