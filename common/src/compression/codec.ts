@@ -4,10 +4,16 @@ import { Input } from "./input";
 import { Deflate } from "./deflate";
 import { Inflate } from "./framing";
 
-type Engine = Deflate | Inflate;
+import { ZstdReader } from "./zstd/reader";
+
+type Engine = Deflate | Inflate | ZstdReader;
 
 function engine(settings: Coding, dictionary: owned<uint8[] | null>, members: boolean, strict: boolean): Engine {
     const method = settings.method;
+    if (method === "zstdDecompress") {
+        if (dictionary !== null) throw new Error("ERR_INVALID_ARG_VALUE: Unsupported Zstandard dictionary");
+        return new ZstdReader();
+    }
     if (method === "inflate" || method === "inflateRaw" || method === "gunzip" || method === "unzip") {
         return new Inflate(settings, move(dictionary), members, strict);
     }
@@ -34,6 +40,7 @@ export class Codec {
 
     private pull(this: mut<Codec>): uint8[] {
         const flush = this.input.final() ? this.delivery.finish : this.delivery.flush;
+        if (is<ZstdReader>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
         if (is<Inflate>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
         return this.engine.pull(this.input, this.delivery.chunk, flush);
     }
