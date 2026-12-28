@@ -21,7 +21,11 @@ internal sealed partial class Fault : Exception
         return true;
     }
 
-    internal Fault(Text owned, Exception? cause = null) : base(null, cause) { message = owned; }
+    internal Fault(Text owned, Exception? cause = null, uint? site = null) : base(null, cause)
+    {
+        message = owned;
+        if (site.HasValue) Origin = M0.CheckSite(site.Value);
+    }
     internal Fault(string value) : this(Text.Import(value)) {}
     internal Text Read() => message;
     public override string Message => Text.Export(message);

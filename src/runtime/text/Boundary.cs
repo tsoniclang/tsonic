@@ -45,7 +45,7 @@ internal partial struct Text
         return Literal(repaired == null ? value : new string(repaired));
     }
 
-    internal static Fault Snapshot(Exception exception)
+    internal static Fault Snapshot(Exception exception, uint? site = null)
     {
         if (exception is Fault fault) return fault;
         // A throwing filter would skip the language handler altogether.
@@ -57,6 +57,6 @@ internal partial struct Text
             throw;
         }
         catch (Exception) { message = null; }
-        return new Fault(FromString(message ?? exception.GetType().Name, true), exception);
+        return new Fault(FromString(message ?? exception.GetType().Name, true), exception, site);
     }
 }

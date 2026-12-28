@@ -1,3 +1,5 @@
+import type { ConditionEvidence } from "@source/conditions";
+
 export class Fact {
     readonly subject: string;
     readonly position: uint32;
@@ -64,6 +66,7 @@ export class Item {
     rank: uint32;
     vectors: boolean;
     type: boolean;
+    condition: ConditionEvidence | null;
     facts: Fact[];
     link: Link;
     reason: string;
@@ -80,6 +83,7 @@ export class Item {
         this.rank = 0;
         this.vectors = false;
         this.type = false;
+        this.condition = null;
         this.facts = [];
         this.reason = "";
     }

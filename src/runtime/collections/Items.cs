@@ -1,12 +1,12 @@
 namespace Tsonic.Runtime;
 
 // A generated policy uses the verified release plan for a closed element.
-internal interface ReleaseItem<T> where T : struct
+internal interface ReleaseItem<T>
 {
     static abstract void End(ref T value);
 }
 
-internal interface Items<T> : ReleaseItem<T> where T : struct
+internal interface Items<T> : ReleaseItem<T>
 {
     static abstract bool Releases { get; }
     // No copy instruction can reach a move-only policy. A violation is
@@ -14,7 +14,7 @@ internal interface Items<T> : ReleaseItem<T> where T : struct
     static virtual T Copy(T value) => throw new System.InvalidOperationException("Copy of a move-only element");
 }
 
-internal readonly struct PlainItems<T> : Items<T> where T : struct
+internal readonly struct PlainItems<T> : Items<T>
 {
     public static bool Releases => false;
     public static T Copy(T value) => value;

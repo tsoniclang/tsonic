@@ -1,12 +1,15 @@
 import type { Runtime } from "./catalog.js";
 
 export function needsFault(used: Runtime): boolean {
-    return used.managed || used.tasks || used.pending || used.bindings || used.numbers
+    return used.scalarUnits || used.managed || used.tasks || used.pending || used.bindings || used.numbers
         || used.faults || used.mutex || used.tables || used.text || used.collections || used.boundary || used.message;
 }
 
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
+    if (used.blocks) files.add("storage/Block.cs");
+    if (used.words) files.add("storage/Word.cs");
+    if (used.scalarUnits) files.add("numbers/Scalar.cs");
     if (used.place) files.add("storage/Place.cs");
     if (used.managed) files.add("storage/Managed.cs");
     if (used.endpoints) files.add("storage/Endpoint.cs");
@@ -50,7 +53,7 @@ export function runtimeFiles(used: Runtime): string[] {
         files.add("sharing/Shared.cs");
         if (used.mutex) files.add("sharing/Mutex.cs");
     }
-    if (used.collections || used.tables) files.add("storage/Capacity.cs");
+    if (used.blocks || used.collections || used.tables) files.add("storage/Capacity.cs");
     if (used.collections) {
         if (used.textItems) files.add("text/Parts.cs");
         files.add("collections/Fixed.cs");

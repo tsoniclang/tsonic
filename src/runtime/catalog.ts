@@ -6,6 +6,9 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    blocks: boolean;
+    words: boolean;
+    scalarUnits: boolean;
     pointerIdentity: boolean;
     managed: boolean;
     place: boolean;
@@ -53,6 +56,9 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.blocks = false;
+        this.words = false;
+        this.scalarUnits = false;
         this.pointerIdentity = false;
         this.managed = false;
         this.place = false;

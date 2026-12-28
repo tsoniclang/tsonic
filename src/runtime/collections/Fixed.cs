@@ -5,14 +5,14 @@ namespace Tsonic.Runtime;
 
 // A projection takes the caller's row. No instance method can return
 // a byref into a defensive copy of a struct receiver.
-internal interface Extent<T,S> where T : struct where S : struct, Extent<T,S>
+internal interface Extent<T,S> where S : struct, Extent<T,S>
 {
     static abstract uint Length { get; }
     static abstract Span<T> Write(ref S source);
     static abstract ReadOnlySpan<T> Read(in S source);
 }
 
-internal struct V0<T> : Extent<T,V0<T>> where T : struct
+internal struct V0<T> : Extent<T,V0<T>>
 {
     public static uint Length => 0;
     public static Span<T> Write(ref V0<T> source) => default;
@@ -21,7 +21,7 @@ internal struct V0<T> : Extent<T,V0<T>> where T : struct
 }
 
 internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
-    where T : struct where S : struct, Extent<T,S>
+    where S : struct, Extent<T,S>
 {
     internal S Data;
     internal static uint Length => S.Length;
@@ -52,7 +52,7 @@ internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
     {
         ref T slot = ref S.Write(ref Data)[(int)index];
         T value = slot;
-        slot = default;
+        slot = default!;
         return value;
     }
 
@@ -86,7 +86,7 @@ internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
 
 // The live prefix excludes both unfinished copies and detached elements.
 internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
-    where T : struct where S : struct, Extent<T,S> where Policy : struct, Items<T>
+    where S : struct, Extent<T,S> where Policy : struct, Items<T>
 {
     internal S Data;
     internal uint Live;
@@ -132,7 +132,7 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
     {
         ref T slot = ref S.Write(ref Data)[(int)index];
         T value = slot;
-        slot = default;
+        slot = default!;
         return value;
     }
 
@@ -194,20 +194,20 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
 internal static class FixedViews
 {
     internal static Span<T> Part<T,S>(this ref Fixed<T,S> value)
-        where T : struct where S : struct, Extent<T,S> => S.Write(ref value.Data);
+        where S : struct, Extent<T,S> => S.Write(ref value.Data);
 
     internal static ReadOnlySpan<T> ReadPart<T,S>(this in Fixed<T,S> value)
-        where T : struct where S : struct, Extent<T,S> => S.Read(in value.Data);
+        where S : struct, Extent<T,S> => S.Read(in value.Data);
 
     internal static Span<T> Part<T,S,P>(this ref OwnedFixed<T,S,P> value)
-        where T : struct where S : struct, Extent<T,S> where P : struct, Items<T> =>
+        where S : struct, Extent<T,S> where P : struct, Items<T> =>
         S.Write(ref value.Data)[..(int)value.Live];
 
     internal static ReadOnlySpan<T> ReadPart<T,S,P>(this in OwnedFixed<T,S,P> value)
-        where T : struct where S : struct, Extent<T,S> where P : struct, Items<T> =>
+        where S : struct, Extent<T,S> where P : struct, Items<T> =>
         S.Read(in value.Data)[..(int)value.Live];
 
     internal static ref T DetachLast<T,S,P>(this ref OwnedFixed<T,S,P> value)
-        where T : struct where S : struct, Extent<T,S> where P : struct, Items<T> =>
+        where S : struct, Extent<T,S> where P : struct, Items<T> =>
         ref S.Write(ref value.Data)[(int)--value.Live];
 }

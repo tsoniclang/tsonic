@@ -17,7 +17,7 @@ internal static class Bounds
 }
 
 // The verifier owns the loan. The memory is stable until the last use of this view.
-internal readonly struct Slice<T> where T : struct
+internal readonly struct Slice<T>
 {
     private readonly Memory<T> range;
     internal Slice(T[]? data, uint count) => range = data.AsMemory(0, (int)count);

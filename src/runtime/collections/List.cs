@@ -4,7 +4,7 @@ using System;
 namespace Tsonic.Runtime;
 
 // The policy owns copying and release. Growth moves the existing element claims.
-internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T : struct where Policy : struct, Items<T>
+internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where Policy : struct, Items<T>
 {
     private T[]? data;
     private uint count;
@@ -112,7 +112,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     {
         ref T slot = ref Element(index);
         T result = slot;
-        slot = default;
+        slot = default!;
         return result;
     }
 
@@ -151,8 +151,28 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         T result = data![index];
         --count;
         Array.Copy(data!, index + 1, data!, index, count - index);
-        data![count] = default;
+        data![count] = default!;
         return result;
+    }
+
+    // The closed clone owns its uncommitted result on failure.
+    internal delegate T DuplicateItem(in T value);
+
+    internal void ResizeFrom(uint size, in T fill, DuplicateItem? clone)
+    {
+        if (size < count) { Trim(size); return; }
+        Reserve(size);
+        if (clone == null)
+        {
+            data.AsSpan((int)count, (int)(size - count)).Fill(fill);
+            count = size;
+            return;
+        }
+        while (count < size)
+        {
+            data![count] = clone(in fill);
+            ++count;
+        }
     }
 
     internal void ResizeOwned(uint size, T value)
@@ -212,7 +232,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         if (first >= limit) return;
         Extend(0, source.Part().Window(first, limit), true);
         if (Policy.Releases)
-            for (uint i = first; i < limit; ++i) source.data![i] = default;
+            for (uint i = first; i < limit; ++i) source.data![i] = default!;
     }
 
     internal void Append(uint remaining, ReadOnlySpan<T> source)
@@ -263,6 +283,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
             return;
         }
         Extend(remaining, source.Part(), true);
+        source.Part().Span().Clear();
     }
 
     private void Trim(uint size)
@@ -285,7 +306,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         {
             try { Policy.End(ref data![--limit]); }
             catch (Fault error) { failure = error; }
-            finally { data![limit] = default; }
+            finally { data![limit] = default!; }
         }
         if (failure != null) throw failure;
     }
@@ -324,6 +345,14 @@ internal static class ListOps
         (list[(int)a], list[(int)b]) = (list[(int)b], list[(int)a]);
     }
 
+    internal static void AppendOwned<T>(System.Collections.Generic.List<T> list, uint remaining,
+        System.Collections.Generic.List<T> source)
+    {
+        list.EnsureCapacity(Capacity.Length((ulong)list.Count + (uint)source.Count + remaining));
+        list.AddRange(source);
+        source.Clear();
+    }
+
     internal static void Resize<T>(System.Collections.Generic.List<T> list, uint size, T value)
     {
         int n = Capacity.Length(size);
@@ -339,8 +368,8 @@ internal static class ListOps
     }
 
     internal static void AppendOwned<T, P>(System.Collections.Generic.List<T> list, uint remaining, ListBlock<T, P> source)
-        where T : struct where P : struct, Items<T> => Append(list, remaining, source.Part());
+        where P : struct, Items<T> => Append(list, remaining, source.Part());
 
     internal static void AppendOwned<T, S>(System.Collections.Generic.List<T> list, uint remaining, Fixed<T, S> source)
-        where T : struct where S : struct, Extent<T,S> => Append(list, remaining, source.Part());
+        where S : struct, Extent<T,S> => Append(list, remaining, source.Part());
 }

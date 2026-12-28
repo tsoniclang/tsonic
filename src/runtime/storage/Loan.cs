@@ -14,6 +14,13 @@ internal class Cell<T> : Location<T>
 {
     private T value;
     internal Cell(T initial) => value = initial;
+    internal delegate void Release(ref T item);
+    internal void Retire(Release release)
+    {
+        T previous = value;
+        value = default!;
+        release(ref previous);
+    }
     internal override ref T Value => ref value;
 }
 
