@@ -52,3 +52,22 @@ export function main(): void {
     if (numbers()[2] === 0) throw new Error("lost");
 }`);
 });
+
+test("a read of a plain list before a wait has no local end or empty failure handler", () => {
+    const code = run(`
+function sum(row: int32[]): int32 {
+    let total: int32 = 0;
+    for (const item of row) total += item;
+    return total;
+}
+function twice(n: int32): int32 { return n + n; }
+function use(f: (n: int32) => int32, v: int32): int32 { return f(v); }
+async function next(n: int32): Task<int32> { return n + 1; }
+export async function main(): Task<void> {
+    const n = sum([1, 2, 3]);
+    if (use(twice, n) !== 12) throw new Error("known");
+    if (await next(n) !== 7) throw new Error("wait");
+}`);
+    assert.doesNotMatch(code, /finally\s*\{\s*\}|\bcase\d+\s*=/);
+    assert.match(code, /\bReady\d+\(/);
+});

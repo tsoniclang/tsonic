@@ -1,4 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
+import { base, whole } from "@program/reads/slot-access";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { type ActionId, ByFlag, EndRemaining, FirstStore, IfReady, Install, Lose, Range, Release, RunEnd, Select, Whole, CallerError, Closer, type Destination, Finalizer, Handler, Possible, type RouteId, Stop, type Start, type StartId } from "@core/bodies/release";
@@ -17,7 +18,7 @@ import { transfer } from "../operations/transfer.js";
 import { depart } from "../control/finalizer.js";
 import { selectCases } from "../control/scope.js";
 import { on } from "./flags.js";
-import { Steps, stepRelease } from "./step.js";
+import { Steps, stepRelease, plainWrapper } from "./step.js";
 
 export function releaseIssue(plan: Plan): string | null {
     for (let i: uint32 = 0; i < plan.code.releaseCount(); i += 1) {
@@ -43,6 +44,21 @@ function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void 
         step.collect = routine.collecting;
         emitValue(plan, live.bounds, routine, move(step));
     }
+}
+
+// Use the same physical duties for region selection and action emission.
+export function performs(plan: Plan, id: ActionId, routine: Routine): boolean {
+    const work = plan.code.action(id).work;
+    // Detach and mutation share one instruction even for plain elements.
+    if (is<EndRemaining>(work) && is<Range>(plan.code.remaining(work.parts).live)) return true;
+    if (!plan.projection.work(id)) return false;
+    if (!is<RunEnd>(work) || plan.projection.fails(id)) return true;
+    const step = plan.code.release(work.step);
+    if (is<IfReady>(step.when) || plainWrapper(plan.shapes, step.type)) return false;
+    const root = base(plan.code.body, step.place);
+    if (root !== null && routine.lent.has(root.position)) return false;
+    const slot = whole(plan.code.body, step.place);
+    return slot === null || routine.slots[slot.position].type.listForm.isEmpty;
 }
 
 function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<Routine>): void {
@@ -203,7 +219,7 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
         const action = plan.code.action(id);
         current = action.then;
         const work = action.work;
-        const needed = plan.projection.work(id);
+        const needed = performs(plan, id, routine);
         if (is<Select>(work)) {
             on(plan, id, routine);
             if (!needed) continue;
@@ -223,8 +239,7 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
         const branch = is<ByFlag>(guard) ? routine.child() : null;
         if (branch !== null) routine.enter(branch);
         on(plan, id, routine);
-        // The detach and the mutation share one instruction, even for plain elements.
-        if (needed || (is<EndRemaining>(work) && is<Range>(plan.code.remaining(work.parts).live))) {
+        if (needed) {
             routine.collecting = plan.projection.fails(id);
             workAt(plan, id, replace, routine);
             if (plan.projection.fails(id)) failedEnd(plan, handler, failure(plan, id), sharing ? suffix : null, routine);

@@ -105,11 +105,10 @@ export function main(): void {
         if (log.value.load() !== (i === 0 ? 1 : 21)) throw new Error("order");
     }
 }`, true);
-    const shared = [...code.matchAll(/public static void End\(ref T(\d+) v0\)\s*\{([^]*?)\n        \}/g)]
-        .filter(([, , body]) => body.includes("v0.f1") && body.includes("v0.f0"));
+    const shared = [...code.matchAll(/struct R(\d+) : Items<Pair>[^]*?public static void End\(ref Pair v0\)\s*\{([^]*?)\n        \}/g)];
     assert.equal(shared.length, 1);
     const [, number, body] = shared[0];
-    assert.ok(body.indexOf("v0.f1") < body.indexOf("v0.f0"));
+    assert.match(body, /v0\.b\.End\(\)[^]*v0\.a\.End\(\)/);
     assert.match(body, /throw releaseError/);
     assert.ok(code.split("M0.R" + number + ".End(ref ").length >= 3);
 });
@@ -416,7 +415,7 @@ export function main():void {
 }
 `);
     assert.doesNotMatch(code, /: PendingAction|Binding\.Local</);
-    assert.match(code, /Binding\.Capture\(/);
+    assert.match(code, /scoped M0\.E\d+ credit\b/);
 });
 
 test("fixed list groups lend the same values to a read span", () => {

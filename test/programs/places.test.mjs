@@ -296,7 +296,7 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 
-test("a plain local Shared copy has one end across a labelled break and a failed index", () => {
+test("a plain local Shared copy needs no end across a labelled break and a failed index", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp shared claim "));
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -320,10 +320,11 @@ export function main(): void {
     if (sum(0, 4) !== 4 || sum(1, 0) !== 18 || sum(2, 1) !== -1) throw new Error("sum");
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout:60000});
-    const method = moduleSource(cwd).match(/internal static int F\d+\(uint v0, int v1\)[^]*?^    \}/m)[0];
-    const copy = method.match(/(v\d+) = v\d+\.Element\(v\d+\)\.Copy\(\);/);
-    assert.ok(copy, method);
-    assert.equal(method.split(copy[1] + ".End();").length - 1, 1);
+    const method = moduleSource(cwd).match(/internal static int sum\(uint index, int stop\)[^]*?^    \}/m)[0];
+    assert.match(method, /Shared<int> [^;]*\bpart\b/);
+    assert.match(method, /items\.Data\[\(int\)\w+\]/);
+    assert.match(method, /part\.Data/);
+    assert.doesNotMatch(method, /part\.End\(|\.Copy\(/);
     assert.equal(method.split("Bounds.Below(").length - 1, 1);
     assert.doesNotMatch(method, /finally \{\s*\}/);
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});

@@ -15,7 +15,7 @@ import type { Frame } from "../frame/frame.js";
 import { binding, depart } from "../control/finalizer.js";
 import { selectCases } from "../control/scope.js";
 import { on } from "./flags.js";
-import { release } from "./release.js";
+import { performs, release } from "./release.js";
 
 function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
     const plan: borrow<Plan> = frame.plan;
@@ -111,10 +111,13 @@ export function openFailure(frame: Frame, id: OperationId, routine: mut<Routine>
 
 // A non-null first can be the first action of the enclosing scope.
 // The checked interval excludes after, even on an outward transfer.
-function localWork(exit: ScopeExit): boolean {
-    const first = exit.first;
+function localWork(plan: Plan, exit: ScopeExit, routine: Routine): boolean {
     const after = exit.after;
-    return first !== null && (after === null || !first.same(after));
+    for (let id = exit.first; id !== null; id = plan.code.action(id).then) {
+        if (after !== null && id.same(after)) break;
+        if (plan.projection.changes(id).count() !== 0 || performs(plan, id, routine)) return true;
+    }
+    return false;
 }
 
 // A plain Shared descriptor can use its own storage finally. No other
@@ -154,7 +157,7 @@ export function protects(plan: Plan, scope: ScopeId, region: Region, end: uint32
         const exits = plan.code.exits(rowAt(region.cases, i).starts.at(0));
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = plan.code.exit(plan.code.at(exits, j));
-            if (!exit.scope.same(scope) || !localWork(exit)) continue;
+            if (!exit.scope.same(scope) || !localWork(plan, exit, routine)) continue;
             if (claim === null || !endsClaim(plan, exit, claim)) return true;
         }
     }
@@ -169,7 +172,7 @@ export function handler(frame: Frame, scope: ScopeId, region: Region, routine: m
         const exits = frame.plan.code.exits(start);
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = frame.plan.code.exit(frame.plan.code.at(exits, j));
-            if (!exit.scope.same(scope) || !localWork(exit)) continue;
+            if (!exit.scope.same(scope) || !localWork(frame.plan, exit, routine)) continue;
             const body = routine.child();
             routine.enter(body);
             release(frame.plan, scope, exit.first, exit.after, routine);

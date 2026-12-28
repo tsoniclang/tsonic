@@ -1,6 +1,6 @@
 import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
-import { kindCallable, kindInterface } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindShared, kindMutex } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -65,10 +65,15 @@ function compound(steps: Steps, type: TypeId): boolean {
     return false;
 }
 
+export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
+    const kind = shapes.program.types.kind(type);
+    return (kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindShared) || kind.same(kindMutex))
+        && !nativeBlock(shapes, type);
+}
+
 export function stepRelease(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const releasing: borrow<Releasing> = steps.releasing;
-    const kind = steps.program.types.kind(type);
-    if ((kind.same(kindCallable) || kind.same(kindInterface)) && !nativeBlock(steps.shapes, type)) return;
+    if (plainWrapper(steps.shapes, type)) return;
     if (!place.constant && place.fields.count === 0 && place.slot < routine.slots.count &&
         !routine.slots[place.slot].type.listForm.isEmpty) return;
     const target = releasing.group(type);

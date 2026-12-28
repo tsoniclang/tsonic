@@ -66,7 +66,7 @@ export class Plan {
             const step = code.release(new Id<Release>(i));
             if (step.plain && layout.releasing.has(step.type)) appendRow<Retained>(kept, step.type);
         }
-        this.projection = project(program, layout.shapes.selected.bodies, routine.method, kept);
+        this.projection = project(program, layout.shapes.selected, routine.method, kept);
     }
 }
 
