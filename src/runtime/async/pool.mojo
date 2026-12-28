@@ -296,7 +296,7 @@ struct PoolShare(FinishedJob):
 
 
 # One registry per native thread. The key is process-wide and is never recycled.
-comptime _Key = UInt32 if CompilationTarget.is_linux() else UInt64
+comptime _Key = Scalar[DType.uint32 if CompilationTarget.is_linux() else DType.uint64]
 comptime _KeyName = "tsonic_runtime.pool.thread_storage"
 
 
