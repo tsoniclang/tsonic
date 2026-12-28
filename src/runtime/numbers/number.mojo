@@ -362,7 +362,7 @@ def toBfloat[D: DType](value: Scalar[D]) -> BFloat16:
             return bfloatBits(UInt16(bits >> 16) | 0x40)
         return bfloatBits(UInt16((bits + 0x7FFF + ((bits >> 16) & 1)) >> 16))
     else:
-        comptime Word = UInt128 if bit_width_of[D]() == 128 else UInt64
+        comptime Word = Scalar[DType.uint128 if bit_width_of[D]() == 128 else DType.uint64]
         var size = Word(magnitude(value))
         if size <= 255:
             return BFloat16(Float32(value))
