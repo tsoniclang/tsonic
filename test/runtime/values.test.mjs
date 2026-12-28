@@ -145,7 +145,7 @@ class Probe
 }`;
 
 test("error and Unknown retain a text range and project only the tagged domain", () => {
-    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs", "storage/Root.cs",
+    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs",
         "collections/Items.cs", "numbers/SmallFloat.cs"], probe);
 });
 
@@ -190,7 +190,7 @@ test("pattern captures and UTF-16 positions agree with Unicode 17 JavaScript", c
     const rows = searches(seed);
     context.diagnostic(JSON.stringify({ seed, node, v8, unicode, cases:rows.length }));
     const data = Buffer.from(JSON.stringify(rows)).toString("base64");
-    run(["Fault.cs", "storage/Root.cs", "text/Position.cs", "text/Search.cs",
+    run(["Fault.cs", "text/Position.cs", "text/Search.cs",
         ...["", "Create", "Sets", "Steps", "Data", "Search"].map(suffix => "patterns/Pattern" + suffix + ".cs")],
         `using System;
 using System.Text.Json;
@@ -230,7 +230,7 @@ class Probe {
 });
 
 test("128-bit integer boundaries survive conversion, extraction and text", () => {
-    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs", "storage/Root.cs", "collections/Items.cs",
+    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs", "collections/Items.cs",
         "numbers/SmallFloat.cs", "numbers/Number.cs", "text/Format.cs", "numbers/NumberText.cs", "text/Parse.cs"],
     `using System;
 namespace Tsonic.Runtime;

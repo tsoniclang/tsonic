@@ -116,6 +116,8 @@ export function main(): void {
     if (classify(top >> 63) !== 2 || classify(high) !== 3) throw new Error("case");
     if (!overflow(high) || bits(-1) + 1 !== 0) throw new Error("add");
 }`);
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel", "--disable-build-servers"],
+        {cwd, timeout: 60000});
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 30000});
 });

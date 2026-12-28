@@ -14,7 +14,7 @@ import { Sendable } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
 import { attr, native } from "lang:attributes";
 attr(native({runtime:"thread.handle", category:"owner", release:"platform", types:[{takes:"any"}]}), {
-    join: native({runtime:"thread.join", thread:"any", requires:"nothing", fails:true, reenters:false, receiver:{}})
+    join: native({runtime:"thread.join", thread:"any", requires:"nothing", fails:true, reenters:false})
 });
 export declare class Thread<T extends Sendable> implements Unsafe<Sendable> {
     join(this: owned<Thread<T>>): T;
@@ -249,6 +249,8 @@ export function main(): void {
     }
     throw new Error("unrelated guard");
 }`);
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel", "--disable-build-servers"],
+        {cwd, timeout: 60000});
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
     const code = moduleSource(cwd);
     assert.match(code, /Outside\.Router\.visit\(/);
