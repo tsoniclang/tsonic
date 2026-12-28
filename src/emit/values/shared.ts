@@ -10,7 +10,7 @@ import { runtimeLendstate, runtimeLockmutex, type RuntimeName, runtimeUpgradewea
 import { intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { runtimeCall } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { input, inputType, plainCall } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
@@ -83,6 +83,19 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
 
 // An operation of a resource of the language.
 export function resourceCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, built: BuiltIn): ExpressionId {
+    if (built.same(builtWeaken) || built.same(builtUpgrade)) {
+        const payload = source.program.types.argument(inputType(source, operation, 0), 0);
+        if (frame.link.layout.releasing.nativeShared(payload)) {
+            const owner = input(frame, source, operation, 0);
+            if (built.same(builtUpgrade)) return method0(frame.link.tree, owner, "try_upgrade");
+            const result = operation.result;
+            if (result === null) throw new Error("Expected a weak handle result");
+            const type = valueType(frame.link, source.slot(result).type);
+            const constructor = typeValue(frame.link.tree, type);
+            const from = named(frame.link.tree, "downgrade", owner);
+            return invoke1(frame.link.tree, constructor, from);
+        }
+    }
     const name = runtimeOf(built);
     if (name !== null) return plainCall(frame, source, id, operation, name);
     if (built.same(builtErrorText)) return errorText(frame, source, operation);

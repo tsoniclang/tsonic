@@ -188,6 +188,11 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
 
 function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindShared) || kind.same(kindWeak)) {
+        if (link.layout.releasing.nativeShared(payload)) {
+            const name = kind.same(kindShared) ? link.library("std.memory", "ArcPointer")
+                : link.library("std.memory.arc_pointer", "WeakPointer");
+            return typeOf1(link, name, inside);
+        }
         const crosses = link.layout.threads.atomic(payload);
         const atomic = link.plain(new TruthName(crosses));
         return runtime2(link, kind.same(kindShared) ? runtimeShared : runtimeWeak, inside, atomic);

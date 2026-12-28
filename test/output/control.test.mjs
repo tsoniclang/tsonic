@@ -814,3 +814,44 @@ export function main(): void {
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/);
     assert.equal(runOutput(files, "pending-owners"), "");
 });
+
+test("native shared owners and weak observers agree on the last owner", () => {
+    const source = `
+class Item {
+    readonly text: string;
+    constructor(text: owned<string>) { this.text = move(text); }
+}
+function read(x: Shared<Item>): string { return copy(x.value.text); }
+function observe(x: Shared<Item>): Weak<Item> { return x.weak(); }
+function acquire(w: Weak<Item>): Shared<Item> | null { return w.upgrade(); }
+function release(x: owned<Shared<Item>>): void {}
+function retired(): Weak<string> {
+    const local = new Shared<string>("live");
+    return local.weak();
+}
+export function main(): void {
+    const first = new Shared<Item>(new Item("hello"));
+    const second = copy(first);
+    const weak = observe(first);
+    const other = copy(weak);
+    release(move(first));
+    if (read(second) !== "hello") throw new Error("copy");
+    const last = acquire(other);
+    if (last === null) throw new Error("early end");
+    release(move(second));
+    if (read(last) !== "hello") throw new Error("upgrade");
+    release(move(last));
+    if (acquire(weak) !== null || acquire(other) !== null) throw new Error("resurrection");
+    const stale = retired();
+    if (stale.upgrade() !== null) throw new Error("returned observer");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /ArcPointer\[Item\]/);
+    assert.match(code, /WeakPointer\[Item\]\(downgrade=/);
+    assert.match(code, /\.ptr\(\)\[\]\.text/);
+    assert.match(code, /\.try_upgrade\(\)/);
+    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
+    assert.equal(runOutput(files, "arc-observers"), "");
+});
