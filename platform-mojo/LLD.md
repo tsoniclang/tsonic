@@ -252,3 +252,14 @@ signed timeout. Return the ready indices once in service order, or
 propagate the failure. Do not copy a descriptor, start a second poll
 or translate an index to an endpoint here. Check the export against
 the service signature and the common caller.
+
+### 9.2. Register a signal source
+
+`platform:process.signalSource` accepts the signal number and the
+caller's error classifier. Keep the call-only input local. The service
+classifies its own registration errors before transmission. Forward
+the number once to `service:process.signalSource` and return its
+`service:io.Endpoint` unchanged. Keep the classifier out of the wire
+format. Do not invoke, retain or reproduce it on Mojo. A failed open
+propagates the service error. The caller owns a successful endpoint
+and closes it through the same service.
