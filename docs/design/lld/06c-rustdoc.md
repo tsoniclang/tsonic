@@ -368,3 +368,34 @@ Exercise the approved process preparation operation taking a mutable
 standard Command from the installed platform package. Check the typed
 mutable reference and the call. Reject a declaration with a local
 class of the same name. No new native test source is required.
+
+## 17. Bounded inputs of native functions
+
+Read the public Rust item with the same path resolution for a dependency,
+an installed file and a file of the application. In libraries/forms use
+the defining crate and module of the resolved type. The runtime Mutex
+and Guard have one value parameter. A reference to the first reads the
+mutex. A mutable reference to the second lends the live guard for that
+call. Keep the guard lifetime with its Rust owner. Do not introduce a
+second language type for either. A similarly named type of another crate
+receives the ordinary class rules.
+
+A runtime scope::Job carries one owned synchronous function from no
+parameters to void. The Rust lifetime bounds its storage. The worker
+and the refusal path take the same environment in mutually exclusive
+ways. Erase only the type of that environment at the native boundary.
+Build the job at the checked supplier, using real loans for the
+transfer. Construct the closure's record where the job is consumed
+and perform its checked end even after failure. Keep the lifetime on
+the receiving group and job identical. A fresh callback receives the
+borrowed group of that invocation. It ends before the join, while its
+environment remains in the caller until after the join.
+
+The reader describes the ABI. The checked native contract supplies
+the region or guard right at the call position, including the receiver.
+Neither a Rust identifier nor a conversion grants a right. Match the
+bounded job conversion to the receiver bound before emission. Follow
+the shared functionSource relation across whole values. A forwarded
+supplier needs its checked invocation link. Section 14 of part 2 owns
+the carrier and the failure order. Cover the three public types through
+a native file outside the installed libraries.
