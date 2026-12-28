@@ -34,7 +34,8 @@ function pointer(link: mut<Link>, id: ExternalId, role: string, inputs: IdList<E
     const signature = link.program.external(id).signature;
     const allocate = role === "pointer.heapAllocate";
     const address = allocate ? signature.result : link.program.input(link.program.at(signature.inputs, 0)).type;
-    const element = valueType(link, link.program.types.argument(address, 0));
+    const payload = link.program.types.argument(address, 0);
+    const element = valueType(link, payload);
     const size = specialized(link, "std.sys", "size_of", element);
     const stride = invoke0(link.tree, size);
     const width = link.plain(intrinsicInt);
