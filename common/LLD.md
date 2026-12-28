@@ -989,3 +989,15 @@ Borrow the field through the null test, validation and construction
 of the sixteen returned numbers. Return the user and system times
 first. Preserve refusal of a missing array or any negative counter.
 Check missing, negative and distinct ordered values.
+
+### Claiming an uncaught report
+
+Use one private claim(error: Error): Error | null in common:host-failure.
+Read the original report for this delivery. If already offered, return
+null. Otherwise mark it before user code and return a complete owned
+marked report. Preserve text, place, detail and the distinction between
+absent and zero native codes. No callback, failure or escaped loan.
+The target supplies only access to this representation. The registry
+and loop decide whom to call. An already offered owned escape passes
+straight to failure. A repeated borrowed notice does nothing. Mark a
+replacement from a failing listener too, without calling it back.
