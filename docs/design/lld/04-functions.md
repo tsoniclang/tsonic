@@ -64,7 +64,7 @@ Dispatch part 0, Steps of an operation, on each reached row. Match exhaustively.
 | Advance | native traversal or producer request | control | 9 |
 | Scope | Rust block, scope initialization and exits | control | 8 |
 | `Choose` | `if`, `else if`, `else`, or a choice | control | 8 |
-| Loop | `request(loop)` selects traversal or ordinary labelled loop | control | 9 |
+| Loop | `request(loop)` selects traversal or ordinary loop | control | 9 |
 | `Protect` | Rust blocks, labels and a shared finalizer for the supplied waiting continuations | body, ending | 11 |
 | `Leave` | the checked destination after its actions, including a jump without work | body, ending | 8 |
 
@@ -119,7 +119,7 @@ Three places need care:
 | a loan as an input | is an address that is read later, by the function | the same as in core: a loan is a loan. G4 of part 3 keeps the changes out. |
 | a type test or a choice inside of an expression | runs at its place | nothing |
 
-- Nest only a consecutive suffix in operand order. Name earlier siblings before emitting a statement.
+- Nest only a consecutive suffix in operand order. Include a numeric or boolean Copy in a scalar expression or test only at its granted use when it cannot fail and has no physical end. Keep the saved old value across later effects. Name earlier siblings before emitting a statement.
 - An expression is at most 100 deep.
 - **Taking inputs.** For `Pair(owner, fail())` evaluate places and earlier reads in order and preserve the checked owner until handoff. If `fail` throws, end the indicated value in the caller. For `Pair(load(), fail())` this includes the result of `load`. Name it before computing the next argument when its evaluation or end is observable. On entry to `Pair` transfer the inputs once. Failure inside `Pair` does not repeat their caller ends. Use native drop only where it implements that interval and order.
 - **Slots.** Declare each local in the smallest Rust block covering every use, including support, cleanup and resumed uses. Use a single assignment at first write where possible. With a join or partial move use the storage in part 3.
@@ -244,13 +244,17 @@ results in `Ok`. The implementation selects the call convention for its slot, ju
 | `Choose` | `if`, `else`; `if c { a } else { b }` as a value if both sides are short expressions |
 | two or more `Choose` linked by a final `Choose` in the `no` block | Follow the chain iteratively. Emit one labelled block of successive `if` statements. A taken arm that finishes locally leaves this block. Keep the false edge and preparation for the next test after that `if`. |
 | Test | evaluate the place even for an always true or false match |
-| ordinary Loop | `loop { … }` |
-| `Loop` with a step | `loop { 'next: { … } step }`. A body continue uses `break 'next`. A continue in the step goes directly to the loop head. |
+| ordinary Loop | For the body guard granted by part 24 §5 use `while test { … }`. Otherwise use `loop { … }`. |
+| `Loop` with a step | Put the step last in the loop. When a body continue must reach that step, label the body and use `break 'next`. A continue in the step goes directly to the loop head. |
 | `do … while (c)` | the same, with the test in the step |
 | `Leave` of a loop | `break`, `continue`, with the label if it is not the innermost one: `break 'loop_2` |
 | `switch` | save the operand once and follow the ordered `Choose` tests by the same rule |
 | Caller | `return value;` or `return Ok(value);` |
 | CallerError or Handler | `return Err(e);` or `break 'handler e;` |
+
+Read `guard(code, nesting, loop)` for the checked entry, using the same Late placement as section 4. Only a LoopBody answer replaces the specified scope, choice and exit. Emit its preparation and test once per entry, inside a condition block if statements remain. Leave failed operands on their original routes. The remaining body starts after that scope. A LoopStep answer keeps the test after the body and step work. Null leaves all tests and edge actions in place. Never infer a guard from Rust syntax.
+
+At natural body completion omit only the final jump to that same loop's step. For a local exit use plain `break` or `continue` wherever Rust reaches the checked destination. Preserve an explicit target across another loop or labelled block. Keep the traversal exit protocol of section 9. Drop an empty else. Invert the predicate when only the false arm does work. Evaluate a test with effects even when both arms are empty. Select only the reached block of a literal truth value.
 
 A label is written only where a way needs it. Labels have the names `loop`, `next`, `ok`, `failed`, `choice` and `finally` with a number. Names of labels are apart from all others in Rust.
 

@@ -31,6 +31,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         frame.ts              caller storage and direct frame creation
         module.ts             the use lines and the order of the items
         names.ts              the final name of each binding
+        loop.ts               loop opening, condition and jump spelling
         numbers.ts            numeric literals
         parts.ts              binding patterns for records and sequences
         statement.ts          statements, with the labels of blocks and loops

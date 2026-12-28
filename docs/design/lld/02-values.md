@@ -282,6 +282,8 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 
 ## 11. Constants
 
+Print an integer as decimal digits in the exact domain, e.g. `12i32` or `255u8`. A suffix fixes the receiver width even inside an expression with no expected type. Interpret the sign bit at the selected width, including the minimum value, and group negative receivers. Keep floating point bit patterns including signed zero and NaN payloads.
+
 For a reachable module place store one typed value. Rust must establish Sync, including each nested field. Use a function item for a constant callable. Use LazyLock for a list, compiled pattern or allocated block. No write to a constant place is legal.
 
 | Constant | Where it is | Loan of it |
