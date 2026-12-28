@@ -611,3 +611,13 @@ declarations. JavaScript does not grant nominal nativeError identity
 based on a structural type. A checked native throw, when supplied, uses
 the same conversion. Exercise code, message and detail ownership on a
 real Node failure and on an object with throwing getters.
+
+### Pattern test and runtime inventory
+
+The emitter saves the receiver and text before resetting lastIndex
+and calling RegExp.test. Remove the superseded runtime test function
+and catalog entry. Exercise consecutive successes on the same compiled
+expression, then a miss and a success. In the runtime comparison use
+the remaining search operation at offset zero to check the boolean
+answer for every existing pattern and text. Keep the exact inventory
+of requested runtime functions and their imports.
