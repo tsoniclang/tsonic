@@ -51,7 +51,7 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     const sequence = types.library(kindSequence, args);
     rows.addEvidence(sequence, false, false);
     rows.addCleanup(new Cleanup(sequence, null, new Run<CleanupPart>(0, 0)));
-    const effects = new OperationRule(new Failures(false, false, true), true, false, new OperationSupport(null, null), null);
+    const effects = new OperationRule(new Failures(false, false, true), true, false, new OperationSupport(null, null), null, null, false);
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("endTicket", true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, sequence, ownedPassing, types.ownedBinding());
@@ -107,12 +107,12 @@ function heldRows(types: mut<Types>, t: TicketTypes, damaged: boolean): ProgramR
     const ticket = types.nominal(declaration, new IdList<TypeRow>(), kindNominal);
     rows.addName(new Id<Declaration>(0), "HeldTicket", site(1));
     rows.addName(declaration, "Ticket", site(20));
-    const native = new ClassForm(false, categoryOwner, false, "Ticket", null);
+    const native = new ClassForm(false, categoryOwner, false, "Ticket", null, null);
     rows.addClass(new ClassLayout(site(20), ticket, "Ticket", native, new Run<Field>(0, 0)));
     rows.addEvidence(ticket, false, false);
     rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart>(0, 0)));
     const field = rows.fields.add(new Field(new FieldDeclaration(site(21), false, false), "ticket", ticket, ownedPassing));
-    const form = damaged ? new ClassForm(false, categoryOwner, false, "HeldTicket", null) : new ClassForm(false, null, false, null, null);
+    const form = damaged ? new ClassForm(false, categoryOwner, false, "HeldTicket", null, null) : new ClassForm(false, null, false, null, null, null);
     const fields = rows.pool.single(field);
     rows.addClass(new ClassLayout(site(1), t.ticket, "HeldTicket", form, fields));
     rows.addEvidence(t.ticket, false, false);

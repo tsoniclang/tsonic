@@ -10,14 +10,14 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, Identity, ofClass, Released, subjectType } from "../../source/facts.js";
+import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, Identity, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import { Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindBoolean, kindNominal, kindString, kindUnion, kindVariable, numeric } from "../../types/domains/domains.js";
+import { kindAbsence, kindBoolean, kindNominal, kindString, kindUInt32, kindUnion, kindVariable, numeric } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { children } from "../../types/relations/substitution.js";
 import { Signature, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -32,8 +32,10 @@ export class ClassRule implements ImplicitlyCopyable {
     readonly finish: boolean;
 
     readonly device: DeviceClass | null;
+    readonly runtime: string | null;
 
-    constructor(category: Category, identity: boolean, equality: boolean, finish: boolean, device: DeviceClass | null) {
+    constructor(category: Category, identity: boolean, equality: boolean, finish: boolean, device: DeviceClass | null, runtime: string | null) {
+        this.runtime = runtime;
         this.device = device;
         this.category = category;
         this.identity = identity;
@@ -51,6 +53,7 @@ function stated(syntax: Syntax, node: NodeId): boolean { return !syntax.outlined
 
 // What is stated about the class as a whole.
 class Stated {
+    runtime: string | null;
     feature: string | null;
     device: boolean;
     encoded: boolean;
@@ -60,6 +63,7 @@ class Stated {
     release: Released | null;
 
     constructor(item: Item) {
+        this.runtime = null;
         this.feature = null;
         this.device = false;
         this.encoded = false;
@@ -74,6 +78,7 @@ class Stated {
                 if (fact.name === "deviceFeature") this.feature = fact.value;
                 if (fact.name === "encoded") this.encoded = fact.value === "yes";
             }
+            else if (is<RuntimeRole>(fact)) this.runtime = fact.key;
             else if (is<Category>(fact)) this.category = fact;
             else if (is<Identity>(fact)) this.identity = fact.possible;
             else if (is<Equality>(fact)) this.equality = fact.possible;
@@ -95,7 +100,7 @@ export function ruleOf(bindings: Bindings, owner: DeclarationId): ClassRule | nu
     const category = facts.category;
     if (category === null) return null;
     return new ClassRule(category, facts.identity, facts.equality, facts.release !== null && facts.release.finish,
-        facts.device ? new DeviceClass(facts.encoded, facts.feature) : null);
+        facts.device ? new DeviceClass(facts.encoded, facts.feature) : null, facts.runtime);
 }
 
 // The statements about the class and its head agree. Its members have rules of their own.
@@ -115,6 +120,8 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
         const fact = row.fact;
         if (is<DeviceFact>(fact)) {
             if (!fact.forType()) fits = false;
+        } else if (is<RuntimeRole>(fact)) {
+            if (!fact.type) fits = false;
         } else if (row.subject.same(subjectType) ? row.position >= count : !ofClass(fact)) fits = false;
     }
     const facts = new Stated(item);
@@ -130,6 +137,25 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
         }
         const owned = category.same(categoryOwner);
         const handle = category.same(categoryHandle);
+        const key = facts.runtime ?? "";
+        if (key === "io.endpoint") {
+            if (count !== 0 || !handle || !facts.identity || facts.device) fits = false;
+        } else if (key === "io.lease") {
+            if (count !== 0 || !owned || facts.device || bindings.fieldCount(owner) !== 0
+                || facts.release === null || facts.release.finish) fits = false;
+        } else if (key === "pointer.Pointer") {
+            for (let i: uint32 = 0; i < item.count(); i += 1) {
+                const fact = item.at(i).fact;
+                if (is<Crossing>(fact) && (fact.possible ?? true)) fits = false;
+            }
+            if (count !== 1 || !handle || !facts.identity || !types.bounds.plainBound(owner, 0)
+                || bindings.fieldCount(owner) !== 0 || facts.device) fits = false;
+        } else if (key === "simd.Packed") {
+            const extent = types.bounds.binderDomain(owner, 1);
+            if (count !== 2 || !category.same(categoryValue) || !types.bounds.plainBound(owner, null)
+                || !facts.device || facts.encoded || bindings.fieldCount(owner) !== 0 || facts.equality
+                || types.bounds.numbers(owner, 0) === null || extent === null || !types.kind(extent).same(kindUInt32)) fits = false;
+        }
         if (types.nominalCapability(type).implicit() === owned || (facts.release !== null) !== owned) fits = false;
         if (handle ? bindings.fieldCount(owner) !== 0 : facts.identity) fits = false;
         if (facts.equality && !category.same(categoryValue)) fits = false;

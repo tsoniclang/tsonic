@@ -416,7 +416,7 @@ export class Layouts {
         const fields = this.fields(headers, type, parts, ends, rows);
         const category = header.rule === null ? null : header.rule.category;
         const form = new ClassForm(header.reference, category, header.compares(), externalId(this.bindings, owner),
-            header.rule === null ? null : header.rule.device);
+            header.rule === null ? null : header.rule.device, header.rule === null ? null : header.rule.runtime);
         if (header.rule !== null) rows.nativeArguments(types, owner, types.actuals(type));
         let layout = new ClassLayout(origin, type, text, form, fields);
         layout.requiresFinish = headers.requiresFinish(owner);

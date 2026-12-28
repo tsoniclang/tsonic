@@ -20,7 +20,10 @@ function compile(entry, { native, named, refused = [] }) {
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
     if (refused.length) {
-        assert.deepEqual([...result.diagnostics].map(row => row.code), refused);
+        if (refused[0] === "IN10") {
+            assert.equal(result.issue?.code, "IN10");
+            assert.deepEqual([...result.diagnostics], []);
+        } else assert.deepEqual([...result.diagnostics].map(row => row.code), refused);
         assert.equal(result.program, null);
         return null;
     }
@@ -257,4 +260,89 @@ function forward<T extends Sendable>(op: owned<() => T>): Task<T> { return start
     ] } };
     compile('import { start } from "./native.js"; export function run(): Task<void> { return start((): void => {}); }',
         { native, named: [repeated, named[1]], refused: ["LINK10"] });
+});
+
+test("the checked runtime role survives a local name and rejects incompatible declarations", () => {
+    const facts = { ...whole, thread: "program", reenters: false, fails: true, runtime: "loop.idle" };
+    const entry = 'import { elapsed } from "./native.ts"; export function read(): int64 { return elapsed(); }';
+    const native = "export declare function elapsed(): int64;";
+    const named = row => [{ name: "elapsed", id: "independent", facts: row }];
+    assert.equal(api.runtimeRole(compile(entry, { native, named: named(facts) }), 0), "loop.idle");
+    assert.equal(api.runtimeRole(compile(entry, { native, named: named(whole) }), 0), null);
+    for (const patch of [{ thread: "any" }, { reenters: true }, { fails: false }, { runtime: "io.endpoint" },
+        { runtime: "timer.start" }, { runtime: "diagnostics.stack" }]) {
+        compile(entry, { native, named: named({ ...facts, ...patch }), refused: ["EXTERNAL02"] });
+    }
+    compile(entry, { native, named: named({ ...facts, runtime: "unlisted" }), refused: ["IN10"] });
+});
+
+test("unfilled storage requires a Plain element and a caller obligation", () => {
+    const native = "export declare function buffer<T extends Plain>(size: uint32): T[];";
+    const entry = 'import { buffer } from "./native.ts"; export function run(): void {}';
+    const facts = { ...whole, runtime: "memory.list", reenters: false, fails: true,
+        requires: { text: "Initialize all elements before use." }, types: [{ takes: "any" }], inputs: [{}] };
+    const named = row => [{ name: "buffer", id: "allocate", facts: row }];
+    compile(entry, { native, named: named(facts) });
+    compile(entry, { native, named: named({ ...facts, requires: "nothing" }), refused: ["EXTERNAL02"] });
+    compile(entry, { native: native.replace(" extends Plain", ""), named: named(facts), refused: ["EXTERNAL02"] });
+    compile(entry, { native: native.replace("T[]", "int32[]"), named: named(facts), refused: ["EXTERNAL02"] });
+});
+
+test("no calls through a result covers hidden places without excusing an input", () => {
+    const native = "export declare function keep<T>(create: owned<() => T>): Shared<T>;";
+    const entry = `import { keep } from "./native.ts";
+class Listener { readonly call: origins<() => void, callback>; constructor(callback: owned<() => void>) { this.call = move(callback); } }
+class History { listener: Weak<Listener> | null; constructor() { this.listener = null; } }
+class Timeline { readonly history: Mutex<History>; constructor() { this.history = new Mutex<History>(new History()); } }
+function create(): Timeline { return new Timeline(); }
+export function use(): void { const owner = keep<Timeline>(create); }`;
+    const facts = { ...whole, thread: "program", fails: true, reenters: true, types: [{ takes: "any" }],
+        inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
+    const named = row => [{ name: "keep", id: "hold", facts: row }];
+    const quiet = { ...facts, callsThroughResult: "none" };
+    compile(entry, { native, named: named(facts), refused: ["LINK10"] });
+    compile(entry, { native, named: named(quiet) });
+    compile(entry, { native, named: named({ ...quiet, inputs: [{}] }), refused: ["LINK10"] });
+    const bound = compile(entry, { native, named: named({ ...quiet, runtime: "loop.slot" }) });
+    assert.equal(api.runtimeRole(bound, 0), "loop.slot");
+    compile(entry, { native, named: named({ ...facts, runtime: "loop.slot" }), refused: ["EXTERNAL02"] });
+    compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["IN10"] });
+});
+
+test("a no-call promise conflicts with positive result calls", () => {
+    const native = "export declare function subscribe(): (listener: owned<() => void>) => void;";
+    const entry = 'import { subscribe } from "./native.ts"; export function use(): void { subscribe(); }';
+    const facts = { ...whole, callsThroughResult: "none" };
+    const named = row => [{ name: "subscribe", id: "outer", facts: row }];
+    compile(entry, { native, named: named(facts) });
+    compile(entry, { native, named: named({ ...facts, result: [{ calls: ["during"], accepts: "native" }] }),
+        refused: ["EXTERNAL02"] });
+});
+
+test("a worker preserves the owned argument as a possible origin of its generic result", () => {
+    const native = `export declare function start<I extends Sendable, T extends Sendable>(
+        input: owned<I>, operation: owned<(input: owned<I>) => T>
+    ): Task<T>;`;
+    const entry = 'import { start } from "./native.ts"; export function run(): void {}';
+    const facts = { ...whole, runtime: "task.spawn", fails: true, failslater: true, failsclose: true, reenters: false,
+        types: [{ takes: "any" }, { takes: "any" }],
+        inputs: [{ keeps: true }, { keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] };
+    const named = [{ name: "start", id: "worker", facts }];
+    compile(entry, { native, named });
+    compile(entry, { native: native.replace("=> T", "=> I"), named, refused: ["EXTERNAL02"] });
+    compile(entry, { native: native.replace("I extends Sendable", "I"), named, refused: ["EXTERNAL02"] });
+});
+
+test("readiness uses a checked endpoint role independent of the local class name", () => {
+    const native = `export declare class Port implements ImplicitlyCopyable {}
+export declare function wait(port: Port, writing: boolean): Task<void>;`;
+    const entry = 'import { wait, Port } from "./native.ts"; export function run(): void {}';
+    const named = [
+        { name: "Port", id: "port", facts: { category: "handle", identity: true, runtime: "io.endpoint", sendable: true, shareable: true } },
+        { name: "wait", id: "poll", facts: { ...whole, runtime: "io.ready", thread: "program", fails: true,
+            failslater: true, failsclose: true, reenters: false, inputs: [{}, {}] } }
+    ];
+    compile(entry, { native, named });
+    delete named[0].facts.runtime;
+    compile(entry, { native, named, refused: ["EXTERNAL02"] });
 });

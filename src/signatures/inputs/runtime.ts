@@ -1,0 +1,263 @@
+// Check runtime contracts at declaration. Only the checked role and types reach a writer.
+import { sendable } from "../../names/declarations/standard.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import type { OperationRule } from "../../source/external.js";
+import { Accepts, calledDuring, calledForeign, calledLater, CallTime, Keeps, subjectInput } from "../../source/facts.js";
+import type { Item } from "../../source/items.js";
+import { Constructor } from "../../syntax/nodes/declaration.js";
+import { type Kind, kindAbsence, kindArray, kindBoolean, kindCallable, kindError, kindInt32, kindInt64, kindList,
+    kindNominal, kindShared, kindSlice, kindString, kindTask, kindUInt32, kindUnion, kindVariable, kindVoid } from "../../types/domains/domains.js";
+import type { Types } from "../../types/formation/formation.js";
+import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import { ruleOf } from "../types/categories.js";
+
+function pointer(key: string): boolean {
+    return key === "pointer.address" || key === "pointer.view" || key === "pointer.edit";
+}
+
+function unfilled(key: string): boolean {
+    return key === "memory.list" || key === "memory.array";
+}
+
+function vectorOperation(key: string): boolean {
+    return key === "simd.pack" || key === "simd.lanes" || key === "simd.load" || key === "simd.store" || key === "simd.gather";
+}
+
+function nominal(bindings: Bindings, types: Types, type: TypeId, key: string): boolean {
+    if (!types.kind(type).same(kindNominal)) return false;
+    const rule = ruleOf(bindings, types.nominalOwner(type));
+    return rule !== null && (rule.runtime ?? "") === key;
+}
+
+function callback(types: Types, type: TypeId, inputs: uint32): boolean {
+    if (!types.kind(type).same(kindCallable) || types.parameterCount(type) !== inputs) return false;
+    // A generic worker may return a value derived from its owned input. The thread proof checks both closed types.
+    const result = types.resultBinding(type);
+    if (!result.access.value()) return false;
+    for (let i: uint32 = 0; i < result.count(); i += 1) {
+        const source = result.at(i).parameter;
+        if (inputs !== 1 || source === null || source !== 0) return false;
+    }
+    return inputs === 0 || types.parameterAccess(type, 0).owned();
+}
+
+function action(types: Types, type: TypeId): boolean {
+    return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindVoid);
+}
+
+function registration(types: Types, type: TypeId): boolean {
+    if (!callback(types, type, 1) || !types.kind(types.resultType(type)).same(kindVoid)) return false;
+    const resume = types.parameterType(type, 0);
+    if (!callback(types, resume, 1) || !types.kind(types.resultType(resume)).same(kindVoid)) return false;
+    const error = types.parameterType(resume, 0);
+    if (!types.kind(error).same(kindUnion) || types.alternativeCount(error) !== 2) return false;
+    const left = types.kind(types.alternative(error, 0));
+    const right = types.kind(types.alternative(error, 1));
+    return (left.same(kindAbsence) && right.same(kindError)) || (left.same(kindError) && right.same(kindAbsence));
+}
+
+// A runtime call must never be allowed to keep or invoke an input contrary to its declaration.
+function calls(item: Item, slot: uint32, during: boolean, later: boolean, foreign: boolean, passes: boolean): boolean {
+    let entered = false;
+    let deferred = false;
+    let worker = false;
+    let handled = false;
+    let keeps = true;
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        if (!row.subject.same(subjectInput) || row.position !== slot) continue;
+        const fact = row.fact;
+        if (is<Keeps>(fact)) keeps = fact.possible;
+        else if (is<Accepts>(fact)) handled = fact.errors && !fact.kernel && fact.passes === passes;
+        else if (is<CallTime>(fact)) {
+            if (fact.same(calledDuring)) entered = true;
+            else if (fact.same(calledLater)) deferred = true;
+            else if (fact.same(calledForeign)) worker = true;
+            else return false;
+        }
+    }
+    return handled && entered === during && deferred === later && worker === foreign && keeps === later;
+}
+
+function task(types: Types, type: TypeId): boolean {
+    return types.kind(type).same(kindTask) && types.kind(types.argument(type, 0)).same(kindVoid);
+}
+
+class Signature implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly type: TypeId;
+    readonly result: TypeId;
+    readonly arity: uint32;
+
+    constructor(declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
+        this.declaration = declaration;
+        this.type = type;
+        this.result = result;
+        this.arity = arity;
+    }
+
+    private parameter(types: Types, type: TypeId, slot: uint32): boolean {
+        if (!types.kind(type).same(kindVariable)) return false;
+        const binder = types.variable(type);
+        return binder.declaration.same(this.declaration) && binder.position === slot;
+    }
+
+    private input(types: Types, index: uint32, kind: Kind): boolean {
+        return types.kind(types.parameterType(this.type, index)).same(kind);
+    }
+
+    private range(types: Types, type: TypeId, kind: Kind): boolean {
+        return types.kind(type).same(kind) && this.parameter(types, types.argument(type, 0), 0);
+    }
+
+    private array(types: Types, type: TypeId): boolean {
+        return this.range(types, type, kindArray) && this.parameter(types, types.extent(type), 1);
+    }
+
+    private packed(bindings: Bindings, types: Types, type: TypeId): boolean {
+        return nominal(bindings, types, type, "simd.Packed") && types.argumentCount(type) === 2
+            && this.parameter(types, types.argument(type, 0), 0) && this.parameter(types, types.argument(type, 1), 1);
+    }
+
+    private address(bindings: Bindings, types: Types, type: TypeId): boolean {
+        return nominal(bindings, types, type, "pointer.Pointer") && types.argumentCount(type) === 1
+            && this.parameter(types, types.argument(type, 0), 0);
+    }
+
+    private vector(bindings: Bindings, types: Types, key: string, count: uint32): boolean {
+        if (types.bounds.numbers(this.declaration, 0) === null || count === 0) return false;
+        const first = types.parameterType(this.type, 0);
+        if (key === "simd.pack") return count === 1 && this.array(types, first) && this.packed(bindings, types, this.result);
+        if (key === "simd.lanes") return count === 1 && this.packed(bindings, types, first) && this.array(types, this.result);
+        if (key === "simd.store") return count === 3 && this.packed(bindings, types, first)
+            && this.range(types, types.parameterType(this.type, 1), kindSlice) && this.input(types, 2, kindUInt32)
+            && types.kind(this.result).same(kindVoid);
+        if (count !== 2 || !this.range(types, first, kindSlice) || !this.array(types, this.result)) return false;
+        if (key === "simd.load") return this.input(types, 1, kindUInt32);
+        const positions = types.parameterType(this.type, 1);
+        return key === "simd.gather" && types.kind(positions).same(kindArray)
+            && types.kind(types.argument(positions, 0)).same(kindUInt32) && this.parameter(types, types.extent(positions), 1);
+    }
+
+    private memory(bindings: Bindings, types: Types, key: string, count: uint32): boolean {
+        if (this.arity === 0 || !types.bounds.plainBound(this.declaration, 0)) return false;
+        if (this.arity === 2) {
+            const width = types.bounds.binderDomain(this.declaration, 1);
+            if (width === null || !types.kind(width).same(kindUInt32)) return false;
+            if (key === "memory.array") return count === 0 && this.array(types, this.result);
+            return this.vector(bindings, types, key, count);
+        }
+        if (this.arity !== 1 || count === 0) return false;
+        if (key === "memory.list") return count === 1 && this.input(types, 0, kindUInt32) && this.range(types, this.result, kindList);
+        const first = types.parameterType(this.type, 0);
+        if (key === "pointer.address") return count === 1 && this.range(types, first, kindSlice) && this.address(bindings, types, this.result);
+        if (!this.address(bindings, types, first) || !this.range(types, this.result, kindSlice)) return false;
+        if (key === "pointer.view") return count === 2 && this.input(types, 1, kindUInt32);
+        return key === "pointer.edit" && count === 3 && this.input(types, 1, kindUInt32) && this.input(types, 2, kindUInt32);
+    }
+
+    private executor(bindings: Bindings, types: Types, key: string, count: uint32, item: Item): boolean {
+        const result = this.result;
+        if (key === "loop.slot") {
+            if (this.arity !== 1 || count !== 1 || types.bounds.binderDomain(this.declaration, 0) !== null) return false;
+            const create = types.parameterType(this.type, 0);
+            return callback(types, create, 0) && this.parameter(types, types.resultType(create), 0)
+                && this.range(types, result, kindShared) && calls(item, 0, true, false, false, true);
+        }
+        if (key === "task.spawn") {
+            if (this.arity !== 2 || count !== 2 || !types.bounds.threadBound(this.declaration, 0, sendable)
+                || !types.bounds.threadBound(this.declaration, 1, sendable)) return false;
+            const run = types.parameterType(this.type, 1);
+            return this.parameter(types, types.parameterType(this.type, 0), 0) && callback(types, run, 1)
+                && this.parameter(types, types.parameterType(run, 0), 0) && this.parameter(types, types.resultType(run), 1)
+                && types.kind(result).same(kindTask) && this.parameter(types, types.argument(result, 0), 1)
+                && calls(item, 1, true, true, true, false);
+        }
+        if (this.arity !== 0) return false;
+        if (key === "loop.idle") return count === 0 && types.kind(result).same(kindInt64);
+        if (key === "diagnostics.stack") return count === 0 && types.kind(result).same(kindString);
+        if (count === 0) return false;
+        const first = types.parameterType(this.type, 0);
+        if (key === "task.uncaught") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);
+        if (key === "task.background") return count === 1 && task(types, first) && action(types, result);
+        if (key === "task.microtask") return count === 1 && action(types, first) && types.kind(result).same(kindVoid)
+            && calls(item, 0, false, true, false, false);
+        if (key === "task.suspend") return count === 2 && registration(types, first) && action(types, types.parameterType(this.type, 1))
+            && task(types, result) && calls(item, 0, true, false, false, false) && calls(item, 1, false, true, false, false);
+        if (key === "io.standard") return count === 1 && this.input(types, 0, kindInt32) && nominal(bindings, types, result, "io.endpoint");
+        if (key === "io.close") return count === 1 && nominal(bindings, types, first, "io.endpoint") && types.kind(result).same(kindVoid);
+        if (count !== 2 || !this.input(types, 1, kindBoolean)) return false;
+        if (key === "timer.start") return this.input(types, 0, kindUInt32) && task(types, result);
+        if (!nominal(bindings, types, first, "io.endpoint")) return false;
+        if (key === "io.ready") return task(types, result);
+        return key === "io.reference" && types.kind(result).same(kindVoid);
+    }
+
+    matches(bindings: Bindings, types: Types, key: string, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
+        const count = types.parameterCount(this.type);
+        if (owner !== null) {
+            if (this.arity !== 0) return false;
+            if (key === "io.adopt") {
+                const node = bindings.definition(this.declaration);
+                return is<Constructor>(bindings.syntax().production(node)) && nominal(bindings, types, owner, "io.endpoint")
+                    && count === 1 && this.input(types, 0, kindNominal);
+            }
+            if (count !== 0 || receiver === null || !receiver.read()) return false;
+            if (key === "io.acquire") return nominal(bindings, types, owner, "io.endpoint") && nominal(bindings, types, this.result, "io.lease");
+            if (!nominal(bindings, types, owner, "io.lease")) return false;
+            // The target reader must also prove the exact native file identity at adoption and projection.
+            if (key === "io.file") return types.kind(this.result).same(kindNominal);
+            return key === "io.descriptor" && types.kind(this.result).same(kindInt32);
+        }
+        if (receiver !== null) return false;
+        if (vectorOperation(key) || unfilled(key) || pointer(key)) {
+            return this.memory(bindings, types, key, count);
+        }
+        return this.executor(bindings, types, key, count, item);
+    }
+}
+
+// Check the modes even when the element happens to be implicitly copyable.
+function access(key: string, types: Types, signature: TypeId): boolean {
+    const result = types.resultBinding(signature);
+    if (key === "io.file" || key === "pointer.view" || key === "pointer.edit") {
+        if (result.count() !== 1 || (key === "pointer.edit" ? !result.access.mutable() : !result.access.read())) return false;
+        const source = result.at(0).parameter;
+        if (key === "io.file" ? source !== null : source === null || source !== 0) return false;
+    } else if (!result.access.value() || result.count() !== 0) return false;
+    for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
+        const mode = types.parameterAccess(signature, index);
+        const take = key === "task.suspend" || key === "task.spawn" || key === "task.background"
+            || key === "task.microtask" || key === "loop.slot" || key === "io.adopt";
+        const change = (index === 0 && (key === "pointer.address" || key === "pointer.edit"))
+            || (index === 1 && key === "simd.store");
+        if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) return false;
+    }
+    return true;
+}
+
+export function runtimeSignature(key: string, bindings: Bindings, declaration: DeclarationId, owner: TypeId | null,
+    receiver: PassingMode | null, signature: TypeId, types: Types, arity: uint32, effects: OperationRule,
+    reenters: boolean | null, item: Item): boolean {
+    const independent = key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
+        || key === "io.descriptor" || key === "io.standard" || key === "io.close"
+        || pointer(key) || unfilled(key) || vectorOperation(key);
+    const unsafe = pointer(key) || unfilled(key) || key === "simd.load"
+        || key === "simd.store" || key === "simd.gather";
+    const fails = key !== "task.uncaught" && key !== "io.reference" && key !== "io.adopt" && key !== "io.descriptor"
+        && key !== "memory.array" && !pointer(key) && !vectorOperation(key);
+    const nested = key === "task.suspend" || key === "task.uncaught" || key === "loop.slot";
+    if (reenters === null || reenters !== nested || independent !== effects.independent || fails !== effects.mayFail
+        || unsafe !== (effects.condition !== null) || (effects.ends !== null && !effects.ends)) return false;
+    if (key === "loop.slot" && !effects.noResultCalls) return false;
+    const device = effects.device;
+    if (key === "simd.pack" || key === "simd.lanes") {
+        if (device === null || (device.role ?? "") !== "uniform") return false;
+    } else if (device !== null) return false;
+    if ((key === "task.spawn" || key === "task.suspend" || key === "timer.start" || key === "io.ready")
+        && (!effects.executionMayFail || !effects.closeMayFail)) return false;
+    const shape = new Signature(declaration, signature, types.resultType(signature), arity);
+    return access(key, types, signature) && shape.matches(bindings, types, key, owner, receiver, item);
+}

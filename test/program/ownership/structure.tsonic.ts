@@ -114,7 +114,7 @@ function graph(expose: boolean, storage: boolean): boolean {
     const source = new Origin(new Id<Node>(1), roleWritten);
     rows.addName(new Id<Declaration>(1), "Node", source);
     const children = rows.fields.add(new Field(null, "children", list, ownedPassing));
-    const form = new ClassForm(false, null, false, null, null);
+    const form = new ClassForm(false, null, false, null, null, null);
     const fields = rows.pool.single(children);
     rows.addClass(new ClassLayout(source, node, "Node", form, fields));
     rows.addEvidence(node, false, false);

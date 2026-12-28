@@ -70,8 +70,10 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly device: boolean;
     readonly encoded: boolean;
     readonly deviceFeature: string | null;
+    readonly runtime: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: DeviceClass | null) {
+    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: DeviceClass | null, runtime: string | null) {
+        this.runtime = runtime;
         this.deviceFeature = device === null ? null : device.feature;
         this.device = device !== null;
         this.encoded = device !== null && device.encoded;

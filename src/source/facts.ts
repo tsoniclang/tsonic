@@ -247,6 +247,32 @@ export class AllowedTruth implements ImplicitlyCopyable {
 
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 
+// A declared operation or type can request one of the runtime's checked contracts.
+export class RuntimeRole implements ImplicitlyCopyable {
+    readonly key: string;
+    readonly type: boolean;
+
+    private constructor(key: string, type: boolean) {
+        this.key = key;
+        this.type = type;
+    }
+
+    static named(key: string): RuntimeRole | null {
+        if (key === "io.endpoint" || key === "io.lease" || key === "pointer.Pointer" || key === "simd.Packed") return new RuntimeRole(key, true);
+        if (key === "task.suspend" || key === "task.spawn" || key === "task.background"
+            || key === "task.uncaught" || key === "task.microtask" || key === "loop.slot" || key === "loop.idle"
+            || key === "timer.start" || key === "io.ready" || key === "io.reference" || key === "diagnostics.stack"
+            || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.descriptor"
+            || key === "io.standard" || key === "io.close"
+            || key === "memory.list" || key === "memory.array" || key === "pointer.address"
+            || key === "pointer.view" || key === "pointer.edit" || key === "simd.pack" || key === "simd.lanes"
+            || key === "simd.load" || key === "simd.store" || key === "simd.gather") return new RuntimeRole(key, false);
+        return null;
+    }
+}
+
+export class NoResultCalls implements ImplicitlyCopyable {}
+
 // A native operation or type states its device properties independently of its name.
 export class DeviceFact implements ImplicitlyCopyable {
     readonly name: string;
@@ -316,7 +342,7 @@ function markerFact(name: string, value: string): MarkerFact | null {
     return null;
 }
 
-export type Fact = MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+export type Fact = RuntimeRole | NoResultCalls | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -343,7 +369,7 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
-    if (is<DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
+    if (is<RuntimeRole | NoResultCalls | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
     if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
@@ -356,6 +382,8 @@ export function fits(subject: Subject, fact: Fact): boolean {
 
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
+    if (name === "runtime") return RuntimeRole.named(value);
+    if (name === "callsThroughResult") return value === "none" ? new NoResultCalls() : null;
     if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") return markerFact(name, value);
     if (name === "device" || name === "encoded" || name === "devicePlace") {
         return truthNamed(value) === null ? null : new DeviceFact(name, value);
@@ -411,6 +439,8 @@ export function threadNamed(place: string, position: uint32): ThreadFact | null 
 
 // Two rows of one kind about one subject contradict each other or repeat themselves. Only values, conditions and the times of calls can be several.
 export function sameKind(first: Fact, second: Fact): boolean {
+    if (is<RuntimeRole>(first)) return is<RuntimeRole>(second);
+    if (is<NoResultCalls>(first)) return is<NoResultCalls>(second);
     if (is<MarkerFact>(first)) {
         if (!is<MarkerFact>(second) || first.key !== second.key) return false;
         return first.key === "markerSite" ? first.value === second.value : first.field === second.field;

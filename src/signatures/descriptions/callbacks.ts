@@ -385,12 +385,14 @@ class Check {
             const place = headers.place(this.contract, index);
             const number = place.number;
             if (number === null) {
+                if (rules.effects.noResultCalls) continue;
                 this.reason = this.reason ?? refusedRest(bindings, headers, place, this.site, reports);
                 if (reports.stopped()) return false;
                 continue;
             }
             numbered += 1;
             const rule = rules.inputs.place(number);
+            if (rules.effects.noResultCalls && !rule.stated) continue;
             if (rule.stated && rule.later && !place.access.value()
                 && !reports.report(Finding.plain(issueEXTERNAL02, site, this.site))) return false;
             if (!this.value(bindings, headers, new Value(place.type, place.access, site), rule, reports)) return false;

@@ -7,7 +7,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallRule, DeviceOperation, ExternalRules, Failures, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
-    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
+    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, Residual, RuntimeRole, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
     subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -16,6 +16,7 @@ import type { Item } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { runtimeSignature } from "./runtime.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
@@ -27,6 +28,9 @@ import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
 // What is stated about the operation as a whole.
 class Whole {
+    runtime: string | null;
+    noResultCalls: boolean;
+    reenters: boolean | null;
     device: boolean;
     role: string | null;
     feature: string | null;
@@ -41,6 +45,9 @@ class Whole {
     thread: uint32 | null;
 
     constructor(item: Item) {
+        this.runtime = null;
+        this.noResultCalls = false;
+        this.reenters = null;
         this.device = false;
         this.role = null;
         this.feature = null;
@@ -67,6 +74,9 @@ class Whole {
                 else if (fact.name === "deviceFeature") this.feature = fact.value;
                 else if (fact.name === "devicePlace") this.place = fact.value === "yes";
             }
+            else if (is<RuntimeRole>(fact)) this.runtime = fact.key;
+            else if (is<NoResultCalls>(fact)) this.noResultCalls = true;
+            else if (is<Reenters>(fact)) this.reenters = fact.possible;
             else if (is<Fails>(fact)) {
                 if (fact.name === "fails") this.fails = fact.possible;
                 else if (fact.name === "failslater") this.execution = fact.possible;
@@ -296,6 +306,7 @@ function placed(item: Item, count: uint32, generic: uint32, method: boolean): bo
     for (let position: uint32 = 0; position < item.count(); position += 1) {
         const row = item.at(position);
         const fact = row.fact;
+        if (is<RuntimeRole>(fact) && fact.type) return false;
         if ((is<DeviceFact>(fact) && !fact.forOperation()) || ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
         if (row.subject.same(subjectType)) {
             if (row.position >= generic) return false;
@@ -309,7 +320,7 @@ function placed(item: Item, count: uint32, generic: uint32, method: boolean): bo
 }
 
 // The places of the result with a statement. Null if the work is refused.
-function placeRules(item: Item, reports: mut<Reports>, site: Span): List<PlaceRule> | null {
+function placeRules(item: Item, none: boolean, reports: mut<Reports>, site: Span): List<PlaceRule> | null {
     let rules = createList<PlaceRule>();
     let known = new PairIndex();
     for (let position: uint32 = 0; position < item.count(); position += 1) {
@@ -317,7 +328,8 @@ function placeRules(item: Item, reports: mut<Reports>, site: Span): List<PlaceRu
         if (!row.subject.same(subjectResult) || known.insert(row.position, 0, 0) !== null) continue;
         if (!reports.admitWork(chargeHeaders, item.count(), site)) return null;
         const stated = new Stated(item, subjectResult, row.position);
-        if (stated.calls !== null && !stated.calls.consistent()) {
+        if ((stated.calls !== null && !stated.calls.consistent())
+            || (none && (stated.accepts !== null || (stated.calls !== null && (stated.calls.during || stated.calls.later))))) {
             reports.report(Finding.plain(issueEXTERNAL02, site, null));
             return null;
         }
@@ -402,6 +414,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
         : null;
     let valid = true;
+    const runtime = whole.runtime ?? "";
     const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
     const receiver = receiverRule(head, types, item, whole.fails, copied);
     if (receiver === null && head.receiver !== null) {
@@ -416,19 +429,28 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
         const calls = stated.calls;
         const accepted = rule(types, input, move(stated));
-        if (accepted === null || (whole.device && calls !== null && calls.later)) {
+        if (accepted === null || (whole.device && calls !== null && calls.later)
+            || (whole.runtime !== null && (accepted.condition !== null || accepted.limited()
+                || (input.access.owned() && accepted.retained !== (runtime !== "loop.slot" && (runtime !== "task.suspend" || slot !== 0)))
+                || (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store") || accepted.failure.changes()))))) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
         } else appendRow(rules, move(accepted));
     }
-    const places = placeRules(item, reports, site);
+    const places = placeRules(item, whole.noResultCalls, reports, site);
     if (!valid || places === null) return null;
     const condition = requires.condition;
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place) : null;
     const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported);
     const failures = new Failures(whole.fails, whole.execution, whole.close);
-    const effects = new OperationRule(failures, ends, independent, support, device);
+    const effects = new OperationRule(failures, ends, independent, support, device, whole.runtime, whole.noResultCalls);
+    const key = whole.runtime;
+    if (key !== null && (whole.thread !== null || !runtimeSignature(key, bindings, head.declaration, head.owner, head.receiver,
+        signature, types, arity, effects, whole.reenters, item))) {
+        reports.report(Finding.plain(issueEXTERNAL02, site, null));
+        return null;
+    }
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), new InputRules(move(rules), move(places)));
 }
 

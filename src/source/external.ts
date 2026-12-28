@@ -140,8 +140,13 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly unsupported: string | null;
 
     readonly device: DeviceOperation | null;
+    readonly runtime: string | null;
+    readonly noResultCalls: boolean;
 
-    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport, device: DeviceOperation | null) {
+    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport,
+        device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean) {
+        this.runtime = runtime;
+        this.noResultCalls = noResultCalls;
         this.device = device;
         this.mayFail = failures.entry;
         this.executionMayFail = failures.execution ?? true;
@@ -155,7 +160,7 @@ export class OperationRule implements ImplicitlyCopyable {
 
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
-        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason), this.device);
+        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason), this.device, this.runtime, this.noResultCalls);
     }
 }
 

@@ -31,6 +31,7 @@ export function inputText(program: Program, position: uint32, slot: uint32): str
     return textOfType(program, program.rows.inputs.at(program.rows.pool.at(at(program, position).signature.inputs, slot)).type);
 }
 export function resultText(program: Program, position: uint32): string { return textOfType(program, at(program, position).signature.result); }
+export function runtimeRole(program: Program, position: uint32): string | null { return at(program, position).rules.effects.runtime; }
 export function externalEnds(program: Program, position: uint32): boolean { return at(program, position).rules.effects.ends ?? true; }
 
 export function inputWrites(program: Program, failed: boolean): string {
