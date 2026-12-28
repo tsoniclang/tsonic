@@ -1153,3 +1153,24 @@ Compare every signature with both selected readers where applicable.
 Check the inactive arm, a live conflicting declaration, the last word
 of each output and a short result. Keep system calls needing nullable
 buffers or an address conversion open until checked.
+
+#### S2.11.3. Darwin processor storage and queue events
+
+Keep the actual address returned by host_processor_info. Use separate
+one-element outputs for processor and word counts. Check the non-null
+result, processor count times CPU_STATE_MAX in 64 bits and each field
+offset before reading. Read ticks as unsigned 32 bit words. Release
+the original mapping exactly once in finally, including a length error.
+Call munmap with the original pointer and the returned word count times
+four bytes. Keep errno on failure. The two calls run synchronously
+without Tsonic callbacks. The Darwin implementation uses the current
+map and mach_vm_deallocate in [XNU](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_mman.c#L1062-L1091).
+Verify repeated snapshots, accounting and release on a Mac before
+claiming runtime equivalence. No pointer to integer conversion.
+
+For a watch use the projected kevent_ callable on the original kevent
+record. One change and no output registers. No changes and one writable
+event reads. Keep the zero timeout, interruption retry and EV_ERROR
+checks. Give exactly the declared count for each initialized range.
+The original function name in the Darwin row is kevent. Keep the
+child registration on its ordinary program-only projection.
