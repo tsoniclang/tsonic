@@ -734,3 +734,24 @@ union also has no C address layout. For disconnect use the same storage
 with AF_UNSPEC and the size of the empty base record. Keep the existing
 status and errno checks. Selection requires a compatible call-only
 projection by the reader. No truncated record or unchecked alias.
+
+### S4.4. Safe stream pair and descriptor duplication
+
+Keep the signal slot's UnixStream pair together for the process.
+Set both ends nonblocking before publication. Clone the reader with
+try_clone. Pass only the writer descriptor to install. Keep signal.rs
+unchanged. Read pending bytes up to WouldBlock before installation,
+retry EINTR and propagate every other failure. Keep both permanent
+ends live, including on restore failure. Convert an owned stream
+through OwnedFd to File for the unchanged lease projection. No raw
+adoption, fcntl or changes to thread evidence for that work.
+
+Use as_fd and BorrowedFd.try_clone_to_owned for live child pipe loans.
+Clone a channel from the leased File. Keep low duplicate descriptors
+alive temporarily until the one passed to pre_exec is above 3.
+Otherwise dup2(3, 3) would leave close-on-exec set. Keep the ordinary
+pipe for child stdio. Its nonblocking parent still needs fcntl where
+the standard pipe has no equivalent. Use the same checked owner
+conversion on the readable child exit marker. Release all temporary
+owners on any failure. Check duplicate ownership, WouldBlock, reuse
+and child descriptor 3 with the real standard library.
