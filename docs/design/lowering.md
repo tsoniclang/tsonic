@@ -1358,6 +1358,117 @@ without workers. The immediate one-turn test provider raises on
 any worker claim. Check that it links an immediate program without
 making one. This fixture cannot check a real worker completion.
 
+### 34.8. Mixed producers and weak-only library layouts
+
+Use this form when the checked subscription provider and a task
+body other than the entry both occur. A result type alone cannot
+select its producer. The same void handle can come from subscribe,
+a local function, a method, or an arrow. Nonvoid children can await
+those handles and deliver their own values to void callers. Use the
+same form across calls, returns, lists and interfaces. A native
+pending operation with its own completion contract still needs its
+own adapter.
+
+Keep the checked resume, end and delivery callback types. Reserve a
+distinct local supplier for each selected coroutine after the entry
+supplier. Its only capture is a nonzero result number from §34.6.
+An ordinary callback or the entry carries zero here. Never reuse a
+number in the executor. Index each coroutine's parked owners by
+this number in a separate typed table. Take the owner before
+stepping or closing. Look up the table afresh before parking it.
+An obsolete end has no owner. The number cannot address a later
+occupant. The common executor owns the only ready queue and all
+admission, liveness and retirement decisions.
+
+A call builds a concrete frame in an `OwnedPointer`, moves the
+inputs into its fields and steps immediately. This is the fixed
+place for a coroutine admitted separately by the common executor,
+including one whose caller could otherwise supply space. No
+caller address survives in the admission record. Apply the same
+placement decision when deriving origins, declaring the maker and
+passing its arguments. Sequence request storage is unchanged.
+
+A frame owns at most one awaited handle. Move it into the frame
+before testing readiness. Save the checked continuation on absence.
+Admit a pending child with enter and both claim flags false. Remember
+its ticket in its returned handle. When a frame parks, associate
+its awaited result number with that frame's ticket. A resumed
+frame rechecks readiness. A delivery publishes its value or failure
+before removing the single waiter and posting through the checked
+port. A delivery without a waiter needs no post. The entry keeps its
+main claim. No child inherits the entry's waiting position.
+
+A handle identifies the result, the kind of cancellation and the
+ticket. Store an owned success value in the table for its exact
+result type. Use presence in the answer table for completion as in
+§34.6. Take the awaited handle, answer and value once. Deliver a
+failure at the original await. Release an unread successful value
+with its selected end. On close take the waiting handle and remove
+its waiter before calling cancel for a subscription or stop for a
+coroutine. Pass a failed cancellation to the checked close path.
+A failed body is an answer. A failure while closing is an end
+failure. A terminal frame cannot be stepped or closed again.
+
+A weak field can require the physical shared cell even if no strong
+owner is ever destroyed in the program. Emit the payload end in
+the strong owner only under the same selected release demand as the
+payload's own end. A constructor signature alone cannot introduce a
+call to an absent release routine. Keep the cell layout identical
+for all views of that payload.
+
+Exercise node:dgram, both node:readline modules, node:stream and
+its consumers and promises modules, and node:perf_hooks with the
+installed libraries. Check emission, native compilation and exit
+for all seven together.
+
+#### Adapter contract
+
+Select the common driver when any of `task.suspend`, `task.background`
+or `task.spawn` is reached. Start it also for a synchronous main.
+For this path `valueType` of each checked `Task<T>` is the move-only
+`tsonic_types.SubscriptionTask(answer_key: UInt64, ticket: UInt64,
+kind: UInt32)`. Zero kind is a subscription. Other kinds identify
+typed result stores. Ticket zero means the result is already stored.
+`release(deinit self, mut loop: Loop) raises Failure` consumes the
+owner. No caller uses `leave` or accesses a native address.
+
+The following generated operations belong to this adapter.
+`background_task(mut loop: Loop, var task: SubscriptionTask)
+raises Failure -> UInt64` transfers the handle to one checked
+`enter(resume, end, False, False)`. The returned ticket is the
+cancellation right. The void end callback supplied to the caller
+captures only that number and calls checked `stop(ticket)` on the
+owner. Stopping, releasing the callback and completing the task
+are three different operations. An ordinary Background transfer
+discards the number. A background poll takes the answer or installs
+its own waiter. Background end takes and releases any remaining
+handle. The common executor reports a failing poll or end.
+
+`enter(resume, end, True, False)` owns the entry. Invoke `run()`
+once, after admission. All callbacks, including those from
+synchronous main, use this executor. Only the owner takes a native
+completion. The native side publishes the typed outcome before
+`post(port, ticket)`. No second ready queue, borrowed frame or
+invocation of user code on the posting thread. Use the worker
+claim of §34.7. Closing removes the wait before cancel. Reject a
+missing post path at selection. The old inbox alone cannot wake
+the common port.
+
+Writer calls in `emit/adapters/mixed.ts`
+
+- `backgroundTask(link, loop, task): ExpressionId` builds the transfer
+  call and returns the cancellation ticket expression.
+- `nativeTask(link, loop, result, pending, place): ExpressionId`
+  takes the closed Task type id, the owned `Pending[T]` expression
+  produced by `loop.work` and its source location. The result
+  expression owns one mixed handle.
+- `callbackWithKey(link, type, number, key): ExpressionId` in
+  `emit/types/dispatch.ts` supplies the checked callback. The
+  additional capture field is `answer_key: UInt64`. The entry uses
+  the first number after the ordinary suppliers. The next number
+  is reserved for the background stop callback. Other generated
+  actions follow. No user callback acquires a stop right.
+
 ## 35. Mixed functions and tasks (16)
 
 ### 35.1. Function alternatives without captures
