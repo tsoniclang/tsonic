@@ -1,12 +1,12 @@
 import { is, type mut, type uint32 } from "@platform/core";
-import { closeCall, openCall } from "./code.js";
 import { header, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Cleanup, NativeDrop, type SliceView, type Struct, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
-import { printType } from "./types.js";
+import { typeSpelling } from "./names.js";
+import { closeCall, openCall, printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
 export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -19,6 +19,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
+    typeSpelling(out, row.name);
     out.text("pub struct ");
     out.text(row.name);
     if (row.fields.count === 0 && !row.form.identity) out.text(";");
@@ -33,10 +34,10 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.depth += 1;
     if (row.fields.count === 0) {
         out.line();
-        out.text("pub(crate) empty: u8,");
+        out.text("#[allow(dead_code)] pub(crate) empty: u8,");
     } else if (row.form.identity) {
         out.line();
-        out.text("pub(crate) stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
+        out.text("#[allow(dead_code)] pub(crate) stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
             out.text(",");
@@ -46,7 +47,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
         attributes(out, tree, row.attributes, i);
-        out.text("pub(crate) field");
+        out.text("#[allow(dead_code)] pub(crate) field");
         out.text(decimal(i));
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
@@ -80,7 +81,9 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
     out.line();
     out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
     out.text(name);
-    out.text(release.fails ? " { fn try_release(mut self) -> Result<(), tsonic_runtime::Failure> {" : " { fn release(mut self) {");
+    out.text(release.fails ? " { fn try_release(" : " { fn release(");
+    if (release.changes) out.text("mut ");
+    out.text(release.fails ? "self) -> Result<(), tsonic_runtime::Failure> {" : "self) {");
     out.depth += 1;
     out.line();
     if (release.fails) {
@@ -148,6 +151,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
 
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     const type = row.concrete;
+    if (type === null) typeSpelling(out, row.name);
     if (row.trusted && type === null) {
         out.text("/// # Safety");
         out.line();
@@ -193,6 +197,7 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
 export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
     out.text("#[derive(Clone, Copy)]");
     out.line();
+    typeSpelling(out, row.trait.name);
     out.text("pub enum ");
     out.text(row.trait.name);
     out.text("_Read { Object(*const dyn ");

@@ -3,7 +3,8 @@ import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
 import { type PinnedFrame, directSequence, immediateTask, pinAsyncSequence, pinSequence, runningLocal, runningIndependent } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { expression, taskResult } from "./code.js";
+import { expression } from "./code.js";
+import { taskResult } from "./types.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 

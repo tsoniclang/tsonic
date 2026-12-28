@@ -86,7 +86,9 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly fails: boolean;
 
     readonly recursive: boolean;
-    constructor(actions: Block, fails: boolean, recursive: boolean) {
+    readonly changes: boolean;
+    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean) {
+        this.changes = changes;
         this.recursive = recursive;
         this.actions = actions;
         this.fails = fails;

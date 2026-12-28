@@ -111,5 +111,5 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         if (native) return new NativeDrop(tree.block(body));
     }
     if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);
-    return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive);
+    return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null);
 }

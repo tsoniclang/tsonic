@@ -207,3 +207,23 @@ test("name a part before the hundredth nested operation", () => {
         ${lengths.map(n => `assert_eq!(library::deep${n}(3), ${n + 3});`).join("\n")}
     }`);
 });
+
+test("only a changed constructor part is mutable and the method keeps its spelling", () => {
+    const { project, diagnostic } = emit(`
+class Pair {
+    first: int32;
+    second: int32;
+    constructor(n: int32) { this.first = n; this.second = 3; this.first += this.second; }
+    readValue(): int32 { return this.first; }
+}
+export function main(): void {
+    const p = new Pair(1);
+    if (p.readValue() !== 4) throw new Error("value");
+}`, true);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /let mut part\d+: i32/);
+    assert.match(body, /let part\d+: i32/);
+    assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
+    assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
+});

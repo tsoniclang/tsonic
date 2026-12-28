@@ -1,14 +1,14 @@
-import { adapterInputs, adapterBody, adapterEnd } from "./types.js";
+import { adapterInputs, adapterBody, adapterEnd, openCall, closeCall, taskResult } from "./types.js";
 import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { ByteStep, OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { ByteStep, OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, globalName, pattern } from "./names.js";
+import { binding, globalName, pattern, patternValue } from "./names.js";
 import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
@@ -20,18 +20,23 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const source = forwarded(tree, id);
     if (source !== null) return plain(out, tree, source, propagate);
-    const guard = scope(tree, id);
+    const guard = !out.access && scope(tree, id);
+    if (guard) out.access = true;
     if (guard) out.text("(unsafe { ");
     plain(out, tree, id, propagate);
     if (guard) out.text(" })");
+    if (guard) out.access = false;
 }
 
 export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
     if (is<VerifiedAccess>(row)) {
+        if (out.access) return plain(out, tree, row.value, propagate);
+        out.access = true;
         out.text("(unsafe { ");
         plain(out, tree, row.value, propagate);
         out.text(" })");
+        out.access = false;
     } else if (is<NativeResult>(row)) {
         expression(out, tree, row.value);
         nativeError(out, row);
@@ -52,11 +57,8 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         expression(out, tree, row.offset);
         byteStep(out, binding(tree, row.text), row);
     } else if (is<Rewrite>(row)) rewrite(out, tree, row, propagate);
-    else if (is<PatternValue>(row)) {
-        out.text("crate::PATTERN_");
-        out.text(decimal(row.index));
-        out.text(".clone()");
-    } else if (is<Launch>(row)) launch(out, tree, row);
+    else if (is<PatternValue>(row)) patternValue(out, row.index);
+    else if (is<Launch>(row)) launch(out, tree, row);
     else if (is<Common>(row)) common(out, tree, row);
     else if (is<Dispatch>(row)) dispatch(out, tree, row, propagate);
     else if (is<Captured>(row)) functionValue(out, tree, row.entry, row);
@@ -86,14 +88,29 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<Binary>(row)) binary(out, tree, row);
     else invocation(out, tree, row, propagate);
 }
+function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+    const row = tree.expressions.at(id);
+    const grouped = is<Cast | Minus | Remap>(row) || (is<Binary>(row) && !row.operator.method);
+    if (grouped) out.text("(");
+    expression(out, tree, id);
+    if (grouped) out.text(")");
+}
 function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
-    out.text("(");
-    expression(out, tree, row.left);
-    out.text(row.operator.method ? ")." : " ");
+    if (row.operator.method) {
+        out.text("(");
+        expression(out, tree, row.left);
+        out.text(").");
+        out.text(row.operator.text);
+        out.text("(");
+        expression(out, tree, row.right);
+        out.text(")");
+        return;
+    }
+    operand(out, tree, row.left);
+    out.text(" ");
     out.text(row.operator.text);
-    out.text(row.operator.method ? "(" : " ");
-    expression(out, tree, row.right);
-    out.text(")");
+    out.text(" ");
+    operand(out, tree, row.right);
 }
 function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
     if (is<Address>(row)) {
@@ -128,19 +145,20 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
     }
 }
 function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void {
-    out.text(is<Minus>(row) ? "(-" : "(");
-    const value = is<Method>(row) ? row.value : is<Cast>(row) ? row.value : row.value;
-    if (is<Method>(row) && !is<Address | Method>(tree.expressions.at(value))) plain(out, tree, value, true);
-    else expression(out, tree, value);
+    if (is<Minus>(row)) out.text("-");
+    if (is<Method>(row)) {
+        out.text("(");
+        if (!is<Address | Method>(tree.expressions.at(row.value))) plain(out, tree, row.value, true);
+        else expression(out, tree, row.value);
+        out.text(").");
+        out.text(row.name);
+        out.text("()");
+        return;
+    }
+    operand(out, tree, is<Cast>(row) ? row.value : row.value);
     if (is<Cast>(row)) {
         out.text(" as ");
         out.text(row.type);
-    }
-    out.text(")");
-    if (is<Method>(row)) {
-        out.text(".");
-        out.text(row.name);
-        out.text("()");
     }
 }
 function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
@@ -286,7 +304,7 @@ function finishProjection(out: mut<Writer>, boxed: boolean, write: boolean): voi
     out.text(", _ => unreachable!() } })");
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
-    out.text(row.reference ? "(match &" : "(match ");
+    out.text(row.reference ? "match &" : "match ");
     plain(out, tree, row.value, true);
     out.text(" { ");
     for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
@@ -315,7 +333,7 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
         out.text(", ");
     }
     if (row.partial) out.text("_ => unreachable!(\"excluded union arm\"), ");
-    out.text("})");
+    out.text("}");
 }
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     const typed = row.form.typed;
@@ -488,24 +506,6 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
     out.text("))");
 }
 
-// A fallible table can contain a plain implementation.
-export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    if (is<TaskStart>(effect)) out.text("tsonic_runtime::task::begin(");
-    else if (!effect) out.text("Ok(");
-}
-
-export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
-    else if (!effect) out.text(")");
-}
-export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
-    if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
-    else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
-    if (place === null) return out.text(").await");
-    out.text(", ");
-    quote(out, place);
-    out.text(")");
-}
 function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
     if (is<Tuple>(row)) {
         out.text("(");

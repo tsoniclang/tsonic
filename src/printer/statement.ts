@@ -4,7 +4,7 @@ import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { grow, store, decompose, initialize, install, hold } from "./parts.js";
+import { setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Match, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
@@ -14,7 +14,7 @@ import { binding, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
-    out.text("mut ");
+    if (tree.mutable(row.name)) out.text("mut ");
     out.text(binding(tree, row.name));
     out.text(": ");
     printType(out, tree, row.type);
@@ -76,6 +76,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         expression(out, tree, row.value);
     } else if (is<Hold>(row)) hold(out, tree, row);
     else if (is<Assign>(row)) {
+        if (tree.liveFlag(row.target)) return setFlag(out, tree, row);
         const manual = tree.bindings.at(row.target).manual;
         if (manual) out.text("unsafe { ");
         out.text(binding(tree, row.target));
@@ -277,10 +278,10 @@ function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
 }
 
 function endings(out: mut<Writer>, tree: Tree, row: Endings): void {
-    out.text("let mut lastEnd = None;");
+    out.text("let mut last_end = None;");
     out.line();
     sequence(out, tree, row.body);
-    out.text("if let Some(error) = lastEnd ");
+    out.text("if let Some(error) = last_end ");
     block(out, tree, row.failed);
 }
 
@@ -298,7 +299,7 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     else if (row.remember) {
         out.text(" { ");
         sequence(out, tree, failed);
-        out.text("lastEnd = Some(error); }");
+        out.text("last_end = Some(error); }");
     }
     else {
         out.text(" ");

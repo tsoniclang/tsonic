@@ -3,7 +3,7 @@ import type { Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
-import type { BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
+import type { Assign, BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
@@ -102,6 +102,15 @@ export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     out.text("}");
 }
 
+// The projected write is required even when this branch leaves immediately.
+export function setFlag(out: mut<Writer>, tree: Tree, row: Assign): void {
+    out.text("#[allow(unused_assignments)] { ");
+    out.text(binding(tree, row.target));
+    out.text(" = ");
+    expression(out, tree, row.value);
+    out.text("; }");
+}
+
 export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     out.text("let ");
     out.text(binding(tree, row.target));
@@ -185,11 +194,14 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObj
 
 export function store(out: mut<Writer>, tree: Tree, row: Store): void {
     const raw = rawPlace(tree, row.place);
+    const enclosing = out.access;
+    if (raw) out.access = true;
     if (raw) out.text("unsafe { ");
     plain(out, tree, row.place, true);
     out.text(" = ");
     expression(out, tree, row.value);
     if (raw) out.text(" }");
+    out.access = enclosing;
 }
 
 export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {

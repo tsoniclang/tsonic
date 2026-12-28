@@ -147,6 +147,31 @@ export class Tree {
         return this.expressions.add(new Load(pointer, false));
     }
 
+    private fieldWrites: Uint32Vector;
+
+    // The first write initializes a separately declared constructor part.
+    // Any later change or mutable address needs a mutable binding.
+    part(this: mut<Tree>, id: Id<Binding>, write: boolean): Id<Expression> {
+        if (write) {
+            this.fieldWrites.extend(id.position + 1);
+            const count = this.fieldWrites.at(id.position);
+            this.fieldWrites.replace(id.position, count + 1);
+        }
+        return this.read(id);
+    }
+
+    mutable(id: Id<Binding>): boolean {
+        const name = this.bindings.at(id).wanted;
+        if (name === null) return true;
+        if (name === "environment") return false;
+        return name !== "part" || (id.position < this.fieldWrites.count() && this.fieldWrites.at(id.position) > 1);
+    }
+
+    liveFlag(id: Id<Binding>): boolean {
+        const name = this.bindings.at(id).wanted;
+        return name !== null && name === "live";
+    }
+
     private references: Uint32Vector;
     private receivers: Uint32Vector;
 
@@ -207,6 +232,7 @@ export class Tree {
         this.continues = new Uint32Vector(0xffff_ffff);
         this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
+        this.fieldWrites = new Uint32Vector(0xffff_ffff);
         this.references = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);

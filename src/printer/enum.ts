@@ -1,4 +1,5 @@
 import { is, type mut, type uint32 } from "@platform/core";
+import { typeSpelling } from "./names.js";
 import { enumStep } from "./step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -7,14 +8,18 @@ import type { Writer } from "./writer.js";
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     if (is<LoanEnum>(row)) {
+        out.text("#[allow(dead_code)]");
+        out.line();
         out.text("#[derive(Clone, Copy)]");
         out.line();
     } else if (row.copies.allowed) {
         out.text(row.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
+    const name = is<LoanEnum>(row) ? row.name : row.name;
+    typeSpelling(out, name);
     out.text("pub enum ");
-    out.text(is<LoanEnum>(row) ? row.name : row.name);
+    out.text(name);
     out.text(" {");
     out.depth += 1;
     const arms = is<LoanEnum>(row) ? row.arms : row.arms;
@@ -23,6 +28,8 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
         const arm = tree.variants.at(tree.variants.item(arms, i));
         if (arm.recursive) recursive = true;
         out.line();
+        if (!is<LoanEnum>(row)) out.text("#[allow(dead_code)] ");
+        typeSpelling(out, arm.name);
         out.text(arm.name);
         out.text("(");
         printType(out, tree, arm.type);
@@ -47,6 +54,8 @@ function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
         const arm = tree.variants.at(tree.variants.item(row.arms, i));
         out.line();
         out.text("Self::");
+        if (!is<LoanEnum>(row)) out.text("#[allow(dead_code)] ");
+        typeSpelling(out, arm.name);
         out.text(arm.name);
         if (arm.fails) out.text("(item) => tsonic_runtime::TryRelease::try_release(item),");
         else if (row.fails && arm.release) out.text("(item) => { tsonic_runtime::Release::release(item); Ok(()) },");

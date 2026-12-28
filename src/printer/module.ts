@@ -1,5 +1,5 @@
 import { walker } from "./walk.js";
-import { binding } from "./names.js";
+import { binding, functionSpelling, typeSpelling } from "./names.js";
 import { Error } from "@platform/core";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
@@ -10,12 +10,12 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { enumeration } from "./enum.js";
 import { attributes, exportName } from "./attributes.js";
 import { quote } from "./words.js";
-import { expression, taskResult } from "./code.js";
+import { expression } from "./code.js";
 import { type Item, type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
 import { type Routine, walkOnly, bothEntries } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
-import { arrowType, printType } from "./types.js";
+import { arrowType, printType, taskResult } from "./types.js";
 import { block, parameter } from "./statement.js";
 import { Writer } from "./writer.js";
 import { ioFactory } from "./report.js";
@@ -30,6 +30,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.depth += 1;
         out.line();
     }
+    functionSpelling(out, row.item.name);
     if (row.effects.callsSelf) {
         out.text("#[allow(unconditional_recursion)]");
         out.line();
@@ -282,6 +283,7 @@ function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): 
 }
 
 function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
+    typeSpelling(out, item.name);
     out.text("pub type ");
     out.text(item.name);
     out.text(" = ");
@@ -308,6 +310,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     const gate = row.gate;
     const site = gate.site;
     const fails = site !== null || row.fails;
+    functionSpelling(out, name);
     out.text("pub fn ");
     out.text(name);
     out.text(gate.mode !== "value" ? "<'a>(" : "(");
@@ -449,6 +452,7 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
                 const row = tree.publicNames.row(index);
                 const representation = row.representation;
                 if (representation !== null) {
+                    typeSpelling(out, name);
                     out.text("pub type ");
                     out.text(name);
                     out.text(" = ");
@@ -466,6 +470,7 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
     }
     for (let i: uint32 = 0; i < rowCount(children); i += 1) {
         const child = rowAt(children, i);
+        functionSpelling(out, child);
         out.text("pub mod ");
         out.text(child);
         out.text(" {");

@@ -1,7 +1,10 @@
+import { typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import type { Captured, FunctionValue } from "../tree/expression.js";
 import type { Arrow } from "../tree/item.js";
-import type { mut, uint32 } from "@platform/core";
+import { quote } from "./words.js";
+import { TaskStart } from "../tree/expression.js";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 import type { Writer } from "./writer.js";
@@ -127,6 +130,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    typeSpelling(out, row.name);
     if (row.form.typed) return storedArrow(out, tree, row);
     out.text("pub type ");
     out.text(row.name);
@@ -203,4 +207,23 @@ function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
         }
     }
     return false;
+}
+
+// A fallible table can contain a plain implementation.
+export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    if (is<TaskStart>(effect)) out.text("tsonic_runtime::task::begin(");
+    else if (!effect) out.text("Ok(");
+}
+
+export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
+    else if (!effect) out.text(")");
+}
+export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
+    if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
+    else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
+    if (place === null) return out.text(").await");
+    out.text(", ");
+    quote(out, place);
+    out.text(")");
 }

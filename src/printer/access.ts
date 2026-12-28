@@ -26,7 +26,11 @@ export function rawPlace(tree: Tree, id: Id<Expression>): boolean {
 
 export function scope(tree: Tree, id: Id<Expression>): boolean {
     const row = tree.expressions.at(id);
-    if (is<Address>(row)) return rawPlace(tree, row.place);
+    if (is<Address>(row)) {
+        const place = tree.expressions.at(row.place);
+        if (!row.reference && is<Load>(place) && !place.boxed) return rawPlace(tree, place.pointer);
+        return rawPlace(tree, row.place);
+    }
     if (is<Cloned>(row)) return rawPlace(tree, row.value);
     if (is<Matches>(row)) return rawPlace(tree, row.value);
     if (is<Method>(row)) return rawPlace(tree, row.value);

@@ -1,4 +1,5 @@
-import { Error, is, type mut } from "@platform/core";
+import { findUnits, scalarAt, unitLength } from "@platform/strings";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
 import { Literal } from "../tree/literal.js";
@@ -30,6 +31,12 @@ export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | V
     throw new Error("Expected a literal pattern");
 }
 
+export function patternValue(out: mut<Writer>, index: uint32): void {
+    out.text("crate::PATTERN_");
+    out.text(decimal(index));
+    out.text(".clone()");
+}
+
 export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
     if (tag.path === "") {
         out.text("None");
@@ -46,4 +53,22 @@ export function globalName(out: mut<Writer>, row: Global): void {
     out.text(row.local ? "self::VALUE_" : "crate::tsonic_types::VALUE_");
     out.text(decimal(row.index));
     if (row.lazy || row.fixed) out.text(row.fixed ? ".get())" : ")");
+}
+
+export function typeSpelling(out: mut<Writer>, name: string): void {
+    const first = scalarAt(name, 0);
+    if (findUnits(name, "_", 0) === null && (first === null || first < 97 || first > 122)) return;
+    out.text("#[allow(non_camel_case_types)]");
+    out.line();
+}
+
+export function functionSpelling(out: mut<Writer>, name: string): void {
+    for (let i: uint32 = 0; i < unitLength(name); i += 1) {
+        const ch = scalarAt(name, i);
+        if (ch !== null && ch >= 65 && ch <= 90) {
+            out.text("#[allow(non_snake_case)]");
+            out.line();
+            return;
+        }
+    }
 }

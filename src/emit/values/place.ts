@@ -81,7 +81,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (fields === null) return null;
             content = program.field(program.at(fields, step.position)).content;
             const local = i === 0 && frame.assembled && is<Id<Slot>>(root) && frame.building(root);
-            if (local) value = tree.expressions.add(new Variable(frame.field(step.position)));
+            if (local) value = tree.part(frame.field(step.position), access.write);
             else value = member(tree, new Forms(program, frame.layout), value, type, step.position);
         } else if (is<EntryStep>(step)) {
             const selected = entry(tree, frame, step, value, access.write);
