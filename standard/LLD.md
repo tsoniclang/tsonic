@@ -1,0 +1,55 @@
+# Standard libraries, first implementation units
+
+## Package identity
+
+Each provider has one tsonic.json with its colon prefix, targets csharp, rust and mojo, and one internal list. Each module has one ets source and at most one rules file. Use ordinary resolution under parts 13, 14 and 16. Reject duplicates, dangling imports and public access to internal names. A binding available on just one platform belongs to its private single-target package. Normalize a directory page and parallel lists at the typed binding before handing records to the common filesystem logic. Keep the same checked signature, effects, origins, threading and failure contract on every target.
+
+For migration compare each relative path as bytes across three pinned release trees per provider. Record equal, different, absent and excluded paths separately. Check all 331 equal sources (38,103 lines) and 86 equal rules. Import each equal source and rule once, except dedicated TLS and HTTPS modules. Do not import target-specific source, native code or generated files. Check the destination against each input before edits. Review each difference individually. Record the import revision so this one-time comparison does not constrain later development. Keep publication disabled through the transition.
+
+## Shared operations
+
+
+
+Use these operations from the runtime contract. Only platform bindings supply the leaves. A higher-level signature does not add a floor operation.
+
+| Receiver | Operations | Library uses |
+| --- | --- | --- |
+| Buffer<T> and key K | new, reserve, push, pop, view, replace, hash, equal | Entries, buckets, queues, byte lists and ordered maps. No map inside its own implementation. |
+| Text, builder and number | step, part, builder, appendScalar, finish, bits, fromBits | Labels, encodings, calendars, URL and number conversion. |
+| Atomic<T> and mutex | load, store, compareExchange, newMutex, lock, unlock | Shared ownership and completion state. CompareExchange must report the observed value. |
+| Thread, clock and mailbox | spawn, join, current, now, post, receive | Work, time, owned handoff and executor delivery. |
+| Wait set | open, arm, remove, wait, wake, close | Independent read and write interests and explicit owner wakeup. |
+| Task and failure | resume, makeFault, report | Return to the owner and deliver checked failures. |
+
+
+Bind platform leaves under one closed identity. Keep dependencies acyclic including synthesized cleanup, conversion and failure. Never use the collection being implemented as a dependency. A platform operation can replace the common part only for its full contract. Check paired runs against current and native references before replacing a runtime facility.
+
+A catch can ask the private binding `hostFailure(e): HostFailure | null` for a kind, native code when available and text. Map it once at the origin of the failure. Preserve the original failure when it does not belong to this operation. Never parse a displayed message.
+
+## Transport
+
+The shared check takes an already parsed scheme at the point of a transport attempt. All providers use the same message, “ERR_TLS_UNAVAILABLE: TLS is not part of the library”. Never downgrade. An HTTP or ws address continues. An https or wss address fails through the calling API's existing failure channel. Check normalized spellings including uppercase and whitespace accepted by the parser. Keep invalid URL and previously established cancellation precedence. Constructing and inspecting a URL, header, request or redirect response alone performs no I/O.
+
+For fetch, examine the initial URL before body transfer and each resolved redirect before replay, DNS, socket creation or emission of bytes to the next endpoint. Preserve manual redirect and redirect-error behavior. In follow mode, preserve the limit, relative resolution, method changes, single-use body errors, stripping credentials when crossing origins, disposal of each abandoned response and the original cancellation signal. A check of the final URL after a platform auto-follow is too late. The current JavaScript fetch bridge uses automatic redirects. Require a redirect observer before transport or implement controlled manual hops with the full existing behavior. Cover a loopback redirect to a listener which records zero accepted TCP connections. For HTTP/2 keep cleartext sessions and reject secure options before opening a socket. Verify plain paths reference no TLS modules or symbols.
+
+## First calculation
+
+Use a single ets SHA-256 implementation for Rust and Mojo. .NET and Node use their own hash operations. The public digest APIs retain validation, ownership, encoding and their asynchronous contract. Put the following internal operations under common/hash/sha256.ts.
+
+| Signature | Meaning and errors | Example |
+| --- | --- | --- |
+| sha256(data: Slice<uint8>): uint8[32] | A borrowed byte slice produces a fresh fixed 32-byte digest. The call cannot retain the input. | A zero-length slice starts with 0xe3 0xb0. |
+| Sha256.update(data: Slice<uint8>): void | Consume every byte once. Keep a partial 64-byte block. Check the 64-bit bit count before modifying the state. | Feeding a then bc equals feeding abc. |
+| Sha256.digest(): uint8[32] | Finalize a private snapshot. The caller owns the result. The public state machine enforces single-use when required. | Digest twice on the snapshot yields equal arrays. |
+
+Use eight 32-bit words and the fixed initial constants. Decode input and encode output in big endian. Use defined modulo 2^32 additions, zero-fill shifts and rotates. Handle 55, 56, 63, 64 and 65 bytes and two-block padding. Keep the byte count below 2^61. Check NIST short and multi-block messages and one million a bytes. Compare release builds of generated code and hand-written references on identical buffers. Verify output outside timing, warm first, report medians and absolute throughput. Investigate ratios over 1.5 before accepting. Never send this work to a drafting model.
+
+## Common host
+
+The wait set belongs to its creating executor. Allocate the private wake source before exposing the set. Roll back partial creation on failure. Register each direction independently with a fresh nonzero identity linked to the source generation. Derive the peer interest from the registration. A stale removal cannot cancel a subsequent registration. Preserve a known state after failure or retire the source and fail its waiters. Validate wakeup, timeout, stale completions, cancellation and reuse together. No provider adds its own poller.
+
+A close prevents new uses, unregisters interest, quiesces callbacks and outstanding operations, frees each owned value once and invalidates the generation. Ignore no cleanup failure. Worker roots and exports must contain panics and retire affected state. Abort is not recoverable. Worker completions go through an owned queue, never a callback into Mojo from a worker or under a lock. An ets binding that cannot enforce this is an open gap.
+
+## Release checks
+
+Enumerate production dependencies in each repository from package manifests and resolved graphs. Traverse target-specific and optional features separately on each supported platform. Check Cargo.lock and selected metadata, NuGet assets after restore, Mojo imports and package edges, Node imports and lockfiles and every bundled artifact. Verify owner by pinned repository identity or approved package identity and content digest, not by a name prefix. Missing graphs, unknown owners, unused shipped packages or an unexpected binary fail the gate. Include a negative case for an indirect dependency and one for an unlisted native object. Keep a separate list of pending exceptions. Never use the list as an admission rule.

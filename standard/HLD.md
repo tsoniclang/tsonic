@@ -1,0 +1,26 @@
+# Standard libraries for the native targets
+
+The package `@tsonic/globals-native` supplies `js:` from `standard/js`. The package `@tsonic/node-native` supplies `node:` from `standard/node`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
+
+## Source ownership
+
+Each package is its source tree. Keep one set of declarations, validation, public errors, protocols, internal names and external rules for all three targets. Use ordinary package resolution. No private module is a public entry. The compiler knows no library names.
+
+* `common` holds the private ets parts used by runtime and libraries. Each part has one implementation. Both providers and target support use the same resolved instance, including its types and registrations. Common parts cannot import the providers.
+* `targets` holds typed platform declarations and adaptations. Put an operation unique to one platform in a private single-target package. Normalize different host forms at this boundary. No target-specific public source or override of an external fact.
+* `host` holds system services written in ets for Rust. Only a service specifically approved for another target may cross that boundary.
+* `test` holds common cases, package checks and checks of the supplied operations.
+
+Use the target's own supported operation when it has all required behavior. Otherwise compile the necessary shared ets into the program's own target. Choose once during compilation. Propagate a failure under the chosen contract. Expose no platform type through public signatures. A new primitive, unsafe operation, foreign binary or handwritten native file needs a separate core decision.
+
+## Dependencies
+
+Use only the project's own libraries and the target owner's facilities. C# uses .NET and Microsoft packages. Rust uses std and approved Rust project crates. Mojo uses the Modular standard library. JavaScript uses Node. Review indirect dependencies separately. Do not include C libraries, @types/node or undici-types, including in tests.
+
+## Transport
+
+Exclude TLS. Omit `node:tls` and `node:https`. Keep plain HTTP, TCP, cleartext HTTP/2, ws, non-network URLs and inert request metadata. Refuse secure transport before lookup or connection, including redirects. Keep normal URL parsing and cryptographic digests independent of transport. Do not silently downgrade.
+
+## Delivery
+
+Use one version of the private parts for runtime and libraries. Resolve and compile only reached operations for each program. No unconditional host library, extra event loop or worker. Verify the lossless transfer from the six previous sources before revising their contracts. Keep those packages as reference snapshots until the replacement passes all three targets. Incomplete replacements stay private.
