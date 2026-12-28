@@ -1,0 +1,9 @@
+export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
+    offset(delta: int64): Pointer<T>;
+    read(): T;
+    write(value: T): void;
+}
+
+export declare function heapAllocate<T extends Plain>(count: uint32): Pointer<T>;
+export declare function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
+export declare function copyPrefix<T extends Plain>(target: Pointer<T>, source: Pointer<T>, count: uint32): void;
