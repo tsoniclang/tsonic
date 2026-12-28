@@ -364,11 +364,15 @@ reachable operations or edge work. Omit an empty alternative, negate
 once for a sole false block and retain any effectful test if both
 blocks are empty.
 
-For constant integral equality cases on one unchanged saved subject,
-walk successive checked false blocks before emission. Require distinct
-CLR case constants, the same operand and equality domain, no intervening
-effect, release or write, and a representable exit for each arm.
-Keep the original default. Use break at the common join. Never replace
+For successive equalities use only part 24 §5
+`chain(program, code, nesting, choice)`. A null answer keeps ordinary
+control. On success read the first Branch.value once and use each
+Branch.key only if CLR case equality agrees. Use integral and Boolean
+constants or the selected union tag. Tsonic Text is not a C# case
+constant. Preserve Branch.choice, its true-edge work, Branch.body and
+its exits. Keep Chain.otherwise starting at the original last miss.
+Do not repeat the shared search or infer stability from the C# tree.
+Use break at a common join only where the arm can fall through. Never replace
 an outer break by a switch break. A changed subject, an ordered case
 expression or different edge work requires ordered tests. For example,
 `if (n==1) a(); else if (n==3) b(); else c();` admits a switch.

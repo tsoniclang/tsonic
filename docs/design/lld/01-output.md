@@ -80,6 +80,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         async.ts
         attribute.ts
         code.ts
+        control.ts
         collections.ts
         module.ts
         loan.ts
