@@ -11,9 +11,10 @@ import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { kindBoolean, kindIndex, kindEntry, kindInterface, kindUnion } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
+import { nativeOwner } from "../../layout/class.js";
 import { absence } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
-import { type Expression, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { type Expression, NativeField, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Installed, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -44,7 +45,9 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         }
         if (!pointer(program, path.type, loan, frame.layout)) return new Assign(result, variable);
         const reference = tree.reference(result);
-        return new Assign(result, tree.expressions.add(new Address(variable, loan.mutable(), reference)));
+        const held = path.steps.count !== 0 || !is<Id<Slot>>(root) || code.body.slot(root).content.owned();
+        const target = held && nativeOwner(program, path.type) ? tree.expressions.add(new NativeField(variable, 0, false)) : variable;
+        return new Assign(result, tree.expressions.add(new Address(target, loan.mutable(), reference)));
     }
     const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
