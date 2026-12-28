@@ -166,12 +166,13 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
 
 function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: boolean): void {
     const item = tree.methods.at(tree.methods.item(row.methods, i));
+    const call = item.call;
     out.line();
     out.text(dispatch ? "pub(crate) unsafe fn call_" : "fn call_");
     out.text(decimal(i));
     out.text(item.receiver === "owned" ? "(self: Box<Self>" : item.receiver === "mut" ? "(&mut self" : "(&self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
-        out.text(", a");
+        out.text(!dispatch && call !== null && n >= call.count ? ", _a" : ", a");
         out.text(decimal(n));
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
@@ -196,7 +197,6 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         out.text("} }");
         return;
     }
-    const call = item.call;
     if (call === null) {
         out.text(";");
         return;
@@ -206,7 +206,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     if (call.contract) out.text("unsafe { ");
     out.text(call.path);
     out.text(item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
-    for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
+    for (let n: uint32 = 0; n < call.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
     }

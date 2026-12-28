@@ -334,7 +334,9 @@ export class TraitCall implements ImplicitlyCopyable {
     readonly contract: boolean;
 
     readonly forwarded: boolean;
-    constructor(path: string, effect: boolean | TaskStart, contract: boolean, forwarded: boolean) {
+    readonly count: uint32;
+    constructor(path: string, effect: boolean | TaskStart, contract: boolean, forwarded: boolean, count: uint32) {
+        this.count = count;
         this.forwarded = forwarded;
         this.path = path;
         this.effect = effect;

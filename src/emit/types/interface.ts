@@ -1,3 +1,5 @@
+import type { Requirement } from "@core/storage/layout";
+import { bodyExecutor, executorReference } from "../../machine/driver.js";
 import { sendable, shareable } from "@names/declarations/standard";
 import { invocationEffect } from "../adapters/plain.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -18,7 +20,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
 
-function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: InstanceId | null, plain: boolean): TraitMethod | null {
+function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: InstanceId | null, key: Id<Requirement>): TraitMethod | null {
     // Provided functions take the concrete receiver as their first ordinary input.
     if (signature.inputs.count === 0) return null;
     const receiver = forms.program.input(forms.program.at(signature.inputs, 0));
@@ -30,6 +32,13 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
         if (type === null) return null;
         inputs.append(tree.types.add(type));
     }
+    const plain = forms.layout.plainMethod(forms.program, key);
+    const receives = forms.layout.requirementExecutor(key);
+    if (receives) {
+        const executor = executorReference(tree, forms.layout);
+        if (executor === null) return null;
+        inputs.append(tree.types.add(executor));
+    }
     const result = contentType(tree, forms, signature.result, signature.content, false);
     if (result === null) return null;
     const run = tree.types.run(inputs);
@@ -37,7 +46,11 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
     const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
-    const call = new TraitCall(path, invocationEffect(forms, instance, forms.layout.selection.bodies.instance(id)), contract, false);
+    const body = forms.layout.selection.bodies.instance(id);
+    const forwards = bodyExecutor(forms.layout.selection, body);
+    if (forwards && !receives) return null;
+    const count = forwards ? signature.inputs.count : signature.inputs.count - 1;
+    const call = new TraitCall(path, invocationEffect(forms, instance, body), contract, false, count);
     return new TraitMethod(call, run, result, access, plain);
 }
 
@@ -55,7 +68,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
             const input = forms.program.input(forms.program.at(signature.inputs, p));
             if (forms.layout.carriesLoan(input.type)) trusted = true;
         }
-        const item = method(tree, forms, signature, null, forms.layout.plainMethod(forms.program, key));
+        const item = method(tree, forms, signature, null, key);
         if (item === null) return false;
         declarations.append(tree.methods.add(item));
     }
@@ -77,10 +90,14 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
 }
 
 function inherited(forms: Forms, source: TypeId, slot: uint32, method: TraitMethod): TraitMethod | null {
-    const plain = forms.layout.plainMethod(forms.program, forms.program.requirementAt(source, slot));
+    const key = forms.program.requirementAt(source, slot);
+    const plain = forms.layout.plainMethod(forms.program, key);
+    const arity = forms.program.requirement(key).signature.inputs.count;
+    const count = forms.layout.requirementExecutor(key) ? arity : arity - 1;
+    if (count > method.inputs.count) return null;
     if (method.plain && !plain) return null;
     const path = concat(viewName(source), concat("::call_", decimal(slot)));
-    const call = new TraitCall(path, !plain, false, true);
+    const call = new TraitCall(path, !plain, false, true, count);
     return new TraitMethod(call, method.inputs, method.result, method.receiver, method.plain);
 }
 
@@ -108,8 +125,8 @@ function deliver(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<D
                 }
             }
             const key = forms.program.at(row.functions, j);
-            const plain = forms.layout.plainMethod(forms.program, forms.program.requirementAt(id, j));
-            const entry = method(tree, forms, forms.program.instance(key).signature, key, plain);
+            const requirement = forms.program.requirementAt(id, j);
+            const entry = method(tree, forms, forms.program.instance(key).signature, key, requirement);
             if (entry === null) return false;
             methods.append(tree.methods.add(entry));
         }

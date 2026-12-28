@@ -169,6 +169,13 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         }
     }
     const selected: borrow<Selection> = frame.layout.selection;
+    if (is<SlotTarget>(target)) {
+        if (row.inputs.count === 0) return null;
+        const receiver = code.body.taken(code.body.at(row.inputs, 0));
+        if (!is<Id<Slot>>(receiver)) return null;
+        const key = program.requirementAt(code.body.slot(receiver).type, target.position);
+        if (frame.layout.requirementExecutor(key)) callerArgument(tree, args);
+    }
     if (is<Id<InstanceKey>>(target) &&
         bodyExecutor(selected, selected.bodies.instance(target))) callerArgument(tree, args);
     if (is<ValueTarget>(target)) {

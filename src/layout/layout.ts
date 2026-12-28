@@ -95,7 +95,16 @@ export class Layout {
 
     // Drop borrows the receiver. No part can require a move from it, and
     // no reference may depend on extending a checked loan until unwinding.
+    releaseExecutor(type: TypeId): boolean {
+        return this.selection.driver.executor !== null && this.selection.needsExecutorRelease(type);
+    }
+
+    requirementExecutor(key: Id<Requirement>): boolean {
+        return this.selection.driver.executor !== null && this.selection.needsExecutorRequirement(key);
+    }
+
     drops(program: Program, type: TypeId): boolean {
+        if (this.releaseExecutor(type)) return false;
         if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) return false;
         if (program.copies(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) return false;
         const cleanup = program.cleanup(type);
