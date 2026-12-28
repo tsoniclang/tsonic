@@ -27,6 +27,7 @@ import { LoopBody } from "@core/bodies/release";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList, kindSequence } from "@types/domains/domains";
+import { returnedPosition } from "../../selection/position.js";
 import type { ElementForm } from "../../selection/elements.js";
 import type { Layout } from "../../layout/layout.js";
 import { plainType } from "../../layout/shape.js";
@@ -98,6 +99,7 @@ export class Source {
     // Temporaries that a union takes over.
     private arms: Uint32Vector;
     elements: ElementForm | null;
+    returnsPosition: boolean;
     // Results of a `Pin`. They hold nothing.
     private pins: Uint32Vector;
     // Results that are `null` and become a union. What gives them is a statement, and the union needs no value.
@@ -120,6 +122,7 @@ export class Source {
         this.kept = zeros(count);
         this.arms = zeros(count);
         this.elements = null;
+        this.returnsPosition = false;
         this.pins = zeros(count);
         this.nulls = zeros(count);
         this.localRecords = zeros(0);
@@ -153,6 +156,16 @@ export class Source {
             else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
         if (this.suspends()) nameCrossings(code, fillers, this.names, this.kept);
+    }
+
+    returnPositions(this: mut<Source>): void {
+        this.returnsPosition = true;
+        for (let id = this.code.nextReached(0); id !== null; id = this.code.nextReached(id.position + 1)) {
+            const selected = returnedPosition(this.code, id);
+            if (selected === null || !is<Id<Slot>>(selected.index)) continue;
+            this.names.replace(selected.index.position, 0);
+            this.kept.replace(selected.index.position, 1);
+        }
     }
 
     cases(choice: OperationId): Chain | null { return chain(this.program, this.code, this.placements.nesting, choice); }

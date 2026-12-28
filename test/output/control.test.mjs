@@ -973,3 +973,48 @@ export async function main(): Task<void> {
     assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.\w+\.at\(\)\)\]\.value/);
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "frame-place"), "");
 });
+
+test("a returned loan carries the selected position through a pending turn", () => {
+    const source = `
+import { later as tick } from "./turn";
+import { record as note, notes } from "./boundary";
+class Sample { value: int32; constructor(n: int32) { this.value = n; } }
+function position(i: uint32, tag: int32): uint32 { note(tag); return i; }
+function choose(rows: Sample[], i: uint32, other: boolean): borrow<Sample, rows> {
+    if (other) return rows[position(i + 1, 1)];
+    return rows[position(i, 2)];
+}
+function ordinary(rows: Sample[]): int32 {
+    const item: borrow<Sample> = choose(rows, 0, false);
+    return item.value;
+}
+async function through(rows: owned<Sample[]>, other: boolean): Task<int32> {
+    let i: uint32 = 0;
+    const item: borrow<Sample> = choose(rows, i, other);
+    i = 2;
+    await tick();
+    if (i !== 2) throw new Error("index variable");
+    return item.value;
+}
+export async function main(): Task<void> {
+    const samples: Sample[] = [new Sample(3), new Sample(6), new Sample(9)];
+    if (ordinary(samples) !== 3) throw new Error("ordinary loan");
+    if (await through(move(samples), true) !== 6) throw new Error("first return");
+    if (await through([new Sample(7)], false) !== 7) throw new Error("second return");
+    let failed = false;
+    try { await through([new Sample(1)], true); } catch (error) { failed = true; }
+    if (!failed) throw new Error("bound");
+    const tags = notes();
+    if (tags.count !== 4 || tags[0] !== 2 || tags[1] !== 1 || tags[2] !== 2 || tags[3] !== 1) throw new Error("evaluation");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /def choose_position\(.*\) raises Failure -> UInt32:/);
+    assert.match(code, /def choose\(.*\) raises Failure -> Pointer\[Sample/);
+    assert.match(code, /var item: Keep\[UInt32\]/);
+    assert.match(code, /frame\.item\.fill\(choose_position\(/);
+    assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.item\.at\(\)\)\]\.value/);
+    assert.doesNotMatch(code, /Keep\[Pointer\[Sample/);
+    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "returned-place"), "");
+});

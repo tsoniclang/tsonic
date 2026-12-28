@@ -4,9 +4,12 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Advance, type Loop, Produce, type Yield } from "@core/operations/control";
 import type { LoopId } from "@core/storage/marks";
 import type { OperationId } from "@core/operations/operation";
-import type { SlotId } from "@core/storage/slot";
+import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, popRow, rowCount } from "@platform/list";
+import { returnedPosition } from "../../selection/position.js";
+import { slotValue } from "../values/place.js";
+import { constantValue } from "../values/constant.js";
 import { raises } from "../../layout/raising.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
@@ -408,6 +411,14 @@ function complete(frame: mut<Frame>, source: Source, id: OperationId, value: Exp
 }
 
 export function leaveBody(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, result: SlotId | null): void {
+    if (source.returnsPosition && result !== null) {
+        const path = returnedPosition(source.code, id);
+        if (path === null) throw new Error("A position return without its granting borrow");
+        if (variables.returned(result)) frame.pop();
+        const index = path.index;
+        const saved = is<Id<Slot>>(index) ? slotValue(frame, source, index) : constantValue(frame.link, source.program, index);
+        return complete(frame, source, id, saved, result);
+    }
     const value = result === null || source.object !== null ? null : resultValue(frame, source, variables, result);
     complete(frame, source, id, value, result);
 }

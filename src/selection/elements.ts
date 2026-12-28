@@ -21,6 +21,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import type { OutputOrder } from "./exports.js";
 import type { HostInstances } from "./kernels.js";
+import { Positions } from "./position.js";
 import type { TakenNames } from "./taken.js";
 
 // One signature per collection type and pair of input positions. The actual indices belong to the call.
@@ -28,16 +29,25 @@ export class ElementForm implements ImplicitlyCopyable {
     readonly owner: TypeId;
     readonly first: uint32;
     readonly second: uint32;
-    readonly name: string;
 
-    constructor(owner: TypeId, first: uint32, second: uint32, name: string) {
+    constructor(owner: TypeId, first: uint32, second: uint32) {
         this.owner = owner;
         this.first = first;
         this.second = second;
-        this.name = name;
     }
 
     projects(position: uint32): boolean { return position === this.first || position === this.second; }
+}
+
+// A pair of projected arguments, or a returned position when no arguments change.
+export class ElementVariant implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly pair: ElementForm | null;
+
+    constructor(name: string, pair: ElementForm | null) {
+        this.name = name;
+        this.pair = pair;
+    }
 }
 
 class Element implements ImplicitlyCopyable {
@@ -112,14 +122,16 @@ function pair(program: Program, rows: Body, fillers: Fillers, op: Call): Pair | 
 }
 
 export class ElementCalls {
-    private forms: List<ElementForm>;
+    positions: Positions;
+    private forms: List<ElementVariant>;
     private calls: PairIndex;
     private loans: PairIndex;
     private variants: PairIndex;
     private regular: Uint32Vector;
 
     constructor(program: Program, order: OutputOrder, names: mut<TakenNames>, hosts: HostInstances) {
-        this.forms = createList<ElementForm>();
+        this.forms = createList<ElementVariant>();
+        this.positions = new Positions();
         this.calls = new PairIndex();
         this.loans = new PairIndex();
         this.variants = new PairIndex();
@@ -139,12 +151,27 @@ export class ElementCalls {
         const rows: borrow<Body> = code.body;
         const form = order.selection.bodies.form(program, body);
         const ordinary = form.waits || form.yields || hosts.at(body, 0) !== null;
+        if (form.waits || form.yields) this.positions.collect(program, body, code);
         let fillers: Fillers | null = null;
         for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
             const call = rows.row(op).operation;
             if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) continue;
             const target = call.target;
             const item: borrow<Instance> = program.instance(target);
+            if (this.positions.holder(body, op) !== null) {
+                let index = this.at(target, 0);
+                if (index === null) {
+                    const name = names.free(item.module.position, concat(item.name, "_position"));
+                    index = rowCount(this.forms);
+                    appendRow<ElementVariant>(this.forms, new ElementVariant(name, null));
+                    this.variants.insert(target.position, 0, index);
+                }
+                this.calls.insert(body, op.position, index);
+                // The call installs the saved position directly, outside the nested expression stack.
+                if (call.result !== null) this.loans.insert(body, call.result.position, index);
+                if (order.selection.index.entry(target) || program.attributes.find(item.origin, attrCname) !== null) this.regular.replace(target.position, 1);
+                continue;
+            }
             if (ordinary || call.inputs.count < 2 || item.application.owner !== null || item.form.waits || item.form.yields ||
                 !item.signature.content.owned() || !changesTwo(program, item) || hosts.at(target.position, 0) !== null ||
                 program.attributes.find(item.origin, attrCname) !== null) {
@@ -172,18 +199,18 @@ export class ElementCalls {
                 const item: borrow<Instance> = program.instance(target);
                 const name = names.free(item.module.position, concat(item.name, "_elements"));
                 const next = rowCount(this.forms);
-                appendRow(this.forms, new ElementForm(type, first, second, name));
+                appendRow<ElementVariant>(this.forms, new ElementVariant(name, new ElementForm(type, first, second)));
                 this.variants.insert(target.position, i, next);
                 return next;
             }
-            const form = this.form(found);
-            if (form.first === first && form.second === second && form.owner.same(type)) return found;
+            const form = this.form(found).pair;
+            if (form !== null && form.first === first && form.second === second && form.owner.same(type)) return found;
         }
     }
 
     ordinary(id: InstanceId): boolean { return this.regular.at(id.position) !== 0 || this.at(id, 0) === null; }
     count(): uint32 { return rowCount(this.forms); }
-    form(index: uint32): ElementForm { return rowAt(this.forms, index); }
+    form(index: uint32): ElementVariant { return rowAt(this.forms, index); }
     at(id: InstanceId, i: uint32): uint32 | null { return this.variants.lookup(id.position, i); }
     selected(body: uint32, op: OperationId): uint32 | null { return this.calls.lookup(body, op.position); }
     loan(body: uint32, slot: SlotId): boolean { return this.loans.lookup(body, slot.position) !== null; }

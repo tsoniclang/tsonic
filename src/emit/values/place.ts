@@ -51,6 +51,15 @@ export function slotSpot(frame: mut<Frame>, source: Source, slot: SlotId): Spot 
     const row = source.slot(slot);
     if (frame.link.gpu.device !== null && is<CaptureSlot>(row.role)) return new Spot(frame.variable(slot), row.type, ownedPassing);
     if (source.nested(slot)) return new Spot(frame.next(), row.type, row.content);
+    const backing = frame.link.names.elements.positions.owner(source.body, slot);
+    if (backing !== null) {
+        const owner = frame.variable(backing);
+        const saved = frame.variable(slot);
+        const position = plainIndex(frame.link, saved);
+        const value = frame.link.tree.expressions.add(new Subscript(owner, position));
+        const item = new Spot(value, row.type, ownedPassing);
+        return new Spot(lentSpot(frame.link, item, row.content), row.type, row.content);
+    }
     const named = source.named(slot);
     if (named === null) return new Spot(frame.variable(slot), row.type, row.content);
     const place = placeSpot(frame, source, named);

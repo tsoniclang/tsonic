@@ -10,7 +10,8 @@ import { kindNever } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { runtimeFailure } from "../runtime/catalog.js";
-import { ElementForm } from "../selection/elements.js";
+import { intrinsicUInt32 } from "../tree/intrinsic.js";
+import { ElementVariant } from "../selection/elements.js";
 import { reference } from "./frame/expression.js";
 import { receiver, Subscript } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
@@ -27,6 +28,7 @@ import { contentType } from "./types/typing.js";
 
 // The type of the result, or null if there is none. `output` is the one in the source.
 function given(frame: mut<Frame>, source: Source, output: TypeId): Id<Type> | null {
+    if (source.returnsPosition) return frame.link.plain(intrinsicUInt32);
     const result = source.code.body.result;
     if (result !== null) return contentType(frame.link, result.type, result.content);
     // Mojo has to know that nothing goes on after a call of a function that never returns.
@@ -45,13 +47,14 @@ export function writeStatements(frame: mut<Frame>, source: Source, plan: Plan): 
 }
 
 // The function of the output for a function of the program. `extra` are the inputs that the source does not have.
-export function instanceBody(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, extra: IdList<Parameter> | ElementForm): Routine {
+export function instanceBody(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, extra: IdList<Parameter> | ElementVariant): Routine {
     const code: borrow<Verified> = program.instance(id).code;
     let source = new Source(program, layout, code, layout.bodies.instance(id));
     const result = program.instance(id).signature.result;
     let frame = new Frame(link, code.body.slotCount());
-    if (is<ElementForm>(extra)) {
-        source.elements = extra;
+    if (is<ElementVariant>(extra)) {
+        if (extra.pair === null) source.returnPositions();
+        else source.elements = extra.pair;
         return writeBody(frame, source, result, new IdList<Parameter>());
     }
     return writeBody(frame, source, result, extra);
