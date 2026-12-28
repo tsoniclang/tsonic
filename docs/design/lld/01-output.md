@@ -270,7 +270,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         assets.mjs
         assets.rules.json
         assets.cs
-        assets.csharp.ts
         assets.ts
         digest.ts
         record.ts
@@ -279,6 +278,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       signatures.ts
     platform/
       backend/
+        assets.ts
         bytes.ts
         tool.ts
       choice.ts

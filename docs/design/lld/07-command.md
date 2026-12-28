@@ -351,8 +351,8 @@ module names. The bootstrap set uses the shared declarations and JavaScript
 provider. For a native host, place every source from selfBuildSources("utf16")
 once at the shared path. Use its text, units, IEEE, formatting and Wide
 bodies. Supply frontend/platform/bitcast.ts with four ordinary calls
-to BitConverter. Select packages/assets.csharp.ts for the source beside
-assets.cs. Preserve numeric bits and reject any duplicate path.
+to BitConverter. Place platform/backend/assets.ts beside assets.cs. Its explicit
+relative path resolves to that file in the checkout and the catalog. Preserve numeric bits and reject any duplicate path.
 Use AppContext.BaseDirectory and System.IO for assets and the version.
 The JavaScript bootstrap retains its own distinct host sources.
 
