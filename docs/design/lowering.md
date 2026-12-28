@@ -264,6 +264,14 @@ acknowledgement. Preserve the existing condition and thread defaults
 until §6 establishes the relevant facts. A type, name or successful
 compilation cannot establish them.
 
+### 21.1. Reading native declarations
+
+A document owns its types and inputs. The table of descriptions
+owns its handles. Borrow each record for the scope of a comparison
+or while reporting it. Retain only the matching index across a scan,
+then borrow from the original collection. No copied document or
+handle can stand for an entry in that collection.
+
 ## 22. Checked runtime bindings
 
 Use part 14 §4 and part 16 §5. The shared checker publishes the
