@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { runMojo, scratch } from "../support/build.mjs";
+import { projectsOf } from "../support/emission.mjs";
+
+const source = `
+export function add(a: int32, b: int32, c: int32): int32 { return a + b * c; }
+function bump(n: mut<int32>): int32 { n += 10; return 1; }
+export function order(n: mut<int32>): int32 { return n + bump(n); }
+export function count(limit: int32): int32 {
+    let n: int32 = 0;
+    while (n < limit) { n += 1; }
+    if (true) n += 1;
+    return n;
+}
+export function choose(n: int32): int32 {
+    switch (n) {
+        case 1: return 42;
+        case 2: return 7;
+        default: return 0;
+    }
+}
+export function last(n: mut<int32>): int32 {
+    try { return n; } finally { n += 1; }
+}
+export function both(x: boolean, n: mut<int32>): int32 {
+    try { if (x) return 1; return 2; } finally { n += 1; }
+}
+`;
+
+const { files } = projectsOf({ source, library: true }).projects[0];
+const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+
+test("the shared guard and the ordered reads give native expressions", () => {
+    assert.match(entry, /return a \+ b \* c/);
+    assert.match(entry, /while n < limit:/);
+    assert.doesNotMatch(entry, /_ = True|if True:|if False:/);
+    assert.match(entry, /match n:\s+case 1:[\s\S]*case 2:[\s\S]*case _:/);
+    const tail = entry.split("def last(")[1].split("\ndef ")[0];
+    assert.doesNotMatch(tail, /while True:|\bway\b|\bbreak\b|unreached/);
+});
+
+test("the first operand and pending result keep their old values through later changes", () => {
+    const dir = scratch("control");
+    for (const file of files) {
+        const path = join(dir, file.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, file.text);
+    }
+    const main = join(dir, "main.mojo");
+    writeFileSync(main, `from tsonic_program.app.entry import add, order, count, choose, last, both
+
+def main():
+    print(add(2, 3, 4), count(0), count(3))
+    print(choose(1), choose(2), choose(3))
+    var n: Int32 = 1
+    var saved = order(n)
+    print(saved, n)
+    var before = last(n)
+    print(before, n)
+    var first = both(True, n)
+    var second = both(False, n)
+    print(first, second, n)
+`);
+    const result = runMojo(main, ["-I", resolve("dist/mojo")]);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "14 1 4\n42 7 0\n2 11\n11 12\n1 2 14\n");
+});

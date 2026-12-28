@@ -154,6 +154,13 @@ export class Delivery implements ImplicitlyCopyable {
 }
 
 // The statements of one body while it is written, and its open expressions.
+class RoundItem implements ImplicitlyCopyable {
+    readonly at: SlotId;
+    readonly value: ExpressionId;
+
+    constructor(at: SlotId, value: ExpressionId) { this.at = at; this.value = value; }
+}
+
 export class Frame {
     link: mut<Link>;
     // The loop of the thread, or null if the function does not have it.
@@ -186,8 +193,8 @@ export class Frame {
     private heights: Uint32Vector;
     // The access that the bound in hand joins, and the checked elements by their bounds.
     following: OperationId | null;
-    // Bound to element (0), saved pointer to base (1), input binding to place (2),
-    // private Element position to native item (3), native item to its binding (4).
+    private items: List<RoundItem>;
+    // Bound to element (0), saved pointer to base (1), input binding to place (2).
     selections: PairIndex;
     // What the current operation took, how much of it was read, its height, and whether all of it can be read late.
     private taken: List<Open>;
@@ -198,6 +205,7 @@ export class Frame {
     constructor(link: mut<Link>, slots: uint32) {
         this.link = link;
         this.following = null;
+        this.items = createList<RoundItem>();
         this.selections = new PairIndex();
         this.loop = null;
         this.visitor = null;
@@ -248,6 +256,22 @@ export class Frame {
     }
 
     // What stands for a slot: its variable, the place behind the pointer in it, or a field of an environment.
+    openItem(this: mut<Frame>, at: SlotId, value: ExpressionId): void { appendRow(this.items, new RoundItem(at, value)); }
+    closeItem(this: mut<Frame>): void { popRow(this.items); }
+
+    itemAt(at: SlotId): ExpressionId | null {
+        for (let i = rowCount(this.items); i > 0; i -= 1) {
+            const item = rowAt(this.items, i - 1);
+            if (item.at.same(at)) return item.value;
+        }
+        return null;
+    }
+
+    isItem(value: ExpressionId): boolean {
+        const count = rowCount(this.items);
+        return count !== 0 && rowAt(this.items, count - 1).value.same(value);
+    }
+
     settle(this: mut<Frame>, slot: SlotId, value: ExpressionId): void { this.variables.replace(slot.position, value.position + 1); }
 
     // Gives a slot a variable that holds this.

@@ -121,8 +121,8 @@ function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementSte
     }
     const index = step.index;
     if (step.bound === null && is<Id<Slot>>(index)) {
-        const item = frame.selections.lookup(index.position, 3);
-        if (item !== null) return new Id<Expression>(item);
+        const item = frame.itemAt(index);
+        if (item !== null) return item;
     }
     let place = is<Id<Constant>>(index) ? constantValue(frame.link, source.program, index) : slotValue(frame, source, index);
     if (!source.program.types.kind(spot.type).same(kindArray) && !literal(frame.link.tree, place)) {

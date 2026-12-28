@@ -20,6 +20,8 @@ import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "@core
 import { Borrow, Copy, Move, Pin } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { guard } from "@program/reads/guard";
+import { LoopBody } from "@core/bodies/release";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList, kindSequence } from "@types/domains/domains";
@@ -145,6 +147,11 @@ export class Source {
             if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
             else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
+    }
+
+    header(loop: OperationId): boolean {
+        const answer = guard(this.code, this.placements.nesting, loop);
+        return answer !== null && is<LoopBody>(answer.phase);
     }
 
     holdsInputs(call: OperationId): boolean {

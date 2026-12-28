@@ -6,9 +6,11 @@ import { Binding } from "../../tree/binding.js";
 import { Reference } from "../../tree/expression.js";
 import { intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
-import { Assign, Handler, jumpBreak, Protect, type Statement, Variable } from "../../tree/statement.js";
+import { operatorIsNot } from "../../tree/operator.js";
+import { Assign, Handler, jumpBreak, Protect, Raise, type Statement, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
-import { type ExpressionId, integer, reference, take } from "../frame/expression.js";
+import type { Scopes } from "../control/scope.js";
+import { binary, type ExpressionId, integer, method0, reference, take } from "../frame/expression.js";
 import type { Guard } from "../control/finalizer.js";
 import type { Frame } from "../frame/frame.js";
 import { typeOf1 } from "../types/typing.js";
@@ -35,6 +37,19 @@ export function waiting(frame: mut<Frame>, guard: Guard, numbered: boolean): voi
     const type = typeOf1(frame.link, intrinsicOptional, failed);
     const nothing = frame.link.tree.expressions.add(absent);
     begin(frame, error, type, nothing);
+}
+
+export function resumeError(frame: mut<Frame>, scopes: mut<Scopes>, guard: Guard): void {
+    const error = guard.error;
+    if (error === null) return;
+    frame.enter();
+    scopes.failed(frame, guard);
+    const kept = method0(frame.link.tree, error, "take");
+    frame.statement(new Raise(kept));
+    const inside = frame.leave();
+    const none = frame.link.tree.expressions.add(absent);
+    const failed = binary(frame.link.tree, operatorIsNot, error, none);
+    frame.when(failed, inside);
 }
 
 // The body of a `try` with a finalizer: an error is kept, and a way out ends the single round around it.

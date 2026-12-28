@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
-import { type Exit, Leave } from "@core/operations/control";
+import { Choose, type Exit, Leave, Loop, Protect, ReturnExit, Scope } from "@core/operations/control";
 import { CallerError, Closer, Finalizer, Handler, type RouteId, type WaitingId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { type Edge } from "@core/bodies/edge";
@@ -60,13 +60,35 @@ export class Guard implements ImplicitlyCopyable {
     // The variables `way` and `error`. Null if the finalizer never ends.
     readonly way: ExpressionId | null;
     readonly error: ExpressionId | null;
+    readonly terminal: OperationId | null;
 
-    constructor(protect: OperationId, kinds: uint32, way: ExpressionId | null, error: ExpressionId | null) {
+    constructor(protect: OperationId, kinds: uint32, way: ExpressionId | null, error: ExpressionId | null, terminal: OperationId | null) {
+        this.terminal = terminal;
         this.protect = protect;
         this.kinds = kinds;
         this.way = way;
         this.error = error;
     }
+}
+
+// Follow only a straight tail. A branch, second transfer or nested handler
+// must keep the general continuation mechanism.
+export function terminalReturn(code: Verified, id: OperationId): OperationId | null {
+    const original = code.body.row(id).operation;
+    if (!is<Protect>(original) || original.handler !== null) return null;
+    let block = original.body;
+    while (block.count !== 0) {
+        for (let i: uint32 = 0; i + 1 < block.count; i += 1) {
+            const op = code.body.row(code.body.operation(block, i)).operation;
+            if (is<Choose | Loop | Protect | Scope | Leave>(op)) return null;
+        }
+        const last = code.body.operation(block, block.count - 1);
+        const op = code.body.row(last).operation;
+        if (is<Leave>(op) && is<ReturnExit>(op.exit) && code.reached(last)) return last;
+        if (!is<Scope>(op)) return null;
+        block = op.body;
+    }
+    return null;
 }
 
 // No loop of the program has such a large number.

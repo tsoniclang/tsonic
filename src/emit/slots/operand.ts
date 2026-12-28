@@ -170,7 +170,7 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId, value: 
     }
     const role = row.role;
     if (value !== null && is<SlotUse>(role) && role.same(constantSlot)
-        && scalar(source.program.types.kind(row.type)) && frame.selections.lookup(value.position, 4) !== null) {
+        && scalar(source.program.types.kind(row.type)) && frame.isItem(value)) {
         return frame.settle(slot, value);
     }
     const binding = frame.link.tree.bindings.add(new Binding(source.wanted(slot)));

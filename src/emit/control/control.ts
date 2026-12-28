@@ -1,11 +1,11 @@
 import { IdList } from "@base/identity/list";
-import { is, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Block } from "../../tree/block.js";
-import { Binary, Choice, Unary } from "../../tree/expression.js";
+import { Binary, Choice, Reference, Unary } from "../../tree/expression.js";
 import { intrinsicStaticString } from "../../tree/intrinsic.js";
 import { TextLiteral, TruthLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
-import { Evaluate, If, type Jump, jumpBreak, type Statement, While } from "../../tree/statement.js";
+import { Capturing, Evaluate, If, Inferred, type Jump, jumpBreak, type Statement, Variable, While } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { binary, type ExpressionId, invoke1, truth, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -40,7 +40,12 @@ export function choice(tree: mut<Tree>, test: ExpressionId, yes: ExpressionId, n
 
 // if True: …, for a test whose answer the type gives. Its block keeps the names inside apart, and Mojo sees that it always runs.
 function certain(tree: mut<Tree>, statements: IdList<Statement>): Statement | null {
-    if (statements.count() === 0) return null;
+    let scope = false;
+    for (let i: uint32 = 0; i < statements.count(); i += 1) {
+        const row = tree.statementAt(statements.at(i));
+        if (is<Variable | Inferred | Capturing>(row)) scope = true;
+    }
+    if (!scope) return null;
     const test = truth(tree, true);
     const block = tree.block(statements);
     return new If(test, block, null);
@@ -54,14 +59,21 @@ function otherwise(tree: mut<Tree>, no: IdList<Statement>): Block {
     return is<TruthLiteral>(test) && test.value ? only.yes : tree.block(no);
 }
 
+export function discardTest(frame: mut<Frame>, test: ExpressionId): void {
+    const row = frame.link.tree.expressions.at(test);
+    if (!is<TruthLiteral | Reference>(row)) frame.statement(new Evaluate(test, false));
+}
+
 export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statement>, no: IdList<Statement>): void {
     const known = frame.link.tree.expressions.at(test);
     if (is<TruthLiteral>(known)) {
-        const one = certain(frame.link.tree, known.value ? yes : no);
-        if (one !== null) frame.statement(one);
+        const selected: borrow<IdList<Statement>> = known.value ? yes : no;
+        const one = certain(frame.link.tree, selected);
+        if (one === null) frame.includeAll(selected);
+        else frame.statement(one);
         return;
     }
-    if (yes.count() === 0 && no.count() === 0) return frame.statement(new Evaluate(test, false));
+    if (yes.count() === 0 && no.count() === 0) return discardTest(frame, test);
     if (yes.count() === 0) {
         const other = negated(frame.link.tree, test);
         const block = frame.link.tree.block(no);
@@ -81,8 +93,8 @@ function headTest(tree: mut<Tree>, body: IdList<Statement>): ExpressionId | null
     return is<Jump>(inside) && inside.same(jumpBreak) ? negated(tree, row.test) : null;
 }
 
-export function repeat(frame: mut<Frame>, body: IdList<Statement>): void {
-    const test = headTest(frame.link.tree, body);
+export function repeat(frame: mut<Frame>, body: IdList<Statement>, header: boolean): void {
+    const test = header ? headTest(frame.link.tree, body) : null;
     let rest = new IdList<Statement>();
     for (let position: uint32 = test === null ? 0 : 1; position < body.count(); position += 1) rest.append(body.at(position));
     const block = frame.link.tree.block(rest);

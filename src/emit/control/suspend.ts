@@ -1,6 +1,9 @@
 import { IdList } from "@base/identity/list";
 import { type Slot, type SlotId } from "@core/storage/slot";
 import type { Body } from "@core/bodies/body";
+import { Edge, type EdgeWay, wayEnded, wayLeft } from "@core/bodies/edge";
+import { Possible } from "@core/bodies/release";
+import type { Projection } from "@program/targets/control/releases";
 import { filled } from "@core/bodies/fillers";
 import { Write } from "@core/operations/transfer";
 import { following } from "../slots/access.js";
@@ -18,7 +21,7 @@ import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "
 import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorEqual, operatorIs, operatorLess } from "../../tree/operator.js";
-import { Assign, Evaluate, For, If, type Jump, jumpBreak, Return, type Statement, Variable, While } from "../../tree/statement.js";
+import { Assign, Evaluate, For, If, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
@@ -177,17 +180,13 @@ export function receive(frame: mut<Frame>, source: Source, variables: Variables,
 }
 
 // Progress belongs to the loop activation. The current index belongs to one round, through its finalizer.
-class Traversal implements ImplicitlyCopyable {
-    readonly at: SlotId;
+export class Traversal implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
     readonly view: ExpressionId;
-    readonly begin: uint32;
-    readonly ready: uint32;
 
-    constructor(at: SlotId, view: ExpressionId, begin: uint32, ready: uint32) {
-        this.at = at;
+    constructor(binding: Id<Binding>, view: ExpressionId) {
+        this.binding = binding;
         this.view = view;
-        this.begin = begin;
-        this.ready = ready;
     }
 }
 
@@ -195,13 +194,25 @@ export class Progress implements ImplicitlyCopyable {
     readonly cursor: ExpressionId;
     readonly limit: ExpressionId;
 
-    readonly traversal: Traversal | null;
-
-    constructor(cursor: ExpressionId, limit: ExpressionId, traversal: Traversal | null) {
-        this.traversal = traversal;
+    constructor(cursor: ExpressionId, limit: ExpressionId) {
         this.cursor = cursor;
         this.limit = limit;
     }
+}
+
+// The end of a verified Element request is a break of this loop. It can be
+// implicit only if its starts require no end actions or flag changes.
+function quiet(source: Source, projection: Projection, operation: OperationId, way: EdgeWay): boolean {
+    const starts = source.code.starts(operation);
+    for (let i: uint32 = 0; i < starts.count; i += 1) {
+        const id = source.code.at(starts, i);
+        const site = source.code.start(id).site;
+        if (!is<Edge>(site) || !site.way.same(way)) continue;
+        const answer = source.code.answer(id);
+        if (!is<Possible>(answer)) continue;
+        if (source.code.route(answer.route).first !== null || projection.changes(id).count() !== 0) return false;
+    }
+    return true;
 }
 
 function storage(frame: mut<Frame>, waits: boolean, value: ExpressionId): ExpressionId {
@@ -214,7 +225,7 @@ function storage(frame: mut<Frame>, waits: boolean, value: ExpressionId): Expres
     return home;
 }
 
-export function progress(frame: mut<Frame>, source: Source, loop: OperationId, waits: boolean): Progress | null {
+export function progress(frame: mut<Frame>, source: Source, loop: OperationId, waits: boolean, projection: Projection): Progress | Traversal | null {
     const request = source.code.request(loop);
     if (request === null) return null;
     const operation = source.code.body.row(request).operation;
@@ -223,14 +234,19 @@ export function progress(frame: mut<Frame>, source: Source, loop: OperationId, w
     let view = slotValue(frame, source, operation.source);
     if (is<Entry>(operation.item)) view = member(frame.link.tree, view, "keys");
     if (is<Scalar>(operation.item)) view = method0(frame.link.tree, view, "as_bytes");
-    const begin = frame.written();
+    if (!waits && is<Element>(operation.item) && !source.slot(operation.source).content.mutable()
+        && quiet(source, projection, request, wayEnded) && quiet(source, projection, source.code.body.operation(operation.end, 0), wayLeft)) {
+        const name = itemName(source, request);
+        const binding = frame.link.tree.bindings.add(new Binding(name));
+        const value = reference(frame.link.tree, binding);
+        frame.openItem(operation.item.at, value);
+        return new Traversal(binding, view);
+    }
     const length = plainInvoke(frame.link, intrinsicLen, view);
     const limit = storage(frame, waits, length);
     const zero = integer(frame.link.tree, 0);
     const cursor = storage(frame, waits, zero);
-    const direct = !waits && is<Element>(operation.item) && !source.slot(operation.source).content.mutable()
-        ? new Traversal(operation.item.at, view, begin, frame.written()) : null;
-    return new Progress(cursor, limit, direct);
+    return new Progress(cursor, limit);
 }
 
 // Use the local installed from the item, including the write after an unnamed read.
@@ -250,32 +266,10 @@ function itemName(source: Source, request: OperationId): string | null {
     return slot === null ? null : source.wanted(slot);
 }
 
-// Only a local break with no work on its way out is equivalent to exhaustion of a native for.
-export function directItem(frame: mut<Frame>, source: Source, current: Progress | null, end: IdList<Statement>): boolean {
-    const each = current === null ? null : current.traversal;
-    if (each === null || frame.written() !== each.ready || end.count() !== 1) return false;
-    const only = frame.link.tree.statementAt(end.at(0));
-    if (!is<Jump>(only) || !only.same(jumpBreak)) return false;
-    const name = itemName(source, frame.current);
-    const binding = frame.link.tree.bindings.add(new Binding(name));
-    const value = reference(frame.link.tree, binding);
-    frame.selections.insert(each.at.position, 3, value.position);
-    frame.selections.insert(value.position, 4, binding.position);
-    return true;
-}
-
-export function directRound(frame: mut<Frame>, current: Progress | null, body: IdList<Statement>): boolean {
-    const each = current === null ? null : current.traversal;
-    if (each === null) return false;
-    const value = frame.selections.lookup(each.at.position, 3);
-    if (value === null) return false;
-    const binding = frame.selections.lookup(value, 4);
-    if (binding === null) throw new Error("Expected the native item of the round");
-    // Only the count and cursor were prepared. The source is already installed.
-    frame.cut(each.begin);
+export function finishTraversal(frame: mut<Frame>, each: Traversal, body: IdList<Statement>): void {
+    frame.closeItem();
     const block = frame.link.tree.block(body);
-    frame.statement(new For(new Id<Binding>(binding), each.view, block));
-    return true;
+    frame.statement(new For(each.binding, each.view, block));
 }
 
 function bump(frame: mut<Frame>, cursor: ExpressionId, width: ExpressionId): void {

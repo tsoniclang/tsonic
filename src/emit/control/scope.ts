@@ -18,7 +18,7 @@ import { absent } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, method0, reference, take, truth } from "../frame/expression.js";
-import { Finalizers, Guard, type Passage, sameFailure } from "./finalizer.js";
+import { Finalizers, Guard, type Passage, sameFailure, terminalReturn } from "./finalizer.js";
 import { Endings } from "../releases/ending.js";
 import { Flags } from "../releases/flags.js";
 import { crosses } from "../frame/placement.js";
@@ -119,9 +119,10 @@ export class Scopes {
             const waiting = code.waiting(code.at(rows, i));
             if (failing(waiting.reason)) kinds += 1;
         }
-        const way = ends || rows.count > 1 ? wayVariable(frame, lasting) : null;
+        const terminal = ends && kinds === 0 && rows.count === 1 && !frame.suspends() ? terminalReturn(code, protect) : null;
+        const way = terminal === null && (ends || rows.count > 1) ? wayVariable(frame, lasting) : null;
         const error = ends && kinds !== 0 ? errorVariable(frame, lasting) : null;
-        const guard = new Guard(protect, kinds, way, error);
+        const guard = new Guard(protect, kinds, way, error, terminal);
         this.finalizers.open(guard);
         return guard;
     }

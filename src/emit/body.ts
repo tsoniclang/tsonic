@@ -4,8 +4,7 @@ import type { Block } from "@core/storage/block";
 import { Build, ClosureBuild, Complete, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Bound, Compute } from "@core/operations/compute";
-import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit,
-    Yield } from "@core/operations/control";
+import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "@core/operations/control";
 import { type EdgeWay, wayClosed, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
 import { appendRow, createList, popRow, rowCount } from "@platform/list";
 import { leavesClosing } from "./slots/access.js";
@@ -18,10 +17,8 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { fieldRun } from "../layout/class.js";
 import { Binding } from "../tree/binding.js";
 import { intrinsicBool } from "../tree/intrinsic.js";
-import { absent } from "../tree/literal.js";
-import { operatorEqual, operatorIsNot, operatorOr } from "../tree/operator.js";
-import { Assign, Evaluate, Handler, jumpBreak, Protect as Guarded, Raise, type Statement, Variable,
-    While } from "../tree/statement.js";
+import { operatorEqual, operatorOr } from "../tree/operator.js";
+import { Assign, Handler, jumpBreak, Protect as Guarded, Raise, type Statement, Variable, While } from "../tree/statement.js";
 import type { Expression } from "../tree/expression.js";
 import { append } from "./values/text.js";
 import { build, complete, fieldValue, grow, prepare } from "./operations/build.js";
@@ -30,11 +27,11 @@ import { call } from "./operations/call.js";
 import { closure } from "./operations/closure.js";
 import { following } from "./operations/element.js";
 import { compute } from "./operations/compute.js";
-import { branch, negated, repeat } from "./control/control.js";
-import { binary, type ExpressionId, integer, method0, reference, take, truth } from "./frame/expression.js";
+import { branch, discardTest, negated, repeat } from "./control/control.js";
+import { binary, type ExpressionId, integer, reference, take, truth } from "./frame/expression.js";
 import { exitOf, type Guard, roundOf } from "./control/finalizer.js";
 import type { Frame } from "./frame/frame.js";
-import { guardedBody, waiting } from "./values/guard.js";
+import { guardedBody, resumeError, waiting } from "./values/guard.js";
 import { Jumps, OpenLoop } from "./control/jump.js";
 import { nativeHandler } from "./adapters/library.js";
 import { operand, takeInputs, taken } from "./slots/operand.js";
@@ -47,7 +44,7 @@ import { Resume } from "./control/resume.js";
 import { Scopes } from "./control/scope.js";
 import type { Source } from "./frame/source.js";
 import { caught, Declarations, house, store as storage } from "./slots/store.js";
-import { answer, ask, background, directItem, directRound, headPart, item, leaveClosed, type Progress, progress, receive, wait } from "./control/suspend.js";
+import { answer, ask, background, finishTraversal, Traversal, headPart, item, leaveClosed, type Progress, progress, receive, wait } from "./control/suspend.js";
 import { store, transfer } from "./operations/transfer.js";
 import type { Variables } from "./slots/variable.js";
 // Translates the operations of one body in their order.
@@ -60,7 +57,7 @@ export class Writer {
     private scopes: origins<Scopes, source | plan>;
     private jumps: Jumps;
     private resume: Resume;
-    private progress: Progress | null;
+    private progress: Progress | Traversal | null;
     constructor(frame: mut<Frame>, source: Source, plan: Plan) {
         this.progress = null;
         this.resume = new Resume(frame, plan.points.count !== 0);
@@ -138,6 +135,7 @@ export class Writer {
                 const error = taken(this.frame, this.source, operation.exit.error);
                 return this.frame.statement(new Raise(error));
             }
+            if (guard !== null && guard.terminal !== null && guard.terminal.same(id)) return;
             if (guard !== null) return this.jumps.out(this.frame, roundOf(guard.protect));
             return this.goOn(id, operation.exit);
         }
@@ -226,7 +224,7 @@ export class Writer {
         const device = deviceChoice(this.frame.link, id);
         const yes = device ?? this.scopes.singleWay(id);
         if (yes === null) return false;
-        if (device === null) this.frame.statement(new Evaluate(test, false));
+        if (device === null) discardTest(this.frame, test);
         this.group(id, null);
         const part = yes ? this.part(id, wayYes, choose.yes) : this.part(id, wayNo, choose.no);
         goOn(this.frame, part);
@@ -281,7 +279,7 @@ export class Writer {
         if (walk !== null) return this.consume(id, loop, walk);
         const outer = this.progress;
         const waits = this.plan.points.within(id).any();
-        this.progress = progress(this.frame, this.source, id, waits);
+        this.progress = progress(this.frame, this.source, id, waits, this.plan.projection);
         if (waits) this.group(id, null);
         const later = this.points(loop.step);
         const round = later.any() ? roundOf(id) : null;
@@ -297,7 +295,8 @@ export class Writer {
         const body = this.frame.leave();
         this.jumps.leave();
         const whole = this.jumps.declared(this.frame, loop.mark, body);
-        if (!directRound(this.frame, this.progress, whole)) repeat(this.frame, whole);
+        if (is<Traversal>(this.progress)) finishTraversal(this.frame, this.progress, whole);
+        else repeat(this.frame, whole, !waits && this.source.header(id));
         this.progress = outer;
         this.further();
     }
@@ -415,7 +414,7 @@ export class Writer {
         this.jumps.leave();
         const handler = protect.handler;
         const completes = this.completes(protect.body) || (handler !== null && this.completes(handler.body));
-        const left = this.scopes.finalizers.left(id);
+        const left = guard.terminal === null && this.scopes.finalizers.left(id);
         const kept = guardedBody(this.frame, guard, body, left, completes);
         const whole = this.jumps.declared(this.frame, roundOf(id), kept);
         if (!last.any()) waiting(this.frame, guard, left || guard.kinds > 1 || this.source.code.continuations(id).count > 1);
@@ -433,22 +432,11 @@ export class Writer {
         if (ends) this.behind(id, guard);
     }
     private behind(this: mut<Writer>, id: OperationId, guard: Guard): void {
-        const error = guard.error;
         const way = guard.way;
-        if (error !== null) {
-            this.frame.enter();
-            this.scopes.failed(this.frame, guard);
-            // The generated branch tests for a pending error before taking it.
-            const kept = method0(this.frame.link.tree, error, "take");
-            this.frame.statement(new Raise(kept));
-            const inside = this.frame.leave();
-            const none = this.frame.link.tree.expressions.add(absent);
-            const failed = binary(this.frame.link.tree, operatorIsNot, error, none);
-            this.frame.when(failed, inside);
-        }
+        resumeError(this.frame, this.scopes, guard);
         for (let position: uint32 = 0; position < this.scopes.finalizers.count(); position += 1) {
             const row = this.scopes.finalizers.row(position);
-            if (way === null || row.fails || !row.protect.same(id)) continue;
+            if (row.fails || !row.protect.same(id)) continue;
             this.frame.enter();
             const next = this.scopes.resume(this.frame, row);
             const edge = row.edge;
@@ -460,6 +448,7 @@ export class Writer {
                 this.goOn(edge.operation, exit);
             }
             const inside = this.frame.leave();
+            if (way === null) return this.frame.includeAll(inside);
             const number = integer(this.frame.link.tree, row.number);
             const binaryRow = binary(this.frame.link.tree, operatorEqual, way, number);
             this.frame.when(binaryRow, inside);
@@ -554,7 +543,9 @@ export class Writer {
         this.scopes.before(this.frame, id);
         if (!this.plan.points.within(id).any()) this.take(operation);
         const source: borrow<Source> = this.source;
-        const found = answer(this.frame, source, operation, this.progress);
+        const current = this.progress;
+        if (is<Traversal>(current)) return this.scopes.completed(this.frame, id);
+        const found = answer(this.frame, source, operation, current);
         this.scopes.close(this.frame);
         this.frame.enter();
         this.scopes.on(this.frame, id, wayEnded);
@@ -562,7 +553,6 @@ export class Writer {
         this.scopes.close(this.frame);
         const end = this.frame.leave();
         this.frame.current = id;
-        if (directItem(this.frame, this.source, this.progress, end)) return this.scopes.completed(this.frame, id);
         this.frame.when(found.ended, end);
         item(this.frame, this.source, this.plan.variables, operation, found.value);
         this.scopes.completed(this.frame, id);
@@ -594,7 +584,7 @@ export class Writer {
         const body = this.frame.leave();
         this.jumps.leave();
         const whole = this.jumps.declared(this.frame, loop.mark, body);
-        repeat(this.frame, whole);
+        repeat(this.frame, whole, false);
         this.further();
     }
 }

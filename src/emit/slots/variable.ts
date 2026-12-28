@@ -130,6 +130,7 @@ export class Variables {
             for (let input: uint32 = direct ? 1 : 0; input < inputs.count; input += 1) {
                 const slot = readSlot(source.code, source.code.use(source.code.at(inputs, input)));
                 if (slot === null) continue;
+                if (is<Leave>(operation) && is<ReturnExit>(operation.exit) && isResult(source.slot(slot))) continue;
                 if (object === null || !is<Id<Slot>>(object) || !object.same(slot)) this.use(source, levels, slot, spot);
             }
             this.behind = true;
