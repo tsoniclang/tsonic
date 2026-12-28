@@ -288,11 +288,14 @@ The private runtime module `common:tasks` supplies one declared operation for co
 
 ```ts
 export declare function suspend(
-    register: owned<(resume: owned<(error: owned<Error | null>) => void>) => () => void>
+    register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>,
+    detach: owned<() => void>
 ): Task<void>;
 ```
 
-The writer uses the existing task and resumption mechanism. The result belongs to the caller on the current executor. Call `register` once during entry with an owned completion function for this wait. Store the returned owned detach function. Do not hold a guard over either call. A registration that throws must undo any partial subscription. Invalidate its completion function and propagate the original failure. If it signalled before throwing, retire that pending signal without delivery.
+The writer uses the existing task and resumption mechanism. The result belongs to the caller on the current executor. The caller assigns the identity of this wait before entry and supplies two independent owned callbacks. For a shared cell, detach captures a weak reference and this identity. Registration returns no value. Its type permits storing the owned resume function without inferring a dependency of detach on resume ([part 6](06-closures.md)).
+
+Take both callbacks and call `register` once during entry with an owned completion function for this wait. Hold no guard over a callback. A registration that throws must undo any partial subscription. Invalidate its completion function, end detach without invoking it and propagate the original failure. If registration signalled before throwing, retire that pending signal without delivery. After successful registration retain detach until delivery or close.
 
 The first `resume(null)` requests success. The first `resume(error)` instead transfers that failure unchanged. Accept just one outcome. Queue delivery on the owner after registration returns. Never run the waiting continuation inside registration or notification. Complete the detach call once before delivering. A failure of detach follows the ordinary cleanup replacement rule. An invocation after the first signal or after retirement ends its incoming payload without another delivery.
 
