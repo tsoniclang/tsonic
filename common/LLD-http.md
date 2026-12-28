@@ -109,3 +109,35 @@ Joint cases cover shared and private agents, per-key blocking,
 cross-key eviction, FIFO and LIFO, expiring idle entries, destruction
 during connect, a late release after destruction, a failed checkout,
 a closed peer, handoff on upgrade and cancellation while waiting.
+
+## 4. WebSocket wire bytes
+
+Request sixteen system bytes through `common:random.fillRandom` for
+each opening nonce. Keep the WebSocket accept computation in the
+existing digest provider. Use the §1 request and handoff. Pass the
+bytes past the 101 response into the frame decoder exactly once.
+
+For each outgoing text, binary, pong or close frame, obtain an
+independent four-byte mask from the same system source. A client
+sets FIN and the mask bit. Leave the reserved bits clear. A control
+payload cannot exceed 125 bytes. Encode length through 125 directly,
+through 65535 in two bytes after 126, otherwise in eight bytes after
+127. Emit multi-byte values most significant byte first. A list length
+fits in 32 bits so the top four bytes of the longest form are zero.
+Reject total size overflow before reserving a byte list. Write the key,
+then XOR byte i with key i modulo four. Never change the input.
+
+Collect and mask bytes before publishing a queue entry or changing the
+phase. A failed mask cannot publish a partial frame or begin a close.
+Account only application payload bytes. Keep one pending pong, send
+queued data before close and wake a writer outside the queue guard.
+Arm the close deadline before publishing the closing state. For a close
+during connect abort outside the guard. Clear the deadline outside
+the guard too. Receive rejects masked server frames, invalid reserved
+bits, non-minimal lengths, illegal fragmentation or controls, invalid
+text and messages over the existing 128 MiB inbound limit.
+
+Joint cases include all four length transitions, empty and maximum
+control frames, fresh masks, unmodified caller bytes, interrupted reads,
+invalid UTF-8, an immediate upgrade frame, independent close and ping,
+failed system bytes and a close before opening completes.
