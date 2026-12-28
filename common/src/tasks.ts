@@ -6,3 +6,9 @@ export declare function suspend(
 
 // Dropping the stop function leaves the task with its background owner.
 export declare function background(task: owned<Task<void>>): () => void;
+
+// Offer the original report on this thread without unwinding the dispatch loop.
+export declare function uncaught(error: Error): void;
+
+// Drain in insertion order before the next timer callback.
+export declare function microtask(callback: owned<() => void>): void;

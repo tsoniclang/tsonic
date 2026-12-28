@@ -1,9 +1,9 @@
 import { List, Entry } from "common:events/list";
 export { Entry } from "common:events/list";
-import { nativeTurn, nativeRefresh, uncaught, nativeCancel, NativeTurn } from "platform:events/transport";
+import { uncaught } from "common:tasks";
 import { EventSubscription } from "../events";
 
-export { uncaught, nativeCancel, NativeTurn } from "platform:events/transport";
+export { uncaught } from "common:tasks";
 
 function detach<F>(list: Weak<Mutex<List<F>>>, id: uint64): void {
     const live = list.upgrade();
@@ -70,50 +70,4 @@ export async function dispatch(
         if (failure === null) throw move(error);
         failure(error);
     }
-}
-
-class Watch {
-    task: Task<void> | null;
-    error: Error | null;
-    turn: NativeTurn | null;
-
-    constructor() {
-        this.task = null;
-        this.error = null;
-        this.turn = null;
-    }
-}
-
-function finish(owner: Shared<Mutex<Watch>>): void {
-    using guard = owner.value.lock();
-    const turn = guard.value.turn;
-    if (turn !== null) nativeCancel(turn);
-    const error = replace(guard.value.error, null);
-    if (error !== null) throw move(error);
-}
-
-async function observe(
-    task: owned<Task<void>>, owner: owned<Weak<Mutex<Watch>>>, turn: NativeTurn
-): Task<void> {
-    let error: Error | null = null;
-    try { await move(task); }
-    catch (fault) { error = move(fault); }
-    const live = owner.upgrade();
-    if (live === null) return;
-    using guard = live.value.lock();
-    guard.value.error = move(error);
-    nativeRefresh(turn);
-}
-
-// The loop holds this one task across a listener closing its own source.
-// The next turn releases a settled frame after its final call returns.
-export function watchSource(task: owned<Task<void>>): NativeTurn {
-    const owner = new Shared<Mutex<Watch>>(new Mutex<Watch>(new Watch()));
-    const live = copy(owner);
-    const turn = nativeTurn(move((): void => { finish(live); }));
-    const work = observe(move(task), owner.weak(), turn);
-    using guard = owner.value.lock();
-    guard.value.turn = turn;
-    guard.value.task = move(work);
-    return turn;
 }

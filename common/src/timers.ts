@@ -1,6 +1,6 @@
 import { start } from "platform:timer";
 import { now } from "platform:clock";
-import { background, suspend } from "./tasks";
+import { background } from "./tasks";
 import { Registration } from "./timers/handles";
 
 export function timeoutWait(delay: uint32, referenced: boolean): Task<void> {
@@ -152,16 +152,4 @@ export class TimerHandle implements Copyable {
 
     isClosed(): boolean { return this.life.closed(); }
     cancelled(): boolean { return this.life.wasCancelled(); }
-}
-
-function ready(resume: owned<(error: owned<Error | null>) => void>): void { resume(null); }
-function detach(): void {}
-
-async function microtask(callback: owned<() => void>): Task<void> {
-    await suspend(ready, detach);
-    callback();
-}
-
-export function queueMicrotask(callback: owned<() => void>): void {
-    microtask(move(callback));
 }

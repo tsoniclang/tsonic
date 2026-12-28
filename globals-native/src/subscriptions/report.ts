@@ -1,4 +1,5 @@
-import { nativeReport } from "platform:subscriptions/report";
+import { uncaught } from "common:tasks";
+
 export function reportError(error: owned<Error>): void {
-    nativeReport(error.message);
+    uncaught(error);
 }
