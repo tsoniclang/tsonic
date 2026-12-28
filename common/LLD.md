@@ -1375,3 +1375,19 @@ the producer. Check it after every request wait, including the first.
 Leave the loop normally on cancellation so that its own source closes.
 No request may read a further item after that signal. Do not keep an
 idle producer alive merely because a stream can be read later.
+
+#### Reading known members
+
+Bind a global object as a value. Read a worker, port or channel
+through its handle before using its declared members. The handle
+still owns transfer and listener state. A stream port constructor
+registers its error listener, and the Tsonic reader asks the stream
+directly whether it ended. The watcher exposes its closed flag. A
+TCP path is a declared input to connect. A numeric server limit is
+a writable field and its absent value reads as zero.
+
+Fetch binds Headers as the platform constructor. Its wrapper owns
+the public error prefix. The host only converts iterator pairs,
+arbitrary entries, missing options or values with no declaration.
+Read the blob media type directly. Preserve empty header values.
+Exercise failed header operations in the installed fetch cases.
