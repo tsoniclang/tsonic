@@ -269,7 +269,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     test/
       architecture/
         dependencies.test.mjs  dependency closure and native runtime inventory
-        packages.mjs          shared package discovery for both inventories (not written yet)
+        packages.mjs          shared package discovery for both inventories
         native.test.mjs       admission of handwritten code, lowering section 11
         approved.tsv          core decisions on native source
         replacement.tsv       unapproved native source held for replacement

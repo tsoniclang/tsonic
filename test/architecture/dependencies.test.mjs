@@ -5,6 +5,7 @@ import { readFile, realpath, readdir } from "node:fs/promises";
 import { isBuiltin } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { packagePaths, packageRoot } from "./packages.mjs";
 import { projectsOf } from "../support/emission.mjs";
 
 const own = new Set(["host", "mojo", "javascript", "node-js", "node-mojo", "globals-mojo",
@@ -186,8 +187,7 @@ test("library dependencies and native module imports", async context => {
     if (process.env.TSONIC_MOJO_RELEASE) assert.ok(base, "supply the library trees");
     if (!base) return context.skip("no separate library tree supplied");
     const rows = inventory();
-    const libs = await readdir(join(base, "libs"), { withFileTypes: true });
-    for (const name of ["globals-mojo", "node-mojo", ...libs.filter(d => d.isDirectory() && !d.name.startsWith(".")).map(d => "libs/" + d.name)]) {
+    for (const name of await packagePaths(base)) {
         const path = join(base, name);
         const pkg = await manifest(join(path, "package.json"));
         rows.add("library", pkg.name, own.has(pkg.name));
@@ -198,4 +198,11 @@ test("library dependencies and native module imports", async context => {
         await sources(join(path, "src"), pkg.name, rows.add);
     }
     report(context, rows);
+});
+
+test("package discovery includes new libraries and reports half a package", () => {
+    assert.equal(packageRoot("libs/test", ["architecture"]), false);
+    assert.equal(packageRoot("libs/new", ["src", "package.json"]), true);
+    assert.throws(() => packageRoot("libs/new", ["src"]), /missing package.json/);
+    assert.throws(() => packageRoot("libs/new", ["package.json"]), /missing src/);
 });

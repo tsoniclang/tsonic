@@ -1,5 +1,6 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
+import { packagePaths } from "../architecture/packages.mjs";
 import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(new URL("../../src/runtime/", import.meta.url));
@@ -146,9 +147,7 @@ export async function outstanding(files, packages) {
     }
     for (const file of files) collect(counts, "output", file.path, file.text);
     if (packages) {
-        const libs = await readdir(join(packages, "libs"), { withFileTypes: true });
-        const names = libs.filter(d => d.isDirectory() && !d.name.startsWith(".")).map(d => "libs/" + d.name);
-        for (const pkg of ["globals-mojo", "node-mojo", ...names]) {
+        for (const pkg of await packagePaths(packages)) {
             await directory(counts, "package", join(packages, pkg, "src"), pkg + "/src/");
         }
     }
