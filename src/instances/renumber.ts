@@ -178,7 +178,7 @@ export class Renumbering {
         if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.slot(op.value), op.access);
         if (is<Quoted>(op)) return new Quoted(result, op.type, op.quotation);
         if (is<Widen>(op)) return new Widen(result, op.from, op.to, this.value(op.value));
-        return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures));
+        return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures), op.exclusive);
     }
 
     private parts(pool: mut<Pool>, op: Parts): Parts {

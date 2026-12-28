@@ -213,6 +213,15 @@ export function reachedExternals(selection: Selection): uint32 {
     return count;
 }
 
+export function arrowAccess(program: Program, instance: uint32): string {
+    const code = new BodyList(program).code(program, instance);
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (is<ClosureBuild>(op)) return op.exclusive ? "exclusive" : "read";
+    }
+    return "none";
+}
+
 export function suppliedEnvironment(program: Program, instance: uint32): string {
     const code = new BodyList(program).code(program, instance);
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {

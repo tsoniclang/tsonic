@@ -94,7 +94,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
     if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
     if (is<Quoted>(op)) return new Quoted(op.result, map.type(op.type), map.quotation(op.quotation));
     if (is<Widen>(op)) return widen(map, op, rows);
-    if (is<ClosureBuild>(op)) return new ClosureBuild(op.result, map.closure(op.body), op.captures);
+    if (is<ClosureBuild>(op)) return new ClosureBuild(op.result, map.closure(op.body), op.captures, op.exclusive);
     if (is<InterfaceBuild>(op)) return build(map, op, rows);
     if (is<Choose>(op)) return new Choose(map.operand(op.test), op.yes, op.no);
     if (is<Leave>(op)) {

@@ -66,11 +66,14 @@ export class ClosureBuild implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly body: ClosureId;
     readonly captures: Run<Capture>;
+    // Invocation of this arrow before it flows into a joined function value.
+    readonly exclusive: boolean;
 
-    constructor(result: SlotId, body: ClosureId, captures: Run<Capture>) {
+    constructor(result: SlotId, body: ClosureId, captures: Run<Capture>, exclusive: boolean) {
         this.result = result;
         this.body = body;
         this.captures = captures;
+        this.exclusive = exclusive;
     }
 }
 

@@ -220,7 +220,7 @@ export function capture(draft: mut<Draft>, value: uint32, source: uint32): void 
 export function closes(draft: mut<Draft>, result: uint32, body: uint32): void {
     const captures = draft.code.pool.run(draft.captured);
     draft.captured.clear();
-    add(draft, new ClosureBuild(slotAt(result), new Id<ClosureKey>(body), captures));
+    add(draft, new ClosureBuild(slotAt(result), new Id<ClosureKey>(body), captures, false));
 }
 
 export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, value: uint32, mode: uint32): void {

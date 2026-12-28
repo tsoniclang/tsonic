@@ -105,7 +105,7 @@ function builds(rows: mut<BodyRows>): boolean {
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const capture = rows.captures.add(new Capture(left, b, origin));
     const captures = rows.pool.single(capture);
-    const closure = new ClosureBuild(result, new Id<ClosureKey>(0), captures);
+    const closure = new ClosureBuild(result, new Id<ClosureKey>(0), captures, false);
     const delivery = new InterfaceBuild(result, new Id<DeliveryKey>(0), left, ownedPassing);
     return matches(rows, new Begin(result, type), 0, true)
         && matches(rows, new Complete(left), 1, false)

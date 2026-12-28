@@ -11,7 +11,7 @@ import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { type ArrowValue, Element, type ExpressionId, Projection, Read, Transfer, type TypedExpression } from "../../typing/rows/expressions.js";
+import { type ArrowValue, Element, type ExpressionId, Projection, Read, Transfer } from "../../typing/rows/expressions.js";
 import { unsigned } from "./arrays.js";
 import { Enclosed, type Frame, slotName } from "../frame/frame.js";
 import { named, projected, rootOf } from "../places/places.js";
@@ -115,7 +115,7 @@ function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId): Place
 }
 
 // Every finding is at the arrow, also one about `move(arrow)`.
-export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, arrow: ArrowValue): SlotId {
+export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): SlotId {
     let captures = new IdList<Capture>();
     for (let i: uint32 = 0; i < arrow.count; i += 1) {
         const capture = rows.captured(arrow, i);
@@ -133,8 +133,8 @@ export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, 
         captures.append(frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))));
     }
     const run = frame.builder.rows.pool.run(captures);
-    const result = frame.temporary(row.type);
+    const result = frame.temporary(rows.expressions.at(id).type);
     const body = frame.closure(arrow.arrow);
-    frame.emit(new Origin(arrow.arrow, roleWritten), new ClosureBuild(result, body, run));
+    frame.emit(new Origin(arrow.arrow, roleWritten), new ClosureBuild(result, body, run, rows.changes(id)));
     return result;
 }

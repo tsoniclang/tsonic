@@ -18,6 +18,30 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
         assert.deepEqual(ids.map((_, i) => api.resultDuty(program, selection, i)), expected);
     }
 
+    test("access at arrow construction is independent of moving its captures", () => {
+        const api = client();
+        const program = compile({ "entry.ts": `
+            export function share(n: owned<int32>): () => int32 { return move((): int32 => n); }
+            export function change(): int32 {
+                let n: int32 = 0;
+                let next = move((): int32 => { n += 1; return n; });
+                return next();
+            }
+            function use<T>(input: T): int32 {
+                let n: int32 = 0;
+                let next = (): int32 => { n += 1; return n; };
+                return next();
+            }
+            export function call(): int32 { return use<int32>(1); }
+        ` });
+        const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
+        for (const name of ["share", "change", "use"]) {
+            const id = all.findIndex(text => text === name || text.startsWith(name + "<"));
+            assert.ok(id >= 0, all.join(", "));
+            assert.equal(api.arrowAccess(program, id), name === "share" ? "read" : "exclusive", name);
+        }
+    });
+
     test("zero captures end like a declared function, leaving real environments intact", () => {
         const api = client();
         const program = compile({ "entry.ts": `

@@ -312,7 +312,7 @@ export function keep(draft: mut<Draft>, slot: uint32): void {
 export function buildClosure(draft: mut<Draft>, result: uint32, closure: uint32): void {
     const captures = draft.builder.rows.pool.run(draft.captures);
     draft.captures.clear();
-    draft.add(new ClosureBuild(slotAt(result), new Id<ClosureKey>(closure), captures));
+    draft.add(new ClosureBuild(slotAt(result), new Id<ClosureKey>(closure), captures, false));
 }
 
 function blockAt(draft: Draft, position: uint32): Block { return draft.blocks.at(new Id<Block>(position)); }

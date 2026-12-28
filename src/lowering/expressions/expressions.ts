@@ -184,7 +184,7 @@ class Expressions {
             return;
         }
         if (is<ArrowValue>(op)) {
-            const closure = close(frame, rows, row, op);
+            const closure = close(frame, rows, visit.id, op);
             this.put(deliver(frame, row.node, closure, visit.mode));
             return;
         }
