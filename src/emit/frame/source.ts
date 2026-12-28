@@ -1,3 +1,4 @@
+import { Choices } from "./choices.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { construction } from "@program/reads/construction";
 import { guard, type LoopGuard } from "@program/reads/guard";
@@ -216,6 +217,7 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
 
 export class Uses {
     readonly body: uint32;
+    readonly choices: Choices;
     readonly stays: origins<Stays, code>;
     private readonly framesAt: Uint32Vector;
     private readonly fillers: borrow<Fillers, fillers>;
@@ -246,6 +248,7 @@ export class Uses {
         this.stays = move(stays);
         this.fillers = fillers;
         const placement = nesting(code, late);
+        this.choices = new Choices(program, code, this.stays.outline, placement);
         let slots = new Operands(code.body.slotCount(), body);
         this.consumers = inputs(code, placement, layout, program, slots);
         this.slots = move(slots);

@@ -11,7 +11,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Jump, localJump, repeatLoop, Visit, Depart, Resume, forwardRound, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Jump, localJump, repeatLoop, Visit, Depart, Resume, forwardRound, type MatchArm, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -32,6 +32,7 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;
 
     private requests: Rows<Request>;
@@ -207,6 +208,7 @@ export class Tree {
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();
+        this.arms = new Rows<MatchArm>();
         this.tags = new Rows<VariantPath>();
     }
 

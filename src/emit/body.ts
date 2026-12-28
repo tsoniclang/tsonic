@@ -1,3 +1,6 @@
+import { exhaustive } from "./frame/choices.js";
+import type { Branch as OrderedArm, Chain } from "@program/reads/chain";
+import { Forms } from "./types/typing.js";
 import { Fields, emptyValue } from "./values/build.js";
 import { Literal } from "../tree/literal.js";
 import type { Prefixes } from "./operations/prefix.js";
@@ -12,7 +15,7 @@ import type { Closures } from "./operations/closure.js";
 import { view } from "./values/view.js";
 import { InterfaceBuild, ClosureBuild, ArrayBuild, ArrayFill, Begin, Complete, Join, Widen } from "@core/operations/build";
 import { detach, launch, Outcomes, request, wait } from "./control/suspend.js";
-import { starts, boundary, replacements, traversal } from "./control/control.js";
+import { subject, starts, boundary, replacements, traversal } from "./control/control.js";
 import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find, Compare, Convert, Not, Test, Unary } from "@core/operations/compute";
 import { Advance, Element, Entry, Produce, Scalar, Start, Yield, Background, Await, Choose, Leave, Loop, Protect, Scope, ThrowExit } from "@core/operations/control";
@@ -26,8 +29,8 @@ import { LoopBody } from "@core/bodies/release";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { Assign, FilledObject, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, LoopHead, type Statement } from "../tree/statement.js";
-import { Address, type Expression } from "../tree/expression.js";
+import { Assign, FilledObject, Match, MatchArm, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, LoopHead, type Statement } from "../tree/statement.js";
+import { Address, type Expression, Lent, TextValue, type VariantPath } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -37,9 +40,23 @@ import { transfer } from "./operations/transfer.js";
 import { find } from "./operations/map.js";
 import { bound, split } from "./operations/list.js";
 import { array } from "./values/array.js";
-import { test, widen } from "./values/union.js";
+import { type Constant, TextConstant } from "@core/storage/constant";
+import { constant } from "./values/constant.js";
+import { tag, test, widen } from "./values/union.js";
 import { join } from "./values/text.js";
 import { taken, operand } from "./slots/operand.js";
+
+function pattern(tree: mut<Tree>, forms: Forms, code: Verified, arm: OrderedArm, value: Id<Expression>): Id<Expression> | VariantPath | null {
+    const key = arm.key;
+    if (is<Id<Constant>>(key)) {
+        const row = forms.program.value(key);
+        if (is<TextConstant>(row)) return tree.expressions.add(new TextValue(row.value, false));
+        return constant(tree, forms, key);
+    }
+    const address = tree.expressions.at(value);
+    if (!is<Address>(address)) return null;
+    return tag(forms, code.body.place(arm.value).type, key, is<Lent>(tree.expressions.at(address.place)));
+}
 
 export class Writer {
     readonly frame: borrow<Frame, frame>;
@@ -89,7 +106,7 @@ export class Writer {
         const code: borrow<Verified> = this.ending.code;
         for (let i = first; i < end; i += 1) {
             const id = code.body.operation(block, i);
-            if (!code.reached(id)) continue;
+            if (!code.reached(id) || this.frame.uses.choices.prepared(id)) continue;
             const row = code.body.row(id);
             const op = row.operation;
             if (is<Leave>(op)) {
@@ -239,6 +256,10 @@ export class Writer {
         if (is<Call>(op)) return call(tree, this.ending, program, code, id);
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op)) return transfer(tree, this.frame, program, code, op);
         if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
+        if (is<Choose>(op)) {
+            const head = this.frame.uses.choices.head(id);
+            if (head !== null) return this.match(tree, program, code, this.frame.uses.choices.at(head));
+        }
         if (is<Protect>(op) || is<Choose>(op)) {
             // Rust requires a named jump across an intervening labelled block.
             const enclosing = tree.directLoop;
@@ -289,10 +310,40 @@ export class Writer {
         return source === 0 ? loop : tree.visit(this.frame.first + source - 1, loop);
     }
 
+    private match(tree: mut<Tree>, program: Program, code: Verified, run: Chain): Statement | Refusal | null {
+        const value = subject(tree, this.frame, program, code, run.at(0));
+        if (value === null) return null;
+        const forms = new Forms(program, this.frame.layout);
+        let arms = new IdList<MatchArm>();
+        for (let i: uint32 = 0; i < run.count(); i += 1) {
+            const arm = run.at(i);
+            const key = pattern(tree, forms, code, arm, value);
+            if (key === null) return null;
+            const yes = starts(code, arm.choice, wayYes);
+            let body = new IdList<Statement>();
+            if (yes.count() === 0) this.ending.stop(tree, body);
+            else this.ending.paths(tree, yes, false, body);
+            const reason = this.write(tree, arm.body, this.outline.inside(arm.choice), body);
+            if (reason !== null) return reason;
+            const block = tree.block(body);
+            arms.append(tree.arms.add(new MatchArm(key, block)));
+        }
+        const last = run.at(run.count() - 1).choice;
+        const no = starts(code, last, wayNo);
+        if (exhaustive(program, code, run)) return new Match(value, tree.arms.run(arms), null);
+        let other = new IdList<Statement>();
+        if (no.count() === 0) this.ending.stop(tree, other);
+        else this.ending.paths(tree, no, false, other);
+        const reason = this.write(tree, run.otherwise, this.sibling(this.outline.inside(last)), other);
+        if (reason !== null) return reason;
+        const fallback = tree.block(other);
+        return new Match(value, tree.arms.run(arms), fallback);
+    }
+
     private following(code: Verified, block: Block): OperationId | null {
         if (block.count === 0) return null;
         const id = code.body.operation(block, block.count - 1);
-        return code.reached(id) && is<Choose>(code.body.row(id).operation) ? id : null;
+        return code.reached(id) && this.frame.uses.choices.head(id) === null && is<Choose>(code.body.row(id).operation) ? id : null;
     }
 
     private rejoin(code: Verified, arm: Block, ends: IdList<Statement>, out: mut<IdList<Statement>>): boolean {

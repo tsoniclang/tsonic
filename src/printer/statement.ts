@@ -5,12 +5,12 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { grow, store, decompose, initialize, install, hold } from "./parts.js";
-import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Match, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding } from "./names.js";
+import { binding, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
@@ -33,6 +33,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<Match>(row)) return match(out, tree, row);
     if (is<Depart>(row)) return depart(out, tree, row);
     if (is<Visit>(row)) return visit(out, tree, row);
     if (is<PinnedFrame>(row)) return pinned(out, tree, row);
@@ -416,6 +417,28 @@ function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
 
 // Rust checks initialization on both edges of even a literal if.
 // A literal has no effects and the verifier may have omitted the other arm.
+function match(out: mut<Writer>, tree: Tree, row: Match): void {
+    out.text("match ");
+    expression(out, tree, row.value);
+    out.text(" {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < row.arms.count; i += 1) {
+        out.line();
+        const arm = tree.arms.at(tree.arms.item(row.arms, i));
+        keyPattern(out, tree, arm.key);
+        out.text(" => ");
+        block(out, tree, arm.body);
+    }
+    if (row.other !== null) {
+        out.line();
+        out.text("_ => ");
+        block(out, tree, row.other);
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
 function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     if (is<Choice>(row)) {
         out.text("'choice");

@@ -54,7 +54,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Optional | Payload>(row)) shape(out, tree, row);
     else if (is<Filled>(row)) filled(out, tree, row);
     else if (is<Receiver>(row)) out.text(row.step ? "(*at)" : "self");
-    else if (is<Literal>(row)) out.text(numberText(row));
+    else if (is<Literal>(row)) out.text(numberText(row, true));
     else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);

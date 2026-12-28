@@ -54,6 +54,28 @@ export class Return implements ImplicitlyCopyable {
     }
 }
 
+export class MatchArm implements ImplicitlyCopyable {
+    readonly key: Id<Expression> | VariantPath;
+    readonly body: Block;
+
+    constructor(key: Id<Expression> | VariantPath, body: Block) {
+        this.key = key;
+        this.body = body;
+    }
+}
+
+export class Match implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly arms: Run<MatchArm>;
+    readonly other: Block | null;
+
+    constructor(value: Id<Expression>, arms: Run<MatchArm>, other: Block | null) {
+        this.value = value;
+        this.arms = arms;
+        this.other = other;
+    }
+}
+
 export class Choice implements ImplicitlyCopyable {
     readonly label: uint32;
     readonly body: Block;
@@ -430,7 +452,7 @@ export class PinnedFrame implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Choice | Depart | Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = Match | Choice | Depart | Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

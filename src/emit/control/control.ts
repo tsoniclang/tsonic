@@ -1,3 +1,7 @@
+import { Access, place } from "../values/place.js";
+import type { Branch } from "@program/reads/chain";
+import type { TypeRow } from "@types/rows/type-rows";
+import { TextConstant } from "@core/storage/constant";
 import type { Outline } from "@program/rows/outline";
 import { type ActionId, type Context, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Start, Suspend } from "@core/bodies/release";
 import { Advance, Element, Entry, Loop, Produce, Scalar, Scope } from "@core/operations/control";
@@ -136,4 +140,13 @@ export function fallsThrough(code: Verified, frame: Frame, start: Start | Contex
         block = spot.block;
     }
     return false;
+}
+
+export function subject(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, arm: Branch): Id<Expression> | null {
+    const value = place(tree, frame, program, code, new Access(arm.value, false, false));
+    if (value === null) return null;
+    const key = arm.key;
+    if (is<Id<TypeRow>>(key)) return tree.expressions.add(new Address(value, false, true));
+    if (is<TextConstant>(program.value(key))) return tree.expressions.add(new Method(value, "as_str"));
+    return value;
 }

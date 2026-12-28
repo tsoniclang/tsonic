@@ -115,7 +115,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
         if (local > 1 && local !== immediateTask && local !== directSequence) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
         if (reference) tree.markReference(binding);
-        if (building && frame.assembled) continue;
+        if (building && frame.assembled || uses.choices.temporary(i)) continue;
         const round: uint32 = locals.count() === 0 ? 0 : locals.at(i);
         if (round === 0) declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(role));
         else roundSlot(tree, frame.first + round - 1, new Parameter(binding, type), pending);

@@ -434,3 +434,88 @@ test("two retained sibling references update their own fields without borrowing 
     assert.doesNotMatch(body, /&raw|\*mut |unsafe \{/);
     checkClient(project, "assert_eq!(library::siblings(), 743); assert_eq!(library::local(3), 5);");
 });
+
+test("ordered tests use one match and run a failing suffix only on a miss", () => {
+    const { body, project } = example(`
+        function later(x: int32): int32 {
+            if (x !== 3) throw new Error("late");
+            return x;
+        }
+        export function select(x: int32): int32 {
+            let n: int32 = 0;
+            if (x === 1) n = 7;
+            else if (2 === x) n = 8;
+            else if (later(x) === 3) n = 9;
+            return n + 1;
+        }`);
+    assert.match(body, /match \w+ \{\s*1i32 =>[\s\S]*2i32 =>[\s\S]*_ =>[\s\S]*crate::/);
+    assert.doesNotMatch(body, /== [12]i32/);
+    assert.equal(body.split("pub fn ")[1].match(/let mut \w+: bool;/g)?.length, 1);
+    checkClient(project, `
+        assert_eq!(library::select(1).unwrap(), 8);
+        assert_eq!(library::select(2).unwrap(), 9);
+        assert_eq!(library::select(3).unwrap(), 10);
+        assert!(library::select(4).is_err());`);
+});
+
+test("ordered tests require distinct keys and one stable place", () => {
+    const { body, project } = example(`
+        export function two(x: int32, y: int32): int32 {
+            if (x === 1) return 1; else if (y === 2) return 2; else return 3;
+        }
+        export function duplicate(x: int32): int32 {
+            if (x === 5) return 1; else if (5 === x) return 2; else return 3;
+        }`);
+    assert.doesNotMatch(body, /match /);
+    checkClient(project, `
+        assert_eq!(library::two(1, 2), 1);
+        assert_eq!(library::two(2, 0), 3);
+        assert_eq!(library::two(0, 2), 2);
+        assert_eq!(library::duplicate(5), 1);
+        assert_eq!(library::duplicate(1), 3);`);
+});
+
+test("ordered tests match borrowed text, booleans and closed tags", () => {
+    const { body, project } = example(`
+        export function text(x: string): int32 {
+            if (x === "a") return 1; else if ("b" === x) return 2; else return 3;
+        }
+        export function signed(x: int32): int32 {
+            switch (x) { case -2: return 4; case 2: return 5; default: return 6; }
+        }
+        export function truth(x: boolean): int32 {
+            if (x === true) return 4; else if (x === false) return 5; else return 6;
+        }
+        function tags(x: string | int32 | boolean): int32 {
+            if (is<string>(x)) return 7; else if (is<int32>(x)) return 8; else return 9;
+        }
+        export function select(): int32 { return tags("hello") + tags(1) + tags(false); }`);
+    assert.match(body, /match .*\.as_str\(\) \{\s*"a" =>[\s\S]*"b" =>/);
+    assert.match(body, /match .* \{\s*true =>[\s\S]*false =>/);
+    assert.match(body, /match &.* \{\s*.*\(_\) =>/);
+    checkClient(project, `
+        assert_eq!(library::text(&Text::literal("b")), 2);
+        assert_eq!(library::text(&Text::literal("c")), 3);
+        assert_eq!(library::signed(-2), 4);
+        assert_eq!(library::truth(true), 4);
+        assert_eq!(library::truth(false), 5);
+        assert_eq!(library::select(), 24);`);
+});
+
+test("ordered tests keep a thousand integer and text cases flat", () => {
+    const cases = key => Array.from({ length: 1000 }, (_, i) => `case ${key(i)}: return ${i};`).join("\n");
+    const { body, project } = example(`
+        export function integer(x: int32): int32 {
+            switch (x) { ${cases(i => i)} default: return 1000; }
+        }
+        export function text(x: string): int32 {
+            switch (x) { ${cases(i => '"' + i + '"')} default: return 1000; }
+        }`);
+    assert.equal(body.match(/\bmatch /g)?.length, 2);
+    assert.equal(body.match(/ => /g)?.length, 2002);
+    checkClient(project, `
+        assert_eq!(library::integer(999), 999);
+        assert_eq!(library::integer(-1), 1000);
+        assert_eq!(library::text(&Text::literal("981")), 981);
+        assert_eq!(library::text(&Text::literal("-")), 1000);`);
+});
