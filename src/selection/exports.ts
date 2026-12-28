@@ -1,7 +1,9 @@
 import { is, move, type owned } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import { select, type Selection, SelectionIssue } from "@program/targets/selection/selection";
+import { ProviderIssue } from "@program/targets/selection/cycles";
+import { type Report, Reports } from "./report.js";
+import { selectWithProviders, type Selection, SelectionIssue } from "@program/targets/selection/selection";
 import { concat, decimal } from "../platform/format.js";
 import { pendingKernel, Providers } from "./links.js";
 import type { RustOptions } from "./options.js";
@@ -11,9 +13,11 @@ import { OutputStructs } from "./structs.js";
 export class Selected {
     readonly selection: Selection;
     readonly providers: Providers;
+    readonly report: Report | null;
     structs: OutputStructs;
 
-    constructor(program: Program, selection: owned<Selection>, providers: owned<Providers>) {
+    constructor(program: Program, selection: owned<Selection>, providers: owned<Providers>, report: Report | null) {
+        this.report = report;
         this.structs = new OutputStructs(program, selection);
         this.selection = move(selection);
         this.providers = move(providers);
@@ -21,7 +25,11 @@ export class Selected {
 }
 
 export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
-    const result = select(program, options.entries);
+    let reports = new Reports();
+    const problem = reports.request(program, options.report);
+    if (problem !== null) return problem;
+    const result = selectWithProviders(program, options.entries, reports.requests);
+    if (is<ProviderIssue>(result)) return new Refusal("RUST_LINK", result.reason, null);
     if (is<SelectionIssue>(result)) {
         const at = result.position;
         const message = at === null ? result.reason : concat(result.reason, concat(" at choice ", decimal(at)));
@@ -29,6 +37,8 @@ export function selectExports(program: Program, options: RustOptions): Selected 
     }
     const kernel = pendingKernel(program, result);
     if (kernel !== null) return kernel;
+    const report = reports.selected(program, result);
+    if (is<Refusal>(report)) return report;
     const providers = new Providers(result);
-    return new Selected(program, move(result), move(providers));
+    return new Selected(program, move(result), move(providers), report);
 }

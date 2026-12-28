@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { createOptions } from "../src/index";
 import type { RustFile } from "../src/project/files";
 import { emitSelected, RustProject } from "../src/project/emission";
+import { ReportSource } from "../src/selection/report";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
 import { version } from "../libraries/tool";
@@ -40,7 +41,10 @@ export class Rust implements Target {
     program(): string { return "tsonic-rust " + version(); }
     ending(): string { return ".rs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
-    configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void { readExports(own, plan); }
+    configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
+        readExports(own, plan);
+        plan.provider("@tsonic/rust", "common:failure");
+    }
 
     installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
 
@@ -49,6 +53,11 @@ export class Rust implements Target {
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
+        for (const provider of plan.providers) {
+            if (provider.wrapper === "@tsonic/rust" && provider.specifier === "common:failure") {
+                options.report = new ReportSource(provider.instance, provider.module);
+            }
+        }
         for (const entry of plan.entries) select(program, entry, options);
         this.reader.files.add(join(plan.folder, "Cargo.toml"));
         this.reader.files.add(join(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));

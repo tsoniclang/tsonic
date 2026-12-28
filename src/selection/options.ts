@@ -1,3 +1,4 @@
+import type { ReportSource } from "./report.js";
 import type { FieldName } from "../layout/class.js";
 import { appendRow, createList, type List } from "@platform/list";
 import { Bounds } from "./arguments.js";
@@ -19,10 +20,12 @@ export class RustOptions {
     links: Links;
     markers: Markers;
     test: boolean;
+    report: ReportSource | null;
 
     constructor() {
         this.bounds = new Bounds();
         this.test = false;
+        this.report = null;
         this.markers = new Markers();
         this.loops = createList<uint32>();
         this.fields = createList<FieldName>();
