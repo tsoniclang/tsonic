@@ -518,67 +518,22 @@ A public safe process owner must support one initializer, recursive
 entry detection, failure rollback, waiting and publication, and
 exactly one end of each factory before this limit can change.
 
-## 17. A written declaration for a module function
+## 17. One route to a native declaration
 
-Shared parts 14 and 16 distinguish a module and function name from
-an archive and symbol. Keep the archive path unchanged. For a module,
-the command uses the declaring package's selected Mojo installation.
-Resolve ordinary imports and module requests with the same reader,
-package identity, document, public re-exports and overload projections.
-The producer of the rules may be a library or the application itself.
-A spelling in the rules is never a path or text to emit.
+Shared parts 13 and 14 give both explicit files and installed
+modules to the ordinary import reader (§2 and §2.1). Each checked
+overload has its native identity there. Bind its exact id once.
+Use the same selection for a direct import, alias or re-export.
+Resolve generic scalar alternatives when the reader projects
+the documented overload. The command never projects a second
+written signature, chooses a second overload or redirects a
+declaration to a module through a rule. Native providers and
+symbols from archives retain their separate checks. Class
+representation still comes from the selected class form.
 
-Keep the projected input types, access modes and result alongside the
-identity of each callable. Check against the declaration before output.
-Keep only a unique match. Compare the actual native type behind a
-handle, including its defining module. Preserve result origins and the
-native input and result conversions. Reject a missing or ambiguous
-match, a contradicting failure guarantee or a change of type or access.
-An omitted overload which the ordinary reader cannot distinguish
-remains an obstacle. A concrete scalar can select a width-one numeric
-specialization. A generic declaration requires the whole admitted
-domain to match, including each native bound. No proof follows from
-the set of reached calls.
-
-Use the selected link for this declaration. Its checked target identity
-and conversions pass to ordinary call emission. The author warrants
-effects beyond the signature under part 14. The warranty never changes
-the facts of another import. In particular, a written declaration for
-a scalar square root gives no permission on an ordinary import of it.
-
-Check forwarding and direct imports, two declarations of the same
-function, differing input modes and results, absent and ambiguous
-names, omitted cases, generic bounds, an unchanged ordinary caller
-premise and the existing archive path.
-
-### 17.1. Declaration check and use
-
-Before selecting code, visit the shared table of module requests.
-It includes unused declarations. Use the original function type,
-arity and rules of each declaration. Cache the installed documents
-from ordinary description for this check. An installation used only
-by these requests still contributes its identity and inputs.
-
-Index a successful match by the declaration's rules id in the
-selected program. A reached application uses that link directly.
-Checking the table creates no call, import in generated code or
-additional root. In particular an unused mismatch is a diagnostic
-at its declaration and an unused match contributes no executable code.
-
-### 17.2. The generic numeric projection
-
-The generic numeric form in §5 has one scalar type at width one.
-For every member of the declared numeric bound, substitute that
-member at every occurrence of the binder and check the complete
-projection. Require the same defining declaration, specialization
-rule and conversions for the full set. Two unrelated concrete
-overloads do not implement a generic declaration. The selected
-function infers the type at the call. An unbounded or Plain argument
-ranges beyond the numeric set. Reject it for a numeric function.
-
-Check a declaration admitting Float32 and Float64. A declaration also
-admitting Int32 must fail for a floating-only function even when every
-reached application uses Float64.
+Check direct and forwarded imports, missing native declarations,
+wrong inputs, an unsupported type and a generic numeric overload
+on this route. Reject the former module rule in shared parsing.
 
 ## 18. A static member without value inputs
 
