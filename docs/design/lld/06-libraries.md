@@ -140,7 +140,7 @@ A native bound discharged by conversion, the error side of a converted Result an
 | `Text`, `Position`, `Failure`, `Unknown` of `tsonic_runtime` | `string`, `Position`, `Error`, `Unknown` | none |
 | `Vec<T>`, `[T; N]`, `Option<T>` | `T[]`, `T[N]`, `T \| null` | Move compatible storage. For an owned conversion rebuild the same shape element by element. Never reinterpret a borrowed container with converted elements. |
 | `&[T]`, `&mut [T]` | `Slice<T>`, `mut<Slice<T>>` | none. Left out if `T` has a conversion. |
-| `&T`, `&mut T`, `T` as an input | read, `mut<T>`, `owned<T>` | a reference for this call |
+| `&T`, `&mut T`, `T` as an input | read, `mut<T>`, read for a proven Plain and Copy value as in part 6C §10, otherwise `owned<T>` | a reference for this call, one Rust copy for a plain by-value input |
 | `&'a T`, `&'a mut T` results | `borrow<T, x>`, `mut<T, x>` from the declared origins | Preserve the location for Change or refuse there. Only a declared read by value may copy a number or text. |
 | `Option<&T>` | a nullable read with the declared sources | Preserve the source when present. A value copy requires an explicit value contract. Never copy to hide an absent origin. |
 | `Result<T, E>` | `T`, `fails yes` | section 7 |
