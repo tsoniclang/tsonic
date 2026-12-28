@@ -20,16 +20,13 @@ or add the crate as a [Cargo path dependency](https://github.com/tsoniclang/tson
 
 ## Native source review
 
-Keep handwritten C#, Rust and Mojo code out of new work unless the
-three core reviewers have explicitly approved the exact source.
-No C is permitted. The two lists in `test/architecture/native/` cover
-the repository, including tests. `approved.tsv` starts empty.
-`remaining.tsv` freezes existing unapproved files by path, line count
-and content digest. An unapproved file may disappear, never grow or
-be replaced with another implementation. Do not publish a package
-that contains an unapproved file.
-
-The shared check in `libs/test/architecture/native.mjs` compares the
-lists with the source tree and the history from the release baseline.
-It reports the file and reason on a mismatch. Run it with
-`npm run check:native`. Publication also checks the package file list.
+Run `npm run check:native` with the shared compiler checkout beside this
+repository or set `TSONIC_ROOT` to that checkout. The test in
+`test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
+the compiler's `test/architecture/native-files.mjs` under LLD 12.
+It holds two literal lists covering the entire repository, including
+tests. Approved rows require the decision of all three core reviewers.
+The list starts empty. Remaining rows freeze unapproved files by path,
+physical line count and SHA-256. Remove a row with its file or move it
+to approved after a decision. Never add a remaining row. Reject C.
+Before publication reject any remaining file in the package payload.
