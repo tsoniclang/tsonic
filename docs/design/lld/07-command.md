@@ -138,7 +138,12 @@ The proof that the command builds itself is in [section 6](#6-how-the-command-is
 
 ### Provider package names
 
-The JavaScript target returns `js` from both `name()` and `providerSuffix()`. The shared command chooses the target by name. For new projects it constructs the provider package names with the suffix. The JavaScript packages are `@tsonic/node-js` and `@tsonic/globals-js`. Repository locations do not affect these names.
+The JavaScript target returns `js` from `name()`. The shared command
+owns editor paths under part 21 §8. Derive them from compatible direct
+packages in installation order. Give types priority over source.
+An empty installation has only the wildcard fallback. Never infer a
+provider package by suffix. The JavaScript help names the two packages
+a user can install, @tsonic/node-js and @tsonic/globals-js.
 
 ## 8. Shared command and failure provider
 
