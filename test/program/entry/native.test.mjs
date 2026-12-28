@@ -419,6 +419,21 @@ export function f(a: int32[]): int32 {
     assert.deepEqual(differences(program, other), []);
 });
 
+test("the independent search visits the body supplied to a single foreign call", () => {
+    const native = "export declare function apply(work: owned<() => int32>): void;";
+    const input = { keeps: true, accepts: "native", calls: ["during", "later", "foreign"] };
+    const facts = { thread: "any", requires: "nothing", fails: true, reenters: true, inputs: [input] };
+    const named = [{ name: "apply", id: "apply", facts }];
+    for (const body of ["", "const task = tick();"]) {
+        const text = `import { apply } from "./native.ts";
+async function tick(): Task<void> {}
+export function run(pid: int32): void { apply(move((): int32 => { ${body} return pid; })); }`;
+        const options = { native, named, library: true };
+        const program = compile(text, options), other = compile(text, { ...options, client: slow });
+        assert.deepEqual(differences(program, other), []);
+    }
+});
+
 test("the answers for every program of the corpus are those of a second calculation", async () => {
     let programs = 0;
     const wrong = [];
