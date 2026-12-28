@@ -5,7 +5,7 @@ import { functionOrigin, type Fillers } from "../../core/bodies/fillers.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import type { Call } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { CallableConstant } from "../../core/storage/constant.js";
+import { CallableConstant, type ConstantId } from "../../core/storage/constant.js";
 import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
@@ -25,6 +25,10 @@ export function functionSource(program: ProgramRows, rows: BodyRows, fillers: Fi
     if (is<Id<Slot>>(source)) return source;
     if (is<Id<OperationRow>>(source)) return source;
     const id = is<Id<ModuleConstantKey>>(source) ? program.moduleConstants.at(source).value : source;
+    return namedFunction(program, id);
+}
+
+export function namedFunction(program: ProgramRows, id: ConstantId): InstanceId | null {
     const constant = program.constants.at(id);
     if (!is<CallableConstant>(constant)) return null;
     const target = constant.target;

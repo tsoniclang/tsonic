@@ -169,6 +169,8 @@ allow("core/bodies/ways", `BlockId Proof ProofId Reason Result Normal Returning 
     Void Value Unreachable ExcludedArm ResolvedEffect ProvedCheck NoSuchOutcome`);
 allow("program/rows/program", "Program");
 allow("program/rows/body-list", "BodyList SlotSpace");
+allow("program/rows/function-source", "argument buildAt functionSource FunctionSource");
+allow("program/targets/suppliers", "Supplier Suppliers");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow("program/rows/order", "written allOperations");
 allow("program/rows/outline", "Outline Spot");

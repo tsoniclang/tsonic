@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll, stateFacts } from "../../../bootstrap/statements.mjs";
 import { suspensionTests } from "./suspension.mjs";
+import { jobTests } from "./suspension.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
@@ -420,6 +421,7 @@ test("a no-call promise conflicts with positive result calls", () => {
 });
 
 suspensionTests(compile, whole);
+jobTests(compile, () => api);
 
 test("the target query is a typed imported operation and never a reserved identifier", () => {
     const entry = 'import { choose } from "./native.ts"; export function read(): boolean { return choose(); }';

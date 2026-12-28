@@ -154,6 +154,16 @@ function fromPlace(rows: BodyRows, place: PlaceId): PlaceRoot | null {
     return row.root;
 }
 
+// One transfer step. Both unique and multiple supplier queries use these same edges.
+export function functionInput(rows: BodyRows, op: Operation): Taken | ModuleConstantId | null {
+    if (is<Write>(op)) return op.value;
+    if (is<Widen>(op)) return op.value;
+    if (is<Borrow>(op)) return fromPlace(rows, op.place);
+    if (is<Move>(op)) return fromPlace(rows, op.place);
+    if (is<Copy>(op)) return fromPlace(rows, op.place);
+    return null;
+}
+
 // Follow only whole values with a unique supplier. Leave constants and original slots for the caller to resolve.
 export function functionOrigin(rows: BodyRows, fillers: Fillers, value: Taken): Taken | ModuleConstantId | OperationId | null {
     let at: Taken | ModuleConstantId | null = value;
@@ -163,12 +173,7 @@ export function functionOrigin(rows: BodyRows, fillers: Fillers, value: Taken): 
         if (source === null) return fillers.original(at) ? at : null;
         const op = rows.operations.at(source).operation;
         if (is<ClosureBuild>(op)) return source;
-        if (is<Write>(op)) at = op.value;
-        else if (is<Widen>(op)) at = op.value;
-        else if (is<Borrow>(op)) at = fromPlace(rows, op.place);
-        else if (is<Move>(op)) at = fromPlace(rows, op.place);
-        else if (is<Copy>(op)) at = fromPlace(rows, op.place);
-        else return null;
+        at = functionInput(rows, op);
     }
     return null;
 }

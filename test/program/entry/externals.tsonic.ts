@@ -1,7 +1,14 @@
+import type { Body } from "../../../src/core/bodies/body.js";
+import type { BodyRows } from "../../../src/core/bodies/body.js";
+import { Suppliers } from "../../../src/program/targets/suppliers.js";
+import { buildAt } from "../../../src/program/rows/function-source.js";
+import type { Slot } from "../../../src/core/storage/slot.js";
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
 import { sendable, shareable } from "../../../src/names/declarations/standard.js";
 import type { ThreadPromise } from "../../../src/types/formation/bounds.js";
-import { appendRow, createList, rowCount } from "../../../src/platform/list.js";
+import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { kindString } from "../../../src/types/domains/domains.js";
 import { activeType, bindingType, FieldPart, InputPart, optionalPayload, ResultPart,
     TypeContents } from "../../../src/program/types/type-contents.js";
@@ -191,3 +198,37 @@ export function optionalPath(program: Program): boolean {
 export function entryFailure(program: Program): boolean { return at(program, 0).rules.effects.mayFail; }
 export function executionFailure(program: Program): boolean { return at(program, 0).rules.effects.executionMayFail; }
 export function closeFailure(program: Program): boolean { return at(program, 0).rules.effects.closeMayFail; }
+
+// Report both a job and a separate ordinary parameter of exactly the same type.
+export function forwarded(program: Program): uint32 {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    const jobs = new Suppliers(program, selected);
+    for (let i: uint32 = 0; i < selected.bodies.instances; i += 1) {
+        if (!selected.index.body(i) || selected.index.entry(new Id<InstanceKey>(i))) continue;
+        const body: borrow<Body> = selected.bodies.code(program, i).body;
+        if (body.inputs.count !== 3) continue;
+        const one = body.rows.pool.at<Slot>(body.inputs, 1);
+        const two = body.rows.pool.at<Slot>(body.inputs, 2);
+        if (!jobs.carriesJob(i, one) || jobs.carriesJob(i, two)) continue;
+        const answers = jobs.resolve(program, selected, i, one);
+        if (answers === null) return 0;
+        let score: uint32 = 0;
+        for (let j: uint32 = 0; j < rowCount(answers); j += 1) {
+            const answer = rowAt(answers, j);
+            const source = answer.source;
+            if (is<Id<OperationRow>>(source)) {
+                const rows: borrow<BodyRows> = selected.bodies.code(program, answer.body).body.rows;
+                if (!jobs.carriesJob(answer.body, buildAt(rows, source).result)) throw new Error("Missing build");
+                score += 1;
+            } else {
+                if (answer.operation === null || answer.position !== 1) throw new Error("Missing named input");
+                score += 10;
+            }
+        }
+        return score;
+    }
+    return 0;
+}

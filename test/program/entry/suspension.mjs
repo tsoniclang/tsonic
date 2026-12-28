@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function suspensionTests(compile, whole) {
@@ -66,5 +67,22 @@ export function suspensionTests(compile, whole) {
         }
         check([register, detach, query, query.replace("referenced", "another")],
             [first, second, third, third], ["EXTERNAL02"]);
+    });
+}
+
+export function jobTests(compile, client) {
+    test("a forwarded bounded job has its own convention and every reached supplier", () => {
+        const native = `attr(native({category:"owner", release:"platform"}), {
+            spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]
+        });
+        export declare class Group {spawn(job:owned<()=>void>):void;}`;
+        const entry = `import {Group} from "./native.ts";
+            function named():void {}
+            function run(s:Group,job:owned<()=>void>, other:owned<()=>void>):void {
+                other();
+                s.spawn(move(job));
+            }
+            export function start(s:Group):void {run(s,() => {},named); run(s,named,named);}`;
+        assert.equal(client().forwarded(compile(entry, {native, named:[]})), 11);
     });
 }
