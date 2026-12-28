@@ -509,3 +509,13 @@ Exercise synchronous and late resume, registration and detach failure,
 early close, abandoned and repeated stop, successful and failed workers,
 late answers, slot isolation and retry, timer reference and revocation,
 and endpoint retirement. Open bindings require the shared checked keys.
+
+### Readiness references
+
+Keep the reference flag in the endpoint identity. Set it on the
+executor. A waiting registration consults that identity at the point
+where the dispatcher decides whether pending background work keeps
+the loop alive. A timer has an immutable flag. A normal suspension
+always counts. Changing the flag alone never consumes readiness,
+unregisters an interest or changes a foreground wait. Use the same
+registration admission, retirement and late answer rules in all cases.
