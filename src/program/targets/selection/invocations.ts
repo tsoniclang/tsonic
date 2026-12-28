@@ -323,9 +323,6 @@ export class Invocations {
             if (is<MachineTarget>(target)) {
                 const clone = cloneOf(target.operation);
                 if (clone !== null) this.graph.connect(clone.position, body);
-            } else if (target.operation.effect.calls) {
-                const last = rows.taken(rows.at(call.inputs, call.inputs.count - 1));
-                this.value(valueType(program, rows, last), body);
             }
         }
     }

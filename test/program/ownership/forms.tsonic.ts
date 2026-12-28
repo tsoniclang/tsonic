@@ -31,19 +31,12 @@ import { type borrow, is, move, type mut, type uint32 } from "../../../src/platf
 import { Operands } from "../../../src/program/rows/operands.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
-import { type BuiltIn,
-    builtShared, builtAtomic, builtMutex, builtErrorText, builtWeaken, builtUpgrade, builtLoad,
-    builtStore, builtCompareExchange, builtLock, builtCount, builtAdd, builtInsert, builtPop,
-    builtRemove, builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtMap,
-    builtSet, builtGet, builtPut, builtReplace, builtTake, builtInclude, builtExclude, builtFound, builtJoin,
-    builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
-    builtEndsWith, builtSplit, builtReplaceAll, builtTrim, builtUpper, builtLower, builtToBytes, builtStart,
-    builtEnd, builtFind, builtFindLast, builtSlice, builtOffset8, builtOffset16, builtAt8, builtAt16, builtAfter, builtNext,
-    builtPrevious, builtCode, builtParse, builtFromCode, builtFromBytes, builtRegExp, builtTest, builtMatch,
-    builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll, builtDivide, builtMatchText,
-    builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed, builtNamedStart,
-    builtNamedEnd, builtUnknown, builtAsText, builtAsTruth, builtAsNumber, builtIsAbsent, builtReplaceValue
-} from "../../../src/types/builtins/operations.js";
+import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtShared, builtAtomic, builtMutex, builtErrorText, builtWeaken,
+    builtUpgrade, builtLoad, builtStore, builtCompareExchange, builtLock, builtCount, builtAdd, builtInsert, builtPop, builtRemove,
+    builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtMap, builtSet, builtGet, builtPut,
+    builtReplace, builtTake, builtInclude, builtExclude, builtFound, builtRegExp, builtTest, builtMatch, builtMatches, builtMatchText,
+    builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed, builtNamedStart, builtNamedEnd, builtUnknown,
+    builtAsText, builtAsTruth, builtAsNumber, builtIsAbsent, builtReplaceValue } from "../../../src/types/builtins/operations.js";
 import { convertingTo, modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";
 import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
@@ -214,13 +207,13 @@ function group1(): boolean {
         && builtin(builtClear, mutablePassing, null, null)
         && builtin(builtReserve, mutablePassing, ownedPassing, null)
         && builtin(builtResize, mutablePassing, ownedPassing, readPassing)
-        && builtin(builtPart, readPassing, null, null);
+        && builtin(builtPart, readPassing, null, null)
+        && builtin(builtPart, readPassing, ownedPassing, null)
+        && builtin(builtPart, readPassing, ownedPassing, ownedPassing);
 }
 
 function group2(): boolean {
-    return builtin(builtPart, readPassing, ownedPassing, null)
-        && builtin(builtPart, readPassing, ownedPassing, ownedPassing)
-        && builtin(builtPartToChange, mutablePassing, null, null)
+    return builtin(builtPartToChange, mutablePassing, null, null)
         && builtin(builtPartToChange, mutablePassing, ownedPassing, null)
         && builtin(builtPartToChange, mutablePassing, ownedPassing, ownedPassing)
         && builtin(builtMap, null, null, null)
@@ -232,77 +225,37 @@ function group2(): boolean {
         && builtin(builtInclude, mutablePassing, ownedPassing, null)
         && builtin(builtExclude, mutablePassing, readPassing, null)
         && builtin(builtFound, ownedPassing, null, null)
-        && builtin(builtJoin, readPassing, readPassing, null)
-        && builtin(builtIsEmpty, readPassing, null, null)
-        && builtin(builtByteCount, readPassing, null, null)
-        && builtin(builtCharacterCount, readPassing, null, null)
-        && builtin(builtCompare, readPassing, readPassing, null)
-        && builtin(builtContains, readPassing, readPassing, null)
-        && builtin(builtStartsWith, readPassing, readPassing, null)
-        && builtin(builtEndsWith, readPassing, readPassing, null);
-}
-
-function group3(): boolean {
-    return builtin(builtSplit, readPassing, readPassing, null)
-        && builtin(builtReplaceAll, readPassing, readPassing, readPassing)
-        && builtin(builtTrim, readPassing, null, null)
-        && builtin(builtUpper, readPassing, null, null)
-        && builtin(builtLower, readPassing, null, null)
-        && builtin(builtToBytes, readPassing, null, null)
-        && builtin(builtStart, readPassing, null, null)
-        && builtin(builtEnd, readPassing, null, null)
-        && builtin(builtFind, readPassing, readPassing, null)
-        && builtin(builtFind, readPassing, readPassing, readPassing)
-        && builtin(builtFindLast, readPassing, readPassing, null)
-        && builtin(builtSlice, readPassing, readPassing, null)
-        && builtin(builtSlice, readPassing, readPassing, readPassing)
-        && builtin(builtOffset8, readPassing, readPassing, null)
-        && builtin(builtAt8, readPassing, ownedPassing, null)
-        && builtin(builtOffset16, readPassing, readPassing, null)
-        && builtin(builtAt16, readPassing, ownedPassing, null)
-        && builtin(builtAfter, readPassing, readPassing, null)
-        && builtin(builtNext, readPassing, null, null)
-        && builtin(builtPrevious, readPassing, null, null)
-        && builtin(builtCode, readPassing, null, null)
-        && builtin(builtParse, readPassing, null, null)
-        && builtin(builtFromCode, ownedPassing, null, null)
-        && builtin(builtFromBytes, readPassing, null, null);
-}
-
-function group4(): boolean {
-    return builtin(builtRegExp, readPassing, null, null)
+        && builtin(builtRegExp, readPassing, null, null)
         && builtin(builtRegExp, readPassing, readPassing, null)
         && builtin(builtTest, readPassing, readPassing, null)
         && builtin(builtMatch, readPassing, readPassing, null)
         && builtin(builtMatch, readPassing, readPassing, readPassing)
         && builtin(builtMatches, readPassing, readPassing, null)
-        && builtin(builtSwap, readPassing, readPassing, readPassing)
-        && builtin(builtSwapAll, readPassing, readPassing, readPassing)
-        && builtin(builtRewrite, readPassing, readPassing, readPassing)
-        && builtin(builtRewriteAll, readPassing, readPassing, readPassing)
-        && builtin(builtDivide, readPassing, readPassing, null)
         && builtin(builtMatchText, readPassing, null, null)
         && builtin(builtMatchStart, readPassing, null, null)
         && builtin(builtMatchEnd, readPassing, null, null)
-        && builtin(builtGroup, readPassing, ownedPassing, null)
-        && builtin(builtGroupStart, readPassing, ownedPassing, null)
+        && builtin(builtGroup, readPassing, ownedPassing, null);
+}
+
+function group3(): boolean {
+    return builtin(builtGroupStart, readPassing, ownedPassing, null)
         && builtin(builtGroupEnd, readPassing, ownedPassing, null)
         && builtin(builtNamed, readPassing, readPassing, null)
         && builtin(builtNamedStart, readPassing, readPassing, null)
         && builtin(builtNamedEnd, readPassing, readPassing, null)
         && builtin(builtUnknown, ownedPassing, null, null)
-        && builtin(builtAsText, readPassing, null, null);
-}
-
-function group5(): boolean {
-    return builtin(builtAsTruth, readPassing, null, null)
+        && builtin(builtAsText, readPassing, null, null)
+        && builtin(builtAsTruth, readPassing, null, null)
         && builtin(builtAsNumber, readPassing, null, null)
         && builtin(builtIsAbsent, readPassing, null, null)
-        && builtin(builtReplaceValue, mutablePassing, ownedPassing, null);
+        && builtin(builtReplaceValue, mutablePassing, ownedPassing, null)
+        && builtin(builtCharCode, readPassing, null, null)
+        && builtin(builtCode8, readPassing, null, null)
+        && builtin(builtCode16, readPassing, null, null);
 }
 
 export function builtInForms(): boolean {
-    return group1() && group2() && group3() && group4() && group5();
+    return group1() && group2() && group3();
 }
 
 export function bodyReaders(): boolean {

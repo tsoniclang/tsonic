@@ -30,7 +30,7 @@ export const portable = [
     "evaluate/state/flags.ts",
     "evaluate/state/frame.ts", "evaluate/operations/lists.ts", "evaluate/state/location.ts", "evaluate/state/machine.ts", "evaluate/operations/maps.ts",
     "evaluate/state/memory.ts", "evaluate/operations/storage.ts", "evaluate/operations/interior.ts", "evaluate/operations/atomics.ts",
-    "evaluate/operations/letter-rows.ts", "evaluate/operations/letters.ts", "evaluate/state/outcome.ts", "evaluate/operations/parts.ts", "evaluate/control/release.ts", "evaluate/control/result.ts", "evaluate/control/run.ts", "evaluate/state/source.ts", "evaluate/operations/texts.ts",
+    "evaluate/state/outcome.ts", "evaluate/operations/parts.ts", "evaluate/control/release.ts", "evaluate/control/result.ts", "evaluate/control/run.ts", "evaluate/state/source.ts", "evaluate/operations/scalars.ts",
     "evaluate/operations/transfer.ts", "evaluate/state/value.ts",
     "flow/deltas.ts", "flow/facts.ts", "flow/paths.ts", "flow/regions.ts", "flow/routes.ts", "flow/seeds.ts",
     "instances/active.ts", "instances/answers.ts", "instances/checks.ts", "instances/kept.ts", "instances/keys.ts", "instances/members.ts", "instances/normalize.ts", "instances/numbers.ts",

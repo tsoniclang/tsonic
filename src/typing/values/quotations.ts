@@ -14,7 +14,6 @@ import { binaryCoalesce, binaryStrictEqual, binaryStrictNotEqual } from "../../s
 import { type NumericOperator, opAdd, opDivide, opMultiply, opNegate, opRemainder, opSubtract } from "../../syntax/tokens/operators.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber, type OpenOperation } from "../../types/builtins/open-numbers.js";
-import { type BuiltIn, builtContains, builtEndsWith, builtStartsWith } from "../../types/builtins/operations.js";
 import { compareTruth, compareText, modeChecked, type NumericOperation, Relation, relationEqual, relationGreater, relationGreaterEqual,
     relationLess, relationLessEqual } from "../../types/domains/operators.js";
 import { Named, type QuotationId, type Quotations, ReadField, ReadInput, type Term, Written } from "../../types/formation/quotations.js";
@@ -23,7 +22,7 @@ import { Scalar } from "../../types/domains/value.js";
 import type { TypedBody, TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { Calculation, Choice, Comparison, Conversion, type ExpressionId, Joining, ModuleRead, Negation, OpenCalculation, Projection,
-    QuotedRead, Read, ResourceCall, ShortCircuit, StaticRead, Tested, Transfer, type TypedExpression, UnaryCalculation, View } from "../rows/expressions.js";
+    QuotedRead, Read, ShortCircuit, StaticRead, Tested, Transfer, type TypedExpression, UnaryCalculation, View } from "../rows/expressions.js";
 import { writtenNumber } from "./literals.js";
 import { Return, Sequence, type TypedStatement } from "../rows/statements.js";
 
@@ -93,12 +92,6 @@ function operatorName(operator: NumericOperator): string | null {
     if (operator.same(opDivide)) return "divide";
     if (operator.same(opRemainder)) return "remainder";
     return operator.same(opNegate) ? "negate" : null;
-}
-
-function memberName(operation: BuiltIn): string | null {
-    if (operation.same(builtContains)) return "contains";
-    if (operation.same(builtStartsWith)) return "startsWith";
-    return operation.same(builtEndsWith) ? "endsWith" : null;
 }
 
 function calculationName(operation: NumericOperation): string | null {
@@ -236,10 +229,6 @@ class Walk {
         if (is<Joining>(form)) {
             if (!is<Binary>(data) || form.count !== 2) return otherForm;
             return this.pair("join", row.type, form.first);
-        }
-        if (is<ResourceCall>(form)) {
-            const name = memberName(form.operation);
-            if (name !== null) return this.pair(name, row.type, form.first);
         }
         return is<ModuleRead | StaticRead | QuotedRead>(form) ? outsideName : otherForm;
     }

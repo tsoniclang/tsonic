@@ -28,7 +28,6 @@ export const faultBounds = new Fault("Bounds", "The index is out of range");
 export const faultKey = new Fault("Key", "The key is not in the map");
 export const faultForeign = new Fault("Foreign", "The position belongs to another text");
 export const faultOrder = new Fault("Order", "The end is before the start");
-export const faultSeparator = new Fault("Separator", "The separator is empty");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock or asks a match, so only a backend uses these two.
