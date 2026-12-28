@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { resolve } from "node:path";
 import { Tools } from "./cargo";
 import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
@@ -51,7 +51,7 @@ export function applicationModules(folder: string, modules: string[], reader: mu
 }
 
 // Only public module declarations in the crate can supply an installed file.
-export function installedSource(folder: string, alias: string, packageFolder: string, file: string, reader: mut<Reader>): Library {
+export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
     reader.folder = folder;
     const rows = documentation(folder, alias);
     let lib = new Library(alias);
@@ -60,7 +60,7 @@ export function installedSource(folder: string, alias: string, packageFolder: st
     for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
     const doc = new Document(new Json(move(rows), offset));
     let homes = new Homes(doc, alias);
-    const path = sourceModule(doc, homes, alias, packageFolder, file);
+    const path = sourceModule(doc, homes, alias, folder, file);
     if (path === null) {
         lib.code = "RUST_LINK";
         lib.error = "Expected one public Rust module for " + file;
@@ -77,7 +77,8 @@ export function installedSource(folder: string, alias: string, packageFolder: st
 function atSource(doc: Document, item: uint32, folder: string, file: string): boolean {
     const span = doc.json.get(item, "span");
     const name = doc.json.field(span, "filename");
-    return name === file || (!name.isEmpty && join(folder, name) === file);
+    // Cargo invokes rustdoc from the producer, including for path dependencies.
+    return !name.isEmpty && resolve(folder, name) === file;
 }
 
 function sourceModule(doc: Document, homes: Homes, alias: string, folder: string, file: string): string | null {
@@ -169,7 +170,7 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
     collect(lib, doc, homes, requested);
 }
 
-function standard(root: string): boolean { return root === "std" || root === "core" || root === "alloc"; }
+export function standard(root: string): boolean { return root === "std" || root === "core" || root === "alloc"; }
 
 export class Reader {
     tools: Tools;

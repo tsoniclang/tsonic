@@ -222,7 +222,7 @@ export class Links {
 
     finish(this: mut<Links>, error: string, completion: string | null, close: string | null, safety: string): void {
         if (!this.pending()) throw new Error("Missing linkFunction");
-        if (this.applications.count() === 0 && (error === "io" || completion === "io")) {
+        if (this.applications.count() === 0 && (error === "io" || (completion !== null && completion === "io"))) {
             this.nativeIo(rowAt(this.ids, rowCount(this.rows)));
         }
         const conversions = new Run<string>(rowCount(this.values) - this.count, this.count);

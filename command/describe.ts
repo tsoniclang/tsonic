@@ -2,7 +2,7 @@ import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
 import { mismatch } from "../libraries/cargo";
 import { dependency } from "../libraries/tool";
-import { Reader, applicationModules, installedSource } from "../libraries/describe";
+import { Reader, applicationModules, installedSource, standard } from "../libraries/describe";
 import { Fact, InputShape, Item, Library, Omission } from "../libraries/links";
 import { handbook } from "./project";
 
@@ -116,10 +116,10 @@ class Sources {
         return true;
     }
 
-    private references(this: mut<Sources>, folder: string): void {
+    private references(this: mut<Sources>, folder: string, first: uint32): void {
         let dependencies: { module: string, name: string }[] = [];
-        for (const request of this.queue) {
-            const lib: borrow<Library | null> = request.library;
+        for (let i = first; i < this.queue.count; i += 1) {
+            const lib: borrow<Library | null> = this.queue[i].library;
             if (lib === null) continue;
             for (const row of lib.references) dependencies.add({ module: row.module, name: row.name });
             for (const row of lib.forwards) dependencies.add({ module: row.module, name: row.target });
@@ -128,6 +128,7 @@ class Sources {
     }
 
     files(this: mut<Sources>, reader: mut<Reader>, question: Question, answer: mut<Answer>): boolean {
+        const first = this.queue.count;
         let modules: string[] = [];
         let selected = new Map<string, string>();
         for (const use of question.uses) {
@@ -150,7 +151,7 @@ class Sources {
                     answer.refuse("RUST_LINK", result[0]);
                     return false;
                 }
-                let lib = installedSource(question.folder, result[1], use.folder, file, reader);
+                let lib = installedSource(question.folder, result[1], file, reader);
                 selected.set(file, lib.module);
                 if (!this.file(reader, question.folder, move(lib), answer)) return false;
             }
@@ -160,7 +161,7 @@ class Sources {
             while (libs.count !== 0) if (!this.file(reader, question.folder, libs.remove(libs.count - 1), answer)) return false;
             reader.sources = move(modules);
         }
-        this.references(question.folder);
+        this.references(question.folder, first);
         for (const use of question.uses) {
             const file = use.source;
             if (file === null) continue;
@@ -199,6 +200,7 @@ class Sources {
             for (const row of lib.forwards) this.ask(folder, row.module, row.target);
             this.queue[i].library = move(lib);
         }
+        this.pending = [];
         return true;
     }
 
@@ -306,6 +308,16 @@ class Sources {
     }
 }
 
+function ask(sources: mut<Sources>, question: Question, standards: boolean): void {
+    for (const use of question.uses) {
+        if (use.source !== null || standard(use.specifier.split("::")[0]) !== standards) continue;
+        // A package prefix can reach us when shared did not find the module.
+        if (use.specifier.replaceAll("::", "").contains(":")) continue;
+        if (use.names.count === 0) sources.ask(use.folder, use.specifier, "");
+        for (const name of use.names) sources.ask(use.folder, use.specifier, name);
+    }
+}
+
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
     if (question.library && question.uses.count === 0) return;
     const reason = mismatch(question.folder, reader.files);
@@ -313,13 +325,11 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     reader.partial = true;
     for (const name of question.members) reader.members.add(name);
     let sources = new Sources();
-    if (!sources.files(reader, question, answer)) return;
-    for (const use of question.uses) {
-        if (use.source !== null) continue;
-        // A package prefix can reach us when shared did not find the module.
-        if (use.specifier.replaceAll("::", "").contains(":")) continue;
-        if (use.names.count === 0) sources.ask(use.folder, use.specifier, "");
-        for (const name of use.names) sources.ask(use.folder, use.specifier, name);
-    }
+    // Signatures in other crates can use private imports of the selected
+    // standard declarations. Resolve those identities before reading the users.
+    ask(sources, question, true);
+    if (!sources.read(reader, answer)) return;
+    ask(sources, question, false);
+    if (!sources.read(reader, answer) || !sources.files(reader, question, answer)) return;
     if (sources.read(reader, answer)) sources.write(question, answer);
 }
