@@ -10,7 +10,8 @@ import type { Selection } from "@program/targets/selection/selection";
 import { BrokerCalls } from "../../tree/binding.js";
 import { BodyList } from "@program/rows/body-list";
 import { written } from "@program/rows/order";
-import type { BrokerPlan } from "@program/targets/selection/wait";
+import type { OperationId } from "@core/operations/operation";
+import type { BrokerPlan, EventPlan } from "@program/targets/selection/wait";
 
 // Keep only the checked identities. The command retains its owned plan.
 export class BrokerEntries implements ImplicitlyCopyable {
@@ -35,25 +36,35 @@ export class BrokerEntries implements ImplicitlyCopyable {
     }
 }
 
-// The entry is ordinary code. Anchor the generated calls to its first
-// reached operation. Only demand for that exact body activates them.
+// Only demand for the exact entry activates its provider calls.
+function first(program: Program, bodies: BodyList, number: uint32): OperationId | null {
+    const code = bodies.code(program, number);
+    const order = written(code.body, code.body.root);
+    for (let i: uint32 = 0; i < order.count(); i += 1) {
+        const id = order.at(i);
+        if (code.reached(id)) return id;
+    }
+    return null;
+}
+
 export function requests(program: Program, broker: BrokerEntries | null, reports: Reports | null,
-    adapters: mut<Map<uint32, uint32>>): Providers {
+    adapters: mut<Map<uint32, uint32>>, events: EventPlan | null): Providers {
     let providers = new Providers();
+    const bodies = new BodyList(program);
+    if (events !== null) {
+        const number = bodies.instance(events.eventOwner);
+        const id = first(program, bodies, number);
+        if (id !== null) providers.operation(number, id, events.offer);
+    }
     if (broker !== null) {
-        const bodies = new BodyList(program);
         const number = bodies.instance(broker.readyWhile);
-        const code = bodies.code(program, number);
-        const order = written(code.body, code.body.root);
-        for (let i: uint32 = 0; i < order.count(); i += 1) {
-            const id = order.at(i);
-            if (!code.reached(id)) continue;
+        const id = first(program, bodies, number);
+        if (id !== null) {
             providers.operation(number, id, broker.handle);
             providers.operation(number, id, broker.wake);
             providers.operation(number, id, broker.wait);
             providers.operation(number, id, broker.cancel);
             providers.operation(number, id, broker.shutdown);
-            break;
         }
     }
     if (reports === null) return move(providers);

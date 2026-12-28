@@ -12,7 +12,7 @@ internal static partial class M0 {
     internal static Fault.Site CheckSite(uint id) => id == 7 ? new(1, id, "source.ts", 11, 14)
         : throw new global::System.InvalidOperationException();
 }`);
-        for (const path of ["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Boundary.cs"]) all.add(path);
+        for (const path of ["text/Text.cs", "text/Boundary.cs"]) all.add(path);
     }
     for (const name of all) {
         let text = readFileSync("src/runtime/" + name, "utf8");
@@ -40,5 +40,5 @@ internal static partial class M0 {
     }
 }
 
-export const tasks = ["Fault.cs", "collections/Items.cs", "sharing/Uncaught.cs",
-    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Task", "Wait"].map(name => "async/" + name + ".cs")];
+export const tasks = ["Fault.cs", "collections/Items.cs", "sharing/Uncaught.cs", "text/Message.cs", "storage/Loan.cs",
+    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Registration", "Slots", "Task", "Wait"].map(name => "async/" + name + ".cs")];

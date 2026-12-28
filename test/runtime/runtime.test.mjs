@@ -339,29 +339,6 @@ static class Probe {
 }`);
 });
 
-test("background failure is delivered on the dispatcher outside the initiating statement", () => {
-    run(tasks, `using System;
-using System.Threading.Tasks;
-namespace Tsonic.Generated;
-static class Probe {
-    static void Main() {
-        bool delivered = false;
-        int owner = Environment.CurrentManagedThreadId;
-        Loop.Run(() => {
-            var service = typeof(Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>);
-            var install = (Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>)Loop.Current.GetService(service)!;
-            install(() => {}, () => {}, _ => false,
-                error => delivered = error.Message == "late" && owner == Environment.CurrentManagedThreadId);
-            var body = new Execution<int,PlainItems<int>>();
-            var job = body.Attach(Task.FromException<int>(new Fault("late")));
-            job.Background();
-            if (delivered) throw new Exception();
-        });
-        if (!delivered) throw new Exception();
-    }
-}`);
-});
-
 test("a cursor holds its unopened inputs and disposes only the parked producer", () => {
     run([...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"], `using System;
 using System.Collections.Generic;

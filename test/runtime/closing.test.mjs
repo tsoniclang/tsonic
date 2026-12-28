@@ -151,7 +151,7 @@ class Probe
 const shutdown = `using System;
 using System.IO;
 using System.Threading.Tasks;
-using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
+using Register = System.Action<System.Action,System.Action>;
 namespace Tsonic.Generated;
 
 class Probe
@@ -167,8 +167,8 @@ class Probe
         }
     }
     static void Start(int n) => new Execution<int,Result>().Attach(Task.FromResult(n)).Background();
-    static void Install(Action last, Func<Exception,bool> listener) =>
-        ((Register)Loop.Current.GetService(typeof(Register))!)(() => {}, last, listener, _ => false);
+    static void Install(Action last) =>
+        ((Register)Loop.Current.GetService(typeof(Register))!)(() => {}, last);
     static void Failed(Action entry, string text)
     {
         var stream = new StringWriter();
@@ -185,30 +185,22 @@ class Probe
     static void Main()
     {
         Failed(() => Start(3), "result");
-        Failed(() => { Install(() => {}, _ => throw new Fault("handler")); throw new Fault("first"); }, "handler");
         Failed(() => new Execution<int,Result>().Attach(Task.FromException<int>(new Fault("background"))).Background(), "background");
         ends = 0;
-        Loop.Run(() => Install(() => Start(1), _ => false));
+        Loop.Run(() => Install(() => Start(1)));
         if (ends != 2) throw new Exception("jobs started by handler end");
-        Failed(() => Install(() => Start(3), _ => false), "result");
-        int offers = 0;
-        Loop.Run(() => Install(() => {
-            Loop.Current.Post(_ => throw new Fault("posted"), null);
-            Start(2);
-        }, error => { ++offers; return error.Message == "posted"; }));
-        if (offers != 1) throw new Exception("dropped late listener");
+        Failed(() => Install(() => Start(3)), "result");
     }
 }`;
 
 const sequences = [...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"];
 test("close claims each frame before its outstanding work and consumes only unread yields", () => run(sequences, flow));
 test("disposal gives the request exhaustion and the closer its error", () => run(sequences, requests));
-test("background failures, failing listeners and work from handler ends use the program result", () => run(tasks, shutdown));
+test("background failures and work from handler ends use the program result", () => run(tasks, shutdown));
 
 const listeners = `using System;
 using System.IO;
 using System.Threading.Tasks;
-using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
 namespace Tsonic.Generated;
 
 class Probe
@@ -226,7 +218,7 @@ class Probe
         finally { trace += self.Interrupted ? "close" : "end"; }
     }
 
-    static void Scenario(bool accept, bool main, bool join)
+    static void Scenario(bool main, bool join)
     {
         var saved = Console.Error;
         var errors = new StringWriter();
@@ -236,11 +228,6 @@ class Probe
             Console.SetError(errors);
             int status = Loop.MainProgram(() => {
                 var loop = Loop.Current;
-                if (accept)
-                {
-                    var install = (Register)loop.GetService(typeof(Register))!;
-                    install(() => {}, () => {}, error => { trace += error.Message; return true; }, _ => false);
-                }
                 var signal = new TaskCompletionSource<int>();
                 var frame = new Execution<int,PlainItems<int>>();
                 if (!main) new Execution<int,PlainItems<int>>().Attach(Task.FromException<int>(new Fault("fail"))).Background();
@@ -250,8 +237,7 @@ class Probe
                 save.Background();
                 if (main) throw new Fault("fail");
             });
-            if (accept && (status != 0 || trace != "failsaveend" || errors.ToString() != "")) throw new Exception(trace);
-            if (!accept && (status != 1 || trace != "close" || errors.ToString() != "Error: fail" + Environment.NewLine))
+            if (status != 1 || trace != "close" || errors.ToString() != "Error: fail" + Environment.NewLine)
                 throw new Exception(trace + errors);
         }
         finally { Console.SetError(saved); Environment.ExitCode = 0; }
@@ -259,16 +245,13 @@ class Probe
 
     static void Main()
     {
-        foreach (bool accept in new[]{true,false})
-        {
-            Scenario(accept, false, false);
-            Scenario(accept, true, false);
-            Scenario(accept, false, true);
-        }
+        Scenario(false, false);
+        Scenario(true, false);
+        Scenario(false, true);
     }
 }`;
 
-test("accepted main and background failures drain siblings, refusal closes them and a pending main", () => run(tasks, listeners));
+test("refusal closes siblings and a pending main without an installed registry", () => run(tasks, listeners));
 
 const synchronous = `using System;
 using System.Collections.Generic;

@@ -2,7 +2,7 @@
   "approved": [
     ["src/runtime/Fault.cs", 28, "c085e4cd3156a96db715070abb89ec0853d7e26e700d3f64085158d4a1575f47", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
     ["src/runtime/async/Events.cs", 172, "0d4cd46f2bf16573b1f5b74bf8521d5038e0e5cf44c328f04e4d10dcda462596", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
-    ["src/runtime/async/Loop.cs", 294, "ccf0485828858088b2be63d297daec392534d320f1c5bf7d43b17d4c8823e561", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
+    ["src/runtime/async/Loop.cs", 280, "fb84d063b2e795b11c78ab9207f7ae4e32e34fb9ac4653da9b13b68ec13868d0", "Jeswin, Ada and Claude, 28 December 2026. Decision 242 on native-v2.patch (SHA-256 e013f2419a69b68039c0de4de0d5553d28f2c701583823a868d5ec7896a34e14). Checked failure dispatch and two lifecycle callbacks."],
     ["src/runtime/async/Registration.cs", 99, "1d65b9af0948f292df4a7b22a32473531093f17e267417fca0461e2643401361", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
     ["src/runtime/storage/Endpoint.cs", 129, "ca1b559d91137eedcd2a6d2802d85c3fcd643c5f6f41e4cc433524fa364811de", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."]
   ],

@@ -5,7 +5,7 @@ import { plainSource } from "../printer/plain.js";
 import type { Struct } from "../tree/item.js";
 import { reportSource } from "../printer/runtime/reports.js";
 import { processCells } from "../printer/runtime/operations.js";
-import { installedBroker } from "../printer/runtime/executor.js";
+import { installedBroker, installedOffer } from "../printer/runtime/executor.js";
 import { retained } from "../emit/slots/retained.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
@@ -167,6 +167,12 @@ function providers(project: mut<CSharpProject>, symbols: Symbols, tree: Tree, us
     const report = failure === null ? reportSource(symbols, tree.adapters, null) : reportSource(symbols, tree.adapters, failure.binding);
     if (!report.isEmpty) project.files.add(new CSharpFile("generated/Report.cs", report));
     if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
+    const events = options.events;
+    if (events !== null) {
+        const binding = installedOffer(symbols, tree, events.eventOwner.position, events.offer.position);
+        if (binding === null) return internal("selected failure dispatcher", null);
+        if (!binding.isEmpty) project.files.add(new CSharpFile("generated/Dispatch.cs", binding));
+    }
     const broker = options.broker;
     if (broker !== null) {
         const binding = installedBroker(symbols, tree, broker.readyWhile.position, broker.calls());

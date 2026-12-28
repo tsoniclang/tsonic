@@ -30,6 +30,11 @@ export function make(text: string, place: string, detail: Detail | null): Report
     return new Report(text, place, detail);
 }`;
 
+const events = `
+export class Registry implements ImplicitlyCopyable {}
+export function registry(): Registry { return new Registry(); }
+export function dispatch(error: owned<Error>, task: boolean): void { throw move(error); }`;
+
 const broker = `
 export class Port implements ImplicitlyCopyable {}
 export class Handle implements Copyable {
@@ -52,6 +57,7 @@ export function installExecutor(folder) {
     mkdirSync(join(lib, "src"), { recursive: true });
     const runtime = {
         package: "runtime-support",
+        events: { module: "support:events", eventOwner: "registry", offer: "dispatch" },
         failure: { module: "support:problem", factory: "make" },
         broker: { module: "support:table", readyWhile: "next", handle: "create", wake: "notify", wait: "park", cancel: "cancel", shutdown: "retire", idle: "idle" }
     };
@@ -61,6 +67,7 @@ export function installExecutor(folder) {
     }));
     writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "runtime-support", version: "1.0.0" }));
     writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "support:", targets: ["csharp"] }));
+    writeFileSync(join(lib, "src/events.ts"), events);
     writeFileSync(join(lib, "src/problem.ts"), failure);
     writeFileSync(join(lib, "src/table.ts"), broker);
     writeFileSync(join(lib,"src/table.rules.json"),JSON.stringify({

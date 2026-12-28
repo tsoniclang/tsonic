@@ -5,4 +5,5 @@ import { Fields } from "@command/settings/fields";
 export function configure(own: mut<Fields>, plan: mut<Plan>): void {
     readExports(own, plan);
     plan.requestBroker("@tsonic/csharp");
+    plan.requestOffer("@tsonic/csharp");
 }

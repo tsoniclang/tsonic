@@ -56,7 +56,7 @@ static class Probe {
 test("program lifecycle reopens idle work, closes once and reports failures", () => {
     run(tasks, `using System;
 using System.Threading;
-using Register = System.Action<System.Action,System.Action,System.Func<System.Exception,bool>,System.Func<System.Exception,bool>>;
+using Register = System.Action<System.Action,System.Action>;
 namespace Tsonic.Generated;
 static class Probe {
     static Register Install => (Register)Loop.Current.GetService(typeof(Register))!;
@@ -69,25 +69,14 @@ static class Probe {
             Install(() => {
                 trace += "b";
                 if (trace == "b") loop.Post(_ => trace += "w", null);
-            }, () => { trace += "e"; loop.Post(_ => trace += "x", null); }, _ => false, _ => false);
-            try { Install(() => {}, () => {}, _ => false, _ => false); throw new Exception(); }
+            }, () => { trace += "e"; loop.Post(_ => trace += "x", null); });
+            try { Install(() => {}, () => {}); throw new Exception(); }
             catch (InvalidOperationException e) when (e.Message.Contains("already registered")) {}
             Environment.ExitCode = 13;
         });
         if (trace != "bwbec" || code != 13) throw new Exception(trace);
         Environment.ExitCode = 0;
-        trace = "";
-        Loop.Run(() => {
-            Install(() => trace += "b", () => trace += "e", _ => {trace += "u"; return true;},
-                _ => {trace += "r"; return false;});
-            Loop.Current.Reject(new Fault("rejected"));
-        });
-        if (trace != "rube") throw new Exception(trace);
         if (Loop.MainProgram(() => { throw new Fault("no handler"); }) != 1) throw new Exception();
-        if (Loop.MainProgram(() => {
-            Install(() => {}, () => {}, _ => throw new Fault("handler"), _ => false);
-            throw new Fault("initial");
-        }) != 1) throw new Exception();
         Environment.ExitCode = 0;
     }
 }`);

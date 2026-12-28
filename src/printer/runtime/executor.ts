@@ -55,3 +55,27 @@ export function installedBroker(symbols: Symbols, tree: Tree, trigger: uint32, b
     }
     return null;
 }
+
+export function installedOffer(symbols: Symbols, tree: Tree, owner: uint32, offer: uint32): string | null {
+    let active = false;
+    let bound = false;
+    for (const row of tree.methods) {
+        if (row.method === owner) active = true;
+        if (row.method === offer) bound = true;
+    }
+    if (!active) return "";
+    if (!bound) return null;
+    const lines: string[] = [
+        "#nullable enable",
+        "namespace Tsonic.Generated;",
+        "internal sealed partial class Loop",
+        "{",
+        "    static partial void Dispatch(ErrorValue error, bool task, ref bool accepted)",
+        "    {",
+        `        M0.${symbols.method(offer)}(error, task);`,
+        "        accepted = true;",
+        "    }",
+        "}"
+    ];
+    return lines.join("\n") + "\n";
+}
