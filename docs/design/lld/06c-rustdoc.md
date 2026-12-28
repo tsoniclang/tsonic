@@ -143,3 +143,20 @@ needs a representation change. Keep the independent transfer checks.
 Publish both ImplicitlyCopyable and Plain on a proven record. Shared
 checks its fields and the programmer's use of the type. Exercise a nested
 record, a fixed byte array and a Copy record with private state.
+
+## 8. Implementing type and trait arguments
+
+An implementation listed on a rustdoc item can mention that item only as
+an argument. Admit its members and trait evidence on the type named by
+the implementation's for field. Compare definition identities, including
+through a public re-export. The source and destination of a conversion
+are distinct. Do this before testing for overload collisions.
+
+When the trait has type arguments, print the corresponding inference
+positions in the qualified member path. Let Rust infer them from the
+selected signature. Accept only a nonempty comma-separated list of
+underscores here, with no other extension of provider path grammar.
+Keep the declaration's argument and return types and the chosen receiver.
+Exercise both directions between File and OwnedFd and the conversion
+from a UnixStream. An implementation on a different type must supply no
+method or capability on the argument type.
