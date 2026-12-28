@@ -47,7 +47,20 @@ const remaining = [
 ];
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
-checkTargetFiles(root, []);
+checkTargetFiles(root, [
+    ...["rust", "mojo"].map(target => ({
+        path: `common/src/tasks.${target}.ts`,
+        decision: "Core 2026-12-28 A-2449. Select the ordinary loop for microtask and uncaught.",
+        measurements: "Two named re-exports, four functions, zero bodies and no additional queue.",
+        tests: "Part 9 suspension traces, registration failure and microtask order."
+    })),
+    {
+        path: "common/src/timers/wait.csharp.ts",
+        decision: "Core 2026-12-28 A-2447. C# owns the alarm on its runtime.",
+        measurements: "One call to platform:timer.start. No additional subscription.",
+        tests: "Contract demand, zero delay, reference changes and cancellation."
+    }
+]);
 checkNativeFiles(root, approved, remaining);
 if (process.argv.includes("--publish")) {
     const folder = process.cwd();

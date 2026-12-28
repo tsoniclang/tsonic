@@ -17,7 +17,7 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Read the current or parent process id from the OS.",
-        "demand": "common/src/process/current.ts#processNumber"
+        "demand": "common/src/process/greeting.ts#processNumber"
     },
     "identityNumber": {
         "inputs": [{"name": "user", "type": "boolean", "mode": "read", "escapes": false}, {"name": "effective", "type": "boolean", "mode": "read", "escapes": false}],
