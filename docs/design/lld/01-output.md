@@ -177,6 +177,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           variable.ts           where the variable of each slot is declared
         values/               operations on values and places
           arm.ts                an owned value as an arm of a union
+          choice.ts             typed scalar alternatives and conversion (not written yet)
           array.ts              arrays and lists from their elements
           constant.ts           constants in place and of a module
           guard.ts              the statements around the body of a `try` with a finalizer
@@ -366,7 +367,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/releases` | `ending.ts`, `flags.ts`, `handler.ts`, `release.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `access.ts`, `field.ts`, `incoming.ts`, `literal.ts`, `moved.ts`, `operand.ts`, `plan.ts`, `point.ts`, `store.ts`, `variable.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
-| `src/emit/values` | `arm.ts`, `array.ts`, `constant.ts`, `guard.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` |
+| `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `guard.ts`, `number.ts`, `pattern.ts`, `place.ts`, `shared.ts`, `text.ts`, `union.ts`, `unknown.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts` |
@@ -429,7 +430,6 @@ A function value uses its named dispatch struct as described in [part 4](04-func
 Represent the optional caller slot, a callable parameter and a typed nested function with its capture conventions in the tree. Part 5 §§2,7 owns their choice. A nested function has its own binding scope. After any raises clause, print a read capture for an immutable input and change access only where permitted. Never store fragments of native code.
 
 ## 5. Printer
-
 - Indentation of four spaces, one statement on a line, parentheses only where they are needed. `mojo format` is not run: it would add a tool to step 1 and changes nothing in the meaning.
 - **A comparison inside another one always has parentheses.** `a < b < c` compares twice in Mojo.
 - **A literal has no type of its own** and is exact without a limit, so `emit` gives one of two literals a type: `Int32(1) + 2`.

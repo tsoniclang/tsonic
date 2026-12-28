@@ -82,6 +82,8 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 **Absence.** `Optional[T]` keeps absence inside the value for `String`, `List`, `Span` and pointers, so `string | null` has 24 bytes like `string`. `int32 | null` has 8 bytes. `null` inside `null` cannot exist in Tsonic. `Unknown | null` is an `Optional` of the struct for `Unknown`, so the two empty states stay apart.
 
+**Scalar alternatives.** [Lowering §15](../lowering.md#15-host-unions-of-distinct-scalar-types-2) gives the host form. Store a single native `Variant` and retain the type of each alternative through testing, reading and widening. The managed storage and release rules below do not apply to it. The enclosing value supplies implicit copying.
+
 **Other unions.**
 
     struct Union_1(Movable):
@@ -103,7 +105,6 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 | Other form | Why it is not used |
 | --- | --- |
-| `Variant` of Mojo | It has the same size, 32 bytes for `String \| int32` (P9). But it chooses the arm by its type, offers no test for several arms at once, and its tag is the position in its own list of types, so it changes when a union gets wider. |
 | `union` and `enum` of Mojo 1.3.0 | An arm that cannot be copied cannot be moved out (P9). The release notes of 1.3.0 call the layout of a `union` unstable. |
 
 **A field that several members have** (`SharedStep`) is one branch on the tag for each read or for each loan, and the loan then has the address of the field. If all members that are left have the field at the same address, the branches are equal and the optimizer of Mojo can join them. Our code does not compute offsets for this.
