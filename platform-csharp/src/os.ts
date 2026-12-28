@@ -6,3 +6,17 @@ export function targetArchitecture(): string {
 }
 
 export function processors(): uint32 { return uint32(Environment.ProcessorCount()); }
+
+export type InterfaceAddress = {
+    owner: uint32,
+    family: int32,
+    address: string,
+    netmask: string,
+    mac: string,
+    internal: boolean,
+    scope: uint32 | null
+};
+
+export type Interfaces = { names: string[], rows: InterfaceAddress[] };
+
+export { networkSnapshot } from "./os/interfaces";
