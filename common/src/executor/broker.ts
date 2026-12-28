@@ -163,7 +163,7 @@ function deliver(batch: Ticket[], failure: owned<Error | null>): void {
     }
 }
 
-function retire(broker: Broker, error: owned<Error>, ending: boolean): void {
+function retire(broker: Broker, error: owned<Error | null>, ending: boolean): void {
     let pending: Ticket[] = [];
     {
         using guard = broker.book.lock();
@@ -172,10 +172,14 @@ function retire(broker: Broker, error: owned<Error>, ending: boolean): void {
         guard.value.budget = 0;
     }
     try { broker.retire(); }
-    finally {
+    catch (secondary) {
+        // Shutdown alone has no earlier registration or driver failure.
+        if (error === null) throw move(secondary);
+    } finally {
         if (pending.count > 0) {
-            const message = error.message;
-            pending[0].resume(move(error));
+            const message = error === null ? "Executor ended" : error.message;
+            if (error === null) pending[0].resume(new Error(message));
+            else pending[0].resume(move(error));
             for (let i: uint32 = 1; i < pending.count; i += 1) pending[i].resume(new Error(message));
         }
     }
@@ -274,5 +278,5 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
 
 export function shutdown(): void {
     const owner = slot<Broker>(create);
-    retire(owner.value, new Error("Executor ended"), true);
+    retire(owner.value, null, true);
 }
