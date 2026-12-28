@@ -438,29 +438,12 @@ identity uses the live thread, independent of managed task ids. Never infer
   uses ordinary increments. Across threads use a compare-exchange loop
   for acquisition, interlocked release and safe publication. A transfer
   never increments a count. A GC reference grants no thread right.
-* Each atomic creation allocates one platform StrongBox of int for
-  Boolean and integers through 32 bits, or long for 64 bits. The
-  single-field ValueTuple around that reference is the value passed
-  through struct-constrained storage such as Shared. No second allocation,
-  counter or runtime wrapper. Copies of a handle refer to the same word.
-  Store Boolean as zero or one. Use signed or unsigned widening for
-  narrow integers and unchecked numeric conversion for equal-width
-  unsigned bits. Reverse the conversion on the observed word.
-* Select a typed atomic operation from the built-in before printing.
-  Use SharedOwners.reached for the closed cell type. Only an unexposed
-  load or store may access the field directly. For exposed cells use
-  Interlocked.CompareExchange with zero comparand and zero replacement
-  for a load and Interlocked.Exchange for a store. Use the same word
-  for every access. Never reinterpret a field or split a concurrent update.
-* For compareExchange evaluate the receiver, expected and desired once
-  in that order, on a mismatch too. Call Interlocked.CompareExchange
-  with the word by ref and named arguments comparand then value.
-  The operation returns the old word and writes only on equality.
-  It is strong and sequentially consistent, including for local cells.
-  A failed argument leaves the operation unperformed. No operation
-  suspends, retains an argument or raises a language fault.
-  Test success, mismatch, equal replacement, operand failure, shared
-  identity, Boolean and the top unsigned bit under checked arithmetic.
+* For the [ordered operations](05a-executor-boundary.md#ordered-atomic-access)
+  use one StrongBox per cell. A ValueTuple carries its reference in
+  struct-constrained storage. Use int for Boolean and integers through
+  32 bits, long for 64 bits, the native address for a raw pointer and
+  the full integer type for 128 bits. Copies of the handle refer to the
+  same word. No additional owner, counter or release.
 * An exposed mutex has a managed Lock and a typed payload in its cell.
   An unexposed one checks the owner locally. Check reentry before
   entering and record ownership only after success. A guard holds the

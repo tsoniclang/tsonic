@@ -54,6 +54,20 @@ the same checked contract through `external(id)`. Keep selection, adapter
 layout and emission independent of the route. Reject conflicting suppliers
 at admission before choosing a C# form.
 
+For the portable source inventory, key authored modules by their full
+source paths. Require their inline text to equal the UTF-8 file bytes
+after decoding. Apply the same rule to the injected format module.
+Keep the pinned seed inventory separate. Use a module's source identity
+unchanged all the way to bootstrap host selection.
+
+A checked `binds` reference to an explicit native import uses the
+reader's original link id and class identity. The authored declaration
+supplies its contract. Require signature agreement including parameter
+modes and all mandatory reader constraints. Use the nonreceiver input's
+checked bound to choose the [bounded ABI](05a-executor-boundary.md#bounded-native-inputs).
+Keep aliases and independent uses of the imported symbol distinct.
+No new runtime keys, inferred companions or private catalog names.
+
 ## 3. Reading
 3. A .NET namespace is one described module across assemblies. For
    `import { File } from "System.IO"` follow the public type and forwards to
@@ -391,8 +405,8 @@ same SDK metadata, selected identity, conversions and signature checks
 as for a referenced assembly. Restrict each file's exports to the types
 declared there. Add the actual source once to its project. Neither a
 matching stem nor a package name supplies a declaration. A declaration
-without a described operation, a checked runtime binding or a foreign
-binding has no implementation. Report CSHARP_LINK at its use. Keep
+without a described operation, explicit native link, checked runtime
+binding or foreign binding has no implementation. Report CSHARP_LINK at its use. Keep
 package roots for dependencies and native images. Use the shared
 `autoImport` list verbatim, with language defaults only when omitted.
 

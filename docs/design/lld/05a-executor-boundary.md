@@ -134,3 +134,74 @@ submitting thread and fails synchronously. Never retry the operation.
 Exercise dedicated success, void, worker error, dropping before and
 after completion, competing close and completion, and a taken capture.
 Check the pooled result, void, error, close and the caller's thread.
+
+## Ordered atomic access
+
+Use the operation and orders of shared checked-program, Atomic call facts.
+All orders may use sequential consistency. There is no dynamic order
+operand or order switch. Only SharedOwners.reached proving no exposure
+permits a direct load or store. Never remove a reached operation.
+Evaluate receiver, expected and desired once, left to right, including
+on mismatch. Perform the operation only after successful preparation.
+
+* Load an exposed word with Interlocked.CompareExchange against zero
+  and store or exchange with Interlocked.Exchange. Exchange returns the
+  previous word. Use named comparand before value for strong comparison.
+  Return the observed word on both paths. Boolean is zero or one.
+  Keep the original native address in the address field, without an
+  integer conversion or dereference. Reconstruct the typed raw address
+  around the returned address. No additional permission follows.
+* For full 32 and 64 bit words fetchAdd uses Interlocked.Add and subtracts
+  the saved increment from the returned sum in unchecked arithmetic.
+  For a widened word compare-exchange in a loop. Truncate and sign or
+  zero extend the sum before each attempted publication. A competing
+  update supplies the next observed word. Do not repeat any operand.
+  Use unchecked equal-width signed conversions for unsigned bits.
+* For 128 bits serialize operations on one common managed gate, with
+  full barriers around the access. Use the actual Int128 or UInt128
+  throughout. Do not split an operation or invoke user code under the
+  gate. Emit helpers only for reached forms.
+* Exercise success, mismatch, same-value updates, operand failure,
+  Boolean and address transport, narrow wrap followed by comparison,
+  unsigned high bits and concurrent increments under checked arithmetic.
+
+## Bounded native inputs
+
+For shared parts 9 §§6–7 and 14 §4 use the ordinary native import
+and export identity of the checked binding. A name, type or module
+alone grants no rights. See [part 6](06-libraries.md#authored-native-declarations).
+The provider and the generated assembly share these managed operations.
+
+* A mutex offers a condition factory. Its existing protected cell has
+  a zero-initialized 64-bit identity. On first binding reserve a nonzero
+  number from a single process counter and install it by compare-exchange.
+  Never wrap the counter. Concurrent factories prefer the installed
+  number. A condition stores only that number and its own private monitor.
+  There is no reference in either direction and no additional wait set
+  for an unbound lock.
+* An exclusive guard is lent by ref for the duration of the call.
+  Check the live guard and identity before releasing anything. Hold the
+  condition monitor across release and entry to Monitor.Wait. Signal
+  under that monitor with Pulse or PulseAll. Leave the monitor before
+  taking the original lock again in finally. Retry interrupted acquisition
+  before propagating an interruption. Do not exchange the guard, snapshot
+  its payload, run user code while unlocked or expose an unlock primitive.
+  The guard keeps its sole outstanding release on every path.
+* A Fresh call invokes the borrowed body immediately on the caller,
+  with one fresh token. On Receiver hand off a single owned Binding.
+  Its checked closure contains managed storage and evaluated positions
+  for all borrowed paths through join. Never capture an in or ref
+  parameter in an escaping delegate. Preserve the normal exposure,
+  split and ownership proofs. No delegate conversion to a static loan.
+* Reserve a registration before Dedicated.Start. A failed reservation
+  ends the prepared job. After handoff the existing Entry alone claims
+  and ends it on launch failure or worker completion. A scoped worker
+  cannot detach. On either body exit join all in registration order
+  before leaving the enclosing call. Retry interrupted joins. Raise the
+  first failed worker in registration order in place of any pending body
+  error. If all workers succeed resume the body outcome. Nested calls
+  have separate registration lists. Never pump the dispatcher at join.
+* Exercise a wrong guard caught under lock, two wait sets, notification at
+  the release boundary, predicate replacement, late and competing waiters,
+  failed start, borrowed split ranges, nested scopes and reversed failure
+  completion. No extra runtime role identifies a library operation.
