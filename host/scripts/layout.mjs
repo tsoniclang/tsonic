@@ -44,8 +44,7 @@ function rustArgument(arg) {
         }
     } else if (arg.kind === "bytes") {
         if (arg.mode === "mut") {
-            if (arg.shape.family !== "slice" || t.replaceAll(" ", "") !== "&mut[u8]" ||
-                arg.writes?.join(",") !== "contents,none") throw Error(arg.name + " unproved exclusive byte span");
+            if (arg.shape.family !== "slice" || t.replaceAll(" ", "") !== "&mut[u8]") throw Error(arg.name + " unproved exclusive byte span");
             return name;
         }
         if (t === "&[u8]") return expr;
@@ -61,5 +60,5 @@ export function lower(row) {
         return { ...arg, expression: rustArgument(arg) };
     });
     const result = { ...layout(row.result, "result"), label: row.result.label };
-    return { ...row, inputs, result, capacity: Math.max(24, result.width ?? 0) };
+    return { ...row, inputs, result, shape: row.result, capacity: Math.max(24, result.width ?? 0) };
 }

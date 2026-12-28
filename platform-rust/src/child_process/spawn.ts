@@ -19,12 +19,19 @@ export function duplicate(source: int32): File {
     return unsafe(() => File.from_raw_fd(fd));
 }
 
-type Stream = { child: Stdio, parent: File | null };
+function install(command: mut<Command>, target: int32, value: owned<Stdio>): void {
+    if (target === 0) command.stdin(move(value));
+    else if (target === 1) command.stdout(move(value));
+    else command.stderr(move(value));
+}
 
-function stream(mode: string, input: boolean): Stream {
-    if (mode === "inherit") return { child: Stdio.inherit(), parent: null };
-    if (mode === "ignore") return { child: Stdio.null(), parent: null };
+function stream(command: mut<Command>, mode: string, target: int32): File | null {
+    if (mode === "inherit" || mode === "ignore") {
+        install(command, target, mode === "inherit" ? Stdio.inherit() : Stdio.null());
+        return null;
+    }
     if (mode !== "pipe") throw new Error("EINVAL: Invalid child stream mode");
+    const input = target === 0;
     const pair = pipe();
     const reader = pair.first.as_raw_fd();
     const writer = pair.second.as_raw_fd();
@@ -34,7 +41,8 @@ function stream(mode: string, input: boolean): Stream {
     const flags = unsafe(() => fcntl(fd, F_GETFL));
     if (flags < 0) throw IoError.last_os_error();
     if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
-    return { child: move(child), parent: move(parent) };
+    install(command, target, move(child));
+    return move(parent);
 }
 
 function channelFile(channel: Endpoint | null): File | null {
@@ -75,15 +83,9 @@ export function start(plan: Plan): Started {
     let command = new Command(plan.file);
     const channel = channelFile(plan.channel);
     prepare(command, plan, channel);
-    let input = stream(plan.stdin, true);
-    let output = stream(plan.stdout, false);
-    let error = stream(plan.stderr, false);
-    command.stdin(move(input.child));
-    command.stdout(move(output.child));
-    command.stderr(move(error.child));
+    const input = stream(command, plan.stdin, 0);
+    const output = stream(command, plan.stdout, 1);
+    const error = stream(command, plan.stderr, 2);
     const child = command.spawn();
-    return {
-        pid: int32(child.id()), input: move(input.parent),
-        output: move(output.parent), error: move(error.parent)
-    };
+    return { pid: int32(child.id()), input: move(input), output: move(output), error: move(error) };
 }

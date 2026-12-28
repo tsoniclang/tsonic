@@ -484,7 +484,9 @@ Command using the resulting PATH. Do not rewrite the environment to
 insert a default PATH. The current plan supplies no user or group fields.
 
 Use standard library pipes. Keep only the parent end nonblocking. Move
-the opposite end into Stdio. Inherit and null use their Stdio operations.
+the opposite end into Stdio. Set the appropriate Command stream
+immediately and return only the parent's File. Leave no moved-out
+record fields at cleanup. Inherit and null use their Stdio operations.
 Only with a channel, duplicate it close-on-exec above descriptors 0 to
 3, retain the owner across spawn, and append TSONIC_PARENT_PID and
 TSONIC_PARENT_FD for the calling process and descriptor 3. Use a single
@@ -524,9 +526,14 @@ The writer needs target-only imports and the direct native error return.
 
 ## P2. Local worker channels and rights
 
-Use std::os::unix::net::UnixStream::pair in worker_threads/native.ts.
-Make each end nonblocking. Convert via OwnedFd into a File and adopt
-once as in §9. Packet contains count and handles. Common owns
+Use libc socketpair in worker_threads/native.ts. UnixStream::pair
+returns two owned fields. Moving either out leaves a hole at cleanup
+under ownership §3. Copying descriptors just to split the tuple adds
+two unnecessary duplicate and close pairs. Instead use an initialized
+two-integer output, then adopt both newly created descriptors into
+Files before any fallible setup. Set SOCK_NONBLOCK and SOCK_CLOEXEC
+at creation on Linux. Set close-on-exec and nonblocking on Darwin
+before publication. Move the Files once into endpoints as in §9. Packet contains count and handles. Common owns
 framing, the sent offset and the right to transfer each endpoint.
 
 A sendmsg uses one iovec over the given byte slice. Acquire a lease on

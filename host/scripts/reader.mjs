@@ -215,8 +215,10 @@ function moduleText(rows, wire) {
 export function readers(files, operations, info) {
     files.set("src/host/wire/fixed.ts", fixed);
     files.set("src/host/wire/reader.ts", cursor);
-    files.set("src/host/wire/response.ts", tickets);
-    files.set("src/host/wire/report.ts", report(info));
+    const response = info ? tickets : tickets.replace('import { failed } from "./report";', "")
+        .replace("if (status === 2) failed(payload);", "if (status === 2) invalid();");
+    files.set("src/host/wire/response.ts", response);
+    if (info) files.set("src/host/wire/report.ts", report(info));
     const modules = new Map();
     for (const [index, row] of operations.entries()) {
         const path = row.parts.join("/");
