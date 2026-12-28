@@ -229,3 +229,33 @@ test("only the native invocation receives the UTF-8 premise", () => {
     const result = execute(folder, compile(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
 });
+
+test("pointer-sized fields preserve their width and sign in both directions", () => {
+    for (const [source, storage, other] of [["uint64", "usize", "isize"], ["int64", "isize", "usize"]]) {
+        const edge = input("edge", `export declare class Record implements ImplicitlyCopyable { length: ${source}; }`);
+        edge.named = [{ name: "Record", id: "edge#Record", facts: { category: "value" } }];
+        const entry = input("entry", `import { Record } from "./edge";
+            export function run(x: mut<Record>, n: ${source}): ${source} {
+                const first = x.length;
+                x.length = n;
+                return first;
+            }`);
+        const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+        assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+        function emit(width) {
+            const options = api.createOptions();
+            api.selectEntry(options, 0);
+            api.linkClass(options, "edge#Record", "native::Record");
+            api.linkTrait(options, "edge#Record", "core::marker::Copy");
+            api.linkField(options, "edge#Record", "length", "length", width);
+            return api.emitRust(checked.program, options);
+        }
+        assert.equal(emit(other).diagnostic.code, "RUST_LINK");
+        const { project, diagnostic } = emit(storage);
+        assert.equal(diagnostic, null);
+        const code = project.files.map(file => file.text).join("\n");
+        assert.ok(code.includes(".r#length"));
+        assert.ok(code.includes(" as " + storage));
+        assert.ok(code.includes(" as " + storage[0] + "64"));
+    }
+});

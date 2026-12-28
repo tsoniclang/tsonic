@@ -1,3 +1,4 @@
+import { domainInt64, domainUInt64 } from "@names/declarations/standard";
 import { concat } from "../platform/format.js";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Entry } from "@program/rows/boundary";
@@ -211,9 +212,13 @@ function members(program: Program, layout: ClassLayout, id: string, fields: List
             const field = rowAt(fields, j);
             if (field.owner !== id || field.source !== source) continue;
             if (mapped) return false;
-            if (field.storage !== "direct") {
+            const type = program.field(program.at(layout.fields, i)).type;
+            if (field.storage === "usize" || field.storage === "isize") {
+                const domain = program.types.kind(type).domain();
+                if (domain === null || !domain.same(field.storage === "usize" ? domainUInt64 : domainInt64)) return false;
+            } else if (field.storage !== "direct") {
                 if (field.storage !== "raw-result" && field.storage !== "raw-constant") return false;
-                const payload = optionalPayload(program, program.field(program.at(layout.fields, i)).type);
+                const payload = optionalPayload(program, type);
                 if (payload === null || !pointerClass(program, payload)) return false;
             }
             name = field.native;

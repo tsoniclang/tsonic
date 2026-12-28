@@ -1,3 +1,4 @@
+import { fieldWidth } from "./number.js";
 import { Bound, below } from "@core/operations/compute";
 import type { OperationRow } from "@core/operations/operation";
 import { placeText } from "../frame/link.js";
@@ -102,7 +103,9 @@ function member(tree: mut<Tree>, forms: Forms, value: Id<Expression>, type: Type
     const link = nativeField(forms.program, forms.layout.fields, type, position);
     const name = link === null ? fieldName(forms.program, forms.layout.fields, type, position) : concat("r#", link.native);
     const field = tree.expressions.add(new Field(value, name));
-    return link === null || link.storage === "direct" ? field : tree.expressions.add(new Adapt(field, link.storage));
+    if (link === null || link.storage === "direct") return field;
+    if (link.storage === "usize" || link.storage === "isize") return fieldWidth(tree, field, link.storage === "isize", false);
+    return tree.expressions.add(new Adapt(field, link.storage));
 }
 
 function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression>): Id<Expression> {

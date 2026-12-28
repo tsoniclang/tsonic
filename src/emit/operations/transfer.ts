@@ -1,3 +1,4 @@
+import { fieldWidth } from "../values/number.js";
 import { readPassing } from "@types/rows/type-rows";
 import { FieldStep, type Place, TargetStep } from "@core/storage/place";
 import { detached } from "../slots/space.js";
@@ -14,7 +15,7 @@ import { IdList } from "@base/identity/list";
 import { nativeOwner } from "../../layout/class.js";
 import { absence } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
-import { type Expression, Adapt, Field, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { type Expression, Adapt, Cast, Field, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Installed, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -92,6 +93,9 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
 
 function initialized(tree: mut<Tree>, target: Id<Expression>, value: Id<Expression>): Initialize {
     const row = tree.expressions.at(target);
+    if (is<Cast>(row) && (row.type === "u64" || row.type === "i64")) {
+        return new Initialize(row.value, fieldWidth(tree, value, row.type === "i64", true));
+    }
     if (!is<Adapt>(row) || (row.form !== "raw-result" && row.form !== "raw-constant")) return new Initialize(target, value);
     const form = row.form === "raw-result" ? "raw-store" : "raw-store-const";
     return new Initialize(row.value, tree.expressions.add(new Adapt(value, form)));

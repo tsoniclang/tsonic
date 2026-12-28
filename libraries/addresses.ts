@@ -38,7 +38,10 @@ function plainField(doc: Document, homes: Homes, type: uint32): boolean {
     const row = j.first(type);
     const kind = j.key(row);
     if (kind === "raw_pointer") return true;
-    if (kind === "primitive") return !scalar(j.text(row)).isEmpty;
+    if (kind === "primitive" || kind === "resolved_path") {
+        const primitive = kind === "primitive" ? j.text(row) : doc.primitive(j.field(row, "id"), homes.aliases);
+        if (primitive === "usize" || primitive === "isize") return true;
+    }
     if (kind === "array") return uint32.parse(j.field(row, "len")) !== null && plainField(doc, homes, j.get(row, "type"));
     return addressable(doc, homes, type);
 }
