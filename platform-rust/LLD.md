@@ -52,7 +52,7 @@ directory change and the two distinct process termination operations.
 Observe the current parent at the call. Select credentials by user/group
 and real/effective. Keep group order. Use account lookup for names.
 Each change uses the exact matching kernel operation. Check signal zero
-as an existence observation. Keep the process mask unchanged on a read.
+as an existence observation. Observe the file mask as in §S1.
 
 Resources contains signed user and system CPU microseconds and the
 fourteen remaining signed counters in public order for a process. Use
@@ -247,8 +247,7 @@ immediately and throw that native error. Preserve kind and number.
 * A priority read clears the calling thread's errno immediately before
   getpriority. A result of -1 fails only with nonzero errno. A change
   calls setpriority once. Never read the priority back to infer success.
-* Change a file mask only on a request to set it. Reading must not
-  temporarily alter the permissions of files another thread can create.
+* Use the file mask operations and Darwin restriction of §S1.
 
 Check both identities, zero groups, concurrent group changes, a missing
 process, a permission error, negative priority, a finite zero limit,
@@ -371,9 +370,8 @@ items only in their selected compile-time branches.
 
 Use uname on an initialized native record. Read each bounded name
 through its first zero and validate UTF-8. For systemQuery on Darwin
-use sysctlbyname with one typed value for hw.memsize, kern.boottime or
-vm.loadavg. Check the exact returned byte size, including the scale in
-the last record. Decode no fixed host fields by guessed byte offsets.
+use sysctlbyname with one typed value for hw.memsize or kern.boottime.
+Check the exact returned byte size. Read load averages as in §S1. Decode no fixed host fields by guessed byte offsets.
 
 In date.ts convert signed milliseconds to floor seconds. For an instant
 use the host's reentrant local time conversion with one initialized
@@ -577,7 +575,11 @@ through system/host.linux(). A Darwin observation on Linux fails.
   cleared on this thread and capture it immediately on -1. Return the
   requested priority after a successful set. Read the Linux mask from
   the [Umask field](https://man7.org/linux/man-pages/man2/umask.2.html)
-  in /proc/self/status. Only an explicit change may call umask.
+  in /proc/self/status. On Darwin a read sets 0077 and immediately
+  restores the previous value in the same unsafe scope. This is a
+  platform difference. Concurrent creation can observe the temporary
+  mask. It excludes group and other permissions but can relax owner
+  bits of a stricter mask. The operation is not atomic across threads.
 * Use getpwuid_r for the account and getpwnam_r or getgrnam_r for
   name lookup. Retry ERANGE with a larger live buffer. Reject a null
   result on success as an unknown account. Copy the name, home and
@@ -588,25 +590,30 @@ through system/host.linux(). A Darwin observation on Linux fails.
   link name. Validate lengths. Use a second pass for IP rows and masks,
   including a short Darwin mask with implicit zero suffix. Preserve
   loopback, scope and original row order. Free the list in finally.
-* Read Darwin hw.memsize, kern.boottime and vm.loadavg as in §13.
-  Use the [native load record](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/sysctl.h)
-  with its own scale. Obtain free, inactive and purgeable counts with
+* Read Darwin hw.memsize and kern.boottime as in §13. Require all
+  three getloadavg values. Scale the exact binary values by 2^32,
+  checking range and exact conversion. Use the program's one Mach
+  host port, initialized once. A consistent snapshot with all three
+  free, inactive and purgeable counts needs
   host_statistics64 and page size from sysconf. For processor rows
   check the returned integer count, convert ticks through _SC_CLK_TCK
   to milliseconds and emit zero for the separate IRQ column which
   Darwin includes in other states. Read model and frequency in Hz from
   sysctl, convert speed to MHz. Release the allocated processor array
-  and acquired host port on every exit. Do not guess a missing speed.
+  on every exit. Retain the one host port for the process lifetime. Do not guess a missing speed.
 * Use isatty and TIOCGWINSZ. A nonterminal is absent. A terminal with
   no dimensions has unknown size. Use a single program slot for the
   original stdin termios. Serialize mode changes. Apply cfmakeraw to a
   copy. Save the original only after a successful enable. Restore it on
   disable and shutdown. A failed restore keeps the saved attributes.
 * A signal subscription must restore the old disposition on endpoint
-  retirement. A parent channel must validate the launch, peer and live
-  parent before adoption and retain a death watch. Neither may be
-  approximated by an unchecked raw descriptor. The lifetime owner,
-  the Darwin mask query and missing Mach declarations remain open.
+  retirement. Its endpoint payload is still under review.
+* In system/context.ts accept only an inherited, open Unix stream
+  above the standard streams. Verify the actual parent and its peer
+  PID with SO_PEERCRED on Linux or LOCAL_PEERPID on Darwin. Check the
+  parent again before committing. A mismatch leaves the descriptor
+  untouched. Prevent further inheritance before adopting it once.
+  Channel EOF reports loss of the parent. No separate death watch.
 
 Check the five names, priorities including -1, original and changed
 masks, present and missing accounts, UTF-8 names, loopback, IPv6
