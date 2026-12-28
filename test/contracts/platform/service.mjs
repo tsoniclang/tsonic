@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 
+import { requiredPlatforms } from "../../architecture/demand.mjs";
+
 const root = new URL("../../../common/contracts/", import.meta.url);
 
 function compact(type) {
@@ -23,6 +25,7 @@ export function compareService(result) {
         const rows = JSON.parse(readFileSync(new URL(file, root), "utf8"));
         for (const [name, contract] of Object.entries(rows)) {
             const key = file.slice(0, -5).replaceAll("/", ".") + "." + name;
+            if (!requiredPlatforms(contract).includes("platform-rust")) continue;
             if (contract.owner === "executor" || contract.typeParameters?.length ||
                 contract.inputs.some(part => part.escapes)) continue;
             const item = found.get(key);

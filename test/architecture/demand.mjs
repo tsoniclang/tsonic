@@ -62,9 +62,19 @@ function contract(root, module, name, row) {
     if (!evidence(root, row.demand, module, name)) throw new Error("No consuming call");
 }
 
+export function requiredPlatforms(row) {
+    if (!Object.hasOwn(row, "targets")) return platforms;
+    const names = row.targets;
+    if (!Array.isArray(names) || names.length === 0 || new Set(names).size !== names.length ||
+        names.some(name => typeof name !== "string" || !platforms.includes("platform-" + name))) {
+        throw new Error("Invalid contract targets");
+    }
+    return names.map(name => "platform-" + name);
+}
+
 function contracts(root, errors) {
     const folder = join(root, "common/contracts");
-    const requested = new Set();
+    const requested = new Map();
     for (const file of files(folder, ".json")) {
         const module = relative(folder, file).slice(0, -5);
         const table = JSON.parse(readFileSync(file, "utf8"));
@@ -74,7 +84,7 @@ function contracts(root, errors) {
             const key = module + "#" + name;
             try {
                 contract(root, module, name, item);
-                requested.add(key);
+                requested.set(key, requiredPlatforms(item));
             } catch (error) {
                 errors.push(key + " " + error.message);
             }
@@ -123,9 +133,12 @@ export function checkDemand(root, required = []) {
     const requested = contracts(root, errors);
     const supplied = suppliers(root);
     const pending = [];
-    for (const key of requested) {
+    for (const pkg of required) {
+        if (!platforms.includes(pkg)) throw new Error("Unknown target " + pkg);
+    }
+    for (const [key, targets] of requested) {
         for (const pkg of required) {
-            if (!platforms.includes(pkg)) throw new Error("Unknown target " + pkg);
+            if (!targets.includes(pkg)) continue;
             if (!supplied.has(pkg + "/" + key)) pending.push(pkg + "/" + key);
         }
     }
