@@ -630,7 +630,7 @@ Darwin execution still require integration checks.
 
 ### S4.1. Restore at subscription close
 
-Keep the previous sigaction in the permanent slot. Its presence means
+Keep the owned Previous in the permanent slot. Its presence means
 busy. Start empty and publish only after successful installation.
 Return the drained clone through OwnedFd as one owned File. Endpoint
 adoption, Lease.file and descriptor access use that same type. Existing
@@ -669,16 +669,18 @@ fails before any observation or mutation of the OS.
 Use the ordinary sibling native file rule of Rust part 6. Import
 `../native` from process/signals.ts. Declare install and restore in
 src/native.ts and describe both in src/native.rules.json. Install
-takes two int32 values and returns the previous libc sigaction.
-Restore reads that record for the call only. Both operations may fail
+takes two int32 values and returns Previous. This opaque owner holds
+the exact libc sigaction, including private fields. Store it once in
+the process slot. Restore borrows Previous for the call only and passes
+a reference to its sole private field. Keep the owner on failure. Both operations may fail
 with their native OS error. Neither re-enters Tsonic. The serialized
-caller owns the checks and lifetimes of §S4. Make only these two entries
-pub for rustdoc. Keep the handler private and its bytes unchanged.
+caller owns the checks and lifetimes of §S4. Expose only the two functions and the opaque
+type to rustdoc. Keep the handler private and its bytes unchanged.
 
 Make src/native.rs the library root of the platform_rust crate. Its
 Cargo.toml selects the 2024 edition and libc 0.2. Ship the manifest
 and the offline Cargo.lock with the package. The companion TS and
-rules share the native stem. Check the same 46 lines and approved
+rules share the native stem. Check exactly 47 lines and the approved
 digest at the crate root. No extra native module. Check offline build,
 the package inventory and selection of both functions by the writer.
 
@@ -741,8 +743,8 @@ projection by the reader. No truncated record or unchecked alias.
 
 Keep the signal slot's UnixStream pair together for the process.
 Set both ends nonblocking before publication. Clone the reader with
-try_clone. Pass only the writer descriptor to install. Keep native.rs
-unchanged. Read pending bytes up to WouldBlock before installation,
+try_clone. Pass only the writer descriptor to install. Use the
+opaque disposition of §S4.2. Read pending bytes up to WouldBlock before installation,
 retry EINTR and propagate every other failure. Keep both permanent
 ends live, including on restore failure. Convert an owned stream
 through OwnedFd to File for the unchanged lease projection. No raw
