@@ -62,6 +62,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
 
 function module(row: DescribedModule, answer: mut<Answer>): void {
     answer.module(row.instance, row.specifier, row.module, row.identity.content);
+    if (row.addresses) answer.referRole("Pointer", "pointer.Pointer");
     for (const entry of row.handles) {
         const handle: borrow<DescribedHandle> = entry.value;
         const id = handle.link.id;
@@ -93,7 +94,7 @@ function bounded(row: DescribedFunction, method: boolean, answer: mut<Answer>): 
     if (form === "fresh" || form === "receiver") answer.fact(row.id, "input", 0, "region", form);
     if (form === "exclusive") answer.fact(row.id, "input", 0, "guard", form);
     if (form === "exclusive" || form === "mutex") answer.fact(row.id, "input", 0, "escapes", "no");
-    if (form === "mutex") answer.fact(row.id, "type", 0, "takes", "any");
+    if (form === "mutex" || form === "layout") answer.fact(row.id, "type", 0, "takes", "any");
 }
 
 function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): void {

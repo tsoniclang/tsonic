@@ -4,7 +4,7 @@
 import { dirname } from "node:path";
 import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf } from "./document";
 import { find, Installation } from "./find";
-import { Omission } from "./forms";
+import { Omission, wholeNumbers } from "./forms";
 import { freeName, functionId, modulePath } from "./homes";
 import { Before, CallbackLink, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./overloads";
@@ -96,6 +96,7 @@ export class DescribedModule {
     passed: Map<string, string>;
     handles: Map<string, DescribedHandle>;
     functions: DescribedFunction[];
+    addresses: boolean;
     omissions: DescribedOmission[];
 
     constructor(instance: string, module: string, identity: PackageIdentity, source: string) {
@@ -107,6 +108,7 @@ export class DescribedModule {
         this.passed = new Map<string, string>();
         this.handles = new Map<string, DescribedHandle>();
         this.functions = [];
+        this.addresses = false;
         this.omissions = [];
     }
 }
@@ -288,7 +290,7 @@ export class Descriptions {
             const library = new Library(identity, move(file));
             this.modules.set(module, new DescribedModule(instance, module, identity, specifier));
             for (const name of names) {
-                if (!boundedSource(library.modules[0], name, this.modules[module], reader)) describe(library, module, name, this.modules, reader);
+                if (!sourceDeclaration(library.modules[0], name, this.modules[module], reader)) describe(library, module, name, this.modules, reader);
             }
             return instance;
         } catch (error) {
@@ -544,7 +546,61 @@ function boundedFunction(home: DocModule, row: DocFunction, module: mut<Describe
     return true;
 }
 
-function boundedSource(home: DocModule, name: string, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
+// A typed address in a source binding keeps the nominal role of the installed
+// pointer. Mojo narrows a mutable argument to a read-only origin implicitly.
+function wordType(text: string, path: string, result: boolean): string | null {
+    if (has(wholeNumbers, text) && path === `/std/simd/#${text.lower()}`) return text.lower();
+    if (path !== "/std/memory/pointer/Pointer") return null;
+    const type = typeText(text);
+    if (type === null || type.name !== "Pointer" || type.inputs.count !== 2) return null;
+    const element = type.inputs[0].text();
+    const origin = type.inputs[1].text();
+    if (!has(wholeNumbers, element)) return null;
+    if (origin !== "MutUntrackedOrigin" && (result || origin !== "ImmUntrackedOrigin")) return null;
+    return `Pointer<${element.lower()}>`;
+}
+
+function sourceWords(row: DocFunction): Overload | null {
+    if (row.waits || row.signature.contains(" where ")) return null;
+    if (row.parameters.count > 0) {
+        if (row.parameters.count !== 1 || row.inputs.count !== 0 || row.result !== "UInt64" || row.resultPath !== "/std/simd/#uint64") return null;
+        const parameter: borrow<DocParameter> = row.parameters[0];
+        if (parameter.inferred || parameter.given || parameter.path !== "/std/traits/anytype/AnyType") return null;
+        return new Overload("<T extends Plain>(): uint64", "layout", [""], [], false);
+    }
+    const result = row.result.isEmpty ? "void" : wordType(row.result, row.resultPath, true);
+    if (result === null) return null;
+    let address = result.startsWith("Pointer<");
+    let inputs: string[] = [];
+    let conversions: string[] = [];
+    for (const input of row.inputs) {
+        if (!input.positional() || input.convention !== "imm") return null;
+        const type = wordType(input.type, input.path, false);
+        if (type === null) return null;
+        if (type.startsWith("Pointer<")) address = true;
+        inputs.add(`${freeName(input.name)}: ${type}`);
+        conversions.add("");
+    }
+    if (!address) return null;
+    conversions.add("");
+    return new Overload(`(${inputs.join(", ")}): ${result}`, "address", move(conversions), [], false);
+}
+
+function sourceFunction(home: DocModule, row: DocFunction, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
+    const form = sourceWords(row);
+    if (form === null) return boundedFunction(home, row, module, reader);
+    let item = new DescribedFunction(home.path, row, form, "", false);
+    item.boundary = form.form;
+    let link = linked(item.id, home.path, row, "", form);
+    if (form.form === "address") module.addresses = true;
+    else link.boundary = form.form;
+    module.first.set(row.name, item.id);
+    module.functions.add(move(item));
+    reader.links.add(move(link));
+    return true;
+}
+
+function sourceDeclaration(home: DocModule, name: string, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
     if (name.isEmpty || name.startsWith("_")) return false;
     if (module.first.has(name)) return true;
     let matches: uint32 = 0;
@@ -552,6 +608,6 @@ function boundedSource(home: DocModule, name: string, module: mut<DescribedModul
     for (const row of home.functions) if (row.name === name) matches += 1;
     if (matches !== 1) return false;
     for (const row of home.structs) if (row.name === name) return boundedHandle(home, row, module, reader);
-    for (const row of home.functions) if (row.name === name) return boundedFunction(home, row, module, reader);
+    for (const row of home.functions) if (row.name === name) return sourceFunction(home, row, module, reader);
     return false;
 }

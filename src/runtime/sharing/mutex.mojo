@@ -147,17 +147,17 @@ struct WaitSet(Movable):
         self._changed = Condition()
 
     def wait[T: Movable, r: ImmOrigin, exposed: Bool](
-        self, mut guard: Guard[T, r, exposed]
+        self, mut locked: Guard[T, r, exposed]
     ) raises Failure:
-        if cell(guard.mutex[].identity).load() != self._identity:
+        if cell(locked.mutex[].identity).load() != self._identity:
             raise Failure("The guard belongs to another mutex", "")
         var thread = _caller[exposed]()
         # A notifier cannot pass this lock between release and registration.
         self._lock.enter()
-        guard.mutex[].gate.leave()
+        locked.mutex[].gate.leave()
         var status = self._changed.wait(self._lock)
         self._lock.leave()
-        guard.mutex[].gate.enter(thread)
+        locked.mutex[].gate.enter(thread)
         if status != 0:
             raise Failure("Cannot wait on the condition", "")
 

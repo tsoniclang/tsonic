@@ -236,8 +236,11 @@ export class SuppliedLinks {
         replaceRow(this.signatures, last, form);
     }
 
+    layoutQuery(position: uint32): boolean { return rowAt(this.signatures, position) === "layout"; }
+
     compatible(position: uint32, site: External): boolean {
         const form = rowAt(this.signatures, position);
+        if (form === "layout") return !site.signature.receiver && site.signature.inputs.count === 0 && site.application.actuals.count === 1;
         const first: uint32 = site.signature.receiver ? 1 : 0;
         if (site.signature.inputs.count === first) return form === "" || form === "notify";
         const grant = site.rules.input(first).bound;
@@ -362,7 +365,15 @@ export class FunctionLinks {
         return this.wrapped.insert(id.position, input, position) === null;
     }
 
-    parameters(this: mut<FunctionLinks>, program: Program, id: ExternalId, supplied: SuppliedLinks): boolean {
+    parameters(this: mut<FunctionLinks>, program: Program, id: ExternalId, supplied: SuppliedLinks, position: uint32): boolean {
+        // A layout query names its type only in the explicit application.
+        if (supplied.layoutQuery(position)) {
+            if (supplied.explicit.lookup(id.position, 0) !== null) return false;
+            const type = program.at(program.external(id).application.actuals, 0);
+            this.written.insert(id.position, 0, rowCount(this.arguments));
+            appendRow(this.arguments, new NativeParameter(type, false));
+            return true;
+        }
         for (let i: uint32 = 0; ; i += 1) {
             const at = supplied.explicit.lookup(id.position, i);
             if (at === null) return true;
@@ -582,7 +593,7 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
             return new Refusal("MOJO_LINK", "The checked input grant and the native signature disagree", siteOf(program, use.origin));
         }
         result.add(id, rowAt(supplied.rows, found));
-        if (!result.parameters(program, id, supplied)) {
+        if (!result.parameters(program, id, supplied, found)) {
             return new Refusal("MOJO_LINK", "Missing explicit native parameter", siteOf(program, use.origin));
         }
         const inputs = program.external(id).signature.inputs;
