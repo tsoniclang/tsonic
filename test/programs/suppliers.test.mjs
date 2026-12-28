@@ -91,6 +91,11 @@ public static class Wide {
 }`);
     writeFileSync(join(cwd, "src/main.ts"), `import { Wide } from "./Wide.cs";
 import { int128, uint128 } from "lang:numbers";
+import { attr, native } from "lang:attributes";
+attr(native({binds: Wide.Bits, thread: "any", requires: "nothing"}), {n: native({escapes: "no"})});
+declare function bits(n: int128): uint128;
+attr(native({binds: Wide.Signed, thread: "any", requires: "nothing"}), {n: native({escapes: "no"})});
+declare function signed(n: uint128): int128;
 function classify(x: uint128): int32 {
     switch (x) {
         case 0: return 1;
@@ -105,11 +110,11 @@ function overflow(n: uint128): boolean {
 export function main(): void {
     const low: int128 = -170141183460469231731687303715884105728;
     const high: uint128 = 340282366920938463463374607431768211455;
-    const top = Wide.Bits(low);
-    if (top !== (high >> 1) + 1 || Wide.Signed(high) !== -1) throw new Error("sign");
+    const top = bits(low);
+    if (top !== (high >> 1) + 1 || signed(high) !== -1) throw new Error("sign");
     if (top / 18446744073709551616 !== 9223372036854775808 || top % 18446744073709551616 !== 0) throw new Error("divide");
     if (classify(top >> 63) !== 2 || classify(high) !== 3) throw new Error("case");
-    if (!overflow(high) || Wide.Bits(-1) + 1 !== 0) throw new Error("add");
+    if (!overflow(high) || bits(-1) + 1 !== 0) throw new Error("add");
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 30000});

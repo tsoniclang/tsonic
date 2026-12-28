@@ -33,21 +33,24 @@ export function noCondition(source: Assembly, owner: string, parent: uint32, res
 }
 
 export function operation(item: mut<Item>, source: Assembly, result: Type, inputs: Type[]): void {
-    item.whole("thread", "any");
     const link: borrow<Link> = item.link;
     if (link.access === "field" && !link.instance && link.field !== 0 && inputs.count === 0 &&
         (source.doc.get(4, link.field, 0) & 80) === 80 && result.name === link.owner &&
         base(source.doc, source.members.names.get(link.owner) ?? 0) === "System.Enum") {
+        item.whole("thread", "any");
         item.whole("fixed", "yes");
         item.whole("fails", "no");
         item.whole("reenters", "no");
         item.whole("requires", "nothing");
         return;
     }
-    item.whole("fails", "yes");
-    let reenters = true;
-    for (const conversion of link.conversions) if (conversion === "ExclusiveGuard") reenters = false;
-    item.whole("reenters", reenters ? "yes" : "no");
+    // A source signature identifies a callable. Its execution policy
+    // is supplied by the bound operation, never inferred from a name.
+    if (!source.project) {
+        item.whole("thread", "any");
+        item.whole("fails", "yes");
+        item.whole("reenters", "yes");
+    }
     const parent = item.link.field === 0 ? item.link.method * 32 : item.link.field * 32 + 1;
     if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");

@@ -13,7 +13,7 @@ import { Nulls } from "./packages/attributes";
 import { annotated } from "./forms";
 import { Item, Fact } from "./links";
 
-export function delegate(type: Type, flags: mut<Nulls>, item: mut<Item>, slot: uint32, names: Spellings): string {
+export function delegate(type: Type, flags: mut<Nulls>, item: mut<Item>, slot: uint32, names: Spellings, authored: boolean): string {
     const name = type.name;
     const action = name === "System.Action" || name.startsWith("System.Action\u0060");
     const result = name.startsWith("System.Func\u0060");
@@ -41,11 +41,13 @@ export function delegate(type: Type, flags: mut<Nulls>, item: mut<Item>, slot: u
         }
         conversions.add(form.conversion);
     }
-    for (const mode of ["during", "later", "foreign", "repeated", "overlapping"]) {
-        item.facts.add(new Fact("input", slot, "calls", mode, ""));
+    if (!authored) {
+        for (const mode of ["during", "later", "foreign", "repeated", "overlapping"]) {
+            item.facts.add(new Fact("input", slot, "calls", mode, ""));
+        }
+        item.facts.add(new Fact("input", slot, "keeps", "yes", ""));
     }
     item.facts.add(new Fact("input", slot, "accepts", "native", ""));
-    item.facts.add(new Fact("input", slot, "keeps", "yes", ""));
     item.link.conversions.add("delegate(" + conversions.join(",") + ")");
     return "owned<(" + args.join(", ") + ") => " + returns + ">";
 }

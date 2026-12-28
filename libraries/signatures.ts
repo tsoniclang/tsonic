@@ -7,7 +7,7 @@ import { Assembly } from "./packages/assemblies";
 import { Document } from "./packages/document";
 import { Signature, Type, fieldType } from "./packages/signatures";
 import { Item, Fact, Link } from "./links";
-import { project, scalar, annotated } from "./forms";
+import { Form, project, scalar, annotated } from "./forms";
 import { operation } from "./guarantees";
 import { callback, delegate } from "./callbacks";
 
@@ -118,7 +118,7 @@ export class Parameters {
         if (this.bounded(item, scope, type)) return;
         if (callback(type)) {
             const position = this.text.count;
-            const signature = delegate(type, flagsOfType, item, position, scope.names);
+            const signature = delegate(type, flagsOfType, item, position, scope.names, source.project);
             for (const arg of type.args) { references(item.link, arg, scope.names); }
             this.labels.add("");
             this.text.add(`arg${position}: ${signature}`);
@@ -219,6 +219,21 @@ function requireStaticUse(source: Assembly, method: uint32, name: string): void 
     }
 }
 
+// A capability's payload is the checked closed type, not an object whose
+// nullability can be changed by nullable metadata on a type parameter.
+function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
+    if (!scope.source.project || type.reference || type.value || (type.definition & 3) !== 0 ||
+        !providerOwner(scope.source.doc, type.definition >> 2)) return annotated(type, true, flags, true, scope.names);
+    if (flags.next() !== 1) throw new Error("A provider owner must have a non-null return guarantee");
+    let args: string[] = [];
+    for (const arg of type.args) {
+        if (!arg.parameter) throw new Error("Expected a provider payload parameter");
+        args.add(arg.name);
+    }
+    const suffix = args.count === 0 ? "" : "<" + args.join(", ") + ">";
+    return new Form(scope.names.name(type.name) + suffix, "owner", false);
+}
+
 export function methodItem(scope: Scope, owner: string, method: uint32, sig: Signature, params: owned<Parameters>): Item {
     const source: borrow<Assembly> = scope.source;
     const name = source.doc.text(6, method, 3);
@@ -239,7 +254,10 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     if (callback(sig.result)) { throw new Error("Unknown callback result lifetime"); }
     references(item.link, sig.result, scope.names);
     let flags = annotations(source, method, row);
-    const result = annotated(sig.result, true, flags, true, scope.names);
+    const result = resultForm(scope, sig.result, flags);
+    if (result.conversion === "owner") {
+        for (let i: uint32 = 0; i < sig.generic; i += 1) item.facts.add(new Fact("type", i, "takes", "any", ""));
+    }
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
     item.id += `:${item.link.signature}:${defaults}`;
     if (params.objectInput) item.id += ":object-handle";

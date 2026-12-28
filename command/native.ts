@@ -63,6 +63,8 @@ export function local(program: Program, selection: CSharpSelection, providers: m
     const selected: borrow<Selection> = selection.selected;
     let images = new Map<string, string>();
     let hasExternal = false;
+    let described = new Set<string>();
+    for (const supplier of names.suppliers) described.add(supplier.id);
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const need = rowAt(selected.demand, i);
         const key = need.subject;
@@ -84,10 +86,7 @@ export function local(program: Program, selection: CSharpSelection, providers: m
             continue;
         }
         hasExternal = true;
-        if (row.rules.described) continue;
-        let linked = false;
-        for (const supplier of names.suppliers) if (supplier.id === row.rules.id) linked = true;
-        if (linked) continue;
+        if (row.rules.described || described.has(row.rules.id)) continue;
         const at = siteOf(program, need.origin);
         output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK",
             `No native binding for ${row.name}. Import the declaring .cs file explicitly.`);

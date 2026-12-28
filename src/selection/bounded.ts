@@ -127,7 +127,7 @@ export function providerAdapter(program: Program, layout: mut<Layout>, row: Exte
         name = "global::" + owner + "." + name;
     }
     if (args.count !== 0) {
-        if (link.instance || args.count !== 1 || program.types.argumentCount(result) !== 1 ||
+        if (link.resultForm !== "owner" || link.instance || args.count !== 1 || program.types.argumentCount(result) !== 1 ||
             !program.types.argument(result, 0).same(program.at(args, 0))) return null;
         const payload = layout.select(program, program.at(args, 0));
         const owner = definition(program, layout, result);
