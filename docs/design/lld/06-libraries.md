@@ -45,7 +45,7 @@ The JS SIMD provider uses typed arrays and separate rounded operations. Memory a
 2. Any other name is looked up as Node does for an `import`, from the folder of the package that asks: once for the file with the types, and once for the file that Node loads. `exports` can name different types for `import` and `require`, and `typesVersions` other ones for a version of TypeScript. The source that asks is a module, so the types for `import` count. The second file is not run. Its format is that of its ending, else the `type` of its package, else whether it has the syntax of a module.
     If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `js:globals` ([part 13 of the design of the language](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md), section 6). The handbook says which package to install.
 3. **Identity:** the name, the version, and the place of the package relative to the folder of the application. Resolve both folders to real paths before computing the relative path. So two copies of one version are two libraries, and the ids do not contain a path of the computer.
-4. **The types of Node in a package.** A package can use `Buffer`, `NodeJS` or a module of Node in its types and not say so with a reference. The same holds for `URL`, `Response` and the other names that Node has in common with a browser. So the types of Node are always there: those of a used module of Node, else those that a package finds, else those of the project. If there are none, the reason for a type that was not found says so.
+4. **The types of Node in a package.** A package must supply the names used by its declarations. Resolve host imports within the declaring package. A missing global type remains unresolved. Never inject all Node names into the project.
 5. **Content:** a digest of `package.json` and of all files with types of this package that were read. `contentOf(origin)` computes it again from the disk, so that the command sees whether a package was changed after it was described.
 
 The shared command in `tsonic/command/package/npm.ts` finds installed
@@ -263,7 +263,7 @@ A declaration that needs more is left out with the reason `not supported yet` an
 - A required field that cannot be declared leaves the whole class out, because no object can be made without it. What uses the class is left out then too, and this is repeated until nothing changes.
 - A field with a list of values has no place for the list. If it is required, it becomes `readonly`: the constructor has the list, and nothing can change the field later. If it is optional, it is left out.
 
-`node-types.test.mjs` gives the frontend everything in Node with these limits.
+`node-types.test.mjs` gives the frontend every declaration used by the Node provider with these limits.
 
 ## 7. Links and calls
 
