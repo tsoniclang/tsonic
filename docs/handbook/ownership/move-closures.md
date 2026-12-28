@@ -109,9 +109,28 @@ export function tickets(): string {
 }
 ```
 
+## Give one call to another function
+
+Use `once` from `lang:ownership` when the receiver may call a function
+at most once. This arrow takes the list when you pass it to `run`.
+It can then hand the whole list to `send`.
+
+```ts {file="once.ts" call="postOnce()" gives="2"}
+function send(items: owned<string[]>): uint32 { return items.count; }
+function run(job: owned<once<() => uint32>>): uint32 { return job(); }
+
+export function postOnce(): uint32 {
+    let items: string[] = ["A", "B"];
+    return run(() => send(move(items)));
+}
+```
+
+Calling `job` a second time is a use after move. If `run` returns without
+calling it, the list is released with the function.
+
 ## Leave every capture ready for reuse
 
-The caller might invoke an arrow again. It cannot move a capture out and leave its place empty, even if this particular caller invokes it once.
+The caller might invoke a repeatable arrow again. It cannot move a capture out and leave its place empty, even if this particular caller invokes it once.
 
 ```ts {file="empty.ts" refused="ARROW02"}
 function send(items: owned<string[]>): void {}

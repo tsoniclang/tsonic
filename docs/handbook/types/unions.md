@@ -31,7 +31,7 @@ The first alternative can start with a vertical bar too. Parentheses group a typ
 type Stock =
     | (int32)
     | never
-    | undefined;
+    | null;
 
 function count(stock: Stock): int32 { return stock ?? 0; }
 
@@ -40,7 +40,7 @@ export function available(): int32 { return count(null); }
 
 ## Handle a missing value
 
-Add `null` to admit absence. The spelling `undefined` denotes the same case. A check on the left of `&&` lets the right side use the present value.
+Add `null` to admit absence. A check on the left of `&&` lets the right side use the present value.
 
 ```ts {file="stock.ts" call='stock()' gives='"empty, 4"'}
 function available(count: int32 | null): string {
@@ -51,7 +51,7 @@ function available(count: int32 | null): string {
 }
 
 export function stock(): string {
-    return available(undefined) + ", " + available(4);
+    return available(null) + ", " + available(4);
 }
 ```
 

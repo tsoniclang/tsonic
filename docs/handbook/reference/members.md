@@ -35,7 +35,7 @@ A character number is a `uint32`. [Character positions](../basics/characters.md)
 
 | Write | Result |
 | --- | --- |
-| `"A".code` | Number of a single character known at compile time |
+| `char("A").code` | Scalar number of a character |
 | `string.fromCode(n)` | String with that character, or `null` for an invalid number |
 | `s.toBytes()` | UTF-8 bytes as `uint8[]` |
 | `string.fromBytes(bytes)` | String decoded from a slice of UTF-8 bytes, or `null` |

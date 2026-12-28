@@ -83,7 +83,7 @@ It is a pattern and a literal in one. The part of the literal is a `RecordSource
         default:                  return "something else";
     }
 
-- A case is `is<T>`, `has<{…}>` or `null` (`undefined` is the same), or a [number or a text](#cases-with-a-value). `is` and `has` in this place always mean the names of the language.
+- A case is `is<T>`, `has<{…}>` or `null`, or a [number or a text](#cases-with-a-value). `is` and `has` in this place always mean the names of the language.
 - If a case tests a type, a shape or absence, the operand must be a place that `is` can narrow. It can be a variable, a field, or an element with a known index. For another expression the message proposes a `const`.
 - The first case that fits is taken. Inside, `x` has only the members that are left for this case. Several cases in a row without statements have one body and the members of all of them. `case is<A>: ;` has a body, an empty one. The last case of a `switch` needs a body.
 - Every member has a case, or `default` stands at the end. A member without a case is an error that names it. A case that takes none of the members that are left, and a `default` for which none is left, are errors that name the case before it which took them. A `has` that takes all members that are left is right here.

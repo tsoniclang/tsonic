@@ -37,7 +37,7 @@ A stable path has a root (local, input or receiver) and a sequence of fields or 
 
 Keep the storage type of the last step and the type of its current view. A test leaves the storage type alone. When one arm remains, an operation on that payload follows an `ArmStep`. A remaining union of multiple arms still uses the union storage. For a replacement, select against the storage type. For a call requesting mutable access, the offered place must have the exact requested storage type or a single proved arm with a replaceable payload of that type. Absence has no such payload ([part 2](02-functions.md)). A variable holding an integer alone cannot back a mutable loan of a nullable integer (ACCESS02).
 
-A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/relations/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` and `undefined` are the same absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
+A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/relations/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` alone denotes absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
 
 ## 4. Facts over control
 

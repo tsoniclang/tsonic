@@ -13,7 +13,7 @@ spec: ["LANGUAGE.md", "VALUES.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"
 | `float16`, `bfloat16`, `float32`, `float64` | `const mass: float64 = 2.5` | [Binary floating-point numbers](../basics/numbers.md#measure-a-fraction) |
 | `boolean` | `const ready = true` | [True or false](../basics/comparisons.md) |
 | `string` | `const city = "Pune"` | [Immutable text](../basics/strings.md) |
-| `null`, `undefined` | `const seat: int32 \| null = null` | Two spellings of [absence](../basics/absence.md) |
+| `null` | `const seat: int32 \| null = null` | The type of [absence](../basics/absence.md) |
 
 A number without a point or exponent usually starts as `int32`. A point or exponent gives `float64`. Keep a type on a value that needs a specific range.
 

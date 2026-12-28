@@ -320,6 +320,19 @@ A scalar carries its domain and exact bits. Constants distinguish scalar, text, 
 
 Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/types/capabilities`, `signatures/types/storage` and `signatures/types/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
+**Absence.** Only `null` denotes absence. Report SYN14 on `undefined` used
+as a name, type, value or case. Recommend `null`. Quoted text and the
+input grammar of a native declaration reader are independent of this rule.
+
+**Qualified value types.** Parse a sequence joined by `&` before `|`.
+Array suffixes bind within each part. A function's result extends to
+the right, so parentheses enclose a function before a qualifier. Keep
+the existing separate list for bounds on type parameters. Resolve
+the markers by declaration identity. Apply [part 9](09-concurrency.md#qualified-values)
+to the resolved operands. Report BOUND01 on an invalid qualifier or base
+including `void & Sendable`. In the latter case explain how to parenthesize
+the function. Resolve `ThreadBound` only as a class marker from `lang:capabilities`.
+
 **Thread claims.** Resolve `Unsafe` as a type-only marker of `lang:unsafe`
 by declaration identity. Only a class claim may apply it, to an unadorned
 thread capability followed by zero or more [conditions](09-concurrency.md#class-claims).

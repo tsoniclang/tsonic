@@ -54,6 +54,34 @@ A function and all arrows inside it are a **group**. `program` finds the arrows 
 
 In `typing/closures/arrows`, `resolveWritten` resolves static arguments before `written(context, node, position)` gives the written type and access of a parameter or result, or null. `signature(context, node, expected, reports)` gives the function type, the node at which it is missing, or that only the result is missing. The caller that decides reports ARROW01. Formation checks the origins of a written result (ORIGIN01) and the required result type of a suspended arrow (SUSPEND01). An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
 
+### Consuming invocation
+
+Resolve `once` by its declaration in `lang:ownership`. It takes one function
+type. Retain the callable signature, origins and thread qualifiers, and add
+the consuming invocation mode to type identity. Preserve it through aliases,
+type application, storage, instantiation and publication. Accept a repeatable
+supplier at a consuming destination using its existing capture and loan facts.
+Refuse the reverse. A consuming callable cannot be copied or invoked on loan.
+
+When an owned destination asks for `once`, check an arrow with the same
+capture transfer as an explicit `move(arrow)`. Inside this body the captures
+are owners. On every exit release exactly those still present. Apply the
+usual restrictions on loans, finishing and partial moves. Restore captures
+on exit only in repeatable bodies. A repeatable input passed to a consuming
+destination keeps its original body contract.
+
+The caller takes the callable before its arguments and prepares a fresh
+owner for the invocation. Preparation failure releases this owner. Invocation
+uses the right once on success and failure. End the prepared owner on both
+paths. Exiting before invocation ends the environment by ordinary release.
+The same move analysis covers a second call, a loop, forwarding and joins
+with a possible call. Require the same at-most-once rule at a native input.
+Use the existing callback time contract. Reject repeated or overlapping use.
+A writer must support moving captures and ending only the remainder. Rust
+can use FnOnce. Other writers use an owning environment with the same
+checked moves and releases. The condition belongs to the callable type,
+independent of the receiving operation.
+
 ## 4. The body of an arrow
 
 The body starts with an empty `Narrowing` and empty `Routes`. `break` and `continue` do not reach a loop outside (LOOP01), and `return` belongs to the arrow. A name from outside has its declared type. What a test outside has shown does not hold inside, because the arrow can run later:
@@ -93,7 +121,7 @@ After the body, `typing/closures/captures` makes one expression in the outer bod
 
 **A value that has to be finished cannot be taken**, because a closure has no point where somebody finishes it. Only the instance knows this for every type, for example for `W<T>` with a field `T`. So it is a rule of `verify/obligations/unfinished` at the `ClosureBuild`: each owned capture whose type names a class that has to be finished is ARROW02 at the use that decided its access, with the declaration of the name. `Capture` has the origin of this use. If the place is itself a capture of the arrow around it, that arrow has the finding and this one has none.
 
-**After each call the captures are whole again.** On every edge out of the root scope of an arrow, a captured value that was moved out must have been replaced, also if an error leaves. Otherwise it is ARROW02 at the exit or at the failing operation, with the declaration. At the end of the body the exit is the closing brace. This is a rule of `verify/checks/ownership`, for the captured slots with an owned content that did not already make the arrow wrong. The slot of such a capture outlives the body: nothing releases it at the end of a call. It has its duty as any slot, so a write in the arrow releases the value that was there.
+**After each repeatable call the captures are whole again.** On every edge out of the root scope of a repeatable arrow, a captured value that was moved out must have been replaced, also if an error leaves. Otherwise it is ARROW02 at the exit or at the failing operation, with the declaration. At the end of the body the exit is the closing brace. This is a rule of `verify/checks/ownership`, for the captured slots with an owned content that did not already make the arrow wrong. The slot of such a capture outlives the body: nothing releases it at the end of a call. It has its duty as any slot, so a write in the arrow releases the value that was there.
 
 LOCAL01, MOVE02, LOAN02 and ACCESS03 at the arrow need nothing new: a capture is a `Borrow` or a `Move` in the outer body, with the arrow as origin. The related positions are those of any other use: the name of a local that has no value, and the field of a hole.
 

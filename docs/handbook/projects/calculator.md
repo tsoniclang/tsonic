@@ -95,7 +95,7 @@ class Parser {
         const start = this.at;
         while (true) {
             const digit = this.at.code;
-            if (digit === null || digit < "0".code || digit > "9".code) {
+            if (digit === null || digit < char("0").code || digit > char("9").code) {
                 break;
             }
             const next = this.at.next();

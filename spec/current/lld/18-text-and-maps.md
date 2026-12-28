@@ -23,8 +23,7 @@ Text, maps and sets share the rules below. See [target coverage](../../../docs/h
 | `for (const c of text)` | each scalar as a `char` |
 | `char("a")` | One Unicode scalar. The argument must be a string literal with exactly one scalar. |
 | `c.code` for a `char` | `uint32`, its scalar number |
-| `c.code8`, `c.code16` | `uint8` or `uint16`, one UTF-8 or UTF-16 unit. Also on known single-character text as for `"a".code`. |
-| `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
+| `c.code8`, `c.code16` | `uint8` or `uint16`, one UTF-8 or UTF-16 unit. |
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
 | `string.fromCode(c)`, `string.fromBytes(data)` | a text, or `null` if the input is not valid. Bytes are UTF-8. `data` is a `Slice<uint8>`, so a whole list or a part of one fits. |
 | `a.toBytes()` | a `uint8[]` in UTF-8 |
@@ -150,15 +149,17 @@ Equality, inequality and all four ordering operations compare two characters
 by scalar value. A switch uses the same values and equality.
 
 A single UTF-8 unit requires a scalar at most U+007F. A single UTF-16 unit
-requires one at most U+FFFF. Apply the text constant rule below also to
-`.code8` and `.code16`. Refuse a known non-fitting value with TEXT01 at the
+requires one at most U+FFFF. For a known `char`, fold all three reads. Refuse a known non-fitting value with TEXT01 at the
 member. On an unknown character use the checked operation at that member,
 with the failure edge and cleanups of part 8. Never truncate or take the
-first unit. The rules for `uint16("😀".code)` and `Position.code` stay intact.
+first unit. The rules for `uint16(char("😀").code)` and `Position.code` stay intact.
 
 **Comparing positions** is a `Compare` with the subject `position`. It can fail, because the texts have to be equal.
 
-**`"a".code`** is a constant. The text has to be known in the checked body: a literal, or a `const` of the body with one. A constant of a module is not known there. Otherwise, and with another number of characters, the report is TEXT01.
+**Text and character access.** At a `string` receiver refuse `code`, `code8`
+and `code16` with TEXT02 even on literals and local constants. Suggest a
+`char` literal or a position. Keep TEXT01 for an invalid scalar literal
+or a character that does not fit in the requested unit.
 
 **Evaluation.** The compiler does all operations of this part. `evaluate/operations/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/operations/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/operations/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in units of the platform that runs the compiler. `offset8`, `at8`, `offset16` and `at16` convert it. It cannot be a constant of a module, because its number would differ between platforms.
 
@@ -188,7 +189,7 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 | --- | --- |
 | `+` with a text and another type | BODY03 at the other operand, with `String` |
 | a value in a template that is no text, number or truth value | BODY03 at the value, with `Scalar` |
-| `"ab".code`, `name.code` with an unknown text | TEXT01 at the member |
+| `"a".code`, `name.code8`, `"ab".code16` on text | TEXT02 at the member |
 | `text.length`, `text[0]` | FIELD04, INDEX02 |
 | `Map<float64, V>`, `Set<Point>`, `Map<K, V>` with an open `K` | MAP01 at the key |
 | `entry` without `.key` or `.value` | MAP02 at the name |

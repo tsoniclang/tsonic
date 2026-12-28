@@ -55,6 +55,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `SYN10` | Complete the [escape](../basics/strings.md) and check the character number. |
 | `SYN11` | Remove the unexpected backslash or write two to keep one. |
 | `SYN12` | Start the result beside `return`. For an empty return, end it with a semicolon. |
+| `SYN14` | Use `null` for absence and choose a different identifier for a binding. |
 | `SYN13` | Finish the regular expression before the line break. |
 | `REG01` | Check the groups, ranges and repetitions of the [pattern](../basics/regular-expressions.md). |
 | `REG02` | Choose from `i`, `m` and `s`. Leave out repeats and any other flags. |
@@ -141,7 +142,8 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `NUM04` | Use a shift count from zero through one less than the operand width. |
 | `INDEX01` | Use a position below the number of elements. |
 | `INDEX02` | Use `uint32` or an [Index](../collections/indexes.md) matching this exact array size. |
-| `TEXT01` | Read `.code` on a single known character. For variable text use a position. |
+| `TEXT01` | Use one Unicode scalar and make sure it fits in the requested unit. |
+| `TEXT02` | Write `char("A").code` for a literal or read the character at a position. |
 | `MAP01` | Choose keys of integer, boolean or string type. |
 | `MAP02` | Read `.key` or `.value` on the map entry. |
 | `RECORD01` | Add the missing field or remove the unexpected one. |

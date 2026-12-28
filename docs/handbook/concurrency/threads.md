@@ -59,6 +59,26 @@ An author who can guarantee the safety of a whole class can import `Unsafe` from
 
 For a generic class, `Unsafe<Sendable, Sendable<K>, Shareable<V>>` promises transfer only when K can be sent and V can be shared. You can still use the class locally with other arguments. A bound on the class itself would apply even to those local uses.
 
+Qualify an interface or function when its concrete implementation will be hidden.
+The compiler checks the supplier when the value enters the interface or function type.
+
+```ts {file="qualified.ts" call="areaOfSquare()" gives="1"}
+import { Sendable, Shareable, ThreadBound } from "lang:capabilities";
+interface Shape { area(): int32; }
+class Square implements Shape { area(): int32 { return 1; } }
+class Window implements ThreadBound {}
+export function areaOfSquare(): int32 {
+    const shape: Shape & Sendable = new Square();
+    const jobs: ((() => void) & Shareable)[] = [];
+    return shape.area();
+}
+```
+
+Parenthesize the function before adding `& Sendable` or `& Shareable`.
+A qualifier on the result alone would describe the wrong value.
+A `Window` can move locally. Its marker keeps it on its thread even if all
+of its fields are numbers. A container holding it inherits that restriction.
+
 Check what an object holds and what its methods can do. Here the caller supplies an unknown function. There is no guarantee that it can run on a different thread.
 
 ```ts {file="printer.ts" refused="SEND01"}
@@ -91,7 +111,9 @@ A class with a cleanup method must also be safe to release on the receiving thre
 | [`Mutex<T>`](locks.md) | Both if `T` can be sent, since only one user gets in |
 | A held lock or a borrow from the caller | Cannot be sent away |
 | Task, sequence or async sequence | Stays on the thread that started it |
-| Function, interface value or `Unknown` | Neither guarantee |
+| Unqualified function, unqualified interface value or `Unknown` | Neither guarantee |
+| Qualified function or interface value | Exactly the listed guarantees |
+| Class marked `ThreadBound` | Neither guarantee |
 | Value from an outside library | Depends on the library's contract |
 
 A worker cannot take over a running [task](async.md). Send it the data and start the task there. A task can keep a value that cannot be sent while it waits because it resumes on its own thread.

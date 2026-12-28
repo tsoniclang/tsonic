@@ -29,7 +29,7 @@ export function total(): Count {
 }
 ```
 
-The words `boolean`, `string`, `null`, `undefined`, `void` and `never` are part of the [type syntax](types.md). Brackets for arrays and lists also have their meaning directly from the syntax.
+The words `boolean`, `string`, `null`, `void` and `never` are part of the [type syntax](types.md). Brackets for arrays and lists also have their meaning directly from the syntax.
 
 ## Choose a number or operation
 
@@ -74,6 +74,8 @@ export function packs(text: string): int32 | null {
 | `Movable` | `T extends Movable` | [Transfer](../generics/capabilities.md) the owner |
 | `Copyable` | `class Point implements Copyable` | Allow `copy` when the [fields permit it](../ownership/copying.md) |
 | `ImplicitlyCopyable` | `T extends ImplicitlyCopyable` | Allow a copy [without an explicit request](../generics/capabilities.md) |
+| `once` | `once<() => int32>` | [Consuming a function](../ownership/move-closures.md) |
+| `ThreadBound` | `class Window implements ThreadBound {}` | [Thread affinity](../concurrency/threads.md) |
 | `Sendable` | `T extends Sendable` | [Transfer to another thread](../concurrency/threads.md) |
 | `Shareable` | `T extends Shareable` | Allow [concurrent read access](../concurrency/threads.md) |
 | `@reference` | Before a class | Give each instance [identity](../ownership/reference.md) |

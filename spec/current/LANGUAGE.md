@@ -132,11 +132,11 @@ list or claim one of its roles.
 | Kind and home module | Canonical spelling and meaning |
 | --- | --- |
 | `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
-| `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
+| `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace`, `once` |
 | `lang:basics` | `char`, `is`, `Task`, `Error` |
 | `lang:collections` | `Slice`, `Map`, `Set` |
 | `lang:sharing` | `Shared`, `Weak` |
-| `lang:capabilities` | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
+| `lang:capabilities` | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `ThreadBound`, `Plain` |
 | `lang:classes` | `reference`, `drop`, `finish` |
 | `lang:sequences` | `Sequence`, `AsyncSequence`, `Index`, `Indexed` |
 | `lang:text` | `RegExp`, `Match`, `Position` |
@@ -149,8 +149,8 @@ list or claim one of its roles.
 | `lang:interop` | `Unknown` |
 
 `lang:defaults` re-exports the first five modules except `bfloat16`.
-These 27 names are in scope when the package leaves out `autoImport`.
-Import the other 51 where needed. `lang:all` re-exports all 78.
+These 28 names are in scope when the package leaves out `autoImport`.
+Import the other 52 where needed. `lang:all` re-exports all 80.
 Both use ordinary exports and introduce no identities. Numeric names
 also supply the conversion functions. Write `@reference`, `@drop` and
 `@finish` with the imported decorators. The names in `lang:ast` describe
@@ -168,8 +168,10 @@ export function next(n: Word): Word { return checked(n + 1); }
 Both follow the same lookup and argument rules. Neither supplies a constructor
 or static methods. Write an `async` function and use `await` to read the result.
 
-`boolean`, `string`, `void`, `never`, `null` and `undefined`, which means the
-same as `null`, are syntax. As a value, `string` has only members, such as
+`boolean`, `string`, `void`, `never` and `null` are syntax.
+Use `null` for absence, both as a type and as a value. The word `undefined`
+cannot name a binding, type or value in ets. A JavaScript declaration reader
+maps a foreign `undefined` to `null` before checking ets. As a value, `string` has only members, such as
 `string.fromCode`.
 
 `_` is syntax **only** in a type pattern at the selected intrinsic; it is
@@ -279,7 +281,7 @@ interface Sized<T = float64> { size(): T; }
 type Table = Map<string, files.Handle[]>;
 type Matrix = float64[4][4];
 type Entry = { name: string; inner: { size: int32 } };
-type Maybe = | (never) | undefined;
+type Maybe = | (never) | null;
 type Change = (value: mut<int32>, other: borrow<string, value>) => void;
 type Joined = origins<View, { left: a; right: { inner: b } }>;
 type Fixed = Buffer<16, -1, true>;
@@ -321,7 +323,7 @@ function statements(x: Cat | Row | null): void {
 
 ```ts
 // Expressions
-const values = f(1, 0xff, 0b1, 0o7, 1.5, 1e3, "text", 'text', true, false, null, undefined, this);
+const values = f(1, 0xff, 0b1, 0o7, 1.5, 1e3, "text", 'text', true, false, null, this);
 const operators = (a + b - c) * d / e % f | g & ~h ^ -i << +j >> k;
 const powers = (-a) ** b ** c >>> d;
 const tests = !(a < b) && c <= d || e > f && g >= h || i === j && k !== l;
@@ -474,6 +476,29 @@ Import `Sendable` and `Shareable` from `lang:capabilities` and `Unsafe` from `la
 `Sendable` covers moving ownership to another thread, including release there.
 `Shareable` covers simultaneous shared access. Ask for either or both independently.
 
+A function value is normally repeatable. `once<() => T>` from
+`lang:ownership` is a function that its owner may call at most once.
+A literal supplied to an owned `once` input captures by value at creation.
+Its body may consume the captures. A repeatable function can supply a
+`once` input. The reverse would let a caller invoke a consumed function.
+See [closures](OWNERSHIP.md#closures).
+
+An interface or function value can carry either guarantee through erasure.
+Write `const s: Shape & Sendable = new Square();` or
+`const jobs: ((() => void) & Sendable)[] = [];`. Write both requirements
+in either order when both are needed. The supplier has to prove each one
+before the concrete type or the function environment becomes hidden.
+`() => void & Sendable` would qualify the result. Parenthesize the function
+to qualify the function itself. An unqualified interface or function does
+not promise either capability. A bound on a generic parameter keeps its
+existing meaning.
+
+Import `ThreadBound` from `lang:capabilities`. A class that implements it
+may move on the same thread but cannot be sent or shared across threads,
+even if its representation consists only of numbers. It cannot also
+claim either permission, checked or trusted. See the
+[transfer rules](lld/09-concurrency.md#qualified-values).
+
 ```ts
 import { Sendable, Shareable } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
@@ -560,7 +585,9 @@ own always has type `string`. There is no conversion from a variable or
 from a number. Compare two characters by scalar value or use character
 cases in a `switch`. Read `c.code` for the `uint32` number. Read `c.code8`
 or `c.code16` only if a single UTF-8 or UTF-16 unit can hold it. See
-[characters and code units](lld/18-text-and-maps.md#1-text).
+[characters and code units](lld/18-text-and-maps.md#1-text). These three
+properties require a `char`. For a single literal write `char("A").code`.
+For text, read the character at a position with `text.start.code`.
 
 Decoded text consists of Unicode scalars. A pair such as `\uD83D\uDE00`
 produces 😀. Unpaired surrogates, malformed hex or Unicode escapes,

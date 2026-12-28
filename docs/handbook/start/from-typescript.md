@@ -79,7 +79,7 @@ These ten common forms show where Tsonic expects a different choice. The [comple
 
 To count characters use [characterCount](../basics/characters.md). In an expression such as `-(x ** 2)`, the parentheses make it clear that the sign applies to the whole power.
 
-The two spellings `null` and `undefined` represent the same missing value. A test for absence leaves zero, false and the empty string alone. Decide explicitly what the program should do if there is no value.
+Write `null` for a missing value. The JavaScript declaration reader translates foreign `undefined` to `null`. A test for absence leaves zero, false and the empty string alone. Decide explicitly what the program should do if there is no value.
 
 ```ts {file="delivery.ts" refused="SYN03"}
 type Address = { street: string };

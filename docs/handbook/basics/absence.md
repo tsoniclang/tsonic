@@ -30,12 +30,14 @@ return null;
        ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
 ```
 
-In TypeScript a program can distinguish `undefined` from `null`. Tsonic treats the two spellings as one absence, in a type and as a value. An uninitialised [variable](scope.md) is different. Reading it is an error.
+Use `null` for a missing value and include `null` in its type. TypeScript's
+`undefined` is rejected here. Reading an uninitialised [variable](scope.md)
+is also an error.
 
 ```ts {file="missing.ts" call="missing()" gives="true"}
 export function missing(): boolean {
-    const value: undefined = null;
-    return value === undefined && null === undefined;
+    const value: null = null;
+    return value === null;
 }
 ```
 

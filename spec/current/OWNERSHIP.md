@@ -514,7 +514,20 @@ remain live through their last use in the outer scope. A moved snapshot
 can survive the block that created it. Its own borrowed parts still obey
 their individual lifetimes, including any use by cleanup.
 
-Function values are repeatable. Every invocation must leave captured state
+A `once<F>` value owns one right to invoke a function of type `F`.
+Consuming it to call or forward it uses ordinary move rules. A second call
+is a use after move, even when the first call failed. A loan grants no
+right to consume it. Dropping an uncalled value releases every owned
+capture once. This makes zero calls legal. An explicitly finishable
+capture is still forbidden because the owner may never invoke the function.
+
+For a literal checked against an owned `once` callable, take the captures at
+creation as for `move(arrow)`. On invocation they belong to the body. It
+can leave them consumed and releases the remainder on each exit. Converting
+an existing repeatable function to `once` consumes the function value and
+preserves its environment and loans. It cannot extend a lifetime.
+
+Ordinary function values are repeatable. Every invocation must leave captured state
 initialized on success and on escaping failure. For example, after
 moving a field out of an owned capture, restore it even if a later call
 throws. A restoring `finally` can do this before the error escapes.
@@ -526,8 +539,7 @@ supplier under its own requirement. A reader in one arm does not
 weaken the writer in the other arm or itself require mutable storage.
 A shared function input or ordinary exported arrow type promises read-call
 access; do not erase a stronger invocation requirement into it. Do not
-transfer a capture out on invocation and leave it consumed. No untracked
-once-only callbacks or explicit-completion payloads in a discardable closure.
+transfer a capture out on invocation and leave it consumed. No explicit-completion payloads are allowed in a discardable closure.
 An explicitly moved capture cannot avoid the loan checks by becoming a
 member of an environment. A move *inside* the arrow body is an invocation
 effect, never an instruction to run it early.

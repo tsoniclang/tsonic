@@ -223,6 +223,45 @@ Only wake may run on another thread. No token reuse while an earlier notificatio
 Keep registrations across waits. Use a persistent kernel set for many connections, with epoll on Linux and kqueue on macOS. A poll implementation of the same persistent registrations may supply the initial wait. No timer polling or worker per endpoint. At shutdown first stop new posts, wake the executor, detach registrations and finish pending callbacks before releasing leases and closing the wait and wake pair. The order holds through failure. Check a post racing sleep, two directions in one batch, timeout and cancellation together, descriptor reuse, a full wake pipe, a regular file, watch, child, pipe and socket. Ensure no first byte disappears.
 
 
+### Qualified values
+
+A qualified value has one interface or function type and a nonempty set
+drawn from `Sendable` and `Shareable`. Normalize order and repetition.
+The set participates in type identity, substitution, inference, overload
+selection, union arms, aliases and published type queries. Preserve the
+underlying call signature, passing modes, result origins and interface
+members. There is no extra runtime box for qualification.
+
+At delivery to a qualified interface check the ordinary interface
+conversion and demand each specified capability of the concrete supplier.
+Include reachable methods, release and generic requirements through the
+same demands as an explicit type argument. At delivery of a function
+check every possible implementation, its captures, their grants, reached
+calls and cleanup. Sharing cannot grant exclusive capture access. A
+captured loan cannot outlive its owner. A successful conversion preserves
+the guarantee for later uses including separate compilation. The writer
+reads it from the checked type. This is separate from requests made by
+native bounds.
+
+A qualified source can supply the same type with a subset of its guarantees.
+A plain erased value cannot regain a guarantee by assertion or by inspecting
+its layout. A fresh concrete implementation can supply a guarantee when
+it is first erased. Check every return, assignment, argument, field and
+element, including callbacks nested in aggregates. Invariant storage stays
+invariant. A generic bound may use the retained guarantees. Preserve
+the separate foreign callback contract for a transfer by a native library.
+
+`implements ThreadBound` makes either thread proof fail for that class,
+including all generic applications. A containing type uses the existing
+field rules. Report CAP03 for a contradictory checked or trusted claim
+on that declaration in either order. The marker does not affect local
+moves, copying, representation or release. It cannot serve as a generic
+bound or a positive capability.
+
+Test qualified arrays and aliases, both orders, forgotten guarantees,
+failed attempts to regain them, thread-bound handles behind wrappers,
+hidden calls, callback captures and disposal on every exit.
+
 ### Class claims
 
 The unit of a decision is a class declaration and one of `Sendable` and
@@ -332,7 +371,7 @@ export async function size(path: owned<string>): Task<uint64> {
 | a claim or a type that asks for it, such as `Mutex<T>` in something that is shared | the same |
 | a single owned function a library can call on another thread ([part 14](14-descriptions.md#9-use-of-the-answer)) | every source of the callable, its captures, body and releases |
 
-**One transferred operation.** An owned callable is a value with a particular implementation. Its type alone gives no thread guarantee. For example, a helper can forward an owned `(x: owned<I>) => R` to a worker when `I` and `R` satisfy `Sendable`. A thread bound alone imposes no value use on a result parameter. Allow `void` there when no value crosses. Retain every independent value, transfer and method requirement.
+**One transferred operation.** An owned callable is a value with a particular implementation. Its unqualified type alone gives no thread guarantee. For example, a helper can forward an owned `(x: owned<I>) => R` to a worker when `I` and `R` satisfy `Sendable`. A thread bound alone imposes no value use on a result parameter. Allow `void` there when no value crosses. Retain every independent value, transfer and method requirement.
 
 In `program/search`, check the closed calls before solving thread demands. Start at the foreign input. Follow unique whole-value supplies through moves, copies and ordinary forwarding. For a forwarded input require proof at every incoming call, including recursive calls. A public entry, an escaping function with unknown callers or an indeterminate supplier is no proof. Record each body and input once. Use the same source information as for fixed function arguments. An unknown path is SEND01 at the transfer. Do not infer a property of unrelated calls from one successful transfer.
 
@@ -455,7 +494,7 @@ In the C# design, runtime async starts on the owning thread. A private exception
 - A function of the program that a library calls on a thread on which tasks cannot go on: such calls are LINK10. When they are supported, the library has to provide for it, or its contract has to say that the function must not start a task.
 - An exported async function that code of the platform calls needs a calling thread on which the target can go on with it. If there is none, the call ends with an error that says so, before anything of the body runs. It never goes on on another thread.
 
-**Not chosen.** (1) Tasks that can move, with everything across an `await` `Sendable`: most handles of native libraries, `Unknown` and values of an interface could not be used around an `await`. (2) A decision for each task by the types in its frame: a small change of a type in a library would change the order of effects in a program. (3) A function of a library, such as `spawn<T extends Sendable>(input: owned<T>, call: …)`, that starts work on another thread fits on top of the rule at any time.
+**Not chosen.** (1) Tasks that can move, with everything across an `await` `Sendable`: most handles of native libraries, `Unknown` and unqualified values of an interface could not be used around an `await`. (2) A decision for each task by the types in its frame: a small change of a type in a library would change the order of effects in a program. (3) A function of a library, such as `spawn<T extends Sendable>(input: owned<T>, call: …)`, that starts work on another thread fits on top of the rule at any time.
 
 ## 7. Shared ownership and locks
 

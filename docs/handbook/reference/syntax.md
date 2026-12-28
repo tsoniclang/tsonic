@@ -123,7 +123,7 @@ Braces form a block with its own scope. A loop label goes on the loop. The label
 | Number | `1_000`, `0xff`, `0b1`, `0o7`, `1.5`, `1e3` | [Number literals](../basics/numbers.md) |
 | Text | `"tea"`, `'tea'` | [Strings and templates](../basics/strings.md) |
 | Pattern | `/a+[b-z]/ims` | [Regular expressions](../basics/regular-expressions.md) |
-| Truth or absence | `true`, `false`, `null`, `undefined` | [Missing values](../basics/absence.md) |
+| Truth or absence | `true`, `false`, `null` | [Missing values](../basics/absence.md) |
 | Read or call | `this.items[i].price()`, `cost<int32>(n)` | [Evaluation order](../functions/assignment.md) |
 | Construct | `new Box<int32>(1)`, `new uint8[4]()` | [Class instance](../types/classes.md) or [array](../collections/arrays.md) |
 | Record | `{ name, size: 1 }`, `{ ...row, size: 2 }` | [Record spread](../types/spread.md) |

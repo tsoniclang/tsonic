@@ -160,7 +160,7 @@ produces 9,223,373,136,366,403,584. A backend must preserve the latter.
 ## Closed alternatives and absence
 
 Flatten union members, expand aliases, canonicalize identical arms, and
-normalize `undefined` and `null` to one absence case. Members are exact
+use `null` as the only absence case. Members are exact
 concrete alternatives or parameters which become closed on substitution.
 Do not model a union by arbitrary object membership. No implicit conversion
 between numerically similar arms. Identity injection is permitted into a

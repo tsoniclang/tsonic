@@ -17,7 +17,7 @@ Count a line for each line feed. Also count a last line with no line feed. Empty
 export function lines(text: string): uint32 {
     let count: uint32 = 0;
     for (const code of text) {
-        if (code === "\n".code) {
+        if (code === char("\n").code) {
             count = checked(count + 1);
         }
     }

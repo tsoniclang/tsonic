@@ -445,6 +445,8 @@ and operations. Unknown native guarantees do not establish a derived capability.
 | Ordinary owner | All stored components transferable; no thread-affine operation or cleanup | Shared operations safe, read-accessible state shareable |
 | `Shared<T>` or `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
 | `Mutex<T>` | T transferable and the primitive supports transfer | T transferable, exclusion and owner checks hold; T need not independently allow concurrent reads |
+| Qualified interface or function | Only with the checked `Sendable` qualifier | Only with the checked `Shareable` qualifier |
+| Class marked `ThreadBound` | No | No |
 | Scoped guard | No | No |
 | `Task<T>`, `Sequence<T>`, `AsyncSequence<T>` | No: they stay on the thread that started them | No |
 | Borrow/view | No detached escape. For a scoped transfer of read access require shareable referent, for exclusive access transferable referent, and a join within the loan. | Shared use requires a valid, shareable referent and a live grant. No duplicate exclusive access. |
