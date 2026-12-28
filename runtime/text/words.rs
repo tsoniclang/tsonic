@@ -1,14 +1,7 @@
 #![forbid(unsafe_code)]
 
-use crate::{Text, list, needle::Needle};
+use crate::{Text, list};
 use std::cmp::Ordering;
-
-#[inline]
-pub fn is_empty(value: &Text) -> bool { value.is_empty() }
-#[inline]
-pub fn byte_count(value: &Text) -> u32 { list::count(value.len()) }
-#[inline]
-pub fn character_count(value: &Text) -> u32 { list::count(value.chars().count()) }
 
 #[inline]
 pub fn compare(a: &Text, b: &Text) -> i32 {
@@ -19,14 +12,8 @@ pub fn compare(a: &Text, b: &Text) -> i32 {
     }
 }
 
-#[inline]
-pub fn contains(text: &Text, needle: impl Needle) -> bool { needle.occurs_in(text) }
-#[inline]
-pub fn starts_with(text: &Text, needle: impl Needle) -> bool { needle.prefix_of(text) }
-#[inline]
-pub fn ends_with(text: &Text, needle: impl Needle) -> bool { needle.suffix_of(text) }
 pub fn bytes(text: &Text) -> Vec<u8> {
-    byte_count(text);
+    list::count(text.len());
     text.as_bytes().to_vec()
 }
 pub fn from_bytes(value: &[u8]) -> Option<Text> { str::from_utf8(value).ok().map(Text::from) }
@@ -46,8 +33,8 @@ mod tests {
         assert_eq!(from_bytes(&[0xf0, 0x9f]), None);
         assert_eq!(from_code(0xdfff), None);
         let text = from_code(0x1f600).unwrap();
-        assert_eq!(byte_count(&text), 4);
-        assert_eq!(character_count(&text), 1);
+        assert_eq!(list::count(text.len()), 4);
+        assert_eq!(list::count(text.chars().count()), 1);
         assert_eq!(text.chars().map(u32::from).collect::<Vec<_>>(), [0x1f600]);
         assert_eq!(from_bytes(&bytes(&text)), Some(text));
     }

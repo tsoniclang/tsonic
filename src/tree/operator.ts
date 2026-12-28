@@ -37,3 +37,7 @@ export const rustCheckedAdd = new BinaryOperator("checked_add", true);
 export const rustCheckedSub = new BinaryOperator("checked_sub", true);
 export const rustCheckedPow = new BinaryOperator("checked_pow", true);
 export const rustCheckedMul = new BinaryOperator("checked_mul", true);
+
+export const rustContains = new BinaryOperator("contains", true);
+export const rustStartsWith = new BinaryOperator("starts_with", true);
+export const rustEndsWith = new BinaryOperator("ends_with", true);

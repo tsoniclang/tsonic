@@ -37,7 +37,8 @@ test("the constant needle alone becomes a character, including an astral scalar"
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     for (const operation of ["contains", "starts_with", "ends_with", "find", "find_last", "find_from", "after", "split", "replace_all"]) {
-        const call = code.split("\n").find(line => line.includes("::" + operation + "("));
+        const method = ["contains", "starts_with", "ends_with"].includes(operation);
+        const call = code.split("\n").find(line => line.includes((method ? "." : "::") + operation + "("));
         assert.ok(call?.includes("'\\u{1f600}'"), operation + " " + call);
     }
     assert.doesNotMatch(code, /'\\u\{21\}'/);
@@ -51,7 +52,7 @@ test("empty, combining and unknown needles keep text semantics", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/words::contains\(/g).length, 3);
+    assert.equal(code.match(/\.contains\(/g).length, 3);
     assert.doesNotMatch(code, /'\\u\{/);
 });
 

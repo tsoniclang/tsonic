@@ -98,3 +98,33 @@ test("a saved index is checked before entering the right side", () => {
         }`);
     checkClient(project, "assert_eq!(library::count(2)?, 0); assert_eq!(library::count(1)?, 6);");
 });
+
+test("plain list observations and mutations use Vec methods and preserve absence", () => {
+    const { body, project } = example(`
+        export function result(): uint32 {
+            let xs: int32[] = [1, 2];
+            const first = xs.pop();
+            const left = xs.count;
+            xs.clear();
+            if (first === null || first !== 2 || xs.pop() !== null) return 7;
+            return left + xs.count;
+        }`);
+    assert.match(body, /\.pop\(\)[\s\S]*\.len\(\)[\s\S]*\.clear\(\)/);
+    assert.doesNotMatch(body, /list::(?:pop|length|clear)\(/);
+    checkClient(project, "assert_eq!(library::result(), 1);");
+});
+
+test("text predicates borrow a string or use a literal scalar and count both widths", () => {
+    const { body, project } = example(`
+        export function measure(s: string, word: string): uint32 {
+            if (s.isEmpty || !s.startsWith("λ") || !s.contains(word) || !s.endsWith("😀")) return 0;
+            return s.byteCount + s.characterCount;
+        }`);
+    assert.match(body, /\.contains\(.*\.as_str\(\)/);
+    assert.match(body, /\.chars\(\)\)\.count\(\)/);
+    checkClient(project, `
+        let s = Text::literal("λB😀");
+        assert_eq!(library::measure(&s, &Text::literal("B")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("C")), 0);`);
+});

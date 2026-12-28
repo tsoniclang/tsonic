@@ -160,7 +160,7 @@ test("zero-length fields preserve a reference class's address stride", () => {
 
 for (const [operation, body, call] of [
     ["destructuring", "const [x] = move(xs); return x;", "items.next()"],
-    ["pop", "return xs.pop();", "list::pop("],
+    ["pop", "return xs.pop();", ".pop()"],
 ]) {
     test(operation + " lifts a non-null element union into the nullable result enum", () => {
         const { project, diagnostic } = emit(`

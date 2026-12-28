@@ -18,12 +18,34 @@ import type { Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { operand } from "../slots/operand.js";
 
+// A native input may exceed the language width. Test its length once
+// at the observation, before the u32 value enters the checked body.
+export function countOf(tree: mut<Tree>, value: Id<Expression>): Id<Expression> {
+    let count = new IdList<Expression>();
+    count.append(value);
+    const values = tree.expressions.run(count);
+    return tree.expressions.add(new Builtin("tsonic_runtime::list::count", values, false));
+}
+
+export function listMethod(tree: mut<Tree>, program: Program, target: BuiltInTarget, args: IdList<Expression>, policy: uint32): Id<Expression> | null {
+    const op = target.operation;
+    const kind = program.types.kind(target.type);
+    if (op.same(builtCount) && (kind.same(kindList) || kind.same(kindSlice))) {
+        const value = tree.dereference(args.at(0));
+        const length = tree.expressions.add(new Method(value, "len"));
+        return countOf(tree, length);
+    }
+    if (!kind.same(kindList)) return null;
+    if (!op.same(builtPop) && !(policy === 0 && op.same(builtClear))) return null;
+    const items = tree.dereference(args.at(0));
+    return tree.expressions.add(new Method(items, op.same(builtPop) ? "pop" : "clear"));
+}
+
 export function listFunction(program: Program, code: Verified, row: Call, target: BuiltInTarget, policy: uint32): string | null {
     const op = target.operation;
     const kind = program.types.kind(target.type);
     if (kind.same(kindList) || kind.same(kindArray) || kind.same(kindSlice)) {
         if (op.same(builtExchange)) return "tsonic_runtime::list::exchange";
-        if (op.same(builtCount) && kind.same(kindSlice)) return "tsonic_runtime::slice::length";
         if (op.same(builtPart) || op.same(builtPartToChange)) {
             const change = op.same(builtPartToChange);
             if (row.inputs.count === 1) return change ? "tsonic_runtime::slice::whole_mut" : "tsonic_runtime::slice::whole";
@@ -32,7 +54,6 @@ export function listFunction(program: Program, code: Verified, row: Call, target
         }
     }
     if (!kind.same(kindList)) return null;
-    if (op.same(builtCount)) return "tsonic_runtime::list::length";
     if (op.same(builtAdd)) return "tsonic_runtime::list::add";
     if (op.same(builtInsert)) return "tsonic_runtime::list::insert";
     if (op.same(builtRemove)) return "tsonic_runtime::list::remove";
@@ -44,12 +65,10 @@ export function listFunction(program: Program, code: Verified, row: Call, target
         const source = program.types.kind(code.body.slot(last).type);
         return source.same(kindArray) ? "tsonic_runtime::list::spread_array" : "tsonic_runtime::list::spread_list";
     }
-    if (op.same(builtPop)) return "tsonic_runtime::list::pop";
     if (policy === 2 && op.same(builtClear)) return "tsonic_runtime::list::clear_try";
     if (policy !== 0 && op.same(builtClear)) return "tsonic_runtime::list::clear_releasing";
     if (policy === 2 && op.same(builtResize)) return "tsonic_runtime::list::resize_try";
     if (policy !== 0 && op.same(builtResize)) return "tsonic_runtime::list::resize_releasing";
-    if (op.same(builtClear)) return "tsonic_runtime::list::clear";
     if (op.same(builtResize)) return "tsonic_runtime::list::resize";
     return null;
 }

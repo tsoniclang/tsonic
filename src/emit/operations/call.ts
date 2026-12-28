@@ -16,9 +16,9 @@ import { lift } from "../values/union.js";
 import { builtByteCount, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
-import { textFunction } from "../values/text.js";
+import { textFunction, textMethod } from "../values/text.js";
 import { mapFunction } from "./map.js";
-import { listFunction, sliceBase } from "./list.js";
+import { listFunction, listMethod, sliceBase } from "./list.js";
 import { builtRegExp, builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
@@ -166,19 +166,8 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
             const flags = tree.expressions.add(new TextValue("", true));
             args.append(tree.expressions.add(new Address(flags, false, true)));
         }
-        const pattern = patternFunction(target.operation, row.inputs.count);
-        const path = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
-        const result = row.result;
-        const text = result !== null && frame.uses.measured(result.position) ? "tsonic_runtime::position::slice_byte_count" : path;
-        const policy = ending.inputs.at(id.position);
-        const resource = text === null ? sharedFunction(target.operation, policy !== 0, policy === 2) : text;
-        const other = resource === null ? mapFunction(program, target, policy) : resource;
-        const name = other === null ? listFunction(program, code, row, target, policy) : other;
-        if (name === null) return null;
-        const fails = target.operation.fails(row.inputs.count);
-        if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-        const values = tree.expressions.run(args);
-        const call = tree.expressions.add(new Builtin(name, values, fails || (policy === 2 && releasedElement(program.types, row) !== null)));
+        const call = libraryCall(tree, ending, program, id, args);
+        if (call === null) return null;
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
         const op = target.operation;
@@ -190,4 +179,29 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         return new Assign(frame.name(slot), call);
     }
     return null;
+}
+
+function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: OperationId, args: mut<IdList<Expression>>): Id<Expression> | null {
+    const code: borrow<Verified> = ending.code;
+    const operation = code.body.row(id);
+    const row = operation.operation;
+    if (!is<Call>(row) || !is<BuiltInTarget>(row.target)) return null;
+    const target = row.target;
+    const policy = ending.inputs.at(id.position);
+    const direct = listMethod(tree, program, target, args, policy);
+    if (direct !== null) return direct;
+    const method = textMethod(tree, target.operation, args);
+    if (method !== null) return method;
+    const pattern = patternFunction(target.operation, row.inputs.count);
+    const path = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
+    const result = row.result;
+    const text = result !== null && ending.frame.uses.measured(result.position) ? "tsonic_runtime::position::slice_byte_count" : path;
+    const resource = text === null ? sharedFunction(target.operation, policy !== 0, policy === 2) : text;
+    const other = resource === null ? mapFunction(program, target, policy) : resource;
+    const name = other === null ? listFunction(program, code, row, target, policy) : other;
+    if (name === null) return null;
+    const fails = target.operation.fails(row.inputs.count);
+    if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
+    const values = tree.expressions.run(args);
+    return tree.expressions.add(new Builtin(name, values, fails || (policy === 2 && releasedElement(program.types, row) !== null)));
 }

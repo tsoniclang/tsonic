@@ -13,7 +13,9 @@ import { scalarAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import type { Program } from "@program/rows/program";
 import { floating, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
-import { Builtin, Character, type Expression, Template, TextValue } from "../../tree/expression.js";
+import { rustContains, rustStartsWith, rustEndsWith } from "../../tree/operator.js";
+import { countOf } from "../operations/list.js";
+import { Binary, Method, Builtin, Character, type Expression, Template, TextValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -74,18 +76,28 @@ export function scalarNeedle(op: BuiltIn, text: string): Character | null {
     return scalar !== null && unitWidth(scalar) === unitLength(text) ? new Character(scalar) : null;
 }
 
+export function textMethod(tree: mut<Tree>, op: BuiltIn, args: IdList<Expression>): Id<Expression> | null {
+    if (op.same(builtIsEmpty) || op.same(builtByteCount) || op.same(builtCharacterCount)) {
+        const text = tree.dereference(args.at(0));
+        if (op.same(builtIsEmpty)) return tree.expressions.add(new Method(text, "is_empty"));
+        const bytes = op.same(builtByteCount);
+        const source = bytes ? text : tree.expressions.add(new Method(text, "chars"));
+        const length = tree.expressions.add(new Method(source, bytes ? "len" : "count"));
+        return countOf(tree, length);
+    }
+    if (!op.same(builtContains) && !op.same(builtStartsWith) && !op.same(builtEndsWith)) return null;
+    const method = op.same(builtContains) ? rustContains : op.same(builtStartsWith) ? rustStartsWith : rustEndsWith;
+    const needle = args.at(1);
+    const pattern = is<Character>(tree.expressions.at(needle)) ? needle : tree.expressions.add(new Method(needle, "as_str"));
+    return tree.expressions.add(new Binary(args.at(0), method, pattern));
+}
+
 export function textFunction(op: BuiltIn, count: uint32): string | null {
     if (op.same(builtParse)) return "tsonic_runtime::number_text::parse";
     if (op.same(builtTrim)) return "tsonic_runtime::words::trim";
     if (op.same(builtUpper)) return "tsonic_runtime::words::upper";
     if (op.same(builtLower)) return "tsonic_runtime::words::lower";
-    if (op.same(builtIsEmpty)) return "tsonic_runtime::words::is_empty";
-    if (op.same(builtByteCount)) return "tsonic_runtime::words::byte_count";
-    if (op.same(builtCharacterCount)) return "tsonic_runtime::words::character_count";
     if (op.same(builtCompare)) return "tsonic_runtime::words::compare";
-    if (op.same(builtContains)) return "tsonic_runtime::words::contains";
-    if (op.same(builtStartsWith)) return "tsonic_runtime::words::starts_with";
-    if (op.same(builtEndsWith)) return "tsonic_runtime::words::ends_with";
     if (op.same(builtToBytes)) return "tsonic_runtime::words::bytes";
     if (op.same(builtFromCode)) return "tsonic_runtime::words::from_code";
     if (op.same(builtFromBytes)) return "tsonic_runtime::words::from_bytes";

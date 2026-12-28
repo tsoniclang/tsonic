@@ -72,17 +72,9 @@ mod tests {
     }
 }
 
-// A loan of the vector header does not borrow the range of live elements.
-#[allow(clippy::ptr_arg)]
-#[inline]
-pub fn length<T>(items: &Vec<T>) -> u32 { count(items.len()) }
-
-#[inline]
-pub fn pop<T>(items: &mut Vec<T>) -> Option<T> { items.pop() }
-
 #[inline]
 pub fn remove<T>(items: &mut Vec<T>, index: u32, place: &'static str) -> Result<T, crate::Failure> {
-    crate::slice::check(index, length(items), place)?;
+    crate::slice::check(index, count(items.len()), place)?;
     Ok(items.remove(index as usize))
 }
 
@@ -93,11 +85,6 @@ pub fn exchange<T>(items: &mut [T], first: u32, second: u32, place: &'static str
     crate::slice::check(second, size, place)?;
     items.swap(first as usize, second as usize);
     Ok(())
-}
-
-#[inline]
-pub fn clear<T>(items: &mut Vec<T>) {
-    items.drain(..).rev().for_each(drop);
 }
 
 #[inline]
@@ -154,10 +141,10 @@ mod changes {
         assert!(remove(&mut v, 7, "p").is_err());
         exchange(&mut v, 1, 6, "p").unwrap();
         assert_eq!(remove(&mut v, 1, "p").unwrap(), 7);
-        assert_eq!(pop(&mut v), Some(2));
+        assert_eq!(v.pop(), Some(2));
         assert_eq!(v, [1, 3, 4, 5, 6]);
-        clear(&mut v);
-        assert_eq!(pop(&mut v), None);
+        v.clear();
+        assert_eq!(v.pop(), None);
     }
 
     #[test]
@@ -174,9 +161,9 @@ mod changes {
     #[test]
     fn null_element_and_empty_list_both_give_absence() {
         let mut v = vec![Some(12), None];
-        assert_eq!(pop(&mut v).flatten(), None);
-        assert_eq!(pop(&mut v).flatten(), Some(12));
-        assert_eq!(pop(&mut v).flatten(), None);
+        assert_eq!(v.pop().flatten(), None);
+        assert_eq!(v.pop().flatten(), Some(12));
+        assert_eq!(v.pop().flatten(), None);
     }
 }
 

@@ -17,9 +17,6 @@ fn range(start: u32, end: u32, len: usize, place: &'static str) -> Result<std::o
     Ok(start as usize..end as usize)
 }
 
-#[inline]
-pub fn length<T>(items: &[T]) -> u32 { list::count(items.len()) }
-
 /// # Safety
 /// The list header must be live and no operation may resize it during the loan.
 #[inline]
