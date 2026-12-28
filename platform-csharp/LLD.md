@@ -69,7 +69,7 @@ permits one send and one receive at the same time. Enforce these limits
 by the existing directional queues. Socket setup precedes publication.
 Retirement and option changes are on the owner executor. The worker
 file path uses [RandomAccess](https://learn.microsoft.com/en-us/dotnet/api/system.io.randomaccess)
-for positioned transfers. Keep the SafeFileHandle alive for each operation.
+for positioned reads on files. Keep the SafeFileHandle alive for each operation.
 The [SafeFileHandle reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.win32.safehandles.safefilehandle)
 does not establish general thread safety for arbitrary use. Do not give
 all external types a sending capability. Require checked evidence for
@@ -132,7 +132,7 @@ with no non-throwing equivalent retain the typed exception through the
 compiler's failure projection. Accept only publishes a newly configured
 socket. ReceiveFrom writes a SocketAddress and a bounded destination.
 Send on a connected socket or SendTo with a destination carries exactly
-one packet. Stream transfers return the precise count. Standard descriptors use a borrowed adoption. Explicit file positions use RandomAccess with
+one packet. Stream transfers return the precise count. Standard descriptors use a borrowed adoption. Positioned reads on files use RandomAccess with
 the same file handle and do not alter its offset. No span escapes a call.
 
 ## 4. File operations and environment
@@ -354,3 +354,19 @@ Pass hints through the host intact. Environment.GetEnvironmentVariables
 returns a unique-key map. Observe the initial map once for the executor
 context and preserve its enumeration order. Duplicate environment keys
 and original OS vector order are not available on this target.
+
+## 13. Operations under a descriptor lease
+
+Import statFile, readSome, writeSome, readAt, writeAt and waitReady
+from service:descriptor. Never hand this module an endpoint. Project
+each number from a lease that remains live until the call completes.
+Use statFile for the full eight metadata words. Sequential file and
+pipe transfers preserve the shared offset through readSome and
+writeSome. Socket streams use Receive and Send. For a nonnegative
+file position use RandomAccess.Read. Requests without a managed read
+equivalent, including a position on a socket, use readAt to preserve
+the actual system failure. A positioned write uses writeAt because
+RandomAccess.Write returns no partial count. A zero-length request
+returns zero without touching the operating system. One mixed wait
+borrows every number and direction in source order under one deadline.
+A socket-only wait stays with Socket.Select.
