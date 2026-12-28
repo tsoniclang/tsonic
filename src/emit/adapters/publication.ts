@@ -2,7 +2,7 @@
 // common port. Only the owner ever sees the waiting continuation.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type borrow, Error, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -96,15 +96,39 @@ function unlock(link: mut<Link>, guard: ExpressionId, body: mut<IdList<Statement
     add(link, body, new Evaluate(end, true));
 }
 
-function publish(link: mut<Link>, result: TypeId, report: ExpressionId, body: mut<IdList<Statement>>): void {
+// Consume each field before the worker's throwing call. Both rejection
+// and the worker then own just their local Work and publication fields.
+class Publication implements ImplicitlyCopyable {
+    readonly place: ExpressionId;
+    readonly ticket: ExpressionId;
+    readonly port: ExpressionId;
+    readonly cell: ExpressionId;
+    readonly work: ExpressionId;
+
+    constructor(link: mut<Link>, body: mut<IdList<Statement>>) {
+        const where = field(link, "place");
+        this.place = local(link, body, "place", where);
+        const number = field(link, "ticket");
+        this.ticket = local(link, body, "ticket", number);
+        const target = field(link, "port");
+        const port = take(link.tree, target);
+        this.port = local(link, body, "port", port);
+        const storage = field(link, "cell");
+        const cell = take(link.tree, storage);
+        this.cell = local(link, body, "cell", cell);
+        const input = field(link, "work");
+        const work = take(link.tree, input);
+        this.work = local(link, body, "work", work);
+    }
+}
+
+function publish(link: mut<Link>, result: TypeId, job: Publication, report: ExpressionId, body: mut<IdList<Statement>>): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
     if (plan === null) throw new Error("Posting requires an executor");
     const id = plan.post;
     if (link.layout.looped(link.layout.bodies.instance(id))) throw new Error("A cross-thread post cannot borrow the owner loop");
     let action = new IdList<Statement>();
-    const cell = field(link, "cell");
-    const place = field(link, "place");
-    const guard = lock(link, cell, place, action);
+    const guard = lock(link, job.cell, job.place, action);
     const at = method0(link.tree, guard, "at");
     const optional = optionalOutcome(link, result);
     const make = typeValue(link.tree, optional);
@@ -114,9 +138,7 @@ function publish(link: mut<Link>, result: TypeId, report: ExpressionId, body: mu
     unlock(link, guard, action);
     const target = link.instance(id);
     const callee = reference(link.tree, target);
-    const port = field(link, "port");
-    const ticket = field(link, "ticket");
-    const post = invoke2(link.tree, callee, port, ticket);
+    const post = invoke2(link.tree, callee, job.port, job.ticket);
     add(link, action, new Evaluate(post, true));
 
     // The private lock is never held across a call. Failure to notify
@@ -131,8 +153,7 @@ function publish(link: mut<Link>, result: TypeId, report: ExpressionId, body: mu
     add(link, body, new Protect(send, new Handler(null, broken), null));
 }
 
-function runWork(link: mut<Link>, make: ExpressionId, output: ExpressionId): Statement {
-    const work = field(link, "work");
+function runWork(link: mut<Link>, work: ExpressionId, make: ExpressionId, output: ExpressionId): Statement {
     const owned = take(link.tree, work);
     const run = method0(link.tree, owned, "run");
     const success = invoke1(link.tree, make, run);
@@ -156,17 +177,17 @@ function finishJob(link: mut<Link>, result: TypeId): Method {
     const flag = link.plain(intrinsicBool);
     const worker = inputsOf(link, inputs, "worker", flag, false);
     let body = new IdList<Statement>();
+    const job = new Publication(link, body);
     const type = outcomeType(link, result);
     const name = link.tree.bindings.add(new Binding("outcome"));
     add(link, body, new Variable(name, type, null));
     const output = reference(link.tree, name);
     const make = typeValue(link.tree, type);
     let run = new IdList<Statement>();
-    const call = runWork(link, make, output);
+    const call = runWork(link, job.work, make, output);
     add(link, run, call);
     let refused = new IdList<Statement>();
-    const input = field(link, "work");
-    const discard = take(link.tree, input);
+    const discard = take(link.tree, job.work);
     add(link, refused, new Evaluate(discard, false));
     const reason = text(link.tree, "The system has no thread left");
     const message = named(link.tree, "error", reason);
@@ -175,7 +196,7 @@ function finishJob(link: mut<Link>, result: TypeId): Method {
     const action = link.tree.block(run);
     const reject = link.tree.block(refused);
     add(link, body, new If(worker, action, reject));
-    publish(link, result, output, body);
+    publish(link, result, job, output, body);
     const parameters = link.tree.parameters.run(inputs);
     const block = link.tree.block(body);
     return new Method("finish", conventionEnd, null, new Routine(parameters, new Outcome(null, null), block, false, null));

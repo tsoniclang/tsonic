@@ -1,5 +1,5 @@
 import { taskForm } from "@core/bodies/function";
-import { backgroundTask, takeValue } from "../adapters/mixed.js";
+import { transferBackground, takeValue } from "../adapters/mixed.js";
 import { pendingAnswer, takeAnswer } from "../adapters/subscription.js";
 import { IdList } from "@base/identity/list";
 import { type Slot, type SlotId } from "@core/storage/slot";
@@ -126,11 +126,11 @@ export function ask(frame: mut<Frame>, source: Source, operation: Start | Await 
 }
 
 // if waits(frame.base.head, 2): return stepwaits
-export function wait(frame: mut<Frame>, source: Source, number: uint32, discard: IdList<Statement>): void {
+export function wait(frame: mut<Frame>, source: Source, number: uint32, discard: IdList<Statement>, awaits: boolean): void {
     const head = basePart(frame, "head");
     const point = integer(frame.link.tree, number);
     const owner = loopOf(frame);
-    const subscribed = frame.link.names.functions.mixed && source.form.same(taskForm);
+    const subscribed = awaits && frame.link.names.functions.mixed && source.form.same(taskForm);
     const place = positionOf(frame);
     const test = subscribed ? pendingAnswer(frame.link, owner, place) : runtimeCall2(frame.link, runtimeWaits, head, point);
     frame.enter();
@@ -159,8 +159,8 @@ export function background(frame: mut<Frame>, source: Source, operation: Backgro
     const task = taken(frame, source, operation.value);
     if (frame.link.names.functions.mixed) {
         const owner = loopOf(frame);
-        const call = backgroundTask(frame.link, owner, task);
-        return frame.statement(new Evaluate(call, false));
+        const action = transferBackground(frame.link, owner, task);
+        return frame.statement(action);
     }
     const address = method0(frame.link.tree, task, "leave");
     const loop = loopOf(frame);

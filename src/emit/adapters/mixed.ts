@@ -358,6 +358,29 @@ export function backgroundTask(link: mut<Link>, loop: ExpressionId, task: Expres
     return invoke2(link.tree, callee, loop, task);
 }
 
+// Unlike the explicit stop-right operation, a checked Background has no
+// synchronous failure edge. Offer admission failures on this thread.
+export function transferBackground(link: mut<Link>, loop: ExpressionId, task: ExpressionId): Statement {
+    const plan: borrow<ExecutorPlan | null> = link.names.executor;
+    if (plan === null) throw new Error("Missing background executor");
+    const id = plan.uncaught;
+    let body = new IdList<Statement>();
+    const submit = backgroundTask(link, loop, task);
+    add(link, body, new Evaluate(submit, false));
+    const error = link.tree.bindings.add(new Binding("admission_error"));
+    let failed = new IdList<Statement>();
+    const report = reference(link.tree, error);
+    const moved = take(link.tree, report);
+    let args = new IdList<Expression>();
+    const offer = external(link, loop, id, args);
+    args.append(moved);
+    const call = invoke(link.tree, offer, args);
+    add(link, failed, new Evaluate(call, true));
+    const action = link.tree.block(body);
+    const caught = link.tree.block(failed);
+    return new Protect(action, new Handler(error, caught), null);
+}
+
 function writeBackground(link: mut<Link>): void {
     let inputs = new IdList<Parameter>();
     const loop = loopParameter(link, inputs);
@@ -425,9 +448,13 @@ function driveBackground(link: mut<Link>): void {
     let finish = new IdList<Statement>();
     const outcome = remove(link, loop, key);
     const error = local(link, finish, "report", outcome);
+    const owner = method0(link.tree, record, "at");
+    const tag = member(link.tree, owner, "kind");
+    const kind = local(link, finish, "kind", tag);
     const claim = method0(link.tree, task, "claim");
     add(link, finish, new Evaluate(claim, false));
     forwardFailure(link, error, finish);
+    discardValue(link, loop, key, kind, finish);
     done(link, finish, true);
     when(link, body, ready, finish);
     remember(link, loop, key, body);

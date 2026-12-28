@@ -77,7 +77,7 @@ function perform(link: mut<Link>, operation: TypeId, loop: ExpressionId | null, 
     const failure = link.tree.bindings.add(new Binding("failure"));
     const error = reference(link.tree, failure);
     const message = member(link.tree, error, "text");
-    const text = take(link.tree, message);
+    const text = method0(link.tree, message, "copy");
     const native = link.tree.expressions.add(intrinsicError);
     const converted = invoke1(link.tree, native, text);
     let catchBody = new IdList<Statement>();

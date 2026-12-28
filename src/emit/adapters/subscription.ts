@@ -12,7 +12,7 @@ import { type Expression, receiver, Subscript } from "../../tree/expression.js";
 import { intrinsicOptional, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
 import { copyNever, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { IntegerLiteral } from "../../tree/literal.js";
-import { operatorAdd, operatorEqual, operatorNotEqual } from "../../tree/operator.js";
+import { operatorAdd, operatorAnd, operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, Handler, If, Inferred, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
 import { conventionEnd, Outcome, type Parameter, type Type } from "../../tree/type.js";
@@ -203,8 +203,14 @@ export function waitingKey(link: mut<Link>, frame: ExpressionId): ExpressionId {
 }
 
 export function watch(link: mut<Link>, loop: ExpressionId, frame: ExpressionId, body: mut<IdList<Statement>>): void {
+    const slot = member(link.tree, frame, "awaited");
+    const active = member(link.tree, slot, "there");
+    let register = new IdList<Statement>();
     const key = waitingKey(link, frame);
-    remember(link, loop, key, body);
+    remember(link, loop, key, register);
+    if (register.count() === 0) return;
+    const notify = link.tree.block(register);
+    add(link, body, new If(active, notify, null));
 }
 
 // The checked callback has already removed the only producer before publication.
@@ -338,5 +344,7 @@ export function stopWait(link: mut<Link>, loop: ExpressionId, closing: Expressio
     let stop = new IdList<Statement>();
     add(link, stop, new Protect(cancellation, new Handler(error, problem), null));
     const end = link.tree.block(stop);
-    add(link, body, new If(closing, end, null));
+    const live = member(link.tree, slot, "there");
+    const active = binary(link.tree, operatorAnd, closing, live);
+    add(link, body, new If(active, end, null));
 }

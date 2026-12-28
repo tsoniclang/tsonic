@@ -530,7 +530,7 @@ export class Writer {
         const closing = this.frame.leave();
         const part = headPart(this.frame, "closing");
         this.frame.when(part, closing);
-        if (waits) wait(this.frame, source, number, discard);
+        if (waits) wait(this.frame, source, number, discard, is<Await>(operation));
         if (this.plan.testsAfter(this.source, id)) this.resume.write(this.frame, 0);
         const inside = this.frame.leave();
         const here = this.resume.entry(this.frame, number);
