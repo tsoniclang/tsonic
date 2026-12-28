@@ -1,3 +1,4 @@
+import { advanceWrite } from "common:stream";
 import {
     opening, openFile, opened, failedFile, waitOpen, adopt, standardDescriptor, regular, takeBytes, ended, detach,
     pause, waitRead, startRead, readFileChunk, deliver, writeFileChunk, wroteFile, checkWrite, writeSome,
@@ -105,7 +106,7 @@ export async function hostWrite(port: NativePort, data: owned<uint8[]>): Task<vo
             if (written === 0) {
                 await waitWrite(handle);
                 waited = true;
-            } else offset += written;
+            } else offset = advanceWrite(data.count, offset, written, false);
         }
     } catch (error) {
         if (file) failedFile(handle, copy(error.message));

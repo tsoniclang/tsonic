@@ -1,3 +1,4 @@
+import { fileTimes } from "common:fs/times";
 import {
     statNumbersTask, statOptionalTask, readBytesTask, readTextTask, writeBytesTask, writeTextTask, cpNative,
     copyContentsTask, makeFolderTask, makeTemporaryTask, listFolderTask, renameEntryTask, makeLinkTask,
@@ -8,7 +9,6 @@ import { copyPolicy } from "./copy";
 import { Walk } from "./walk";
 import { FileHandleHandle } from "./handle";
 import { dirent, fileEncoding, toStats, validateLength } from "./from-native";
-import { validateTime } from "./options";
 import { CopyOptions, Dirent, FileHandle, GlobOptions, OpenOptions, MakeDirectoryOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
 
 export { watchAsync as watch } from "./watcher";
@@ -41,9 +41,7 @@ export async function lstat(path: string, options: StatOptions): Task<Stats | nu
 }
 
 export async function lutimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void> {
-    validateTime(atimeSeconds);
-    validateTime(mtimeSeconds);
-    await changeTimesTask(path, atimeSeconds, mtimeSeconds, false);
+    await changeTimesTask(path, fileTimes(atimeSeconds, mtimeSeconds), false);
 }
 
 export async function mkdir(path: string): Task<void> { await makeFolderTask(path, false); }
@@ -90,9 +88,7 @@ export async function truncate(path: string, length: int64): Task<void> {
 export function unlink(path: string): Task<void> { return removeFileTask(path); }
 
 export async function utimes(path: string, atimeSeconds: float64, mtimeSeconds: float64): Task<void> {
-    validateTime(atimeSeconds);
-    validateTime(mtimeSeconds);
-    await changeTimesTask(path, atimeSeconds, mtimeSeconds, true);
+    await changeTimesTask(path, fileTimes(atimeSeconds, mtimeSeconds), true);
 }
 
 export function writeFile(path: string, data: string): Task<void> { return writeTextTask(path, data, false); }

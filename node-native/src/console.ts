@@ -79,7 +79,7 @@ export class Console {
         this.outColors = out.isTTY();
         this.errColors = err.isTTY();
         this.ignore = true;
-        this.state = state;
+        this.state = copy(state);
     }
 
     async log(message: string, ...parts: Slice<string>): Task<void> {

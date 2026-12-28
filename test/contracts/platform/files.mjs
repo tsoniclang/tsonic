@@ -40,3 +40,6 @@ assert.equal(tasks.writeBytesTask.inputs[1].mode, "owned");
 assert.equal(tasks.cpNative.inputs[2].keeps, true);
 assert.equal(sync.writeBytes.inputs[1].escapes, false);
 for (const event of Object.values(watch)) assert.equal(event.thread, "program");
+assert.equal(sync.changeTimes.inputs[1].type, "int64[4]");
+assert.equal(tasks.changeTimesTask.inputs[1].type, "int64[4]");
+assert.equal(tasks.changeTimesTask.inputs[1].mode, "owned");

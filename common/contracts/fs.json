@@ -173,13 +173,13 @@
         "behavior": "Set owner and group. Minus one keeps that field unchanged. Do not dereference the final link if follow is false."
     },
     "changeTimes": {
-        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "atime", "type": "float64", "mode": "read", "escapes": false}, {"name": "mtime", "type": "float64", "mode": "read", "escapes": false}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}],
+        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "times", "type": "int64[4]", "mode": "read", "escapes": false}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}],
         "result": "void",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "behavior": "Set access and modification times from validated seconds and fractions. Honor follow on the final link."
+        "behavior": "Set access and modification times from two signed second and nanosecond pairs. Only [0, -1] means now. Honor follow on the final link."
     },
     "makeHardLink": {
         "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "destination", "type": "string", "mode": "read", "escapes": false}],

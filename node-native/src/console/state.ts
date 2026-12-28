@@ -1,3 +1,2 @@
-export { defaultState, ConsoleState } from "platform:console/state";
-
-// Only scalar state can live beyond a call to a module function.
+export { ConsoleState } from "common:console/state";
+export { defaultState } from "platform:console/state";

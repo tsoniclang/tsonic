@@ -1,4 +1,4 @@
-# Private Rust services for Mojo
+# Private Rust services for Mojo and C#
 
 ## 1. Resolution
 
@@ -72,7 +72,7 @@ No operation inherits the approval of the rename export.
 | truncateFile | Keep the signed 64-bit length. |
 | changeMode | Set the supplied permission bits. |
 | changeOwner | Preserve the two signed ids and final-link flag. |
-| changeTimes | Preserve both fractional seconds and the final-link flag. |
+| changeTimes | Pass the four signed words of §6 and the final-link flag. |
 | copyContents | Compare the opened files before truncation. Keep the same target handle through the write. |
 
 On failure publish no result. Do not transfer a native string or vector
@@ -102,3 +102,22 @@ Release a token if the caller gives up before transfer. Reject stale
 uses and exhausted generations. Do not keep a pointer after the call,
 expose partial results, run the original operation twice or call a
 consumer through a function pointer. No direct allocation transfer.
+
+## 6. Single directory creation, file links and exact times
+
+`src/fs.ts` also supplies three calls selected by C#. Each has a void
+success result. Each preserves the Rust operation's original failure.
+
+| Operation | Rust provider and ownership |
+| --- | --- |
+| `createDirectory(path)` | Borrow one path and call `makeFolder(path, false)`. Its single `create_dir` must refuse an occupied name. Do not search for a parent or query existence before creation. |
+| `makeHardLink(from, to)` | Borrow both paths in source order and call `makeHardLink` once. A symbolic link or a byte copy does not create the requested identity. |
+| `removeFile(path)` | Borrow the path for `removeFile`. Remove the final link itself. Preserve missing and wrong-kind errors. |
+
+For `changeTimes(path, times, follow)` pass the entire `int64[4]` to
+the Rust supplier. The export receives four signed words in access
+seconds, access nanoseconds, modification seconds, modification nanoseconds
+order followed by one Boolean byte. Keep negative seconds and preserve
+the exact special pair `[0, -1]` for the current time. The provider
+validates both pairs under the common rule and takes one clock observation
+for both requests for the current time. Do not round through a float.
