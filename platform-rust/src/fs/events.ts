@@ -106,7 +106,7 @@ export function nextEvent(fd: int32): Event | null {
             };
         }
     } else {
-        const zero: timespec = { tv_sec: 0, tv_nsec: 0 };
+        const zero = unsafe(() => zeroed<timespec>());
         let item = unsafe(() => zeroed<kevent>());
         while (true) {
             const count = unsafe(() => kevent(fd, null, 0, item, 1, zero));

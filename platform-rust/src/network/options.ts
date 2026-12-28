@@ -85,18 +85,16 @@ function membership(fd: int32, request: Membership): void {
     const local = request.local;
     if (request.group.family === 4) {
         const address = local === null ? 0 : htonl(Ipv4Addr.from_str(local.text).to_bits());
-        const value: ip_mreq = {
-            imr_multiaddr: { s_addr: htonl(Ipv4Addr.from_str(request.group.text).to_bits()) },
-            imr_interface: { s_addr: address }
-        };
+        let value = unsafe(() => zeroed<ip_mreq>());
+        value.imr_multiaddr.s_addr = htonl(Ipv4Addr.from_str(request.group.text).to_bits());
+        value.imr_interface.s_addr = address;
         set<ip_mreq>(fd, IPPROTO_IP, request.add ? IP_ADD_MEMBERSHIP : IP_DROP_MEMBERSHIP, value);
         return;
     }
     if (request.group.family !== 6) throw new Error("EAFNOSUPPORT: Expected multicast address");
-    const value: ipv6_mreq = {
-        ipv6mr_multiaddr: { s6_addr: Ipv6Addr.from_str(request.group.text).octets() },
-        ipv6mr_interface: local === null ? request.group.scope : interfaceIndex(local)
-    };
+    let value = unsafe(() => zeroed<ipv6_mreq>());
+    value.ipv6mr_multiaddr.s6_addr = Ipv6Addr.from_str(request.group.text).octets();
+    value.ipv6mr_interface = local === null ? request.group.scope : interfaceIndex(local);
     if (linux()) set<ipv6_mreq>(fd, IPPROTO_IPV6, request.add ? IPV6_ADD_MEMBERSHIP : IPV6_DROP_MEMBERSHIP, value);
     else set<ipv6_mreq>(fd, IPPROTO_IPV6, request.add ? IPV6_JOIN_GROUP : IPV6_LEAVE_GROUP, value);
 }
@@ -124,7 +122,11 @@ export function applyOption(fd: int32, request: Option): void {
         integerOption(fd, SOL_SOCKET, SO_REUSEADDR, 1);
         if (request.port) integerOption(fd, SOL_SOCKET, SO_REUSEPORT, 1);
     } else if (is<IPv6Only>(request)) integerOption(fd, IPPROTO_IPV6, IPV6_V6ONLY, 1);
-    else if (is<ResetOnClose>(request)) set<linger>(fd, SOL_SOCKET, SO_LINGER, { l_onoff: 1, l_linger: 0 });
+    else if (is<ResetOnClose>(request)) {
+        let duration = unsafe(() => zeroed<linger>());
+        duration.l_onoff = 1;
+        set<linger>(fd, SOL_SOCKET, SO_LINGER, duration);
+    }
     else if (is<NoDelay>(request)) integerOption(fd, IPPROTO_TCP, TCP_NODELAY, request.enabled ? 1 : 0);
     else if (is<KeepAlive>(request)) keepAlive(fd, request);
     else if (is<BufferSize>(request)) {

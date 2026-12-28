@@ -93,7 +93,7 @@ export function initializeGroups(user: string, extraGroup: uint32): void {
 }
 
 export function addressLimit(): int64 | null {
-    let limit: rlimit = { rlim_cur: 0, rlim_max: 0 };
+    let limit = unsafe(() => zeroed<rlimit>());
     if (unsafe(() => getrlimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
     const value = limit.rlim_cur;
     if (value === RLIM_INFINITY) return null;

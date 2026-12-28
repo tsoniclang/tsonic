@@ -127,17 +127,19 @@ export function accessPath(path: string, mode: uint32): void {
 }
 
 function fileTime(seconds: int64, nanos: int64, sample: int64): timespec {
+    let result = unsafe(() => zeroed<timespec>());
     if (seconds === 0 && nanos === -1) {
         const rest = sample % int64(1000000000);
         const part = rest < 0 ? rest + int64(1000000000) : rest;
         const whole = sample / int64(1000000000);
-        return {
-            tv_sec: rest < 0 ? whole - int64(1) : whole,
-            tv_nsec: part - part % int64(1000000)
-        };
+        result.tv_sec = rest < 0 ? whole - int64(1) : whole;
+        result.tv_nsec = part - part % int64(1000000);
+        return move(result);
     }
     if (nanos < 0 || nanos >= 1000000000) throw new Error("EINVAL: Invalid nanoseconds");
-    return { tv_sec: seconds, tv_nsec: nanos };
+    result.tv_sec = seconds;
+    result.tv_nsec = nanos;
+    return move(result);
 }
 
 export function changeTimes(path: string, times: int64[4], follow: boolean): void {

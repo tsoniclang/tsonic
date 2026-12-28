@@ -54,7 +54,9 @@ function sendRights(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint
     const bytes = descriptors.count * uint32(size_of<int32>());
     const space: uint32 = bytes === 0 ? 0 : unsafe(() => CMSG_SPACE(bytes));
     let control = controlArea(space);
-    const payload: iovec = { iov_base: data, iov_len: uint64(data.count) };
+    let payload = unsafe(() => zeroed<iovec>());
+    payload.iov_base = data;
+    payload.iov_len = uint64(data.count);
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_iov = payload;
     message.msg_iovlen = 1;
@@ -102,7 +104,9 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     let files: File[] = [];
     files.reserve(descriptors.count);
     let used: uint32 = 0;
-    let payload: iovec = { iov_base: data, iov_len: uint64(count) };
+    let payload = unsafe(() => zeroed<iovec>());
+    payload.iov_base = data;
+    payload.iov_len = uint64(count);
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_iov = payload;
     message.msg_iovlen = 1;

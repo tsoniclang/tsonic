@@ -136,7 +136,9 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     const lease = port.acquire();
     const fd = lease.descriptor();
     let storage = unsafe(() => zeroed<sockaddr_storage>());
-    let payload: iovec = { iov_base: data, iov_len: uint64(capacity) };
+    let payload = unsafe(() => zeroed<iovec>());
+    payload.iov_base = data;
+    payload.iov_len = uint64(capacity);
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_name = storage;
     message.msg_namelen = storageSize();
