@@ -1,38 +1,41 @@
-use crate::{Failure, Release, Step, Steps, TryRelease};
+use crate::{Failure, Release, Step, Steps, TryRelease, TryReleaseWith};
 
 // Only the generated adapter can establish the correspondence between the
 // erased pointer, the typed function entry and the storage-specific release.
-pub struct Code<F: 'static> {
+pub type End = unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure>;
+pub type EndWith<E> = for<'a> unsafe fn(*mut (), Option<&mut Steps<&'a E>>, &'a E) -> Result<(), Failure>;
+
+pub struct Code<F: 'static, R: 'static = End> {
     pub call: F,
-    pub release: unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure>,
+    pub release: R,
 }
 
-pub struct Function<F: 'static> {
+pub struct Function<F: 'static, R: 'static = End> {
     environment: *mut (),
-    code: &'static Code<F>,
+    code: &'static Code<F, R>,
 }
 
-impl<F: 'static> Function<F> {
+impl<F: 'static, R: 'static> Function<F, R> {
     pub fn environment(&self) -> *mut () { self.environment }
     pub fn call(&self) -> &F { &self.code.call }
 
     /// # Safety
     /// Both entries must accept a null environment.
-    pub const unsafe fn plain(code: &'static Code<F>) -> Self {
+    pub const unsafe fn plain(code: &'static Code<F, R>) -> Self {
         Self { environment: std::ptr::null_mut(), code }
     }
 
     /// # Safety
     /// The table must call through T and release with end::<T>. The address
     /// must be exclusive, uninitialized and stable through that release.
-    pub unsafe fn local<T>(at: *mut T, value: T, code: &'static Code<F>) -> Self {
+    pub unsafe fn local<T>(at: *mut T, value: T, code: &'static Code<F, R>) -> Self {
         unsafe { at.write(value); }
         Self { environment: at.cast(), code }
     }
 
     /// # Safety
     /// The table must call through T and release with free::<T>.
-    pub unsafe fn owned<T>(value: T, code: &'static Code<F>) -> Self {
+    pub unsafe fn owned<T>(value: T, code: &'static Code<F, R>) -> Self {
         Self { environment: Box::into_raw(Box::new(value)).cast(), code }
     }
 }
@@ -90,6 +93,66 @@ pub unsafe fn free_steps<T: Step + TryRelease + 'static>(at: *mut (), steps: Opt
         Ok(())
     } else {
         unsafe { free::<T>(at, None) }
+    }
+}
+
+// The closed table receives the caller by borrow only during the end.
+// As in the plain form, construction pairs the erased pointer and entry.
+impl<F, E: 'static> crate::ReleaseWith<E> for Function<F, EndWith<E>> {
+    fn release_with(self, executor: &E) {
+        self.try_release_with(executor).expect("infallible environment release");
+    }
+}
+
+impl<F, E: 'static> TryReleaseWith<E> for Function<F, EndWith<E>> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        unsafe { (self.code.release)(self.environment, None, executor) }
+    }
+}
+
+unsafe impl<'a, F, E: 'static> Step<&'a E> for Function<F, EndWith<E>> {
+    unsafe fn step(at: *mut Self, steps: &mut Steps<&'a E>) -> Result<(), Failure> {
+        let value = unsafe { at.read() };
+        let executor = steps.executor();
+        unsafe { (value.code.release)(value.environment, Some(steps), executor) }
+    }
+}
+
+pub fn nothing_with<E>(_: *mut (), _: Option<&mut Steps<&E>>, _: &E) -> Result<(), Failure> { Ok(()) }
+
+/// # Safety
+/// The caller owns the initialized T in a live frame and ends it once.
+pub unsafe fn end_with<T: TryReleaseWith<E>, E>(at: *mut (), _: Option<&mut Steps<&E>>, executor: &E) -> Result<(), Failure> {
+    let value = unsafe { at.cast::<T>().read() };
+    value.try_release_with(executor)
+}
+
+/// # Safety
+/// The caller owns the initialized allocation returned by owned::<T>.
+pub unsafe fn free_with<T: TryReleaseWith<E>, E>(at: *mut (), _: Option<&mut Steps<&E>>, executor: &E) -> Result<(), Failure> {
+    let value = unsafe { Box::from_raw(at.cast::<T>()) };
+    (*value).try_release_with(executor)
+}
+
+/// # Safety
+/// The frame owns this initialized capture until the walk finishes.
+pub unsafe fn end_steps_with<'a, T: Step<&'a E> + TryReleaseWith<E>, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
+    if let Some(walk) = steps {
+        unsafe { walk.visit(at.cast::<T>()) };
+        Ok(())
+    } else {
+        unsafe { end_with::<T, E>(at, None, executor) }
+    }
+}
+
+/// # Safety
+/// The caller transfers the unique allocation made by owned::<T>.
+pub unsafe fn free_steps_with<'a, T: Step<&'a E> + TryReleaseWith<E> + 'static, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
+    if let Some(walk) = steps {
+        walk.boxed(unsafe { Box::from_raw(at.cast::<T>()) });
+        Ok(())
+    } else {
+        unsafe { free_with::<T, E>(at, None, executor) }
     }
 }
 
