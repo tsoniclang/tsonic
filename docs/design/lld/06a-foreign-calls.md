@@ -117,3 +117,20 @@ For a mutable c_char range, `libraries/forms.ts` projects initialized
 uint8 storage. Its alignment and width agree on both supported targets.
 Use the existing byte pointer conversion at the call. A typed pointer
 stored in a field or returned from a call retains its native signedness.
+
+## 6. The object of a native loan
+
+The transparent Native storage owns a foreign resource and supplies its
+guarded end. Borrow the underlying Rust object. Use its actual type for
+the referent of both a direct loan and a saved selection. Project field
+zero once when an owned resource first lends that object. Reborrowing an
+already selected object uses it directly. This changes neither the time
+of acquisition nor the extent of a loan.
+
+A function returning a reference can name an unsized object, as in
+PathBuf.as_path returning a Path, or return the very mutable object it
+received, as in DirBuilder.mode. Preserve reference metadata and the
+checked origin. Neither result acquires ownership. Do not construct a
+Native value around a loan or cast the returned address to a different
+type. Check both cases through the ordinary reader and writer, including
+a second use of the original owner after the loan ends.
