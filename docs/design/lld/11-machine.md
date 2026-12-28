@@ -117,9 +117,19 @@ No fact means Unknown. A proved absence is None. An unsafe declaration
 or RequiresUnsafe with no predicate is Required. Stated retains the
 checked AboveMinimum or exact nonblank Residual. Never manufacture text
 for missing evidence or publish an empty condition. Shared owns checking
-the authored premise before reachability. During SA the old reader
-transport remains for old rows. Only the new typed transport can carry
-Required.
+the authored premise before reachability. On the S1 Answer transport omit a row for Unknown, send
+nothing for None, required without text for Required and minimum or
+text for Stated. Use the shared condition validator. A synthesized
+direct-call diagnostic is never a reader fact. Preserve an explicit
+condition for every non-whole subject, even when the whole operation
+has a different condition.
+
+The S1 selection supplies the driver and executor demand. Use the
+selected instance's BodyList position for body demand and the checked
+external effect for native calls. An empty driver selects no additional
+entry. A public target variant does not provide a carrier layout.
+Use the published Carrier row when available. Never infer one from a
+nominal type, a package, or a method name.
 
 ## 5. Removal at producer delivery
 
