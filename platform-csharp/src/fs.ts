@@ -5,5 +5,14 @@ export function rename(source: string, target: string): void {
         Directory.Move(source, target);
         return;
     }
-    File.Move(source, target, true);
+    if (File.Exists(target)) {
+        File.Replace(source, target, null);
+        return;
+    }
+    File.Move(source, target);
+}
+
+export function writeText(path: string, data: string, append: boolean): void {
+    if (append) File.AppendAllText(path, data);
+    else File.WriteAllText(path, data);
 }
