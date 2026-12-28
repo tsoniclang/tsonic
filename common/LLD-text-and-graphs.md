@@ -39,17 +39,22 @@ Keep the ordered names and group numbers with the alternatives and terms
 as ordinary constant data. A literal stores this data directly. No map
 allocation, platform handle or running cursor belongs to a constant.
 
-A dynamic owner shares the prepared program through Arc. Use Clone for
-explicit duplication. Borrow the program for test and find. A detached
-sequence must own a program until it closes. Retain the dynamic owner or
-take an explicit structural copy of the literal data for that sequence.
-Never reparse or translate in a search. Preserve the input and the
-boundary for earlier context. Keep alternatives and backtracking state
-private to the running search.
+Share a dynamic program through Arc. Its owner also holds the engine
+on JavaScript. Use Clone for explicit duplication. A dynamic clone
+retains its owner. An explicit clone of a literal takes the prepared
+data into a new owner. No search duplicates a program or its tables.
 
-The JavaScript supplier associates the prepared description with its
-engine. Retain neither the caller nor its input through the cache. Use
-a plain engine for tests and the indices variant for capture queries.
+A generator cannot retain borrowed inputs under part 9. Return an
+iterable holding the loan of RegExp and the immutable input string.
+Its iterate hook creates an independent cursor with a next hook.
+Use the same query for find and each advance. Copy the group names
+into the existing capture slots on success. A Match can therefore
+outlive both the input expression and the cursor.
+
+The JavaScript supplier keeps one engine per literal spelling and
+flag set. A dynamic constructor makes its own engines without that
+cache. Use a plain engine for tests and the indices variant for
+capture queries.
 Reset the cursor even after a failed call. A suspended sequence holds
 its own next boundary. The engine can service a nested call between
 matches. A match owns its captures, names and source after the search advances.
