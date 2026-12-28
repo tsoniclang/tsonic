@@ -9,15 +9,17 @@ export class Element implements ImplicitlyCopyable {
     readonly kind: Kind;
     readonly spelling: string;
     readonly pointer: boolean;
+    readonly managedOrigin: boolean;
 
-    constructor(id: TypeId, kind: Kind, spelling: string, pointer: boolean) {
+    constructor(id: TypeId, kind: Kind, spelling: string, pointer: boolean, managedOrigin: boolean) {
         this.id = id;
         this.kind = kind;
         this.spelling = spelling;
         this.pointer = pointer;
+        this.managedOrigin = managedOrigin;
     }
 
-    synchronized(): boolean { return this.kind.same(kindBoolean) || this.pointer; }
+    synchronized(): boolean { return this.pointer && this.managedOrigin; }
 }
 
 export function carrierType(row: Carrier, element: Element): string {
@@ -25,8 +27,10 @@ export function carrierType(row: Carrier, element: Element): string {
     const suffix = "<" + element.spelling + ">";
     const runtime = "global::Tsonic.Runtime.";
     if (is<Block>(row.kind)) return runtime + "Block" + suffix;
-    if (is<UnsafeCell>(row.kind)) return runtime + "Cell" + suffix;
+    if (is<UnsafeCell>(row.kind)) return runtime + "Interior" + suffix;
     if (!atomicElement(element.kind, element.pointer) || element.pointer !== element.kind.same(kindNominal))
         throw new Error("Unsupported Word element");
+    if (element.kind.same(kindBoolean)) return runtime + "Word<byte>";
+    if (element.pointer && !element.managedOrigin) return runtime + "Word<nint>";
     return runtime + (element.synchronized() ? "LockedWord" : "Word") + suffix;
 }

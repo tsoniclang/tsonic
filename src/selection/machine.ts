@@ -9,7 +9,8 @@ export function requireMachine(used: mut<Runtime>, target: MachineTarget, kept: 
         used.blocks = true;
         if (kept) used.addresses = true;
     } else if (is<Interior>(op)) {
-        used.addresses = true;
+        used.interiors = true;
+        if (kept) used.addresses = true;
         if (is<Open>(op.action)) used.place = true;
     } else if (is<Atomic>(op)) used.words = true;
     else if (is<ListAction>(op) || is<SliceAction>(op)) used.collections = true;

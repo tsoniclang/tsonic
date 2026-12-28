@@ -62,7 +62,8 @@ function storage(row: Storage, site: MachineSite, args: string[]): string {
 function interior(row: Interior, site: MachineSite, value: string): string {
     if (is<Enclose>(row.action)) return "new " + site.owner() + "(" + value + ")";
     if (is<Open>(row.action)) return runtime + "Place.Exchange(ref " + value + ".Value, default!)";
-    if (site.kept) return runtime + "Loan.Of(" + value + ")";
+    if (site.kept) return runtime + "Loan.Field<" + site.owner() + ", " + site.element.spelling + ">(" +
+        value + ", static cell => ref cell.Value.Value)";
     return "ref " + value + ".Value";
 }
 

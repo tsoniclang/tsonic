@@ -5,14 +5,14 @@ using System.Threading;
 namespace Tsonic.Runtime;
 
 // Exact integer field width, including in an array of subword cells.
-internal sealed class Word<T>(T initial)
+internal struct Word<T>(T initial)
 {
     internal T Value = initial;
 }
 
 // A pointer can include managed provenance. Compare the selected
 // addresses under the same lock as the update without boxing either.
-internal sealed class LockedWord<T>(T initial)
+internal struct LockedWord<T>(T initial)
 {
     private readonly Lock gate = new();
     private T value = initial;

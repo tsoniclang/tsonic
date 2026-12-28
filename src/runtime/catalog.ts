@@ -7,6 +7,7 @@ import type { Type } from "../tree/type.js";
 
 export class Runtime {
     blocks: boolean;
+    interiors: boolean;
     words: boolean;
     scalarUnits: boolean;
     pointerIdentity: boolean;
@@ -57,6 +58,7 @@ export class Runtime {
 
     constructor() {
         this.blocks = false;
+        this.interiors = false;
         this.words = false;
         this.scalarUnits = false;
         this.pointerIdentity = false;

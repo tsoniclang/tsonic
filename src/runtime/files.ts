@@ -8,6 +8,7 @@ export function needsFault(used: Runtime): boolean {
 export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.blocks) files.add("storage/Block.cs");
+    if (used.interiors) files.add("storage/Interior.cs");
     if (used.words) files.add("storage/Word.cs");
     if (used.scalarUnits) files.add("numbers/Scalar.cs");
     if (used.place) files.add("storage/Place.cs");
