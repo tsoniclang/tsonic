@@ -1,3 +1,4 @@
+import { List, Entry } from "common:events/list";
 // Owns Event and EventTarget in pure Tsonic.
 import { reportError } from "./subscriptions/report";
 import { performance } from "./performance";
@@ -135,13 +136,11 @@ class ListenerCallback {
 }
 
 class ListenerEntry {
-    readonly id: uint32;
     readonly type: string;
     readonly item: DispatchItem;
     readonly signalLink: EventSubscription | null;
 
-    constructor(id: uint32, type: string, item: owned<DispatchItem>, signalLink: owned<EventSubscription | null>) {
-        this.id = id;
+    constructor(type: string, item: owned<DispatchItem>, signalLink: owned<EventSubscription | null>) {
         this.type = type;
         this.item = move(item);
         this.signalLink = move(signalLink);
@@ -165,14 +164,9 @@ class DispatchItem implements Copyable {
 }
 
 class TargetState {
-    nextId: uint32;
-    entries: ListenerEntry[];
+    entries: List<ListenerEntry>;
 
-    constructor() {
-        let entries: ListenerEntry[] = [];
-        this.nextId = 1;
-        this.entries = move(entries);
-    }
+    constructor() { this.entries = new List<ListenerEntry>(); }
 }
 
 function closedSubscription(): EventSubscription {
@@ -185,28 +179,17 @@ function closeSubscriptionValue(subscription: EventSubscription): void {
     current.close();
 }
 
-function allocateId(state: Shared<Mutex<TargetState>>): uint32 {
-    let id: uint32 = 0;
-    {
-        using guard = state.value.lock();
-        id = guard.value.nextId;
-        guard.value.nextId = guard.value.nextId + 1;
-    }
-    return id;
-}
-
-function detachEntry(weak: Weak<Mutex<TargetState>>, id: uint32): void {
+function detachEntry(weak: Weak<Mutex<TargetState>>, id: uint64): void {
     const state = weak.upgrade();
     if (state === null) return;
-    let removed: ListenerEntry;
+    let removed: Shared<Entry<ListenerEntry>> | null = null;
     {
         using guard = state.value.lock();
-        let i: uint32 = 0;
-        // Only this entry's first close can remove it.
-        while (guard.value.entries[i].id !== id) i += 1;
-        removed = guard.value.entries.remove(i);
+        removed = guard.value.entries.remove(id);
     }
-    if (removed.signalLink !== null) closeSubscriptionValue(removed.signalLink);
+    if (removed === null) return;
+    const link = copy(removed.value.handler.signalLink);
+    if (link !== null) closeSubscriptionValue(link);
 }
 
 function addListener(
@@ -220,7 +203,11 @@ function addListener(
         return closedSubscription();
     }
     const callback = new Shared<ListenerCallback>(new ListenerCallback(move(listener)));
-    const id = allocateId(state);
+    let id: uint64 = 0;
+    {
+        using guard = state.value.lock();
+        id = guard.value.entries.allocate();
+    }
     const entryId = id;
     const weakState = state.weak();
     const handle = new SubscriptionHandle(move((): void => {
@@ -237,10 +224,10 @@ function addListener(
         link = mutableSignal.onAbort(move(abortListener));
     }
     const item = new DispatchItem(callback, once, subscription);
-    const entry = new ListenerEntry(id, type, move(item), move(link));
+    const entry = new ListenerEntry(type, move(item), move(link));
     {
         using guard = state.value.lock();
-        guard.value.entries.add(move(entry));
+        guard.value.entries.add(id, move(entry), false, false, 0);
     }
     return move(subscription);
 }
@@ -276,12 +263,8 @@ export class EventTarget implements Copyable {
         let items: DispatchItem[] = [];
         {
             using guard = this.state.value.lock();
-            let i: uint32 = 0;
-            while (i < guard.value.entries.count) {
-                if (guard.value.entries[i].type === event.type) {
-                    items.add(copy(guard.value.entries[i].item));
-                }
-                i += 1;
+            for (const entry of guard.value.entries.entries) {
+                if (entry.value.handler.type === event.type) items.add(copy(entry.value.handler.item));
             }
         }
         const delivery = new Delivery(this, move(items));

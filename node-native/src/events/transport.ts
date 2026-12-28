@@ -1,27 +1,9 @@
+import { List, Entry } from "common:events/list";
+export { Entry } from "common:events/list";
 import { nativeTurn, nativeRefresh, uncaught, nativeCancel, NativeTurn } from "platform:events/transport";
 import { EventSubscription } from "../events";
 
 export { uncaught, nativeCancel, NativeTurn } from "platform:events/transport";
-
-export class Entry<F> {
-    readonly id: Atomic<uint64>;
-    readonly handler: F;
-
-    constructor(handler: owned<F>) {
-        this.id = new Atomic<uint64>(0);
-        this.handler = move(handler);
-    }
-}
-
-class List<F> {
-    entries: Shared<Entry<F>>[];
-    next: uint64;
-
-    constructor() {
-        this.entries = [];
-        this.next = 1;
-    }
-}
 
 function detach<F>(list: Weak<Mutex<List<F>>>, id: uint64): void {
     const live = list.upgrade();
@@ -29,13 +11,7 @@ function detach<F>(list: Weak<Mutex<List<F>>>, id: uint64): void {
     let removed: Shared<Entry<F>> | null = null;
     {
         using guard = live.value.lock();
-        for (let i: uint32 = 0; i < guard.value.entries.count; i += 1) {
-            if (guard.value.entries[i].value.id.load() === id) {
-                guard.value.entries[i].value.id.store(0);
-                removed = guard.value.entries.remove(i);
-                break;
-            }
-        }
+        removed = guard.value.remove(id);
     }
 }
 
@@ -47,14 +23,10 @@ export class Listeners<F> implements Copyable {
     }
 
     add(handler: owned<F>): origins<EventSubscription, handler> {
-        const entry = new Shared<Entry<F>>(new Entry<F>(move(handler)));
         let id: uint64 = 0;
         {
             using guard = this.list.value.lock();
-            id = guard.value.next;
-            guard.value.next += 1;
-            entry.value.id.store(id);
-            guard.value.entries.add(move(entry));
+            id = guard.value.append(move(handler));
         }
         const weak = this.list.weak();
         return new EventSubscription(move((): void => { detach<F>(weak, id); }));
@@ -64,16 +36,13 @@ export class Listeners<F> implements Copyable {
         let entries: Shared<Entry<F>>[] = [];
         {
             using guard = this.list.value.lock();
-            entries = replace(guard.value.entries, []);
+            entries = guard.value.drain();
         }
-        for (const entry of entries) entry.value.id.store(0);
     }
 
     snapshot(): Shared<Entry<F>>[] {
         using guard = this.list.value.lock();
-        let result: Shared<Entry<F>>[] = [];
-        for (const entry of guard.value.entries) result.add(copy(entry));
-        return move(result);
+        return guard.value.copyEntries();
     }
 }
 

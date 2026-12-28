@@ -1,0 +1,119 @@
+{
+    "read": {
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "count",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "position",
+                "type": "int64 | null",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint8[] | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read a descriptor or an explicit file position. A retry returns null and end returns empty bytes.",
+        "demand": "common/src/stream/port.ts#read"
+    },
+    "write": {
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "position",
+                "type": "int64 | null",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint32 | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Write to a descriptor or explicit file position. Return progress, zero on retry or null for a broken pipe.",
+        "demand": "common/src/stream/port.ts#write"
+    },
+    "ready": {
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "writing",
+                "type": "boolean",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Task<void>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the executor can wait on OS readiness and revoke the registration when the task closes.",
+        "demand": "common/src/stream/port.ts#ready",
+        "failslater": true,
+        "failsclose": true
+    },
+    "close": {
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Release an endpoint once. Retire its waits and keep an outstanding job alive. A standard descriptor is borrowed.",
+        "demand": "common/src/stream/port.ts#close"
+    },
+    "standard": {
+        "inputs": [
+            {
+                "name": "fd",
+                "type": "int32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Endpoint",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Acquire an adoption of a standard OS descriptor without taking ownership of the process descriptor.",
+        "demand": "common/src/stream/port.ts#standard"
+    }
+}

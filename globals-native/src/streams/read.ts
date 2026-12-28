@@ -1,3 +1,4 @@
+import { ByteQueue } from "common:streams/bytes";
 import type { NativeWritableStreamDefaultController } from "./write";
 import { Monitor, Waiters } from "./wait";
 import { ReadableStreamReadResult } from "./model";
@@ -16,7 +17,7 @@ export class Driver {
 export class ReadState {
     readonly capacity: int64;
     readonly changed: Waiters;
-    queue: uint8[][];
+    queue: ByteQueue;
     waiting: uint32;
     ending: boolean;
     error: string | null;
@@ -30,7 +31,7 @@ export class ReadState {
     constructor(capacity: int64, changed: Waiters) {
         this.capacity = capacity;
         this.changed = copy(changed);
-        this.queue = [];
+        this.queue = new ByteQueue();
         this.waiting = 0;
         this.ending = false;
         this.error = null;
@@ -43,7 +44,7 @@ export class ReadState {
     }
 
     wants(): boolean {
-        return !this.ending && (this.queue.count < this.waiting || int64(this.queue.count) < this.capacity);
+        return !this.ending && this.queue.wants(this.capacity, this.waiting);
     }
 
     notify(this: mut<ReadState>): void {
@@ -60,14 +61,14 @@ export class ReadState {
     fail(this: mut<ReadState>, message: string): void {
         if (this.ending) return;
         this.error = message;
-        this.queue = [];
+        this.queue.clear();
         this.close();
     }
 
     cancel(this: mut<ReadState>, reason: string): void {
-        if (this.ending && this.queue.count === 0) return;
+        if (this.ending && this.queue.isEmpty()) return;
         if (!this.ending) this.cancelled = reason;
-        this.queue = [];
+        this.queue.clear();
         this.ending = true;
         this.notify();
     }
@@ -92,7 +93,7 @@ export class ReadableStreamDefaultController implements Copyable {
     enqueue(chunk: owned<uint8[]>): void {
         using guard = this.handle.state.value.lock();
         if (guard.value.ending) throw new Error("ERR_INVALID_STATE: stream has ended");
-        guard.value.queue.add(move(chunk));
+        guard.value.queue.push(move(chunk));
         guard.value.notify();
     }
 
@@ -110,8 +111,8 @@ export class ReadableStreamDefaultController implements Copyable {
     desiredSize(): int64 | null {
         using guard = this.handle.state.value.lock();
         if (guard.value.error !== null) return null;
-        if (guard.value.ending && guard.value.queue.count === 0) return 0;
-        return guard.value.capacity - int64(guard.value.queue.count);
+        if (guard.value.ending && guard.value.queue.isEmpty()) return 0;
+        return guard.value.queue.spare(guard.value.capacity);
     }
 }
 
@@ -192,8 +193,8 @@ export async function take(
                 if (guard.value.lock !== reader.id) throw new Error("ERR_INVALID_STATE: reader released");
                 const error = guard.value.error;
                 if (error !== null) throw new Error(error);
-                if (guard.value.queue.count !== 0) {
-                    const chunk = guard.value.queue.remove(0);
+                if (!guard.value.queue.isEmpty()) {
+                    const chunk = guard.value.queue.take();
                     guard.value.notify();
                     return new ReadableStreamReadResult(false, move(chunk));
                 }
@@ -242,7 +243,7 @@ async function ended(reader: owned<NativeReadableStreamDefaultReader>): Task<voi
             if (guard.value.lock !== reader.id) throw new Error("ERR_INVALID_STATE: reader released");
             const error = guard.value.error;
             if (error !== null) throw new Error(error);
-            if (guard.value.ending && guard.value.queue.count === 0) return;
+            if (guard.value.ending && guard.value.queue.isEmpty()) return;
             next = guard.value.changed.next();
         }
         await move(next);

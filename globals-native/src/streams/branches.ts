@@ -33,7 +33,7 @@ class Branch implements Copyable {
         if (state === null) return;
         using guard = state.value.lock();
         if (guard.value.ending) return;
-        guard.value.queue.add(move(chunk));
+        guard.value.queue.push(move(chunk));
         guard.value.notify();
     }
 

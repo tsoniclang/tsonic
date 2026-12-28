@@ -1,13 +1,12 @@
+import { List, Entry } from "common:events/list";
 import { EventSubscription, closedSubscriptionHandle, SubscriptionHandle } from "../subscriptions/handle";
 import { reportError } from "../subscriptions/report";
 
 class Listener {
-    readonly id: uint32;
     readonly closed: Shared<Atomic<boolean>>;
     readonly run: (reason: string) => void;
 
-    constructor(id: uint32, closed: owned<Shared<Atomic<boolean>>>, run: owned<(reason: string) => void>) {
-        this.id = id;
+    constructor(closed: owned<Shared<Atomic<boolean>>>, run: owned<(reason: string) => void>) {
         this.closed = move(closed);
         this.run = move(run);
     }
@@ -31,50 +30,47 @@ class Parent {
 
 class State {
     reason: string | null;
-    next: uint32;
-    listeners: Listener[];
+    listeners: List<Listener>;
     parents: Parent[];
 
     constructor() {
         this.reason = null;
-        this.next = 0;
-        this.listeners = [];
+        this.listeners = new List<Listener>();
         this.parents = [];
     }
 
     @drop
     disconnect(this: mut<State>): void {
-        for (const listener of this.listeners) listener.closed.value.store(true);
+        for (const entry of this.listeners.entries) entry.value.handler.closed.value.store(true);
     }
 }
 
-function detach(weak: Weak<Mutex<State>>, id: uint32): void {
+function detach(weak: Weak<Mutex<State>>, id: uint64): void {
     const state = weak.upgrade();
     if (state === null) return;
-    let removed: Listener;
+    let removed: Shared<Entry<Listener>> | null = null;
     {
         using guard = state.value.lock();
         if (guard.value.reason !== null) return;
-        let index: uint32 = 0;
-        while (guard.value.listeners[index].id !== id) index += 1;
-        removed = guard.value.listeners.remove(index);
+        removed = guard.value.listeners.remove(id);
     }
 }
 
 function abort(state: Shared<Mutex<State>>, reason: string): void {
-    let listeners: Listener[];
+    let listeners: Shared<Entry<Listener>>[];
     {
         let parents: Parent[];
         {
             using guard = state.value.lock();
             if (guard.value.reason !== null) return;
             guard.value.reason = reason;
-            listeners = replace(guard.value.listeners, []);
+            listeners = guard.value.listeners.drain();
             parents = replace(guard.value.parents, []);
         }
         // Disconnect from parents after unlocking and before calling user code.
     }
-    for (const listener of listeners) {
+    for (const entry of listeners) {
+        const listener: borrow<Listener> = entry.value.handler;
         if (listener.closed.value.load()) continue;
         listener.closed.value.store(true);
         try { listener.run(reason); }
@@ -100,13 +96,11 @@ export class NativeAbortSignal implements Copyable {
 
     listen(run: owned<(reason: string) => void>): EventSubscription {
         const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-        let id: uint32;
+        let id: uint64;
         {
             using guard = this.state.value.lock();
             if (guard.value.reason !== null) return new EventSubscription(closedSubscriptionHandle());
-            id = guard.value.next;
-            guard.value.next += 1;
-            guard.value.listeners.add(new Listener(id, copy(closed), move(run)));
+            id = guard.value.listeners.append(new Listener(copy(closed), move(run)));
         }
         const weak = this.state.weak();
         const key = id;
