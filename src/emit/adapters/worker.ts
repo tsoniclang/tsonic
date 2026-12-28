@@ -1,5 +1,5 @@
 // Part 5 §13. The same consuming job feeds the pool and the dedicated start.
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { Error, is, type mut } from "@platform/core";
@@ -18,7 +18,7 @@ import { type ExpressionId, invoke0, invoke1, invoke2, member, method0, method1,
 import type { Link } from "../frame/link.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
-import { typeOf1, valueType, workerResult } from "../types/typing.js";
+import { changesLoans, readsLoans, typeOf1, valueType, workerResult } from "../types/typing.js";
 
 function field(link: mut<Link>, name: string): ExpressionId {
     const self = link.tree.expressions.add(receiver);
@@ -133,14 +133,17 @@ function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Ext
     return new Method("run", conventionEnd, null, new Routine(empty, new Outcome(report, null), block, false, null));
 }
 
-export function worker(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>): ExpressionId {
-    const signature = link.program.external(id).signature;
-    const operation = link.program.input(link.program.at(signature.inputs, 0)).type;
-    const result = link.program.types.argument(signature.result, 0);
+// A scoped worker retains the origins of the selected callable. Its
+// borrowed referents stay live until the invoking body has joined it.
+function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Binding> {
+    const result = link.program.types.resultType(operation);
+    const inside = link.inside;
+    link.inside = true;
     const action = valueType(link, operation);
+    link.inside = false;
     const answer = workerResult(link, result);
     const associated = new ElementTrait(link.runtime(runtimeTransfer), answer, "Result");
-    const form = new StructForm(false, false, copyNever, null, associated);
+    const form = new StructForm(readsLoans(link, operation), changesLoans(link, operation), copyNever, null, associated);
     let fields = new IdList<StructField>();
     fields.append(link.tree.fields.add(new StructField("operation", action)));
     let methods = new IdList<Method>();
@@ -152,9 +155,28 @@ export function worker(link: mut<Link>, id: ExternalId, inputs: IdList<Expressio
     const data = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(name, form, data, functions, null));
+    link.inside = inside;
+    return name;
+}
+
+export function worker(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>): ExpressionId {
+    const signature = link.program.external(id).signature;
+    const operation = link.program.input(link.program.at(signature.inputs, 0)).type;
+    const name = transfer(link, id, operation);
     const constructor = reference(link.tree, name);
     const job = take(link.tree, inputs.at(0));
     return invoke1(link.tree, constructor, job);
+}
+
+// The caller has already taken this argument. Do not move its captures again.
+export function boundedWorker(link: mut<Link>, id: ExternalId, operation: TypeId, value: ExpressionId): ExpressionId {
+    let position = link.localAdapters.lookup(id.position, 1);
+    if (position === null) {
+        position = transfer(link, id, operation).position;
+        link.localAdapters.insert(id.position, 1, position);
+    }
+    const constructor = reference(link.tree, new Id<Binding>(position));
+    return invoke1(link.tree, constructor, value);
 }
 
 // The bridge and the constructor refer to the same module-local binding.

@@ -73,9 +73,9 @@ struct Condition(Movable):
         # No waiter remains when the condition storage is freed.
         self.at.unsafe_free()
 
-    def wait(self, lock: Lock):
+    def wait(self, lock: Lock) -> Int32:
         """Opens the lock while it sleeps. What the lock protects has to be read again afterwards."""
-        _ = external_call["pthread_cond_wait", Int32](self.at, lock.at)
+        return external_call["pthread_cond_wait", Int32](self.at, lock.at)
 
     def one(self):
         _ = external_call["pthread_cond_signal", Int32](self.at)

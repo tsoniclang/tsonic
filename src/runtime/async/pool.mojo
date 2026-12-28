@@ -118,7 +118,7 @@ struct Thread[T: Deinitable & Movable](Movable):
         var block = self.state.block
         block[].value.lock.enter()
         while not block[].value.ready:
-            block[].value.changed.wait(block[].value.lock)
+            _ = block[].value.changed.wait(block[].value.lock)
         var result = block[].value.ready.take()
         block[].value.lock.leave()
         _ = self.state^
@@ -285,7 +285,7 @@ struct PoolShare(FinishedJob):
                 break
             else:
                 share.at[].queue.idle += 1
-                share.at[].condition.wait(share.at[].lock)
+                _ = share.at[].condition.wait(share.at[].lock)
                 share.at[].queue.idle -= 1
         share.at[].lock.leave()
         _ = share^

@@ -2,6 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { Error, is, type mut, type uint32 } from "@platform/core";
+import { boundReceiver } from "@source/external";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAnswers, runtimeFromnative } from "../../runtime/catalog.js";
@@ -18,6 +19,7 @@ import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
+import { boundedWorker } from "./worker.js";
 import { executorState } from "./executor.js";
 import { archiveCall } from "./archive.js";
 import { runtimeExpression } from "./runtime.js";
@@ -95,6 +97,11 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
             continue;
         }
         const type = link.program.input(link.program.at(signature.inputs, position)).type;
+        const grant = link.program.external(id).rules.input(position).bound;
+        if (grant !== null && grant.same(boundReceiver)) {
+            inputs.append(boundedWorker(link, id, type, value));
+            continue;
+        }
         const conversion = link.names.functions.conversion(row, position);
         const edge = link.names.functions.wrapper(id, position);
         if (edge === null) inputs.append(converted(link, conversion, value, type));

@@ -7,6 +7,7 @@ import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
+import { boundReceiver } from "@source/external";
 import { kindCallable, kindList, kindStaticValue, kindString, kindUnion, numeric, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
@@ -82,11 +83,11 @@ function missing(program: Program, layout: Layout, row: ClassLayout, id: string,
 // The pool can dispose of an order before run. The receiver can also close before delivery.
 function workerProblem(program: Program, layout: Layout, site: External): string | null {
     const signature = site.signature;
-    const result = program.types.argument(signature.result, 0);
+    const result = signature.receiver ? signature.result : program.types.argument(signature.result, 0);
     if (layout.releasing.requiresPlan(result) && (layout.releasing.throws(result) || layout.releaseLooped(result))) {
         return "An undelivered worker result needs an independent nonthrowing end";
     }
-    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+    for (let i: uint32 = signature.receiver ? 1 : 0; i < signature.inputs.count; i += 1) {
         const type = program.input(program.at(signature.inputs, i)).type;
         if (layout.releasing.requiresPlan(type) && (layout.releasing.throws(type) || layout.releaseLooped(type))) {
             return "A cancelled worker order needs an independent nonthrowing end";
@@ -98,6 +99,10 @@ function workerProblem(program: Program, layout: Layout, site: External): string
 function functionProblem(program: Program, layout: Layout, position: uint32, site: External, links: SuppliedLinks): string | null {
     const role = site.rules.effects.runtime;
     if (role !== null && (role === "task.spawn" || role === "thread.spawn")) return workerProblem(program, layout, site);
+    if (site.signature.receiver && site.signature.inputs.count === 2) {
+        const grant = site.rules.input(0).bound;
+        if (grant !== null && grant.same(boundReceiver)) return workerProblem(program, layout, site);
+    }
     for (let i: uint32 = 0; i < rowCount(links.required); i += 1) {
         const bound: borrow<TypeBound> = rowAt(links.required, i);
         if (!is<uint32>(bound.id) || bound.id !== position) continue;
