@@ -211,6 +211,8 @@ Mojo checks consumption of `not Deinitable` structs on every path (P1). A diagno
 
 **Calls.** `save(load(),parse())` leaves the first owner with the caller until the invocation cut. A failed parse takes its cleanup edge. Once save takes it, even a failed save has no caller end for this owner. Retain any borrowed carrier until after the call and through its error cleanup.
 
+**Private handlers.** [Lowering §17](../lowering.md#17-declarations-at-a-private-handler-6) assigns declarations to the enclosing block before their initializers are written. Preserve this split through native error translation inside an operation handler. A nested source block owns its own locals.
+
 **Writing work.** Translate the action itself. For `const tx=open(); return write(tx,items)` with the same infallible end on both exits the result is
 
     def save(items: List[Int32]) raises Failure -> Int32:

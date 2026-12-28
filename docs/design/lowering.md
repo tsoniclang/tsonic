@@ -215,3 +215,9 @@ A host to device projection reads the same native alternatives before encoding t
 ## 16. Shared native providers (21)
 
 The shared command owns the two editor paths for a new package or a newly added target. The Mojo target supplies the provider suffix `native`. Keep the target name `mojo` for configuration, command names and generated files. Check both editor paths without adding a platform installation step. Neither `@types/node` nor `undici-types` is a dependency or an exception to section 9, including in linked lock records.
+
+## 17. Declarations at a private handler (6)
+
+Decide the two parts of a local binding when writing it. A private handler protects an operation or translates a native failure. Its top-level typed locals belong to the surrounding block. Start a declaration list before writing the operation. Send the typed declaration there and only the initializer assignment to the protected body at its evaluation point. An uninitialized binding contributes no statement to the body. Do not inspect a completed body to turn declarations into assignments.
+
+Nested handlers at the same block depth share the outer declaration list. A branch, loop body or other lexical child keeps its own locals. A private handler there uses that child's scope. The extent of a handler does not change the stack of pending expressions. Complete expressions at the existing failure boundary. The handler and success route see the same bindings. Never evaluate an initializer on both paths. Check the value after a successful call, the order of ends when it fails and a native error translated inside a cleanup handler.
