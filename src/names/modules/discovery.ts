@@ -105,7 +105,6 @@ class LanguageModules {
 // What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
 export class Discovery {
     private roots: IdList<ModuleKey>;
-    private providers: IdList<ModuleKey>;
     private modules: IdList<ModuleKey>;
     // For each module of the catalog one more than its position in `modules`, or zero.
     private visits: Uint32Vector;
@@ -127,7 +126,6 @@ export class Discovery {
 
     constructor() {
         this.roots = new IdList<ModuleKey>();
-        this.providers = new IdList<ModuleKey>();
         this.modules = new IdList<ModuleKey>();
         this.visits = new Uint32Vector(0xffff_ffff);
         this.files = createList<ParsedFile>();
@@ -274,13 +272,8 @@ export class Discovery {
         this.reach(id);
     }
 
-    provider(this: mut<Discovery>, id: ModuleId): void {
-        this.providers.append(id);
-        this.reach(id);
-    }
-
-    // A described module is read also if only another description leads to it.
-    describe(this: mut<Discovery>, id: ModuleId): void { this.reach(id); }
+    // Private driver and description roots have no public entry.
+    include(this: mut<Discovery>, id: ModuleId): void { this.reach(id); }
 
     private reach(this: mut<Discovery>, id: ModuleId): void {
         while (this.visits.count() <= id.position) this.visits.append(0);
@@ -409,14 +402,8 @@ export class Discovery {
             const position = ranks.at(this.visits.at(this.roots.at(index).position) - 1);
             chosen.replace(position, 1);
         }
-        // Admission made both sets disjoint. An ordinary import of the same module shares this file.
-        for (let index: uint32 = 0; index < this.providers.count(); index += 1) {
-            const position = ranks.at(this.visits.at(this.providers.at(index).position) - 1);
-            chosen.replace(position, 2);
-        }
         for (let position: uint32 = 0; position < count; position += 1) {
             if (chosen.at(position) === 1) closure.roots.append(position);
-            if (chosen.at(position) === 2) closure.providers.append(position);
         }
     }
 

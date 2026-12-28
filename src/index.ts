@@ -18,7 +18,7 @@ import { Route } from "./source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, Requires, requiresNamed, Statement, type Subject,
     subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
-import { libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
+import { DriverInput, libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
 
 export function createProject(application: boolean): SourceProject {
     return new SourceProject(application);
@@ -67,9 +67,9 @@ export function addRoot(project: mut<SourceProject>, instance: string, module: s
     project.input.root(new ModuleKey(instance, module, 0));
 }
 
-// A private source module supplies checked functions without changing the program's entries.
-export function addProvider(project: mut<SourceProject>, instance: string, module: string): void {
-    project.input.provider(new ModuleKey(instance, module, 0));
+// Driver inputs do not add user-visible entries.
+export function addDriver(project: mut<SourceProject>, slot: string, instance: string, module: string, exported: string): void {
+    project.input.driver(new DriverInput(slot, new ModuleKey(instance, module, 0), exported));
 }
 
 export function reservedLibraryReason(name: string): string | null { return libraryReservation(name); }

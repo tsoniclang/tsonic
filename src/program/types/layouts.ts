@@ -17,7 +17,7 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindBlock, kindUnsafeCell, kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
+import { kindWord, kindBlock, kindUnsafeCell, kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
     kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -314,6 +314,10 @@ export class Layouts {
             if (contract === null || (!contract.sends && !contract.shares)) this.conceals.mark(type);
             return this.mention(headers, type, site, reports);
         }
+        if (kind.same(kindWord)) {
+            this.include(headers, types.argument(type, 0));
+            return reports.admitWork(chargePublication, 1, site);
+        }
         if (resource(kind)) {
             this.resource(headers, type);
             return reports.admitWork(chargePublication, 1, site);
@@ -340,6 +344,10 @@ export class Layouts {
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
         }
+        return this.expandFields(headers, type, site, reports);
+    }
+
+    private expandFields(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);

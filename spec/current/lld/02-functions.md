@@ -198,7 +198,7 @@ At an exclusive argument, first check whether the value fits the written paramet
     const area = side ** 2;
     const top = bits >>> 24;
     cache.entry ??= compute(key);
-    do { line = next(); } while (line.isEmpty);
+    do { line = next(); } while (line.isEmpty());
     rows: for (const row of table) {
         for (const cell of row) if (cell === 0) continue rows;
         full += 1;

@@ -478,8 +478,19 @@ function validOwners(closed: ClosedConditions, signature: CallSignature, consumi
     return validateDuties(code, duties, closed, narrow);
 }
 
+function validDriver(program: Program): boolean {
+    if (!validDriverIds(program.driverRoots, program.instances(), program.externals(), program.types.count())) return false;
+    const executor = program.driverRoots.executor;
+    if (executor !== null) {
+        if (program.types.open(executor) || program.types.at(executor).patterned || !program.types.kind(executor).same(kindNominal)) return false;
+        const form = program.classForm(executor);
+        if (form === null || form.external === null) return false;
+    }
+    return true;
+}
+
 export function validateProgram(program: Program): boolean {
-    if (!validDriverIds(program.driverRoots, program.instances(), program.externals())) return false;
+    if (!validDriver(program)) return false;
     const rows: borrow<ProgramRows> = program.rows;
     if (!validValueGraph(rows) || !validDeclarations(program)) return false;
     for (let i: uint32 = 0; i < program.values(); i += 1) {

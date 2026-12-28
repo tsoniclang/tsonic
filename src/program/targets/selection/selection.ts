@@ -84,10 +84,10 @@ function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId
     return id !== null && index.external(id) ? id : null;
 }
 
-function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList): Driver {
+function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, executor: Reached): Driver {
     const start = roots.start;
     return new Driver(start !== null && index.body(bodies.instance(start)) ? start : null,
-        selectedExternal(index, roots.suspend), selectedExternal(index, roots.uncaught),
+        executor.any() ? roots.executor : null, selectedExternal(index, roots.uncaught),
         selectedExternal(index, roots.host), selectedExternal(index, roots.claim));
 }
 
@@ -126,7 +126,6 @@ export class Selection {
         this.providers = move(plan);
         this.attributes = move(attributes);
         const index = new DemandIndex(program, bodies, entries, demand);
-        this.driver = selectedDriver(program.driverRoots, index, bodies);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
         const outside = new Outside(program, bodies, contents, index, this.providers.driven);
@@ -134,6 +133,7 @@ export class Selection {
         const scope = new CallScope(bodies, contents, dispatch, outside, true);
         const calls = new Invocations(program, scope, index, this.providers, null);
         this.executor = calls.executorDemand();
+        this.driver = selectedDriver(program.driverRoots, index, bodies, this.executor);
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
         this.failures = new Failures(program, index, dispatch, outside, ends);
         this.ends = move(ends);

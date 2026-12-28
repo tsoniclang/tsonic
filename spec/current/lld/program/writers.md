@@ -152,7 +152,7 @@ or ambient visibility merely by being roots. Select a driver only where
 the reached execution needs it. Use a single checked record.
 
 ```text
-Driver = (start: InstanceId?, suspend: ExternalId?, uncaught: ExternalId?,
+Driver = (start: InstanceId?, uncaught: ExternalId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
@@ -166,8 +166,10 @@ and returning void. Its body invokes the selected application and drives
 its outstanding work on the caller executor. For a library, enter through
 the actual exported signature with the caller executor, without a second
 application start. A purely synchronous program without background work
-enters main directly. `suspend` consumes the registration and installs
-its stop function on the current frame. `uncaught` consumes a pending
+enters main directly. Both `task.suspend` overloads use their own
+checked external id and `executor: "caller"` effect. The call consumes
+the registration and installs its stop function on the current frame.
+`uncaught` consumes a pending
 failure without a caller. `host` preserves the host payload in the
 language error. `claim` changes the offered state once through exclusive
 access. Part 9 owns completion, revocation and late delivery. Part 8
@@ -177,7 +179,13 @@ required entry fails selection. There is no list of package method names
 or separate driver discovery by a writer.
 
 Build the checked `start` as a call to the profile's selected `launch`
-overload with `main`. At an executor receiver callback pass the receiver
+overload with `main`. The compiler admits a private source module that
+imports the registered launch export and, for an application, its main.
+Its ordinary functions are `start()` and `fresh(job)`. The latter takes
+and returns an owned once-only job with the Send contract. The module
+has no path from a user import or ambient list. Check, lower and verify
+it with the rest of the sources. Attribute errors to the registration.
+At an executor receiver callback pass the receiver
 as its hidden executor. For a fresh job input the shared compiler
 checks the actual suppliers. It passes a plain job if none needs an
 executor. Otherwise it transfers the job once into an ordinary closed

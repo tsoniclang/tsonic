@@ -327,17 +327,11 @@ class TypeParser {
     argument(this: mut<TypeParser>, depth: uint32): boolean {
         // A single qualifier can still denote a type. A longer path is a succession of value selections.
         if (this.scanner.kind().same(tokenWord)) {
-            const self = keyword(this.scanner, "this");
             const saved = this.scanner.bookmark();
             const pointed = this.scanner.preview() && this.scanner.kind().same(tokenDot);
             const path = pointed && this.scanner.preview()
                 && word(this.scanner.kind()) && this.scanner.preview() && this.scanner.kind().same(tokenDot);
             this.scanner.restore(saved);
-            if (self && pointed) {
-                if (!this.reports.enter(chargeType, depth, this.scanner.span())) return false;
-                this.events.leaf(primitiveSelfType, this.scanner.span());
-                return this.next() && selection(this.scanner, this.events, this.reports);
-            }
             if (path) return this.path(depth);
         }
         return this.alternatives(depth, scanner => argumentForm(scanner));

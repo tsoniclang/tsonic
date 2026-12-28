@@ -7,7 +7,7 @@ import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, to
 import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { unitLength } from "../../platform/strings.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import type { SourceText } from "../../platform/text.js";
+import { type SourceText, unitWidth } from "../../platform/text.js";
 import type { ModuleKey } from "../../source/project.js";
 import { CursorMark, isLineBreak, type SourceCursor } from "../../source/cursor.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -56,6 +56,17 @@ export class Bookmark implements ImplicitlyCopyable {
         this.token = token;
         this.braces = braces;
     }
+}
+
+// A decoded export name used as one identifier in compiler-supplied source.
+export function identifierText(name: SourceText): boolean {
+    let offset: uint32 = 0;
+    while (offset < name.length) {
+        const scalar = name.scalarAt(offset);
+        if (scalar === null || !(offset === 0 ? identifierStart(scalar) : identifierPart(scalar))) return false;
+        offset += unitWidth(scalar);
+    }
+    return offset !== 0;
 }
 
 export class Scanner {

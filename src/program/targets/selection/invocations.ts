@@ -39,6 +39,13 @@ export class Reached {
         this.nodes = nodes;
     }
 
+    any(): boolean {
+        for (let i: uint32 = 0; i < this.marks.count(); i += 1) {
+            if (this.marks.at(i) !== 0) return true;
+        }
+        return false;
+    }
+
     // Whether the body can come there, by the number of `BodyList`.
     body(number: uint32): boolean { return this.marks.at(number) !== 0; }
     // Whether the release of a value of the type can.
@@ -343,8 +350,7 @@ export class Invocations {
             const node = this.nodes.external(id);
             const external = program.external(id);
             const driver = program.driverRoots;
-            if (external.rules.effects.needsExecutor || (driver.suspend !== null && driver.suspend.same(id))
-                || (driver.uncaught !== null && driver.uncaught.same(id))) this.executor.replace(node, 1);
+            if (external.rules.effects.needsExecutor || (driver.uncaught !== null && driver.uncaught.same(id))) this.executor.replace(node, 1);
             const signature = external.signature;
             const factory = independentSlot(external.rules.effects.runtime ?? "");
             if (contents.starts(signature.result)) this.starts.replace(node, 1);

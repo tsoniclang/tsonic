@@ -1,4 +1,4 @@
-import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord, kindShared, kindUnion,
+import { kindWord, kindBlock, kindUnsafeCell, insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord, kindShared, kindUnion,
     kindWeak, produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
@@ -20,7 +20,7 @@ export function resource(kind: Kind): boolean {
 
 // A closed type of another kind, such as a number or `Error`, is one value without parts and has no layout.
 export function laidOut(kind: Kind): boolean {
-    return kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord) || insideAt(kind) !== null || hidden(kind) || resource(kind);
+    return kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord) || insideAt(kind) !== null || kind.same(kindWord) || hidden(kind) || resource(kind);
 }
 
 // A record has no declaration. Its fields are public and writable.

@@ -36,10 +36,15 @@ function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome 
 
 // A finding in a described module is no fault of the program. It says that the description is wrong.
 function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue | null {
-    if (admitted.described.count() === 0) return null;
+    if (admitted.described.count() === 0 && admitted.wrappers === null) return null;
     for (let position: uint32 = 0; position < reports.findingCount(); position += 1) {
         const span = reports.spanAt(position);
         const key = span.key();
+        const wrappers = admitted.wrappers;
+        const registration = admitted.registration;
+        if (wrappers !== null && registration !== null && wrappers.compare(key) === 0) {
+            return InputIssue.inside(registration, null, reports.codeAt(position).name);
+        }
         for (let row: uint32 = 0; row < admitted.described.count(); row += 1) {
             if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) continue;
             const id = syntax.items.around(key, span.start());
@@ -63,7 +68,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (misplaced !== null) return move(misplaced);
     let bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit(collection.admitted.catalog);
-    const roots = new Roots(input.application, closure.roots, closure.providers);
+    const roots = new Roots(input.application, closure.roots, input.drivers, collection.admitted.wrappers);
     const program = compile(bindings, roots, reports);
     if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
     const late = fault(collection.admitted, bindings.syntax(), reports);

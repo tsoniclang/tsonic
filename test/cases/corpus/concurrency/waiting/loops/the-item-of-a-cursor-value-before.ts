@@ -5,7 +5,7 @@ class Walk {
     values: borrow<A[], values>;
     i: uint32;
     constructor(values: A[]) { this.values = values; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<A | null, this.values> {
+    [operators.next](this: mut<Walk>): borrow<A | null, values> {
         if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;

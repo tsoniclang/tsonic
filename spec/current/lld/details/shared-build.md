@@ -84,7 +84,7 @@ is enabled in this cut. Keep the seed building. Publish one commit.
 | `types/rows/carrier` | Carrier with Block, UnsafeCell or Word and a closed element |
 | `types/builtins/orders` | Order and the single order matrix, reused by existing validation |
 | `core/operations/machine` | MachineTarget with the actions in the writer contract, including Len, Push and Swap |
-| `program/rows/driver` | Driver with the six typed optional ids |
+| `program/rows/driver` | Driver with the five typed optional ids |
 | `source/conditions` | Four distinct reader evidence alternatives |
 
 Under `test/program` build each action once with concrete closed operands,
