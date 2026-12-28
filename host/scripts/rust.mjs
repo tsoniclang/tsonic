@@ -1,0 +1,61 @@
+import { append, exported, failure, service } from "./service.mjs";
+
+function success(result) {
+    if (result.span) return [
+        "let mut bytes = Vec::new();",
+        "append(&mut bytes, " + (result.kind === "string" ? "value.as_str().as_bytes()" : "&value") + ")?;",
+        "publish(output, bytes, 1)"
+    ];
+    const lines = ["output.fill(0);"];
+    if (result.kind === "boolean") lines.push("output[0] = u8::from(value);");
+    else if (result.width) lines.push("output[.." + result.width + "].copy_from_slice(&value.to_le_bytes());");
+    lines.push("Ok(0)");
+    return lines;
+}
+
+function invoke(row) {
+    const call = row.call + "(" + row.inputs.map(arg => arg.expression).join(", ") + ")";
+    const pattern = row.result.kind === "void" ? "()" : "value";
+    if (!row.fails) return ["let " + pattern + " = " + call + ";"];
+    return [
+        "let " + pattern + " = match " + call + " {",
+        "    Ok(value) => value,",
+        "    Err(error) => return failure(output, error),",
+        "};"
+    ];
+}
+
+function rustExport(row, i) {
+    const params = [], spans = [], names = [];
+    for (const arg of row.inputs) {
+        if (arg.span) {
+            params.push(arg.id + ": *const u8", arg.id + "_size: u64");
+            spans.push("(" + arg.id + ", " + arg.id + "_size)");
+            names.push(arg.id);
+        } else params.push(arg.id + ": " + arg.rs);
+    }
+    params.push("target: *mut u8", "count: u64");
+    const lines = [...invoke(row), ...success(row.result)];
+    return exported(row.symbol, "entry_" + i + "(" + params.join(", ") + ")", [
+        "if count != " + row.capacity + " { return Err(BAD); }",
+        "transfer([" + spans.join(", ") + "], target, count, |[" + names.join(", ") + "], output| {",
+        ...lines.map(line => "    " + line),
+        "})"
+    ]);
+}
+
+export function rust(files, operations, info) {
+    const top = [service()];
+    const fails = operations.some(row => row.fails);
+    if (fails || operations.some(row => row.result.span)) top.push(append);
+    if (fails) top.push(failure(info));
+    const width = 16;
+    for (let start = 0; start < operations.length; start += width) {
+        const file = "entries_" + start + ".rs";
+        const chunk = operations.slice(start, start + width);
+        const items = chunk.map((row, i) => rustExport(row, i + start));
+        files.set("rust/" + file, items.join("\n\n") + "\n");
+        top.push('include!("' + file + '");');
+    }
+    files.set("rust/host.rs", top.join("\n\n") + "\n");
+}

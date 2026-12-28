@@ -1,0 +1,158 @@
+import { release, take } from "./plan.mjs";
+
+export function exported(symbol, signature, body) {
+    return [
+        "// SAFETY: the checked plan assigns this versioned symbol exactly once in the service.",
+        '#[unsafe(export_name = "' + symbol + '")]',
+        'extern "system" fn ' + signature + ' -> u32 {',
+        "    protect(|| {",
+        ...body.map(line => "        " + line),
+        "    })",
+        "}"
+    ].join("\n");
+}
+
+const ranges = `use std::sync::Mutex;
+
+const BAD: u32 = 3;
+const INTERNAL: u32 = 4;
+type Checked<T> = Result<T, u32>;
+
+fn protect(call: impl FnOnce() -> Checked<u32>) -> u32 {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(call)) {
+        Ok(result) => result.unwrap_or_else(|status| status),
+        Err(payload) => {
+            // A foreign panic payload's destructor can also panic during unwinding.
+            if let Err(nested) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(payload))) {
+                std::mem::forget(nested);
+            }
+            INTERNAL
+        }
+    }
+}
+
+fn bounds(address: usize, count: u64) -> Checked<std::ops::Range<usize>> {
+    let bytes = usize::try_from(count).map_err(|_| BAD)?;
+    if bytes > isize::MAX as usize || (bytes != 0 && address == 0) { return Err(BAD); }
+    Ok(address..address.checked_add(bytes).ok_or(BAD)?)
+}
+
+fn transfer<const N: usize>(
+    reads: [(*const u8, u64); N], target: *mut u8, count: u64,
+    call: impl FnOnce([&[u8]; N], &mut [u8]) -> Checked<u32>,
+) -> Checked<u32> {
+    let output = bounds(target.addr(), count)?;
+    for (ptr, size) in reads {
+        let input = bounds(ptr.addr(), size)?;
+        if !input.is_empty() && !output.is_empty() && input.start < output.end && output.start < input.end {
+            return Err(BAD);
+        }
+    }
+    let inputs = reads.map(|(ptr, size)| -> &[u8] {
+        if size == 0 { return &[]; }
+        // SAFETY: the importer holds one initialized, stable readable allocation per span through
+        // return. The checked nonzero length fits isize and the range is disjoint from output.
+        unsafe { std::slice::from_raw_parts(ptr, size as usize) }
+    });
+    let bytes = if count == 0 { &mut [][..] } else {
+        // SAFETY: the importer holds this one initialized, stable allocation exclusively through
+        // return. Its checked nonempty range fits isize and overlaps no input. No borrow escapes.
+        unsafe { std::slice::from_raw_parts_mut(target, count as usize) }
+    };
+    call(inputs, bytes)
+}
+`;
+
+const tickets = `struct Slot {
+    turn: u64,
+    bytes: Option<Vec<u8>>,
+}
+
+static TICKETS: Mutex<Vec<Slot>> = Mutex::new(Vec::new());
+
+fn publish(output: &mut [u8], bytes: Vec<u8>, status: u32) -> Checked<u32> {
+    let count = u64::try_from(bytes.len()).map_err(|_| INTERNAL)?;
+    let mut table = TICKETS.lock().map_err(|_| INTERNAL)?;
+    let index = match table.iter().position(|row| row.bytes.is_none() && row.turn < u64::MAX) {
+        Some(index) => index,
+        None => {
+            table.try_reserve(1).map_err(|_| INTERNAL)?;
+            table.push(Slot { turn: 0, bytes: None });
+            table.len() - 1
+        }
+    };
+    let slot = u64::try_from(index).map_err(|_| INTERNAL)?.checked_add(1).ok_or(INTERNAL)?;
+    let row = &mut table[index];
+    let turn = row.turn.checked_add(1).ok_or(INTERNAL)?;
+    let fields = output.get_mut(..24).ok_or(INTERNAL)?;
+    fields[..8].copy_from_slice(&slot.to_le_bytes());
+    fields[8..16].copy_from_slice(&turn.to_le_bytes());
+    fields[16..].copy_from_slice(&count.to_le_bytes());
+    row.turn = turn;
+    row.bytes = Some(bytes);
+    Ok(status)
+}
+
+fn claim(slot: u64, turn: u64, expected: Option<usize>) -> Checked<Vec<u8>> {
+    let index = usize::try_from(slot.checked_sub(1).ok_or(BAD)?).map_err(|_| BAD)?;
+    let mut table = TICKETS.lock().map_err(|_| INTERNAL)?;
+    let row = table.get_mut(index).ok_or(BAD)?;
+    if turn != row.turn { return Err(BAD); }
+    let bytes = row.bytes.as_ref().ok_or(BAD)?;
+    if expected.is_some_and(|count| count != bytes.len()) { return Err(BAD); }
+    row.bytes.take().ok_or(BAD)
+}`;
+
+export function service() {
+    const consume = exported(take, "take(slot: u64, turn: u64, target: *mut u8, count: u64)", [
+        "transfer([], target, count, |[], output| {",
+        "    let bytes = claim(slot, turn, Some(output.len()))?;",
+        "    output.copy_from_slice(&bytes);",
+        "    Ok(0)",
+        "})"
+    ]);
+    const abandon = exported(release, "release(slot: u64, turn: u64)", [
+        "drop(claim(slot, turn, None)?);",
+        "Ok(0)"
+    ]);
+    return [ranges, tickets, consume, abandon].join("\n\n");
+}
+
+export const append = `fn append(bytes: &mut Vec<u8>, value: &[u8]) -> Checked<()> {
+    let additional = value.len().checked_add(8).ok_or(INTERNAL)?;
+    bytes.try_reserve(additional).map_err(|_| INTERNAL)?;
+    bytes.extend_from_slice(&u64::try_from(value.len()).map_err(|_| INTERNAL)?.to_le_bytes());
+    bytes.extend_from_slice(value);
+    Ok(())
+}`;
+
+export function failure(info) {
+    const arms = info.names.map((name, i) => '            "' + name + '" => ' + i + 'u32,');
+    return [
+        "fn failure(output: &mut [u8], error: tsonic_runtime::Failure) -> Checked<u32> {",
+        "    use tsonic_runtime::fault::NativeCode;",
+        "    let (kind, code) = match error.host_failure() {",
+        "        None => (u32::MAX, NativeCode::Absent),",
+        "        Some((kind, code)) => (match kind {",
+        ...arms,
+        "            _ => return Err(INTERNAL),",
+        "        }, code),",
+        "    };",
+        "    let mut bytes = kind.to_le_bytes().to_vec();",
+        "    match code {",
+        "        NativeCode::Absent => bytes.extend_from_slice(&" + info.absent + "u32.to_le_bytes()),",
+        "        NativeCode::Number(value) => {",
+        "            bytes.extend_from_slice(&" + info.number + "u32.to_le_bytes());",
+        "            bytes.extend_from_slice(&value.to_le_bytes());",
+        "        }",
+        "        NativeCode::Text(value) => {",
+        "            bytes.extend_from_slice(&" + info.text + "u32.to_le_bytes());",
+        "            append(&mut bytes, value.as_bytes())?;",
+        "        }",
+        "    }",
+        "    append(&mut bytes, error.message().as_str().as_bytes())?;",
+        "    append(&mut bytes, error.place().as_bytes())?;",
+        "    publish(output, bytes, 2)",
+        "}"
+    ].join("\n");
+}
