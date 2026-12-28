@@ -282,6 +282,7 @@ function releaseInside(link: mut<Link>, types: Closed, owner: TypeId, part: Part
 // A closure has the function only if it owns something, an interface value only if its class does.
 function releaseHidden(link: mut<Link>, types: Closed, type: TypeId, value: ExpressionId, work: ExpressionId | null): IdList<Statement> {
     const view = is<ViewShape>(types.layout.shapes.at(type));
+    if (view && types.layout.classes.delivery(type) !== null) return new IdList<Statement>();
     const callee = member(link.tree, value, work === null ? "release" : stepName);
     const missing = view ? link.tree.expressions.add(keywordNull) : link.tree.expressions.add(keywordEmpty);
     const test = binary(link.tree, operatorNotEqual, callee, missing);

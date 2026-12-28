@@ -31,7 +31,7 @@ function compared(frame: mut<Frame>, source: Source, compare: Compare, value: Op
     if (!is<PlainSubject>(subject) || !subject.same(compareIdentity) || !is<Id<Place>>(value)) return result;
     const place = source.place(value);
     const type = typeAfter(source.code.body, place, place.steps.count, source.rootType(place));
-    return is<ViewShape>(source.layout.shapes.at(type)) ? member(frame.link.tree, result, "value") : result;
+    return is<ViewShape>(source.layout.shapes.at(type)) && source.layout.classes.delivery(type) === null ? member(frame.link.tree, result, "value") : result;
 }
 
 // Whether the operation names this type. It can name none.

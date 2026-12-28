@@ -241,3 +241,47 @@ test("a drop that mutates a field of a borrowed owner receives the object", asyn
     assert.equal(api.count(3), 4);
     assert.doesNotMatch(text, /const box = \[value\]/);
 });
+
+test("two private deliveries use their selected receiver method", async () => {
+    const { text, api } = await run(`
+        interface Shape { area():int32 }
+        class Square implements Shape {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            area():int32 { return this.n*this.n }
+        }
+        class Rectangle implements Shape {
+            a:int32
+            b:int32
+            constructor(a:int32,b:int32) { this.a=a; this.b=b }
+            area():int32 { return this.a*this.b }
+        }
+        function value(x:Shape):int32 { return x.area() }
+        export function measure(n:int32):int32 {
+            const s=new Square(n)
+            const r=new Rectangle(n,2)
+            return value(s)+value(r)
+        }
+    `);
+    assert.equal(api.measure(3), 15);
+    assert.match(text, /return x\.area\(\)/);
+    assert.doesNotMatch(text, /_view|\$m0/);
+});
+
+test("a borrowed interface with an exposed receiver keeps the public slot", async () => {
+    const { text, api } = await run(`
+        interface Shape { area():int32 }
+        class Square implements Shape {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            area():int32 { return this.n*this.n }
+        }
+        export function value(x:Shape):int32 { return x.area() }
+        export function measure(n:int32):int32 {
+            const s=new Square(n)
+            return value(s)
+        }
+    `);
+    assert.equal(api.measure(4), 16);
+    assert.match(text, /\$m0/);
+});

@@ -50,7 +50,9 @@ export function reusesInput(source: Source, operation: Call): boolean {
         if (target.operation.same(builtMatch)) return operation.inputs.count === 3;
         return reusesList(target.operation) || reusesText(target.operation);
     }
-    return is<SlotTarget>(target);
+    if (!is<SlotTarget>(target)) return false;
+    const type = takenType(source.program, source.code.body, inputAt(source, operation, 0));
+    return source.layout.classes.delivery(type) === null;
 }
 
 function inputAt(source: Source, operation: Call, position: uint32): Taken {
@@ -107,6 +109,17 @@ function callee(frame: mut<Frame>, source: Source, target: Target): ExpressionId
 function method(frame: mut<Frame>, source: Source, operation: Call, target: SlotTarget, inputs: mut<IdList<Expression>>): ExpressionId {
     const view = inputAt(source, operation, 0);
     const value = behind(frame, source, view);
+    const type = takenType(source.program, source.code.body, view);
+    const direct = source.layout.classes.delivery(type);
+    if (direct !== null) {
+        const instance = source.program.at(source.program.delivery(direct).functions, target.position);
+        if (source.layout.classes.method(instance.position)) {
+            return member(frame.link.tree, value, source.layout.classes.name(source.program, instance));
+        }
+        inputs.append(value);
+        const binding = frame.link.instance(source.program, instance);
+        return reference(frame.link.tree, binding);
+    }
     const first = receiver(frame.link.tree, value, locationInput(source, operation, 0));
     add(inputs, first);
     return member(frame.link.tree, value, memberName(target.position));

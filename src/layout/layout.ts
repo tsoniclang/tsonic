@@ -56,12 +56,13 @@ export class Layout {
         this.tags = new Tags(program, shapes);
         const owners = new SharedOwners(program, selection);
         const inputs = new ObjectInputs(program, selection);
-        this.classes = new Classes(program, selection, owners, inputs);
-        this.inputs = move(inputs);
         this.fixed = new FixedTypes(program, shapes, selection, owners);
         this.outside = selection.outside;
         const own = countedTypes(program, shapes);
-        this.releasing = new Releasing(program, selection, own);
+        const releasing = new Releasing(program, selection, own);
+        this.classes = new Classes(program, selection, owners, inputs, releasing);
+        this.releasing = move(releasing);
+        this.inputs = move(inputs);
         this.memory = new SharedMemory(program, shapes);
         this.threads = new Threads(selection.contents, shapes, this.memory, owners, worker);
         this.bodies = bodies;

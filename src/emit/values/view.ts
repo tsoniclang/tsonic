@@ -32,6 +32,7 @@ export function buildView(frame: mut<Frame>, source: Source, operation: Interfac
         throw new Error("A loan of a class cannot be replaced through an interface");
     }
     const value = slotValue(frame, source, from);
+    if (source.layout.classes.delivery(source.slot(operation.result).type) !== null) return value;
     const target = frame.link.view(operation.delivery, viewName(source.program, operation.delivery));
     const callee = reference(frame.link.tree, target);
     let inputs = new IdList<Expression>();

@@ -1,8 +1,10 @@
+import { Graph } from "@base/order/graph";
+import type { Releasing } from "@program/targets/releasing";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Begin } from "@core/operations/build";
 import { AggregateConstant, CallableConstant, type Constant } from "@core/storage/constant";
-import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { Cleanup } from "@core/storage/layout";
 import { is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -24,13 +26,15 @@ function reserved(name: string): boolean {
 // that binding. A callable, hook or adapter that needs a free function keeps it.
 export class Classes {
     private constructors: Uint32Vector;
+    private deliveries: Uint32Vector;
     private heads: Uint32Vector;
     private next: Uint32Vector;
     private suffix: Uint32Vector;
 
-    constructor(program: Program, selected: Selection, owners: SharedOwners, inputs: ObjectInputs) {
+    constructor(program: Program, selected: Selection, owners: SharedOwners, inputs: ObjectInputs, releasing: Releasing) {
         const count = program.instances();
         this.constructors = zeros(program.types.count());
+        this.deliveries = zeros(program.types.count());
         this.heads = zeros(program.types.count());
         this.next = zeros(count);
         this.suffix = zeros(count);
@@ -69,12 +73,6 @@ export class Classes {
             }
         }
         for (let i: uint32 = 0; i < plain.count(); i += 1) if (plain.at(i) !== 0) this.constructors.replace(i, 0);
-        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-            const id = new Id<DeliveryKey>(i);
-            if (!selected.index.delivery(id)) continue;
-            const row = program.delivery(id);
-            for (let k: uint32 = 0; k < row.functions.count; k += 1) free.replace(program.at(row.functions, k).position, 1);
-        }
         for (let i: uint32 = 0; i < count; i += 1) {
             if (!selected.index.body(i) || free.at(i) !== 0) continue;
             const id = new Id<InstanceKey>(i);
@@ -89,6 +87,61 @@ export class Classes {
             if (is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) continue;
             this.add(program, owner, id);
         }
+        this.interfaces(program, selected, releasing);
+    }
+
+    // One method may implement several interfaces. A table requires the
+    // explicit receiver convention for every body that appears in it.
+    private interfaces(this: mut<Classes>, program: Program, selected: Selection, releasing: Releasing): void {
+        const base = program.types.count();
+        let connected = new Graph(base + program.instances());
+        let table = zeros(connected.count());
+        for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            if (!selected.index.delivery(id)) continue;
+            const row = program.delivery(id);
+            const seen = row.seen;
+            const index = seen.position;
+            const prior = this.delivery(seen);
+            if (prior === null) this.deliveries.replace(index, i + 1);
+            if (selected.outside.crosses(seen) || (selected.index.ownsDelivery(id) && releasing.has(row.concrete))) table.replace(index, 1);
+            for (let k: uint32 = 0; k < row.functions.count; k += 1) {
+                const member = program.at(row.functions, k);
+                const signature = program.instance(member).signature;
+                const receiver = program.input(program.at(signature.inputs, 0));
+                if (receiver.content.mutable() || !signature.receiver) table.replace(index, 1);
+                // A single free body is callable without another module link.
+                if (!this.method(member.position) && program.modules() !== 1) table.replace(index, 1);
+                if (prior !== null) {
+                    const other = program.at(program.delivery(prior).functions, k);
+                    if (!this.method(other.position) || !this.method(member.position)
+                        || this.name(program, other) !== this.name(program, member)) table.replace(index, 1);
+                }
+                connected.connect(index, base + member.position);
+                connected.connect(base + member.position, index);
+            }
+        }
+        connected.spread(table);
+        for (let i: uint32 = 0; i < base; i += 1) {
+            if (table.at(i) !== 0) this.deliveries.replace(i, 0);
+            let cursor = this.heads.at(i);
+            let previous: uint32 = 0;
+            while (cursor !== 0) {
+                const next = this.after(cursor);
+                if (table.at(base + cursor - 1) === 0) previous = cursor;
+                else {
+                    this.suffix.replace(cursor - 1, 0);
+                    if (previous === 0) this.heads.replace(i, next);
+                    else this.next.replace(previous - 1, next);
+                }
+                cursor = next;
+            }
+        }
+    }
+
+    delivery(type: TypeId): DeliveryId | null {
+        const code = this.deliveries.at(type.position);
+        return code === 0 ? null : new Id<DeliveryKey>(code - 1);
     }
 
     maker(type: TypeId): InstanceId | null {
