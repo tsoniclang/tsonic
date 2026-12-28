@@ -1,4 +1,4 @@
-import { ArrayType, BasicType, ClassType, ConstructorAst, ListType, RecordType, type TypeAst, TypeReference, UnionType } from "common:ast";
+import { ArrayType, BasicType, ClassType, ConstructorAst, type FunctionAst, ListType, RecordType, type TypeAst, TypeReference, UnionType } from "common:ast";
 import { Map, Set } from "common:collections";
 import { join, startsWith } from "common:text";
 import { ast } from "lang:ast";

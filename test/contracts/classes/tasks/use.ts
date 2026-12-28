@@ -1,4 +1,4 @@
-import { suspend, microtask, idle } from "common:tasks";
+import { suspend, microtask } from "common:tasks";
 import { Rc } from "common:rc";
 import { Cell } from "common:cell";
 function turn(): Task<void> {
@@ -13,6 +13,6 @@ export async function main(): Task<void> {
         (resume: owned<(error: owned<Error | null>) => void>): void => { resume(null); },
         move((): void => { detached.value.set(detached.value.get() + 1); }));
     await move(work);
-    if (count.value.get() !== 1 || idle() < 0) throw new Error("Detach");
+    if (count.value.get() !== 1) throw new Error("Detach");
     await turn();
 }

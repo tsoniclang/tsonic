@@ -1,4 +1,4 @@
-import { BasicType, TypeAst, TypeReference } from "./ast";
+import { BasicType, type FunctionAst, TypeAst, TypeReference } from "./ast";
 import { ast } from "lang:ast";
 import { attr, native } from "lang:attributes";
 import { bfloat16 } from "lang:numbers";

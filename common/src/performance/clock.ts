@@ -1,4 +1,4 @@
-import { idle as idleTime } from "../tasks";
+import { idle as idleTime } from "../executor/broker";
 import { executor, slot } from "../threads";
 import { now } from "platform:clock";
 

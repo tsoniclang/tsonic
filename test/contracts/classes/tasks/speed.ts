@@ -1,4 +1,4 @@
-import { suspend, microtask, idle, background } from "common:tasks";
+import { suspend, microtask, background } from "common:tasks";
 function turn(): Task<void> {
     return suspend((resume: owned<(error: owned<Error | null>) => void>): void => {
         microtask(move((): void => { resume(null); }));

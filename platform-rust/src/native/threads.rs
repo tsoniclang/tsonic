@@ -156,7 +156,9 @@ impl WaitSet {
         true
     }
 
-    pub fn notify_one(&self) { self.ready.notify_one(); }
+    #[allow(non_snake_case)]
+    pub fn notifyOne(&self) { self.ready.notify_one(); }
 
-    pub fn notify_all(&self) { self.ready.notify_all(); }
+    #[allow(non_snake_case)]
+    pub fn notifyAll(&self) { self.ready.notify_all(); }
 }

@@ -65,8 +65,8 @@ attr(native({ binds: NativeWaitSet, category: "owner", release: "platform" }), {
     wait: [native({ receiver: { escapes: "no" }, thread: "any", fails: true, reenters: false,
         requires: { text: "Hold the current grant without content loans and keep the lock unmoved." } }),
         { lock: native({ escapes: "no" }) }],
-    notifyOne: native({ receiver: { escapes: "no" }, binds: NativeWaitSet.notify_one, thread: "any", requires: "nothing", fails: false, reenters: false }),
-    notifyAll: native({ receiver: { escapes: "no" }, binds: NativeWaitSet.notify_all, thread: "any", requires: "nothing", fails: false, reenters: false })
+    notifyOne: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    notifyAll: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class WaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
