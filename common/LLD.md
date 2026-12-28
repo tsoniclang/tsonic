@@ -1245,3 +1245,11 @@ release the callback and stop the producer, including its loop cleanup.
 Do not add an iterator type to the declaration reader. Use the same
 byte stream operations in fetch and in streams. No implicit companion
 or rules file selects an iterator.
+
+Close starts synchronously. The generator cannot suspend on the
+closing edge (language LLD 09, Closing twice). Detach the iterator
+and call its return operation immediately. Report any later rejection
+through the host error reporter. A watch aborts its pending read first.
+Use the same close operation when an unread Web cursor is dropped.
+The owned callback captures the producer as a whole so that its stop
+function lives exactly as long as the callback.
