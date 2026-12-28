@@ -8,7 +8,7 @@ The JavaScript packages define the public contracts of `js:` and `node:` modules
 
 | Layer | Contents | How a program gets it |
 | --- | --- | --- |
-| language | what the syntax needs, and what must have the full speed of the platform ([part 13](13-modules.md), section 6) | always there, without an import |
+| language | what the syntax needs, and what must have the full speed of the platform ([part 13](13-modules.md), section 6) | imports from `lang:` modules, including the default list |
 | convenience libraries of ours | `node:…` and `js:…` | an import, or ambient |
 | other libraries, including our separate packages | any library API, including JSON, GPU kernels, CPU vectors, storage and pointers | an import, or ambient |
 
@@ -50,26 +50,39 @@ A name of the language such as `Map` is provided by the language alone. A functi
 
 ## 3. Ambient modules
 
-An ambient module is one whose exports can be used in every file of a package without an import. Nothing else is different.
+Each package chooses the modules whose exports are in scope in every file.
+`autoImport` in its `tsonic.json` is the complete list. An omitted setting means
+`["lang:defaults"]`. An empty list supplies no names. The old `ambient` key is
+invalid. No list changes syntax, ownership, type inference or the meaning
+of a declaration. With an empty list one may still write `string`, `T[]`
+and an array literal. To spell `owned` one must bring its declaration into scope.
 
-    { "main": "src/main.ts", "targets": ["js"], "ambient": ["js:globals", "acme/globals"] }
+    { "main": "src/main.ts", "targets": ["js"], "autoImport": ["lang:defaults", "lang:text", "acme/globals"] }
 
 | Rule | |
 | --- | --- |
-| M1 | The package that is compiled decides, in its own `tsonic.json`. A library cannot turn it on for others. Otherwise an installation or an update could add names to a program without being seen. |
-| M2 | The list has names of modules and not of packages. Any library module can be listed. An author offers one by making a module with the names that are worth it. There is no field for this in the library. |
-| M3 | A name is looked up in this order: declared or imported in the file, the language, the ambient modules. |
-| M4 | Two ambient modules with the same exported name: LINK02 where the name is used, and not before. An import in the file settles it. |
-| M5 | An ambient module that exports a name of the language is an error in `tsonic.json` (LINK02), one for each name. |
-| M6 | A module that is not found is LINK07 at its place in `tsonic.json`. So is a path such as `"./own"`: the list has names of libraries. In either case keep the package on the list of those missing a module. Suppress unknown names in that package because this module could supply them. |
-| M7 | The list holds for this package only. A library it uses has its own list. A file never asks itself for an ambient name. |
-| M8 | It gives names and nothing more: no members for types that exist, and no code that runs. A name that is not used is not in the output. |
-| M9 | A module for one target can be in the list. A file for all targets that uses one of its names has LINK09 at the name. A file for this target can use it. First compare declarations for M4, then check availability. For the same declaration one unrestricted route to the requested type or value is enough, in either order. A type-only export supplies no value. |
-| M10 | A file can pass on an ambient name with `export { Math };`, as it can with an imported one. |
+| M1 | The list belongs to a package instance. Installing or upgrading a dependency cannot add another entry to it. |
+| M2 | Use distinct module specifiers. Reject a relative path or missing module with LINK07 at its entry. Keep the package marked incomplete to suppress derivative unknown-name findings. |
+| M3 | Look up each namespace in lexical scope, then in the declarations and explicit imports of the file, then in the listed modules together. A broken explicit edge retains its finding. |
+| M4 | Two distinct declarations for a requested name give LINK02 at its use. An explicit import resolves the ambiguity. List order never breaks a tie. |
+| M5 | Two paths to the same declaration count once. This includes a language name passed on by a library and overlapping lists such as `lang:defaults` and `lang:numbers`. |
+| M6 | A type-only edge provides no value. An omitted native candidate participates in M4. When it alone matches, give its reason at use (LINK10). |
+| M7 | A file does not import itself automatically. A dependency uses its own list, even when its names are re-exported. |
+| M8 | A list supplies names only. It adds no members, startup code or runtime dependency for an unused name. |
+| M9 | Compare identities before target availability. One unrestricted route to the required facet suffices. Report LINK09 for a use restricted to one target in a file for all targets. |
+| M10 | A file can re-export an automatically imported name with `export { Map };`. A later local declaration or explicit import still wins. |
 
-**How it is found out.** Each module of the list is asked for even if nothing uses it, with the names of types and values in the files of the package that the file neither imports nor declares at its top, and with all names of the language, for M5. For `export { x };`, ask for `x` only if no declaration or import in the file supplies it, even one written later. A name of an input or of a local value can be among them, because scopes are known only in the check. A name that one ambient module does not have is no error, it is asked of the others and then reported as unknown. A name after a point is never asked for. An import that is wrong is reported as wrong and is not saved by an ambient name. Two modules that pass on the same declaration are no conflict, and neither is a module that passes on a name of the language under this name. A match that was left out of a description counts for M4 and M5. If it is the only one, its reason is reported at the use (LINK10). Asking for a module makes no import in the output. Only a value that is used does.
+**Collection.** Resolve every listed module. The compiler answers `lang:`
+itself. Ask each other module for the types and values the package uses
+without a declaration or explicit import, including local export lists.
+A local name may be among the candidates until binding. Never ask for a
+member after a point or for the catalog merely to check for collisions.
+A missing candidate in one module is allowed. Report an unknown name only
+when all available answers are in. Follow the same rules for names in
+generated text within the already collected set.
 
-**The language** is always ambient, in every package and on every target. It is not in the list and cannot be turned off.
+Our libraries use the default list and import additional names explicitly.
+No target adds names or annotations to that list.
 
 ## 4. Use
 

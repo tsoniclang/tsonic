@@ -70,7 +70,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/csharp/text/markdown.ts`. |
 | `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
-| `ambient` | none | library modules whose names need no import ([part 16](16-our-libraries.md), section 3) |
+| `autoImport` | `["lang:defaults"]` | modules whose exports are in scope ([part 16](16-our-libraries.md), section 3) |
 | `internal` | none | modules that only the package itself can import |
 
     {
@@ -180,7 +180,7 @@ The user creates the platform project. `tsonic new` writes only `tsonic.json`, t
 | --- | --- |
 | N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. Our own code writes `.js`. |
 | N2 | A path stays inside its package. |
-| N3 | The language has no module and is never imported. Its names are always there (section 6). |
+| N3 | Only the language supplies `lang:` modules. Ordinary explicit and automatic imports select the names in scope (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. Apart from the names reserved by the language in section 6, it can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. The compiler prescribes or forbids no platform form. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. A named type-only import or re-export of a name that supplies only a value gives LINK05 at the requested name. There is no `import a from`. If a library exports something without a name, as a module of JavaScript with a default export, its target gives it a name ([part 14](14-descriptions.md), section 7). |
 | N5a | `export * from "./a.ts"` passes on all names, see [below](#passing-on-all-names). |
@@ -275,11 +275,11 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. **One name has one meaning:** a target says which names are its own, and none of them belongs to a library of ours. For every other name the import is LINK07 with what has to be installed. So `node:fs` is the library that covers `node:` on every target, JavaScript included, and `"fs"` is Node's own module, on JavaScript only.
 
-**The language.** Its names can be used in every file of every package on every target, without an import. [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) has the list.
+**The language.** [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) defines the home of each name and the two re-export lists. Only the compiler can supply a `lang:` module. Resolve the exact specifier in the language catalog before asking for a library. An unknown `lang:` module gives LINK07 at the request. Reject a package claim, route or outside description for this prefix. Never ask the filesystem, the package manager or a target to satisfy it.
 
-- **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
-- **There is no module for them, and no option that chooses them.** **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The source of the language inside of the compiler, for `Indexed` ([part 15](15-iteration-and-async.md)) and `ast` ([part 22](22-ast.md)), is not one either: no program, target or library can name, import, choose or replace it, and it adds no name that the list does not have.
-- They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
+- Treat the catalog as modules of exported bindings. The entry for a name points to the existing core identity or to its declaration in the private compiler source for `Indexed` and the code data types. That source remains private. Resolve explicit imports, type-only imports, aliases, namespace members, re-exports and [automatic imports](16-our-libraries.md#3-ambient-modules) through the same links as for other modules. A re-export preserves the type and value facets supplied by the edge. A package cannot alter the catalog.
+- Establish the complete catalog once, independently of which names a file can see. A written name has no fallback to the catalog. Bind by identity in every position, including decorators, directives, access modes, capability bounds and generated text. A type-only link cannot grant a value operation. The private source resolves its own dependencies independently of the consumer's settings.
+- A file may use `import { Task as LanguageTask } from "lang:basics"` alongside a class `Task` of its own. Both names keep their own meanings.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 
 An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`".
@@ -399,7 +399,7 @@ For .NET the user creates the application or library project and includes the ge
 | project/places | the place of a finding, in a source or in the settings of a package | the text of the settings |
 | names/modules/namespaces | `import * as`: names behind a point, and what is wrong with one that the module does not give | a value for a module |
 | names/bindings/ambient | the ambient modules of each package, and what one can offer for a name | looking into a module |
-| names/modules/ambient-names | a name that a file, its imports and the language do not explain | the order of the look-up |
+| names/modules/ambient-names | a name that a file and its explicit imports do not explain | the order of the look-up |
 | names/declarations/outline | which imports of a file for all targets a header uses | resolving a name |
 | signatures/relations/form | compares a file of a target with the file for all targets | choosing the file, values |
 | signatures/relations/counterpart | the type in the file of the target that corresponds to a type of the other file | what has to be the same |
@@ -460,7 +460,7 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 **Choices:** one compiler per target, with a common launcher and separate tools for building the generated code; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-The settings are in `tsonic.json`; Tsonic packages come from npm on every target; a program can import a platform library or package directly and use a native wrapper where needed. What either does while loaded or called is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+The settings are in `tsonic.json`; Tsonic packages come from npm on every target; a program can import a platform library or package directly and use a native wrapper where needed. What either does while loaded or called is outside the promises of the language ([part 14](14-descriptions.md), section 12); language names have homes in `lang:` modules; there is no standard library, only `node:` and `js:` as ordinary libraries; each package chooses its automatic imports; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 A target accepts every form of name that is natural on its platform (N4), except those of [section 6](#6-finding-a-library-name) that a library of ours covers.
 
@@ -472,7 +472,7 @@ A package can vary a Tsonic implementation per target while keeping one checked 
 
 The compiler 0.2.0 that is released builds the first generation, and it does not know the new form. So the source of the frontend and of the backend keeps to what both compilers read, until the next release takes the place of 0.2.0:
 
-1. The source takes the names of the language from `platform/core` and never from a module of the language.
+1. The self-building subset takes its names through `platform/core` so the seed and the compiler can resolve the same source.
 2. For 0.2.0, `platform/core` passes on the modules that 0.2.0 has for them. For the new compiler it is a module that passes the names on. Both come from one list. There is no rule for it in the compiler.
 3. What 0.2.0 does not compile can use everything at once: the command line, our libraries, the reader for npm and Tsumo.
 4. The old compiler builds the frontend and the backend without the command line. These build the command line. The result builds everything again, and the last two results must be equal. No step needs a part that is built later. This is done at every checkpoint, not only at the end.

@@ -20,12 +20,14 @@ ownership transfers or cleanup. The three language annotations remain
 ## Source
 
 ```ts
+import { attr, inline, deprecated } from "lang:attributes";
 attr(inline);
 attr(deprecated("Use twice instead."));
 export function double(x: int32): int32 { return x + x; }
 ```
 
 ```ts
+import { attr, align } from "lang:attributes";
 import { Table, Column } from "System.ComponentModel.DataAnnotations.Schema";
 attr(align(64));
 attr(Table("users"), { name: Column("user_name") });
@@ -37,8 +39,8 @@ export class User {
 
 The next declaration or statement at module level in the same file
 is the subject of the entire run. Comments and whitespace may intervene. Use the ordinary call,
-object, array and literal syntax of [part 22](../22-ast.md). An item at module
-level with the spelling `attr` must resolve to the core binding. Inside a
+object, array and literal syntax of [part 22](../22-ast.md). A directive at module
+level must resolve to `attr` from `lang:attributes`, including through an alias. Inside a
 body a user's own function of this name has the ordinary meaning of a call.
 A loop needs a marker that its target supports. No target supplies one.
 Report ATTR01 at a directive without a suitable subject, including a
@@ -53,6 +55,27 @@ unknown name include the nearest spelling if its edit distance is at most
 one third of the longer name. Otherwise give up to three available names.
 Report ATTR02 at the bad name or marker. Name the subject and the problem
 in the hint and relate the first occurrence for a duplicate.
+
+A method or constructor can also carry one last object mapping its
+written parameters to markers. Use the object alone for parameters only,
+or as the last element in the list after the method's own markers.
+
+```ts
+import { attr } from "lang:attributes";
+import { HttpPost, FromBody } from "web";
+attr({ save: [HttpPost(), { user: FromBody() }] });
+export class Controller {
+    save(user: string): void {}
+}
+```
+
+Resolve `save` on the declaration and then `user` in that single written
+signature. Apply the existing parameter rules, including type, placement,
+repeatability and constant checks. Exclude the receiver and compiler inputs.
+Refuse a deeper map, empty map, non-final map, field as parent, ambiguous
+method, missing parameter or repeated key with ATTR02 at the failing part.
+Do not treat a named argument inside a marker call as a subject map.
+Two methods may use the same parameter name. Their subjects differ.
 
 ## Markers
 
@@ -109,7 +132,14 @@ a record or a parameter name), `parameter` (its written index or null),
 `Program.attributes.argument(row, index)` gives the argument name (empty
 for positional arguments), text or scalar value, and origin.
 `Program.attributes.text(row)` and `alignment(row)` read argument zero as text or as a byte count.
-The same source identity covers all closed instances. While bindings are
+The same source identity covers all closed instances.
+For a method input, `declaration` is the enclosing declaration,
+`subject` is the method or constructor origin, `place` is parameter,
+and `member` and `parameter` identify the written input. Include the
+method in the label. Preserve that binding across receiver lowering.
+The shared compiler checks the described signature and passes the item
+identity through unchanged. Only the target interprets a described marker.
+ While bindings are
 available, keep sparse links from written uses to the declarations they
 name, including through aliases, type arguments and fields. Keep no such
 links when the program has no requests. During [selection](../24-native-targets.md#2-selection),
@@ -137,3 +167,6 @@ Check the first occurrence of a duplicate, bad constants, a duplicate
 symbol and a marker used as a value. Check unchanged results, effects
 and cleanup, including a generic call. Targets check their output and
 their refusals separately.
+Cover method-only and parameter-only maps, both together, constructor
+inputs, aliases, multiple parameters, repeated names on different methods,
+receiver offsets, a wrong place, a duplicate and excessive nesting.

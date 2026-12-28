@@ -87,7 +87,7 @@ Before the first stage, the sources are collected:
       -> descriptions       supplied by the target in one answer, for all names that are left
       -> parsed modules     one closed set. The stages below use these trees; nothing is parsed twice.
 
-The modules that a package makes ambient are wanted like imports.
+Automatic imports belong to each package instance. Collect them like explicit imports. The compiler supplies the language modules itself.
 
 The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](lld/13-modules.md)) A text of `code` adds no module: it becomes a function in the module where the `code` stands.
 
@@ -173,7 +173,14 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **A library of a platform** is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
-**Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
+**Names of the language** have one home each in the compiler's `lang:` modules.
+The [catalog](LANGUAGE.md#names-of-the-language) also supplies two ordinary
+re-export modules, `lang:defaults` and `lang:all`. Look up a written name
+in its lexical scopes, then in declarations and imports of the file, then
+in the [automatic imports](lld/16-our-libraries.md#3-ambient-modules) of the
+package. Only the default list applies when the setting is absent. Syntax
+uses declaration identities independently of this choice. No target
+participates in language name lookup.
 
 ## 4. Typing
 

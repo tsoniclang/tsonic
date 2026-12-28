@@ -254,7 +254,7 @@ One call in the source is one place, and the place is a part of the identity of 
 
 ## 10. Names
 
-`ast` stands with `typefn` and `comptime` in the [list of names](../LANGUAGE.md#names-of-the-language). The classes and the two unions are names of the language too, without an import, with the same low rank: a class `FieldAst` or `ListType` of a file comes first. `LaterType` and `LaterExpression` are in no list.
+`ast` stands with `typefn` and `comptime` in the [list of names](../LANGUAGE.md#names-of-the-language). Import `ast`, the classes and the two unions from `lang:ast`. A declaration of `FieldAst` or `ListType` in the file precedes an automatic import. `LaterType` and `LaterExpression` are in no list.
 
 `ast` as a type is a mode of a parameter, and as a value a function. `ast<User>()` and `test: ast<(row: User) => boolean>` are both valid syntax of TypeScript.
 

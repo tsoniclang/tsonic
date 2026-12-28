@@ -68,7 +68,7 @@ The function made from it is an ordinary function, and calls two other instances
 2. the names of the list,
 3. the type parameters of the function and of the class around, with their closed types,
 4. the names of the home, with its imports,
-5. the names of the language.
+5. the [automatic imports](16-our-libraries.md#3-ambient-modules) of the home package.
 
 Equal names in the list, a number of names that differs from the list, and a name of the list that is also one of 3, 4 or 5, are CODE05. **Reason:** the library chooses these names, and hiding `T` or a class of the module by accident would give another meaning without a word. A parameter or a local of the text can hide a name, as in every function.
 
@@ -76,7 +76,7 @@ A private function or class of the home can be named, because the text belongs t
 
 **Nothing is asked again from a package.** The modules, and the names that a target describes, are complete before the check begins ([part 13](13-modules.md)). A text can use every name that its home imports, and those members of `import * as n` and those ambient names that some source of the program names. Another one is CODE06 at the name. It says that the source has to name it, for example in a function of the library.
 
-- A name behind `n.` and an ambient name are decided when the name is looked up. A member such as `x.format()` is decided when the type of `x` is known, in `typing/collections/members`, with the list of the members that the sources have asked for. So a method `format` of a class of the program is no finding.
+- A name behind `n.` and an automatically imported name are decided when the name is looked up. A member such as `x.format()` is decided when the type of `x` is known, in `typing/collections/members`, with the list of the members that the sources have asked for. So a method `format` of a class of the program is no finding.
 - A name that does not exist keeps its present finding, and so does one that the target has left out with a reason. CODE06 comes only if the package could have the name and no source has asked for it.
 
 ## 4. The function in a definition and in an instance
@@ -193,7 +193,7 @@ There are two rules:
 
 **Nodes.** `Syntax.append` adds one unit behind the last node. A node keeps its number for the whole compilation. The key of the unit is that of the home with the number of the text, which counts from 1, so a place in a text leads to its unit without a search. The unit has the home, so that the lookup goes on there. The number of modules does not grow: a text is no module of the program. The outlines of other targets, the exports, the names of the output and the modules of the result do not have it.
 
-**Names.** The words of a text get the numbers that they have in the home; a new word gets a new number. So imports, private names and names of the language need no lookup of their own. The resolver runs over the new nodes. After it, `names/resolution/computed` looks at each resolved name and reports what section 3 refuses. All that comes before any type.
+**Names.** The words of a text get the numbers that they have in the home; a new word gets a new number. So names, including private declarations and explicit and automatic imports, resolve in the home without a second catalog search. The resolver runs over the new nodes. After it, `names/resolution/computed` looks at each resolved name and reports what section 3 refuses. All that comes before any type.
 
 **The header.** `signatures/types/computed` gives each name of the list its closed type, and each type parameter around its closed type of the application. Then:
 
@@ -281,7 +281,7 @@ A loop over all declarations is not the only way to miss a late function. An old
 
 | Function | What |
 | --- | --- |
-| `Heads.languageNames` | the names that an ambient module may not have |
+| `Heads` | the language identities available to links of the home module |
 | `stateLanguage` | the facts about the functions of the AST |
 
 **Only the size of a table**, which grows:

@@ -94,18 +94,18 @@ fixture with the named definitions in scope, not ambient globals.
 
 ## Names of the language
 
-The names in the table below belong to the language. They need no import, no
-module declares them, and no option removes them. A name is looked up in its lexical scopes and in the declarations and
-imports of its file first, then among the names of the language. So a
-declaration or an import with the same name shadows the name of the language
-in that file and namespace, and nowhere else. A local type called `uint32`
-does not gain arithmetic. A local function called `unsafe` does not grant
-permission. A noncanonical decorator is not executed.
+Each named language feature has one declaration in a `lang:` module.
+Use ordinary imports, including aliases and re-exports. The
+[automatic imports](lld/16-our-libraries.md#3-ambient-modules) of the
+current package supply names after lexical scopes and declarations and
+imports of the file. A local type called `uint32` does not gain arithmetic.
+A local function called `unsafe` does not grant permission. A noncanonical
+decorator is not executed.
 
 For one [indexed access](lld/target-access/28-access.md), the author may acknowledge the bounds precondition with `unsafe(() => items[i])` or `unsafe(() => items[i] = value)`. Test builds keep the check.
 
 A file can pass a name of the language on, also under another name. The
-importer gets the **same** declaration. This is the only way to rename one.
+importer gets the **same** declaration. A direct import can also give it a local name.
 
 ```ts
 // words.ts
@@ -129,23 +129,42 @@ bound once by declaration identity, valid positions, kind/arity and signature.
 Re-export chains preserve identity. A source package cannot add a name to the
 list or claim one of its roles.
 
-| Kind | Canonical spelling and meaning |
+| Kind and home module | Canonical spelling and meaning |
 | --- | --- |
-| Numbers: types, and as values their explicit conversion functions | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
-| Access and origins | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
-| Selection and evaluation | `typefn`, `comptime`, `code`, `checked`, `is`, `has`, `unsafe`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| [Attributes](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated` |
-| Decorators, written with `@` | `reference` on a class; `drop` or `finish` on a method as specified in [Resources](RESOURCES.md) |
-| Capabilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
-| Values with many elements | `Index`, `Slice`, `Indexed`, `Map`, `Set` |
-| Texts and patterns | `Position`, `RegExp`, `Match` |
-| Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
-| Suspension and errors | `Task` (also accepts `Promise`), `Sequence`, `AsyncSequence`, `Error` |
-| Libraries | `Unknown` |
-| [Code as data](lld/22-ast.md), only while the compiler runs code | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
+| `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
+| `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
+| `lang:basics` | `is`, `Task` (also accepts `Promise`), `Error` |
+| `lang:collections` | `Slice`, `Map`, `Set` |
+| `lang:sharing` | `Shared`, `Weak` |
+| `lang:capabilities` | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
+| `lang:classes` | `reference`, `drop`, `finish` |
+| `lang:sequences` | `Sequence`, `AsyncSequence`, `Index`, `Indexed` |
+| `lang:text` | `RegExp`, `Match`, `Position` |
+| `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
+| `lang:threads` | `Mutex`, `Atomic` |
+| `lang:unsafe` | `unsafe` |
+| [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `deprecated` |
+| `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
+| [`lang:ast`](lld/22-ast.md) | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
+| `lang:interop` | `Unknown`, `cname` |
+
+`lang:defaults` re-exports the first five modules except `bfloat16`.
+These 26 names are in scope when the package leaves out `autoImport`.
+Import the other 51 where needed. `lang:all` re-exports all 77.
+Both use ordinary exports and introduce no identities. Numeric names
+also supply the conversion functions. Write `@reference`, `@drop` and
+`@finish` with the imported decorators. The names in `lang:ast` describe
+code during compilation. Examples of individual features assume their
+named imports unless the example shows how names are resolved.
+
+```ts
+import { uint32 as Word, bfloat16 } from "lang:numbers";
+import { checked } from "lang:arithmetic";
+export function next(n: Word): Word { return checked(n + 1); }
+```
 
 `Task` is the name used in the language, diagnostics and generated text.
-Where a type name is expected, the spelling `Promise<T>` means `Task<T>`.
+The `Task` export also offers `Promise` as a type spelling for the same declaration. It contributes no extra canonical name. An explicit import introduces only the requested local spelling.
 Both follow the same lookup and argument rules. Neither supplies a constructor
 or static methods. Write an `async` function and use `await` to read the result.
 

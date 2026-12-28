@@ -32,7 +32,7 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
-| `ambient` | names of ambient modules by package instance, as a list for each instance | none |
+| `autoImport` | lists of automatically imported modules by package instance. Preserve an explicit empty array. | `["lang:defaults"]` per instance |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
 | `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |

@@ -75,7 +75,7 @@ The lists grow while the caller describes the project. `SourceProject` holds the
 | --- | --- |
 | `ModuleKey` | instance, module. Two keys are equal if both texts are equal. |
 | `SourceInput` | key, paths: `SourcePaths(logical, physical, diagnostic)`, bytes: InputBytes, form: boolean |
-| `AmbientInput` | settings key, specifier and its start and end positions |
+| `AmbientInput` | settings key, specifier and its start and end positions. A null specifier starts an explicit list. |
 | `DescribedInput` | key, native name or null for a file, content, and its items, references and omissions in the order of the caller |
 | `StatementInput` | id, name of the fact, and the `Statement` or null if the caller wrote something unknown |
 | `InputLimits` | source, analysis, evaluation: each a group with its limits as fields, or null. Admission makes `ProjectLimits` from it, which has no null. |
@@ -170,7 +170,12 @@ The functions with which a caller answers the collecting stage and describes a l
 | `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used (part 13, section 4). It has a key of its own, like every file. `nameModule` gives its paths. Its logical path is that of the file in force, which has to be added before or in the same round. |
 | `shareModule(project)` | mark the last source or form as the public common surface of a library for several targets ([part 13](13-modules.md#4-the-file-of-a-module), LINK08). The same open-row rule applies as for `nameModule`. |
 | `restrictModule(project, instance, module)` | the module exists for this target only (LINK09) |
-| `useAmbient(project, instance, specifier, path, start, end)` | one entry of `ambient` of a package, a name of a library. `path`, `start` and `end` say where it stands in `tsonic.json`, for messages. No module of the package has the name `path`. |
+| `beginAutoImports(project, instance, path, start, end)` | Open the explicit `autoImport` list for the instance at its settings span. No entries means an empty list. Without a list the compiler supplies `lang:defaults`. |
+| `useAmbient(project, instance, specifier, path, start, end)` | Add one module and the source span of its entry to that list. All entries belong to the same settings path. |
+
+Supply the list before discovery of the instance, at most once. Reject an
+entry without its list, a repeated module or a late list with IN10.
+The private source of the language has no caller-supplied settings.
 
 A finding can be at such a place. Its `module` and its `path` are `path`, and its `line` and `column` are null, because the compiler does not have the text of the settings.
 
@@ -204,11 +209,11 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
 
 **Order.** The caller first answers everything that adds sources: paths, installed Tsonic libraries, forms. A source that is added can want more names of a library, also through a re-export, and can spell more members. When every row that is left belongs to the target, the set is saturated:
 
-1. `useAmbient` modules are among the rows. Their `names` are all names of the package that nothing else explains. They are all sent, before one of them is chosen.
+1. Modules in the automatic list other than `lang:` modules are among the rows. Resolve `lang:` entries and explicit imports internally. Their `names` are all names of the package that nothing else explains. They are all sent, before one of them is chosen.
 2. The caller asks the target once, with all rows and `spelledMembers`.
 3. The target describes everything in one batch, with all types that a signature refers to, in whichever module they are.
 
-A description brings no source, so it opens no row. A name of a described module that was wanted and that the batch neither declares nor omits is LINK03 at the import. An id that a declaration refers to and that nothing declares is IN10. The first `describeModule` closes the request: from then on a root, `addModule`, `addForm`, `useAmbient`, `restrictModule` and `mapModule` to a file are IN10, and so is a path that is still open. At the first `describeModule`, record the current number of mappings. A later mapping may name a described module. A later mapping to a source file gives IN10 `mapping` at its destination, even in the same batch. All source modules precede the described modules in the catalog. Finish discovery before checking for open paths. If a description was supplied, an unresolved path or a late `answerMissing` gives IN10 `path`. For example, resolve `import {x} from "./misc"` before `describeModule`. An earlier explicit missing answer still gives LINK01.
+A description brings no source, so it opens no row. A name of a described module that was wanted and that the batch neither declares nor omits is LINK03 at the import. An id that a declaration refers to and that nothing declares is IN10. The first `describeModule` closes the request: from then on a root, `addModule`, `addForm`, `beginAutoImports`, `useAmbient`, `restrictModule` and `mapModule` to a file are IN10, and so is a path that is still open. At the first `describeModule`, record the current number of mappings. A later mapping may name a described module. A later mapping to a source file gives IN10 `mapping` at its destination, even in the same batch. All source modules precede the described modules in the catalog. Finish discovery before checking for open paths. If a description was supplied, an unresolved path or a late `answerMissing` gives IN10 `path`. For example, resolve `import {x} from "./misc"` before `describeModule`. An earlier explicit missing answer still gives LINK01.
 
 Descriptions can name ids that come later; unknown ids are looked for when the answer is complete.
 
