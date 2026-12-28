@@ -172,3 +172,27 @@ Attribute positions and native marker handling are in [part 2](lld/02-values.md#
 
 Rust supports class alignment up to 2^29 bytes. Keep structural alias identity for directives even when the layout is shared. C exports require a unique available symbol
 and a synchronous infallible signature of C-compatible scalars. Reserve `main` and check C exports against the inspected rustdoc index.
+
+### Fast native Rust forms
+
+The [selection rules](lowering.md#selection-rules) apply in generated code. A native package can also use safe Rust internally behind the declared contract. “Missing” means there is no equivalent selection or operation in ordinary Tsonic. A possible implementation inside a provider does not fill that gap.
+
+| Rust idiom | Access | Example |
+|---|---|---|
+| Static generic call | Compiler for a closed instance | `sum::<i32>(xs)` or its specialized body |
+| Const generic | Compiler for a resolved extent, user in a native binding | `Buffer::<4>` |
+| Slice | Compiler for an interval with the matching right | `&mut xs[i..j]` |
+| Iterator | Compiler for a traversal with matching exits and ends | `for item in xs.iter()` |
+| Exact chunks | Compiler for fixed lane blocks, missing as a general source iterator | `xs.chunks_exact(4)` with the remainder processed separately |
+| Entry | Compiler for a single granted lookup and update, missing as a general user-held entry | `counts.entry(k).or_insert(0)` |
+| Copy on write | Missing as a source type | `Cow<'a, str>` |
+| Owned fixed slice | Missing as a source type | `xs.into_boxed_slice()` |
+| Capacity | User requests total room by reserve, compiler can allocate that room at construction when the request can move | `Vec::with_capacity(n)` |
+| Unordered table | Compiler only with an order exclusion, missing as an explicit source choice | `HashMap::new()` |
+| Atomic ordering | Compiler uses the required order, missing user choice of weaker orders | `count.load(Ordering::SeqCst)` |
+| Scoped threads | Missing user scope with borrowed workers | `std::thread::scope(work)` |
+| Layout | User requests alignment, native provider controls its own ABI | `#[repr(align(16))]` |
+| Inline | User requests a hint | `#[inline]` |
+| SIMD | User selects packed lanes, compiler uses safe array operations | `[f32; 4]` with fixed lane order |
+
+Prefer the standard library. A dependency needs a pure Rust implementation throughout its resolved graph including build scripts and linked code. A wrapper around C or assembly requires a separate core decision. No TLS provider is selected.

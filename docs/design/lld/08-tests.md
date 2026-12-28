@@ -17,12 +17,19 @@ for each mode. A passing default run alone cannot establish full coverage.
   group, including subsequent groups before reporting all rejected cases.
   Runtime or driver errors fail immediately.
 
+### Safety checks
+
+Apply [the safety boundary](../lowering.md#safety-boundary) to each generated project and the runtime. Compile each safe tree with the Rust lint enabled. Include a negative case in a descendant trying to lower the lint and perform an unsafe operation. The compiler must reject it for that reason. Check the two authorized boundaries separately, including an ordinary access beside the acknowledged one and a test build of the same source.
+
+During conversion, list outstanding occurrences by file in the writer and runtime. Count unsafe syntax and raw pointer forms separately. Fail on a change in either direction until the precise reduction is recorded. Require a forbidden tree root for each converted runtime module. Remove the list at zero and retain the absence check and compiler tests. Source counts locate outstanding work. They cannot prove the safety of generated or expanded code.
+
 ## 1. Files
 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `<subject>/<group>.test.mjs` | the group in section 2 in its subject folder in part 1, with its programs, expected results and packages | |
 | `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
+| `architecture/safety.test.mjs` | inventory of remaining unsafe forms in the writer and runtime, lint coverage and a negative compiler case | contract approval |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |

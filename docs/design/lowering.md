@@ -8,6 +8,11 @@ Each generated tree and each runtime tree begins with `#![forbid(unsafe_code)]`.
 
 Only a written decision of Jeswin, Claude and Ada can authorize a specific unsafe operation. An approved boundary is a separate sibling module tree or crate. It is never a child of a forbidden tree. Keep the smallest checked interface in front of it. Document the exact instruction, external requirement, preconditions, proof owner, failure consequence and negative test. A native contract or source acknowledgement alone gives no internal permission. If a safe representation cannot preserve a required capability, stop that implementation and refer the concrete case to core. Never make the source program illegal or change its result to satisfy Rust.
 
+The two authorized boundaries are distinct.
+
+* A deliberate device or address operation or a declared C call may use the required native instruction after checking its contract. A fixed C name permits only the required `#[unsafe(export_name = ...)]` on the verified ABI export. Neither grants an unsafe implementation of an ordinary library operation. Keep the implementation of the exported function in the safe tree.
+* Only the exact indexed operation selected by an acknowledged source Bound, as in `unsafe(() => xs[i])`, may use unchecked access in an ordinary build. Keep that access in its own boundary. Prove the connection to that single selection and keep the caller's obligation explicit. In a test build use the checked access. Every other index stays checked, including other indices in the same expression. Preserve evaluation, rights, width and the failure site wherever a check remains.
+
 ## Selection rules
 
 1. Use a place for an immediate observation or update. Read the old value before the right side. Save each selected index and check it at the specified step. On failure of the right side do not write. At replacement follow Install even when an old end fails if that route requires it.
@@ -30,7 +35,7 @@ Only a written decision of Jeswin, Claude and Ada can authorize a specific unsaf
 | `end(node)` with unlike recursive children | Use one typed work enum per closed recursive group. Pop the owner, run its hook, move the child jobs onto a Vec in reverse execution order. Use an iterative cursor for a chain. Keep the last failure. |
 | `using g = gate.lock(); await f()` | Preserve the checked guard and thread through close. A thread-owned guard rejects a second lock by its owner before blocking. Track the specified owner identity through task switches. Never infer another thread from another task. |
 | `for await (const x of stream) break;` | Close the pinned active child first. Resume the retained offer, cleanup and finalizer routes and deliver the last close failure. Dropping the future alone loses that outcome. |
-| `attr(cname("score"))` | No implicit export exception. A fixed symbol is a distinct core decision with signature, uniqueness and linkage requirements. |
+| `attr(cname("score"))` | Check signature, uniqueness and linkage in part 2. Isolate the fixed name on the export only. |
 
 ## Row conventions
 
@@ -104,7 +109,7 @@ A type, subject, state or origin row can constrain another row without emitting 
 | `Compare` | `x === y` | Relation and subject including identity | `a == b` |
 | `Not` | `!ok` | Truth operand | `!b` |
 | `Convert` | `int32(n)` | Source and target domains, conversion rule and policy | `number::convert(x,site)?` |
-| `Bound` | `xs[i]` | Below or Through, fails and acknowledged | `i < n or i <= n, then the specified failure edge` |
+| `Bound` | `xs[i]` | Below or Through, fails and acknowledged | `i < n or i <= n, then the specified failure edge. Only an exact acknowledged index has the exception above.` |
 | `Find` | `m[k]` | Map, key, misses and fails | `m.get(&k) or a saved ordered position, with the required miss outcome` |
 | `Test` | `is<A>(v)` | Place, closed arms and view | `x.is_some()` |
 | `Begin` | `const p = { x: f() }` | Incomplete owner, construction and arrival order | `let first = f()` |
@@ -539,7 +544,7 @@ A type, subject, state or origin row can constrain another row without emitting 
 | `AttributePlace.Parameter` | `x: int32` | Attribute subject and site | `fn f(x:i32) {}` |
 | `CoreMarker.inline` | `f()` | Resolved marker and arguments | `#[inline]` |
 | `CoreMarker.align` | `new X()` | Resolved marker and arguments | `#[repr(align(16))]` |
-| `CoreMarker.cname` | `export function f() {}` | Resolved marker and arguments | `Exact C symbol requires a separately approved native export boundary.` |
+| `CoreMarker.cname` | `export function f() {}` | Resolved marker and arguments | `Emit the exact C symbol at the isolated export boundary.` |
 | `CoreMarker.deprecated` | `old()` | Resolved marker and arguments | `#[deprecated]` |
 | `WriteEffect.None` | `observe(x)` | External normalWrite and failureWrite separately | `read(&x)` |
 | `WriteEffect.Contents` | `bump(p)` | External normalWrite and failureWrite separately | `edit(&mut x)` |
