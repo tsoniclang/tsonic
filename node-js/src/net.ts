@@ -538,10 +538,6 @@ export function connect(port: uint32, host: string): Task<Socket> {
 export function connectPath(path: string): Task<Socket> {
     return connectPathTask(path);
 }
-
-export function createConnection(options: ConnectOptions): Task<Socket> { return connect(options); }
-export function createConnection(port: uint32, host: string): Task<Socket> { return connect(port, host); }
-export function createConnection(path: string): Task<Socket> { return connectPath(path); }
 export function getDefaultAutoSelectFamily(): boolean { return nodeGetDefaultAutoSelectFamily(); }
 export function setDefaultAutoSelectFamily(value: boolean): void { nodeSetDefaultAutoSelectFamily(value); }
 export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32 {

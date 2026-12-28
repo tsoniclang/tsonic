@@ -19,7 +19,6 @@
         "dns/platform",
         "dns/records",
         "events/transport",
-        "events/wake",
         "events/warning",
         "fs/from-node",
         "fs/handles",

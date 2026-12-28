@@ -2,7 +2,7 @@ import { Copyable } from "lang:capabilities";
 import { checked } from "lang:arithmetic";
 import { Mutex } from "lang:threads";
 import { Connection } from "common:network/connection";
-import { Timer, setTimeout, clearTimeout, queueMicrotask } from "../timers";
+import { Timer, setTimeout, queueMicrotask } from "../timers";
 import { Waiters } from "../streams/wait";
 import { reportError } from "../subscriptions/report";
 import { Decoder, Packet, masked, closeBytes } from "./frames";
@@ -159,7 +159,7 @@ export class Socket implements Copyable {
             guard.value.deadline = copy(timer);
             guard.value.phase = 2;
         } catch (error) {
-            clearTimeout(timer);
+            timer.cancel();
             throw move(error);
         }
         this.output.wake();
@@ -203,7 +203,7 @@ export class Socket implements Copyable {
             guard.value.cursor = 0;
             guard.value.queued = 0;
         }
-        try { clearTimeout(deadline); }
+        try { if (deadline !== null) deadline.cancel(); }
         catch (error) { reportError(move(error)); }
         try { this.connection.abort(); }
         catch (error) { reportError(move(error)); }

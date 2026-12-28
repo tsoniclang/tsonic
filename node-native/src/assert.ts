@@ -1,13 +1,5 @@
 import { RegExp } from "lang:text";
 
-export function assert(value: boolean): void {
-    assert(value, null);
-}
-
-export function assert(value: boolean, message: string | null): void {
-    ok(value, message);
-}
-
 export function deepStrictEqual(actual: string, expected: string): void {
     deepStrictEqual(actual, expected, null);
 }
@@ -83,30 +75,6 @@ export function doesNotThrow(callback: () => void, message: string | null): void
     }
 }
 
-export function equal(actual: int32, expected: int32): void {
-    strictEqual(actual, expected, null);
-}
-
-export function equal(actual: int32, expected: int32, message: string | null): void {
-    strictEqual(actual, expected, message);
-}
-
-export function equal(actual: string, expected: string): void {
-    strictEqual(actual, expected, null);
-}
-
-export function equal(actual: string, expected: string, message: string | null): void {
-    strictEqual(actual, expected, message);
-}
-
-export function equal(actual: Slice<uint8>, expected: Slice<uint8>): void {
-    deepStrictEqual(actual, expected, null);
-}
-
-export function equal(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void {
-    deepStrictEqual(actual, expected, message);
-}
-
 export function fail(): never {
     fail(null);
 }
@@ -162,27 +130,6 @@ function matchesPattern(actual: string, pattern: string): boolean {
     } catch {
         throw new Error("ERR_INVALID_ARG_VALUE: The pattern must be a valid regular expression");
     }
-}
-
-export function notDeepStrictEqual(actual: string, expected: string): void {
-    notDeepStrictEqual(actual, expected, null);
-}
-
-export function notDeepStrictEqual(actual: string, expected: string, message: string | null): void {
-    if (actual === expected) {
-        failWith(
-            "Expected \"actual\" to be strictly deep-unequal to: " + inspectText(expected),
-            message
-        );
-    }
-}
-
-export function notEqual(actual: string, expected: string): void {
-    notEqual(actual, expected, null);
-}
-
-export function notEqual(actual: string, expected: string, message: string | null): void {
-    notStrictEqual(actual, expected, message);
 }
 
 export function notStrictEqual(actual: string, expected: string): void {

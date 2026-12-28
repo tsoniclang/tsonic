@@ -10,10 +10,6 @@ export class TextEncoder {
         this.encoding = "utf-8";
     }
 
-    encode(text: string): uint8[] {
-        return text.toBytes();
-    }
-
     encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult {
         const counts = new CommonEncoder().encodeInto(text, destination);
         const end = text.at8(counts.written);

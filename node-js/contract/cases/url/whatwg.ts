@@ -8,7 +8,6 @@ function partsAndSetters(): void {
     if (full.username() !== "user" || full.password() !== "pass") throw new Error("auth fields");
     if (full.host() !== "example.test:8443" || full.hostname() !== "example.test" || full.port() !== "8443") throw new Error("authority");
     if (full.pathname() !== "/a/b" || full.search() !== "?x=1&x=2" || full.hash() !== "#frag") throw new Error("parts");
-    if (full.toString() !== full.href() || full.toJSON() !== full.href()) throw new Error("aliases");
     stdout().write("full\n");
     const relative = new URL("../next?q=ok", "https://example.test/base/dir/page");
     if (relative.href() !== "https://example.test/base/next?q=ok" || relative.pathname() !== "/base/next" || relative.search() !== "?q=ok") throw new Error("relative");

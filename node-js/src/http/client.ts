@@ -1,5 +1,4 @@
 import { Mutex } from "lang:threads";
-import { ownedBytes } from "common:collections/bytes";
 import { observeTask } from "../events/transport";
 import type {
     ClientRequest as NodeClientRequest,
@@ -14,7 +13,7 @@ import type { RequestOptions } from "./options";
 import { RequestState, ResponseWait, cancelResponseWait, ResponseHandlerEntry, removeResponseHandler } from "./state";
 import { IncomingMessage } from "./incoming";
 import { duplexFromNative } from "./upgrade";
-import { Wake } from "../events/wake";
+import { Wake } from "common:tasks/completion";
 import {
     applyHeaderValue,
     applyHeaderValues,
@@ -292,7 +291,7 @@ function requestUpgradeSink(request: NodeClientRequest, handler: owned<(response
         const failureResponse = rawResponse;
         const failureSocket = rawSocket;
         try {
-            const task = callback(move(response), move(socket), ownedBytes(head));
+            const task = callback(move(response), move(socket), [...head]);
             observeRequest(request, move(task), move((error: Error) => {
                 try {
                     emitRequestError(request, error);

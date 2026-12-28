@@ -96,18 +96,8 @@ These are the implemented declarations. [The design](HLD.md) links the module co
 
 ## node:assert
 
-    export function assert(value: boolean): void;
-    export function assert(value: boolean, message: string | null): void;
     export function ok(value: boolean): void;
     export function ok(value: boolean, message: string | null): void;
-    export function equal(actual: int32, expected: int32): void;
-    export function equal(actual: int32, expected: int32, message: string | null): void;
-    export function equal(actual: string, expected: string): void;
-    export function equal(actual: string, expected: string, message: string | null): void;
-    export function equal(actual: Slice<uint8>, expected: Slice<uint8>): void;
-    export function equal(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
-    export function notEqual(actual: string, expected: string): void;
-    export function notEqual(actual: string, expected: string, message: string | null): void;
     export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
     export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
     export function strictEqual(actual: string, expected: string): void;
@@ -120,62 +110,6 @@ These are the implemented declarations. [The design](HLD.md) links the module co
     export function deepStrictEqual(actual: string, expected: string, message: string | null): void;
     export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
     export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
-    export function notDeepStrictEqual(actual: string, expected: string): void;
-    export function notDeepStrictEqual(actual: string, expected: string, message: string | null): void;
-    export function match(actual: string, pattern: string): void;
-    export function match(actual: string, pattern: string, message: string | null): void;
-    export function doesNotMatch(actual: string, pattern: string): void;
-    export function doesNotMatch(actual: string, pattern: string, message: string | null): void;
-    export function throws(callback: () => void): void;
-    export function throws(callback: () => void, message: string | null): void;
-    export function throwsCode(callback: () => void, code: string): void;
-    export function throwsCode(callback: () => void, code: string, message: string | null): void;
-    export function doesNotThrow(callback: () => void): void;
-    export function doesNotThrow(callback: () => void, message: string | null): void;
-    export function rejects(callback: owned<() => Task<void>>): Task<void>;
-    export function rejects(callback: owned<() => Task<void>>, message: string | null): Task<void>;
-    export function rejectsCode(callback: owned<() => Task<void>>, code: string): Task<void>;
-    export function rejectsCode(callback: owned<() => Task<void>>, code: string, message: string | null): Task<void>;
-    export function doesNotReject(callback: owned<() => Task<void>>): Task<void>;
-    export function doesNotReject(callback: owned<() => Task<void>>, message: string | null): Task<void>;
-    export function fail(): never;
-    export function fail(message: string | null): never;
-    export function ifError(error: string | null): void;
-
-## node:assert/strict
-
-    export function assert(value: boolean): void;
-    export function assert(value: boolean, message: string | null): void;
-    export function ok(value: boolean): void;
-    export function ok(value: boolean, message: string | null): void;
-    export function equal(actual: int32, expected: int32): void;
-    export function equal(actual: int32, expected: int32, message: string | null): void;
-    export function equal(actual: string, expected: string): void;
-    export function equal(actual: string, expected: string, message: string | null): void;
-    export function equal(actual: Slice<uint8>, expected: Slice<uint8>): void;
-    export function equal(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
-    export function notEqual(actual: string, expected: string): void;
-    export function notEqual(actual: string, expected: string, message: string | null): void;
-    export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
-    export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
-    export function strictEqual(actual: string, expected: string): void;
-    export function strictEqual(actual: string, expected: string, message: string | null): void;
-    export function strictEqual(actual: int32, expected: int32): void;
-    export function strictEqual(actual: int32, expected: int32, message: string | null): void;
-    export function notStrictEqual(actual: string, expected: string): void;
-    export function notStrictEqual(actual: string, expected: string, message: string | null): void;
-    export function deepStrictEqual(actual: string, expected: string): void;
-    export function deepStrictEqual(actual: string, expected: string, message: string | null): void;
-    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
-    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
-    export function notDeepStrictEqual(actual: string, expected: string): void;
-    export function notDeepStrictEqual(actual: string, expected: string, message: string | null): void;
-    export function deepEqual(actual: string, expected: string): void;
-    export function deepEqual(actual: string, expected: string, message: string | null): void;
-    export function deepEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
-    export function deepEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
-    export function notDeepEqual(actual: string, expected: string): void;
-    export function notDeepEqual(actual: string, expected: string, message: string | null): void;
     export function match(actual: string, pattern: string): void;
     export function match(actual: string, pattern: string, message: string | null): void;
     export function doesNotMatch(actual: string, pattern: string): void;
@@ -216,13 +150,9 @@ These are the implemented declarations. [The design](HLD.md) links the module co
 ## node:events
 
     export class EventSubscription { constructor(remove: owned<() => void>); close(): void; isClosed(): boolean }
-    export class EventEmitter<T extends Copyable> { constructor(); on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; addListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; once(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; prependListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; prependOnceListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; emit(event: string, value: T): boolean; emitError(error: Error): boolean; removeAllListeners(): void; removeAllListeners(event: string | null): void; listenerCount(event: string): uint32; eventNames(): string[]; getMaxListeners(): uint32; setMaxListeners(count: uint32): void }
+    export class EventEmitter<T extends Copyable> { constructor(); on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; once(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; prependListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; prependOnceListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; emit(event: string, value: T): boolean; emitError(error: Error): boolean; removeAllListeners(): void; removeAllListeners(event: string | null): void; listenerCount(event: string): uint32; eventNames(): string[]; getMaxListeners(): uint32; setMaxListeners(count: uint32): void }
     export function once<T extends Copyable>(emitter: EventEmitter<T>, event: string): Task<T>;
     export function on<T extends Copyable>(emitter: EventEmitter<T>, event: string): AsyncSequence<T>;
-    export function listenerCount<T extends Copyable>(emitter: EventEmitter<T>, event: string): uint32;
-    export function eventNames<T extends Copyable>(emitter: EventEmitter<T>): string[];
-    export function getMaxListeners<T extends Copyable>(emitter: EventEmitter<T>): uint32;
-    export function setMaxListeners<T extends Copyable>(emitter: EventEmitter<T>, count: uint32): void;
     export function defaultMaxListeners(): uint32;
 
 ## node:stream
@@ -243,14 +173,6 @@ These are the implemented declarations. [The design](HLD.md) links the module co
     export function compose(first: owned<StreamStage>, ...others: owned<StreamStage[]>): Duplex;
     export function getDefaultHighWaterMark(objectMode: boolean): uint32;
     export function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void;
-    export function isDisturbed(stream: Readable): boolean;
-
-## node:stream/promises
-
-    export function pipeline(source: owned<ReadableSource>, destination: owned<WritableSink>): Task<void>;
-    export function pipeline(source: owned<ReadableSource>, stage: owned<StreamStage>, destination: owned<WritableSink>): Task<void>;
-    export function pipeline(source: owned<ReadableSource>, stages: owned<StreamStage[]>, destination: owned<WritableSink>): Task<void>;
-    export function finished(stream: owned<StreamCompletion>): Task<void>;
 
 ## node:stream/consumers
 
@@ -438,7 +360,6 @@ These are the implemented declarations. [The design](HLD.md) links the module co
     export function setImmediate(): Task<void>;
     export function setInterval(milliseconds: uint32): AsyncSequence<uint32>;
     export function setInterval(milliseconds: uint32, options: TimerOptions): AsyncSequence<uint32>;
-    export function schedulerWait(milliseconds: uint32): Task<void>;
 
 ## Differences from Node that are not in the table of the design
 

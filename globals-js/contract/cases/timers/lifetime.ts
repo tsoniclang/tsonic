@@ -1,9 +1,18 @@
-import { setTimeout, clearTimeout, setInterval, clearInterval, setImmediate, clearImmediate, queueMicrotask, console, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:globals";
+import {
+    setTimeout,
+    setInterval,
+    setImmediate,
+    queueMicrotask,
+    console,
+    ReadableStream,
+    ReadableStreamSource,
+    ReadableStreamDefaultController
+} from "js:globals";
 export async function main(): Task<void> {
     const interval = setInterval((): void => { console.log("unexpected interval"); }, 0);
     interval.refresh();
-    clearInterval(interval);
-    clearInterval(interval);
+    interval.cancel();
+    interval.cancel();
     interval.refresh();
     if (!interval.cancelled()) throw new Error("interval");
     const timer = setTimeout((): void => { console.log("unexpected timeout"); }, 0);
@@ -12,16 +21,13 @@ export async function main(): Task<void> {
     timer.ref();
     if (!timer.hasRef()) throw new Error("ref");
     timer.cancel();
-    clearTimeout(timer);
-    clearTimeout(null);
+    timer.cancel();
     const skip = setImmediate((): void => { console.log("unexpected immediate"); });
-    clearImmediate(skip);
-    clearImmediate(null);
-    clearInterval(null);
+    skip.cancel();
     if (skip.hasRef() || interval.hasRef() || timer.hasRef()) throw new Error("cleared reference");
     const large = setTimeout((): void => { console.log("early"); }, 2147483648);
     if (!large.hasRef()) throw new Error("large timer");
-    clearTimeout(large);
+    large.cancel();
     if (!large.cancelled()) throw new Error("cancel large");
     let source = new ReadableStreamSource();
     source.start = move(async (controller: ReadableStreamDefaultController): Task<void> => {

@@ -43,7 +43,6 @@ export function error(message: string, ...parts: Slice<string>): Task<void>;
 export function debug(message: string, ...parts: Slice<string>): Task<void>;
 export function trace(message: string, ...parts: Slice<string>): Task<void>;
 export function dir(message: string): Task<void>;
-export function assert(condition: boolean, message: string, ...parts: Slice<string>): Task<void>;
 export function count(label: string): Task<void>;
 export function countReset(label: string): void;
 export function group(label: string, ...parts: Slice<string>): Task<void>;

@@ -78,12 +78,6 @@ export class Performance {
     }
 }
 
-export function eventLoopUtilization(): EventLoopUtilization { return usage(0.0, 0.0); }
-
-export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization {
-    return usage(previous.active, previous.idle);
-}
-
 export function monitorEventLoopDelay(): IntervalHistogram {
     return monitorEventLoopDelay(10);
 }

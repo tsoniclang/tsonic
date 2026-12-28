@@ -166,14 +166,6 @@ export class IntervalHistogram {
     }
 }
 
-export function eventLoopUtilization(): EventLoopUtilization {
-    return performance().eventLoopUtilization();
-}
-
-export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization {
-    return performance().eventLoopUtilization(previous);
-}
-
 export function monitorEventLoopDelay(): IntervalHistogram {
     const handle: HistogramHandle = { value: nodeMonitorEventLoopDelay() };
     return new IntervalHistogram(move(handle));

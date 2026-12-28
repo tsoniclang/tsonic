@@ -115,8 +115,6 @@ export class Math {
         return count;
     }
     static expm1(x: float64): float64 { return nativeExpm1(x); }
-    static fround(x: float64): float64 { return float64(float32(x)); }
-    static imul(x: int32, y: int32): int32 { return x * y; }
     static log1p(x: float64): float64 { return nativeLog1p(x); }
     static random(): float64 { return sample(); }
 }

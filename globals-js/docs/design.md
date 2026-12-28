@@ -30,11 +30,10 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | values | base64 | Latin-1 and Base64 conversion | — | `src` | `src/base64.ts` | `docs/web/base64.md` | `contract/cases/base64` |
 | values | math | Numeric constants and operations | number | `src`, `src/math` | `src/math.ts` | `docs/web/math.md` | `contract/cases/math` |
 | values | uri | URI and component encoding, decoding and legacy escapes | — | `src`, `src/uri` | `src/uri.ts` | `docs/web/uri.md` | `contract/cases/uri` |
-| values | clone | Copy of a copyable value | — | `src` | `src/clone.ts` | `docs/web/clone.md` | `contract/cases/clone` |
 | values | text | UTF-8 encoding and incremental decoding | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
 | values | date | Calendar, time zones and date values | — | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | URL, search parameters and their shared state | — | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
-| values | crypto | System random values and digests | — | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
+| values | crypto | Message digests | — | `src` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
 | delivery | subscriptions | Subscription lifetime and delivery of listener errors | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
 | delivery | performance | Performance marks, measures and observers | subscriptions | `src`, `src/performance` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
 | delivery | abort | Cancellation signals, reasons and timeouts | subscriptions | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
@@ -44,7 +43,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | services | streams | Byte stream controllers, readers, writers and transforms | abort, subscriptions | `src`, `src/streams` | `src/streams.ts` | `docs/web/streams.md` | `contract/cases/streams` |
 | services | websocket | WebSocket messages and closing handshake | subscriptions | `src`, `src/websocket` | `src/websocket.ts` | `docs/web/websocket.md` | `contract/cases/websocket` |
 | services | fetch | Requests, responses, bodies, headers and form data | abort, streams, subscriptions, text, url | `src`, `src/fetch` | `src/fetch.ts` | `docs/web/fetch.md` | `contract/cases/fetch` |
-| exports | globals | Re-exports for js:globals | abort, base64, clone, console, crypto, date, events, fetch, math, number, performance, streams, text, timers, uri, url, websocket | `src` | `src/globals.ts` | `docs/web/overview.md` | `contract/cases/globals` |
+| exports | globals | Re-exports for js:globals | abort, base64, console, crypto, date, events, fetch, math, number, performance, streams, text, timers, uri, url, websocket | `src` | `src/globals.ts` | `docs/web/overview.md` | `contract/cases/globals` |
 | tests | architecture | Source structure and callback retention | support | `test/architecture` | — | `docs/design.md` | `test/architecture` |
 | tests | api | Public signatures and checked client uses | — | `test/architecture/api` | — | `docs/design.md` | `test/architecture/api` |
 | tests | support | Installed builds and parsing helpers | api, peers, platform | `test/support` | — | `docs/design.md` | `test/support` |
@@ -284,7 +283,7 @@ Ordinary Tsonic listeners stay subject to language ownership.
 ## 9. Portable sources
 
 The calendar, ISO and local routines in `src/date/calendar.ts`, `src/date/iso.ts` and `src/date/local.ts`
-and the copy operation in `src/clone.ts` are independent of a platform.
+are independent of a platform.
 Other implementations can verify their copies byte for byte. Keep the
 clock, time zone conversion and host services in their respective native
 operations. Do not split a host-backed class solely to share a declaration.

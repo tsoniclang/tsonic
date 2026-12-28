@@ -1,5 +1,4 @@
 import { Mutex, Atomic } from "lang:threads";
-import { ownedBytes } from "common:collections/bytes";
 import { int32From, int64From, uint8From } from "common:numbers/exact";
 import {
     nativeWebSocketBufferedAmount as jsNativeWebSocketBufferedAmount,
@@ -44,7 +43,7 @@ export class WebSocketMessage {
     }
 
     constructor(data: Slice<uint8>) {
-        this.data = ownedBytes(data);
+        this.data = [...data];
     }
 }
 

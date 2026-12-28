@@ -248,9 +248,6 @@ export class URL implements Address, Copyable {
         using guard = this.state.value.lock();
         setHash(guard.value.record, value);
     }
-
-    toString(): string { return this.href(); }
-    toJSON(): string { return this.href(); }
 }
 
 export function domainToASCII(domain: string): string {

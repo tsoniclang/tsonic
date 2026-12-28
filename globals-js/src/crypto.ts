@@ -1,5 +1,4 @@
 import { digest as calculate } from "common:hash/digest";
-import { fillRandom, uuidText } from "./crypto/random";
 
 function webDigest(algorithm: string): string {
     const name = algorithm.lower();
@@ -20,11 +19,4 @@ export class crypto {
     private constructor() {}
 
     static subtle(): SubtleCrypto { return new SubtleCrypto(); }
-
-    static getRandomValues(bytes: mut<Slice<uint8>>): void {
-        if (bytes.count > 65536) throw new Error("ERR_INVALID_ARG_VALUE: The byte length must not exceed 65536");
-        fillRandom(bytes);
-    }
-
-    static randomUUID(): string { return uuidText(); }
 }

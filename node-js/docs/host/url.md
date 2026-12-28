@@ -67,8 +67,6 @@ export class URL implements Address, Copyable {
     setSearch(value: string): void;
     hash(): string;
     setHash(value: string): void;
-    toString(): string;
-    toJSON(): string;
 }
 
 export class LegacyUrl {

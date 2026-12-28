@@ -68,7 +68,6 @@ export function setImmediate(options: TimerOptions): Task<void>;
 export function setImmediate(): Task<void>;
 export function setInterval(milliseconds: uint32): AsyncSequence<uint32>;
 export function setInterval(milliseconds: uint32, options: TimerOptions): AsyncSequence<uint32>;
-export function schedulerWait(milliseconds: uint32): Task<void>;
 ```
 
 **Behavior.** A failed wait raises its error at `await`. On JavaScript a

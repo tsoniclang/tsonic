@@ -1,16 +1,13 @@
 import {
     OpenOptions,
     appendFileSync,
-    closeSync,
     existsSync,
     openSync,
     readFileSync,
-    readSync,
     statSync,
     truncateSync,
     unlinkSync,
-    writeFileSync,
-    writeSync
+    writeFileSync
 } from "node:fs";
 import { stdout } from "node:process";
 
@@ -45,29 +42,29 @@ export function main(): void {
         const handle = openSync(path, new OpenOptions("r+"));
 
         let patch: uint8[] = [0x78, 0x79];
-        if (writeSync(handle, patch, 2) !== 2) throw new Error("write patch");
-        if (writeSync(handle, "Z", null) !== 1) throw new Error("write cursor");
+        if (handle.writeSync(patch, 2) !== 2) throw new Error("write patch");
+        if (handle.writeSync("Z", null) !== 1) throw new Error("write cursor");
         let empty: uint8[] = [];
-        if (writeSync(handle, empty, 1) !== 0) throw new Error("write empty");
+        if (handle.writeSync(empty, 1) !== 0) throw new Error("write empty");
 
         let atPosition: uint8[] = [0, 0, 0];
-        if (readSync(handle, atPosition, 2) !== 3) throw new Error("read position count");
+        if (handle.readSync(atPosition, 2) !== 3) throw new Error("read position count");
         if (atPosition[0] !== 0x78 || atPosition[1] !== 0x79 || atPosition[2] !== 0x45) throw new Error("read position bytes");
         let atCursor: uint8[] = [0, 0, 0];
-        if (readSync(handle, atCursor, null) !== 3) throw new Error("read cursor count");
+        if (handle.readSync(atCursor, null) !== 3) throw new Error("read cursor count");
         if (atCursor[0] !== 0x42 || atCursor[1] !== 0x78 || atCursor[2] !== 0x79) throw new Error("read cursor bytes");
         let tail: uint8[] = [0, 0, 0];
-        if (readSync(handle, tail, null) !== 1) throw new Error("read tail count");
+        if (handle.readSync(tail, null) !== 1) throw new Error("read tail count");
         if (tail[0] !== 0x45 || tail[1] !== 0 || tail[2] !== 0) throw new Error("read tail bytes");
         let eof: uint8[] = [0, 0, 0];
-        if (readSync(handle, eof, 5) !== 0) throw new Error("read eof");
+        if (handle.readSync(eof, 5) !== 0) throw new Error("read eof");
 
         truncateSync(path, 3);
         if (statSync(path).size !== 3) throw new Error("truncate stat");
 
-        try { readSync(handle, atCursor, -1); throw new Error("negative read accepted"); }
+        try { handle.readSync(atCursor, -1); throw new Error("negative read accepted"); }
         catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); stdout().write("negative read\n"); }
-        try { writeSync(handle, patch, -1); throw new Error("negative write accepted"); }
+        try { handle.writeSync(patch, -1); throw new Error("negative write accepted"); }
         catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); stdout().write("negative write\n"); }
         try { truncateSync(path, -1); throw new Error("negative truncate accepted"); }
         catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error); stdout().write("negative truncate\n"); }
@@ -81,7 +78,7 @@ export function main(): void {
             throw new Error("method write");
         }
         handle.closeSync();
-        closeSync(handle);
+        handle.closeSync();
         if (!handle.isClosed()) throw new Error("closed state");
         fileContents(path);
     } finally {

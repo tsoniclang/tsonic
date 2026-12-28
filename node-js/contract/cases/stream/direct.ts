@@ -1,6 +1,5 @@
 import { Atomic } from "lang:threads";
 import { ReadableSource, WritableSink, pipeline } from "node:stream";
-import { pipeline as viaPromises } from "node:stream/promises";
 import { stdout } from "node:process";
 
 class Source implements ReadableSource {
@@ -38,6 +37,6 @@ class Sink implements WritableSink {
 
 export async function main(): Task<void> {
     await pipeline(new Source(), new Sink(false));
-    try { await viaPromises(new Source(), new Sink(true)); }
+    try { await pipeline(new Source(), new Sink(true)); }
     catch (error) { stdout().write(error.message + "\n"); }
 }

@@ -6,8 +6,7 @@ The v1 `node:crypto` entries are `randomBytes`, `randomFill`, `randomFillSync`,
 `randomInt`, `randomUUID`, `timingSafeEqual`, `createHash`, `hash`,
 `getHashes`, `createHmac`, `hkdfSync` and `pbkdf2Sync`.
 Keep the existing input widths, byte loans and owned results. Web
-`js:crypto` exposes `getRandomValues`, `randomUUID` and `subtle.digest`.
-Only the last is a SubtleCrypto operation. Exclude key objects,
+`js:crypto` exposes `subtle.digest`. Exclude key objects,
 key pairs, ciphers, signatures, key agreement, scrypt and other
 SubtleCrypto operations, including their private handles and rules.
 Unknown names fail at the public boundary before a host operation.

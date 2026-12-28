@@ -1,4 +1,4 @@
-import { setImmediate, setTimeout, setInterval, schedulerWait, TimerOptions } from "node:timers/promises";
+import { setImmediate, setTimeout, setInterval, TimerOptions } from "node:timers/promises";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
@@ -19,6 +19,6 @@ export async function main(): Task<void> {
         if (count === 3) break;
     }
     if (count !== 3) throw new Error("interval");
-    await schedulerWait(1);
+    await setTimeout(1);
     stdout().write("done\n");
 }

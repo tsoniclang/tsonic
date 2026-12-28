@@ -86,8 +86,6 @@ export class IntervalHistogram {
 export function performance(): Performance;
 export function monitorEventLoopDelay(): IntervalHistogram;
 export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram;
-export function eventLoopUtilization(): EventLoopUtilization;
-export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization;
 ```
 
 ### Behavior and contract

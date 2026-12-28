@@ -6,7 +6,7 @@ import {
     setDefaultResultOrder, setServers,
     type AnyRecord
 } from "node:dns";
-import { Resolver, getDefaultResultOrder, getServers, lookupAll, resolveNaptr, resolveTlsa, resolveTxt } from "node:dns/promises";
+import { Resolver, getDefaultResultOrder, getServers, lookupAll, resolveNaptr, resolveTlsa, resolveTxt } from "node:dns";
 import { stdout } from "node:process";
 
 function check(ok: boolean, name: string): void {

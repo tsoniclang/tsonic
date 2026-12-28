@@ -11,7 +11,7 @@ import {
 import { AddressInfo, checkPort } from "./net/addresses";
 import { EventSubscription } from "./events";
 import { SocketHandle } from "./dgram/handles";
-import { Wake } from "./events/wake";
+import { Wake } from "common:tasks/completion";
 import {
     RemoteInfo,
     SocketOptions,

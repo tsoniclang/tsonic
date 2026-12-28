@@ -28,8 +28,6 @@ export class Math {
     static atanh(x: float64): float64;
     static clz32(x: int32): int32;
     static expm1(x: float64): float64;
-    static fround(x: float64): float64;
-    static imul(x: int32, y: int32): int32;
     static log1p(x: float64): float64;
     static random(): float64;
 }
@@ -38,9 +36,7 @@ export class Math {
 **JavaScript behavior.** Constants have the IEEE-754 values of JavaScript: `E`, `LN10`,
 `LN2`, `LOG10E`, `LOG2E`, `PI`, `SQRT1_2`, `SQRT2`. `clz32` applies the
 JavaScript 32-bit unsigned conversion to its `int32` input and returns the
-leading-zero count 0-32. `imul` applies the 32-bit integer conversion to both
-inputs, multiplies modulo 2^32 and returns the signed `int32` result. `fround`
-rounds to the nearest binary32 value and returns it as `float64`. `log1p`,
+leading-zero count 0-32. `log1p`,
 `expm1`, `acosh`, `asinh`, `atanh` follow JavaScript edge behavior for `NaN`,
 infinities, zero and out-of-domain inputs. `random` returns a non-negative
 `float64` below 1 from the platform PRNG; no seed or distribution beyond the
@@ -79,9 +75,7 @@ export class Number {
     static readonly MIN_VALUE: float64 = 5e-324;
     static readonly MAX_SAFE_INTEGER: float64 = 9007199254740991;
     static readonly MIN_SAFE_INTEGER: float64 = -9007199254740991;
-    static isFinite(value: float64): boolean;
     static isInteger(value: float64): boolean;
-    static isNaN(value: float64): boolean;
     static isSafeInteger(value: float64): boolean;
 }
 ```
@@ -93,7 +87,7 @@ constant has a constant initializer. No boxed Number object, string coercion or
 mutable static field is exposed.
 
 
-**Required checks.** constants, clz32 edges, imul overflow, fround precision,
+**Required checks.** constants, clz32 edges,
 log1p small, expm1 small, hyperbolics, random range, min max rest, hypot
 overflow, signed zero.
 

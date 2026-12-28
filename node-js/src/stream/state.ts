@@ -1,5 +1,5 @@
 import { Copyable } from "lang:capabilities";
-import { Wake } from "../events/wake";
+import { Wake } from "common:tasks/completion";
 
 export function prematureCloseMessage(): string {
     return "ERR_STREAM_PREMATURE_CLOSE: Premature close";

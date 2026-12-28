@@ -12,7 +12,6 @@ export class EventSubscription {
 export class EventEmitter<T extends Copyable> {
     constructor();
     on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
-    addListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
     once(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
     prependListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
     prependOnceListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener>;
@@ -29,10 +28,6 @@ export class EventEmitter<T extends Copyable> {
 
 export function once<T extends Copyable>(emitter: EventEmitter<T>, event: string): Task<T>;
 export function on<T extends Copyable>(emitter: EventEmitter<T>, event: string): AsyncSequence<T>;
-export function listenerCount<T extends Copyable>(emitter: EventEmitter<T>, event: string): uint32;
-export function eventNames<T extends Copyable>(emitter: EventEmitter<T>): string[];
-export function getMaxListeners<T extends Copyable>(emitter: EventEmitter<T>): uint32;
-export function setMaxListeners<T extends Copyable>(emitter: EventEmitter<T>, count: uint32): void;
 export function defaultMaxListeners(): uint32;
 ```
 
@@ -102,7 +97,6 @@ and `sequence.ts`.
 
 ### Waking a task
 
-`src/events/wake.ts` forwards Wake from `common:events/wake`.
 The common completion cell holds one waiter or one latched signal.
 Use the runtime suspension operation for registration and detachment.
 No JavaScript promise wrapper holds a second registration.
@@ -220,4 +214,3 @@ inside the first. Only the next dispatch can reach that listener.
 - `src/events/kept.mjs`, `src/events/warning.ts`
 - `src/events/transport.mjs`
 - `src/events/transport-host.js`, `src/events/transport-host.d.ts`, `src/events/transport.ts`
-- `src/events/wake.ts`

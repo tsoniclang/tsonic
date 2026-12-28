@@ -3,7 +3,7 @@ import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
 import { Mutex, Atomic } from "lang:threads";
 import { emitWarning } from "./events/warning";
-import { Wake } from "./events/wake";
+import { Wake } from "common:tasks/completion";
 
 class QueueState<T extends Copyable> {
     private incoming: T[];
@@ -194,10 +194,6 @@ export class EventEmitter<T extends Copyable> {
     }
 
     on(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener> {
-        return this.register(event, move(listener), false, false);
-    }
-
-    addListener(event: string, listener: owned<(value: T) => void>): origins<EventSubscription, listener> {
         return this.register(event, move(listener), false, false);
     }
 
@@ -440,20 +436,4 @@ async function* consume<T extends Copyable>(
 
 export function defaultMaxListeners(): uint32 {
     return 10;
-}
-
-export function eventNames<T extends Copyable>(emitter: EventEmitter<T>): string[] {
-    return emitter.eventNames();
-}
-
-export function getMaxListeners<T extends Copyable>(emitter: EventEmitter<T>): uint32 {
-    return emitter.getMaxListeners();
-}
-
-export function listenerCount<T extends Copyable>(emitter: EventEmitter<T>, event: string): uint32 {
-    return emitter.listenerCount(event);
-}
-
-export function setMaxListeners<T extends Copyable>(emitter: EventEmitter<T>, count: uint32): void {
-    emitter.setMaxListeners(count);
 }

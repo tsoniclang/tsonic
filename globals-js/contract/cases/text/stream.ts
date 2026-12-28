@@ -1,6 +1,5 @@
-import { TextEncoder, TextDecoder, TextDecoderOptions, TextDecodeOptions, console } from "js:globals";
+import { TextDecoder, TextDecoderOptions, TextDecodeOptions, console } from "js:globals";
 export function main(): void {
-    const encoder = new TextEncoder();
     let decoder = new TextDecoder("utf-8");
     let options = new TextDecodeOptions();
     options.stream = true;
@@ -10,7 +9,7 @@ export function main(): void {
     if (decoder.decode(head, options) !== "") throw new Error("partial result");
     if (decoder.decode(tail) !== "€") throw new Error("split UTF-8");
     if (decoder.decode() !== "") throw new Error("flush");
-    const data = encoder.encode("A€");
+    const data = "A€".toBytes();
     if (decoder.decode(data) !== "A€") throw new Error("round trip");
     let strict = new TextDecoderOptions();
     strict.fatal = true;

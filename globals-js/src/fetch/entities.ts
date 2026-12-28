@@ -17,7 +17,7 @@ import { FetchInput } from "./handles";
 import { ReadableStream } from "../streams";
 import { NativeBlob, NativeHeaders } from "./handles";
 import { HeaderEntry, HeaderPair } from "./model";
-import { decodeUtf8, encodeUtf8, normalizeMediaType, sliceBounds } from "./validation";
+import { decodeUtf8, normalizeMediaType, sliceBounds } from "./validation";
 
 export type HeaderRecord = { name: string, value: string };
 
@@ -150,7 +150,7 @@ export class Blob implements Copyable {
     }
 
     constructor(text: string, mediaType: string) {
-        const bytes = encodeUtf8(text);
+        const bytes = text.toBytes();
         const type = normalizeMediaType(mediaType);
         const handle = nativeBlobCreateBytes(bytes, type);
         this.handle = handle;

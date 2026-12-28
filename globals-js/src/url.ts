@@ -157,14 +157,6 @@ export class URL implements Address {
     setHash(this: mut<URL>, value: string): void {
         this.handle.hash(value);
     }
-
-    toString(): string {
-        return this.handle.toString();
-    }
-
-    toJSON(): string {
-        return this.handle.toJSON();
-    }
 }
 
 export class URLSearchParamsEntry implements ImplicitlyCopyable {

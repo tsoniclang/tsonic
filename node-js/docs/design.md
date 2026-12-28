@@ -41,15 +41,15 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 
 | Layer | Module | Owns | May import | Folders | Public entries | Part | Tests |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| values | assert | Assertions and expected failures | — | `src`, `src/assert` | `src/assert.ts`, `src/assert/strict.ts` | `docs/host/assert.md` | `contract/cases/assert` |
+| values | assert | Assertions and expected failures | — | `src` | `src/assert.ts` | `docs/host/assert.md` | `contract/cases/assert` |
 | values | buffer | Byte text conversion and encoding names | — | `src`, `src/buffer`, `src/text` | `src/buffer.ts` | `docs/io/buffer.md` | `contract/cases/buffer` |
-| values | dns | Name lookup and DNS records | — | `src`, `src/dns` | `src/dns.ts`, `src/dns/promises.ts` | `docs/net/dns.md` | `contract/cases/dns` |
+| values | dns | Name lookup and DNS records | — | `src`, `src/dns` | `src/dns.ts` | `docs/net/dns.md` | `contract/cases/dns` |
 | values | os | Host information and constant records | — | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
 | values | path | Platform, POSIX and Windows paths | — | `src`, `src/path` | `src/path.ts`, `src/path/posix.ts`, `src/path/win32.ts` | `docs/host/path.md` | `contract/cases/path` |
 | values | string_decoder | Incremental decoding of byte chunks | buffer | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
 | delivery | timers | Timer lifetimes and delayed completion | events | `src`, `src/timers` | `src/timers.ts`, `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
 | delivery | events | Subscriptions, waiter notifications and listener failures | — | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
-| delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts`, `src/stream/promises.ts` | `docs/io/stream.md` | `contract/cases/stream` |
+| delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts` | `docs/io/stream.md` | `contract/cases/stream` |
 | services | process | Environment, process state and standard streams | events, stream | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
 | services | child_process | Child options, process launch and termination | events, process, stream, string_decoder | `src`, `src/child_process` | `src/child_process.ts` | `docs/host/child_process.md` | `contract/cases/child_process` |
 | services | worker_threads | Worker lifetime and message transfer | events, process, stream | `src`, `src/worker_threads` | `src/worker_threads.ts` | `docs/host/worker_threads.md` | `contract/cases/worker_threads` |
@@ -492,10 +492,7 @@ byte for byte. The public module re-exports the type from its private file.
 No host import, native declaration or host-only field belongs there.
 
 A shared binding has a separate role. It specifies an opaque handle
-or a host operation and its rules. For example, `src/events/wake.ts`
-gives both providers the same `NativeSignal` declarations, wait
-ownership and native rules. Each supplies its own implementation of
-`nativeSignal`, `nativeWait` and `nativeWake`.
+or a host operation and its rules. Use `Wake` from `common:tasks/completion` to resume a suspended reader.
 
 | Source | Contents |
 | --- | --- |

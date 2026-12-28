@@ -16,9 +16,8 @@ behavior. The package needs no installed `node:` library.
       url.md               URL, URLSearchParams
       timers.md            setTimeout, setInterval, setImmediate, queueMicrotask, Timer
       performance.md       performance, PerformanceEntry, PerformanceObserver
-      crypto.md            crypto, SubtleCrypto and system randomness
+      crypto.md            crypto and SubtleCrypto
       text.md              TextEncoder, TextDecoder
-      clone.md             structuredClone for Copyable types
       date.md              Date local time and constructors, immutable rules
       math.md              Math and Number constants, remaining functions and rest forms
       console.md           console operations
@@ -104,7 +103,7 @@ portable wrapper here: `fetch`, `Headers`, `Request`, `Response`, `Blob`,
 `DecompressionStream`, `setTimeout`, `setInterval`, `setImmediate`,
 `clearTimeout`, `clearInterval`, `clearImmediate`, `queueMicrotask`,
 `performance`, `PerformanceObserver`, `crypto`, `TextEncoder`, `TextDecoder`,
-`structuredClone`, `Date`, `Math`, `console`, URI/base64 and numeric globals.
+`Date`, `Math`, `console`, URI/base64 and numeric globals.
 
 DOM-only names are not globals on every target and are omitted: `window`,
 `document`, `navigator`, `location`, `XMLHttpRequest`, `localStorage`,
@@ -142,7 +141,6 @@ of [the design](../design.md) describes the checks on both targets.
    instance metadata uses readonly fields.
 2. The rest forms of min, max and hypot accept zero or more arguments.
 3. Timer callbacks are owned `() => void` functions with no value parameters.
-   `structuredClone<T extends Copyable>` uses the language copy operation.
 4. Async bridge operations return a native Promise.
    `AsyncSequence<T>` is a native async iterable.
 

@@ -34,8 +34,6 @@ export class URL implements Address {
     searchParams(this: mut<URL>): mut<URLSearchParams, this>;
     hash(): string;
     setHash(this: mut<URL>, value: string): void;
-    toString(): string;
-    toJSON(): string;
 }
 
 export class URLSearchParamsEntry implements ImplicitlyCopyable {
@@ -78,8 +76,7 @@ input is empty. Text input may have a leading `?`. `Slice<URLSearchParamsEntry>`
 is copied synchronously in order. `URLSearchParams` never fails for malformed
 query text and parses what it can. `append`, `delete`, `set` and `sort` change
 the parameter object through `this: mut<URLSearchParams>`. `sort()` uses UTF-16
-code-unit order as the platform does. `URL.toJSON` is the standard
-string-returning method, not a JSON encoder.
+code-unit order as the platform does. Read the complete serialized URL with `href()`.
 
 **Ownership and errors.** `URL` and `URLSearchParams` are handles with no close
 duty. The view returned by `searchParams()` names the URL's live parameter

@@ -1,6 +1,19 @@
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
-import { BlockList, ConnectOptions, ServerOptions, Socket, SocketAddress, connectPath, createConnection, createServer, getDefaultAutoSelectFamily, getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamily, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import {
+    BlockList,
+    ConnectOptions,
+    ServerOptions,
+    Socket,
+    SocketAddress,
+    connectPath,
+    createServer,
+    getDefaultAutoSelectFamily,
+    getDefaultAutoSelectFamilyAttemptTimeout,
+    setDefaultAutoSelectFamily,
+    setDefaultAutoSelectFamilyAttemptTimeout,
+    connect
+} from "node:net";
 
 function check(ok: boolean, what: string): void {
     if (!ok) throw new Error(what);
@@ -32,7 +45,7 @@ function defaults(): void {
 }
 
 async function exchange(port: uint32): Task<void> {
-    const client = await createConnection(port, "127.0.0.1");
+    const client = await connect(port, "127.0.0.1");
     const connected = client.onConnect(async (): Task<void> => { throw new Error("second connection"); });
     const drain = client.onDrain(async (): Task<void> => { throw new Error("drain on short write"); });
     const timeout = client.onTimeout(async (): Task<void> => { throw new Error("unexpected timeout"); });
@@ -62,7 +75,7 @@ async function exchange(port: uint32): Task<void> {
 }
 
 async function halfClose(port: uint32): Task<void> {
-    const closer = await createConnection(new ConnectOptions("127.0.0.1", port));
+    const closer = await connect(new ConnectOptions("127.0.0.1", port));
     const closed = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
     const done = once(closed.value, "close");
     const mark = copy(closed);
@@ -82,7 +95,7 @@ async function halfClose(port: uint32): Task<void> {
 }
 
 async function binary(port: uint32): Task<void> {
-    const client = await createConnection(port, "127.0.0.1");
+    const client = await connect(port, "127.0.0.1");
     const bytes: uint8[] = [65, 66];
     await client.write(move(bytes));
     let count: uint32 = 0;
@@ -111,7 +124,7 @@ async function reset(): Task<void> {
         socket.close();
     }));
     const address = await server.listen(0, "127.0.0.1");
-    const client = await createConnection(address.port, "127.0.0.1");
+    const client = await connect(address.port, "127.0.0.1");
     check(await move(ready), "connection missing");
     client.resetAndDestroy();
     check(client.isDestroyed(), "reset");
@@ -135,7 +148,7 @@ async function localPath(): Task<void> {
     const text = await first.readText();
     check((text ?? "") === "path", "local path");
     first.close();
-    const second = await createConnection("echo.sock");
+    const second = await connectPath("echo.sock");
     await second.write("alias");
     const back = await second.readText();
     check((back ?? "") === "alias", "connection path");

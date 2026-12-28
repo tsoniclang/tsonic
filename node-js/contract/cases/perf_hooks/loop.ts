@@ -1,4 +1,4 @@
-import { IntervalHistogram, EventLoopUtilization, eventLoopUtilization, monitorEventLoopDelay, performance } from "node:perf_hooks";
+import { IntervalHistogram, EventLoopUtilization, monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { stdout } from "node:process";
 
 function finite(value: float64): boolean {
@@ -28,8 +28,8 @@ export function main(): void {
     }
     stdout().write("clock\n");
 
-    const first = eventLoopUtilization();
-    const interval = eventLoopUtilization(first);
+    const first = performance().eventLoopUtilization();
+    const interval = performance().eventLoopUtilization(first);
     const methodInterval = perf.eventLoopUtilization(first);
     const current = perf.eventLoopUtilization();
     if (!validUtilization(first) || !validUtilization(interval) || !validUtilization(methodInterval) || !validUtilization(current)) {

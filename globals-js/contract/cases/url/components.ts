@@ -13,8 +13,6 @@ function checkURL(): void {
     if (url.hash() !== "#frag") throw new Error("URL.hash mismatch: " + url.hash());
     const expectedURL = "https://user:pass@example.com:8080/dir/page?b=2&a=1#frag";
     if (url.href() !== expectedURL) throw new Error("URL.href mismatch: " + url.href());
-    if (url.toString() !== expectedURL) throw new Error("URL.toString mismatch: " + url.toString());
-    if (url.toJSON() !== expectedURL) throw new Error("URL.toJSON mismatch: " + url.toJSON());
 }
 
 function checkURLSearchParams(): void {

@@ -52,10 +52,6 @@
     export function setDefaultResultOrder(order: string): void;
     export function getDefaultResultOrder(): string;
 
-## node:dns/promises
-
-    export * from "node:dns";
-
 ## node:net
 
     export class AddressInfo { constructor(address: string, family: string, port: uint32); readonly address: string; readonly family: string; readonly port: uint32 }
@@ -72,9 +68,6 @@
     export function connect(options: ConnectOptions): Task<Socket>;
     export function connect(port: uint32, host: string): Task<Socket>;
     export function connectPath(path: string): Task<Socket>;
-    export function createConnection(options: ConnectOptions): Task<Socket>;
-    export function createConnection(port: uint32, host: string): Task<Socket>;
-    export function createConnection(path: string): Task<Socket>;
     export function getDefaultAutoSelectFamily(): boolean;
     export function setDefaultAutoSelectFamily(value: boolean): void;
     export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32;

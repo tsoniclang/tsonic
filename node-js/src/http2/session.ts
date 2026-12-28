@@ -1,4 +1,3 @@
-import { ownedBytes } from "common:collections/bytes";
 import { uint32From } from "common:numbers/exact";
 import {
     HostRequestFlags,
@@ -43,7 +42,7 @@ function onSessionSettings(session: SessionPlatform, sink: owned<(settings: Sett
 }
 function onSessionGoaway(session: SessionPlatform, sink: owned<(errorCode: uint32, lastStreamID: uint32, opaqueData: owned<uint8[]>) => void>): origins<() => void, sink> {
     const stored = move(sink);
-    return jsOnSessionGoaway(session, move((errorCode, lastStreamID, opaqueData) => stored(uint32From(errorCode), uint32From(lastStreamID), ownedBytes(opaqueData))));
+    return jsOnSessionGoaway(session, move((errorCode, lastStreamID, opaqueData) => stored(uint32From(errorCode), uint32From(lastStreamID), [...opaqueData])));
 }
 
 export function subscribeSessionSettings(

@@ -1,4 +1,4 @@
-import { isFinite as finiteValue, isNaN as nanValue } from "./number";
+import { isFinite as finiteValue } from "./number";
 export { Math } from "common:numbers/math";
 
 export class Number {
@@ -10,16 +10,8 @@ export class Number {
     static readonly MAX_SAFE_INTEGER: float64 = 9007199254740991;
     static readonly MIN_SAFE_INTEGER: float64 = -9007199254740991;
 
-    static isFinite(value: float64): boolean {
-        return finiteValue(value);
-    }
-
     static isInteger(value: float64): boolean {
         return finiteValue(value) && value % 1.0 === 0.0;
-    }
-
-    static isNaN(value: float64): boolean {
-        return nanValue(value);
     }
 
     static isSafeInteger(value: float64): boolean {

@@ -1,6 +1,6 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
-import { Wake } from "../events/wake";
+import { Wake } from "common:tasks/completion";
 import { Completion } from "./completion";
 import { StreamCompletion, WritableSink } from "./contracts";
 import { WritableEndpoint } from "./endpoint";

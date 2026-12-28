@@ -261,14 +261,6 @@ export class URL implements Address, Copyable {
     setHash(value: string): void {
         this.native.hash(value);
     }
-
-    toString(): string {
-        return this.native.href();
-    }
-
-    toJSON(): string {
-        return this.native.href();
-    }
 }
 
 export function fileURLToPath(url: string): string {

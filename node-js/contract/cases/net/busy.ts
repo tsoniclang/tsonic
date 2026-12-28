@@ -1,4 +1,4 @@
-import { createServer, Socket, connect, createConnection, ConnectOptions } from "node:net";
+import { createServer, Socket, connect, ConnectOptions, connectPath } from "node:net";
 import { stdout } from "node:process";
 
 async function echo(socket: owned<Socket>): Task<void> {
@@ -21,7 +21,7 @@ export async function main(): Task<void> {
     const open = connect(65536, "127.0.0.1");
     try { await move(open); }
     catch (error) { if (error.message.startsWith("ERR_SOCKET_BAD_PORT:")) rejected += 1; else throw move(error); }
-    const openPath = createConnection("");
+    const openPath = connectPath("");
     try { await move(openPath); }
     catch (error) { if (error.message.startsWith("ERR_INVALID_ARG_VALUE:")) rejected += 1; else throw move(error); }
     const options = connect(invalid);

@@ -21,7 +21,7 @@ import type {
     WritableSink
 } from "../stream/contracts";
 import { StreamPlatform } from "./handles";
-import { Wake } from "../events/wake";
+import { Wake } from "common:tasks/completion";
 import { chooseError, wakeAll, WaitTicket } from "../stream/state";
 import { snapshotHeaders } from "./headers";
 import { StreamResponseState } from "./state";

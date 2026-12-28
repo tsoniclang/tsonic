@@ -14,13 +14,10 @@ export class Timer implements Copyable {
 }
 
 export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timer;
-export function clearTimeout(timer: Timer | null): void;
 
 export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timer;
-export function clearInterval(timer: Timer | null): void;
 
 export function setImmediate(callback: owned<() => void>): Timer;
-export function clearImmediate(timer: Timer | null): void;
 
 export function queueMicrotask(callback: owned<() => void>): void;
 ```
@@ -68,8 +65,7 @@ call returns. A microtask ends on return or failure. A release error is
 an uncaught callback error.
 
 **JavaScript implementation.** `timers.mjs` calls global `setTimeout`,
-`setInterval`, `setImmediate`, `clearTimeout`, `clearInterval`,
-`clearImmediate` and `queueMicrotask`. It wraps the returned platform timer in
+`setInterval`, `setImmediate` and `queueMicrotask`. It wraps the returned platform timer in
 a typed native handle used by `Timer`. `timers.rules.json` records owned
 callbacks called later, repeatedly for intervals, on the program thread, with
 native uncaught error handling. No loans are kept. Callbacks are not invoked

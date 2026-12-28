@@ -134,10 +134,6 @@ export class FSWatcher {
 export function readdirSync(path: string, options: ReadDirectoryOptions): string[];
 export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null;
 export function symlinkSync(target: string, path: string, type: string): void;
-export function readSync(file: FileHandle, buffer: mut<Slice<uint8>>, position: int64 | null): uint32;
-export function writeSync(file: FileHandle, data: Slice<uint8>, position: int64 | null): uint32;
-export function writeSync(file: FileHandle, data: string, position: int64 | null): uint32;
-export function closeSync(file: FileHandle): void;
 export function statSync(path: string, options: StatOptions): Stats | null;
 export function cpSync(from: string, to: string): void;
 export function cpSync(from: string, to: string, options: CopyOptions): void;

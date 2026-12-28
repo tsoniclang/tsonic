@@ -1,38 +1,8 @@
-import { TextEncoder as CommonEncoder } from "common:text/codecs";
 import { stripVTControlCharacters as stripVTText } from "util";
 import {
     applyStyle, environmentEntries, nativeCreateTextDecoder, nativeDecode,
     nativeDecodeInput, type NativeTextDecoder
 } from "./codec.js";
-
-export class TextEncodeIntoResult {
-    readonly read: uint32;
-    readonly written: uint32;
-
-    constructor(read: uint32, written: uint32) {
-        this.read = read;
-        this.written = written;
-    }
-}
-
-export class TextEncoder {
-    readonly encoding: string;
-
-    constructor() {
-        this.encoding = "utf-8";
-    }
-
-    encode(text: string): uint8[] {
-        return text.toBytes();
-    }
-
-    encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult {
-        const counts = new CommonEncoder().encodeInto(text, destination);
-        const end = text.at8(counts.written);
-        if (end === null) throw new Error("Encoder split a character");
-        return new TextEncodeIntoResult(text.offset16(end), counts.written);
-    }
-}
 
 export class TextDecoder {
     private readonly decoder: NativeTextDecoder;

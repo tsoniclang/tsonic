@@ -1,9 +1,8 @@
-import { TextEncoder, TextDecoder } from "js:globals";
+import { TextDecoder } from "js:globals";
 import { hrtime, stdout } from "node:process";
 import { readFileSync } from "node:fs";
 
 export async function bench(name: string): Task<void> {
-    const encoder = new TextEncoder();
     let decoder = new TextDecoder();
     const data = readFileSync("unicode");
     const text = readFileSync("unicode", "utf8");
@@ -11,7 +10,7 @@ export async function bench(name: string): Task<void> {
     const begin = hrtime();
     if (name === "encode") {
         for (let i: uint32 = 0; i < 1000; i += 1) {
-            const bytes = encoder.encode(text);
+            const bytes = text.toBytes();
             if (bytes.count !== data.count || bytes[i] !== data[i]) throw new Error("encode");
             total += bytes.count;
         }

@@ -1,4 +1,16 @@
-import { assert, deepStrictEqual, doesNotMatch, doesNotThrow, equal, fail, ifError, match, notDeepStrictEqual, notEqual, notStrictEqual, ok, strictEqual, throws, throwsCode } from "node:assert";
+import {
+    deepStrictEqual,
+    doesNotMatch,
+    doesNotThrow,
+    fail,
+    ifError,
+    match,
+    notStrictEqual,
+    ok,
+    strictEqual,
+    throws,
+    throwsCode
+} from "node:assert";
 import { stdout } from "node:process";
 
 function noop(): void {
@@ -28,8 +40,8 @@ function expectThrow(callback: () => void, expected: string, label: string): voi
 }
 
 function checkBasic(): void {
-    assert(true, "assert true");
-    expectThrow((): void => { assert(false, "assert detail"); }, "ERR_ASSERTION: assert detail", "assert(false, message)");
+    ok(true, "assert true");
+    expectThrow((): void => { ok(false, "assert detail"); }, "ERR_ASSERTION: assert detail", "ok(false, message)");
     ok(true);
     ok(true, "ok true");
     expectThrow((): void => { ok(false); }, "ERR_ASSERTION: The expression evaluated to a falsy value:\n\n  assert.ok(false)", "ok(false)");
@@ -42,15 +54,15 @@ function checkEquality(): void {
     deepStrictEqual("same", "same");
     deepStrictEqual("same", "same", "deep same");
     expectThrow((): void => { deepStrictEqual("left", "right", "deep detail"); }, "ERR_ASSERTION: deep detail", "deepStrictEqual(string, message)");
-    equal(7, 7);
-    equal("same", "same", "equal text");
-    notDeepStrictEqual("left", "right");
-    notDeepStrictEqual("left", "right", "not deep");
-    notEqual("left", "right");
-    notEqual("left", "right", "not equal");
+    strictEqual(7, 7);
+    strictEqual("same", "same", "equal text");
+    notStrictEqual("left", "right");
+    notStrictEqual("left", "right", "not deep");
+    notStrictEqual("left", "right");
+    notStrictEqual("left", "right", "not equal");
     notStrictEqual("left", "right", "not strict");
-    expectThrow((): void => { notDeepStrictEqual("same", "same", "not deep detail"); }, "ERR_ASSERTION: not deep detail", "notDeepStrictEqual(message)");
-    expectThrow((): void => { notEqual("same", "same", "not equal detail"); }, "ERR_ASSERTION: not equal detail", "notEqual(message)");
+    expectThrow((): void => { notStrictEqual("same", "same", "not deep detail"); }, "ERR_ASSERTION: not deep detail", "notStrictEqual(message)");
+    expectThrow((): void => { notStrictEqual("same", "same", "not equal detail"); }, "ERR_ASSERTION: not equal detail", "notStrictEqual(message)");
     expectThrow((): void => { notStrictEqual("same", "same", "not strict detail"); }, "ERR_ASSERTION: not strict detail", "notStrictEqual(message)");
 }
 
@@ -58,8 +70,8 @@ function checkBytes(): void {
     const left: uint8[] = [0, 255];
     const right: uint8[] = [0, 255];
     deepStrictEqual(left, right, "deep bytes");
-    equal(left, right);
-    equal(left, right, "equal bytes");
+    strictEqual(left, right);
+    strictEqual(left, right, "equal bytes");
     strictEqual(left, right);
     strictEqual(left, right, "strict bytes");
     strictEqual(7, 7, "strict int");

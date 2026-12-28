@@ -1,12 +1,12 @@
-import { EventEmitter, defaultMaxListeners, getMaxListeners, setMaxListeners } from "node:events";
+import { EventEmitter, defaultMaxListeners } from "node:events";
 import { stdout } from "node:process";
 
 export function main(): void {
     const bus = new EventEmitter<string>();
-    if (defaultMaxListeners() !== 10 || getMaxListeners(bus) !== 10) throw new Error("default");
-    setMaxListeners(bus, 1);
+    if (defaultMaxListeners() !== 10 || bus.getMaxListeners() !== 10) throw new Error("default");
+    bus.setMaxListeners(1);
     if (bus.getMaxListeners() !== 1) throw new Error("maximum");
-    bus.addListener("work", (value: string): void => { stdout().write("last " + value + "\n"); });
+    bus.on("work", (value: string): void => { stdout().write("last " + value + "\n"); });
     bus.prependListener("work", (value: string): void => { stdout().write("first " + value + "\n"); });
     bus.prependOnceListener("work", (value: string): void => { stdout().write("once " + value + "\n"); });
     bus.emit("work", "a");

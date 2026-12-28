@@ -6,7 +6,6 @@
 export class TextEncoder {
     constructor();
     readonly encoding: string;
-    encode(text: string): uint8[];
     encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult;
 }
 
@@ -44,8 +43,7 @@ export class TextDecoder {
 }
 ```
 
-**Behavior.** `TextEncoder` always encodes UTF-8. `encode` returns a new owned
-byte array. `encodeInto` writes as many complete UTF-8 bytes as fit in
+**Behavior.** `TextEncoder` always encodes UTF-8. Use `text.toBytes()` for an owned byte array. `encodeInto` writes as many complete UTF-8 bytes as fit in
 `destination` without resizing it and returns the UTF-16 code units read and
 bytes written. It never splits a code point across the end. `TextDecoder`
 uses UTF-8 by default. A program for every target can use UTF-8, UTF-16LE,
@@ -80,7 +78,7 @@ stream. Copy the selected input only. A flush supplies no input.
 **Omissions.** `TextEncoderStream` and `TextDecoderStream` are omitted until
 streams can carry typed text chunks. `streams.md` defines concrete byte-only
 web streams, so adding text stream classes would introduce duplicate stream
-ownership or open generic chunks. Programs combine `TextEncoder.encode` or
+ownership or open generic chunks. Programs combine `text.toBytes()` or
 `TextDecoder.decode` with byte streams. Direct access to internal decoder state
 is not exposed.
 

@@ -98,7 +98,6 @@ export function finished(stream: owned<StreamCompletion>): Task<void>;
 export function compose(first: owned<StreamStage>, ...others: owned<StreamStage[]>): Duplex;
 export function getDefaultHighWaterMark(objectMode: boolean): uint32;
 export function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void;
-export function isDisturbed(stream: Readable): boolean;
 ```
 
 `Writable.writableEnded()` reports whether end was requested, including
@@ -145,12 +144,6 @@ the last. It owns the intervening transfers. No detached background work
 survives closing the duplex. High-water marks use the native stream setting.
 A count outside the getter result type fails with ERR_OUT_OF_RANGE.
 
-## node:stream/promises
-
-```ts
-export { pipeline, finished } from "../stream";
-```
-
 ## node:stream/consumers
 
 ```ts
@@ -178,9 +171,7 @@ finished and the shared transfer loop. `src/stream/composition.ts` owns
 compose. It supplies the private Completion input to Duplex so a failed
 transfer can wake finished() even when no read is active. Only the two
 outer ports own the transfer task. The task holds the stages, and no
-stage holds that task. An ordinary Duplex creates its own completion. `src/stream/consumers.ts` and `src/stream/promises.ts` are public
-subpaths. These algorithms are written in Tsonic. `src/events/wake.ts`
-supplies a wait without transporting data. `src/stream/platform.ts` adapts
+stage holds that task. An ordinary Duplex creates its own completion. `src/stream/consumers.ts` is public. The shared `Wake` in `common:tasks/completion` supplies a wait without transporting data. `src/stream/platform.ts` adapts
 host endpoints to the interfaces. It re-exports the two private
 handle types so the factories and their callers stay portable.
 Copy the port explicitly when a reader, writer or pending read
@@ -335,7 +326,6 @@ chunk that would overflow the count and closes the source.
 - `src/stream/pipeline.ts`
 - `src/stream/native-host.js`, `src/stream/native-host.d.ts`, `src/stream/native.ts`
 - `src/stream/platform.ts`
-- `src/stream/promises.ts`
 - `src/stream/readable-core.ts`
 - `src/stream/readable.ts`
 - `src/stream/sequence-source.ts`

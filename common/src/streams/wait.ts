@@ -1,6 +1,6 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
-import { Wake } from "../events/wake";
+import { Wake } from "../tasks/completion";
 import { List, Entry } from "../events/list";
 
 type Tickets = Shared<Mutex<List<Wake>>>;

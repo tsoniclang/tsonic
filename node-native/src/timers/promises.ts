@@ -49,7 +49,3 @@ export function setTimeout(milliseconds: uint32, options: TimerOptions): Task<vo
 export function setTimeout(milliseconds: uint32): Task<void> {
     return timeoutWait(milliseconds, true);
 }
-
-export function schedulerWait(milliseconds: uint32): Task<void> {
-    return timeoutWait(milliseconds, true);
-}

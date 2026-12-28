@@ -189,10 +189,6 @@ export function chownSync(path: string, uid: int32, gid: int32): void {
     nodeChownSync(path, float64(uid), float64(gid));
 }
 
-export function closeSync(file: FileHandle): void {
-    file.closeSync();
-}
-
 export function copyFileSync(from: string, to: string): void { nodeCopyFileSync(from, to); }
 
 export function cpSync(from: string, to: string): void { cpSync(from, to, new CopyOptions()); }
@@ -265,14 +261,6 @@ export function readFileSync(path: string): uint8[] { return nodeReadFileSync(pa
 export function readFileSync(path: string, encoding: string): string {
     validateTextEncoding(encoding);
     return readTextNative(path, encoding);
-}
-
-export function readSync(
-    file: FileHandle,
-    buffer: mut<Slice<uint8>>,
-    position: int64 | null
-): uint32 {
-    return file.readSync(buffer, position);
 }
 
 export function readdirEntriesSync(path: string): Dirent[] {
@@ -350,22 +338,6 @@ export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: fl
 export function writeFileSync(path: string, data: string): void { nodeWriteFileSync(path, data.toBytes()); }
 
 export function writeFileSync(path: string, data: Slice<uint8>): void { nodeWriteFileSync(path, data); }
-
-export function writeSync(
-    file: FileHandle,
-    data: Slice<uint8>,
-    position: int64 | null
-): uint32 {
-    return file.writeSync(data, position);
-}
-
-export function writeSync(
-    file: FileHandle,
-    data: string,
-    position: int64 | null
-): uint32 {
-    return file.writeSync(data, position);
-}
 
 function* direntSequence(path: owned<string>): Sequence<Dirent> {
     const directory = nodeOpendirSync(path);

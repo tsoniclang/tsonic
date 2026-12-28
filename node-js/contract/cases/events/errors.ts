@@ -1,5 +1,5 @@
 import { Atomic } from "lang:threads";
-import { EventEmitter, eventNames, listenerCount } from "node:events";
+import { EventEmitter } from "node:events";
 import { stdout, onWarning } from "node:process";
 import { setImmediate } from "node:timers/promises";
 
@@ -23,20 +23,20 @@ export async function main(): Task<void> {
         throw new Error("warning count");
     }
 
-    if (listenerCount(emitter, "error") !== 2) {
+    if (emitter.listenerCount("error") !== 2) {
         throw new Error("error listener count");
     }
-    const names = eventNames(emitter);
+    const names = emitter.eventNames();
     if (names.count !== 1 || names[0] !== "error") {
         throw new Error("event names");
     }
 
     const kept = emitter.on("kept", (value: string): void => {});
     emitter.removeAllListeners("error");
-    if (listenerCount(emitter, "error") !== 0) {
+    if (emitter.listenerCount("error") !== 0) {
         throw new Error("error listeners not removed");
     }
-    if (listenerCount(emitter, "kept") !== 1) {
+    if (emitter.listenerCount("kept") !== 1) {
         throw new Error("kept listener removed");
     }
 

@@ -2,7 +2,7 @@ import { Copyable } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
 import { Mutex, Atomic } from "lang:threads";
-import { Wake } from "common:events/wake";
+import { Wake } from "common:tasks/completion";
 import { background } from "common:tasks";
 import { reportError } from "../subscriptions/report";
 import { ByteCursor, NativeReadableStream, nativeReadableStreamFromSequence } from "./host.js";

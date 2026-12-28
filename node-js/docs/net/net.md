@@ -118,9 +118,6 @@ export function createServer(): Server;
 export function connect(options: ConnectOptions): Task<Socket>;
 export function connect(port: uint32, host: string): Task<Socket>;
 export function connectPath(path: string): Task<Socket>;
-export function createConnection(options: ConnectOptions): Task<Socket>;
-export function createConnection(port: uint32, host: string): Task<Socket>;
-export function createConnection(path: string): Task<Socket>;
 
 export function getDefaultAutoSelectFamily(): boolean;
 export function setDefaultAutoSelectFamily(value: boolean): void;
@@ -216,7 +213,6 @@ The following scenarios are test requirements.
 - limit refuses extra connections without closing the listener.
 - failing connection handler reaches server `onError`; socket closes; server stays up.
 - closed `EventSubscription` receives no further connections; `isClosed()` is true.
-- `createConnection` overloads match `connect` for options, port/host and local path.
 - IPv4 and IPv6 addresses, subnets and ranges are checked; `rules()` is an independent copy; invalid types throw `ERR_INVALID_ARG_VALUE`.
 - `SocketAddress` copies address, family, port and flowlabel and works with `BlockList.check`.
 - `resetAndDestroy` fails a pending read once and later operations fail.

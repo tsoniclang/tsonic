@@ -1,6 +1,5 @@
 import { uint32From } from "common:numbers/exact";
 import { getDefaultHighWaterMark as hostGetDefaultHighWaterMark, setDefaultHighWaterMark as hostSetDefaultHighWaterMark } from "stream";
-import { Readable } from "./stream/readable";
 
 export type {
     ReadableSource,
@@ -22,8 +21,4 @@ export function getDefaultHighWaterMark(objectMode: boolean): uint32 {
 
 export function setDefaultHighWaterMark(objectMode: boolean, value: uint32): void {
     hostSetDefaultHighWaterMark(objectMode, float64(value));
-}
-
-export function isDisturbed(stream: Readable): boolean {
-    return stream.isDisturbed();
 }

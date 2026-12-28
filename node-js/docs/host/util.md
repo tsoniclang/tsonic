@@ -53,18 +53,6 @@ export class ParseArgsResult {
     getAll(name: string): string[];
 }
 
-export class TextEncodeIntoResult {
-    constructor(read: uint32, written: uint32);
-    readonly read: uint32;
-    readonly written: uint32;
-}
-export class TextEncoder {
-    constructor();
-    readonly encoding: string;
-    encode(text: string): uint8[];
-    encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult;
-}
-
 export class TextDecoder {
     constructor(label: string | null, fatal: boolean | null, ignoreBOM: boolean | null);
     readonly encoding: string;
@@ -83,10 +71,7 @@ export function inspect(value: Slice<uint8>): string;
 export function inspect(value: Slice<uint8>, options: FormatOptions): string;
 export function inspect(value: Slice<float64>): string;
 export function inspect(value: Slice<float64>, options: FormatOptions): string;
-export function isDeepStrictEqual(actual: string, expected: string): boolean;
-export function isDeepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>): boolean;
 export function stripVTControlCharacters(text: string): string;
-export function toUSVString(text: string): string;
 export function styleText(format: string, text: string): string;
 export function styleText(formats: Slice<string>, text: string): string;
 export function parseEnv(content: string): Map<string, string>;
@@ -105,10 +90,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
   Pass negative depths and a zero break length through to Node for
   abbreviated or multiline output.
 - The typed `inspect` overloads return a text representation for one typed value only; they do not accept arbitrary object trees. `inspect` quotes the string as Node's string styling does; bytes are shown as Node shows a byte array; numbers are shown as Node shows an array of numbers. `colors: true` emits ANSI colour codes for the given value; callers needing plain text set `colors: false` or leave it `null` with no colour terminal. Omitting the options selects Node defaults.
-- `isDeepStrictEqual` compares two texts by exact code units; its byte overload compares byte content. Object graph comparison is omitted because arbitrary reflection is outside the form; structured values are compared field by field by the program.
-- `TextEncoder.encode(text)` returns an owned `uint8[]` in UTF-8. Input is
-  scalar text under language part 18. `encoding` is `"utf-8"`.
-  `TextDecoder(label, fatal, ignoreBOM)` accepts Node’s labels on JavaScript.
+- `TextDecoder(label, fatal, ignoreBOM)` accepts Node’s labels on JavaScript.
   Mojo uses ICU for older encodings and lacks ISO-8859-16 and x-user-defined.
   Both targets accept aliases of UTF-8, Windows-1252 and UTF-16.
   For example, `ascii` decodes byte 128 as the euro sign. The platform
@@ -179,9 +161,7 @@ The platform module imports `./codec.js` for the Node decoder, styles
 and environment grammar. Keep the decoder handle across chunks. Read its
 three properties directly through the reader. Copy only the selected
 input bytes or style names. Convert the returned entry list to a fresh
-map. Keep coded failures. Encode with `text.toBytes()`. Write whole
-scalars with `common:text/codecs.TextEncoder.encodeInto`. Convert the
-written byte count with `at8` and `offset16`. Reject a split boundary.
+map. Keep coded failures. Encode with `text.toBytes()`.
 Keep the local result class because its read count measures UTF-16.
 Test empty, short and exact subranges with an emoji and guards.
 

@@ -2,7 +2,7 @@ import { Copyable } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { ReadableStream } from "../streams";
 import { FetchInput } from "./handles";
-import { decodeUtf8, encodeUtf8, normalizeMediaType, sliceBounds } from "./validation";
+import { decodeUtf8, normalizeMediaType, sliceBounds } from "./validation";
 
 class ByteRange implements Copyable {
     private readonly data: Shared<uint8[]>;
@@ -41,7 +41,7 @@ export class Blob implements Copyable {
     }
 
     constructor(text: string, mediaType: string) {
-        const data = encodeUtf8(text);
+        const data = text.toBytes();
         this.type = normalizeMediaType(mediaType);
         this.size = int64(data.count);
         this.range = new ByteRange(move(data));

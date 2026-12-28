@@ -271,10 +271,6 @@ export class FileHandle {
     }
 }
 
-export function closeSync(file: FileHandle): void {
-    file.closeSync();
-}
-
 export function openSync(path: string): FileHandle {
     return openWithFlags(path, "r", false, 0);
 }
@@ -285,30 +281,6 @@ export function openSync(path: string, options: OpenOptions): FileHandle {
         return openWithFlags(path, options.flags, true, mode);
     }
     return openWithFlags(path, options.flags, false, 0);
-}
-
-export function readSync(
-    file: FileHandle,
-    buffer: mut<Slice<uint8>>,
-    position: int64 | null
-): uint32 {
-    return file.readSync(buffer, position);
-}
-
-export function writeSync(
-    file: FileHandle,
-    data: Slice<uint8>,
-    position: int64 | null
-): uint32 {
-    return file.writeSync(data, position);
-}
-
-export function writeSync(
-    file: FileHandle,
-    data: string,
-    position: int64 | null
-): uint32 {
-    return file.writeSync(data, position);
 }
 
 function openWithFlags(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandle {

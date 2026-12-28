@@ -1,13 +1,4 @@
-import {
-    OpenOptions,
-    closeSync,
-    existsSync,
-    openSync,
-    readFileSync,
-    unlinkSync,
-    writeFileSync,
-    writeSync
-} from "node:fs";
+import { OpenOptions, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
 
@@ -54,8 +45,8 @@ export async function main(): Task<void> {
         stdout().write("r+ positioning\n");
 
         const appended = openSync(path, new OpenOptions("a"));
-        if (writeSync(appended, "E", null) !== 1) throw new Error("append write");
-        closeSync(appended);
+        if (appended.writeSync("E", null) !== 1) throw new Error("append write");
+        appended.closeSync();
         if (readFileSync(path, "utf8") !== "LZNGE") throw new Error("append text");
         stdout().write("append flag\n");
 
@@ -69,8 +60,8 @@ export async function main(): Task<void> {
         let modeOptions = new OpenOptions("w");
         modeOptions.mode = 384;
         const created = openSync(path, modeOptions);
-        if (writeSync(created, "M", null) !== 1) throw new Error("mode write");
-        closeSync(created);
+        if (created.writeSync("M", null) !== 1) throw new Error("mode write");
+        created.closeSync();
         if (readFileSync(path, "utf8") !== "M") throw new Error("mode text");
         stdout().write("mode option\n");
 

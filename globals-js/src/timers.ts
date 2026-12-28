@@ -55,24 +55,12 @@ export function setTimeout(callback: owned<() => void>, milliseconds: uint32): T
     return new Timer(nativeSetTimeout(move(callback), milliseconds));
 }
 
-export function clearTimeout(timer: Timer | null): void {
-    if (timer !== null) timer.cancel();
-}
-
 export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timer {
     return new Timer(nativeSetInterval(move(callback), milliseconds));
 }
 
-export function clearInterval(timer: Timer | null): void {
-    if (timer !== null) timer.cancel();
-}
-
 export function setImmediate(callback: owned<() => void>): Timer {
     return new Timer(nativeSetImmediate(move(callback)));
-}
-
-export function clearImmediate(timer: Timer | null): void {
-    if (timer !== null) timer.cancel();
 }
 
 export function queueMicrotask(callback: owned<() => void>): void {

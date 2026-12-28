@@ -1,4 +1,3 @@
-import { ownedBytes } from "common:collections/bytes";
 import { CloseWait } from "../net/closed";
 import { ListenerHold } from "../events/transport";
 import type {
@@ -216,7 +215,7 @@ function serverUpgradeSink(server: NodeServer, handler: owned<(request: owned<In
         const socket = duplexFromNative(rawSocket);
         const failureSocket = rawSocket;
         try {
-            const task = callback(move(request), move(socket), ownedBytes(head));
+            const task = callback(move(request), move(socket), [...head]);
             observeServer(server, move(task), move((error: Error) => reportServerSocketFailure(server, failureSocket, error)));
         } catch (error) {
             reportServerSocketFailure(server, rawSocket, error);

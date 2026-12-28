@@ -1,6 +1,6 @@
 import { drop } from "lang:classes";
 import { Mutex } from "lang:threads";
-import { Wake } from "../../events/wake";
+import { Wake } from "common:tasks/completion";
 import { TransformEndpoint } from "../endpoint";
 import {
     appendWakes,

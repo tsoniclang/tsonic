@@ -21,10 +21,6 @@ export class TextEncoder {
         this.encoding = "utf-8";
     }
 
-    encode(text: string): uint8[] {
-        return text.toBytes();
-    }
-
     // Writes whole characters only. Both counts are byte counts.
     encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult {
         let written: uint32 = 0;

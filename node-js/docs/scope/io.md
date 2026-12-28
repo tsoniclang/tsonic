@@ -41,10 +41,6 @@
     export function readdirSync(path: string, options: ReadDirectoryOptions): string[];
     export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null;
     export function symlinkSync(target: string, path: string, type: string): void;
-    export function readSync(file: FileHandle, buffer: mut<Slice<uint8>>, position: int64 | null): uint32;
-    export function writeSync(file: FileHandle, data: Slice<uint8>, position: int64 | null): uint32;
-    export function writeSync(file: FileHandle, data: string, position: int64 | null): uint32;
-    export function closeSync(file: FileHandle): void;
     export function statSync(path: string, options: StatOptions): Stats | null;
     export function cpSync(from: string, to: string): void;
     export function cpSync(from: string, to: string, options: CopyOptions): void;
@@ -160,5 +156,3 @@ These are the functions of `node:fs` with `Sync`, with the result as a `Task`. T
 
     export function isatty(fd: int32): boolean;
     export class WindowSize implements ImplicitlyCopyable { readonly columns: uint32; readonly rows: uint32; constructor(columns: uint32, rows: uint32) }
-    export class WriteStream implements WritableSink, StreamCompletion { constructor(error: boolean); write(text: string): void; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void; isClosed(): boolean; destroyed(): boolean; writableEnded(): boolean; isTTY(): boolean; columns(): uint32 | null; rows(): uint32 | null; getWindowSize(): WindowSize; getColorDepth(): uint32; hasColors(count: uint32): boolean; hasColors(): boolean; clearLine(direction: int32): boolean; clearScreenDown(): boolean; cursorTo(x: int32, y: int32): boolean; cursorTo(x: int32): boolean; moveCursor(dx: int32, dy: int32): boolean; writable(): Writable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onDrain(listener: owned<() => void>): origins<EventSubscription, listener>; onResize(listener: owned<() => void>): origins<EventSubscription, listener>; finished(): Task<void> }
-    export class ReadStream implements ReadableSource, StreamCompletion { constructor(handle: owned<ReadStreamHandle>); read(): Task<uint8[] | null>; readText(): Task<string | null>; close(): void; isClosed(): boolean; destroyed(): boolean; isTTY(): boolean; isRaw(): boolean; setRawMode(enabled: boolean): void; readable(): Readable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; values(): AsyncSequence<uint8[]>; finished(): Task<void> }

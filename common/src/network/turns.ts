@@ -1,6 +1,6 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex, Atomic } from "lang:threads";
-import { Wake } from "../events/wake";
+import { Wake } from "../tasks/completion";
 import { Waiters } from "../streams/wait";
 import { start } from "../timers/wait";
 

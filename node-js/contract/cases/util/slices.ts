@@ -1,4 +1,4 @@
-import { FormatOptions, inspect, styleText, TextEncoder } from "node:util";
+import { FormatOptions, inspect, styleText } from "node:util";
 import { stdout } from "node:process";
 
 export function main(): void {
@@ -12,10 +12,7 @@ export function main(): void {
     }
     const numbers: float64[] = [99.0, 1.0, 2.0, 99.0];
     stdout().write(inspect(numbers.slice(1, 3)) + "\n");
-    let data: uint8[] = [77, 0, 0, 88];
-    const encoder = new TextEncoder();
-    const used = encoder.encodeInto("A€", data.slice(1, 3));
-    if (used.read !== 1 || used.written !== 1 || data[0] !== 77 || data[1] !== 65 || data[2] !== 0 || data[3] !== 88) throw new Error("offset");
+    const data: uint8[] = [77, 65, 0, 88];
     let options = new FormatOptions();
     options.showHidden = true;
     const printed = inspect(data.slice(1, 3), options);

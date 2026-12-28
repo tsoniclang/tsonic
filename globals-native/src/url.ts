@@ -124,8 +124,6 @@ export class URL implements Address {
     }
 
     setHash(this: mut<URL>, value: string): void { setHash(this.record, value); }
-    toString(): string { return this.href(); }
-    toJSON(): string { return this.href(); }
 }
 
 export class URLSearchParams {

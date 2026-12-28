@@ -1,6 +1,6 @@
 // Portable fetch validation, media type, slicing and UTF-8 helpers.
 import { AbortSignal } from "../abort";
-import { TextDecoder, TextEncoder } from "../text";
+import { TextDecoder } from "../text";
 
 export function checkRedirect(value: string | null): string | null {
     if (value === null) return null;
@@ -67,11 +67,6 @@ export function sliceBounds(size: int64, start: int64, end: int64 | null): { sta
     }
     if (realEnd < realStart) realEnd = realStart;
     return { start: realStart, end: realEnd };
-}
-
-export function encodeUtf8(text: string): uint8[] {
-    const encoder = new TextEncoder();
-    return encoder.encode(text);
 }
 
 export function decodeUtf8(data: Slice<uint8>): string {

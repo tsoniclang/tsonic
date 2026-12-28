@@ -1,7 +1,7 @@
 import { Mutex, Atomic } from "lang:threads";
 import type { IncomingMessage } from "../http";
 import type { IncomingMessageHandle } from "./handles";
-import { Wake } from "../events/wake";
+import { Wake } from "common:tasks/completion";
 
 export class ResponseHandlerEntry {
     readonly id: uint64;

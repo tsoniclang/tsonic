@@ -1,6 +1,6 @@
 # node:dns
 
-DNS lookups and record resolution. Node's callback forms become `Task` results with the same meanings; no callback is retained. This module owns `LookupAddress`, `LookupOptions`, the record classes, `ResolverOptions`, the `AnyRecord` union and `Resolver`; `node:dns/promises` imports these types from here and does not redeclare them. Lookup and resolution are asynchronous. Server and default-order accessors are synchronous. Only the module performs operating system lookup.
+DNS lookups and record resolution. Node's callback forms become `Task` results with the same meanings; no callback is retained. This module owns `LookupAddress`, `LookupOptions`, the record classes, `ResolverOptions`, the `AnyRecord` union and `Resolver`. Lookup and resolution are asynchronous. Server and default-order accessors are synchronous. Only the module performs operating system lookup.
 
 ## node:dns
 
@@ -208,36 +208,6 @@ export function setDefaultResultOrder(order: string): void;
 export function getDefaultResultOrder(): string;
 ```
 
-## node:dns/promises
-
-```ts
-export function lookup(hostname: string): Task<LookupAddress>;
-export function lookup(hostname: string, options: LookupOptions): Task<LookupAddress>;
-export function lookupAll(hostname: string): Task<LookupAddress[]>;
-export function lookupAll(hostname: string, options: LookupOptions): Task<LookupAddress[]>;
-export function resolveCaa(hostname: string): Task<CaaRecord[]>;
-export function resolveNaptr(hostname: string): Task<NaptrRecord[]>;
-export function resolveTlsa(hostname: string): Task<TlsaRecord[]>;
-export function resolveSoa(hostname: string): Task<SoaRecord>;
-export function resolveAny(hostname: string): Task<AnyRecord[]>;
-export function lookupService(address: string, port: uint32): Task<LookupServiceResult>;
-export function resolve4(hostname: string): Task<string[]>;
-export function resolve6(hostname: string): Task<string[]>;
-export function resolveCname(hostname: string): Task<string[]>;
-export function resolveMx(hostname: string): Task<MxRecord[]>;
-export function resolveNs(hostname: string): Task<string[]>;
-export function resolvePtr(hostname: string): Task<string[]>;
-export function resolveSrv(hostname: string): Task<SrvRecord[]>;
-export function resolveTxt(hostname: string): Task<string[][]>;
-export function reverse(ip: string): Task<string[]>;
-export function getServers(): string[];
-export function setServers(servers: string[]): void;
-export function setDefaultResultOrder(order: string): void;
-export function getDefaultResultOrder(): string;
-```
-
-`LookupAddress`, `LookupOptions`, `MxRecord`, `SrvRecord`, `Resolver`, `AnyRecord` and every `Any*Record` class are exported by `node:dns/promises` through re-export from `node:dns` (same types, one owner); the module exports the same functions with the same signatures.
-
 ## behavior
 
 - `lookup` uses the system resolver (`getaddrinfo`); `lookupAll` returns every matching address in resolver order. `LookupOptions.family` is `4` or `6`. Both `0` and `null` accept either family. `LookupOptions.order` is `"verbatim"`, `"ipv4first"` or `"ipv6first"`; `null` uses the current default result order. `LookupOptions.hints` is the host resolver bit mask passed to the system lookup. Other family values, unknown order text and invalid hint values fail with `ERR_INVALID_ARG_VALUE`; `verbatim` selects resolver order versus IPv4-first or IPv6-first.
@@ -259,7 +229,7 @@ Validation fails through the task for async operations and directly for synchron
 
 ## files and tests
 
-`src/dns.ts` owns the operations. `src/dns/promises.ts` re-exports them.
+`src/dns.ts` owns the operations.
 `contract/cases/dns/localhost.ts` checks literal addresses. The record
 client `contract/cases/dns/records.ts` uses an IPv4 loopback server in
 `test/network/dns.mjs` with an ephemeral port. The runner closes the server after
@@ -282,7 +252,7 @@ The system resolver builds the platform lookup options once per call.
 The ANY converter preserves the source order and dispatches by record type.
 NAPTR, SOA and TLSA each have a typed conversion for their fields.
 
-The two providers use the same `src/dns.ts`, `src/dns/promises.ts` and
+The two providers use the same `src/dns.ts` and
 `src/dns/records.ts`. These own the overloads, the public resolver,
 option snapshots, the default order check and the result classes.
 `src/dns/platform.ts` adapts the result records and binds each operation
@@ -343,5 +313,4 @@ through a local DNS fixture. Shared data classes for lookup, records, resolver o
 - `contract/cases/dns/records.out`, `contract/cases/dns/records.ts`
 - `src/dns.ts`
 - `src/dns/platform-host.js`, `src/dns/platform-host.d.ts`, `src/dns/platform.ts`
-- `src/dns/promises.ts`
 - `src/dns/records.ts`

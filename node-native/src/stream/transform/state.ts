@@ -1,5 +1,5 @@
 import { Mutex } from "lang:threads";
-import { Wake } from "../../events/wake";
+import { Wake } from "common:tasks/completion";
 import {
     appendWakes,
     ByteQueue,

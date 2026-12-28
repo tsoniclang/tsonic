@@ -34,8 +34,7 @@ constants once in `common/src/numbers/math.ts`. That class owns the
 only calls to `platform:math`. There is no extra forwarding function
 per method. Start with part 2 operators and the part 16 rounding rule.
 
-* Use wrapping int32 multiplication for imul, conversion through
-  float32 for fround and floating exponentiation for pow. Check the
+* Use floating exponentiation for pow. Check the
   unit bases with an infinite exponent and the NaN exponent before
   delegating. Count leading zero bits on an unsigned word, including 32
   for zero.
@@ -65,7 +64,7 @@ Keep standard-library approval, overload and threading evidence separate.
 Keep the target package independent of common. Compiler gaps cannot be
 worked around in a binding. For the joint run check the two zero signs,
 NaN, infinities, the two sides of both half ties, the 2^52 boundary,
-negative and wrapped products, tiny and huge norms, subnormal fround
+negative and wrapped products, tiny and huge norms, subnormal float32 conversion
 and the unit sample interval.
 
 ## 3. Random bytes and Math.random

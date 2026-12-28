@@ -1,13 +1,4 @@
-import {
-    OpenOptions,
-    closeSync,
-    existsSync,
-    openSync,
-    readSync,
-    unlinkSync,
-    writeFileSync,
-    writeSync
-} from "node:fs";
+import { OpenOptions, existsSync, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
 
@@ -15,17 +6,17 @@ function closeSyncHandle(path: string): void {
     const syncHandle = openSync(path, new OpenOptions("r+"));
     if (syncHandle.isClosed()) throw new Error("sync open closed");
     let buffer: uint8[] = [0, 0, 0, 0];
-    if (readSync(syncHandle, buffer, 0) !== 4) throw new Error("sync read");
-    closeSync(syncHandle);
+    if (syncHandle.readSync(buffer, 0) !== 4) throw new Error("sync read");
+    syncHandle.closeSync();
     if (!syncHandle.isClosed()) throw new Error("sync closed state");
-    closeSync(syncHandle);
+    syncHandle.closeSync();
     if (!syncHandle.isClosed()) throw new Error("sync close idempotent");
 
-    try { readSync(syncHandle, buffer, 0); throw new Error("closed read accepted"); }
+    try { syncHandle.readSync(buffer, 0); throw new Error("closed read accepted"); }
     catch (error) { if (!error.message.startsWith("EBADF")) throw move(error); stdout().write("sync read closed\n"); }
-    try { writeSync(syncHandle, "x", 0); throw new Error("closed write accepted"); }
+    try { syncHandle.writeSync("x", 0); throw new Error("closed write accepted"); }
     catch (error) { if (!error.message.startsWith("EBADF")) throw move(error); stdout().write("sync write closed\n"); }
-    closeSync(syncHandle);
+    syncHandle.closeSync();
     if (!syncHandle.isClosed()) throw new Error("sync close again");
 }
 

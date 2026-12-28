@@ -1,14 +1,5 @@
-import {
-    FormatOptions,
-    inspect,
-    isDeepStrictEqual,
-    ParseArgsOption,
-    ParseArgsOptionsConfig,
-    ParseArgsResult,
-    TextDecoder,
-    TextEncodeIntoResult,
-    TextEncoder
-} from "node:util";
+import { Buffer } from "node:buffer";
+import { FormatOptions, inspect, ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult, TextDecoder } from "node:util";
 import { stdout } from "node:process";
 
 function check(condition: boolean, label: string): void {
@@ -35,30 +26,12 @@ function decoderChecks(): void {
     check(streaming.decode(tail, false) === "€", "decoder.stream.tail");
 }
 
-function encoderChecks(): void {
-    const encoder = new TextEncoder();
-    check(encoder.encoding === "utf-8", "encoder.encoding");
-    const encoded = encoder.encode("hi");
-    const expected: uint8[] = [104, 105];
-    check(isDeepStrictEqual(encoded, expected), "encoder.bytes");
-    let destination: uint8[] = [0, 0];
-    const into = encoder.encodeInto("hi", destination);
-    check(into.read === 2, "encodeInto.read");
-    check(into.written === 2, "encodeInto.written");
-    check(destination[0] === 104 && destination[1] === 105, "encodeInto.bytes");
-    const made = new TextEncodeIntoResult(3, 4);
-    check(made.read === 3, "TextEncodeIntoResult.read");
-    check(made.written === 4, "TextEncodeIntoResult.written");
-}
-
 function equalityChecks(): void {
-    check(isDeepStrictEqual("same", "same"), "equal.string");
-    check(!isDeepStrictEqual("a", "b"), "unequal.string");
     const a: uint8[] = [1, 2, 3];
     const b: uint8[] = [1, 2, 3];
     const c: uint8[] = [1, 2, 4];
-    check(isDeepStrictEqual(a, b), "equal.bytes");
-    check(!isDeepStrictEqual(a, c), "unequal.bytes");
+    check(Buffer.equals(a, b), "equal.bytes");
+    check(!Buffer.equals(a, c), "unequal.bytes");
 }
 
 function formatChecks(): void {
@@ -108,7 +81,6 @@ function parseChecks(): void {
 
 export function main(): void {
     decoderChecks();
-    encoderChecks();
     equalityChecks();
     formatChecks();
     parseChecks();

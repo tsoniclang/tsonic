@@ -333,8 +333,6 @@
 
     export class crypto {
         static subtle(): SubtleCrypto;
-        static getRandomValues(bytes: mut<Slice<uint8>>): void;
-        static randomUUID(): string;
     }
 
     export class SubtleCrypto {

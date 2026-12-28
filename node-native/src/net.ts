@@ -145,10 +145,6 @@ export async function connectPath(path: string): Task<Socket> {
     await handle.path(path, false);
     return new Socket(move(handle));
 }
-
-export function createConnection(options: ConnectOptions): Task<Socket> { return connect(options); }
-export function createConnection(port: uint32, host: string): Task<Socket> { return connect(port, host); }
-export function createConnection(path: string): Task<Socket> { return connectPath(path); }
 export function getDefaultAutoSelectFamily(): boolean { return defaultFamily(); }
 export function setDefaultAutoSelectFamily(value: boolean): void { selectFamily(value); }
 export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32 { return defaultTimeout(); }

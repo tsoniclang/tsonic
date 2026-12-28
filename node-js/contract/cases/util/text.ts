@@ -1,9 +1,4 @@
-import {
-    TextDecoder,
-    TextEncoder,
-    stripVTControlCharacters,
-    toUSVString
-} from "node:util";
+import { TextDecoder, stripVTControlCharacters } from "node:util";
 import { stdout } from "node:process";
 
 function expectCode(run: () => void, prefix: string, label: string): void {
@@ -47,25 +42,20 @@ export function main(): void {
     if (a !== "" || b !== "" || c !== "€") throw new Error("chunked decode");
     stdout().write(c + "\n");
 
-    const encoder = new TextEncoder();
-    if (encoder.encoding !== "utf-8") throw new Error("encoder encoding");
-    const encoded = encoder.encode("A€");
+    const encoded = "A€".toBytes();
     if (encoded.count !== 4 || encoded[0] !== 0x41 || encoded[1] !== 0xe2
         || encoded[2] !== 0x82 || encoded[3] !== 0xac) {
         throw new Error("encode");
     }
     stdout().write("encoded\n");
 
-    const replacement = encoder.encode("\uFFFD");
+    const replacement = "\uFFFD".toBytes();
     if (replacement.count !== 3 || replacement[0] !== 0xef
         || replacement[1] !== 0xbf || replacement[2] !== 0xbd) {
         throw new Error("replacement encode");
     }
     stdout().write("replacement\n");
 
-    const usv = toUSVString("a😃b");
-    if (usv !== "a😃b") throw new Error("usv");
-    stdout().write("usv\n");
 
     expectCode(() => {
         let bad = new TextDecoder("bogus", false, false);

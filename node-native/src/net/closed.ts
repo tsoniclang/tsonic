@@ -1,5 +1,5 @@
 import { EventSubscription } from "../events";
-import { Wake } from "../events/wake";
+import { Wake } from "common:tasks/completion";
 
 // One listener and wake per pending call. Starting a wait never starts a close.
 export class CloseWait {

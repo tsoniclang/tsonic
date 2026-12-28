@@ -25,7 +25,6 @@
         "dns/records",
         "events/registry",
         "events/transport",
-        "events/wake",
         "events/warning",
         "fs/copy",
         "fs/from-native",

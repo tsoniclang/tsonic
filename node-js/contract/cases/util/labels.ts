@@ -1,7 +1,5 @@
-import {
-    TextDecoder,
-    isDeepStrictEqual
-} from "node:util";
+import { Buffer } from "node:buffer";
+import { TextDecoder } from "node:util";
 import { stdout } from "node:process";
 
 function checkCanonical(label: string, bytes: uint8[], expectedEncoding: string, expected: string): void {
@@ -61,7 +59,7 @@ export function main(): void {
 
     const shortBytes: uint8[] = [1];
     const longBytes: uint8[] = [1, 2];
-    if (isDeepStrictEqual(shortBytes, longBytes)) {
+    if (Buffer.equals(shortBytes, longBytes)) {
         throw new Error("prefix bytes must not be equal");
     }
 

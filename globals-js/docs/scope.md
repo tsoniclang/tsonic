@@ -48,8 +48,6 @@ Outside ASCII, programs cannot rely on identical `TextEncoder.encodeInto().read`
         static atanh(x: float64): float64;
         static clz32(x: int32): int32;
         static expm1(x: float64): float64;
-        static fround(x: float64): float64;
-        static imul(x: int32, y: int32): int32;
         static log1p(x: float64): float64;
         static random(): float64;
     }
@@ -60,9 +58,7 @@ Outside ASCII, programs cannot rely on identical `TextEncoder.encodeInto().read`
         static readonly MIN_VALUE: float64 = 5e-324;
         static readonly MAX_SAFE_INTEGER: float64 = 9007199254740991;
         static readonly MIN_SAFE_INTEGER: float64 = -9007199254740991;
-        static isFinite(value: float64): boolean;
         static isInteger(value: float64): boolean;
-        static isNaN(value: float64): boolean;
         static isSafeInteger(value: float64): boolean;
     }
 
@@ -105,10 +101,6 @@ Outside ASCII, programs cannot rely on identical `TextEncoder.encodeInto().read`
     export function decodeURIComponent(text: string): string;
 
 `encodeURIComponent` keeps `A-Z a-z 0-9 - _ . ! ~ * ' ( )`. `decodeURIComponent` throws an `Error` if `%` is not followed by two hexadecimal digits, or if the bytes are no UTF-8.
-
-## clone.ts
-
-    export function structuredClone<T extends Copyable>(value: T): T;
 
 ## base64.ts
 
@@ -181,13 +173,10 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
     }
 
     export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timer;
-    export function clearTimeout(timer: Timer | null): void;
 
     export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timer;
-    export function clearInterval(timer: Timer | null): void;
 
     export function setImmediate(callback: owned<() => void>): Timer;
-    export function clearImmediate(timer: Timer | null): void;
 
     export function queueMicrotask(callback: owned<() => void>): void;
 
@@ -196,7 +185,6 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
     export class TextEncoder {
         constructor();
         readonly encoding: string;
-        encode(text: string): uint8[];
         encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult;
     }
 
@@ -260,8 +248,6 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
         searchParams(this: mut<URL>): mut<URLSearchParams, this>;
         hash(): string;
         setHash(this: mut<URL>, value: string): void;
-        toString(): string;
-        toJSON(): string;
     }
 
     export class URLSearchParamsEntry implements ImplicitlyCopyable {

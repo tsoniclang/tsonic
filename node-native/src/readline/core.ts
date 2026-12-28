@@ -2,7 +2,7 @@ import { Copyable } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
 import { Mutex } from "lang:threads";
-import { Wake } from "../events/wake";
+import { Wake } from "common:tasks/completion";
 import { Reader, CLOSE_MESSAGE } from "./engine";
 import { invokeLater } from "./platform";
 import { Input } from "./input";

@@ -1,6 +1,6 @@
 import { timeoutWait } from "common:timers";
 import { Ticks } from "common:timers/handles";
-import { Wake } from "common:events/wake";
+import { Wake } from "common:tasks/completion";
 import { Timeout, setInterval } from "../timers";
 export { timeoutWait } from "common:timers";
 

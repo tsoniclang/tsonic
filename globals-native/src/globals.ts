@@ -3,7 +3,6 @@ export { Math, Number } from "./math";
 export { console } from "./console";
 export { encodeURIComponent, decodeURIComponent, encodeURI, decodeURI, escape, unescape } from "./uri";
 export { Date } from "./date";
-export { structuredClone } from "./clone";
 export { btoa, atob } from "./base64";
 export { isFinite, isNaN, parseInt, parseFloat } from "./number";
 export { TextEncoder, TextEncodeIntoResult, TextDecoder, TextDecoderOptions, TextDecodeOptions } from "./text";
@@ -12,7 +11,7 @@ export {
     PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit
 } from "./performance";
 export { URL, URLSearchParams, URLSearchParamsEntry } from "./url";
-export { Timer, setTimeout, setInterval, setImmediate, clearTimeout, clearInterval, clearImmediate, queueMicrotask } from "./timers";
+export { Timer, setTimeout, setInterval, setImmediate, queueMicrotask } from "./timers";
 export { EventInit, Event, EventTarget, AddEventListenerOptions, EventSubscription } from "./events";
 export { AbortController, AbortSignal } from "./abort";
 export {

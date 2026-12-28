@@ -6,9 +6,7 @@
         "mojo"
     ],
     "internal": [
-        "crypto/random",
         "abort/handles",
-        "events/wake",
         "fetch/blob",
         "fetch/body",
         "fetch/client",

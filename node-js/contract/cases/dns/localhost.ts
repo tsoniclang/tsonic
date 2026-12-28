@@ -1,5 +1,5 @@
 import { lookup, LookupOptions, Resolver } from "node:dns";
-import { lookupAll } from "node:dns/promises";
+import { lookupAll } from "node:dns";
 import { stdout } from "node:process";
 export async function main(): Task<void> {
     let options = new LookupOptions();

@@ -1,7 +1,6 @@
 import { Copyable } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { sourceStream, valuesOf } from "./streams/sequence";
-import { ownedBytes } from "common:collections/bytes";
 import { int64From } from "common:numbers/exact";
 import {
     HostNativeReadResult_Object,
@@ -293,7 +292,7 @@ function wrapSinkWrite(callback: owned<SinkPublicWrite>): WriteFn {
     const user = move(callback);
     return move((chunk: uint8[], handle: NativeWritableStreamDefaultController): Task<void> => {
         const controller = new WritableStreamDefaultController(handle);
-        return user(ownedBytes(chunk), controller);
+        return user([...chunk], controller);
     });
 }
 function wrapSinkClose(callback: owned<CloseFn>): CloseFn {
@@ -371,7 +370,7 @@ function wrapTransformTransform(callback: owned<TransformPublicTransform>): Tran
     const user = move(callback);
     return move((chunk: uint8[], handle: NativeTransformStreamDefaultController): Task<void> => {
         const controller = new TransformStreamDefaultController(handle);
-        return user(ownedBytes(chunk), controller);
+        return user([...chunk], controller);
     });
 }
 function wrapTransformFlush(callback: owned<TransformPublicFlush>): TransformFlush {
