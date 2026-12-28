@@ -19,7 +19,8 @@ Keep one bounded state per stream. A copy can receive different bytes.
 Reading a digest leaves the original state available for another update.
 A target can select a host engine only when it preserves these properties
 and the thread contract. The JavaScript target uses common state for
-streams and Node for complete messages. See [hash state](LLD-crypto.md#2-hash-state).
+streams and Node for complete messages. Only SHA-384 and SHA-512
+compression on JavaScript uses pairs of 32-bit halves internally. See [hash state](LLD-crypto.md#2-hash-state).
 
 ## Dependencies
 

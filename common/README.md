@@ -14,4 +14,5 @@ that the platform packages supply.
 On JavaScript, a complete message uses Node. Incremental hashing keeps
 the chaining state and a partial block in Tsonic so a worker can continue
 a transferred state. Each update reuses one schedule for consecutive
-complete blocks. See [the hash contract](LLD-crypto.md#2-hash-state).
+complete blocks. For SHA-384 and SHA-512, only the compression loop
+splits the 64-bit words into high and low halves. See [the hash contract](LLD-crypto.md#2-hash-state).

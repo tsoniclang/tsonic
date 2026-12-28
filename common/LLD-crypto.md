@@ -159,6 +159,41 @@ the result with the same prefix and suffix on the original thread.
 Exercise independent copies, repeated digest and updates after digest
 with the common vectors.
 
+### JavaScript SHA-384 and SHA-512 compression
+
+Keep the common Engine, initial values, round constants and finalization.
+Select only `hash/wide.js.ts` on this target for the internal
+operation `largeBlocks(state: mut<uint64[8]>, bytes: Slice<uint8>, constants: Slice<uint64>): void`.
+The portable implementation shares the generic compressor with SHA-256.
+JavaScript uses Tsonic alone. There is no platform call or additional
+state on a stream.
+
+At the start of a complete range, split the state and constants into
+high and low unsigned 32-bit halves. Read each input word directly from
+two big-endian halves. Reuse the sixteen paired schedule entries across
+all blocks. Rotate through the other half, swapping operands for
+rotations over 32. For sums of several words, sum the low halves in
+two 16-bit columns, passing the carry to the next column. At most five
+terms fit in each sum with room for the incoming carry. For two words,
+derive the carry from the operands and wrapped result with bit operations.
+Use wrapping addition in the high half. Keep round control independent
+of input bytes. Rejoin the eight words once at the end of the range.
+
+Core decision A-2505 covers this selection. In one run of the section 6 workload
+on Linux x64, Ryzen 9 5900X, Node 26.13.1, V8 14.6.202.34-node.40 and
+OpenSSL 3.5.9, the portable range implementation at 60cfef0 took the
+following times in milliseconds. SHA-384 and SHA-512 both exceeded three
+times the slowest 32-bit case (SHA-256). Compare digests and the worker
+continuations again after selection.
+
+| Algorithm | Common | Node |
+| --- | ---: | ---: |
+| MD5 | 530.396 | 67.928 |
+| SHA-1 | 746.265 | 27.464 |
+| SHA-256 | 2435.866 | 29.251 |
+| SHA-384 | 24199.092 | 66.784 |
+| SHA-512 | 23789.480 | 65.552 |
+
 ### C# incremental state
 
 On Linux x64 in Release, processing a single 64,000,000-byte SHA-256
