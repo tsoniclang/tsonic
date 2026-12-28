@@ -214,9 +214,22 @@ Use the actual union tags from the checked program. Reject a code
 without a kind as an invalid installation. failure.damaged terminates
 outside source failure with the supplied message. Neither operation
 falls through. Never classify by exception text or retain thread-local
-last errors. The typed inspection result requires the shared nominal
-kind mapping from the service reader. Until supplied, construction
-does not prove inspection.
+last errors.
+
+Use the single checked FailurePlan from the installation. Demand the
+factory on each reached failure.host adapter through Providers. Never
+copy a list of expected kinds from the library. Translate checked wire
+ordinal i to the generated union tag for plan.kind(i). Reject an
+out-of-range ordinal before invoking the factory. Pass a borrowed
+detail built from the checked record and code layouts or an absent
+union. Call the selected total factory once with text, place and
+detail. Save the owned common report with the fault. Use its text for
+the exception message. A failure.detail read returns the report's
+optional detail, owned, without consuming the error, invoking the
+factory again or changing offered. A fault without a report reads as
+absent. Use field positions from shared 24 §2 and the emitted names.
+Check a renamed provider, non-source union order, absence, integer
+zero, empty string, rethrow, and a real failed service operation.
 
 ## 19. Local endpoint and lease
 
