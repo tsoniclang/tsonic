@@ -2,7 +2,7 @@
 
 ## Public operation ownership
 
-The [inventory and decisions](LLD-one-way.md) cover all public names in both provider families, common and the five specialist packages. A removed language or library operation must never return through a compatibility name in globals or node. Use the subject module directly. Keep timing variants pending the separate decision on multiple signatures. For identical signatures the named owner replaces every forwarding path, including calls in examples and tests. A retained callback must still receive an independent list when ownership passes to it. Keep a single installed common package for the runtime and providers.
+The [inventory and decisions](LLD-one-way.md) cover all public names in both provider families, common and the five specialist packages. A removed language or library operation must never return through a compatibility name in globals or node. Use the subject module directly. The decision on the existing js:globals aggregate is pending. Keep timing variants pending the separate decision on multiple signatures. For identical signatures the named owner replaces every forwarding path, including calls in examples and tests. A retained callback must still receive an independent list when ownership passes to it. Keep a single installed common package for the runtime and providers.
 
 ## Package identity
 
