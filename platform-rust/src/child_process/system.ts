@@ -106,7 +106,7 @@ export class Handle implements Copyable {
 function exited(): File {
     const pair = pipe();
     // Drop the only writer on return. EOF is permanently readable.
-    return duplicate(pair.first.as_raw_fd());
+    return duplicate(pair.first.as_fd());
 }
 
 function monitor(pid: int32, child: mut<Child>): File {

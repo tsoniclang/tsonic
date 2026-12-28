@@ -1,26 +1,19 @@
 import { File } from "std::fs";
-import { Error as IoError, pipe, PipeReader, PipeWriter } from "std::io";
+import { Error as IoError } from "std::io";
+import { OwnedFd } from "std::os::fd";
+import { UnixStream } from "std::os::unix::net";
 import { processSlot } from "../loop";
-import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, EBUSY, EINTR, EAGAIN, EWOULDBLOCK, read, sigaction } from "libc";
+import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK, read, sigaction } from "libc";
 import { install, restore } from "../signal";
-import { duplicate } from "../descriptor/duplicate";
-
-function nonblocking(fd: int32): void {
-    const flags = unsafe(() => fcntl(fd, F_GETFL));
-    if (flags < 0) throw IoError.last_os_error();
-    if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
-}
 
 class Channel {
-    readonly reader: PipeReader;
-    readonly writer: PipeWriter;
+    readonly ends: { first: UnixStream, second: UnixStream };
 
     constructor() {
-        const { first, second } = pipe();
-        nonblocking(first.as_raw_fd());
-        nonblocking(second.as_raw_fd());
-        this.reader = move(first);
-        this.writer = move(second);
+        const pair = UnixStream.pair();
+        pair.first.set_nonblocking(true);
+        pair.second.set_nonblocking(true);
+        this.ends = move(pair);
     }
 }
 
@@ -36,9 +29,9 @@ class Slot {
     open(this: mut<Slot>, number: int32): Registration {
         if (this.busy) throw IoError.from_raw_os_error(EBUSY);
         if (this.channel === null) this.channel = new Channel();
-        const reader = duplicate(this.channel.reader.as_raw_fd());
+        const reader = File.from(OwnedFd.from(this.channel.ends.first.try_clone()));
         drain(reader.as_raw_fd());
-        const previous = install(number, this.channel.writer.as_raw_fd());
+        const previous = install(number, this.channel.ends.second.as_raw_fd());
         this.busy = true;
         return { reader: move(reader), previous: move(previous) };
     }
@@ -62,7 +55,7 @@ function drain(fd: int32): void {
     while (true) {
         const count = unsafe(() => read(fd, bytes.slice(0), capacity));
         if (count > 0) continue;
-        if (count === 0) throw new Error("Signal pipe closed");
+        if (count === 0) throw new Error("Signal stream closed");
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
         if (code === null) throw move(error);

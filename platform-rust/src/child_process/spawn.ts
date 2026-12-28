@@ -28,10 +28,8 @@ function stream(command: mut<Command>, mode: string, target: int32): File | null
     if (mode !== "pipe") throw new Error("EINVAL: Invalid child stream mode");
     const input = target === 0;
     const pair = pipe();
-    const reader = pair.first.as_raw_fd();
-    const writer = pair.second.as_raw_fd();
-    const child = Stdio.from(duplicate(input ? reader : writer));
-    const parent = duplicate(input ? writer : reader);
+    const child = Stdio.from(input ? duplicate(pair.first.as_fd()) : duplicate(pair.second.as_fd()));
+    const parent = input ? duplicate(pair.second.as_fd()) : duplicate(pair.first.as_fd());
     const fd = parent.as_raw_fd();
     const flags = unsafe(() => fcntl(fd, F_GETFL));
     if (flags < 0) throw IoError.last_os_error();
@@ -43,7 +41,13 @@ function stream(command: mut<Command>, mode: string, target: int32): File | null
 function channelFile(channel: Endpoint | null): File | null {
     if (channel === null) return null;
     const lease = channel.acquire();
-    return duplicate(lease.descriptor());
+    // Keep any low duplicates occupied until dup2 has a distinct source.
+    let low: File[] = [];
+    while (true) {
+        const file = lease.file().try_clone();
+        if (file.as_raw_fd() > 3) return move(file);
+        low.add(move(file));
+    }
 }
 
 function prepare(command: mut<Command>, plan: Plan, channel: File | null): void {
