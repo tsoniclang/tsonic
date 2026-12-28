@@ -1,9 +1,6 @@
+import { takeIdle, saveIdle } from "platform:network/pool";
 import { Connection } from "./connection";
-import type { NativeSocket } from "./socket";
 import type { NativePool } from "./context";
-
-declare function takeIdle(pool: NativePool, key: string): NativeSocket | null;
-declare function saveIdle(pool: NativePool, key: string, socket: NativeSocket): void;
 
 export function checkout(pool: NativePool, key: string): Connection | null {
     while (true) {

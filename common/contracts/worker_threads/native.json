@@ -1,0 +1,258 @@
+{
+    "beginReading": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "byteMessage": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "channelName": {
+        "inputs": [{"name": "handle", "type": "BroadcastChannelHandle", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "dataBytes": {
+        "inputs": [],
+        "result": "uint8[]",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "dataKind": {
+        "inputs": [],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "dataText": {
+        "inputs": [],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "endWorker": {
+        "inputs": [{"name": "child", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "finishPort": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "flush": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "inherited": {
+        "inputs": [{"name": "plan", "type": "NativePlan", "mode": "read", "escapes": false}, {"name": "sender", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "joinRoom": {
+        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}, {"name": "first", "type": "int64", "mode": "read", "escapes": false}, {"name": "second", "type": "int64", "mode": "read", "escapes": false}],
+        "result": "BroadcastChannelHandle",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "keyOf": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "int64",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "leaveRoom": {
+        "inputs": [{"name": "room", "type": "BroadcastChannelHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nextFrame": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "pair": {
+        "inputs": [{"name": "left", "type": "int64", "mode": "read", "escapes": false}, {"name": "right", "type": "int64", "mode": "read", "escapes": false}],
+        "result": "MessagePortHandle",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "parentHandle": {
+        "inputs": [{"name": "fd", "type": "int32", "mode": "read", "escapes": false}, {"name": "key", "type": "int64", "mode": "read", "escapes": false}],
+        "result": "MessagePortHandle | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "partner": {
+        "inputs": [{"name": "first", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "MessagePortHandle",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "portIsClosed": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "postBytes": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}, {"name": "data", "type": "Slice<uint8>", "mode": "read", "escapes": false}, {"name": "port", "type": "MessagePortHandle | null", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "postEmpty": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "postText": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}, {"name": "data", "type": "string", "mode": "read", "escapes": false}, {"name": "port", "type": "MessagePortHandle | null", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "readBytes": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "uint8[]",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "readPort": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}, {"name": "key", "type": "int64", "mode": "read", "escapes": false}],
+        "result": "MessagePortHandle | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "readReady": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "Task<void>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "readText": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "receive": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "int32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "resumeWriting": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "roomCount": {
+        "inputs": [],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "roomReader": {
+        "inputs": [{"name": "handle", "type": "BroadcastChannelHandle", "mode": "read", "escapes": false}],
+        "result": "MessagePortHandle",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "roomTarget": {
+        "inputs": [{"name": "source", "type": "BroadcastChannelHandle", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "MessagePortHandle | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "streamFor": {
+        "inputs": [{"name": "child", "type": "NativeChild", "mode": "read", "escapes": false}, {"name": "index", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "NativeStream",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "writeReady": {
+        "inputs": [{"name": "handle", "type": "MessagePortHandle", "mode": "read", "escapes": false}],
+        "result": "Task<void>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

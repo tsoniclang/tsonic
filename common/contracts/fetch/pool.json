@@ -1,0 +1,10 @@
+{
+    "fetchPool": {
+        "inputs": [],
+        "result": "NativePool",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

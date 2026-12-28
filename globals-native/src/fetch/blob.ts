@@ -1,16 +1,7 @@
+import { storeBytes, byteRange, readBytes, byteCount, mediaTypeOf, NativeBlob } from "platform:fetch/blob";
 import { ReadableStream } from "../streams";
 import { FetchInput } from "./handles";
 import { decodeUtf8, encodeUtf8, normalizeMediaType, sliceBounds } from "./validation";
-
-declare class NativeBlob implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function storeBytes(data: owned<uint8[]>, media: string): NativeBlob;
-declare function byteRange(blob: NativeBlob, start: int64, end: int64, media: string): NativeBlob;
-declare function readBytes(blob: NativeBlob): uint8[];
-declare function byteCount(blob: NativeBlob): int64;
-declare function mediaTypeOf(blob: NativeBlob): string;
 
 async function* chunks(handle: owned<NativeBlob>): AsyncSequence<uint8[]> {
     if (byteCount(handle) !== 0) yield readBytes(handle);

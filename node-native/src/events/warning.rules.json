@@ -1,3 +1,1 @@
-{
-    "reportWarning": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}, {"keeps": true}, {"keeps": true}, {"keeps": true}]}
-}
+{}

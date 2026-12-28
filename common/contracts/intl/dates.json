@@ -1,0 +1,66 @@
+{
+    "nativeCalendar": {
+        "inputs": [{"name": "handle", "type": "NativeDate", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeCycle": {
+        "inputs": [{"name": "handle", "type": "NativeDate", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeFormat": {
+        "inputs": [{"name": "handle", "type": "NativeDate", "mode": "read", "escapes": false}, {"name": "value", "type": "int64", "mode": "read", "escapes": false}],
+        "result": "NativeParts",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativePattern": {
+        "inputs": [{"name": "service", "type": "NativeIntl", "mode": "read", "escapes": false}, {"name": "locale", "type": "string", "mode": "read", "escapes": false}, {"name": "zone", "type": "string | null", "mode": "owned", "escapes": false}, {"name": "skeleton", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativeDate",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeRange": {
+        "inputs": [{"name": "handle", "type": "NativeDate", "mode": "read", "escapes": false}, {"name": "start", "type": "int64", "mode": "read", "escapes": false}, {"name": "end", "type": "int64", "mode": "read", "escapes": false}],
+        "result": "NativeParts",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeStyle": {
+        "inputs": [{"name": "service", "type": "NativeIntl", "mode": "read", "escapes": false}, {"name": "locale", "type": "string", "mode": "read", "escapes": false}, {"name": "zone", "type": "string | null", "mode": "owned", "escapes": false}, {"name": "date", "type": "string", "mode": "read", "escapes": false}, {"name": "time", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativeDate",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeSystem": {
+        "inputs": [{"name": "handle", "type": "NativeDate", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeZone": {
+        "inputs": [{"name": "handle", "type": "NativeDate", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

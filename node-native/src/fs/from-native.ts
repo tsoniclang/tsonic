@@ -1,10 +1,9 @@
-// What `stat` gives, for node:fs and node:fs/promises: the mode, the size, and the seconds and nanoseconds of the last
-// change of the contents.
+// Path and handle metadata share the first four fields.
 import { normalizeEncoding } from "../buffer/encoding";
 import { validateTextEncoding } from "./options";
 import { Dirent, Stats } from "./stats";
 
-export function toStats(found: int64[4]): Stats {
+export function toStats(found: Slice<int64>): Stats {
     const size = found[1];
     // The kind of the entry, the bits of `S_IFMT`.
     const kind = found[0] & 61440;

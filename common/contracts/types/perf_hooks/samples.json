@@ -1,0 +1,10 @@
+{
+    "NativeDelay": {
+        "declaration": "declare class NativeDelay implements ImplicitlyCopyable { constructor(resolution: uint32); enable(): boolean; disable(): boolean; reset(): void; min(): float64; max(): float64; mean(): float64; stddev(): float64; percentile(percentile: float64): float64; }",
+        "rules": {"NativeDelay": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeDelay.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}, "NativeDelay.enable": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "NativeDelay.disable": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "NativeDelay.reset": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "NativeDelay.min": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "NativeDelay.max": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "NativeDelay.mean": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "NativeDelay.stddev": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}, "NativeDelay.percentile": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}}
+    },
+    "NativeUsage": {
+        "declaration": "declare class NativeUsage { active(): float64; idle(): float64; }",
+        "rules": {"NativeUsage": {"category": "owner", "release": "platform"}, "NativeUsage.active": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}, "NativeUsage.idle": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}
+    }
+}

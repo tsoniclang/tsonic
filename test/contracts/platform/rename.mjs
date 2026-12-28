@@ -16,7 +16,9 @@ const readers = {
     csharp: ["System.IO", [
         ["Directory", "Exists", "path: string", "boolean", { ...io, fails: false }],
         ["Directory", "Move", paths, "void", io],
-        ["File", "Move", paths + ", overwrite: boolean", "void", io]
+        ["File", "Exists", "path: string", "boolean", { ...io, fails: false }],
+        ["File", "Replace", paths + ", backup: string | null", "void", io],
+        ["File", "Move", paths, "void", io]
     ]],
     rust: ["std::fs", [[null, "rename", paths, "void", io]]],
     mojo: ["host:fs", [[null, "rename", paths, "void", io]]]

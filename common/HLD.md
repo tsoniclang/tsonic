@@ -32,3 +32,7 @@ The libraries repository also owns `globals-js` and `node-js`. They call Node di
 ## Repository layout
 
 Place each provider directly under libs using the unscoped package name. Keep shared runtime and library sources under `common`. Place the design in `common/HLD.md` and `common/LLD.md`. Move each tree intact before adjusting relative paths. Keep the native source check under the repository's test directory.
+
+## Dependency direction
+
+The common package is the bottom layer. It imports no other package. Its own platform needs are resolved through the compiler's checked provision mechanism. Each private platform package depends on that same pinned common version. A public provider depends on common and on the target suppliers it uses. A compiler wrapper pins common and the supplier for its own target. Keep the contract data in the repository for verification. Do not distribute it as package content.

@@ -1,11 +1,9 @@
+import { defaultFamily, defaultLimit } from "platform:net/options";
 import { AddressInfo, ConnectOptions, checkPort } from "./addresses";
 import { NativeAddress, addressFamily, addressPort, addressText, literal, lookup, unixAddress } from "../network/address";
 import { defaultAttemptLimit } from "../network/connection";
 
-export declare function defaultFamily(): boolean;
-export declare function selectFamily(automatic: boolean): void;
-declare function defaultLimit(): uint32 | null;
-export declare function setLimit(limit: uint32): void;
+export { defaultFamily, selectFamily, setLimit } from "platform:net/options";
 
 export function defaultTimeout(): uint32 {
     return defaultLimit() ?? defaultAttemptLimit;

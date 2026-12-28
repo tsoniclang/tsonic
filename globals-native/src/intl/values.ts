@@ -1,11 +1,7 @@
+import { nativeGetCanonicalLocales, nativeSupportedValuesOf, nativeSelected } from "platform:intl/values";
 // Owns IntlPart, getCanonicalLocales and supportedValuesOf.
-import { NativeIntl, intl } from "./icu";
+import { intl } from "./icu";
 import { oneLocale } from "./options";
-
-declare function nativeGetCanonicalLocales(service: NativeIntl, locales: Slice<string>): string[];
-declare function nativeSupportedValuesOf(service: NativeIntl, key: string): string[];
-
-declare function nativeSelected(service: NativeIntl, locales: Slice<string>): string;
 
 export function selected(locales: Slice<string>): string {
     return nativeSelected(intl(), locales);

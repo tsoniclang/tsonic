@@ -1,0 +1,6 @@
+{
+    "Rows": {
+        "declaration": "declare class Rows { private constructor(); count(): uint32; name(index: uint32): string; value(index: uint32): int32; }",
+        "rules": {"Rows.constructor": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []}, "Rows": {"category": "owner", "release": "platform"}, "Rows.count": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}, "Rows.name": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}], "receiver": {"escapes": "no"}}, "Rows.value": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}], "receiver": {"escapes": "no"}}}
+    }
+}

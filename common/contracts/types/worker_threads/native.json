@@ -1,0 +1,10 @@
+{
+    "BroadcastChannelHandle": {
+        "declaration": "declare class BroadcastChannelHandle implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"BroadcastChannelHandle": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "BroadcastChannelHandle.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    },
+    "MessagePortHandle": {
+        "declaration": "declare class MessagePortHandle implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"MessagePortHandle": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "MessagePortHandle.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    }
+}

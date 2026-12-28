@@ -1,14 +1,10 @@
+import {
+    nativeLocale, nativeLocaleTag, nativeBase, nativeLanguage, nativeScript, nativeRegion, nativeLikely,
+    nativeKeyword
+} from "platform:intl/locale";
 import { nativeOverride } from "./tags";
 // Locale identifiers are private ICU strings. Only language tags leave this module.
-import { NativeIntl, intl } from "./icu";
-declare function nativeLocale(service: NativeIntl, tag: string): string;
-declare function nativeLocaleTag(service: NativeIntl, locale: string): string;
-declare function nativeBase(service: NativeIntl, locale: string): string;
-declare function nativeLanguage(service: NativeIntl, locale: string): string;
-declare function nativeScript(service: NativeIntl, locale: string): string | null;
-declare function nativeRegion(service: NativeIntl, locale: string): string | null;
-declare function nativeLikely(service: NativeIntl, locale: string, add: boolean): string;
-declare function nativeKeyword(service: NativeIntl, locale: string, key: string): string | null;
+import { intl } from "./icu";
 
 export class LocaleOptions {
     localeMatcher: string | null;

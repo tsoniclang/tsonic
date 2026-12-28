@@ -1,0 +1,42 @@
+{
+    "byteCount": {
+        "inputs": [{"name": "blob", "type": "NativeBlob", "mode": "read", "escapes": false}],
+        "result": "int64",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "byteRange": {
+        "inputs": [{"name": "blob", "type": "NativeBlob", "mode": "read", "escapes": false}, {"name": "start", "type": "int64", "mode": "read", "escapes": false}, {"name": "end", "type": "int64", "mode": "read", "escapes": false}, {"name": "media", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativeBlob",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "mediaTypeOf": {
+        "inputs": [{"name": "blob", "type": "NativeBlob", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "readBytes": {
+        "inputs": [{"name": "blob", "type": "NativeBlob", "mode": "read", "escapes": false}],
+        "result": "uint8[]",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "storeBytes": {
+        "inputs": [{"name": "data", "type": "uint8[]", "mode": "owned", "escapes": false}, {"name": "media", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativeBlob",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

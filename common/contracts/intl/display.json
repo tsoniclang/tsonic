@@ -1,0 +1,18 @@
+{
+    "nativeDisplay": {
+        "inputs": [{"name": "handle", "type": "NativeNames", "mode": "read", "escapes": false}, {"name": "type", "type": "string", "mode": "read", "escapes": false}, {"name": "fallback", "type": "string", "mode": "read", "escapes": false}, {"name": "code", "type": "string", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeNames": {
+        "inputs": [{"name": "service", "type": "NativeIntl", "mode": "read", "escapes": false}, {"name": "locale", "type": "string", "mode": "read", "escapes": false}, {"name": "style", "type": "string", "mode": "read", "escapes": false}, {"name": "languageDisplay", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativeNames",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

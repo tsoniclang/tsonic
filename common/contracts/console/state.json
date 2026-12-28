@@ -1,0 +1,10 @@
+{
+    "defaultState": {
+        "inputs": [],
+        "result": "ConsoleState",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

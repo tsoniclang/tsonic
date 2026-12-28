@@ -1,0 +1,6 @@
+{
+    "NativeTurn": {
+        "declaration": "declare class NativeTurn implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"NativeTurn": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeTurn.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    }
+}

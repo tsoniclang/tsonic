@@ -9,6 +9,9 @@
         "url": "git+https://github.com/tsoniclang/libs.git",
         "directory": "platform-mojo"
     },
+    "dependencies": {
+        "@tsonic/common": "0.3.0"
+    },
     "files": [
         "src",
         "tsonic.json"

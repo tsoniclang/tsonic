@@ -1,0 +1,58 @@
+{
+    "byteLengthText": {
+        "inputs": [{"name": "text", "type": "string", "mode": "read", "escapes": false}, {"name": "encoding", "type": "string", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "encodeText": {
+        "inputs": [{"name": "text", "type": "string", "mode": "read", "escapes": false}, {"name": "encoding", "type": "string", "mode": "read", "escapes": false}],
+        "result": "uint8[]",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "isAsciiBytes": {
+        "inputs": [{"name": "data", "type": "Slice<uint8>", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "isUtf8Bytes": {
+        "inputs": [{"name": "data", "type": "Slice<uint8>", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "maxLengthNative": {
+        "inputs": [],
+        "result": "uint64",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "stringMaxLengthNative": {
+        "inputs": [],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "transcodeBytes": {
+        "inputs": [{"name": "source", "type": "Slice<uint8>", "mode": "read", "escapes": false}, {"name": "from", "type": "string", "mode": "read", "escapes": false}, {"name": "to", "type": "string", "mode": "read", "escapes": false}],
+        "result": "uint8[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    }
+}

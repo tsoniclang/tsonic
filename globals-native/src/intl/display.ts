@@ -1,14 +1,8 @@
+import { nativeNames, nativeDisplay, NativeNames } from "platform:intl/display";
 // Owns DisplayNames, its options and resolved options for ICU display labels.
-import { NativeIntl, intl } from "./icu";
+import { intl } from "./icu";
 import { selected } from "./values";
 import { oneLocale } from "./options";
-
-declare class NativeNames implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeNames(service: NativeIntl, locale: string, style: string, languageDisplay: string): NativeNames;
-declare function nativeDisplay(handle: NativeNames, type: string, fallback: string, code: string): string | null;
 
 export class DisplayNamesOptions {
     readonly type: string;

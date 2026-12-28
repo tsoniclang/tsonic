@@ -1,5 +1,9 @@
+import {
+    nativeCurrencyDigits, nativeUnitName, nativeNumber, nativeFormatNumber, nativeFormatRange, nativeRender,
+    nativeRange, nativeDecimal, NativeNumber
+} from "platform:intl/numbers";
 import { nativeSystem } from "./tags";
-import { NativeIntl, intl } from "./icu";
+import { intl } from "./icu";
 import { Digits, repeat } from "./digits";
 import { IntlPart, selected } from "./values";
 import { NativeParts, parts } from "./parts";
@@ -157,18 +161,6 @@ function validate(options: NumberFormatOptions): void {
     validateNotation(options);
     validateRounding(options);
 }
-
-declare class NativeNumber implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeCurrencyDigits(service: NativeIntl, code: string): int32;
-declare function nativeUnitName(unit: string): void;
-declare function nativeNumber(service: NativeIntl, locale: string, spec: string): NativeNumber;
-declare function nativeFormatNumber(handle: NativeNumber, value: float64): string;
-declare function nativeFormatRange(handle: NativeNumber, start: float64, end: float64): string;
-declare function nativeRender(handle: NativeNumber, value: float64, unit: boolean): NativeParts;
-declare function nativeRange(handle: NativeNumber, start: float64, end: float64, unit: boolean): NativeParts;
 
 function currencyCode(code: string): string {
     if (code.byteCount !== 3) throw new Error("ERR_INVALID_ARG_VALUE: Invalid currency code");
@@ -365,9 +357,6 @@ export class NumberFormat {
         return this.settings.resolved();
     }
 }
-
-declare function nativeDecimal(service: NativeIntl, locale: string, spec: string, value: string): NativeParts;
-
 
 export function decimal(locale: string, spec: string, value: string): IntlPart[] {
     return parts(nativeDecimal(intl(), locale, spec, value));

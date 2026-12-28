@@ -1,0 +1,10 @@
+{
+    "sampleUsage": {
+        "inputs": [],
+        "result": "NativeUsage",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

@@ -1,23 +1,7 @@
-export declare class HashHandle implements ImplicitlyCopyable {
-}
-
-export declare class HmacHandle implements ImplicitlyCopyable {
-}
-
-export declare class CipherHandle implements ImplicitlyCopyable {
-}
-
-export declare class DecipherHandle implements ImplicitlyCopyable {
-}
-
-export declare class SignHandle implements ImplicitlyCopyable {
-}
-
-export declare class VerifyHandle implements ImplicitlyCopyable {
-}
-
-export declare class KeyObjectHandle implements ImplicitlyCopyable {
-}
+import { KeyObjectHandle } from "platform:crypto/state";
+export {
+    HashHandle, HmacHandle, CipherHandle, DecipherHandle, SignHandle, VerifyHandle, KeyObjectHandle
+} from "platform:crypto/state";
 
 export class KeyInput {
     value: KeyObjectHandle | null;

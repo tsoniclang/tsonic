@@ -1,0 +1,10 @@
+{
+    "nativeReport": {
+        "inputs": [{"name": "text", "type": "string", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

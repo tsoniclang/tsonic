@@ -1,0 +1,18 @@
+{
+    "saveIdle": {
+        "inputs": [{"name": "pool", "type": "NativePool", "mode": "read", "escapes": false}, {"name": "key", "type": "string", "mode": "read", "escapes": false}, {"name": "socket", "type": "NativeSocket", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "takeIdle": {
+        "inputs": [{"name": "pool", "type": "NativePool", "mode": "read", "escapes": false}, {"name": "key", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativeSocket | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

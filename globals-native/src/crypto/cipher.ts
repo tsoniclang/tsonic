@@ -1,13 +1,8 @@
+import { nativeCipher, NativeCipher } from "platform:crypto/cipher";
 import type { CipherParams } from "./operations";
-import type { NativeCryptoKey } from "./handles";
 import { failInvalid } from "./validation";
 
-export declare class NativeCipher implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeCipher(mode: string, vector: owned<uint8[]>, extra: owned<uint8[]>, amount: int32): NativeCipher;
-export declare function cipherBytes(options: NativeCipher, key: NativeCryptoKey, data: owned<uint8[]>, encrypt: boolean): Task<uint8[]>;
+export { cipherBytes, NativeCipher } from "platform:crypto/cipher";
 
 function supplied(bytes: owned<uint8[] | null>): uint8[] {
     if (bytes === null) return [];

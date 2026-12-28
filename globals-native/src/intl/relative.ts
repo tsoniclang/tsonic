@@ -1,14 +1,8 @@
-import { NativeIntl, intl } from "./icu";
+import { nativeRelative, nativeRender, NativeRelative } from "platform:intl/relative";
+import { intl } from "./icu";
 import { IntlPart, selected } from "./values";
-import { NativeParts, parts, text } from "./parts";
+import { parts, text } from "./parts";
 import { emptyLocales, oneLocale } from "./options";
-
-declare class NativeRelative implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeRelative(service: NativeIntl, locale: string, style: string): NativeRelative;
-declare function nativeRender(handle: NativeRelative, numeric: string, value: float64, unit: string): NativeParts;
 
 export class RelativeTimeFormatOptions {
     localeMatcher: string | null;

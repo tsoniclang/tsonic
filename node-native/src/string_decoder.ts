@@ -1,9 +1,5 @@
+import { NativeDecoder } from "common:buffer";
 import { normalizeEncoding } from "./buffer/encoding";
-
-declare class NativeDecoder {
-    constructor(encoding: string);
-    read(this: mut<NativeDecoder>, data: Slice<uint8>, final: boolean): string;
-}
 
 export class StringDecoder {
     private decoder: NativeDecoder;

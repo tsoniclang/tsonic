@@ -1,41 +1,11 @@
+import {
+    nativeAbs, nativeCeil, nativeFloor, nativeTrunc, nativeRound, nativeSign, nativeSqrt, nativeCbrt, nativeHypot,
+    nativeMin, nativeMax, nativePow, nativeExp, nativeLog, nativeLog2, nativeLog10, nativeSin, nativeCos,
+    nativeTan, nativeAsin, nativeAcos, nativeAtan, nativeAtan2, nativeSinh, nativeCosh, nativeTanh, nativeAcosh,
+    nativeAsinh, nativeAtanh, nativeClz32, nativeExpm1, nativeFround, nativeImul, nativeLog1p, nativeRandom
+} from "platform:math";
 import { isFinite as finiteValue, isNaN as nanValue } from "./number";
 
-// Owns the Math class and its native declarations.
-declare function nativeAbs(x: float64): float64;
-declare function nativeCeil(x: float64): float64;
-declare function nativeFloor(x: float64): float64;
-declare function nativeTrunc(x: float64): float64;
-declare function nativeRound(x: float64): float64;
-declare function nativeSign(x: float64): float64;
-declare function nativeSqrt(x: float64): float64;
-declare function nativeCbrt(x: float64): float64;
-declare function nativeHypot(values: Slice<float64>): float64;
-declare function nativeMin(values: Slice<float64>): float64;
-declare function nativeMax(values: Slice<float64>): float64;
-declare function nativePow(x: float64, y: float64): float64;
-declare function nativeExp(x: float64): float64;
-declare function nativeLog(x: float64): float64;
-declare function nativeLog2(x: float64): float64;
-declare function nativeLog10(x: float64): float64;
-declare function nativeSin(x: float64): float64;
-declare function nativeCos(x: float64): float64;
-declare function nativeTan(x: float64): float64;
-declare function nativeAsin(x: float64): float64;
-declare function nativeAcos(x: float64): float64;
-declare function nativeAtan(x: float64): float64;
-declare function nativeAtan2(y: float64, x: float64): float64;
-declare function nativeSinh(x: float64): float64;
-declare function nativeCosh(x: float64): float64;
-declare function nativeTanh(x: float64): float64;
-declare function nativeAcosh(x: float64): float64;
-declare function nativeAsinh(x: float64): float64;
-declare function nativeAtanh(x: float64): float64;
-declare function nativeClz32(x: int32): int32;
-declare function nativeExpm1(x: float64): float64;
-declare function nativeFround(x: float64): float64;
-declare function nativeImul(x: int32, y: int32): int32;
-declare function nativeLog1p(x: float64): float64;
-declare function nativeRandom(): float64;
 
 export class Math {
     private constructor() {}

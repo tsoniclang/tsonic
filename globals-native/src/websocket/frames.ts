@@ -1,6 +1,5 @@
+import { frame } from "platform:websocket/frames";
 import { crypto } from "../crypto";
-
-declare function frame(opcode: uint8, data: Slice<uint8>, mask: Slice<uint8>): uint8[];
 
 const messageLimit: uint64 = 134217728;
 

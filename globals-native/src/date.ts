@@ -1,3 +1,7 @@
+import {
+    nativeLocalInstant, nativeNow, nativeLocalOffset, nativeToUTCString, nativeToString, nativeToDateString,
+    nativeToTimeString
+} from "platform:date";
 import { DateTimeFormatOptions, localDate } from "./intl/dates";
 import { emptyLocales, oneLocale } from "./intl/options";
 // Owns the Date API: range checks, construction, accessors, and ISO conversion.
@@ -5,14 +9,6 @@ import { inRange } from "./date/range";
 import { daysFrom, Moment, momentOf, millisecondsOf, weekday } from "./date/calendar";
 import { localMoment, wallMilliseconds } from "./date/local";
 import { parse, write } from "./date/iso";
-
-declare function nativeLocalInstant(localMilliseconds: int64): int64;
-declare function nativeNow(): int64;
-declare function nativeLocalOffset(milliseconds: int64): int32;
-declare function nativeToUTCString(milliseconds: int64): string;
-declare function nativeToString(milliseconds: int64): string;
-declare function nativeToDateString(milliseconds: int64): string;
-declare function nativeToTimeString(milliseconds: int64): string;
 
 function localOf(milliseconds: int64): Moment {
     return localMoment(milliseconds, nativeLocalOffset(milliseconds));

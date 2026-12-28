@@ -1,0 +1,10 @@
+{
+    "joinBytes": {
+        "inputs": [{"name": "parts", "type": "Slice<uint8[]>", "mode": "read", "escapes": false}],
+        "result": "uint8[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    }
+}

@@ -1,0 +1,34 @@
+{
+    "exportFields": {
+        "inputs": [{"name": "key", "type": "NativeCryptoKey", "mode": "read", "escapes": false}],
+        "result": "Task<string[]>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "exportPublic": {
+        "inputs": [{"name": "key", "type": "NativeCryptoKey", "mode": "read", "escapes": false}],
+        "result": "Task<uint8[]>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "importFields": {
+        "inputs": [{"name": "spec", "type": "NativeSpec", "mode": "read", "escapes": false}, {"name": "fields", "type": "string[]", "mode": "owned", "escapes": false}],
+        "result": "Task<NativeCryptoKey>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "importPublic": {
+        "inputs": [{"name": "spec", "type": "NativeSpec", "mode": "read", "escapes": false}, {"name": "data", "type": "uint8[]", "mode": "owned", "escapes": false}],
+        "result": "Task<NativeCryptoKey>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

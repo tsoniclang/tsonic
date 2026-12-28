@@ -1,0 +1,6 @@
+{
+    "NativeDecoder": {
+        "declaration": "declare class NativeDecoder { constructor(encoding: string); read(this: mut<NativeDecoder>, data: Slice<uint8>, final: boolean): string; }",
+        "rules": {"NativeDecoder": {"category": "owner", "release": "platform"}, "NativeDecoder.constructor": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [{}]}, "NativeDecoder.read": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [{"escapes": "no"}, {}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}}
+    }
+}

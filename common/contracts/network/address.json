@@ -1,0 +1,66 @@
+{
+    "addressFamily": {
+        "inputs": [{"name": "address", "type": "NativeAddress", "mode": "read", "escapes": false}],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "addressPort": {
+        "inputs": [{"name": "address", "type": "NativeAddress", "mode": "read", "escapes": false}],
+        "result": "uint16",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "addressText": {
+        "inputs": [{"name": "address", "type": "NativeAddress", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "numericAddress": {
+        "inputs": [{"name": "host", "type": "string", "mode": "read", "escapes": false}, {"name": "port", "type": "uint16", "mode": "read", "escapes": false}, {"name": "scope", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "NativeAddress | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "resolveHost": {
+        "inputs": [{"name": "host", "type": "string", "mode": "owned", "escapes": false, "keeps": true}, {"name": "port", "type": "uint16", "mode": "read", "escapes": false}, {"name": "family", "type": "int32", "mode": "read", "escapes": false}, {"name": "datagram", "type": "boolean", "mode": "read", "escapes": false}, {"name": "flags", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Task<NativeAddress[]>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "resolveService": {
+        "inputs": [{"name": "address", "type": "NativeAddress", "mode": "read", "escapes": false}],
+        "result": "Task<string[]>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "scopeIndex": {
+        "inputs": [{"name": "zone", "type": "string", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "unixAddress": {
+        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativeAddress",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    }
+}

@@ -1,30 +1,10 @@
-// Owns performance and its entries. The timeline of a thread is kept by the native file.
+import {
+    nativeTimeline, nativeObserver, nativeRegister, nativeObserve, nativeTake, nativeDisconnect, nativeEnd,
+    nativeNow, nativeTimeOrigin, nativeRecord, nativeCount, nativeName, nativeType, nativeStart, nativeDuration,
+    nativeClear, NativeEntries, NativeObserver
+} from "platform:performance/clock";
+// The platform keeps one timeline per thread.
 import { reportError } from "../subscriptions/report";
-
-declare class NativeEntries implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare class NativeObserver implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeTimeline(): NativeEntries;
-declare function nativeObserver(): NativeObserver;
-declare function nativeRegister(observer: NativeObserver, handler: owned<() => void>): void;
-declare function nativeObserve(observer: NativeObserver, types: Slice<string>, single: boolean, buffered: boolean): void;
-declare function nativeTake(observer: NativeObserver): NativeEntries;
-declare function nativeDisconnect(observer: NativeObserver): void;
-declare function nativeEnd(observer: NativeObserver): void;
-declare function nativeNow(): float64;
-declare function nativeTimeOrigin(): float64;
-declare function nativeRecord(name: string, entryType: string, startTime: float64, duration: float64, detail: owned<string | null>): void;
-declare function nativeCount(source: NativeEntries): uint32;
-declare function nativeName(source: NativeEntries, index: uint32): string;
-declare function nativeType(source: NativeEntries, index: uint32): string;
-declare function nativeStart(source: NativeEntries, index: uint32): float64;
-declare function nativeDuration(source: NativeEntries, index: uint32): float64;
-declare function nativeClear(entryType: string, name: owned<string | null>): void;
 
 export class PerformanceEntry implements ImplicitlyCopyable {
     readonly name: string;

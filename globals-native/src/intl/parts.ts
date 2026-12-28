@@ -1,15 +1,9 @@
+import {
+    nativePartsCount, nativePartsText, nativeType, nativeValue, nativeUnit, nativeSource, NativeParts
+} from "platform:intl/parts";
 import { IntlPart } from "./values";
 
-export declare class NativeParts implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativePartsCount(values: NativeParts): uint32;
-declare function nativePartsText(values: NativeParts): string;
-declare function nativeType(values: NativeParts, index: uint32): string;
-declare function nativeValue(values: NativeParts, index: uint32): string;
-declare function nativeUnit(values: NativeParts, index: uint32): string | null;
-declare function nativeSource(values: NativeParts, index: uint32): string | null;
+export { NativeParts } from "platform:intl/parts";
 
 export function text(values: NativeParts): string {
     return nativePartsText(values);

@@ -1,13 +1,7 @@
+import { nativeTurn, nativeRefresh, uncaught, nativeCancel, NativeTurn } from "platform:events/transport";
 import { EventSubscription } from "../events";
 
-export declare class NativeTurn implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeTurn(handler: owned<() => void>): NativeTurn;
-declare function nativeRefresh(turn: NativeTurn): void;
-export declare function uncaught(error: Error): void;
-export declare function nativeCancel(turn: NativeTurn): void;
+export { uncaught, nativeCancel, NativeTurn } from "platform:events/transport";
 
 export class Entry<F> {
     readonly id: Atomic<uint64>;

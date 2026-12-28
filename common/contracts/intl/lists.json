@@ -1,0 +1,10 @@
+{
+    "nativeList": {
+        "inputs": [{"name": "service", "type": "NativeIntl", "mode": "read", "escapes": false}, {"name": "locale", "type": "string", "mode": "read", "escapes": false}, {"name": "type", "type": "string", "mode": "read", "escapes": false}, {"name": "style", "type": "string", "mode": "read", "escapes": false}, {"name": "items", "type": "Slice<string>", "mode": "read", "escapes": false}],
+        "result": "NativeParts",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

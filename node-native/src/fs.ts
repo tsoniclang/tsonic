@@ -1,6 +1,11 @@
-import { rename } from "platform:fs";
-import type { DirectoryPage } from "./fs/directory";
-import { CopyPolicy, copyPolicy } from "./fs/copy";
+import {
+    statNumbers, statOptional, pathExists, readBytes, writeBytes, writeText, copyContents,
+    makeFolder, makeTemporary, listFolder, fullPath, makeLink, removeFile, removeEntry, accessPath, changeMode,
+    changeOwner, changeTimes, makeHardLink, readLink, removeFolder, truncateFile, fileSystemNumbers,
+    directoryPage
+} from "platform:fs";
+import { cpNative, readText, renameEntry } from "./fs/operations";
+import { copyPolicy } from "./fs/copy";
 import { Walk } from "./fs/walk";
 import { FileHandleHandle } from "./fs/handle";
 import { dirent, fileEncoding, toStats, validateLength, validatePosition } from "./fs/from-native";
@@ -17,34 +22,6 @@ export {
     CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions,
     ReadDirectoryOptions, RmOptions, StatOptions, StreamOptions, WatchOptions, WriteStreamOptions
 } from "./fs/options";
-
-declare function statNumbers(path: string, follow: boolean): int64[4];
-declare function statOptional(path: string, follow: boolean, required: boolean): int64[4] | null;
-declare function pathExists(path: string): boolean;
-declare function readBytes(path: string): uint8[];
-declare function readText(path: string, encoding: string): string;
-declare function writeBytes(path: string, data: Slice<uint8>, append: boolean): void;
-declare function writeText(path: string, data: string, append: boolean): void;
-declare function cpNative(from: string, to: string, policy: owned<CopyPolicy>): void;
-declare function copyContents(source: string, target: string): void;
-declare function makeFolder(path: string, parents: boolean): string | null;
-declare function makeTemporary(prefix: string): string;
-declare function listFolder(path: string): string[];
-declare function fullPath(path: string): string;
-declare function makeLink(target: string, path: string): void;
-declare function removeFile(path: string): void;
-declare function removeEntry(path: string, force: boolean, recursive: boolean): void;
-
-declare function accessPath(path: string, mode: uint32): void;
-declare function changeMode(path: string, mode: uint32): void;
-declare function changeOwner(path: string, uid: int32, gid: int32, follow: boolean): void;
-declare function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void;
-declare function makeHardLink(path: string, destination: string): void;
-declare function readLink(path: string): string;
-declare function removeFolder(path: string): void;
-declare function truncateFile(path: string, length: int64): void;
-declare function fileSystemNumbers(path: string): int64[7];
-declare function directoryPage(path: string): DirectoryPage;
 
 export class constants {
     private constructor() {}
@@ -128,16 +105,7 @@ export function readdirSync(path: string): string[] { return listFolder(path); }
 
 export function realpathSync(path: string): string { return fullPath(path); }
 
-function checkPath(path: string): void {
-    if (path.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: NUL in path");
-    if (path.isEmpty) throw new Error("ENOENT: no such file or directory");
-}
-
-export function renameSync(from: string, to: string): void {
-    checkPath(from);
-    checkPath(to);
-    rename(from, to);
-}
+export function renameSync(from: string, to: string): void { renameEntry(from, to); }
 
 export function rmSync(path: string): void { removeEntry(path, false, false); }
 
@@ -215,7 +183,7 @@ function paths(walk: owned<Walk>, exclude: string[] | null): string[] {
             names = page.takeNames();
             kinds = page.takeKinds();
         } catch (error) {
-            if (walk.ignore(error.message)) continue;
+            if (walk.ignore(error)) continue;
             throw move(error);
         }
         if (walk.rootMatch(parent)) result.add(parent.isEmpty ? "." : parent);

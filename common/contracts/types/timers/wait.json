@@ -1,0 +1,6 @@
+{
+    "IntervalHandle": {
+        "declaration": "declare class IntervalHandle implements ImplicitlyCopyable {}",
+        "rules": {"IntervalHandle": {"category": "handle", "identity": true}}
+    }
+}

@@ -1,0 +1,58 @@
+{
+    "destroy": {
+        "inputs": [{"name": "agent", "type": "NativeAgent", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "generation": {
+        "inputs": [{"name": "agent", "type": "NativeAgent", "mode": "read", "escapes": false}],
+        "result": "uint64",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "globalPool": {
+        "inputs": [],
+        "result": "NativeAgent",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "idlePool": {
+        "inputs": [{"name": "agent", "type": "NativeAgent", "mode": "read", "escapes": false}],
+        "result": "NativePool",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "newAgent": {
+        "inputs": [{"name": "free", "type": "uint32", "mode": "read", "escapes": false}, {"name": "total", "type": "uint32", "mode": "read", "escapes": false}, {"name": "timeout", "type": "uint32", "mode": "read", "escapes": false}, {"name": "newest", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "NativeAgent",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "track": {
+        "inputs": [{"name": "agent", "type": "NativeAgent", "mode": "read", "escapes": false}, {"name": "socket", "type": "NativeSocket", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "untrack": {
+        "inputs": [{"name": "agent", "type": "NativeAgent", "mode": "read", "escapes": false}, {"name": "socket", "type": "NativeSocket", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

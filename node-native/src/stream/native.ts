@@ -1,37 +1,11 @@
+import {
+    opening, openFile, opened, failedFile, waitOpen, adopt, standardDescriptor, regular, takeBytes, ended, detach,
+    pause, waitRead, startRead, readFileChunk, deliver, writeFileChunk, wroteFile, checkWrite, writeSome,
+    waitWrite, endWriting, closePort, NativeStream, Adoption
+} from "platform:stream/native";
 import { reportStream } from "../events/registry";
 
-export declare class NativeStream implements ImplicitlyCopyable {}
-declare class Adoption implements ImplicitlyCopyable {}
-
-export declare function fileRequest(
-    path: owned<string>, flags: owned<string>, mode: uint32, autoClose: boolean
-): NativeStream;
-export declare function fileRange(
-    file: NativeStream, start: int64 | null, end: int64 | null, count: uint32
-): void;
-declare function opening(port: Adoption): boolean;
-declare function openFile(port: Adoption): Task<NativeStream>;
-declare function opened(port: Adoption, stream: NativeStream): void;
-declare function failedFile(port: Adoption, error: owned<string>): void;
-declare function waitOpen(port: Adoption): Task<void>;
-declare function adopt(stream: NativeStream, owns: boolean): Adoption;
-declare function standardDescriptor(port: Adoption): int32 | null;
-declare function regular(port: Adoption): boolean;
-declare function takeBytes(port: Adoption): uint8[] | null;
-declare function ended(port: Adoption): boolean;
-declare function detach(port: Adoption): void;
-declare function pause(port: Adoption, paused: boolean): void;
-declare function waitRead(port: Adoption): Task<void>;
-declare function startRead(port: Adoption, ahead: boolean): boolean;
-declare function readFileChunk(port: Adoption): Task<uint8[]>;
-declare function deliver(port: Adoption, data: owned<uint8[]>, error: owned<string | null>): void;
-declare function writeFileChunk(port: Adoption, data: owned<uint8[]>): Task<void>;
-declare function wroteFile(port: Adoption, count: uint32): void;
-declare function checkWrite(port: Adoption): void;
-declare function writeSome(port: Adoption, data: Slice<uint8>, offset: uint32): uint32;
-declare function waitWrite(port: Adoption): Task<void>;
-declare function endWriting(port: Adoption): void;
-declare function closePort(port: Adoption): void;
+export { fileRequest, fileRange, NativeStream } from "platform:stream/native";
 
 class FileTask {
     pending: Task<void> | null;

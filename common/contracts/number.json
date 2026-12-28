@@ -1,0 +1,42 @@
+{
+    "nativeIsFinite": {
+        "inputs": [{"name": "value", "type": "float64", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeIsNaN": {
+        "inputs": [{"name": "value", "type": "float64", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeParseFloat": {
+        "inputs": [{"name": "text", "type": "string", "mode": "read", "escapes": false}],
+        "result": "float64 | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeParseInteger": {
+        "inputs": [{"name": "text", "type": "string", "mode": "read", "escapes": false}],
+        "result": "int64 | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeParseRadix": {
+        "inputs": [{"name": "text", "type": "string", "mode": "read", "escapes": false}, {"name": "radix", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "int64 | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    }
+}

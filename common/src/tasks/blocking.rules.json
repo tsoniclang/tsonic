@@ -1,0 +1,20 @@
+{
+    "Join": {"category": "owner", "release": "platform", "types": [{"takes": "any"}]},
+    "Join.constructor": {
+        "thread": "any", "requires": "nothing", "fails": false, "reenters": false, "inputs": []
+    },
+    "spawn": {
+        "thread": "any", "requires": "nothing", "fails": true, "reenters": false,
+        "types": [{"takes": "any"}, {"takes": "any"}],
+        "inputs": [
+            {"keeps": true},
+            {"keeps": true, "calls": ["during", "later", "foreign"], "accepts": "native"}
+        ]
+    },
+    "join": {
+        "thread": "any", "requires": "nothing", "fails": false, "reenters": false,
+        "failslater": true, "failsclose": true,
+        "types": [{"takes": "any"}],
+        "inputs": [{"keeps": true}]
+    }
+}

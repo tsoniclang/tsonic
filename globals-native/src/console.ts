@@ -1,29 +1,9 @@
-// Owns the console class and its native declarations.
-declare function nativeLog(text: string): void;
-declare function nativeError(text: string): void;
-declare function nativeWarn(text: string): void;
-declare function nativeInfo(text: string): void;
-declare function nativeDebug(text: string): void;
-declare function nativeTrace(text: string): void;
-declare function nativeTraceEmpty(): void;
-declare function nativeAssert(condition: boolean): void;
-declare function nativeAssertText(condition: boolean, text: string): void;
-declare function nativeCount(): void;
-declare function nativeCountLabel(label: string): void;
-declare function nativeCountReset(): void;
-declare function nativeCountResetLabel(label: string): void;
-declare function nativeTime(): void;
-declare function nativeTimeLabel(label: string): void;
-declare function nativeTimeLog(): void;
-declare function nativeTimeLogLabel(label: string): void;
-declare function nativeTimeEnd(): void;
-declare function nativeTimeEndLabel(label: string): void;
-declare function nativeGroup(text: string): void;
-declare function nativeGroupEmpty(): void;
-declare function nativeGroupCollapsed(text: string): void;
-declare function nativeGroupCollapsedEmpty(): void;
-declare function nativeGroupEnd(): void;
-declare function nativeDir(text: string): void;
+import {
+    nativeLog, nativeError, nativeWarn, nativeInfo, nativeDebug, nativeTrace, nativeTraceEmpty, nativeAssert,
+    nativeAssertText, nativeCount, nativeCountLabel, nativeCountReset, nativeCountResetLabel, nativeTime,
+    nativeTimeLabel, nativeTimeLog, nativeTimeLogLabel, nativeTimeEnd, nativeTimeEndLabel, nativeGroup,
+    nativeGroupEmpty, nativeGroupCollapsed, nativeGroupCollapsedEmpty, nativeGroupEnd, nativeDir
+} from "platform:console";
 
 export class console {
     private constructor() {}

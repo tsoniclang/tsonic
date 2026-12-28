@@ -1,1 +1,1 @@
-export declare function httpDate(): string;
+export { httpDate } from "platform:http/clock";

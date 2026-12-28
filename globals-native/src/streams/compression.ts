@@ -1,3 +1,4 @@
+import { nativeCodec, nativePut, nativeNext, NativeCodec } from "platform:streams/compression";
 import { NativeBrotli, nativeBrotli, putBrotli, nextBrotli } from "./brotli";
 import { TransformStreamTransformer } from "./model";
 import { NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
@@ -5,14 +6,6 @@ import { ReadableStream } from "./readable";
 import { demand } from "./source";
 import { NativeTransformStream, TransformStreamDefaultController } from "./transform";
 import { WritableStream } from "./writable";
-
-declare class NativeCodec implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeCodec(window: int32, decompress: boolean, members: boolean): NativeCodec;
-declare function nativePut(codec: NativeCodec, data: owned<uint8[]>, finish: boolean): void;
-declare function nativeNext(codec: NativeCodec): uint8[] | null;
 
 function window(format: string): int32 {
     if (format === "gzip") return 31;

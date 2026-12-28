@@ -1,18 +1,10 @@
+import {
+    nativeCollator, nativeAttributes, nativeNumeric, nativePunctuation, nativeFirst, nativeCollation,
+    nativeCompare, NativeCollator
+} from "platform:intl/collator";
 import { emptyLocales, oneLocale } from "./options";
-import { NativeIntl, intl } from "./icu";
+import { intl } from "./icu";
 import { selected } from "./values";
-
-declare class NativeCollator implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeCollator(service: NativeIntl, locale: string, usage: string, collation: owned<string | null>): NativeCollator;
-declare function nativeAttributes(handle: NativeCollator, sensitivity: string, numeric: owned<boolean | null>, punctuation: owned<boolean | null>, first: owned<string | null>): void;
-declare function nativeNumeric(handle: NativeCollator): boolean;
-declare function nativePunctuation(handle: NativeCollator): boolean;
-declare function nativeFirst(handle: NativeCollator): string;
-declare function nativeCollation(handle: NativeCollator): string;
-declare function nativeCompare(handle: NativeCollator, a: string, b: string): int32;
 
 export class CollatorOptions {
     localeMatcher: string | null;

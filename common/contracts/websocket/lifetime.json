@@ -1,0 +1,10 @@
+{
+    "launch": {
+        "inputs": [{"name": "callback", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later"], "accepts": "native"}],
+        "result": "NativeTimer",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

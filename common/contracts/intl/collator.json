@@ -1,0 +1,58 @@
+{
+    "nativeAttributes": {
+        "inputs": [{"name": "handle", "type": "NativeCollator", "mode": "read", "escapes": false}, {"name": "sensitivity", "type": "string", "mode": "read", "escapes": false}, {"name": "numeric", "type": "boolean | null", "mode": "owned", "escapes": false}, {"name": "punctuation", "type": "boolean | null", "mode": "owned", "escapes": false}, {"name": "first", "type": "string | null", "mode": "owned", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeCollation": {
+        "inputs": [{"name": "handle", "type": "NativeCollator", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeCollator": {
+        "inputs": [{"name": "service", "type": "NativeIntl", "mode": "read", "escapes": false}, {"name": "locale", "type": "string", "mode": "read", "escapes": false}, {"name": "usage", "type": "string", "mode": "read", "escapes": false}, {"name": "collation", "type": "string | null", "mode": "owned", "escapes": false}],
+        "result": "NativeCollator",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeCompare": {
+        "inputs": [{"name": "handle", "type": "NativeCollator", "mode": "read", "escapes": false}, {"name": "a", "type": "string", "mode": "read", "escapes": false}, {"name": "b", "type": "string", "mode": "read", "escapes": false}],
+        "result": "int32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeFirst": {
+        "inputs": [{"name": "handle", "type": "NativeCollator", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeNumeric": {
+        "inputs": [{"name": "handle", "type": "NativeCollator", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativePunctuation": {
+        "inputs": [{"name": "handle", "type": "NativeCollator", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

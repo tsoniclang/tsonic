@@ -309,6 +309,30 @@ flag through cloning. The bridge uses the public Node APIs and never
 changes the process dispatcher. One test listens for any attempted connection
 to a redirected secure origin, including a connection that fails immediately.
 
+**Manual hops.** Keep the public request and its mode. A public
+`no-cors` request requires follow mode under [Fetch](https://fetch.spec.whatwg.org/#main-fetch).
+For that combination only, use Node's server-side `cors` on the internal
+manual hop. This can change the Node-generated Sec-Fetch-Mode field. The
+original method and header restrictions have already been applied. Do not
+alter a caller's manual or error policy. Preserve the explicit referrer and
+policy when overriding redirect. Apply the last recognized Referrer-Policy
+value to the next URL. Never restore a referrer stripped on an earlier hop.
+
+Keep one repeatable backup. Read it only for a redirect that preserves the
+body. Retain the complete serialized bytes, including multipart boundaries,
+and the original content type. A one-shot stream cannot be replayed. Only
+303 can drop it without first requiring a repeatable body. Dispose unread
+branches without waiting for a live sibling. Cancel the active reader on
+abort. Check the same signal before each dispatch, before and after replay
+and before returning. Do not turn cancellation into a second failure.
+
+For final integrity use only the strongest supported metadata under
+[Subresource Integrity](https://www.w3.org/TR/SRI/). Accept any matching
+digest at that strength. Ignore unknown algorithms. Read the complete
+decoded representation of a clone, including zero bytes, once. Leave the
+original readable. Use the platform hash implementation. A mismatch fails
+before the response escapes.
+
 **JavaScript implementation.** `fetch.mjs` implements the native operations
 using the platform globals and `fetch/platform.mjs`. `fetch.rules.json`
 describes `nativeFetch` only. The bridges under `fetch/` re-export their

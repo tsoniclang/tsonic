@@ -1,5 +1,8 @@
+import { Editor } from "platform:readline/platform";
 import { setImmediate } from "../timers";
 import { dispatch, uncaught } from "../events/transport";
+
+export { Editor } from "platform:readline/platform";
 
 export type EditorOptions = {
     prompt: string | null,
@@ -9,19 +12,6 @@ export type EditorOptions = {
     crlfDelay: uint32 | null,
     tabSize: uint32 | null
 };
-
-export declare class Editor implements ImplicitlyCopyable {
-    constructor(prompt: string, terminal: boolean, delay: uint32, tabSize: uint32);
-    history(size: uint32, removeDuplicates: boolean): void;
-    read(data: owned<uint8[] | null>): string[];
-    write(text: string): string[];
-    output(): string;
-    closed(): boolean;
-    prompt(preserveCursor: boolean): void;
-    getPrompt(): string;
-    setPrompt(text: string): void;
-    close(): void;
-}
 
 export function createEditor(options: EditorOptions): Editor {
     const delay = options.crlfDelay ?? 100;
