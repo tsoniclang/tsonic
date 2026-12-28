@@ -1,4 +1,4 @@
-# Standard libraries for the native targets
+# Standard libraries and shared runtime
 
 The package `@tsonic/globals-native` supplies `js:` from `globals-native`. The package `@tsonic/node-native` supplies `node:` from `node-native`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
 
@@ -7,7 +7,7 @@ The package `@tsonic/globals-native` supplies `js:` from `globals-native`. The p
 Each package is its source tree. Keep one set of declarations, validation, public errors, protocols, internal names and external rules for all three targets. Use ordinary package resolution. No private module is a public entry. The compiler knows no library names.
 
 * `common` holds the private ets parts used by runtime and libraries. Each part has one implementation. Both providers and target support use the same resolved instance, including its types and registrations. Common parts cannot import the providers.
-* `targets` holds typed platform declarations and adaptations. Put an operation unique to one platform in a private single-target package. Normalize different host forms at this boundary. No target-specific public source or override of an external fact.
+* `platform-csharp`, `platform-rust`, `platform-mojo` and `platform-js` supply the private `platform:` prefix for their respective targets. Each package contains only its typed platform declarations and ets adaptations. Keep one contract for each shared operation in `common`. Normalize different host forms at this boundary. No target-specific source overlay or override of an external fact.
 * `host` holds system services written in ets for Rust. Only a service specifically approved for another target may cross that boundary.
 * `test` holds common cases, package checks and checks of the supplied operations.
 
@@ -27,7 +27,7 @@ Use one version of the private parts for runtime and libraries. Resolve and comp
 
 ## JavaScript packages
 
-The libraries repository also owns `globals-js` and `node-js`. Each directory contains the whole package. Transfer the tracked tree unchanged from a named commit, verify its Git tree identity and then adjust packaging and checks separately. Keep its published name. Place observable cases for each operation once under `test/contracts` and use them from all supporting targets. Keep installation and platform-specific cases with their providers.
+The libraries repository also owns `globals-js` and `node-js`. They call Node directly because Node already supplies these operations. A common part used on JavaScript still obtains its platform operations from `platform-js`, just as the other targets do. JavaScript pays for only the common parts it uses. Each directory contains the whole package. Transfer the tracked tree unchanged from a named commit, verify its Git tree identity and then adjust packaging and checks separately. Keep its published name. Place observable cases for each operation once under `test/contracts` and use them from all supporting targets. Keep installation and platform-specific cases with their providers.
 
 ## Repository layout
 
