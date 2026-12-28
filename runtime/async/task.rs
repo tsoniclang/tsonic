@@ -46,7 +46,7 @@ impl<T> Delivery<T> {
 static CLOSE: LazyLock<Waker> = LazyLock::new(|| Waker::noop().clone());
 
 #[inline]
-pub(crate) fn closing(cx: &Context<'_>) -> bool {
+pub fn closing(cx: &Context<'_>) -> bool {
     std::ptr::eq(cx.waker(), &*CLOSE)
 }
 
@@ -54,7 +54,7 @@ pub(crate) fn close_context() -> Context<'static> {
     Context::from_waker(&CLOSE)
 }
 
-pub(crate) fn close_frame<T>(
+pub fn close_frame<T>(
     frame: Pin<&mut impl Future<Output = Delivery<T>>>,
     release: fn(T) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
