@@ -208,3 +208,18 @@ The provider and the generated assembly share these managed operations.
   the release boundary, predicate replacement, late and competing waiters,
   failed start, borrowed split ranges, nested scopes and reversed failure
   completion. No extra runtime role identifies a library operation.
+
+### Forwarded jobs
+
+For selected code with a bounded worker, use one shared Suppliers table.
+At each reached Receiver call, resolve the actual input in its caller's
+body. Resolve a named function by its instance and a closure build in
+the supplier's own body. An incomplete set cannot establish the worker
+boundary. Report CSHARP_LINK at the call before emission.
+
+Include every supplied target in the dispatch for the checked input
+type. Exclude its closure from stack-only specialization, including
+when the worker is forwarded by a parameter, a capture or a widening.
+The ordinary binding already carries the evaluated environment and
+selects the actual target at invocation. Do not synthesize a closure,
+replay its captures or add a second dispatch at the forwarding site.
