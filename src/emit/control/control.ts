@@ -5,7 +5,7 @@ import { Binary, Choice, Reference, Unary } from "../../tree/expression.js";
 import { intrinsicStaticString } from "../../tree/intrinsic.js";
 import { TextLiteral, TruthLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
-import { Capturing, Evaluate, If, Inferred, type Jump, jumpBreak, type Statement, Variable, While } from "../../tree/statement.js";
+import { Capturing, Destructure, Evaluate, If, Inferred, type Jump, jumpBreak, type Statement, Variable, While } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { binary, type ExpressionId, invoke1, truth, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -43,7 +43,7 @@ function certain(tree: mut<Tree>, statements: IdList<Statement>): Statement | nu
     let scope = false;
     for (let i: uint32 = 0; i < statements.count(); i += 1) {
         const row = tree.statementAt(statements.at(i));
-        if (is<Variable | Inferred | Capturing>(row)) scope = true;
+        if (is<Variable | Inferred | Destructure | Capturing>(row)) scope = true;
     }
     if (!scope) return null;
     const test = truth(tree, true);

@@ -18,10 +18,10 @@ import { type Expression, Reference, Subscript } from "../../tree/expression.js"
 import { intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { operatorGreater } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
-import { Evaluate, Variable } from "../../tree/statement.js";
+import { Destructure, Evaluate, Inferred } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2, runtimeCalls } from "../adapters/apply.js";
 import { maybeValue } from "../values/arm.js";
-import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, list, method0, reference } from "../frame/expression.js";
 import { type Frame, literal, Result } from "../frame/frame.js";
 import { counted, viewed } from "../adapters/view.js";
 import { deviceSplit } from "../adapters/slice.js";
@@ -38,23 +38,20 @@ function typeOf(source: Source, value: Taken): TypeId {
     return source.slot(value).type;
 }
 
-// The consuming method initializes every output before any slot is used.
+// One call consumes the receiver. The tuple never becomes an addressable owner.
 function transfer(frame: mut<Frame>, source: Source, variables: Variables, operation: Unpack, object: ExpressionId, name: string): void {
-    const callee = member(frame.link.tree, object, name);
-    let outputs = new IdList<Expression>();
-    for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
-        const slot = source.slot(source.code.body.at(operation.parts, i));
-        const type = contentType(frame.link, slot.type, slot.content);
-        const binding = frame.link.tree.bindings.add(new Binding(null));
-        frame.statement(new Variable(binding, type, null));
-        outputs.append(reference(frame.link.tree, binding));
+    const call = method0(frame.link.tree, object, name);
+    let outputs = new IdList<Binding>();
+    for (let i: uint32 = 0; i < operation.parts.count; i += 1) outputs.append(frame.link.tree.bindings.add(new Binding(null)));
+    if (outputs.count() === 1) frame.statement(new Inferred(outputs.at(0), call, false));
+    else {
+        const names = frame.link.tree.bindings.run(outputs);
+        frame.statement(new Destructure(names, call));
     }
-    const call = invoke(frame.link.tree, callee, outputs);
-    frame.statement(new Evaluate(call, true));
     for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
         const slot = source.code.body.at(operation.parts, i);
         const row = source.slot(slot);
-        const place = outputs.at(i);
+        const place = reference(frame.link.tree, outputs.at(i));
         const part = row.content.owned() ? movedOut(frame.link, row.type, place) : place;
         give(frame, source, variables, slot, new Result(part, false));
     }

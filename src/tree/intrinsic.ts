@@ -37,6 +37,7 @@ export const intrinsicNever = new Intrinsic("Never");
 
 // Names of Mojo's library that every module has.
 export const intrinsicOptional = new Intrinsic("Optional");
+export const intrinsicTuple = new Intrinsic("Tuple");
 export const intrinsicList = new Intrinsic("List");
 export const intrinsicArray = new Intrinsic("Array");
 export const intrinsicSpan = new Intrinsic("Span");

@@ -14,7 +14,7 @@ import { accessStrength, choiceStrength, orStrength } from "../tree/precedence.j
 import { decimal } from "../platform/format.js";
 import { type Deprecation, Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
-import { Assign, Capturing, Inferred, Evaluate, For, If, Match, Protect, Raise, Return, Variable, While, type Statement } from "../tree/statement.js";
+import { Assign, Capturing, Destructure, Inferred, Evaluate, For, If, Match, Protect, Raise, Return, Variable, While, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
@@ -326,6 +326,9 @@ export class Code {
             if (is<Variable>(row)) this.declare(row.binding);
             else if (is<Capturing>(row)) this.declare(row.binding);
             else if (is<Inferred>(row)) this.declare(row.binding);
+            else if (is<Destructure>(row)) {
+                for (let i: uint32 = 0; i < row.bindings.count; i += 1) this.declare(this.tree.bindings.item(row.bindings, i));
+            }
         }
         if (block.count === 0) {
             this.text.out.line();
@@ -349,6 +352,15 @@ export class Code {
             this.text.out.text("def ");
             this.name(row.binding);
             return this.routine(row.routine, null, row);
+        }
+        if (is<Destructure>(row)) {
+            this.text.out.text("var ");
+            for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
+                if (i !== 0) this.text.out.text(", ");
+                this.name(this.tree.bindings.item(row.bindings, i));
+            }
+            this.text.out.text(" = ");
+            return this.expression(row.value, choiceStrength);
         }
         if (is<Inferred>(row)) {
             this.text.out.text(row.reference ? "ref " : "var ");

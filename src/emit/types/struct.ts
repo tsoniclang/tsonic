@@ -10,15 +10,16 @@ import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure, runtimePlaceas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { receiver } from "../../tree/expression.js";
+import { intrinsicTuple } from "../../tree/intrinsic.js";
+import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels } from "../../tree/item.js";
 import { Deprecation, Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
-import { Parameter, conventionChange, conventionEnd, conventionMake, conventionOwn, conventionRead, Outcome, type Type } from "../../tree/type.js";
+import { Assign, Evaluate, Return, type Statement } from "../../tree/statement.js";
+import { Parameter, conventionChange, conventionEnd, conventionMake, conventionOwn, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { reportConstructor } from "../adapters/fault.js";
 import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
-import { type ExpressionId, member, reference } from "../frame/expression.js";
+import { type ExpressionId, invoke, member, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
@@ -121,25 +122,31 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     return new Method("__init__", conventionMake, self, new Routine(parameters, new Outcome(null, null), body, false, null));
 }
 
-// §36.1. Only a consuming receiver can hand off fields of the whole object.
+// §36.1. Move every nontrivial field from the consuming receiver, in order.
 function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     const object = link.tree.expressions.add(receiver);
-    let inputs = new IdList<Parameter>();
-    let statements = new IdList<Statement>();
+    let members = new IdList<Type>();
+    let values = new IdList<Expression>();
     const count = fieldRun(link.program, type).count;
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = fieldAt(link.program, type, i);
-        const binding = link.tree.bindings.add(new Binding(null));
-        const form = contentType(link, row.type, row.content);
-        inputs.append(link.tree.parameters.add(new Parameter(conventionMake, binding, form)));
-        const target = reference(link.tree, binding);
+        members.append(contentType(link, row.type, row.content));
         const place = member(link.tree, object, fieldName(link.program, type, row.name));
-        const value = row.content.owned() ? movedOut(link, row.type, place) : place;
-        statements.append(link.tree.addStatement(new Assign(target, value)));
+        values.append(row.content.owned() ? movedOut(link, row.type, place) : place);
     }
+    let result = members.at(0);
+    let value = values.at(0);
+    if (count > 1) {
+        const types = link.tree.types.run(members);
+        result = link.tree.types.add(new Type(intrinsicTuple, types));
+        const make = typeValue(link.tree, result);
+        value = invoke(link.tree, make, values);
+    }
+    let statements = new IdList<Statement>();
+    statements.append(link.tree.addStatement(new Return(value)));
     const body = link.tree.block(statements);
-    const parameters = link.tree.parameters.run(inputs);
-    return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(null, null), body, false, null));
+    const parameters = link.tree.parameters.run(new IdList<Parameter>());
+    return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(result, null), body, false, null));
 }
 
 // The struct of a class or a record, with its constructors and its release.

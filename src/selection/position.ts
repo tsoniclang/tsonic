@@ -1,7 +1,7 @@
 // Lowering §33. Bind every producer path to the actual owner at this call.
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Fillers, wholeSlot } from "@core/bodies/fillers";
 import type { Support } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
@@ -47,7 +47,7 @@ export class Positions {
         this.holders = new PairIndex();
         this.slots = new PairIndex();
         this.landings = createList<Landing>();
-        this.owners = zeros(0);
+        this.owners = new Uint32Vector(0xffff_ffff);
     }
 
     collect(this: mut<Positions>, program: Program, body: uint32, code: Verified): void {
@@ -76,7 +76,10 @@ export class Positions {
                     if (owner === null) break;
                     this.owners.append(owner.position);
                 }
-                if (this.owners.count() !== base + paths.count) continue;
+                if (this.owners.count() - base !== paths.count) {
+                    this.owners.truncate(base);
+                    continue;
+                }
                 this.holders.insert(body, grant.position, holder.position);
                 this.slots.insert(body, holder.position, rowCount(this.landings));
                 appendRow(this.landings, new Landing(paths, base));

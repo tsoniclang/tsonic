@@ -1,16 +1,17 @@
 // The operations of `Shared`, `Weak`, `Atomic` and `Mutex`, and the text of an error.
 import type { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
-import { Error, type mut } from "@platform/core";
+import { Error, is, type mut } from "@platform/core";
 import { kindBoolean, kindShared } from "@types/domains/domains";
 import { builtAtomic, builtErrorText, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade,
     builtWeaken } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeLendstate, runtimeLockmutex, type RuntimeName, runtimeUpgradeweak, runtimeWeakof } from "../../runtime/catalog.js";
+import { ListLiteral } from "../../tree/expression.js";
 import { intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { runtimeCall } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, reference, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, reference, take, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import type { Frame } from "../frame/frame.js";
 import { input, inputType, plainCall } from "../slots/operand.js";
@@ -30,6 +31,16 @@ function made(frame: mut<Frame>, source: Source, operation: Call): ExpressionId 
     const result = operation.result;
     if (result === null) throw new Error("Expected a result for a resource constructor");
     const output = source.slot(result).type;
+    // A literal needs the list type before the cell wraps it in an optional.
+    if (is<ListLiteral>(frame.link.tree.expressions.at(value)) && source.program.types.kind(output).same(kindShared)) {
+        const payload = source.program.types.argument(output, 0);
+        if (source.layout.sharedCell(source.program, payload)) {
+            const form = valueType(frame.link, payload);
+            const list = frame.keep(value, form);
+            const moved = take(frame.link.tree, list);
+            return sharedOwner(frame.link, output, moved);
+        }
+    }
     return sharedOwner(frame.link, output, value);
 }
 

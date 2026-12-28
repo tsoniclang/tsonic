@@ -142,6 +142,16 @@ export class Capturing implements ImplicitlyCopyable {
 }
 
 // A variable or reference whose type follows from its initializer.
+// One consuming call binds its tuple members together, in field order.
+export class Destructure implements ImplicitlyCopyable {
+    readonly bindings: Run<Binding>;
+    readonly value: Id<Expression>;
+    constructor(bindings: Run<Binding>, value: Id<Expression>) {
+        this.bindings = bindings;
+        this.value = value;
+    }
+}
+
 export class Inferred implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly value: Id<Expression>;
@@ -173,4 +183,4 @@ export class Match implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Match | Capturing | Inferred | Evaluate | Variable | Assign | Return | Raise | If | For | While | Protect | Jump;
+export type Statement = Match | Capturing | Destructure | Inferred | Evaluate | Variable | Assign | Return | Raise | If | For | While | Protect | Jump;
