@@ -1,6 +1,8 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { consumer, forwards, functions, provided, usesPlatform } from "./demand-source.mjs";
+import { consumer, forwards, supplierBindings, provided, usesPlatform } from "./demand-source.mjs";
+import { bindings, roots as serviceRoots } from "../../service/selection.mjs";
+import { producerSource } from "../../service/producer.mjs";
 
 const platforms = ["platform-js", "platform-csharp", "platform-mojo", "platform-rust"];
 const roots = new Set(["common", "json", "memory", "simd", "pointers", "gpu"]);
@@ -112,8 +114,38 @@ function contracts(root, errors) {
     return requested;
 }
 
+function serviceModules(root, add) {
+    const folder = join(root, "service/src");
+    if (existsSync(folder)) {
+        for (const path of files(folder, ".ts")) {
+            add("service/" + relative(folder, path).slice(0, -3), readFileSync(path, "utf8"));
+        }
+        return;
+    }
+    // Before staging, follow the same consumer mapping and Rust root source
+    // as the service builder. Never borrow those inputs from another tree.
+    if (resolve(root) !== resolve(import.meta.dirname, "../..")) return;
+    for (const [name, path] of Object.entries(bindings.sources)) {
+        const file = path.replace(/^node_modules\/@tsonic\/platform-rust\//, "");
+        const target = resolve(root, "platform-rust", file);
+        if (!/^(consumer|src)\//.test(file) || file.split("/").includes("..") || realpathSync(target) !== target) {
+            throw new Error("Indirect service source " + file);
+        }
+        add("service/" + name, readFileSync(target, "utf8"));
+    }
+    for (const [path, names] of Object.entries(serviceRoots)) {
+        const module = path.slice(4, -3);
+        add("service/" + (bindings.readers[module] ?? module), producerSource(module, names), true);
+    }
+}
+
 function suppliers(root) {
-    const supplied = new Set();
+    const modules = new Map();
+    function add(id, text, producer = false) {
+        if (modules.has(id)) throw new Error("Duplicate supplier source " + id);
+        const { named, stars } = supplierBindings(id, text, producer);
+        modules.set(id, { named, stars, producer, values: new Map() });
+    }
     for (const pkg of platforms) {
         const manifest = join(root, pkg, "package.json");
         if (existsSync(manifest)) {
@@ -125,7 +157,68 @@ function suppliers(root) {
         const directory = join(root, pkg, "src");
         for (const path of files(directory, ".ts")) {
             const module = relative(directory, path).slice(0, -3);
-            for (const id of functions(pkg, module, readFileSync(path, "utf8"))) supplied.add(id);
+            add(pkg + "/" + module, readFileSync(path, "utf8"));
+        }
+    }
+    serviceModules(root, add);
+
+    function target(id, from) {
+        const pkg = id.split("/")[0];
+        let key;
+        if (/^\.\.?\//.test(from)) {
+            key = join(dirname(id), from);
+            if (!key.startsWith(pkg + "/")) return;
+        } else if (from.startsWith("service:") && ["platform-mojo", "platform-csharp", "service"].includes(pkg)) {
+            key = "service/" + from.slice(8);
+        } else if (from.startsWith("platform:")) {
+            const owner = modules.get(id).producer ? "platform-rust" : pkg;
+            key = owner + "/" + from.slice(9);
+        } else if (modules.get(id).producer && from.startsWith("common:")) {
+            key = "common/" + from.slice(7);
+        } else return;
+        key = key.replace(/\.ts$/, "");
+        if (key.startsWith("common/") && !modules.has(key)) {
+            const stem = "src/" + key.slice(7);
+            const base = join(root, "common");
+            const file = existsSync(join(base, stem + ".rust.ts")) ? stem + ".rust.ts" : stem + ".ts";
+            if (existsSync(join(base, file))) add(key, source(base, file), true);
+        }
+        return modules.get(key);
+    }
+
+    // Propagate declaration identities, so cycles terminate, a diamond
+    // agrees with itself, and two distinct suppliers never prove a call.
+    let changed;
+    do {
+        changed = false;
+        for (const [id, mod] of modules) {
+            function take(name, declarations) {
+                if (!declarations) return;
+                if (!mod.values.has(name)) mod.values.set(name, new Set());
+                const values = mod.values.get(name);
+                const before = values.size;
+                for (const item of declarations) values.add(item);
+                if (values.size !== before) changed = true;
+            }
+            for (const [name, binding] of mod.named) {
+                if (binding?.operations) take(name, [binding]);
+                else if (binding) take(name, target(id, binding.module)?.values.get(binding.source));
+            }
+            for (const path of mod.stars) {
+                for (const [name, values] of target(id, path)?.values ?? []) {
+                    if (!mod.named.has(name)) take(name, values);
+                }
+            }
+        }
+    } while (changed);
+
+    const supplied = new Set();
+    for (const [id, mod] of modules) {
+        if (!id.startsWith("platform-")) continue;
+        for (const [name, declarations] of mod.values) {
+            if (declarations.size !== 1) continue;
+            const [binding] = declarations;
+            for (const operation of binding.operations) supplied.add(id + "#" + name + operation);
         }
     }
     return supplied;

@@ -95,6 +95,22 @@ function boundaryCases() {
     put("platform-mojo/src/io.ts", "export function read(): void {}");
     put("platform-rust/src/other.ts", "export function available(): void {}");
     assert.equal(checkDemand(root, ["platform-mojo"]).supplied, 2);
+    put("platform-mojo/src/io.ts", 'export { fetch as read } from "service:fs/watch";');
+    put("service/src/fs/watch.ts", 'import { poll as next } from "../bridge/watch"; export { next as fetch };');
+    const leaf = "service/src/bridge/watch.ts";
+    put(leaf, "export declare function poll(): void;");
+    assert.equal(checkDemand(root, ["platform-mojo"]).supplied, 2);
+    put("service/src/bridge/reader.ts", "export function poll(): void {}");
+    put("service/src/bridge/second.ts", "export function poll(): void {}");
+    for (const invalid of [
+        "export function other(): void {}",
+        'export type { poll } from "./reader";',
+        'export { fetch as poll } from "../fs/watch";',
+        'export * from "./reader"; export * from "./second";'
+    ]) {
+        put(leaf, invalid);
+        assert.throws(() => checkDemand(root, ["platform-mojo"]), /Missing supplier platform-mojo/);
+    }
     put("platform-rust/src/other.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
     assert.throws(() => checkDemand(root), /cannot depend on common/);
     put("platform-rust/src/other.ts", "export function available(): void {}");

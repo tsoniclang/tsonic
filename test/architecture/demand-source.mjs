@@ -193,7 +193,7 @@ export function provided(text, binding, module, key) {
     });
 }
 
-function methods(tokens, index, name) {
+function methods(tokens, index) {
     const body = tokens.indexOf("{", index + 2);
     if (body < 0) return [];
     const end = endOf(tokens, body);
@@ -202,7 +202,7 @@ function methods(tokens, index, name) {
         if (tokens[i] === "{") i = endOf(tokens, i);
         else if (tokens[i] === "(") {
             if (/^[$_a-zA-Z]/.test(tokens[i - 1]) && !["private", "static"].includes(tokens[i - 2])) {
-                result.push(name + "." + tokens[i - 1]);
+                result.push("." + tokens[i - 1]);
             }
             i = endOf(tokens, i);
         }
@@ -210,25 +210,63 @@ function methods(tokens, index, name) {
     return result;
 }
 
-export function functions(prefix, module, text) {
+// A forwarded name is evidence only at the end of a path to a declaration.
+// Keep one identity for an overload group and for all aliases of a class.
+export function supplierBindings(id, text, allowCommon = false) {
     const tokens = read(text);
+    if (!allowCommon && tokens.some((token, i) => ["from", "import"].includes(token) &&
+        /^["'](common:|@tsonic\/common)/.test(tokens[i + 1]))) {
+        throw new Error(id + " cannot depend on common");
+    }
+    const locals = imports(tokens);
+    const named = new Map();
+    const stars = [];
+    function expose(name, binding) {
+        const prior = named.get(name);
+        if (prior && binding && (prior.source !== binding.source || prior.module !== binding.module)) {
+            throw new Error(id + " ambiguous export " + name);
+        }
+        if (!prior) named.set(name, binding);
+    }
     for (let i = 0; i < tokens.length; i++) {
-        if (["from", "import"].includes(tokens[i]) && /^["'](common:|@tsonic\/common)/.test(tokens[i + 1])) {
-            throw new Error(prefix + "/" + module + " cannot depend on common");
+        if (tokens[i] === "{" || tokens[i] === "(") {
+            i = endOf(tokens, i);
+            continue;
+        }
+        const exported = tokens[i] === "export";
+        if (exported) i++;
+        if (exported && tokens[i] === "*" && tokens[i + 1] === "from") {
+            stars.push(tokens[i + 2].slice(1, -1));
+            continue;
+        }
+        if (exported && (tokens[i] === "{" || (tokens[i] === "type" && tokens[i + 1] === "{"))) {
+            const typeList = tokens[i] === "type";
+            if (typeList) i++;
+            const end = endOf(tokens, i);
+            const module = tokens[end + 1] === "from" ? tokens[end + 2].slice(1, -1) : null;
+            for (let j = i + 1; j < end; j++) {
+                const typeOnly = tokens[j] === "type";
+                if (typeOnly) j++;
+                const source = tokens[j];
+                const name = tokens[j + 1] === "as" ? tokens[j += 2] : source;
+                expose(name, typeList || typeOnly ? null : { module, source });
+                if (++j < end && tokens[j] !== ",") throw new Error(id + " invalid export list");
+            }
+            i = end;
+            continue;
+        }
+        while (["declare", "async", "abstract"].includes(tokens[i])) i++;
+        const kind = tokens[i];
+        const name = tokens[i + (kind === "function" && tokens[i + 1] === "*" ? 2 : 1)];
+        if (kind === "function" || kind === "class") {
+            if (!locals.has(name)) locals.set(name, { operations: kind === "function" ? [""] : methods(tokens, i) });
+            if (exported) expose(name, { module: null, source: name });
+        } else if (exported && ["type", "interface", "const", "let", "enum"].includes(kind)) {
+            expose(name, null);
         }
     }
-    const exported = [];
-    for (let pos = 0; pos < tokens.length; pos++) {
-        if (tokens[pos] !== "export") continue;
-        let index = pos + 1;
-        while (["declare", "async"].includes(tokens[index])) index++;
-        if (tokens[index] === "function") {
-            const binding = index + (tokens[index + 1] === "*" ? 2 : 1);
-            exported.push(prefix + "/" + module + "#" + tokens[binding]);
-        }
-        if (tokens[index] === "class") {
-            exported.push(...methods(tokens, index, prefix + "/" + module + "#" + tokens[index + 1]));
-        }
+    for (const [name, binding] of named) {
+        if (binding?.module === null) named.set(name, locals.get(binding.source) ?? null);
     }
-    return exported;
+    return { named, stars };
 }

@@ -40,7 +40,7 @@ function signalSource(module) {
     ];
 }
 
-function source(module, names) {
+export function producerSource(module, names) {
     const lines = [];
     for (const name of records[module] ?? []) {
         lines.push('import type { ' + name + ' as Shape' + name + ' } from "' + owner(module, name) + '";');
@@ -79,7 +79,7 @@ export function createProducer(directory) {
         const module = path.slice("src/".length, -".ts".length);
         const file = join(directory, path);
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, source(module, names), { flag: "wx" });
+        writeFileSync(file, producerSource(module, names), { flag: "wx" });
     }
     const settings = { targets: { rust: { exports: roots } } };
     writeFileSync(join(directory, "tsonic.json"), JSON.stringify(settings, null, 4) + "\n", { flag: "wx" });
