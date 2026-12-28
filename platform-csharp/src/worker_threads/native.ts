@@ -1,6 +1,6 @@
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { channelPair as pair, sendHandles as send, receiveHandles as receive } from "service:transfer";
-import { adopt } from "../transfer";
+import { adopt, install } from "../transfer";
 import { Endpoint, Lease, close } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
@@ -50,13 +50,6 @@ export function receiveHandles(port: Endpoint, data: mut<Slice<uint8>>): Packet 
     for (let i: uint32 = 0; i < packet.used; i += 1) {
         files.add(new SafeFileHandle(int64(packet.handles[i]), true));
     }
-    try {
-        for (const file of files) handles.add(adopt(file));
-    } catch (error) {
-        // adopt disposed the failed handle. Retire all later and earlier owners.
-        for (let i = handles.count + 1; i < files.count; i += 1) files[i].Dispose();
-        for (const handle of handles) close(handle);
-        throw move(error);
-    }
+    install(files, handles);
     return { count: packet.count, handles: move(handles) };
 }
