@@ -134,3 +134,34 @@ checked origin. Neither result acquires ownership. Do not construct a
 Native value around a loan or cast the returned address to a different
 type. Check both cases through the ordinary reader and writer, including
 a second use of the original owner after the loan ends.
+
+## 7. Raw addresses and checked alternatives
+
+Use the source Pointer declaration with the role pointer.Pointer from
+parts 11 and 14. Collect common:pointers through the target plan. Refer to
+the role once in each described module which uses it, with a private local
+name. Do not create a foreign class for the same type.
+
+For a raw pointer to a known Plain element offer the combinations of
+admitted loans and direct Pointer inputs. In the reader, enumerate choices
+by argument position. Include the existing record range and promoted
+integer alternatives in the same traversal. Give each choice its own
+identity and the same Rust symbol. Preserve every other argument and the
+call's obligations. Never take away a checked count or a required loan.
+Read a direct address without escape. A write through it does not assign
+the pointer. Pass the original address with the declared direction. Never
+read the pointee to build a temporary.
+
+Read native pointer fields and results as optional pointers unless
+non-null is guaranteed. Keep zero as absence. Convert a native pointer
+with NonNull::new and recover its address only at the declared boundary.
+A C void address uses byte storage. Preserve the actual character element
+of a character address. A mutable output pointer to pointer takes an
+initialized mutable optional pointer. Use the null niche of NonNull and
+the native layout of the pointer slot. Both exits observe the actual
+writes. No address cast or copy confers permission to write through a
+const pointer, extend a lifetime or change an allocation.
+
+Check distinct overloads, independent choices at multiple positions,
+a record address with larger backing storage, an absent return and
+success and failure of an output. Check that a missing role is diagnosed.
