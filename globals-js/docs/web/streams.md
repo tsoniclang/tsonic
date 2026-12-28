@@ -267,16 +267,21 @@ For a default stream, the first branch to consume a given chunk receives
 a copy. The other receives the original. Ordinary reads, iteration,
 writes and transforms transfer the owned array without copying.
 
-**JavaScript implementation.** `streams.mjs` wraps platform `ReadableStream`,
+**JavaScript implementation.** `streams/host.js` wraps platform `ReadableStream`,
 `WritableStream`, `TransformStream`, `CompressionStream`,
 `DecompressionStream` and their readers, writers and controllers. Native
 callback wrappers return a native Promise for each Tsonic task under
 design section 8. No runtime conversion helper is added here.
-Source `values()` async iterables become `AsyncSequence<uint8[]>` through the
-target conversion. `streams.rules.json` states callbacks are owned and called
-later, repeatedly, on the program thread, serialized per stream, with failures
-delivered to the stream. Byte chunks are moved and never lent. Stream handles
-are program-thread. No module code runs at import time.
+Acquire the reader when `values()` is called. Use a byte cursor with
+one next task and idempotent close. The generator closes it in finally.
+A cursor dropped before the first advance also releases its reader.
+`src/streams/sequence.ts` owns the Tsonic generator and the reverse
+direction. For the latter a background loop waits for a request before
+advancing. A wake reports the item, end or error. Only the retained
+next callback owns its stop function. The JavaScript source releases
+that callback on close, cancellation and failure, after a pending
+call. Fetch uses the same source for both directions. See common LLD,
+JavaScript sequence boundaries.
 
 **Omissions.** `TextEncoderStream` and `TextDecoderStream` are omitted because
 chunks are byte-only here. Encoding text is done with `TextEncoder` and
@@ -311,8 +316,9 @@ reason, including empty text. Forward that reason unchanged to the pipe.
 - `contract/cases/streams/flush.out`, `contract/cases/streams/flush.ts`
 - `contract/cases/streams/pipe.out`, `contract/cases/streams/pipe.ts`
 - `contract/cases/streams/tee.out`, `contract/cases/streams/tee.ts`
-- `src/streams/host.js`, `src/streams/host.d.ts`, `src/streams.ts`, `src/streams.mjs`, `src/streams.rules.json`
+- `src/streams/host.js`, `src/streams/host.d.ts`, `src/streams.ts`
 - `src/streams/handles.ts`
+- `src/streams/sequence.ts`
 - `src/streams/model.ts`
 
 ### Native callback lifetime

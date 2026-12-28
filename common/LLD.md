@@ -1225,3 +1225,23 @@ Use distinct input and result records when both cross a list boundary.
 A result carries a host identity. An input names just its fields.
 Opaque handles have private identity so that a byte list cannot satisfy
 an empty structural type. The private identity has no emitted field.
+
+### JavaScript sequence boundaries
+
+A host operation that owns an iterator returns a handle. Its `next()`
+resolves to one item or null at the end. If null is data, return a
+record with a separate done flag. None of the current nine crossings
+has a null item. An empty text or byte array is an item. The Tsonic
+generator requests one item per advance and calls `close()` in
+`finally`. Release the underlying iterator once. A failure ends the
+sequence and reaches the requesting loop once. A closed watch wakes a
+pending read. Only the cancellation caused by that close is absorbed.
+
+In the other direction the Web stream accepts one owned next callback.
+A Tsonic loop advances only on demand. A single slot holds a result
+until the caller takes it. The caller cannot advance the producer
+while an item is outstanding. At cancellation settle the current call,
+release the callback and stop the producer, including its loop cleanup.
+Do not add an iterator type to the declaration reader. Use the same
+byte stream operations in fetch and in streams. No implicit companion
+or rules file selects an iterator.

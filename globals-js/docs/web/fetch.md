@@ -333,7 +333,7 @@ original readable. Use the platform hash implementation. A mismatch fails
 before the response escapes.
 
 **JavaScript implementation.** `fetch.mjs` implements the native operations
-using the platform globals and `fetch/platform.mjs`. `fetch.rules.json`
+using the platform globals and `fetch/platform.mjs`. The explicit host declaration
 describes `nativeFetch` only. The bridges under `fetch/` re-export their
 own operations from `fetch.mjs`. Each has a matching rules file.
 
@@ -435,6 +435,11 @@ and release after the last reader. See [Fetch cancellation](https://developer.mo
 Only library adapters can fill a private FetchInput. A read before an
 adapter supplies its handle reports that internal error.
 
+Use the stream cursor for response and request body reads and a Web
+stream made from the next callback for uploads. Begin body use before
+returning the cursor. On failed construction cancel the supplied stream.
+See common LLD, JavaScript sequence boundaries.
+
 ### Files of fetch
 
 - `contract/cases/fetch/basic.out`, `contract/cases/fetch/basic.ts`
@@ -459,8 +464,8 @@ adapter supplies its handle reports that internal error.
 - `src/fetch/model.ts`
 - `src/fetch/platform.mjs`
 - `src/fetch/transport.mjs`
-- `src/fetch/request-host.js`, `src/fetch/request-host.d.ts`, `src/fetch/request.ts`, `src/fetch/request.mjs`, `src/fetch/request.rules.json`
-- `src/fetch/response-host.js`, `src/fetch/response-host.d.ts`, `src/fetch/response.ts`, `src/fetch/response.mjs`, `src/fetch/response.rules.json`
+- `src/fetch/request-host.js`, `src/fetch/request-host.d.ts`, `src/fetch/request.ts`
+- `src/fetch/response-host.js`, `src/fetch/response-host.d.ts`, `src/fetch/response.ts`
 - `src/fetch/validation.ts`
 
 ### Files of native-fetch

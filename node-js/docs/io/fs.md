@@ -394,6 +394,11 @@ number and callback. Node reports I/O failure through that callback.
 Native checks cover operating system errors after a descriptor has gone
 away and rejected operations on a closed handle.
 
+Directory entries, glob results and watch events use the handles in
+the common LLD, JavaScript sequence boundaries. Keep file opening
+lazy. Close watch by aborting the pending read before returning the
+underlying iterator. Convert names and entry flags in Tsonic.
+
 ### Files of fs
 
 - `contract/cases/fs/promises/options.out`, `contract/cases/fs/promises/options.ts`
@@ -436,9 +441,9 @@ away and rejected operations on a closed handle.
 - `src/fs/from-node.mjs`, `src/fs/from-node.ts`
 - `src/fs/handles-host.js`, `src/fs/handles-host.d.ts`, `src/fs/handles.ts`
 - `src/fs/options.ts`
-- `src/fs/promises-host.js`, `src/fs/promises-host.d.ts`, `src/fs/promises.ts`, `src/fs/promises.mjs`, `src/fs/promises.rules.json`
+- `src/fs/promises-host.js`, `src/fs/promises-host.d.ts`, `src/fs/promises.ts`
 - `src/fs/stats.ts`
 - `src/fs/stream-open-host.js`, `src/fs/stream-open-host.d.ts`, `src/fs/stream-open.ts`
 - `src/fs/streams.ts`
 - `src/fs/watcher.ts`
-- `src/fs/watch-host.js`, `src/fs/watch-host.d.ts`, `src/fs/watch.ts`, `src/fs/watch.mjs`, `src/fs/watch.rules.json`
+- `src/fs/watch-host.js`, `src/fs/watch-host.d.ts`, `src/fs/watch.ts`
