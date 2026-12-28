@@ -41,6 +41,8 @@ export function arrayHead(): Item {
     item.text = "export declare class ClrArray<T> implements ImplicitlyCopyable";
     item.whole("category", "handle");
     item.whole("identity", "yes");
+    // LLD 11 §4. ClrArray<T> stores the actual element values.
+    item.facts.add(new Fact("type", 0, "storage", "stored", ""));
     return move(item);
 }
 
