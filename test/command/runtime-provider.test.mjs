@@ -185,3 +185,55 @@ test("unreached thread operations do not demand a JavaScript provider", () => {
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
+
+const bounded = 'import { scope, condition } from "common:threads";\nimport { Mutex } from "lang:threads";\n';
+
+for (const [name, body] of [
+    ["scoped launch", "scope(group => { group.spawn(() => {}); });"],
+    ["guarded wait", "const m = new Mutex<int32>(0); const c = condition(m); using g = m.lock(); c.wait(g);"],
+]) {
+    test("a reached " + name + " requires a provider at the demand site", () => {
+        const cwd = project(bounded + "export function main(): void { " + body + " }");
+        const { stderr } = run(cwd, [command, "build"], { status: 1 });
+        assert.match(stderr, /^src\/main\.ts:3:\d+ JS_PROVIDER /);
+    });
+}
+
+test("scope completion, body cleanup and condition notifications without a reached wait or launch", () => {
+    const cwd = project(bounded + `
+function unused(): void {
+    scope(group => { group.spawn(() => {}); });
+    const mutex = new Mutex<int32>(0);
+    const changed = condition(mutex);
+    using guard = mutex.lock();
+    changed.wait(guard);
+}
+export function main(): void {
+    const mutex = new Mutex<int32>(0);
+    const first = condition(mutex);
+    const second = condition(mutex);
+    scope(outer => {
+        scope(inner => {
+            using guard = mutex.lock();
+            guard.value += 1;
+            first.signal();
+        });
+    });
+    try {
+        scope(group => {
+            using guard = mutex.lock();
+            guard.value += 2;
+            second.signalAll();
+            throw new Error("body");
+        });
+    } catch (error) {
+        if (error.message !== "body") throw move(error);
+        using guard = mutex.lock();
+        if (guard.value !== 3) throw new Error("wrong count");
+        return;
+    }
+    throw new Error("missing failure");
+}`);
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});

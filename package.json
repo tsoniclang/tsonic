@@ -26,7 +26,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./threads": "./dist/runtime/threads.mjs"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
