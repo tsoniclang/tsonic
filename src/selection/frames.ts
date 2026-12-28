@@ -126,8 +126,25 @@ class Rounds {
     indirect(type: TypeId): boolean { return this.wanted.at(this.count + type.position) !== 0; }
 }
 
+// The two origin arguments of each step and input type.
+export class FrameOrigins {
+    reads: Uint32Vector;
+    changes: Uint32Vector;
+
+    constructor(count: uint32) {
+        this.reads = zeros(count * 2);
+        this.changes = zeros(count * 2);
+    }
+
+    // Each body has a step record and possibly a smaller record for its inputs.
+    index(body: uint32, inputs: boolean): uint32 { return inputs ? body * 2 + 1 : body * 2; }
+    reading(body: uint32, inputs: boolean): boolean { return this.reads.at(this.index(body, inputs)) !== 0; }
+    changing(body: uint32, inputs: boolean): boolean { return this.changes.at(this.index(body, inputs)) !== 0; }
+}
+
 // The frames of the program, with a number for each.
 export class FrameNames {
+    origins: FrameOrigins;
     readonly answers: List<AnswerName>;
     readonly rounds: Rounds;
     private rows: List<FrameName>;
@@ -138,6 +155,7 @@ export class FrameNames {
 
     constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>, variants: HostInstances) {
         const bodies: borrow<BodyList> = layout.bodies;
+        this.origins = new FrameOrigins(0);
         this.rounds = new Rounds(program, order, layout);
         this.rows = createList<FrameName>();
         this.positions = zeros(bodies.count);

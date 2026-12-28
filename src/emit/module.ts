@@ -20,7 +20,7 @@ import { AliasItem, ConstantItem, FunctionItem } from "../tree/item.js";
 import { Deprecation } from "../tree/routine.js";
 import { concat } from "../platform/format.js";
 import { Tree } from "../tree/tree.js";
-import { activation } from "./types/activation.js";
+import { activation, frameOrigins } from "./types/activation.js";
 import { writeSubmissions } from "./adapters/kernel.js";
 import { writeClosure } from "./types/arrow.js";
 import { constantValue, writeMaker } from "./values/constant.js";
@@ -120,6 +120,13 @@ function finished(link: owned<Link>): Tree {
     const tree = move(link.tree);
     link.tree = move(empty);
     return move(tree);
+}
+
+export function prepareFrames(program: Program, layout: Layout, names: mut<OutputNames>, test: boolean): void {
+    if (names.frames.count() === 0) return;
+    let link = new Link(program, layout, names, framesModule, test);
+    const origins = frameOrigins(link, program, layout);
+    names.frames.origins = move(origins);
 }
 
 // Writes one output module.

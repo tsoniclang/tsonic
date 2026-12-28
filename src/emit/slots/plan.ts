@@ -1,3 +1,4 @@
+import type { FrameOrigins } from "../../selection/frames.js";
 import { Id } from "@base/identity/id";
 import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, ReturnExit } from "@core/operations/control";
@@ -7,7 +8,7 @@ import type { ScopeExit } from "@core/bodies/release";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "@core/storage/slot";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { Outline } from "@program/rows/outline";
-import { frameBody } from "@program/targets/control/frames";
+import { childOf } from "../frame/placement.js";
 import { project, type Projection } from "@program/targets/control/releases";
 import type { Link } from "../frame/link.js";
 import { contentType, inputForm, wildcard } from "../types/typing.js";
@@ -44,10 +45,13 @@ function keepResults(source: mut<Source>, projection: Projection): void {
 
 // A step lends its frame by address. A native closure over a stack cell
 // instead sees all its origins and cannot capture a wildcard.
-function wildcardCell(source: Source, id: OperationId, call: Call): boolean {
-    if (source.suspends() || !(source.holdsInputs(id) || source.layout.frames.inside(source.body, id))) return false;
-    const body = frameBody(source.program, source.layout.bodies, call);
-    return body !== null && (source.layout.frameReads(body) || source.layout.frameChanges(body));
+function wildcardCell(link: Link, source: Source, id: OperationId, call: Call): boolean {
+    if (source.suspends()) return false;
+    const child = childOf(link, source, id, call);
+    if (child === null) return false;
+    const origins: borrow<FrameOrigins> = link.names.frames.origins;
+    if (origins.reading(child.body, child.pending) || origins.changing(child.body, child.pending)) return true;
+    return child.request && (origins.reading(child.body, false) || origins.changing(child.body, false));
 }
 
 function outerLoops(source: mut<Source>, outline: Outline, id: OperationId, first: OperationId | null): void {
@@ -90,7 +94,7 @@ function captures(source: mut<Source>, link: mut<Link>, plan: Plan): void {
             const spot = plan.variables.at(result);
             if (spot === null) continue;
             first = plan.levels.at(spot);
-        } else if (!is<Call>(operation) || !wildcardCell(source, id, operation)) continue;
+        } else if (!is<Call>(operation) || !wildcardCell(link, source, id, operation)) continue;
         outerLoops(source, plan.outline, id, first);
     }
 }

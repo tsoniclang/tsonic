@@ -62,11 +62,15 @@ export function origin(link: mut<Link>, change: boolean): Id<Type> {
 
 // Check the native type, including the arguments of a container or loan.
 export function wildcard(link: Link, type: Id<Type>): boolean {
+    return usesOrigin(link, type, false) || usesOrigin(link, type, true);
+}
+
+export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean {
     const row = link.tree.types.at(type);
     const name = row.name;
-    if (is<Intrinsic>(name) && (name.name === intrinsicRead.name || name.name === intrinsicChange.name)) return true;
+    if (is<Intrinsic>(name) && name.name === (change ? intrinsicChange.name : intrinsicRead.name)) return true;
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (wildcard(link, link.tree.types.item(row.inputs, i))) return true;
+        if (usesOrigin(link, link.tree.types.item(row.inputs, i), change)) return true;
     }
     return false;
 }
@@ -284,22 +288,22 @@ export function frameType(link: mut<Link>, body: uint32): Id<Type> {
 
 export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
     const binding = link.frameAt(position);
-    return placedType(link, position, binding);
+    return placedType(link, position, binding, false);
 }
 
 export function inputsType(link: mut<Link>, position: uint32): Id<Type> {
     const binding = link.inputsAt(position);
-    return placedType(link, position, binding);
+    return placedType(link, position, binding, true);
 }
 
-function placedType(link: mut<Link>, position: uint32, binding: Id<Binding>): Id<Type> {
+function placedType(link: mut<Link>, position: uint32, binding: Id<Binding>, unopened: boolean): Id<Type> {
     const body = link.names.frames.row(position).body;
     let inputs = new IdList<Type>();
-    if (link.layout.frameReads(body)) {
+    if (link.names.frames.origins.reading(body, unopened)) {
         const reads = origin(link, false);
         inputs.append(reads);
     }
-    if (link.layout.frameChanges(body)) {
+    if (link.names.frames.origins.changing(body, unopened)) {
         const changes = origin(link, true);
         inputs.append(changes);
     }

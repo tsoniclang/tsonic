@@ -68,3 +68,61 @@ def main():
     assert.equal(result.code, 0, result.errors);
     assert.equal(result.out, "14 1 4\n42 7 0\n2 11\n11 12\n1 2 14\n");
 });
+
+test("only stored fields supply origins to the running frame and the unopened inputs", () => {
+    const source = `
+async function seed(n: int32): Task<int32> { return n; }
+export async function score(n: int32): Task<int32> {
+    const first = await seed(n);
+    const values: int32[] = [first, 2];
+    const twice = (x: int32): int32 => x + x;
+    let total: int32 = 0;
+    for (const x of values) { total += twice(x); }
+    return total;
+}
+function* generate(n: owned<int32>): Sequence<int32> {
+    const values: int32[] = [n, 2];
+    for (const x of values) { yield x; }
+}
+export function collect(n: int32): int32 {
+    let total: int32 = 0;
+    for (const x of generate(n)) { total += x; }
+    return total;
+}
+`;
+    const { files } = projectsOf({ source, library: true }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(entry, /struct score_frame\(Suspended\):/);
+    assert.match(entry, /var child: Space\[seed_frame\]/);
+    assert.match(entry, /return score_step\(self, loop\)/);
+    assert.match(entry, /struct generate_inputs\(Unopened\):/);
+    assert.match(entry, /struct generate_frame\[origin_r: ImmOrigin\]\(Stepped\):/);
+    assert.match(entry, /Keep\[Pointer\[List\[Int32\], Self.origin_r\]\]/);
+    const dir = scratch("frame-fields");
+    for (const file of files) {
+        const path = join(dir, file.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, file.text);
+    }
+    const main = join(dir, "main.mojo");
+    writeFileSync(main, `from tsonic_program.app.entry import score, collect
+from tsonic_runtime.frame import finish
+from tsonic_frames import newloop
+
+def main():
+    var loop = newloop()
+    try:
+        var pending = score(loop, 17)
+        print(finish(pending^, loop, "score"))
+        print(collect(loop, 17))
+    except failure:
+        print("failed")
+    try:
+        loop^.end()
+    except failure:
+        print("failed to end")
+`);
+    const result = runMojo(main, ["-I", resolve("dist/mojo")]);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "38\n19\n");
+});

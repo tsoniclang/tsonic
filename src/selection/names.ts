@@ -28,7 +28,7 @@ export class OutputNames {
     readonly constructors: Constructors;
     readonly closures: ClosureNames;
     readonly callables: Callables;
-    readonly frames: FrameNames;
+    frames: FrameNames;
     readonly variants: HostInstances;
     // By instance and by module constant. Null if the output does not have it.
     private instances: List<string | null>;

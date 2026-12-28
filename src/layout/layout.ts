@@ -2,9 +2,7 @@ import type { NativeCalls } from "./raising.js";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { Call } from "@core/operations/call";
-import type { Slot } from "@core/storage/slot";
-import { frameBody, Frames } from "@program/targets/control/frames";
+import { Frames } from "@program/targets/control/frames";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type origins, type owned, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
@@ -59,43 +57,6 @@ function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
     return program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
 }
 
-// A contained frame is a typed field. Carry the origins of that field
-// through its enclosing frames, including the origin of the delivered value.
-class FrameOrigins {
-    readonly reads: Uint32Vector;
-    readonly changes: Uint32Vector;
-
-    constructor(program: Program, bodies: BodyList, fields: Parameters, frames: Frames) {
-        let parents = new Graph(bodies.count);
-        let reads = zeros(bodies.count);
-        let changes = zeros(bodies.count);
-        for (let body: uint32 = 0; body < bodies.count; body += 1) {
-            const form = bodies.form(program, body);
-            if (!form.waits && !form.yields) continue;
-            const code = bodies.code(program, body);
-            const inner = program.types.argument(returned(program, bodies, body), 0);
-            if (code.body.captures.count !== 0 || fields.reads.at(inner.position) !== 0) reads.replace(body, 1);
-            if (code.body.captures.count !== 0 || fields.changes.at(inner.position) !== 0) changes.replace(body, 1);
-            for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-                const slot = code.body.slot(new Id<Slot>(i));
-                if (fields.reads.at(slot.type.position) !== 0 || (!slot.content.owned() && !slot.content.mutable())) reads.replace(body, 1);
-                if (fields.changes.at(slot.type.position) !== 0 || (!slot.content.owned() && slot.content.mutable())) changes.replace(body, 1);
-            }
-            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-                if (!frames.inside(body, id)) continue;
-                const op = code.body.row(id).operation;
-                if (!is<Call>(op)) continue;
-                const child = frameBody(program, bodies, op);
-                if (child !== null) parents.connect(child, body);
-            }
-        }
-        parents.spread(reads);
-        parents.spread(changes);
-        this.reads = move(reads);
-        this.changes = move(changes);
-    }
-}
-
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
     readonly demand: borrow<DemandIndex, selection>;
@@ -104,7 +65,6 @@ export class Layout {
     readonly outside: borrow<Outside, selection>;
     private readonly parameters: Parameters;
     readonly frames: Frames;
-    private readonly originsOfFrames: FrameOrigins;
     readonly boxes: Boxes;
     readonly places: Graph;
     readonly environments: Environments;
@@ -127,9 +87,7 @@ export class Layout {
         this.contents = selection.contents;
         this.outside = selection.outside;
         const parameters = new Parameters(program, this.contents);
-        const frames = new Frames(program, bodies);
-        this.originsOfFrames = new FrameOrigins(program, bodies, parameters, frames);
-        this.frames = move(frames);
+        this.frames = new Frames(program, bodies);
         this.parameters = move(parameters);
         const boxes = new Boxes(places);
         const bits = new Bits(program, selection, places, boxes);
@@ -153,8 +111,6 @@ export class Layout {
         this.bodies = selection.bodies;
     }
 
-    frameReads(body: uint32): boolean { return this.originsOfFrames.reads.at(body) !== 0; }
-    frameChanges(body: uint32): boolean { return this.originsOfFrames.changes.at(body) !== 0; }
     reads(type: TypeId): boolean { return this.parameters.reads.at(type.position) !== 0; }
     changes(type: TypeId): boolean { return this.parameters.changes.at(type.position) !== 0; }
 

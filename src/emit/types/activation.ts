@@ -1,4 +1,8 @@
-import type { FrameName } from "../../selection/frames.js";
+import { Graph } from "@base/order/graph";
+import { ClosureBuild } from "@core/operations/build";
+import { Call } from "@core/operations/call";
+import { childOf } from "../frame/placement.js";
+import { type FrameName, FrameOrigins } from "../../selection/frames.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Body } from "@core/bodies/body";
@@ -22,7 +26,7 @@ import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
-import { captureCount, capturedInput, environmentPointer, settleCaptures } from "./environment.js";
+import { captureCount, capturedInput, environmentType, environmentPointer, settleCaptures } from "./environment.js";
 import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, member, method0, method1, named, reference,
     typeValue } from "../frame/expression.js";
 import type { FrameFields } from "../slots/field.js";
@@ -35,11 +39,73 @@ import { inputField, traversal } from "./traversal.js";
 import { sourceRoutine, writeStatements } from "../routine.js";
 import { Source } from "../frame/source.js";
 import { innerType } from "../control/suspend.js";
-import { changesLoans, contentType, frameType, inputsType, pointerTo, loopParameter, readsLoans, storeType, typeOf1, valueType } from "./typing.js";
+import { changesLoans, contentType, frameType, inputsType, pointerTo, loopParameter, readsLoans, storeType, typeOf1, usesOrigin, valueType } from "./typing.js";
 
 function arrowOf(link: Link, body: uint32): Id<ClosureKey> | null {
     const first = link.layout.bodies.instances;
     return body < first ? null : new Id<ClosureKey>(body - first);
+}
+
+// Ask the same native type constructors as the fields. Type arguments of
+// nominal types count, even where the source operation was a scalar read.
+function includeType(origins: mut<FrameOrigins>, index: uint32, link: Link, type: Id<Type>): void {
+    if (usesOrigin(link, type, false)) origins.reads.replace(index, 1);
+    if (usesOrigin(link, type, true)) origins.changes.replace(index, 1);
+}
+
+function storedOrigins(link: mut<Link>, source: Source, plan: Plan, origins: mut<FrameOrigins>, parents: mut<Graph>): void {
+    const step = origins.index(source.body, false);
+    const inputs = origins.index(source.body, true);
+    const inner = valueType(link, innerType(source));
+    includeType(origins, step, link, inner);
+    const arrow = arrowOf(link, source.body);
+    if (arrow !== null && captureCount(source.program, arrow) !== 0) {
+        const pointer = environmentPointer(link, arrow);
+        includeType(origins, step, link, pointer);
+        includeType(origins, inputs, link, pointer);
+    }
+    for (let i: uint32 = 0; i < source.code.body.inputs.count; i += 1) {
+        const row = source.slot(inputSlot(source, i));
+        const type = contentType(link, row.type, row.content);
+        includeType(origins, inputs, link, type);
+    }
+    for (let i: uint32 = 0; i < source.code.body.slotCount(); i += 1) {
+        const slot = new Id<Slot>(i);
+        if (!plan.homes.field(slot)) continue;
+        const row = source.slot(slot);
+        const type = contentType(link, row.type, row.content);
+        includeType(origins, step, link, type);
+    }
+    for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
+        const op = source.code.body.row(id).operation;
+        if (is<ClosureBuild>(op) && op.captures.count !== 0 && !source.layout.environments.block(op.body)) {
+            const type = environmentType(link, op.body);
+            includeType(origins, step, link, type);
+        }
+        if (!is<Call>(op)) continue;
+        const child = childOf(link, source, id, op);
+        if (child === null) continue;
+        parents.connect(origins.index(child.body, child.pending), step);
+        if (child.request) parents.connect(origins.index(child.body, false), step);
+    }
+}
+
+// Type requests here are private to planning. They neither cause imports
+// nor force the emission of descriptors in a module of the output.
+export function frameOrigins(link: mut<Link>, program: Program, layout: Layout): FrameOrigins {
+    const count = layout.bodies.count;
+    let origins = new FrameOrigins(count);
+    let parents = new Graph(count * 2);
+    for (let body: uint32 = 0; body < count; body += 1) {
+        if (!link.names.frames.has(body)) continue;
+        const code: borrow<Verified> = layout.bodies.code(program, body);
+        let source = new Source(program, layout, code, body);
+        const plan = planBody(source, link);
+        storedOrigins(link, source, plan, origins, parents);
+    }
+    parents.spread(origins.reads);
+    parents.spread(origins.changes);
+    return move(origins);
 }
 
 // The fields for the slots that live across a point, and for the inputs.
@@ -141,7 +207,7 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
         methods.append(link.tree.methods.add(drop));
     }
     const trait = link.runtime(source.looped ? runtimeSuspended : runtimeStepped);
-    const form = new StructForm(link.layout.frameReads(source.body), link.layout.frameChanges(source.body), copyNever, null, trait);
+    const form = new StructForm(link.names.frames.origins.reading(source.body, false), link.names.frames.origins.changing(source.body, false), copyNever, null, trait);
     const binding = link.frame(source.body);
     const all = link.tree.fields.run(rows);
     const steps = link.tree.methods.run(methods);
@@ -242,7 +308,7 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     const open = start(link, source, fields, incoming);
     methods.append(link.tree.methods.add(open));
     const trait = link.runtime(runtimeUnopened);
-    const shape = new StructForm(link.layout.frameReads(body), link.layout.frameChanges(body), copyNever, end, trait);
+    const shape = new StructForm(link.names.frames.origins.reading(body, true), link.names.frames.origins.changing(body, true), copyNever, end, trait);
     const name = link.inputsAt(index);
     const stored = link.tree.fields.run(rows);
     const entries = link.tree.methods.run(methods);
@@ -316,7 +382,7 @@ function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incomi
 // A nested visitor can capture this address for the step, but cannot capture a frame with wildcard origins.
 function stepPlace(frame: mut<Frame>, source: Source, self: Id<Binding>, form: Id<Type>): ExpressionId {
     const place = reference(frame.link.tree, self);
-    if (!source.visits || !(source.layout.frameReads(source.body) || source.layout.frameChanges(source.body))) return place;
+    if (!source.visits || frame.link.tree.types.at(form).inputs.count === 0) return place;
     const address = runtimeCall(frame.link, runtimeAddressof, place);
     const type = frame.link.runtimeType(runtimeAddress);
     const at = frame.keep(address, type);
