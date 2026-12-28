@@ -244,6 +244,19 @@ Read UTF-8 by scalar boundary. Use part 24, Tables of Unicode, for case and trim
 
 **`Position`** has the text and the offset in bytes. An offset is always at the beginning of a character. A position of an unequal text fails with the fault of the language. The comparison of two texts looks at the two addresses and counts first, and at the bytes only if these differ. `next`, `previous`, `after`, `code`, `find`, `findLast`, `offset16` and `at16` are functions of `runtime/text/position`. Retain both source claims even for two local searches of the same receiver. Check the sources and bounds order at the original operations.
 
+For R15 read shared part 24 §5 `textWalks(program, code)` once per
+body. A non-null `source(slot)` identifies an unchanged borrowed text
+throughout the walk. Represent that position locally by a byte offset
+of type `usize` and a nullable holder by `Option<usize>`. Keep absence
+distinct from the boundary just past the last scalar. Copies, projections
+and assignments use the same representation. Evaluate each input once
+in the original order. Start at zero and end at the UTF-8 byte length.
+Read the first scalar of the suffix for `code` and `next`. For `previous`
+read the last scalar of the prefix. Add or subtract that scalar's UTF-8
+width only on success. No scalar gives absence. A null proof leaves the
+complete position and all checks in place. Check both paths in
+`test/output/offsets.test.mjs`.
+
 Use `number_text` for Join and Parse under part 0, Results. Keep the original numeric format through formatting and round from digits directly to that format.
 
 ## 8. Maps and sets
