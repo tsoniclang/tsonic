@@ -10,6 +10,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | --- | --- | --- |
 | program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
 | program/reads/chain | Prove a common observation and distinct alternatives of consecutive choices | Native case labels or jumps |
+| program/reads/text-walks | Prove the stable text of a connected set of local position holders | Native offset representation and access to another text |
 | program/reads/guard | Identify a checked loop guard at its original phase | Choosing native loop syntax |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
@@ -384,6 +385,14 @@ Use `Nesting.presence(program, code, operation)` on a reached operation. The ans
 Follow the verified occurrences of each slot before pruning silent operations. Require a single whole definition, one consumer, no retained action and no use across suspension. Follow only whole copies, moves, read loans and whole installations with the same type. Count every use including selectors for entry, key and index access. A second observer, mutable loan, part, return, captured value or other use stops the proof. Do not erase a position check with an explicit start or the checks of a map access. A result with no observer also gives no grant.
 
 Preserve the direction of the test and any Boolean negation. Keep the receiver and needle or key evaluated once in their given order at the original search, including empty-text, equality and failure behavior. Preserve every intermediate installation, guard, end and dependency that still matters. Permission to place a search at the test is a separate query.
+
+### The text of a position walk
+
+`textWalks(program, code).source(slot)` gives a SlotId or null. A positive answer proves that every present position held here refers to that same read input of type string, unchanged and alive throughout this synchronous body. For example, `let p: Position | null = text.start` followed by `while (p !== null) { p = p.next() }` can use an offset into the borrowed input. Preserve absence, the last boundary, code points and step direction. Preserve every evaluation and end. Null keeps the ordinary representation.
+
+Connect whole local and temporary holders of Position or its optional form through read loans, copies, moves, optional widening, installation, and the results of next and previous. Include the checked projection of the present arm. Consider all reached writes and reads, including loop backs and branch joins. Start or end of the original input supplies the source. A test of presence and a read of code observe the value. Require one source identity throughout each connected group and account for every supplier and observer. Reject a group with a different source, a mutable loan, unknown input or call, escaping result or capture, aggregate storage or other use. Give no grant across suspension.
+
+The source is the stable input itself, never a temporary loan to it. A replaceable local text cannot supply this proof. A position that survives its source's replacement keeps its own earlier text. The grant covers the listed local operations only. Keep [part 18](18-text-and-maps.md#2-places-in-a-text) checks when an operation uses a position with another text. Do not derive permission from matching expressions, names or text contents. Test both directions, nullable reassignment, separate walks, distinct sources at a join, replacement, return, captures and other calls.
 
 ### Ordered choices
 
