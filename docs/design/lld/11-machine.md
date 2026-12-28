@@ -108,10 +108,11 @@ exchange. A Through bound and a two-result Split stay separate.
 
 Read exactly selection.driver. Start names the one synchronous wrapper
 instance. Absent start enters the selected main directly. Library entry
-uses the exported signature and caller executor. Resolve suspend,
+uses the exported signature and caller executor. Resolve
 uncaught, host and claim by their ExternalIds to the selected adapters.
 A present slot has exactly one link, absent slots cause no discovery.
-Suspend installs the returned stop action on the frame. Uncaught consumes
+A suspension call uses its own external adapter and effects.needsExecutor.
+The driver carries the closed executor type. Uncaught consumes
 the pending failure. Host preserves the payload. Claim takes exclusive
 access and can succeed once. Supply the same hidden executor only when
 the closed effect or selection.needsExecutor(body) says so, including
