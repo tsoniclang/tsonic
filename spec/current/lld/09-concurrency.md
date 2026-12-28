@@ -223,6 +223,64 @@ Only wake may run on another thread. No token reuse while an earlier notificatio
 Keep registrations across waits. Use a persistent kernel set for many connections, with epoll on Linux and kqueue on macOS. A poll implementation of the same persistent registrations may supply the initial wait. No timer polling or worker per endpoint. At shutdown first stop new posts, wake the executor, detach registrations and finish pending callbacks before releasing leases and closing the wait and wake pair. The order holds through failure. Check a post racing sleep, two directions in one batch, timeout and cancellation together, descriptor reuse, a full wake pipe, a regular file, watch, child, pipe and socket. Ensure no first byte disappears.
 
 
+### Scoped threads
+
+`scope` from `lang:threads` takes a synchronous function returning `void`.
+Call it exactly once with a fresh, unnameable group token. A token is a
+non-owning capability tied to that invocation. It has the single operation
+`spawn(job): void`. The token is usable only as that receiver in its
+declaring body. A nested scope has its own token and cleanup. Check the
+binding, including imported aliases, before granting these rights.
+No constructed token, storing, returning, capturing, suspending with it
+or passing it elsewhere is valid. Report an escaping token at the use
+(ORIGIN02). The scope and each launch can fail.
+
+A job is a synchronous function from no inputs to `void`. Give the worker
+exclusive use for one invocation. A plain arrow can borrow, including a
+write loan. `move` transfers its owned captures. For each captured path,
+prove the backing outlives the join, any borrowed read is `Shareable` and
+any exclusive access or transferred owner is `Sendable`. Apply these
+requirements to the referent of a slice, its element operations and
+cleanup. Check the reachable worker calls and releases. A guard, a
+thread-bound value or unproved worker operation gives SEND01. The scoped
+rule cannot justify a return containing a loan or retention in an
+unscoped worker.
+
+Use [the existing split proof](17-arrays.md#9-split) at each launch.
+Keep each borrowed region live from handoff to join, including on loop
+backedges, catch paths and conditional launches. Refuse an overlapping
+access (LOAN02), relocation or destruction of backing, and storage that
+can die before join. A second launch on the same mutable half conflicts
+even if the first worker might have finished. A distinct half remains
+accessible. No copying of elements, partition by address comparison or
+additional bounds check follows from launching.
+
+**Execution and failure.** Evaluate the scope argument once. Create the
+group before invoking the body. For each launch evaluate the receiver,
+then the job, once. Reserve registration before handing off. A failed start
+has no started job, ends its prepared inputs exactly once and raises at
+the launch. After handoff the group is responsible even if the job finishes
+before `spawn` returns. The worker finishes its owned inputs before
+publishing its outcome. Never retry a possibly started job.
+
+On normal completion or failure of the body, join every registered worker.
+Local cleanup inside the body is ordinary cleanup. A loan into a local
+whose cleanup precedes the join is invalid. Join is synchronous and does
+not invoke the language task executor. Completion synchronizes with the
+caller before ending the loans. No catch outside the group can run first.
+Preserve the first failed worker in registration order, regardless of finish
+order. Settle and release all other outcomes under [part 8](08-failure.md).
+The group has one failing cleanup result. It replaces a pending body error
+by the ordinary cleanup rule. Without a failed worker resume the pending
+body result or error. Release the parent environment after joining. Refuse
+a reached scoped launch on JavaScript without a thread provider
+(`JS_PROVIDER`). Never simulate a launch by running the job inline.
+
+Test a split at zero, at count and in the middle, bad bounds before
+launch, overlapping writes, a parent failure after launch, a failed second
+start, reverse completion of failing workers, late cleanup and nested
+groups. Check that all writes are visible and every owner ends once.
+
 ### Qualified values
 
 A qualified value has one interface or function type and a nonempty set

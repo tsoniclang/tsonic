@@ -141,7 +141,7 @@ list or claim one of its roles.
 | `lang:sequences` | `Sequence`, `AsyncSequence`, `Index`, `Indexed` |
 | `lang:text` | `RegExp`, `Match`, `Position` |
 | `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `lang:threads` | `Mutex`, `Atomic`, `Condition` |
+| `lang:threads` | `Mutex`, `Atomic`, `Condition`, `scope` |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
@@ -562,6 +562,33 @@ this class. All the conditions of that claim must hold. They govern only
 the capability. `Wrapper<Local, int32>` remains a legal type when `Local`
 cannot be sent. Conditions are allowed only inside `Unsafe` in a class
 claim. The compiler never infers a weaker condition from the fields.
+
+### Scoped threads
+
+Use [`scope`](lld/09-concurrency.md#scoped-threads) to lend data to a
+thread that must finish before the call returns. The argument receives a
+temporary capability to start work. Each `spawn` registers one job. The
+caller can work on the other half while the job runs.
+
+```ts
+import { scope } from "lang:threads";
+
+function fill(data: mut<Slice<int32>>): void {
+    if (data.count > 0) { data[0] = 1; }
+}
+function both(data: mut<Slice<int32>>, n: uint32): void {
+    let [left, right]: mut<Slice<int32>> = data.split(n);
+    scope(s => {
+        s.spawn(() => fill(left));
+        fill(right);
+    });
+}
+```
+
+The same call with `fill(left)` on both paths is a conflicting loan.
+Returning the scope token or capturing it in a worker is invalid. Every
+started worker finishes before a failure leaves the scope. No handle can
+be detached. Use an [owned job](lld/16-our-libraries.md) for independent work.
 
 ### Waiting for a predicate
 

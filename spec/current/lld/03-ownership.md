@@ -282,6 +282,15 @@ At every loop header accept the initial state and each reachable back edge, incl
 
 ## [5. Loans](details/03-loans.md#5-loans)
 
+### Scoped worker loans
+
+At [a scoped launch](09-concurrency.md#scoped-threads), carry the actual
+loan paths of the job into the live grants of its group. Require each
+support on every path up to and including the join, even after the last
+ordinary use. End the grants at that join on success and failure. Preserve
+the existing disjoint halves of a successful `split` through reborrows and
+closure captures. A shared origin alone does not prove overlap or separation.
+
 ## 6. Tests
 
 - Each row above and each expected code, position and related position in the [comparison inventory](12-cases.md#6-whole-projects).
