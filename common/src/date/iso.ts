@@ -1,5 +1,4 @@
-import { Position } from "lang:text";
-
+import { Position, characterCount, end, start } from "../text";
 // ISO 8601 parsing and writing for Date.
 
 import { inRange, signedYearDigits } from "./range";
@@ -15,7 +14,7 @@ class Place {
     }
 
     atEnd(): boolean {
-        return this.pos === this.text.end;
+        return this.pos === this.text.end();
     }
 
     consume(this: mut<Place>, ch: string): boolean {
@@ -26,7 +25,7 @@ class Place {
     }
 
     digit(this: mut<Place>): int32 | null {
-        const c = this.pos.code;
+        const c = this.pos.code();
         const next = this.pos.next();
         if (c === null || next === null || c < char("0").code || c > char("9").code) return null;
         this.pos = next;
@@ -115,7 +114,7 @@ function finishDate(year: int32, month: int32, day: int32): int64 | null {
 }
 
 export function parse(text: string): int64 | null {
-    let place = new Place(text, text.start);
+    let place = new Place(text, text.start());
     const year = readYear(place);
     if (year === null) return null;
     if (!place.consume("-")) return null;
@@ -151,7 +150,7 @@ export function parse(text: string): int64 | null {
 
 export function padded(value: int32, width: uint32): string {
     let text = `${value}`;
-    while (text.characterCount < width) text = "0" + text;
+    while (text.characterCount() < width) text = "0" + text;
     return text;
 }
 

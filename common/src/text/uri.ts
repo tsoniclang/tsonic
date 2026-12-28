@@ -1,3 +1,4 @@
+import { fromBytes } from "../text";
 import { addEscape, escapedByte, hexDigit, hexValue } from "./hex";
 import { addUtf8 } from "./utf8";
 import { leadSurrogate, pairedCharacter, trailSurrogate } from "./utf16";
@@ -18,7 +19,7 @@ function isMark(c: uint32): boolean {
 }
 
 function textOf(bytes: Slice<uint8>): string {
-    const text = string.fromBytes(bytes);
+    const text = fromBytes(bytes);
     if (text === null) throw new Error("URI malformed");
     return text;
 }
@@ -28,7 +29,7 @@ export function encodeURI(text: string): string {
     let out: uint8[] = [];
     for (const b of source) {
         const c = uint32(b);
-        if (isLetterOrDigit(c) || isMark(c) || isReserved(c)) out.add(b);
+        if (isLetterOrDigit(c) || isMark(c) || isReserved(c)) out.push(b);
         else addEscape(out, b);
     }
     return textOf(out);
@@ -38,18 +39,18 @@ export function decodeURI(text: string): string {
     const source = text.toBytes();
     let out: uint8[] = [];
     let i: uint32 = 0;
-    while (i < source.count) {
+    while (i < source.len()) {
         if (source[i] !== 0x25) {
-            out.add(source[i]);
+            out.push(source[i]);
             i += 1;
             continue;
         }
         const value = escapedByte(source, i);
         if (value < 0) throw new Error("URI malformed");
         if (value < 128 && isReserved(uint32(value))) {
-            for (const b of source.slice(i, i + 3)) out.add(b);
+            for (const b of source.slice(i, i + 3)) out.push(b);
         } else {
-            out.add(uint8(value));
+            out.push(uint8(value));
         }
         i += 3;
     }
@@ -57,12 +58,12 @@ export function decodeURI(text: string): string {
 }
 
 function addUnitEscape(out: mut<uint8[]>, unit: uint32): void {
-    out.add(0x25);
-    out.add(0x75);
-    out.add(hexDigit(unit >> 12));
-    out.add(hexDigit((unit >> 8) & 0x0F));
-    out.add(hexDigit((unit >> 4) & 0x0F));
-    out.add(hexDigit(unit & 0x0F));
+    out.push(0x25);
+    out.push(0x75);
+    out.push(hexDigit(unit >> 12));
+    out.push(hexDigit((unit >> 8) & 0x0F));
+    out.push(hexDigit((unit >> 4) & 0x0F));
+    out.push(hexDigit(unit & 0x0F));
 }
 
 export function escape(text: string): string {
@@ -70,7 +71,7 @@ export function escape(text: string): string {
     for (const c of text) {
         if (isLetterOrDigit(c.code) || c.code === char("@").code || c.code === char("*").code || c.code === char("_").code || c.code === char("+").code
             || c.code === char("-").code || c.code === char(".").code || c.code === char("/").code) {
-            out.add(uint8(c.code));
+            out.push(uint8(c.code));
         } else if (c.code < 256) {
             addEscape(out, uint8(c.code));
         } else if (c.code < 0x10000) {
@@ -95,7 +96,7 @@ class Unit {
 
 // The unit of UTF-16 that the old escape at source[at] stands for, or null if there is none.
 function unitAt(source: Slice<uint8>, at: uint32): Unit | null {
-    if (source.count - at >= 6 && source[at] === 0x25 && source[at + 1] === 0x75) {
+    if (source.len() - at >= 6 && source[at] === 0x25 && source[at + 1] === 0x75) {
         let value: uint32 = 0;
         for (const b of source.slice(at + 2, at + 6)) {
             const digit = hexValue(uint32(b));
@@ -115,17 +116,17 @@ export function unescape(text: string): string {
     const source = text.toBytes();
     let out: uint8[] = [];
     let i: uint32 = 0;
-    while (i < source.count) {
+    while (i < source.len()) {
         const unit = unitAt(source, i);
         if (unit === null) {
-            out.add(source[i]);
+            out.push(source[i]);
             i += 1;
             continue;
         }
         let c = unit.value;
         i += unit.length;
         if (c >= 0xD800 && c <= 0xDFFF) {
-            const next = i < source.count ? unitAt(source, i) : null;
+            const next = i < source.len() ? unitAt(source, i) : null;
             if (c >= 0xDC00 || next === null || next.value < 0xDC00 || next.value > 0xDFFF) {
                 throw new Error("URI malformed");
             }

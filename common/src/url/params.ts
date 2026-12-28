@@ -1,27 +1,29 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "../atomic";
+import { Rc } from "../rc";
+import { start } from "../text";
 import { URLSearchParamsEntry, parseForm, writeForm } from "./query";
 import { removeName, setName, sortByName } from "./list";
 
 export function standalone(text: string): URLSearchParamsEntry[] {
-    return parseForm(text.slice(text.start.after("?") ?? text.start));
+    return parseForm(text.slice(text.start().after("?") ?? text.start()));
 }
 
 export class Parameters {
     list: URLSearchParamsEntry[];
-    private readonly changed: Shared<Atomic<boolean>> | null;
+    private readonly changed: Rc<Atomic<boolean>> | null;
 
-    constructor(entries: owned<URLSearchParamsEntry[]>, changed: Shared<Atomic<boolean>> | null) {
+    constructor(entries: owned<URLSearchParamsEntry[]>, changed: Rc<Atomic<boolean>> | null) {
         this.list = move(entries);
-        this.changed = copy(changed);
+        this.changed = changed.clone();
     }
 
     private edited(): void {
-        const flag: borrow<Shared<Atomic<boolean>> | null> = this.changed;
+        const flag: borrow<Rc<Atomic<boolean>> | null> = this.changed;
         if (flag !== null) flag.value.store(true);
     }
 
     append(this: mut<Parameters>, name: string, value: string): void {
-        this.list.add(new URLSearchParamsEntry(name, value));
+        this.list.push(new URLSearchParamsEntry(name, value));
         this.edited();
     }
 
@@ -37,7 +39,7 @@ export class Parameters {
 
     getAll(name: string): string[] {
         let values: string[] = [];
-        for (const entry of this.list) if (entry.name === name) values.add(entry.value);
+        for (const entry of this.list) if (entry.name === name) values.push(entry.value);
         return move(values);
     }
 
@@ -58,17 +60,17 @@ export class Parameters {
         this.edited();
     }
 
-    size(): uint32 { return this.list.count; }
+    size(): uint32 { return this.list.len(); }
 
     keys(): string[] {
         let keys: string[] = [];
-        for (const entry of this.list) keys.add(entry.name);
+        for (const entry of this.list) keys.push(entry.name);
         return move(keys);
     }
 
     values(): string[] {
         let values: string[] = [];
-        for (const entry of this.list) values.add(entry.value);
+        for (const entry of this.list) values.push(entry.value);
         return move(values);
     }
 

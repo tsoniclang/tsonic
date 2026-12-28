@@ -1,3 +1,4 @@
+import { end, isEmpty, start as textStart } from "../text";
 import { words } from "../text/tables";
 import { directions, joins, marks } from "./data";
 import { Normalization, lookup } from "./normalize";
@@ -18,7 +19,7 @@ class Checks {
 
     private side(label: Slice<uint32>, index: uint32, left: boolean): boolean {
         let i = index;
-        while (left ? i !== 0 : i + 1 < label.count) {
+        while (left ? i !== 0 : i + 1 < label.len()) {
             i = left ? i - 1 : i + 1;
             const kind = lookup(this.joining, label[i], 0);
             if (kind === char("T").code) continue;
@@ -28,14 +29,14 @@ class Checks {
     }
 
     valid(text: string): boolean {
-        if (text.isEmpty) return true;
-        if (lookup(this.mark, text.start.code ?? 0, 0) !== 0 || text.startsWith("xn--")) return false;
+        if (text.isEmpty()) return true;
+        if (lookup(this.mark, text.textStart().code() ?? 0, 0) !== 0 || text.startsWith("xn--")) return false;
         let label: uint32[] = [];
         for (const c of text) {
             if (c.code === char(".").code || !this.normalization.valid(c.code)) return false;
-            label.add(c.code);
+            label.push(c.code);
         }
-        for (let i: uint32 = 0; i < label.count; i += 1) {
+        for (let i: uint32 = 0; i < label.len(); i += 1) {
             const c = label[i];
             if (c !== 0x200c && c !== 0x200d) continue;
             if (i !== 0 && this.normalization.order(label[i - 1]) === 9) continue;
@@ -54,8 +55,8 @@ class Checks {
     }
 
     direction(label: string): boolean {
-        if (label.isEmpty) return true;
-        const first = lookup(this.bidi, label.start.code ?? 0, 0);
+        if (label.isEmpty()) return true;
+        const first = lookup(this.bidi, label.textStart().code() ?? 0, 0);
         if (first > 2) return false;
         const rtl = first !== 0;
         let european = false;
@@ -82,8 +83,8 @@ function convert(domain: string, ascii: boolean): string | null {
     for (const source of mapped.split(".")) {
         let label = source;
         if (source.startsWith("xn--")) {
-            const start = source.start.after("xn--") ?? source.end;
-            const decoded = decode(source.slice(start, source.end));
+            const start = source.textStart().after("xn--") ?? source.end();
+            const decoded = decode(source.slice(start, source.end()));
             if (decoded === null) return null;
             const normalized = checks.normalization.domain(decoded);
             if (normalized === null || normalized !== decoded) return null;
@@ -91,12 +92,12 @@ function convert(domain: string, ascii: boolean): string | null {
         }
         if (!checks.valid(label)) return null;
         if (checks.bidirectional(label)) bidi = true;
-        labels.add(label);
+        labels.push(label);
     }
     let output: string[] = [];
     for (const label of labels) {
         if (bidi && !checks.direction(label)) return null;
-        output.add(ascii ? encode(label) : label);
+        output.push(ascii ? encode(label) : label);
     }
     return output.join(".");
 }

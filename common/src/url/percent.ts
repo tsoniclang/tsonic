@@ -1,3 +1,4 @@
+import { fromBytes } from "../text";
 // Owns the percent-encode sets of the URL Standard.
 import { addEscape, escapedByte } from "../text/hex";
 import { addUtf8, decodeUtf8, finishUtf8, Utf8State } from "../text/utf8";
@@ -42,7 +43,7 @@ function isEncoded(c: uint32, set: int32): boolean {
 // Appends a character, as UTF-8 and escaped if it is in the set.
 export function addEncoded(out: mut<uint8[]>, c: uint32, set: int32): void {
     if (!isEncoded(c, set)) {
-        out.add(uint8(c));
+        out.push(uint8(c));
         return;
     }
     let bytes: uint8[] = [];
@@ -51,7 +52,7 @@ export function addEncoded(out: mut<uint8[]>, c: uint32, set: int32): void {
 }
 
 export function textOfBytes(bytes: Slice<uint8>): string {
-    const text = string.fromBytes(bytes);
+    const text = fromBytes(bytes);
     if (text === null) throw new Error("ERR_INVALID_URL: Invalid URL");
     return text;
 }
@@ -65,13 +66,13 @@ export function encodeText(text: string, set: int32): string {
 export function percentBytes(source: Slice<uint8>): uint8[] {
     let bytes: uint8[] = [];
     let i: uint32 = 0;
-    while (i < source.count) {
+    while (i < source.len()) {
         const value = escapedByte(source, i);
         if (value < 0) {
-            bytes.add(source[i]);
+            bytes.push(source[i]);
             i += 1;
         } else {
-            bytes.add(uint8(value));
+            bytes.push(uint8(value));
             i += 3;
         }
     }

@@ -1,3 +1,4 @@
+import { byteCount, characterCount, end, fromBytes, isEmpty } from "./text";
 import { encodingName } from "./text/encoding";
 import { decodeBuffer, encodeBytes } from "./text/base64";
 import { Utf8State, addUtf8, decodeUtf8, finishUtf8, replacement } from "./text/utf8";
@@ -11,19 +12,19 @@ export function isAsciiBytes(data: Slice<uint8>): boolean {
 }
 
 export function isUtf8Bytes(data: Slice<uint8>): boolean {
-    return string.fromBytes(data) !== null;
+    return fromBytes(data) !== null;
 }
 
 export function byteLengthText(text: string, encoding: string): uint32 {
     const name = encodingName(encoding);
-    if (name === "ascii" || name === "latin1") return text.characterCount;
-    if (name === "utf16le") return text.offset16(text.end) * 2;
-    if (name === "hex") return text.byteCount / 2;
+    if (name === "ascii" || name === "latin1") return text.characterCount();
+    if (name === "utf16le") return text.offset16(text.end()) * 2;
+    if (name === "hex") return text.byteCount() / 2;
     if (name === "base64" || name === "base64url") {
         const padding: uint32 = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
-        return uint32(uint64(text.byteCount - padding) * 3 / 4);
+        return uint32(uint64(text.byteCount() - padding) * 3 / 4);
     }
-    return text.byteCount;
+    return text.byteCount();
 }
 
 function hex(c: uint32): uint32 {
@@ -34,8 +35,8 @@ function hex(c: uint32): uint32 {
 }
 
 function unit(out: mut<uint8[]>, code: uint32): void {
-    out.add(uint8(code));
-    out.add(uint8(code >> 8));
+    out.push(uint8(code));
+    out.push(uint8(code >> 8));
 }
 
 function emit(out: mut<uint8[]>, code: uint32, name: string, transcode: boolean): void {
@@ -48,14 +49,14 @@ function emit(out: mut<uint8[]>, code: uint32, name: string, transcode: boolean)
     } else if (name === "utf8") addUtf8(out, code);
     else {
         const limit: uint32 = name === "ascii" ? 127 : 255;
-        out.add(transcode && code > limit ? 63 : uint8(code));
+        out.push(transcode && code > limit ? 63 : uint8(code));
     }
 }
 
 export function encodeText(text: string, encoding: string): uint8[] {
     const name = encodingName(encoding);
     if (name === "base64" || name === "base64url") return decodeBuffer(text);
-    if (name === "utf8" || name.isEmpty) return text.toBytes();
+    if (name === "utf8" || name.isEmpty()) return text.toBytes();
     let out: uint8[] = [];
     if (name === "hex") {
         let first: uint32 = 16;
@@ -64,7 +65,7 @@ export function encodeText(text: string, encoding: string): uint8[] {
             if (digit === 16) break;
             if (first === 16) first = digit;
             else {
-                out.add(uint8(first * 16 + digit));
+                out.push(uint8(first * 16 + digit));
                 first = 16;
             }
         }
@@ -75,14 +76,14 @@ export function encodeText(text: string, encoding: string): uint8[] {
 }
 
 function utf8(data: Slice<uint8>, strict: boolean): string {
-    const text = string.fromBytes(data);
+    const text = fromBytes(data);
     if (text !== null) return text;
     if (strict) throw new Error("U_INVALID_CHAR_FOUND: invalid UTF-8 source");
     let state = new Utf8State();
     let bytes: uint8[] = [];
     decodeUtf8(state, data, false, bytes);
     finishUtf8(state, false, bytes);
-    return string.fromBytes(bytes) ?? "";
+    return fromBytes(bytes) ?? "";
 }
 
 function read(data: Slice<uint8>, at: uint32): uint32 {
@@ -90,12 +91,12 @@ function read(data: Slice<uint8>, at: uint32): uint32 {
 }
 
 function utf16(data: Slice<uint8>, to: string, strict: boolean, out: mut<uint8[]>): void {
-    if (data.count === 1 && strict) throw new Error("U_INVALID_CHAR_FOUND: incomplete UTF-16LE source");
+    if (data.len() === 1 && strict) throw new Error("U_INVALID_CHAR_FOUND: incomplete UTF-16LE source");
     let i: uint32 = 0;
-    while (data.count - i >= 2) {
+    while (data.len() - i >= 2) {
         let c = read(data, i);
         i += 2;
-        if (c >= 0xd800 && c <= 0xdbff && data.count - i >= 2) {
+        if (c >= 0xd800 && c <= 0xdbff && data.len() - i >= 2) {
             const low = read(data, i);
             if (low >= 0xdc00 && low <= 0xdfff) {
                 c = 0x10000 + (c - 0xd800) * 1024 + low - 0xdc00;
@@ -108,7 +109,7 @@ function utf16(data: Slice<uint8>, to: string, strict: boolean, out: mut<uint8[]
         }
         emit(out, c, to, true);
     }
-    if (i !== data.count && to === "utf16le") emit(out, replacement, to, true);
+    if (i !== data.len() && to === "utf16le") emit(out, replacement, to, true);
 }
 
 function valid(name: string): boolean {
@@ -116,7 +117,7 @@ function valid(name: string): boolean {
 }
 
 export function transcodeBytes(data: Slice<uint8>, source: string, destination: string): uint8[] {
-    if (data.count === 0) return [];
+    if (data.len() === 0) return [];
     const from = encodingName(source);
     const to = encodingName(destination);
     if (!valid(from) || !valid(to)) throw new Error("U_ILLEGAL_ARGUMENT_ERROR: unsupported transcoding");
@@ -140,18 +141,18 @@ function hexDigit(value: uint8): uint8 {
 
 function decode(data: Slice<uint8>, name: string): string {
     if (name === "base64" || name === "base64url") return encodeBytes(data, name === "base64url");
-    if (name === "utf8" || name.isEmpty) return utf8(data, false);
+    if (name === "utf8" || name.isEmpty()) return utf8(data, false);
     let out: uint8[] = [];
     if (name === "utf16le") utf16(data, "utf8", false, out);
     else if (name === "hex") {
         for (const byte of data) {
-            out.add(hexDigit(byte >> 4));
-            out.add(hexDigit(byte & 15));
+            out.push(hexDigit(byte >> 4));
+            out.push(hexDigit(byte & 15));
         }
     } else {
         for (const byte of data) addUtf8(out, uint32(name === "ascii" ? byte & 127 : byte));
     }
-    return string.fromBytes(out) ?? "";
+    return fromBytes(out) ?? "";
 }
 
 export function decodeBytes(data: Slice<uint8>, encoding: string): string {
@@ -170,17 +171,17 @@ export class NativeDecoder {
     }
 
     read(this: mut<NativeDecoder>, data: Slice<uint8>, final: boolean): string {
-        if (this.name === "utf8" || this.name.isEmpty) {
+        if (this.name === "utf8" || this.name.isEmpty()) {
             let out: uint8[] = [];
             decodeUtf8(this.state, data, false, out);
             if (final) finishUtf8(this.state, false, out);
-            return string.fromBytes(out) ?? "";
+            return fromBytes(out) ?? "";
         }
         if (this.name !== "base64" && this.name !== "base64url" && this.name !== "utf16le") {
             return decode(data, this.name);
         }
         const bytes = [...this.carry, ...data];
-        let end = bytes.count;
+        let end = bytes.len();
         if (!final) {
             if (this.name === "utf16le") {
                 end -= end % 2;

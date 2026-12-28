@@ -1,3 +1,4 @@
+import { characterCount, end, fromBytes, fromCode, start } from "../text";
 // RFC 3492. A scalar gap times a uint32 input length fits in uint64.
 function adapt(delta: uint64, size: uint64, initial: boolean): uint64 {
     let value = initial ? delta / 700 : delta / 2;
@@ -25,22 +26,22 @@ function write(bytes: mut<uint8[]>, value: uint64, bias: uint64): void {
     for (let k: uint64 = 36; ; k += 36) {
         const t = threshold(k, bias);
         if (n < t) {
-            bytes.add(symbol(n));
+            bytes.push(symbol(n));
             return;
         }
-        bytes.add(symbol(t + (n - t) % (36 - t)));
+        bytes.push(symbol(t + (n - t) % (36 - t)));
         n = (n - t) / (36 - t);
     }
 }
 
 export function encode(label: string): string {
     let bytes: uint8[] = [];
-    for (const c of label) if (c.code < 128) bytes.add(uint8(c.code));
-    const basic = uint64(bytes.count);
+    for (const c of label) if (c.code < 128) bytes.push(uint8(c.code));
+    const basic = uint64(bytes.len());
     let done = basic;
-    const total = uint64(label.characterCount);
+    const total = uint64(label.characterCount());
     if (done === total) return label;
-    if (basic !== 0) bytes.add(45);
+    if (basic !== 0) bytes.push(45);
     let bias: uint64 = 72;
     let delta: uint64 = 0;
     let next: uint32 = 128;
@@ -61,7 +62,7 @@ export function encode(label: string): string {
         delta += 1;
         next += 1;
     }
-    return "xn--" + (string.fromBytes(bytes) ?? "");
+    return "xn--" + (fromBytes(bytes) ?? "");
 }
 
 function digit(code: uint32): uint64 {
@@ -73,29 +74,29 @@ function digit(code: uint32): uint64 {
 export function decode(payload: string): string | null {
     let values: uint32[] = [];
     const delimiter = payload.findLast("-");
-    let at = payload.start;
+    let at = payload.start();
     if (delimiter !== null) {
         if (delimiter === at) return null;
         for (const c of payload.slice(at, delimiter)) {
             if (c.code >= 128) return null;
-            values.add(c.code);
+            values.push(c.code);
         }
-        at = delimiter.next() ?? payload.end;
+        at = delimiter.next() ?? payload.end();
     }
-    if (at === payload.end) return null;
+    if (at === payload.end()) return null;
     let bias: uint64 = 72;
     let next: uint64 = 128;
     let i: uint64 = 0;
-    while (at !== payload.end) {
+    while (at !== payload.end()) {
         const start = i;
-        const size = uint64(values.count) + 1;
+        const size = uint64(values.len()) + 1;
         const limit = (0x110000 - next) * size - 1;
         let weight: uint64 = 1;
         for (let k: uint64 = 36; ; k += 36) {
-            const value = digit(at.code ?? 0);
+            const value = digit(at.code() ?? 0);
             if (value === 36 || i > limit || value > (limit - i) / weight) return null;
             i += value * weight;
-            at = at.next() ?? payload.end;
+            at = at.next() ?? payload.end();
             const t = threshold(k, bias);
             if (value < t) break;
             if (weight > 0xffffffffffffffff / (36 - t)) return null;
@@ -109,6 +110,6 @@ export function decode(payload: string): string | null {
         i += 1;
     }
     let parts: string[] = [];
-    for (const c of values) parts.add(string.fromCode(c) ?? "");
+    for (const c of values) parts.push(fromCode(c) ?? "");
     return parts.join("");
 }

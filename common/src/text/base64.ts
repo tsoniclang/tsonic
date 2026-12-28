@@ -1,3 +1,4 @@
+import { fromBytes } from "../text";
 function symbol(digit: uint32, url: boolean): uint8 {
     if (digit < 26) return uint8(char("A").code + digit);
     if (digit < 52) return uint8(char("a").code + digit - 26);
@@ -15,12 +16,12 @@ export function encodeBytes(data: Slice<uint8>, url: boolean): string {
         bits += 8;
         while (bits >= 6) {
             bits -= 6;
-            result.add(symbol((pending >> bits) & 63, url));
+            result.push(symbol((pending >> bits) & 63, url));
         }
     }
-    if (bits !== 0) result.add(symbol((pending << (6 - bits)) & 63, url));
-    if (!url) while (result.count % 4 !== 0) result.add(61);
-    return string.fromBytes(result) ?? "";
+    if (bits !== 0) result.push(symbol((pending << (6 - bits)) & 63, url));
+    if (!url) while (result.len() % 4 !== 0) result.push(61);
+    return fromBytes(result) ?? "";
 }
 
 function digit(code: uint32, url: boolean, forgiving: boolean): uint32 {
@@ -52,7 +53,7 @@ function decode(text: string, url: boolean, forgiving: boolean): uint8[] | null 
         bits += 6;
         if (bits >= 8) {
             bits -= 8;
-            result.add(uint8(pending >> bits));
+            result.push(uint8(pending >> bits));
             pending &= (uint32(1) << bits) - 1;
         }
     }

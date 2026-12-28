@@ -1,3 +1,4 @@
+import { byteCount } from "../text";
 // Owns the reading of the input, the scheme, and the authority: user, password, host and port.
 import { parseHost } from "./address";
 import { addEncoded, textOfBytes, userinfoSet } from "./percent";
@@ -7,15 +8,15 @@ import { defaultPort, isSpecial, UrlRecord } from "./record";
 // The characters without tabs and line ends and, with `trim`, without the leading and trailing controls and spaces.
 export function cleaned(text: string, trim: boolean): uint32[] {
     let out: uint32[] = [];
-    out.reserve(text.byteCount);
+    out.reserve(text.byteCount());
     let keep: uint32 = 0;
     for (const c of text) {
         if (c.code === 9 || c.code === 10 || c.code === 13) continue;
-        if (trim && out.count === 0 && c.code <= 0x20) continue;
-        out.add(c.code);
-        if (c.code > 0x20) keep = out.count;
+        if (trim && out.len() === 0 && c.code <= 0x20) continue;
+        out.push(c.code);
+        if (c.code > 0x20) keep = out.len();
     }
-    while (trim && out.count > keep) {
+    while (trim && out.len() > keep) {
         const removed = out.pop();
     }
     return move(out);
@@ -28,38 +29,38 @@ function isSchemeCharacter(c: uint32): boolean {
 
 // The number of characters of the scheme in front of ':', or 0.
 export function schemeLength(input: Slice<uint32>): uint32 {
-    if (input.count === 0) return 0;
+    if (input.len() === 0) return 0;
     const first = input[0] | 32;
     if (first < char("a").code || first > char("z").code) return 0;
     let i: uint32 = 1;
-    while (i < input.count && isSchemeCharacter(input[i])) i += 1;
-    return i < input.count && input[i] === char(":").code ? i : 0;
+    while (i < input.len() && isSchemeCharacter(input[i])) i += 1;
+    return i < input.len() && input[i] === char(":").code ? i : 0;
 }
 
 export function schemeText(input: Slice<uint32>, length: uint32): string {
     let out: uint8[] = [];
     out.reserve(length);
     for (const c of input.slice(0, length)) {
-        out.add(uint8(c >= char("A").code && c <= char("Z").code ? c + 32 : c));
+        out.push(uint8(c >= char("A").code && c <= char("Z").code ? c + 32 : c));
     }
     return textOfBytes(out);
 }
 
 export function skipSlashes(input: Slice<uint32>, start: uint32): uint32 {
     let i = start;
-    while (i < input.count && (input[i] === char("/").code || input[i] === char("\\").code)) i += 1;
+    while (i < input.len() && (input[i] === char("/").code || input[i] === char("\\").code)) i += 1;
     return i;
 }
 
 // The end of a host and port: the first ':' outside of brackets, or the count.
 export function portColon(input: Slice<uint32>): uint32 {
     let brackets = false;
-    for (let i: uint32 = 0; i < input.count; i += 1) {
+    for (let i: uint32 = 0; i < input.len(); i += 1) {
         if (input[i] === char("[").code) brackets = true;
         else if (input[i] === char("]").code) brackets = false;
         else if (input[i] === char(":").code && !brackets) return i;
     }
-    return input.count;
+    return input.len();
 }
 
 // The port that the digits give, or -1 if they are too large.
@@ -73,7 +74,7 @@ export function portNumber(digits: Slice<uint32>): int32 {
 }
 
 function setPort(url: mut<UrlRecord>, digits: Slice<uint32>): boolean {
-    if (digits.count === 0) return true;
+    if (digits.len() === 0) return true;
     for (const c of digits) if (c < char("0").code || c > char("9").code) return false;
     const port = portNumber(digits);
     if (port < 0) return false;
@@ -101,7 +102,7 @@ export function parseAuthority(url: mut<UrlRecord>, input: Slice<uint32>, start:
     let hostStart = start;
     let end = start;
     let colonSeen = false;
-    while (end < input.count) {
+    while (end < input.len()) {
         const c = input[end];
         if (c === char("/").code || c === char("?").code || c === char("#").code || (special && c === char("\\").code)) break;
         if (c === char("@").code) {
@@ -115,12 +116,12 @@ export function parseAuthority(url: mut<UrlRecord>, input: Slice<uint32>, start:
         setUserinfo(url, input.slice(start, hostStart - 1));
     }
     const authority = input.slice(hostStart, end);
-    const colon = colonSeen ? portColon(authority) : authority.count;
-    if (colon === 0 && (special || colon < authority.count)) return false;
+    const colon = colonSeen ? portColon(authority) : authority.len();
+    if (colon === 0 && (special || colon < authority.len())) return false;
     const host = parseHost(authority.slice(0, colon), !special);
     if (host === null && colon > 0) return false;
     url.host = host ?? "";
-    if (colon < authority.count && !setPort(url, authority.slice(colon + 1))) return false;
+    if (colon < authority.len() && !setPort(url, authority.slice(colon + 1))) return false;
     parsePathStart(url, input, end);
     return true;
 }

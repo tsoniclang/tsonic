@@ -8,7 +8,7 @@ import {
 import { isSpecial, UrlRecord, originText, pathText } from "./record";
 
 function at(input: Slice<uint32>, i: uint32): uint32 {
-    return i < input.count ? input[i] : 0;
+    return i < input.len() ? input[i] : 0;
 }
 
 function isSlash(c: uint32, special: boolean): boolean {
@@ -19,7 +19,7 @@ function isSlash(c: uint32, special: boolean): boolean {
 function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32>, start: uint32): boolean {
     const special = isSpecial(url.scheme);
     const c = at(input, start);
-    const slash = start < input.count && isSlash(c, special);
+    const slash = start < input.len() && isSlash(c, special);
     if (slash && special && isSlash(at(input, start + 1), true)) {
         return parseAuthority(url, input, skipSlashes(input, start + 2));
     }
@@ -33,7 +33,7 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
         return true;
     }
     url.segments = [...base.segments];
-    if (start >= input.count) {
+    if (start >= input.len()) {
         url.query = base.query;
     } else if (c === char("?").code) {
         parseQuery(url, input, start + 1);
@@ -49,7 +49,7 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
 
 function parseFileHost(url: mut<UrlRecord>, input: Slice<uint32>, start: uint32): boolean {
     let end = start;
-    while (end < input.count && !isSlash(input[end], true) && input[end] !== char("?").code && input[end] !== char("#").code) {
+    while (end < input.len() && !isSlash(input[end], true) && input[end] !== char("?").code && input[end] !== char("#").code) {
         end += 1;
     }
     if (end - start === 2 && startsWithDriveLetter(input, start)) {
@@ -66,13 +66,13 @@ function parseFileHost(url: mut<UrlRecord>, input: Slice<uint32>, start: uint32)
 }
 
 function parseFileSlash(url: mut<UrlRecord>, base: UrlRecord | null, input: Slice<uint32>, start: uint32): boolean {
-    if (start < input.count && isSlash(input[start], true)) return parseFileHost(url, input, start + 1);
+    if (start < input.len() && isSlash(input[start], true)) return parseFileHost(url, input, start + 1);
     if (base !== null && base.scheme === "file") {
         url.host = base.host;
         if (!startsWithDriveLetter(input, start) && hasDrive(base.segments)) {
-            url.segments.add(47);
-            url.segments.add(base.segments[1]);
-            url.segments.add(58);
+            url.segments.push(47);
+            url.segments.push(base.segments[1]);
+            url.segments.push(58);
         }
     }
     parsePath(url, input, start, false);
@@ -84,7 +84,7 @@ function parseInFolder(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
     url.host = base.host;
     url.segments = [...base.segments];
     url.query = base.query;
-    if (start >= input.count) return;
+    if (start >= input.len()) return;
     const c = input[start];
     if (c === char("#").code) {
         parseFragment(url, input, start + 1);
@@ -102,7 +102,7 @@ function parseInFolder(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
 
 function parseFile(url: mut<UrlRecord>, base: UrlRecord | null, input: Slice<uint32>, start: uint32): boolean {
     url.host = "";
-    if (start < input.count && isSlash(input[start], true)) return parseFileSlash(url, base, input, start + 1);
+    if (start < input.len() && isSlash(input[start], true)) return parseFileSlash(url, base, input, start + 1);
     if (base !== null && base.scheme === "file") parseInFolder(url, base, input, start);
     else parsePath(url, input, start, false);
     return true;
@@ -144,7 +144,6 @@ export function parseUrl(text: string, base: UrlRecord | null): UrlRecord | null
     if (!parseAbsolute(url, base, input, length + 1)) return null;
     return move(url);
 }
-
 
 export function required(input: string, base: UrlRecord | null): UrlRecord {
     const parsed = parseUrl(input, base);

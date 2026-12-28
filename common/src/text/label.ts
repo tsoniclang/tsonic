@@ -1,8 +1,9 @@
+import { toLowercase } from "../text";
 // Owns the labels of the encodings that TextDecoder offers.
 
 // The canonical name for a label, or null. Labels are those of the Encoding Standard for the encodings that are offered.
 export function encodingOf(label: string): string | null {
-    const name = label.trim().lower();
+    const name = label.trim().toLowercase();
     if (name === "utf-8" || name === "utf8" || name === "unicode-1-1-utf-8" || name === "unicode11utf8"
         || name === "unicode20utf8" || name === "x-unicode20utf8") return "utf-8";
     if (name === "utf-16le" || name === "utf-16" || name === "ucs-2" || name === "unicode" || name === "csunicode"

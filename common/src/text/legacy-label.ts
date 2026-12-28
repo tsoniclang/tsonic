@@ -1,6 +1,7 @@
+import { toLowercase } from "../text";
 // Resolve a label after trying the standard Unicode and single-byte codecs.
 export function legacyLabel(label: string): string {
-    const name = label.trim().lower();
+    const name = label.trim().toLowercase();
     if (name === "866" || name === "cp866" || name === "csibm866"
         || name === "ibm866") return "ibm866";
     if (name === "csisolatin2" || name === "iso-8859-2" || name === "iso-ir-101"

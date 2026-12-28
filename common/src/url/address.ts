@@ -1,3 +1,4 @@
+import { isEmpty, toLowercase } from "../text";
 import { nativeDomainToAscii, nativeDomainToUnicode } from "./host";
 // Owns the host parser of the URL Standard.
 import { endsInNumber, parseIpv4 } from "./ipv4";
@@ -28,7 +29,7 @@ function isPlainDomain(domain: string): boolean {
 
 function toAscii(domain: string): string | null {
     if (isPlainDomain(domain)) {
-        const lower = domain.lower();
+        const lower = domain.toLowercase();
         if (!lower.startsWith("xn--") && !lower.contains(".xn--")) return lower;
     }
     if (domain.contains("\x00")) return null;
@@ -36,8 +37,8 @@ function toAscii(domain: string): string | null {
 }
 
 function bracketed(input: Slice<uint32>): string | null {
-    if (input.count < 2 || input[input.count - 1] !== char("]").code) return null;
-    return parseIpv6(input.slice(1, input.count - 1));
+    if (input.len() < 2 || input[input.len() - 1] !== char("]").code) return null;
+    return parseIpv6(input.slice(1, input.len() - 1));
 }
 
 function opaqueName(input: Slice<uint32>): string | null {
@@ -53,18 +54,18 @@ function encodedDomain(input: Slice<uint32>): string | null {
     let bytes: uint8[] = [];
     for (const c of input) addUtf8(bytes, c);
     const domain = toAscii(decodeText(bytes));
-    if (domain === null || domain.isEmpty) return null;
+    if (domain === null || domain.isEmpty()) return null;
     for (const c of domain) if (isForbiddenDomain(c.code)) return null;
     return endsInNumber(domain.toBytes()) ? parseIpv4(domain) : domain;
 }
 
 function domainName(input: Slice<uint32>): string | null {
     let bytes: uint8[] = [];
-    bytes.reserve(input.count);
+    bytes.reserve(input.len());
     for (const c of input) {
         if (c === char("%").code || c > 0x7F) return encodedDomain(input);
         if (isForbiddenDomain(c)) return null;
-        bytes.add(uint8(c >= char("A").code && c <= char("Z").code ? c + 32 : c));
+        bytes.push(uint8(c >= char("A").code && c <= char("Z").code ? c + 32 : c));
     }
     const domain = textOfBytes(bytes);
     if ((domain.startsWith("xn--") || domain.contains(".xn--")) && nativeDomainToAscii(domain) === null) return null;
@@ -73,8 +74,8 @@ function domainName(input: Slice<uint32>): string | null {
 
 // The host in its written form, or null if the text is no host. An opaque host is one of a scheme that is not special.
 export function parseHost(input: Slice<uint32>, opaque: boolean): string | null {
-    if (input.count > 0 && input[0] === char("[").code) return bracketed(input);
+    if (input.len() > 0 && input[0] === char("[").code) return bracketed(input);
     if (opaque) return opaqueName(input);
-    if (input.count === 0) return null;
+    if (input.len() === 0) return null;
     return domainName(input);
 }

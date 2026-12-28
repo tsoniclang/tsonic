@@ -14,14 +14,14 @@ export function hexValue(c: uint32): int32 {
 
 // Appends %XX with upper-case digits.
 export function addEscape(out: mut<uint8[]>, value: uint8): void {
-    out.add(0x25);
-    out.add(hexDigit(uint32(value >> 4)));
-    out.add(hexDigit(uint32(value & 0x0F)));
+    out.push(0x25);
+    out.push(hexDigit(uint32(value >> 4)));
+    out.push(hexDigit(uint32(value & 0x0F)));
 }
 
 // The byte that the escape at source[at] stands for, or -1 if there is no % with two hexadecimal digits.
 export function escapedByte(source: Slice<uint8>, at: uint32): int32 {
-    if (source.count - at < 3 || source[at] !== 0x25) return -1;
+    if (source.len() - at < 3 || source[at] !== 0x25) return -1;
     const high = hexValue(uint32(source[at + 1]));
     const low = hexValue(uint32(source[at + 2]));
     if (high < 0 || low < 0) return -1;

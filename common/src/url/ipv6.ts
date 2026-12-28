@@ -1,3 +1,4 @@
+import { fromBytes } from "../text";
 // Owns IPv6 addresses: reading the text between the brackets and writing it in its shortest form.
 import { hexDigit, hexValue } from "../text/hex";
 
@@ -16,7 +17,7 @@ class Reader {
 }
 
 function code(text: Slice<uint32>, at: uint32): uint32 {
-    return at < text.count ? text[at] : 0;
+    return at < text.len() ? text[at] : 0;
 }
 
 function isDecimal(c: uint32): boolean {
@@ -26,7 +27,7 @@ function isDecimal(c: uint32): boolean {
 // One number of the IPv4 tail, without leading zeros, or -1.
 function decimal(text: Slice<uint32>, reader: mut<Reader>): int32 {
     let value: int32 = -1;
-    while (reader.at < text.count && isDecimal(text[reader.at])) {
+    while (reader.at < text.len() && isDecimal(text[reader.at])) {
         const digit = int32(text[reader.at] - char("0").code);
         if (value === 0) return -1;
         value = value < 0 ? digit : value * 10 + digit;
@@ -39,7 +40,7 @@ function decimal(text: Slice<uint32>, reader: mut<Reader>): int32 {
 function tail(text: Slice<uint32>, reader: mut<Reader>): boolean {
     if (reader.piece > 6) return false;
     let seen: uint32 = 0;
-    while (reader.at < text.count) {
+    while (reader.at < text.len()) {
         if (seen > 0) {
             if (text[reader.at] !== char(".").code || seen >= 4) return false;
             reader.at += 1;
@@ -68,8 +69,8 @@ function piece(text: Slice<uint32>, reader: mut<Reader>): boolean {
     }
     if (code(text, reader.at) === char(":").code) {
         reader.at += 1;
-        if (reader.at >= text.count) return false;
-    } else if (reader.at < text.count) {
+        if (reader.at >= text.len()) return false;
+    } else if (reader.at < text.len()) {
         return false;
     }
     reader.address[reader.piece] = value;
@@ -84,7 +85,7 @@ function read(text: Slice<uint32>, reader: mut<Reader>): boolean {
         reader.piece = 1;
         reader.compress = 1;
     }
-    while (reader.at < text.count) {
+    while (reader.at < text.len()) {
         if (reader.piece === 8) return false;
         if (text[reader.at] === char(":").code) {
             if (reader.compress >= 0) return false;
@@ -104,7 +105,7 @@ function spread(reader: mut<Reader>): boolean {
     let swaps = reader.piece - uint32(reader.compress);
     let target: uint32 = 7;
     while (target !== 0 && swaps > 0) {
-        reader.address.exchange(target, uint32(reader.compress) + swaps - 1);
+        reader.address.swap(target, uint32(reader.compress) + swaps - 1);
         target -= 1;
         swaps -= 1;
     }
@@ -116,7 +117,7 @@ function addHex(out: mut<uint8[]>, value: uint32): void {
     while (shift > 0 && (value >> shift) === 0) shift -= 4;
     while (true) {
         const digit = hexDigit((value >> shift) & 15);
-        out.add(digit >= 65 ? digit + 32 : digit);
+        out.push(digit >= 65 ? digit + 32 : digit);
         if (shift === 0) return;
         shift -= 4;
     }
@@ -142,22 +143,22 @@ function longestZeros(address: uint32[8]): uint32 {
 function write(address: uint32[8]): string {
     const compress = longestZeros(address);
     let out: uint8[] = [];
-    out.add(0x5B);
+    out.push(0x5B);
     let skipping = false;
     for (let i: uint32 = 0; i < 8; i += 1) {
         if (skipping && address[i] === 0) continue;
         skipping = false;
         if (i === compress) {
-            if (i === 0) out.add(0x3A);
-            out.add(0x3A);
+            if (i === 0) out.push(0x3A);
+            out.push(0x3A);
             skipping = true;
             continue;
         }
         addHex(out, address[i]);
-        if (i !== 7) out.add(0x3A);
+        if (i !== 7) out.push(0x3A);
     }
-    out.add(0x5D);
-    const text = string.fromBytes(out);
+    out.push(0x5D);
+    const text = fromBytes(out);
     if (text === null) throw new Error("ERR_INVALID_URL: Invalid URL");
     return text;
 }

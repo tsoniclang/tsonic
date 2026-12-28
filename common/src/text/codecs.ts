@@ -1,3 +1,4 @@
+import { fromBytes } from "../text";
 // Encoding, decoding and the public option and result classes.
 import { LegacyDecoder } from "./legacy";
 import { legacyLabel } from "./legacy-label";
@@ -30,7 +31,7 @@ export class TextEncoder {
         bytes.reserve(4);
         for (const c of text) {
             const width = utf8Width(c.code);
-            if (destination.count - written < width) break;
+            if (destination.len() - written < width) break;
             bytes.clear();
             addUtf8(bytes, c.code);
             for (const b of bytes) {
@@ -74,7 +75,7 @@ function state(encoding: string, fatal: boolean): Bytes {
 }
 
 function contentStart(data: Slice<uint8>, strip: boolean): uint32 {
-    return strip && data.count >= 3 && data[0] === 239 && data[1] === 187 && data[2] === 191 ? 3 : 0;
+    return strip && data.len() >= 3 && data[0] === 239 && data[1] === 187 && data[2] === 191 ? 3 : 0;
 }
 
 export class TextDecoder {
@@ -132,9 +133,9 @@ export class TextDecoder {
         }
         const strip = !this.started && !this.ignoreBOM;
         if (is<Utf8State>(this.bytes) && this.bytes.needed === 0) {
-            const text = string.fromBytes(input.slice(contentStart(input, strip)));
+            const text = fromBytes(input.slice(contentStart(input, strip)));
             if (text !== null) {
-                this.started = stream && (this.started || input.count !== 0);
+                this.started = stream && (this.started || input.len() !== 0);
                 return text;
             }
         }
@@ -148,8 +149,8 @@ export class TextDecoder {
                 if (!stream) finishUtf16(this.bytes, this.fatal, out);
             } else decodeWindows1252(input, out);
 
-            this.started = stream && (this.started || out.count !== 0);
-            const text = string.fromBytes(out.slice(contentStart(out, strip)));
+            this.started = stream && (this.started || out.len() !== 0);
+            const text = fromBytes(out.slice(contentStart(out, strip)));
             if (text === null) throw new Error("ERR_ENCODING_INVALID: Invalid decoder output");
             return text;
         } catch (error) {

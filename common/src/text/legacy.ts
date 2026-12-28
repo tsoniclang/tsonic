@@ -1,3 +1,5 @@
+import { replace } from "../ownership";
+import { fromBytes } from "../text";
 import { index } from "./indexes";
 import { addUtf8 } from "./utf8";
 
@@ -17,14 +19,14 @@ function secondary(name: string): uint32[] {
 }
 
 function lookup(table: Slice<uint32>, pointer: uint32): uint32 {
-    return pointer < table.count ? table[pointer] : missing;
+    return pointer < table.len() ? table[pointer] : missing;
 }
 
 function extended(ranges: Slice<uint32>, pointer: uint32): uint32 {
     if ((pointer > 39419 && pointer < 189000) || pointer > 1237575) return missing;
     if (pointer === 7457) return 0xE7C7;
     let first: uint32 = 0;
-    let end = ranges.count / 2;
+    let end = ranges.len() / 2;
     while (first + 1 < end) {
         const middle = first + (end - first) / 2;
         if (ranges[2 * middle] > pointer) end = middle;
@@ -81,10 +83,10 @@ export class LegacyDecoder {
 
     private chinese(input: Slice<uint8>, out: mut<uint8[]>, a: uint32, b: uint32): uint32 {
         if (b >= 0x30 && b <= 0x39) {
-            if (input.count < 3) return 0;
+            if (input.len() < 3) return 0;
             const c = uint32(input[2]);
             if (c < 0x81 || c > 0xFE) return this.invalid(out, 1);
-            if (input.count < 4) return 0;
+            if (input.len() < 4) return 0;
             const d = uint32(input[3]);
             if (d < 0x30 || d > 0x39) return this.invalid(out, 1);
             const pointer = (((a - 0x81) * 10 + b - 0x30) * 126 + c - 0x81) * 10 + d - 0x30;
@@ -119,7 +121,7 @@ export class LegacyDecoder {
         if (a === 0x8E && b >= 0xA1 && b <= 0xDF) return this.emit(out, 0xFF61 + b - 0xA1, 2);
         if (a === 0x8E || b < 0xA1 || b > 0xFE) return this.pair(out, missing, b, 2);
         if (a !== 0x8F) return this.pair(out, lookup(this.table, (a - 0xA1) * 94 + b - 0xA1), b, 2);
-        if (input.count < 3) return 0;
+        if (input.len() < 3) return 0;
         const c = uint32(input[2]);
         if (c < 0xA1 || c > 0xFE) return this.pair(out, missing, c, 3);
         return this.pair(out, lookup(this.extra, (b - 0xA1) * 94 + c - 0xA1), c, 3);
@@ -128,10 +130,10 @@ export class LegacyDecoder {
     private iso(this: mut<LegacyDecoder>, input: Slice<uint8>, out: mut<uint8[]>, stream: boolean): uint32 {
         const a = uint32(input[0]);
         if (a === 0x1B) {
-            if (input.count < 2 && stream) return 0;
-            if (input.count >= 2 && (input[1] === 0x24 || input[1] === 0x28)) {
-                if (input.count < 3 && stream) return 0;
-                if (input.count >= 3) {
+            if (input.len() < 2 && stream) return 0;
+            if (input.len() >= 2 && (input[1] === 0x24 || input[1] === 0x28)) {
+                if (input.len() < 3 && stream) return 0;
+                if (input.len() >= 3) {
                     const next = shift(uint32(input[1]), uint32(input[2]));
                     if (next !== missing) {
                         const consecutive = this.shifted;
@@ -157,7 +159,7 @@ export class LegacyDecoder {
             if (a > 0x5F) return this.invalid(out, 1);
             return this.emit(out, 0xFF61 + a - 0x21, 1);
         }
-        if (input.count < 2) return 0;
+        if (input.len() < 2) return 0;
         const b = uint32(input[1]);
         if (b === 0x1B) return this.invalid(out, 1);
         if (b < 0x21 || b > 0x7E) return this.invalid(out, 2);
@@ -169,7 +171,7 @@ export class LegacyDecoder {
         if (this.name === "iso-2022-jp") return this.iso(input, out, stream);
         const a = uint32(input[0]);
         if (a < 0x80) return this.emit(out, a, 1);
-        if (this.table.count === 128) return this.emit(out, this.table[a - 128], 1);
+        if (this.table.len() === 128) return this.emit(out, this.table[a - 128], 1);
         if (this.name === "shift_jis") {
             if (a === 0x80) return this.emit(out, a, 1);
             if (a >= 0xA1 && a <= 0xDF) return this.emit(out, 0xFF61 + a - 0xA1, 1);
@@ -180,7 +182,7 @@ export class LegacyDecoder {
             if (a === 0x80 && (this.name === "gb18030" || this.name === "gbk")) return this.emit(out, 0x20AC, 1);
             if (a < 0x81 || a > 0xFE) return this.invalid(out, 1);
         }
-        if (input.count < 2) return 0;
+        if (input.len() < 2) return 0;
         const b = uint32(input[1]);
         if (this.name === "shift_jis") return this.sjis(out, a, b);
         if (this.name === "euc-jp") return this.euc(input, out, a, b);
@@ -195,16 +197,16 @@ export class LegacyDecoder {
     private read(this: mut<LegacyDecoder>, input: Slice<uint8>, stream: boolean): string {
         let out: uint8[] = [];
         let at: uint32 = 0;
-        while (at < input.count) {
+        while (at < input.len()) {
             const count = this.step(input.slice(at), out, stream);
             if (count === 0) {
                 if (stream) this.pending = [...input.slice(at)];
-                else this.invalid(out, input.count - at);
+                else this.invalid(out, input.len() - at);
                 break;
             }
             at += count;
         }
-        const text = string.fromBytes(out);
+        const text = fromBytes(out);
         if (text === null) throw new Error("ERR_ENCODING_INVALID_ENCODED_DATA: Invalid decoder output");
         return text;
     }
@@ -213,10 +215,10 @@ export class LegacyDecoder {
         let keep = false;
         try {
             let text = "";
-            if (this.pending.count === 0) text = this.read(input, stream);
+            if (this.pending.len() === 0) text = this.read(input, stream);
             else {
                 let bytes = replace(this.pending, []);
-                for (const byte of input) bytes.add(byte);
+                for (const byte of input) bytes.push(byte);
                 text = this.read(bytes, stream);
             }
             keep = stream;

@@ -1,3 +1,4 @@
+import { isEmpty, start as textStart } from "../text";
 // Owns the changes of a parsed URL, as the setters of the URL Standard make them.
 import { cleaned, portColon, portNumber, schemeLength, schemeText } from "./authority";
 import { parseHost } from "./address";
@@ -36,7 +37,7 @@ export function setPassword(url: mut<UrlRecord>, value: string): void {
 // The leading digits of a port. Without digits, or with a number that is too large, nothing changes.
 function setPortDigits(url: mut<UrlRecord>, input: Slice<uint32>): void {
     let end: uint32 = 0;
-    while (end < input.count && input[end] >= char("0").code && input[end] <= char("9").code) end += 1;
+    while (end < input.len() && input[end] >= char("0").code && input[end] <= char("9").code) end += 1;
     if (end === 0) return;
     const port = portNumber(input.slice(0, end));
     if (port < 0) return;
@@ -53,7 +54,7 @@ export function setPort(url: mut<UrlRecord>, value: string): void {
 function hostEnd(url: UrlRecord, input: Slice<uint32>): uint32 {
     const special = isSpecial(url.scheme);
     let end: uint32 = 0;
-    while (end < input.count && input[end] !== char("/").code && input[end] !== char("?").code && input[end] !== char("#").code
+    while (end < input.len() && input[end] !== char("/").code && input[end] !== char("?").code && input[end] !== char("#").code
         && !(special && input[end] === char("\\").code)) {
         end += 1;
     }
@@ -61,7 +62,7 @@ function hostEnd(url: UrlRecord, input: Slice<uint32>): uint32 {
 }
 
 function setFileHost(url: mut<UrlRecord>, input: Slice<uint32>): void {
-    if (input.count === 0) {
+    if (input.len() === 0) {
         url.host = "";
         return;
     }
@@ -81,7 +82,7 @@ export function setHost(url: mut<UrlRecord>, value: string, nameOnly: boolean): 
     }
     const special = isSpecial(url.scheme);
     const colon = portColon(input);
-    const ported = colon < input.count;
+    const ported = colon < input.len();
     if (ported && (nameOnly || colon === 0)) return;
     if (colon === 0) {
         if (!special && !includesCredentials(url) && url.port === null) url.host = "";
@@ -98,8 +99,8 @@ export function setPathname(url: mut<UrlRecord>, value: string): void {
     const input = cleaned(value, false);
     const special = isSpecial(url.scheme);
     url.segments.clear();
-    if (input.count === 0) {
-        if (special || url.host === null) url.segments.add(47);
+    if (input.len() === 0) {
+        if (special || url.host === null) url.segments.push(47);
         return;
     }
     const slash = input[0] === char("/").code || (special && input[0] === char("\\").code);
@@ -112,16 +113,16 @@ export function setHash(url: mut<UrlRecord>, value: string): void {
         return;
     }
     const input = cleaned(value, false);
-    const start: uint32 = input.count > 0 && input[0] === char("#").code ? 1 : 0;
+    const start: uint32 = input.len() > 0 && input[0] === char("#").code ? 1 : 0;
     parseFragment(url, input, start);
 }
 
 export function setSearch(url: mut<UrlRecord>, value: string): void {
-    if (value.isEmpty) {
+    if (value.isEmpty()) {
         url.query = null;
         return;
     }
-    const start = value.start.after("?") ?? value.start;
+    const start = value.textStart().after("?") ?? value.textStart();
     const text = value.slice(start).split("\t").join("").split("\r").join("").split("\n").join("");
     url.query = encodeText(text, isSpecial(url.scheme) ? specialQuerySet : querySet);
 }
