@@ -1,11 +1,13 @@
 {
     "listMemory": {
+        "runtime": "memory.list",
         "types": [{"takes": "any"}],
         "fails": true, "reenters": false, "thread": "any",
         "requires": {"text": "Write all elements before reading, copying, exposing or relocating the list."},
         "inputs": [{}]
     },
     "arrayMemory": {
+        "runtime": "memory.array",
         "types": [{"takes": "any"}],
         "fails": false, "reenters": false, "thread": "any",
         "requires": {"text": "Write all elements before reading, copying or exposing the array."},

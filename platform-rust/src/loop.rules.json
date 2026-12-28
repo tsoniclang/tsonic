@@ -1,0 +1,13 @@
+{
+    "slot": {
+        "runtime": "loop.slot", "callsThroughResult": "none",
+        "types": [{"takes": "any"}],
+        "fails": true, "reenters": true, "thread": "program", "requires": "nothing",
+        "inputs": [{"keeps": false, "calls": ["during"], "accepts": "passes"}]
+    },
+    "idle": {
+        "runtime": "loop.idle",
+        "fails": true, "reenters": false, "thread": "program", "requires": "nothing",
+        "inputs": []
+    }
+}
