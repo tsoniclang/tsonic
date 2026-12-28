@@ -370,3 +370,12 @@ RandomAccess.Write returns no partial count. A zero-length request
 returns zero without touching the operating system. One mixed wait
 borrows every number and direction in source order under one deadline.
 A socket-only wait stays with Socket.Select.
+
+## 14. Executor wait
+
+Expose the borrowed number operations of section 13 through
+platform:descriptor by re-export from service:descriptor. Use this
+same route in io.ts. The common executor owns the persistent poll
+table, wake channel pair, token batch and wake drain on each platform.
+No second table in this package. The C# target owns the leases and
+maps live read and write generations to waiting tasks under part 9 §6.
