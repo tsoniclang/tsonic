@@ -182,6 +182,15 @@ The walk runs only for a body with a suspension, after the other two, and only i
 
 ## 6. Threads
 
+### Executor wait
+
+The installed compiler runtime names the wait provider in its [runtime metadata](21-command.md#6-collecting). Resolve it against that exact installation. Bind one wait set per executor. Use the same contract for Rust, Mojo and .NET. The executor owns the set, deadlines, registrations and one nonblocking close-on-exec wake pair. A registration holds the endpoint lease and borrows the descriptor until removal is complete. The wait never owns that descriptor. Use a separate identity and generation for each read or write interest. Register, change or remove one direction without discarding the other. Serialize these transitions on the executor. Fail or retire a cancelled registration exactly once before reuse.
+
+Sleep in one platform wait for registered readiness, the wake reader and the earliest deadline. A post, cancellation or change from another thread publishes its work before signalling the writer. Coalesce writes when a wake is already pending. On waking, drain the wake reader and recheck queued work before sleeping again. On interruption check cancellation and recompute the remaining timeout. Capture all reported directions before dispatch. Reject a stale generation, including when a descriptor number was reused. Report readiness, hangup and errors without reading from the endpoint. The waiting operation retries its own access and may register again. Never consume data to test readiness.
+
+Keep registrations across waits. Use a persistent kernel set for many connections, with epoll on Linux and kqueue on macOS. A poll implementation of the same persistent registrations may supply the initial wait. No timer polling or worker per endpoint. At shutdown first stop new posts, wake the executor, detach registrations and finish pending callbacks before releasing leases and closing the wait and wake pair. The order holds through failure. Check a post racing sleep, two directions in one batch, timeout and cancellation together, descriptor reuse, a full wake pipe, a regular file, watch, child, pipe and socket. Ensure no first byte disappears.
+
+
 **Types.** `signatures/types/threads` answers for a type and collects the methods that it relies on. A function type, an interface, a loan and a guard have no capability by themselves.
 
 **Caller storage.** A synchronous input loan gives no right to retain its backing across a suspension. Other code on the same thread can change or end it while the task waits. Apply [section 5](#5-what-lives-across-a-suspension) to carried rights even in a capture, interface value or cleanup-only use. Apply [section 9](#9-retention) to what an owned input hides.
