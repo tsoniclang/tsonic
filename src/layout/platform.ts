@@ -43,7 +43,7 @@ export function identifier(name: string): boolean {
 
 export function qualified(name: string): string | null {
     let pieces: string[] = [];
-    for (const part of name.split(".")) {
+    for (const part of name.replaceAll("+", ".").split(".")) {
         if (!identifier(part)) return null;
         pieces.add("@" + part);
     }

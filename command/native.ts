@@ -136,7 +136,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         const key = need.subject;
         if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
         const row = program.external(key);
-        if (row.rules.effects.runtime !== null || row.rules.effects.foreignModule !== null) continue;
+        if (row.rules.effects.runtime !== null) continue;
         const foreign = row.rules.effects.foreign;
         if (foreign !== null) {
             try {

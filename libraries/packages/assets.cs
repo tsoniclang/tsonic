@@ -35,7 +35,7 @@ public static class backend_libraries_packages_assets
             WorkingDirectory = Path.GetDirectoryName(project)!,
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
             ArgumentList = { "msbuild", Path.GetFullPath(project), "-nologo", "-m:1",
-                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects,RuntimeIdentifier",
+                "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,Features,DefineConstants,LangVersion,Nullable,CheckForOverflowUnderflow,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects,RuntimeIdentifier",
                 "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent,PackageReference,PackageVersion",
                 "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants" }
         };

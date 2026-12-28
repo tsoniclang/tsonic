@@ -6,10 +6,17 @@ export class Document {
     readonly bytes: Bytes;
     readonly streams: Streams;
     readonly tables: Tables;
+    readonly nested: Map<uint32, uint32>;
     constructor(data: owned<uint8[]>) {
         let bytes = new Bytes(move(data));
         let streams = new Streams(bytes);
-        this.tables = new Tables(bytes, streams);
+        let tables = new Tables(bytes, streams);
+        let nested = new Map<uint32, uint32>();
+        for (let i: uint32 = 1; i <= tables.count(41); i += 1) {
+            nested.set(tables.get(bytes, 41, i, 0), tables.get(bytes, 41, i, 1));
+        }
+        this.nested = move(nested);
+        this.tables = move(tables);
         this.streams = move(streams);
         this.bytes = move(bytes);
     }

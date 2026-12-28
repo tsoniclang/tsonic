@@ -46,6 +46,7 @@ export class CSharp implements Target {
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void {
         configure(own, plan);
+        this.references.sources.generated = plan.output;
         this.classLibrary = plan.entries.count !== 0;
     }
     installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
@@ -92,8 +93,6 @@ export class CSharp implements Target {
             return;
         }
         metadata(this.references.modules, options.names);
-        const issue = this.references.requests(program, plan.folder, this.classLibrary, options.names);
-        if (issue !== null) { report(issue, output); return; }
         const files = new NativeFiles(plan, selection, options.identity);
         let checks = local(program, files, this.references.providers, options.names, output);
         if (checks === null) return;
@@ -106,8 +105,9 @@ export class CSharp implements Target {
         checks.operations(program, project);
         if (!checks.check(program, options.names, this.references.providers, output)) return;
         const digest = rawDigest(project);
-        const targets = options.names.images.count !== 0 || digest !== null;
-        if (targets) imageTargets(options.names.images, digest, output);
+        const extra: borrow<string[]> = this.references.sources.extra;
+        const targets = extra.count !== 0 || options.names.images.count !== 0 || digest !== null;
+        if (targets) imageTargets(options.names.images, digest, extra, plan, output);
         write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }
 

@@ -15,9 +15,11 @@ export class Reference implements ImplicitlyCopyable {
 export class Inputs {
     files: Reference[];
     projects: Map<string, string>;
+    readonly project: string;
     readonly manifest: string;
     readonly trusted: uint32;
     constructor(sdk: Project, project: string) {
+        this.project = project;
         this.files = [];
         const pack = "pack/Microsoft.NETCore.App.Ref/" + referenceVersion;
         for (const path of framework(sdk.root)) this.files.add(new Reference(path, pack, "compile"));

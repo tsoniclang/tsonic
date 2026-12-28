@@ -22,20 +22,35 @@ export function assembly(doc: Document, reference: uint32): string {
 }
 
 export function qualified(doc: Document, table: uint32, row: uint32): string {
-    const name = doc.text(table, row, 1);
-    const space = doc.text(table, row, 2);
-    return space.isEmpty ? name : space + "." + name;
+    let current = row;
+    let suffix = "";
+    for (let depth: uint32 = 0; depth < 64; depth += 1) {
+        const name = doc.text(table, current, 1) + suffix;
+        const scope = table === 1 ? doc.get(1, current, 0) : 0;
+        const outer = table === 2 ? doc.nested.get(current) ?? 0 : (scope & 3) === 3 ? scope >> 2 : 0;
+        if (outer === 0) {
+            const space = doc.text(table, current, 2);
+            return space.isEmpty ? name : space + "." + name;
+        }
+        current = outer;
+        suffix = "+" + name;
+    }
+    throw new Error("Invalid nested type chain");
 }
 
 // The stem includes the namespace. A suffix belongs only to a family
 // containing several different CLR arities, even across references.
 export class TypeNames {
+    private files: Map<string, string>;
+    private collisions: Set<string>;
     private paths: Map<string, uint32>;
     private first: Map<string, string>;
     private multiple: Set<string>;
     private generic: Map<string, string>;
 
     constructor() {
+        this.files = new Map<string, string>();
+        this.collisions = new Set<string>();
         this.paths = new Map<string, uint32>();
         this.first = new Map<string, string>();
         this.multiple = new Set<string>();
@@ -47,38 +62,71 @@ export class TypeNames {
         if (!this.paths.has(path)) this.paths.set(path, position);
         const parts = path.split("\u0060");
         const generic = parts.count === 2 && uint32.parse(parts[1]) !== null;
-        const stem = generic ? parts[0] : path;
+        const raw = generic ? parts[0] : path;
+        const stem = raw.replaceAll("+", "_");
         const prior = this.first.get(stem);
+        if (prior !== null && prior.split("\u0060")[0] !== raw) this.collisions.add(stem);
         if (prior !== null && prior !== path) this.multiple.add(stem);
-        if (prior === null || path === stem) this.first.set(stem, path);
+        if (prior === null || !generic) this.first.set(stem, path);
         if (generic) this.generic.set(stem + "_" + parts[1], path);
     }
 
     resolve(request: string): string {
         const match = this.first.get(request);
         const overload = this.generic.get(request);
-        if (overload !== null && this.multiple.has(overload.split("\u0060")[0])) {
+        if (this.collisions.has(request)) throw new Error("Projected spelling collides for " + request);
+        if (overload !== null && this.multiple.has(overload.split("\u0060")[0].replaceAll("+", "_"))) {
+            if (this.collisions.has(overload.split("\u0060")[0].replaceAll("+", "_"))) throw new Error("Projected spelling collides for " + request);
             if (match !== null) throw new Error("Projected spelling collides for " + request);
             return overload;
         }
         if (match === null) return request;
-        if (match !== request && this.multiple.has(request)) throw new Error("Select an arity for " + request);
+        if (match.contains("\u0060") && this.multiple.has(request)) throw new Error("Select an arity for " + request);
         return match;
     }
 
-    name(space: string, path: string): string {
+    expose(this: mut<TypeNames>, space: string, path: string): void {
+        const names = this.spelling(path).split(".");
+        const key = space + "\u0000" + names[names.count - 1];
+        const previous = this.files.get(key);
+        this.files.set(key, previous === null || previous === path ? path : "");
+    }
+
+    imported(space: string, name: string): string {
+        if (!space.startsWith("source/")) return this.resolve(space + "." + name);
+        const path = this.files.get(space + "\u0000" + name);
+        if (path === null) throw new Error("Missing public type " + name + " in " + space);
+        if (path.isEmpty) throw new Error("Ambiguous public type " + name + " in " + space);
+        this.check(path);
+        return path;
+    }
+
+    private spelling(path: string): string {
         const parts = path.split("\u0060");
         const generic = parts.count === 2 && uint32.parse(parts[1]) !== null;
-        const stem = generic ? parts[0] : path;
+        const stem = (generic ? parts[0] : path).replaceAll("+", "_");
         const full = generic && this.multiple.has(stem) ? stem + "_" + parts[1] : stem;
+        return full;
+    }
+
+    private check(path: string): string {
+        const full = this.spelling(path);
         if (this.resolve(full) !== path) throw new Error("Projected spelling collides for " + full);
+        return full;
+    }
+
+    name(space: string, path: string): string {
+        const full = this.check(path);
         const names = full.split(".");
         const name = names[names.count - 1];
-        if (space + "." + name === full) return name;
+        if (space.startsWith("source/")) {
+            const exposed = this.files.get(space + "\u0000" + name);
+            if (exposed !== null && exposed === path) return name;
+        } else if (space + "." + name === full) return name;
         const position = this.paths.get(path);
         if (position === null) throw new Error("Missing referenced type " + path);
         let alias = `__clr${position}`;
-        while (this.first.has(space + "." + alias) || this.generic.has(space + "." + alias)) alias += "_";
+        while (this.files.has(space + "\u0000" + alias) || this.first.has(space + "." + alias) || this.generic.has(space + "." + alias)) alias += "_";
         return alias;
     }
 }

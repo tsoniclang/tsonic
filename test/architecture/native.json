@@ -1,13 +1,14 @@
 {
   "approved": [
+    ["libraries/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
     ["src/runtime/Fault.cs", 28, "c085e4cd3156a96db715070abb89ec0853d7e26e700d3f64085158d4a1575f47", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
     ["src/runtime/async/Events.cs", 172, "0d4cd46f2bf16573b1f5b74bf8521d5038e0e5cf44c328f04e4d10dcda462596", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
     ["src/runtime/async/Loop.cs", 280, "fb84d063b2e795b11c78ab9207f7ae4e32e34fb9ac4653da9b13b68ec13868d0", "Jeswin, Ada and Claude, 28 December 2026. Decision 242 on native-v2.patch (SHA-256 e013f2419a69b68039c0de4de0d5553d28f2c701583823a868d5ec7896a34e14). Checked failure dispatch and two lifecycle callbacks."],
     ["src/runtime/async/Registration.cs", 99, "1d65b9af0948f292df4a7b22a32473531093f17e267417fca0461e2643401361", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
+    ["src/runtime/inspection/Fields.cs", 360, "93e6ccb2afb0d85efa94735d9595559693af3540ad0d7f252097f814e32fea98", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
     ["src/runtime/storage/Endpoint.cs", 129, "ca1b559d91137eedcd2a6d2802d85c3fcd643c5f6f41e4cc433524fa364811de", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."]
   ],
   "remaining": [
-    ["libraries/packages/assets.cs", 224, "b1f6820716eb632777f258567b04b9136d6b7f11d4c52682e2854416dfb3dc07"],
     ["libraries/tool.cs", 16, "60244a7734879dc5791106fc7a0e73852dfcd2be7eb9b277e71383cdfad3b452"],
     ["platform/ieee.cs", 9, "cc332d173bda2c40b54dfda524e299924f26eb8023228da05e1eefb6caee7296"],
     ["platform/wide.cs", 68, "9dc81b79c9e03acaae2e9ea021b76d1a8200c0a18e24abace5b1eb4694dd5660"],
@@ -34,7 +35,6 @@
     ["src/runtime/collections/Slice.cs", 117, "05da65e9378c6afbcfda6375bc833a754d0607d824a58759c52c25aaaca54858"],
     ["src/runtime/collections/TextArrays.cs", 43, "86703682fc926471d8c6f0b49ab957a934008a88b87230cb91e3531a95518ee8"],
     ["src/runtime/collections/TextKey.cs", 16, "bd05db4d03f779c2545003cf28f0ab93cbe59db2088f1fcdc413e21dd2855bb1"],
-    ["src/runtime/inspection/Fields.cs", 312, "7813e3734a6e2eb4c41ab1de8a8825c7ee4c66194cf3c0523966e9c13b8b5146"],
     ["src/runtime/numbers/Number.cs", 59, "d0288af86d7d197582ab9f37d932c4c860af2bc7f8de6dbab602499de463acc1"],
     ["src/runtime/numbers/NumberText.cs", 123, "c47666acdb8c388b79f4e019dc5f47155801a39cfb07aafea5d676ac1a162d49"],
     ["src/runtime/numbers/SmallFloat.cs", 66, "b7f6b37290dc690551679236e47f2fb5cc1785f5b95039cecb71b68c344a11f3"],

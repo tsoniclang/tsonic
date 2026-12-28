@@ -10,15 +10,17 @@ export class Assembly {
     readonly id: string;
     readonly path: string;
     readonly framework: boolean;
+    readonly project: boolean;
     readonly memorySafetyV2: boolean;
     readonly content: string;
     readonly doc: Document;
     readonly members: Members;
     readonly attrs: Attributes;
     readonly aliases: Map<string, string>;
-    constructor(path: string, trusted: boolean, data: owned<uint8[]>) {
+    constructor(path: string, trusted: boolean, project: boolean, data: owned<uint8[]>) {
         this.path = path;
         this.framework = trusted;
+        this.project = project;
         this.content = content(data);
         let doc = new Document(move(data));
         this.id = assembly(doc, 0);
@@ -64,21 +66,28 @@ export class Assemblies {
     }
 
     add(this: mut<Assemblies>, path: string, trusted: boolean): Stamp {
-        try {
-            let data = image(path, this.remaining);
-            this.remaining -= data.count;
-            let row = new Assembly(path, trusted, move(data));
-            for (const other of this.rows) {
-                if (row.id !== other.id) { continue; }
-                if (row.content !== other.content) { throw new Error("Conflicts with " + other.path); }
-                return new Stamp(other.id, other.content);
-            }
-            if (row.doc.count(2) > this.work) { throw new Error("Type index exceeds work limit"); }
-            this.work -= row.doc.count(2);
-            for (const name of row.members.paths) this.spellings.add(name);
-            const stamp = new Stamp(row.id, row.content);
-            this.rows.add(move(row));
-            return stamp;
-        } catch (error) { throw new Error(path + ": " + error.message); }
+        try { return this.register(path, trusted, false, image(path, this.remaining)); }
+        catch (error) { throw new Error(path + ": " + error.message); }
+    }
+
+    source(this: mut<Assemblies>, project: string, data: owned<uint8[]>): void {
+        this.register(project, false, true, move(data));
+    }
+
+    private register(this: mut<Assemblies>, path: string, trusted: boolean, project: boolean, data: owned<uint8[]>): Stamp {
+        if (data.count > this.remaining) throw new Error("Assembly image exceeds byte limit");
+        this.remaining -= data.count;
+        let row = new Assembly(path, trusted, project, move(data));
+        for (const other of this.rows) {
+            if (row.id !== other.id) continue;
+            if (row.content !== other.content || project !== other.project) throw new Error("Conflicts with " + other.path);
+            return new Stamp(other.id, other.content);
+        }
+        if (row.doc.count(2) > this.work) throw new Error("Type index exceeds work limit");
+        this.work -= row.doc.count(2);
+        for (const name of row.members.paths) this.spellings.add(name);
+        const stamp = new Stamp(row.id, row.content);
+        this.rows.add(move(row));
+        return stamp;
     }
 }

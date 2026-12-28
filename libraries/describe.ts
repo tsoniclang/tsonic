@@ -269,12 +269,15 @@ export class Reader {
                 continue;
             }
             try {
-                const path = this.assemblies.spellings.resolve(requested);
+                const path = this.assemblies.spellings.imported(space, name);
                 const index = locate(this.assemblies, path);
+                if (index !== null && this.assemblies.rows[index].project !== space.startsWith("source/")) {
+                    throw new Error("Missing public type " + name + " in " + space);
+                }
                 if (index === null) {
                     const attribute = path + "Attribute";
                     const actual = locate(this.assemblies, attribute);
-                    if (actual === null) { throw new Error("Missing public type " + path); }
+                    if (actual === null || this.assemblies.rows[actual].project) throw new Error("Missing public type " + path);
                     const choices = this.marker(space, name);
                     for (const marker of choices) { lib.items.add(marker.describe(name)); }
                     lib.content += this.assemblies.rows[actual].content;
@@ -284,7 +287,9 @@ export class Reader {
             } catch (error) { lib.omissions.add(new Omission(requested, "", name, error.message)); }
         }
         try { lib.close(this.assemblies); } catch (error) { lib.error = error.message; }
-        if (lib.items.count === 0) {
+        if (lib.items.count === 0 && space.startsWith("source/")) {
+            for (const source of this.assemblies.rows) if (source.project) lib.content += source.content;
+        } else if (lib.items.count === 0) {
             let present = false;
             for (const source of this.assemblies.rows) {
                 for (const path of source.members.paths) {

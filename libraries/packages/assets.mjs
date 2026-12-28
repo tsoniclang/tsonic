@@ -16,7 +16,7 @@ export function digest(bytes) {
 
 export function evaluated(project, framework) {
     const text = execFileSync("dotnet", ["msbuild", resolve(project), "-nologo", "-m:1",
-        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,Features,DefineConstants,LangVersion,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects,RuntimeIdentifier",
+        "-getProperty:TargetFramework,NETCoreSdkVersion,NetCoreTargetingPackRoot,MSBuildToolsPath,Features,DefineConstants,LangVersion,Nullable,CheckForOverflowUnderflow,DisableTransitiveProjectReferences,TargetPath,MSBuildProjectFullPath,MSBuildAllProjects,RuntimeIdentifier",
         "-getItem:KnownFrameworkReference,Compile,Using,_MSBuildProjectReferenceExistent,PackageReference,PackageVersion",
         "-p:Configuration=Release", "-p:SkipResolvePackageAssets=true", "-target:PrepareProjectReferences,AddImplicitDefineConstants",
         ...(framework ? ["-p:TargetFramework=" + framework] : [])], {

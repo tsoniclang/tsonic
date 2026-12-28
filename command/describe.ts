@@ -1,7 +1,3 @@
-import type { Program } from "@program/rows/program";
-import type { OutputNames } from "../src/selection/names";
-import { Refusal } from "@program/targets/refusal";
-import { bindRequests } from "./module-requests";
 import { assemblyInstance } from "../src/layout/platform";
 import { quoted } from "@command/output/json";
 import { Providers } from "./providers";
@@ -11,6 +7,7 @@ import { Question, Use } from "@command/project/question";
 import { Library, Reader } from "../libraries/describe";
 import { Inputs } from "../libraries/packages/record";
 import { projectPath, projectCode, projectIssue } from "./setup";
+import { Sources, moduleKey } from "./source";
 import { publish } from "./links";
 
 // An SDK project has one restored assembly graph. Use all spellings in
@@ -19,8 +16,9 @@ export class References {
     images: string[];
     modules: Library[];
     providers: Providers;
+    sources: Sources;
     private reader: Reader;
-    constructor() { this.reader = new Reader(536870912, 16777216); this.providers = new Providers(); this.modules = []; this.images = []; }
+    constructor() { this.sources = new Sources(); this.reader = new Reader(536870912, 16777216); this.providers = new Providers(); this.modules = []; this.images = []; }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
         for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
@@ -39,21 +37,6 @@ export class References {
         }
     }
 
-    requests(this: mut<References>, program: Program, folder: string, library: boolean, names: mut<OutputNames>): Refusal | null {
-        if (program.moduleRequests() === 0) return null;
-        try {
-            if (this.images.count === 0) {
-                const path = projectPath(folder, library);
-                const sdk = this.providers.select(path);
-                let inputs = new Inputs(sdk, path);
-                this.providers.imports(inputs);
-                this.open(inputs);
-                this.providers.record(move(inputs));
-            }
-            return bindRequests(program, this.reader, names);
-        } catch (error) { return new Refusal("CSHARP_METADATA", error.message, null); }
-    }
-
     private open(this: mut<References>, inputs: Inputs): void {
         const stamps = this.reader.open(inputs);
         for (const file of inputs.files) {
@@ -70,17 +53,21 @@ export class References {
     }
 
     private read(this: mut<References>, inputs: Inputs, question: Question, answer: mut<Answer>): void {
-        try { this.open(inputs); }
+        try {
+            this.open(inputs);
+            this.sources.open(question, inputs, this.providers, this.reader);
+        }
         catch (error) { answer.refuse("CSHARP_METADATA", error.message); return; }
         let names = new Map<string, string[]>();
         let spaces: string[] = [];
         for (const use of question.uses) {
-            if (!names.has(use.specifier)) {
-                names.set(use.specifier, []);
-                spaces.add(use.specifier);
+            const space = moduleKey(use);
+            if (!names.has(space)) {
+                names.set(space, []);
+                spaces.add(space);
             }
             for (const name of use.names) {
-                if (!seen(names[use.specifier], name)) names[use.specifier].add(name);
+                if (!seen(names[space], name)) names[space].add(name);
             }
         }
         let instances = new Map<string, string>();
@@ -98,7 +85,7 @@ export class References {
         publish(this.modules, answer);
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
             const use: borrow<Use> = question.uses[i];
-            const space = use.specifier;
+            const space = moduleKey(use);
             if (instances.has(space)) answer.found(i, instances[space], space);
             else answer.missing(i, (use.folder === question.folder ? "" : use.instance + ": ") + missing[space]);
         }

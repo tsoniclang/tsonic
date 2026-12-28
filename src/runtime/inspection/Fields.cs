@@ -24,6 +24,7 @@ internal sealed class Fields(SemanticModel model, int position)
             return;
         }
         var request = Console.In.ReadToEnd().Split('\0');
+        if (paths is ["--sources"]) { Sources(request); return; }
         var projects = request[..^2].Select(text => new Scope(text)).ToArray();
         var references = Directory.GetFiles(paths[0], "*.dll")
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
@@ -52,9 +53,54 @@ internal sealed class Fields(SemanticModel model, int position)
         foreach (var answer in answers) Console.WriteLine(answer);
     }
 
+    static void Sources(string[] request)
+    {
+        var app = new Scope(request[0]);
+        var trees = app.Files.Select(path => app.Add(File.ReadAllText(path), path)).ToArray();
+        var refs = request.Skip(1).Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
+        var program = app.Compile(new(), refs);
+        program = program.WithOptions(program.Options.WithDeterministic(true));
+        using var image = new MemoryStream();
+        var result = program.Emit(Stream.Null, metadataPEStream: image,
+            options: new Microsoft.CodeAnalysis.Emit.EmitOptions(includePrivateMembers: false));
+        if (!result.Success)
+        {
+            Console.WriteLine("error");
+            foreach (var error in result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error))
+                Console.WriteLine(error);
+            return;
+        }
+        Console.WriteLine(Convert.ToHexString(image.ToArray()));
+        foreach (var tree in trees)
+        {
+            var model = program.GetSemanticModel(tree);
+            var types = tree.GetRoot().DescendantNodes(n => n is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
+                .Where(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)
+                .Select(node => model.GetDeclaredSymbol(node)).OfType<INamedTypeSymbol>();
+            Console.WriteLine(string.Join("\t", types.Select(PublicName).Where(name => name != null).Distinct()));
+        }
+    }
+
+    static string PublicName(INamedTypeSymbol type)
+    {
+        string name = type.MetadataName;
+        while (true)
+        {
+            if (type.DeclaredAccessibility != Accessibility.Public) return null;
+            if (type.ContainingType == null) break;
+            type = type.ContainingType;
+            name = type.MetadataName + "+" + name;
+        }
+        for (var ns = type.ContainingNamespace; !ns.IsGlobalNamespace; ns = ns.ContainingNamespace)
+            name = ns.MetadataName + "." + name;
+        return name;
+    }
+
     sealed class Scope
     {
         readonly CSharpParseOptions options;
+        readonly NullableContextOptions nullable;
+        readonly bool overflow;
         readonly List<SyntaxTree> trees = new();
         public readonly string Path;
         public readonly string[] Files;
@@ -71,6 +117,8 @@ internal sealed class Fields(SemanticModel model, int position)
             var root = document.RootElement;
             var sdk = root.GetProperty("sdk");
             var properties = sdk.GetProperty("Properties");
+            Enum.TryParse(Value(properties, "Nullable"), true, out nullable);
+            bool.TryParse(Value(properties, "CheckForOverflowUnderflow"), out overflow);
             var items = sdk.GetProperty("Items");
             Path = root.GetProperty("path").GetString();
             Files = root.GetProperty("files").EnumerateArray().Select(x => x.GetString()).Distinct().ToArray();
@@ -125,7 +173,7 @@ internal sealed class Fields(SemanticModel model, int position)
             }
             var name = System.IO.Path.GetFileNameWithoutExtension(Path);
             result = CSharpCompilation.Create(name, trees, framework.Concat(closure),
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, checkOverflow: overflow, nullableContextOptions: nullable));
             reference = result.ToMetadataReference();
             active = false;
             return result;
