@@ -1,4 +1,5 @@
 // LLD 10. The closed target selects the action and the type of its storage.
+import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
 import { Allocate, Atomic, Capacity, CharCode, Code8, Code16, Edit, Enclose, End, ErrorAction, Exclusive,
     Free, Inspect, Interior, ListAction, type MachineTarget, NativeError, Open, Put, Read, ScalarUnit,
@@ -6,18 +7,20 @@ import { Allocate, Atomic, Capacity, CharCode, Code8, Code16, Edit, Enclose, End
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut } from "@platform/core";
 import type { Carrier } from "@types/rows/carrier";
-import { type RuntimeName, runtimeAccesscell, runtimeCheckedscalar, runtimeEditslot, runtimeEndvalue,
+import { type RuntimeName, runtimeAccesscell, runtimeCheckedscalar, runtimeConversion, runtimeEditslot, runtimeEndvalue,
     runtimeExclusivecell, runtimeExchangeplace, runtimeFromnative, runtimeInspectcell, runtimeMakefailure,
     runtimePutslot, runtimeReadslot, runtimeSlideslots, runtimeSlotcount, runtimeTakeslot, runtimeTransferslots } from "../../runtime/catalog.js";
+import { intrinsicUInt8, intrinsicUInt16, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { operatorGreater } from "../../tree/operator.js";
+import { If, Raise, type Statement } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { type ExpressionId, invoke1, method0, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, method0, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { released } from "../releases/ending.js";
 import { input, plainCall } from "../slots/operand.js";
 import { valueType } from "../types/typing.js";
 import { armOut } from "../values/arm.js";
-import { codeUnit } from "../values/text.js";
 import { machineList, part } from "./list.js";
 import { wordCall } from "./word.js";
 
@@ -60,6 +63,23 @@ function storage(frame: mut<Frame>, source: Source, id: OperationId, call: Call,
     if (!is<End>(row.action)) return result;
     if (!frame.link.layout.releasing.has(carrier.element)) return runtimeCall(frame.link, runtimeEndvalue, result);
     return released(frame.link, carrier.element, result, frame.loop);
+}
+
+// LLD 7 §8. Check the full code before narrowing. The failure is at the property read.
+function codeUnit(frame: mut<Frame>, source: Source, id: OperationId, first: ExpressionId, byte: boolean): ExpressionId {
+    const scalar = frame.link.plain(intrinsicUInt32);
+    const code = frame.keep(first, scalar);
+    const limit = integer(frame.link.tree, byte ? 127 : 65535);
+    const outside = binary(frame.link.tree, operatorGreater, code, limit);
+    const site = frame.link.place(source.code.body.row(id).origin);
+    const failure = runtimeCall(frame.link, runtimeConversion, site);
+    let body = new IdList<Statement>();
+    body.append(frame.link.tree.addStatement(new Raise(failure)));
+    const block = frame.link.tree.block(body);
+    frame.statement(new If(outside, block, null));
+    const type = frame.link.plain(byte ? intrinsicUInt8 : intrinsicUInt16);
+    const make = typeValue(frame.link.tree, type);
+    return invoke1(frame.link.tree, make, code);
 }
 
 function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ScalarUnit): ExpressionId {

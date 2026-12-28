@@ -8,6 +8,8 @@ import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Supply } from "@program/targets/supply";
 import { kindAsyncSequence, kindCallable } from "@types/domains/domains";
+import { Word } from "@types/rows/carrier";
+import { rawPointer } from "../layout/class.js";
 import type { TypeRow } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputOrder } from "./exports.js";
@@ -41,8 +43,27 @@ function bindCallbacks(program: Program, id: ExternalId, origin: Origin, supplie
     return null;
 }
 
+// LLD 10 §2. Closed rows already include aliases and substitutions.
+// A word needs a native representation even when nobody calls load.
+function unsupportedWord(program: Program): Refusal | null {
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.at(type).open) continue;
+        const carrier = program.types.carrier(type);
+        if (carrier === null || !is<Word>(carrier.kind)) continue;
+        const layout = program.classLayout(carrier.element);
+        if (layout !== null && rawPointer(layout)) {
+            return new Refusal("MOJO_WORD", "Mojo has no native atomic instruction for a raw pointer. Keep an index or a number in the word.",
+                siteOf(program, layout.origin));
+        }
+    }
+    return null;
+}
+
 // Preserve the order of first use across class and function bindings.
 export function selectLinks(program: Program, order: OutputOrder, supplied: SuppliedLinks): FunctionLinks | Refusal {
+    const unsupported = unsupportedWord(program);
+    if (unsupported !== null) return unsupported;
     const supply = new Supply(program, order.externals, supplied.ids);
     let result = new FunctionLinks(program, supplied);
     let next: uint32 = 0;

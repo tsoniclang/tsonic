@@ -8,12 +8,12 @@ import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operati
 import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { builtError, builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
-import { runtimeLendmut, runtimeMakefailure } from "../../runtime/catalog.js";
+import { builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
+import { runtimeLendmut } from "../../runtime/catalog.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign } from "../../tree/statement.js";
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
-import { runtimeCall, runtimeCall2, whichConstructor } from "../adapters/apply.js";
+import { runtimeCall, whichConstructor } from "../adapters/apply.js";
 import { deviceCall } from "../adapters/device.js";
 import { valueCall } from "./closure.js";
 import { type ExpressionId, invoke, invoke1, load, member, reference, typeValue } from "../frame/expression.js";
@@ -23,7 +23,7 @@ import { libraryCall } from "../adapters/library.js";
 import type { Link } from "../frame/link.js";
 import { listCall } from "./list.js";
 import { mapCall } from "./map.js";
-import { finish, input, passed, seen, variableOf } from "../slots/operand.js";
+import { finish, input, passed, variableOf } from "../slots/operand.js";
 import { patternCall } from "../values/pattern.js";
 import { resourceCall } from "../values/shared.js";
 import type { Source } from "../frame/source.js";
@@ -124,18 +124,9 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     return invoke(frame.link.tree, callee, given);
 }
 
-// makefailure(text, place)
-function failure(frame: mut<Frame>, source: Source, operation: Call, id: OperationId): ExpressionId {
-    const value = source.code.body.taken(source.code.body.at(operation.inputs, 0));
-    const text = seen(frame, source, value);
-    const place = frame.link.place(source.code.body.row(id).origin);
-    return runtimeCall2(frame.link, runtimeMakefailure, text, place);
-}
-
 function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
     const built = target.operation;
     const family = built.family;
-    if (built.same(builtError)) return failure(frame, source, operation, id);
     if (family.same(familyList)) return listCall(frame, source, id, operation, built);
     if (family.same(familyMap)) return mapCall(frame, source, id, operation, target);
     if (family.same(familyText)) return textCall(frame, source, id, operation, target);

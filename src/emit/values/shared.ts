@@ -20,7 +20,8 @@ import type { Frame } from "../frame/frame.js";
 import { input, inputType, plainCall } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 import { initialCell } from "../types/cell.js";
-import { atomicAddress, upgradeName, valueType } from "../types/typing.js";
+import { rawPointer } from "../../layout/class.js";
+import { upgradeName, valueType } from "../types/typing.js";
 
 // failure.text
 function errorText(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
@@ -58,7 +59,7 @@ export function sharedOwner(link: mut<Link>, output: TypeId, value: ExpressionId
 
 // The pointer conversion preserves a nonnull address on the supported 64-bit hosts.
 function toWord(link: mut<Link>, payload: TypeId, value: ExpressionId): ExpressionId {
-    const pointer = atomicAddress(link, payload);
+    const pointer = rawPointer(link.program.classLayout(payload));
     if (!pointer && !link.program.types.kind(payload).same(kindBoolean)) return value;
     let word = value;
     if (pointer) {
@@ -76,7 +77,7 @@ function fromWord(link: mut<Link>, payload: TypeId, word: ExpressionId): Express
         const zero = integer(link.tree, 0);
         return binary(link.tree, operatorNotEqual, word, zero);
     }
-    if (!atomicAddress(link, payload)) return word;
+    if (!rawPointer(link.program.classLayout(payload))) return word;
     const address = link.plain(intrinsicInt);
     const convert = typeValue(link.tree, address);
     const bits = invoke1(link.tree, convert, word);

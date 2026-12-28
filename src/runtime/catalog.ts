@@ -369,7 +369,6 @@ export const runtimeFindall = new RuntimeName(patternMatchesFile, "findall", fal
 
 export const runtimeSlots = new RuntimeName(slotsFile, "Slots", false);
 export const runtimeInterior = new RuntimeName(slotsFile, "Interior", false);
-export const runtimeAddressWord = new RuntimeName(slotsFile, "AddressWord", false);
 export const runtimeSlotcount = new RuntimeName(slotsFile, "slotcount", false);
 export const runtimePutslot = new RuntimeName(slotsFile, "putslot", false);
 export const runtimeReadslot = new RuntimeName(slotsFile, "readslot", false);
@@ -380,10 +379,6 @@ export const runtimeSlideslots = new RuntimeName(slotsFile, "slideslots", false)
 export const runtimeExclusivecell = new RuntimeName(slotsFile, "exclusivecell", false);
 export const runtimeAccesscell = new RuntimeName(slotsFile, "accesscell", false);
 export const runtimeInspectcell = new RuntimeName(slotsFile, "inspectcell", false);
-export const runtimeAddresscompare = new RuntimeName(slotsFile, "addresscompare", false);
-export const runtimeAddressload = new RuntimeName(slotsFile, "addressload", false);
-export const runtimeAddressstore = new RuntimeName(slotsFile, "addressstore", false);
-export const runtimeAddressexchange = new RuntimeName(slotsFile, "addressexchange", false);
 
 export const runtimeReserveadditional = new RuntimeName(listFile, "reserveadditional", false);
 export const runtimeDetachafter = new RuntimeName(listFile, "detachafter", false);

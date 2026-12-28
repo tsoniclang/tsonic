@@ -2,7 +2,8 @@
 import { Id } from "@base/identity/id";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Body } from "@core/bodies/body";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { ErrorAction, MachineTarget, NativeError } from "@core/operations/machine";
+import { Call } from "@core/operations/call";
 import type { OperationRow } from "@core/operations/operation";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
 import { type borrow, is, move, type uint32 } from "@platform/core";
@@ -12,7 +13,6 @@ import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { ProviderIssue } from "@program/targets/selection/cycles";
 import { Providers, type ProviderPlan } from "@program/targets/selection/providers";
-import { builtError } from "@types/builtins/operations";
 import { produces } from "@types/domains/domains";
 import { concat, decimal } from "../platform/format.js";
 
@@ -42,7 +42,9 @@ export class ReportRequests {
                 const operation = body.row(id).operation;
                 if (!is<Call>(operation)) continue;
                 const target = operation.target;
-                if (!is<BuiltInTarget>(target) || !target.operation.same(builtError)) continue;
+                if (!is<MachineTarget>(target)) continue;
+                const row = target.operation;
+                if (!is<ErrorAction>(row) || is<NativeError>(row.action)) continue;
                 const request = providers.operation(index, id, factory);
                 appendRow(requests, request);
             }

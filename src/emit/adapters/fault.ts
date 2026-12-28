@@ -66,7 +66,7 @@ function check(link: mut<Link>, source: InstanceId, failure: Id<Type>, name: str
     let inputs = new IdList<Parameter>();
     const string = link.plain(intrinsicString);
     const literal = link.plain(intrinsicStaticString);
-    const message = reason === null ? input(link, inputs, "message", string, false) : text(link.tree, reason);
+    const message = reason === null ? input(link, inputs, "message", string, true) : text(link.tree, reason);
     const place = input(link, inputs, "place", literal, false);
     const value = plain(link, source, message, place);
     let body = new IdList<Statement>();

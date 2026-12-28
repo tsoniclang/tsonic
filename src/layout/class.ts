@@ -9,6 +9,10 @@ import { kindRecord } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "./union.js";
 
+export function rawPointer(layout: ClassLayout | null): boolean {
+    return layout !== null && (layout.form.runtime ?? "") === "pointer.Pointer";
+}
+
 // The fields of a class or a record, in the order of the struct.
 export function fieldRun(program: Program, type: TypeId): Run<Field> {
     const fields = program.fieldsOf(type);

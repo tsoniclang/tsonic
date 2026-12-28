@@ -81,10 +81,28 @@ export function selectedInput(program: Program, options: MojoOptions, selection:
     return carriers === 3;
 }
 
-export function operationName(target: MachineTarget, pointer: boolean): string {
+export function operationName(target: MachineTarget): string {
     const op = target.operation;
     if (is<Storage>(op) && !is<Allocate>(op.action)) return storageName(op).name;
     if (is<Interior>(op) && !is<Enclose>(op.action) && !is<Open>(op.action)) return interiorName(op).name;
-    if (is<Atomic>(op) && !is<Init>(op.action)) return wordName(op, pointer).name;
+    if (is<Atomic>(op) && !is<Init>(op.action)) return wordName(op).name;
     return "";
+}
+
+// Only the carrier wrapper is supplied here until Word has a source
+// declaration. Use the checked input of the instantiated function.
+export function wordElement(program: Program, generic: boolean): TypeId {
+    const entry = program.entry(0).instance;
+    if (generic && program.instances() !== 2) throw new Error("Missing closed generic body");
+    const body = generic ? new Id<InstanceKey>(entry.position === 0 ? 1 : 0) : entry;
+    const signature = program.instance(body).signature;
+    const element = program.input(program.at(signature.inputs, 0)).type;
+    if (program.types.at(element).open) throw new Error("Expected a closed input");
+    return element;
+}
+
+export function addWord(types: mut<Types>, element: TypeId): void {
+    let args = new IdList<TypeRow>();
+    args.append(element);
+    types.library(kindWord, args);
 }

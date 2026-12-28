@@ -7,7 +7,7 @@ import { type Kind, kindArray, kindAsyncSequence, kindAtomic, kindBoolean, kindC
     kindSequence, kindSet, kindShared, kindTask, kindVoid, kindWeak } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
-import { ownStruct } from "../../layout/class.js";
+import { ownStruct, rawPointer } from "../../layout/class.js";
 import { loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
@@ -151,7 +151,7 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
             const output = workerResult(link, inner);
             return runtime1(link, runtimeThread, output);
         }
-        if (layout !== null && (layout.form.runtime ?? "") === "pointer.Pointer") {
+        if (rawPointer(layout)) {
             const element = link.program.types.argument(type, 0);
             const target = valueType(link, element);
             const from = link.plain(intrinsicUntracked);
@@ -240,12 +240,6 @@ export function cellOwner(link: mut<Link>, payload: TypeId): Id<Type> {
 export function releaseCellName(payload: TypeId): string { return concat("release_cell_", decimal(payload.position)); }
 export function upgradeName(payload: TypeId): string { return concat("upgrade_cell_", decimal(payload.position)); }
 
-export function atomicAddress(link: Link, payload: TypeId): boolean {
-    const layout: borrow<ClassLayout | null> = link.program.classLayout(payload);
-    const role = layout === null ? null : layout.form.runtime;
-    return role !== null && role === "pointer.Pointer";
-}
-
 function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindShared) || kind.same(kindWeak)) {
         if (link.layout.nativeShared(link.program, payload)) {
@@ -264,7 +258,7 @@ function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, in
         const atomic = link.layout.threads.exposed(type) ? link.library("std.atomic", "Atomic") : link.runtime(runtimeLocalAtomic);
         // Mojo changes only numbers in one step.
         const bits = link.program.types.kind(payload).same(kindBoolean);
-        const cell = bits ? link.plain(intrinsicUInt8) : atomicAddress(link, payload) ? link.plain(intrinsicInt64) : inside;
+        const cell = bits ? link.plain(intrinsicUInt8) : rawPointer(link.program.classLayout(payload)) ? link.plain(intrinsicInt64) : inside;
         return typeOf1(link, atomic, cell);
     }
     if (kind.same(kindMutex) || kind.same(kindGuard)) {

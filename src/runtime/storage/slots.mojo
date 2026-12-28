@@ -2,8 +2,7 @@
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 from std.sys import align_of, is_defined, size_of
-from std.atomic import Atomic, Ordering
-from .place import Change, Read, lend, lendmut, lendstate
+from .place import Change, Read, lend, lendmut
 
 comptime _checked = is_defined["TSONIC_CHECK_RAW"]()
 comptime _Live = List[Bool] if _checked else NoneType
@@ -167,62 +166,3 @@ def accesscell[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
 @always_inline
 def inspectcell[T: Movable](ref cell: Interior[T]) -> Pointer[T, Read]:
     return lend(cell.value)
-
-
-# std.atomic operates on Scalar. Keep pointers typed instead of round-tripping
-# them through integer addresses. Every access goes through this same gate.
-struct AddressWord[T: ImplicitlyCopyable & Deinitable & Equatable](Movable):
-    var busy: Atomic[UInt8]
-    var value: Self.T
-
-    def __init__(out self, value: Self.T):
-        self.busy = Atomic[UInt8](0)
-        self.value = value
-
-    @always_inline
-    def enter(ref self):
-        var expected: UInt8 = 0
-        while not lendstate(self.busy)[].compare_exchange[
-            success_ordering=Ordering.sequential, failure_ordering=Ordering.relaxed
-        ](expected, 1):
-            expected = 0
-
-    @always_inline
-    def leave(ref self):
-        lendstate(self.busy)[].store[ordering=Ordering.sequential](0)
-
-
-@always_inline
-def addressload[T: ImplicitlyCopyable & Deinitable & Equatable](ref cell: AddressWord[T]) -> T:
-    cell.enter()
-    var old = cell.value
-    cell.leave()
-    return old
-
-
-@always_inline
-def addressexchange[T: ImplicitlyCopyable & Deinitable & Equatable](
-    ref cell: AddressWord[T], value: T
-) -> T:
-    cell.enter()
-    var old = cell.value
-    lendmut(cell.value)[] = value
-    cell.leave()
-    return old
-
-
-@always_inline
-def addressstore[T: ImplicitlyCopyable & Deinitable & Equatable](ref cell: AddressWord[T], value: T):
-    _ = addressexchange(cell, value)
-
-
-@always_inline
-def addresscompare[T: ImplicitlyCopyable & Deinitable & Equatable](
-    ref cell: AddressWord[T], expected: T, desired: T
-) -> T:
-    cell.enter()
-    var old = cell.value
-    if old == expected:
-        lendmut(cell.value)[] = desired
-    cell.leave()
-    return old

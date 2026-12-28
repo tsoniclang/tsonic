@@ -27,9 +27,9 @@ struct Failure(Copyable, Movable):
 
 
 @no_inline
-def makefailure(text: String, place: StaticString) -> Failure:
+def makefailure(var text: String, place: StaticString) -> Failure:
     """Keep construction of a source error off the successful path of a check."""
-    return Failure(text.copy(), place)
+    return Failure(text^, place)
 
 
 def fromnative(var error: Failure, place: StaticString) -> Failure:
