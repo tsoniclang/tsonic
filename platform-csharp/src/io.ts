@@ -19,6 +19,10 @@ export declare class Lease {
 
 export declare function close(port: Endpoint): void;
 
+export function acquire(port: Endpoint): Lease { return port.acquire(); }
+export function descriptor(lease: Lease): int32 { return lease.descriptor(); }
+export function same(left: Endpoint, right: Endpoint): boolean { return left === right; }
+
 export function socket(lease: Lease): borrow<Socket, lease> {
     const resource: borrow<Resource> = lease.file();
     if (!is<Socket>(resource)) throw new Error("ENOTSOCK: Expected socket");
