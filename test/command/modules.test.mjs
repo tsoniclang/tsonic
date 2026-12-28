@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { build, run, sandbox, write } from "../support/project.mjs";
@@ -52,4 +52,20 @@ test("explicit JavaScript sources protect a consulted declaration in the output 
     const { stderr } = build(cwd, {}, 1);
     assert.match(stderr, /FILE04/);
     assert.equal(readFileSync(join(cwd, "out/decl.d.ts"), "utf8"), declaration);
+});
+
+test("explicit JavaScript sources belong to the reader inside an installed Tsonic package", () => {
+    const cwd = sandbox({
+        "main.ts": 'import { twice } from "widget:math"; export function main(): void { if (twice(3.0) !== 6.0) throw new Error("result"); }',
+    });
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", dependencies: { widget: "1.0.0" } }));
+    const pkg = join(cwd, "node_modules/widget");
+    mkdirSync(join(pkg, "src"), { recursive: true });
+    write(pkg, "package.json", JSON.stringify({ name: "widget", version: "1.0.0", type: "module" }));
+    write(pkg, "tsonic.json", JSON.stringify({ name: "widget:", targets: ["js"] }));
+    write(pkg, "src/math.ts", 'export { twice } from "./codec.js";');
+    write(pkg, "src/codec.js", "export function twice(n) { return n * 2; }");
+    write(pkg, "src/codec.d.ts", "export function twice(n: number): number;");
+    build(cwd);
+    run(cwd, ["out/start.mjs"]);
 });

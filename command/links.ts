@@ -26,19 +26,17 @@ export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaSc
         return;
     }
     const folder = realFolder(plan.output);
-    linkNative(sites, plan, folder, options, output);
-    if (output.refusals.count !== 0) return;
-    let supplied = new Map<string, uint32>();
+    let pending = new Map<string, uint32>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (site.runtime !== null || supplied.has(site.id)) continue;
-        supplied.set(site.id, position);
+        if (site.runtime !== null || pending.has(site.id)) continue;
+        pending.set(site.id, position);
         reader.site(site.id, site.instance, site.source, site.name);
     }
     reader.link(folder);
     while (reader.next()) {
         if (reader.word() === "refuse") {
-            const position = supplied.get(reader.text(1));
+            const position = pending.get(reader.text(1));
             if (position === null) throw new Error("The reader refused an unknown provider");
             const refusal = providerRefusal(request, position, reader.text(0));
             const site = refusal.site;
@@ -47,8 +45,12 @@ export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaSc
             return;
         }
         if (reader.word() === "inputFile") output.uses(reader.text(0));
-        else step(reader, options);
+        else {
+            if (reader.word() === "function") pending.remove(reader.text(0));
+            step(reader, options);
+        }
     }
+    if (pending.count !== 0) linkNative(sites, pending, plan, folder, options, output);
 }
 
 function step(reader: Reader, options: mut<JavaScriptOptions>): void {
@@ -77,13 +79,13 @@ function has(names: string[], name: string): boolean {
 }
 
 // The import of each native file. Node is asked once for all libraries.
-function importsOf(sites: List<ExternalSite>, plan: Plan, folder: string): Map<string, string> {
+function importsOf(sites: List<ExternalSite>, pending: Map<string, uint32>, plan: Plan, folder: string): Map<string, string> {
     let imports = new Map<string, string>();
     let asked = new Set<string>();
     let paths: string[] = [];
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (site.runtime !== null) continue;
+        if (!pending.has(site.id)) continue;
         const path = plan.native(site.instance, site.source);
         if (path === null || !existsSync(path)) continue;
         if (site.instance === "project") imports.set(path, pathTo(folder, path));
@@ -94,17 +96,15 @@ function importsOf(sites: List<ExternalSite>, plan: Plan, folder: string): Map<s
     return move(imports);
 }
 
-function linkNative(sites: List<ExternalSite>, plan: Plan, folder: string, options: mut<JavaScriptOptions>, output: mut<Output>): void {
-    const imports = importsOf(sites, plan, folder);
+function linkNative(sites: List<ExternalSite>, pending: mut<Map<string, uint32>>, plan: Plan, folder: string, options: mut<JavaScriptOptions>, output: mut<Output>): void {
+    const imports = importsOf(sites, pending, plan, folder);
     let files = new Map<string, string[]>();
     let refused = new Set<string>();
-    let linked = new Set<string>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (site.runtime !== null) continue;
+        if (pending.remove(site.id) === null) continue;
         const path = plan.native(site.instance, site.source);
         if (path === null) continue;
-        if (!linked.add(site.id)) continue;
         const wanted = site.declaringClass ?? site.name;
         const present = existsSync(path);
         if (present && !files.has(path)) {
