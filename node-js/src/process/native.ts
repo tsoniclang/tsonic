@@ -13,6 +13,7 @@ export { availableMemory as availableMemoryBytes, constrainedMemory as constrain
 
 export function processReleaseName(): string { return nodeRelease().name(); }
 
+import { hostFailure } from "common:host-failure";
 import { int64From, uint32From } from "common:numbers/exact";
 import {
     HostVersionPair_Object,
@@ -104,17 +105,45 @@ export function hrtimeNanoseconds(): int64 {
 export function memoryUsageSnapshot(): MemoryUsageSnapshot {
     return readMemoryUsageSnapshot(memoryUsage());
 }
+
+function usageError(error: owned<Error>): Error {
+    const detail = hostFailure(error);
+    if (detail !== null) {
+        const code = detail.nativeCode;
+        if (is<string>(code) && !code.isEmpty && !error.message.startsWith(code + ":")) {
+            return new Error(code + ": " + error.message);
+        }
+    }
+    return move(error);
+}
+
 export function cpuUsageSnapshot(): CpuSnapshot {
-    return readCpuSnapshot(cpuUsage());
+    try {
+        return readCpuSnapshot(cpuUsage());
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function cpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot {
-    return readCpuSnapshot(cpuUsage(new HostCpuSnapshot(float64(user), float64(system))));
+    try {
+        return readCpuSnapshot(cpuUsage(new HostCpuSnapshot(float64(user), float64(system))));
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function threadCpuUsageSnapshot(): CpuSnapshot {
-    return readCpuSnapshot(threadCpuUsage());
+    try {
+        return readCpuSnapshot(threadCpuUsage());
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function threadCpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot {
-    return readCpuSnapshot(threadCpuUsage(new HostCpuSnapshot(float64(user), float64(system))));
+    try {
+        return readCpuSnapshot(threadCpuUsage(new HostCpuSnapshot(float64(user), float64(system))));
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function resourceUsageSnapshot(): ResourceUsageSnapshot {
     return readResourceUsageSnapshot(resourceUsage());
