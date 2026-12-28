@@ -95,6 +95,12 @@ class Interests {
         if (output !== 0) this.add(fd, true, output);
     }
 
+    discard(this: mut<Interests>): void {
+        this.fds.resize(1, -1);
+        this.writing.resize(1, false);
+        this.tokens.resize(1, 0);
+    }
+
     sleep(this: mut<Interests>, reader: Endpoint, milliseconds: int32): uint64[] {
         if (milliseconds < -1) throw new Error("Invalid wait timeout");
         const lease = reader.acquire();
@@ -146,6 +152,12 @@ export class WaitSet implements Copyable {
         using guard = this.state.value.table.lock();
         if (guard.value === null) throw new Error("Wait set closed");
         guard.value.change(fd, input, output);
+    }
+
+    discard(): void {
+        using guard = this.state.value.table.lock();
+        if (guard.value === null) throw new Error("Wait set closed");
+        guard.value.discard();
     }
 
     arm(): void {

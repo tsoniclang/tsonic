@@ -83,6 +83,7 @@ class Book {
     // the first callback, so failure can still retire the entire book.
     take(this: mut<Book>, set: WaitSet, id: uint64, port: Endpoint | null, tokens: Slice<uint64>,
         batch: mut<Ticket[]>): void {
+        if (this.tickets.count === 0) return;
         let reported = new Set<uint64>();
         for (const token of tokens) {
             if (token !== 0) reported.add(token);
@@ -140,8 +141,12 @@ class Broker {
         return move(set);
     }
 
-    retire(): void {
+    retire(keepPair: boolean): void {
         using gate = this.driver.value.lock();
+        if (keepPair && gate.value !== null) {
+            gate.value.discard();
+            return;
+        }
         const old = replace(gate.value, null);
         if (old !== null) close(old);
     }
@@ -189,16 +194,16 @@ function deliver(batch: Ticket[], failure: owned<Error | null>): void {
 
 function retire(broker: Broker, error: owned<Error | null>, ending: boolean): void {
     let pending: Ticket[] = [];
+    let keepPair = false;
     {
         using guard = broker.book.lock();
-        if (ending) {
-            guard.value.ended = true;
-            guard.value.armed = false;
-        }
+        keepPair = guard.value.armed && error !== null;
+        if (ending) guard.value.ended = true;
+        guard.value.armed = keepPair;
         pending = replace(guard.value.tickets, []);
         guard.value.budget = 0;
     }
-    try { broker.retire(); }
+    try { broker.retire(keepPair); }
     catch (secondary) {
         // Shutdown alone has no earlier registration or driver failure.
         if (error === null) throw move(secondary);
@@ -316,7 +321,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
         }
     } catch (error) {
         if (armed) {
-            retire(owner.value, new Error(error.message), true);
+            retire(owner.value, new Error(error.message), false);
             throw move(error);
         }
         retire(owner.value, move(error), false);
