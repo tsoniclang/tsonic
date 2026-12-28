@@ -89,7 +89,9 @@ function describe(shape, path, owner) {
     const kind = shape.family;
     if (kind === "nominal" && owner.resources.has(shape.id)) {
         if (!owner.handle && !owner.result) throw Error(path + " needs a guarded resource transfer");
-        return owner.resources.get(shape.id);
+        const token = owner.resources.get(shape.id);
+        if (owner.result && path !== "result" && !token.implicit) throw Error(path + " needs a direct owned result");
+        return token;
     }
     if (scalars.has(kind)) {
         const [width, rs] = scalars.get(kind);

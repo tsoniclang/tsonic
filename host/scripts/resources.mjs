@@ -6,29 +6,33 @@ export function resourceTypes(options, entries, exports, manifest, read) {
         const root = entries.get(request.retire);
         const call = exports.get(request.retire);
         const input = root?.inputs[0];
-        if (!call || !input || root.inputs.length !== 1 || input.mode !== "read" || call.task || call.waits ||
+        if (!call || !input || root.inputs.length !== 1 || !["read", "owned"].includes(input.mode) || call.task || call.waits ||
             root.receiver || read(root.result.type, request.retire).family !== "void") {
             throw Error("Expected a synchronous retirement root " + request.retire);
         }
         const type = read(input.type, request.retire);
         if (map.has(type.id) || type.family !== "nominal") throw Error("Expected one nominal retirement per type");
         const actual = call.types[0].replaceAll(" ", "");
+        const consumes = input.mode === "owned";
+        const binding = name => "crate::types::" + name;
         const matches = manifest.types.filter(item => (item.kind ?? item.category) === "class" &&
-            actual.replace(/^&/, "") === "crate::types::" + item.name);
+            (consumes ? actual === "tsonic_runtime::Owned<" + binding(item.name) + ">" :
+                actual.replace(/^&/, "") === binding(item.name)));
         const [entry] = matches;
         if (matches.length !== 1 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(entry.name) || entry.name !== type.label) {
             throw Error(request.retire + " needs the public class binding for " + type.label);
         }
         if (typeof entry.nativeOwner !== "boolean") throw Error(request.retire + " missing nativeOwner fact");
         if (typeof type.implicit !== "boolean") throw Error(request.retire + " missing implicit copy permission");
+        if (consumes && (type.implicit || entry.nativeOwner)) throw Error(request.retire + " needs an owned class");
         if (!type.implicit && call.fails) throw Error(request.retire + " automatic retirement must not fail");
         const { kind, code, message } = request.closed ?? {};
         if (typeof kind !== "string" || typeof message !== "string" || typeof code !== "string") {
             throw Error(request.retire + " missing closed-resource failure");
         }
         map.set(type.id, { kind: "resource", width: 16, span: true, label: type.label, index,
-            module: request.retire.slice(0, request.retire.lastIndexOf(".")), binding: "crate::types::" + entry.name,
-            nativeOwner: entry.nativeOwner, implicit: type.implicit,
+            module: request.retire.slice(0, request.retire.lastIndexOf(".")), binding: binding(entry.name),
+            nativeOwner: entry.nativeOwner, implicit: type.implicit, consumes,
             table: "OWNERS_" + index, retire: request.retire, closed: { kind, code, message } });
     }
     return map;
@@ -52,20 +56,22 @@ export function retirementArgument(token, rust, name) {
 export function resourceInput(row, arg) {
     const token = arg.kind === "resource" ? arg : arg.item;
     const actual = arg.rust.replaceAll(" ", "");
-    if (arg.mode !== "read") throw Error(row.key + " requires a borrowed resource");
+    const closing = row.key === token.retire;
+    if (arg.mode !== (closing && token.consumes ? "owned" : "read")) throw Error(row.key + " requires a borrowed resource");
     const name = arg.id + "_owner";
     const id = arg.id;
     if (arg.kind === "resource") {
-        const closing = row.key === token.retire;
         const method = closing ? ".retire" : ".acquire";
         const call = token.table + method + "(Token::read(" + id + ")?)";
         const prepare = ["let " + name + " = " + lookup(row, call, token)];
-        if (actual === "&" + token.binding || (!token.nativeOwner && actual === token.binding)) {
+        if (closing && token.consumes) return { prepare, expression: name, mode: "read" };
+        const guarded = token.nativeOwner || token.consumes;
+        if (actual === "&" + token.binding || (!guarded && actual === token.binding)) {
             if (closing) return { prepare, expression: retirementArgument(token, actual, name) };
-            const suffix = token.nativeOwner ? ".get()" : actual === token.binding ? ".clone()" : "";
+            const suffix = guarded ? ".get()" : actual === token.binding ? ".clone()" : "";
             return { prepare, expression: name + ".get()?" + suffix };
         }
-    } else if (!token.nativeOwner && arg.kind === "slice" && actual === "&[" + token.binding + "]") {
+    } else if (token.implicit && !token.nativeOwner && arg.kind === "slice" && actual === "&[" + token.binding + "]") {
         const call = token.table + ".acquire_many(" + id + ")";
         return { prepare: ["let " + name + " = " + lookup(row, call, token)],
             expression: name + ".1.as_slice()" };
@@ -85,7 +91,7 @@ export function resourceDefinitions(resources, info) {
         if (ordinal < 0) throw Error(owner.retire + " invalid failure kind " + kind);
         const storage = owner.nativeOwner
             ? "tsonic_runtime::Owned<tsonic_runtime::Native<" + owner.binding + ">>"
-            : owner.binding;
+            : owner.consumes ? "tsonic_runtime::Owned<" + owner.binding + ">" : owner.binding;
         lines.push("static " + owner.table + ": Owners<" + storage + "> = Owners::new(" + owner.index + ");",
             "fn closed_" + owner.index + "(output: &mut [u8], place: &str) -> Checked<u32> {",
             "    let mut bytes = " + ordinal + "u32.to_le_bytes().to_vec();",

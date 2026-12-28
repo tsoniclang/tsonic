@@ -261,3 +261,26 @@ export function close(token: Permit): void { throw new Error("Cannot retire"); }
         /automatic retirement must not fail/);
 }
 rejectFailingDrop();
+
+async function checkGuard() {
+    const input = `export class Guard {
+    readonly value: int32;
+    constructor(value: int32) { this.value = value; }
+    @drop release(this: mut<Guard>): void {}
+}
+export function obtain(n: int32): Guard { return new Guard(n); }
+export function observe(g: Guard): int32 { return g.value; }
+export function end(g: owned<Guard>): void {}`;
+    const program = example({ "guard.ts": input });
+    const { manifest } = emit(program, api.checkedOperations(program), { "guard.ts": ["obtain", "observe", "end"] });
+    const resources = [...options.resources, { ...options.resources[0], retire: "guard.end" }];
+    const generate = data => generateHost(program, data, { ...options, resources, failure: source });
+    const output = generate(manifest);
+    const broken = structuredClone(manifest);
+    broken.exports.find(row => row.name === "end").types[0] = "&crate::types::Guard";
+    assert.throws(() => generate(broken), /needs the public class binding/);
+    const use = `import { obtain, observe } from "sample:guard";
+export function use(): int32 { const g = obtain(7); return observe(g); }`;
+    await checkClient(output, use, ["guard"]);
+}
+await checkGuard();
