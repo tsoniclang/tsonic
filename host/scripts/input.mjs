@@ -57,7 +57,7 @@ function minimum(type) {
     if (type.width !== null) return type.width;
     if (type.kind === "record") return type.fields.reduce((n, field) => n + minimum(field.value), 0);
     if (type.kind === "fixed") return type.extent * minimum(type.item);
-    if (type.kind === "optional") return 4;
+    if (type.kind === "optional" || type.kind === "union") return 4;
     return 8;
 }
 
@@ -67,11 +67,22 @@ function owning(type) {
         case "bytes": return "Vec<u8>";
         case "boolean": return "bool";
         case "record": return type.binding;
+        case "union": return type.none < 0 ? type.binding : "Option<" + type.binding + ">";
         case "optional": return "Option<" + owning(type.item) + ">";
         case "fixed": return "[" + owning(type.item) + ";" + type.extent + "]";
         case "slice": case "list": return "Vec<" + owning(type.item) + ">";
         default: return type.rs;
     }
+}
+
+function alternative(type, arm) {
+    let value = "None";
+    if (arm.value) {
+        value = arm.variant + "(" + decode(arm.value) + ")";
+        if (type.none >= 0) value = "Some(" + value + ")";
+    }
+    if (arm.padding) value = "{ let item = " + value + "; input.padding(" + arm.padding + ")?; item }";
+    return arm.tag + " => " + value + ", ";
 }
 
 function decode(type) {
@@ -80,6 +91,8 @@ function decode(type) {
         case "bytes": return "input.bytes()?.to_vec()";
         case "boolean": return "input.flag()?";
         case "record": return type.binding + "::new(" + type.fields.map(field => decode(field.value)).join(", ") + ")";
+        case "union": return "match u32::from_le_bytes(input.word()?) { " +
+            type.cases.map(arm => alternative(type, arm)).join("") + "_ => return Err(BAD) }";
         case "optional": {
             const padding = type.item.width ? "input.padding(" + type.item.width + ")?; " : "";
             return "match u32::from_le_bytes(input.word()?) { " + type.none + " => { " + padding + "None }, " +

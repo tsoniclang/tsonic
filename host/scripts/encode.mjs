@@ -30,8 +30,18 @@ function fixedOption(input, lines) {
     return [buffer + ".slice(0)", String(width)];
 }
 
+function alternative(arm, context) {
+    const test = arm.value ? "is<" + arm.value.label + ">(value)" : "value === null";
+    const lines = ["if (" + test + ") {", "    putWord(data, " + arm.tag + ", 4);"];
+    if (arm.value) lines.push("    " + put(arm.value, "value", context));
+    if (arm.padding) lines.push("    for (let i: uint32 = 0; i < " + arm.padding + "; i += 1) data.add(0);");
+    return [...lines, "    return;", "}"];
+}
+
 function body(type, context) {
     switch (type.kind) {
+        case "union": return [...type.cases.flatMap(arm => alternative(arm, context)),
+            'stop("Unknown input alternative");'];
         case "record": return type.fields.map(field => put(field.value, "value." + field.name, context));
         case "optional": {
             const padding = type.item.width ? [

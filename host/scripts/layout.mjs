@@ -20,19 +20,23 @@ function bounded(value, path) {
     return value;
 }
 
-function record(shape, path, owner) {
+function publicBinding(shape, path, owner, category) {
     const aliases = shape.aliases.filter(item => item.module === owner.module);
     const alias = aliases.length === 1 ? aliases[0] : shape.aliases.length === 1 ? shape.aliases[0] : null;
-    if (!alias) throw Error(path + " has no unique public record name");
+    if (!alias) throw Error(path + " has no unique public " + category + " name");
     const publicTypes = owner.types.filter(item => {
-        if ((item.category ?? item.kind) !== "record") return false;
+        if ((item.category ?? item.kind) !== category) return false;
         return [item.name, ...item.aliases].some(name =>
             name === alias.name || name === alias.module.replaceAll(".", "::") + "::" + alias.name);
     });
     const [entry] = publicTypes;
     if (publicTypes.length !== 1 || !/^(?:(?:r#)?[\p{ID_Start}_]\p{ID_Continue}*::)*(?:r#)?[\p{ID_Start}_]\p{ID_Continue}*$/u.test(entry.name) ||
-        entry.parts.length !== shape.parts.length) throw Error(path + " lacks one emitted record " + alias.name);
-    const binding = "crate::types::" + entry.name;
+        entry.parts.length !== shape.parts.length) throw Error(path + " lacks one emitted " + category + " " + alias.name);
+    return { label: alias.name, binding: "crate::types::" + entry.name, parts: entry.parts };
+}
+
+function record(shape, path, owner) {
+    const entry = publicBinding(shape, path, owner, "record");
     let width = 0;
     const fields = shape.parts.map((part, i) => {
         if (part.restricted || !entry.parts[i].startsWith(part.name + ": ") ||
@@ -44,12 +48,31 @@ function record(shape, path, owner) {
         width = width === null || value.width === null ? null : bounded(width + value.width, path);
         return { name: part.name, value, offset };
     });
-    return { kind: "record", label: alias.name, binding, fields, width, span: true };
+    return { kind: "record", label: entry.label, binding: entry.binding, fields, width, span: true };
+}
+
+function union(shape, path, owner, none) {
+    const entry = publicBinding(shape, path, owner, "union");
+    const seen = new Set();
+    let maximum = 0;
+    const cases = shape.parts.map((part, tag) => {
+        const variant = entry.parts[tag];
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(variant) || seen.has(variant)) {
+            throw Error(path + " invalid public alternative at " + tag);
+        }
+        seen.add(variant);
+        const value = tag === none ? null : layout(part.shape, path + ".case" + tag, owner);
+        if (value) maximum = maximum === null || value.width === null ? null : Math.max(maximum, value.width);
+        return { tag, value, variant: entry.binding + "::" + variant };
+    });
+    const width = maximum === null ? null : bounded(4 + maximum, path);
+    for (const arm of cases) arm.padding = maximum === null ? 0 : maximum - (arm.value?.width ?? 0);
+    return { kind: "union", span: true, binding: entry.binding, label: entry.label, width, none, cases };
 }
 
 function optional(shape, path, owner) {
     const none = shape.parts.findIndex(part => part.shape.family === "null");
-    if (none < 0 || shape.parts.length !== 2) throw Error(path + " needs checked variant bindings for " + shape.label);
+    if (none < 0 || shape.parts.length !== 2) return union(shape, path, owner, none);
     const some = 1 - none;
     const item = layout(shape.parts[some].shape, path + ".some", owner);
     const width = item.width === null ? null : bounded(item.width + 4, path);

@@ -29,3 +29,19 @@ export function requireName(name: string): string {
     if (name === "") throw new Error("Missing item name");
     return name;
 }
+
+export type Field = string | int32 | null;
+export type Flag = boolean | int64 | null;
+export type Selection = { field: Field, flags: Flag[] };
+
+export function passField(value: owned<Field>): Field {
+    return move(value);
+}
+
+export function passFlag(value: owned<Flag>): Flag {
+    return move(value);
+}
+
+export function passSelection(value: owned<Selection>): Selection {
+    return move(value);
+}

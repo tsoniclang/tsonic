@@ -7,7 +7,7 @@ function open(file, symbols) {
     const u = "uint64";
     const call = (...args) => ({ return: "uint32", arguments: args });
     const span = ["buffer", u];
-    const names = ["transfer", "first", "selected", "limits", "requireName"];
+    const names = ["transfer", "first", "selected", "limits", "requireName", "passField", "passFlag", "passSelection"];
     const rows = names.map(name => [symbols.entry(["items", name]), call(...span, ...span)]);
     return dlopen(resolve(file), {
         ...Object.fromEntries(rows),
@@ -76,9 +76,40 @@ function roundTrip(service) {
     assert.equal(failure.subarray(16, 16 + Number(failure.readBigUInt64LE(8))).toString(), "Missing item name");
 }
 
+function alternatives(service) {
+    const absent = Buffer.alloc(4);
+    const text = Buffer.concat([Buffer.from([1, 0, 0, 0]), counted(Buffer.from("雪\u0000"))]);
+    const number = Buffer.from([2, 0, 0, 0, 0, 0, 0, 128]);
+    for (const bytes of [absent, text, number]) {
+        assert.deepEqual(invoke(service, "passField", bytes, 1), bytes);
+    }
+    invoke(service, "passField", Buffer.alloc(4, 3), 3);
+    invoke(service, "passField", Buffer.concat([absent, size(0)]), 3);
+    const none = Buffer.alloc(12);
+    const flag = Buffer.alloc(12);
+    flag[0] = 1;
+    flag[4] = 1;
+    const integer = Buffer.alloc(12);
+    integer[0] = 2;
+    integer.writeBigInt64LE(-3n, 4);
+    for (const bytes of [none, flag, integer]) {
+        assert.deepEqual(invoke(service, "passFlag", bytes, 0), Buffer.concat([bytes, Buffer.alloc(12)]));
+    }
+    const nested = Buffer.concat([text, size(3), none, flag, integer]);
+    assert.deepEqual(invoke(service, "passSelection", nested, 1), nested);
+    nested[nested.length - 13] = 1;
+    invoke(service, "passSelection", nested, 3);
+    flag[5] = 1;
+    invoke(service, "passFlag", flag, 3);
+    none[11] = 1;
+    invoke(service, "passFlag", none, 3);
+}
+
 export function checkItems(file, symbols) {
     using handle = open(file, symbols);
-    roundTrip({ symbols, functions: handle.functions });
+    const service = { symbols, functions: handle.functions };
+    roundTrip(service);
+    alternatives(service);
 }
 
 if (import.meta.main) {

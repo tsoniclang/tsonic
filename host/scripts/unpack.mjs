@@ -1,6 +1,6 @@
 import { expression } from "./fixed.mjs";
 
-const packed = new Set(["record", "optional", "fixed", "list"]);
+const packed = new Set(["record", "optional", "fixed", "list", "union"]);
 
 function next(type) {
     switch (type.kind) {
@@ -33,7 +33,26 @@ function one(type, context, fixed, offset) {
     return name + args;
 }
 
+function alternatives(type, context, fixed) {
+    const lines = ["const tag = " + (fixed ? "unsigned(reply, at, 4)" : "reader.unsigned(4)") + ";"];
+    for (const arm of type.cases) {
+        lines.push("if (tag === " + arm.tag + ") {");
+        const item = arm.value ? one(arm.value, context, fixed, "at + 4") : "null";
+        if (arm.padding) {
+            const end = 4 + (arm.value?.width ?? 0);
+            if (fixed) lines.push("    padding(reply.slice(at, at + " + type.width + "), " + end + ");");
+            else {
+                if (arm.value) lines.push("    const value = " + item + ";");
+                lines.push("    reader.zeroes(" + arm.padding + ");");
+            }
+        }
+        lines.push("    return " + (!fixed && arm.padding && arm.value ? "move(value)" : item) + ";", "}");
+    }
+    return [...lines, 'stop("Invalid alternative tag");'];
+}
+
 function body(type, context, fixed) {
+    if (type.kind === "union") return alternatives(type, context, fixed);
     if (type.kind === "optional") {
         const lines = ["const tag = " + (fixed ? "unsigned(reply, at, 4)" : "reader.unsigned(4)") + ";",
             "if (tag === " + type.none + ") {"];
@@ -78,6 +97,15 @@ export function decodeResult(type, context) {
 export function typesOf(rows) {
     const records = new Map(), bits = new Set();
     function visit(type) {
+        if (type.kind === "union") {
+            const members = type.cases.map(({ value }) => {
+                if (value) visit(value);
+                return value?.label ?? "null";
+            });
+            const alias = "export type " + type.label + " = " + members.join(" | ") + ";";
+            if (records.has(type.label) && records.get(type.label) !== alias) throw Error("Ambiguous " + type.label);
+            records.set(type.label, alias);
+        }
         if (type.kind === "record") {
             for (const field of type.fields) visit(field.value);
             const fields = type.fields.map(field => field.name + ": " + field.value.label);

@@ -35,6 +35,19 @@ impl Packet<'_> {
     }
 }`;
 
+function variant(type, arm, depth) {
+    const part = "field" + depth;
+    let pattern = "None";
+    if (arm.value) {
+        pattern = arm.variant + "(" + part + ")";
+        if (type.none >= 0) pattern = "Some(" + pattern + ")";
+    }
+    const body = ["packet.put(&" + arm.tag + "u32.to_le_bytes())?;"];
+    if (arm.value) body.push(...encode(arm.value, part, depth + 1));
+    if (arm.padding) body.push("packet.padding(" + arm.padding + ")?;");
+    return [pattern + " => {", ...indent(body), "},"];
+}
+
 function encode(type, value, depth) {
     const child = "part" + depth;
     const sequence = "element" + depth;
@@ -49,6 +62,8 @@ function encode(type, value, depth) {
             const head = type.kind === "list" ? [count(value)] : [];
             return [...head, "for " + sequence + " in " + value + ".iter() {", ...indent(body), "}"];
         }
+        case "union": return ["match " + value + " {",
+            ...indent(type.cases.flatMap(arm => variant(type, arm, depth))), "}"];
         case "optional": {
             const body = encode(type.item, child, depth + 1);
             return [
@@ -89,5 +104,5 @@ export function packed(type) {
 }
 
 export function composite(type) {
-    return ["optional", "record", "fixed", "list"].includes(type.kind);
+    return ["optional", "record", "fixed", "list", "union"].includes(type.kind);
 }
