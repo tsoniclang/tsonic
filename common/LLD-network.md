@@ -16,7 +16,10 @@ none of these. Use one shared implementation for node: and js:.
 * Feed raw bytes into common:network/framing. Its Decoder owns incomplete
   input, field counts and limits. Carry the state between chunks. Do not
   consume beyond a complete message. Keep the ASCII run in the decoder
-  module. Reuse common UTF-8 and one hexadecimal digit and escape module
+  module. After a successful head(), Decoder.informational() reports
+  whether the decoder returned to startLine. Keep the distinction between
+  an interim response and a 101 upgrade in this transition alone.
+  Reuse common UTF-8 and one hexadecimal digit and escape module
   from text, network, URI and URL. Do not use a platform parser.
 * net.isIP, address classification, block lists, local binding, destination
   lookup and datagram delivery share common:network/ip. Use strict dotted
@@ -157,7 +160,12 @@ net settings. Use the alarm directly for a yield or a timeout.
 
 A connection keeps a single active endpoint. Detach under its lock and
 close after unlocking. Discarding a failed attempt must clear that specific
-endpoint. Never close a replacement. The idle pool keeps one owned entry
+endpoint. Never close a replacement. The guarded take of the endpoint is
+the only transfer to close or to pool storage. On a failed connection
+attempt close the still-local endpoint or the one removed from the
+channel, never a previously retired one. Drop of the last channel closes
+a remaining endpoint. Drain after a prior send shutdown leaves the send
+side closed. Wake the next queued operation after releasing its guard. The idle pool keeps one owned entry
 per detached endpoint and its key, ordered by return time. Checkout takes
 the last matching entry, then checks pending data and errors without a
 lock. Eviction removes the oldest entry first. Destruction drains all
