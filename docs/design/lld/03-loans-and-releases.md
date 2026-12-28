@@ -298,6 +298,18 @@ language fault. ReleaseFailureOnly keeps the cleanup escape. For
 WrittenFailurePossible keep the full escape. Neither the method effect
 nor `completes` selects a handler.
 
+### Conditional work
+
+For a saved exit, case number, presence flag or active arm, build the
+child blocks first. Use the same branch builder as part 4 §8. Only
+lines means no work. Omit a pure test with no child work. Omit a vacant
+false arm and invert a pure two-way test when only the false arm has
+work. Keep all writes of flags and case values and every transfer,
+including a pending throw. A test that consumes an iterator result or
+takes or remembers a failure has effects of its own. Always emit it.
+A guarded return with a finalizer that changes one variable must keep
+the change and return exactly once with no vacant saved-exit tests.
+
 ## 8. Releases that fail
 
 * Continue through all remaining releases after a failure. Keep the last
