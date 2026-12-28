@@ -399,3 +399,17 @@ the shared functionSource relation across whole values. A forwarded
 supplier needs its checked invocation link. Section 14 of part 2 owns
 the carrier and the failure order. Cover the three public types through
 a native file outside the installed libraries.
+
+For an authored binding, publish the input fact region=fresh for
+the higher-ranked callback, region=receiver for the scoped job and
+guard=exclusive with escapes=no for the mutable guard. Each is the
+only non-receiver input and requires a synchronous void result.
+A job needs a shared receiver. The fresh call must transmit failure.
+Count the receiver separately from numbered parameters. Neither a
+job nor its fresh callback receives the ordinary retention facts.
+
+For application and installed native files the Rust ABI proves the
+failure channel through the result conversion. Preserve an explicit
+unsafe obligation. Omit unknown thread, reentry, retention and safety
+claims. The shared compiler compares the published evidence against
+the authored contract and still checks completeness at direct use.
