@@ -1,14 +1,10 @@
 {
-    "Endpoint": {"runtime": "io.endpoint"},
-    "ready": {
-        "runtime": "io.ready",
-        "fails": true, "failslater": true, "failsclose": true,
-        "reenters": false, "thread": "program", "requires": "nothing",
-        "inputs": [{"escapes": "no"}, {}]
-    },
-    "reference": {
-        "runtime": "io.reference",
-        "fails": false, "reenters": false, "thread": "program", "requires": "nothing",
-        "inputs": [{"escapes": "no"}, {}]
-    }
+    "Endpoint": {"runtime": "io.endpoint", "category": "handle", "identity": true, "sendable": true, "shareable": true},
+    "Endpoint.constructor": {"runtime": "io.adopt", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "Endpoint.acquire": {"runtime": "io.acquire", "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "receiver": {}, "inputs": []},
+    "Lease": {"runtime": "io.lease", "category": "owner", "release": "platform", "sendable": true, "shareable": true},
+    "Lease.file": {"runtime": "io.file", "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "receiver": {"escapes": "result"}, "inputs": []},
+    "close": {"runtime": "io.close", "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "ready": {"runtime": "io.ready", "failslater": true, "failsclose": true, "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "reference": {"runtime": "io.reference", "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
 }
