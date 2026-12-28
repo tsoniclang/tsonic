@@ -1086,3 +1086,30 @@ stationary through sendmsg. No pointer is retained. The control words,
 vector storage and incoming payload still use mutable address.
 Check a nonzero slice offset, no data copy, a read-only sender and an
 exclusive receiver. Neither form can consume the slice.
+
+### S2.11. Worker calls to libc
+
+Use part 14, Linking a function from a platform module, and part 16,
+Functions in platform modules. Declare just the closed libc calls used
+by worker paths in src/system/worker.ts with adjacent rules. Import
+each native type from its defining module. Keep the original ordinary
+imports for constants, value operations, calls outside the worker path
+and forms the reader cannot yet prove. Leave those unresolved forms
+visible to checking. Do not grant permission to a library or a name.
+
+* Bind the exact projection for a clock, a zone conversion with caller
+  storage, a borrowed transfer, a poll array, path and time operations,
+  a watch, name and interface lists, a reentrant account lookup, a
+  process or machine observation, terminal size or a child wait.
+  Check the selected installation and its count, clock and resource
+  widths. No wider generic. Only the integer close-on-exec request for
+  fcntl and the writable winsize for ioctl.
+* Give each declaration its own premise about live storage, bounds,
+  rights and retained results. Keep unsafe at the call. Preserve every
+  write mode and escape restriction. Keep the host return value and
+  errno test, including retries, before other calls. Never infer a
+  memory guarantee from thread permission. Use caller-local outputs
+  and free only the original resolver or interface list, once.
+* Compare both selected reader projections. Reject wrong widths, a
+  record of the same shape, a lost writable input, or a different
+  overload. Check that unrelated imports retain their thread limit.
