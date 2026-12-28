@@ -6,18 +6,14 @@ import { issueCAP04, issueRESOURCE01, issueSIG01, issueMAP01, issuePATTERN04 } f
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
-import { spelling } from "../../names/declarations/declaration.js";
 import { type Primitive, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd,
     primTransfer, primSlide, primFree, primEnclose, primOpen, primExclusive, primAccess,
     primInspect,
     libraryAtomic, libraryMutex, libraryShared, libraryMap, librarySet } from "../../names/declarations/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { Arrow, Conditional, Unary } from "../../syntax/nodes/expression.js";
-import { unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import type { Syntax } from "../../syntax/tree/tree.js";
-import { Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString,
-    kindRegExp, kindMatch, kindSequence, kindCallable, kindUInt8, kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice, insideAt } from "../../types/domains/domains.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import { Kind, kindAbsence, kindBoolean, kindGuard, kindPosition, kindShared, kindString, kindRegExp, kindMatch, kindSequence, kindUInt8,
+    kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind, kindSlice, insideAt } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit,
     builtBlockTake, builtBlockEnd, builtBlockTransfer, builtBlockSlide, builtBlockFree,
@@ -26,17 +22,16 @@ import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, 
     builtGet, builtHalves, builtReplaceValue } from "../../types/builtins/operations.js";
 import { isKey, passing } from "../../types/relations/keys.js";
 import { explicitCopy, supportsCopy, implicitCopy } from "../../types/relations/relations.js";
-import { ownedPassing, ParameterList, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
 import { Arrival, type ExpressionId, Faulty, Payload, type TypedExpression } from "../rows/expressions.js";
 import { Rights } from "../rows/field-rows.js";
 import { Destination } from "../places/findings.js";
-import { unknownName } from "../places/missing.js";
-import { type Form, looking, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeCode8, shapeCode16, shapeGuard, shapeInside, shapeNothing,
-    shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
-    shapeSlice, shapeKey, shapePattern, shapeMatch, shapeMatches, shapeRewriter } from "../rows/offers.js";
+import { type Form, looking, type Offer, type Result, type Shape, shapeCount, shapeCode8, shapeCode16, shapeGuard, shapeInside,
+    shapeNothing, shapeNumber, shapeObserver, shapeOwner, shapePosition, shapeText, shapeTruth, shapeSlice, shapeKey, shapeMatch,
+    shapeMatches } from "../rows/offers.js";
 import { writtenType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
@@ -86,7 +81,6 @@ function plainKind(shape: Shape): Kind | null {
     if (shape.same(shapeCount)) return kindUInt32;
     if (shape.same(shapeCode8)) return kindUInt8;
     if (shape.same(shapeCode16)) return kindUInt16;
-    if (shape.same(shapeOrder)) return kindInt32;
     if (shape.same(shapeTruth)) return kindBoolean;
     return shape.same(shapeText) ? kindString : null;
 }
@@ -96,21 +90,10 @@ function valueIn(types: Types, type: TypeId): TypeId { return types.argument(typ
 
 function namedKind(shape: Shape): Kind | null {
     if (shape.same(shapePosition)) return kindPosition;
-    if (shape.same(shapePattern)) return kindRegExp;
     return shape.same(shapeMatch) ? kindMatch : null;
 }
 
 function matchType(context: mut<Context>): TypeId { return context.headers.editTypes().library(kindMatch, new IdList<TypeRow>()); }
-
-// `(match: Match) => string`.
-function rewriter(context: mut<Context>): TypeId {
-    const text = context.headers.types().existingPrimitive(kindString);
-    let inputs = new ParameterList();
-    const match = matchType(context);
-    inputs.append(match, readPassing);
-    const owned = context.headers.types().ownedBinding();
-    return context.headers.editTypes().callable(inputs, text, owned);
-}
 
 // The type that a shape stands for. `base` is the receiver, or the type in front of a member without one.
 function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
@@ -122,15 +105,6 @@ function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
     if (shape.same(shapeMatches)) {
         const match = matchType(context);
         return applied(context, kindSequence, match);
-    }
-    if (shape.same(shapeRewriter)) return rewriter(context);
-    if (shape.same(shapeByteView)) {
-        const byte = context.headers.types().existingPrimitive(kindUInt8);
-        return applied(context, kindSlice, byte);
-    }
-    if (shape.same(shapeTexts) || shape.same(shapeBytes)) {
-        const element = context.headers.types().existingPrimitive(shape.same(shapeTexts) ? kindString : kindUInt8);
-        return applied(context, kindList, element);
     }
     const inside = context.headers.types().argument(base, 0);
     if (shape.same(shapeKey)) return inside;
@@ -203,15 +177,13 @@ class Work implements ImplicitlyCopyable {
 class Works implements ImplicitlyCopyable {
     readonly first: Work;
     readonly other: Work | null;
-    readonly last: Work | null;
 
-    constructor(first: Work, other: Work | null, last: Work | null) {
+    constructor(first: Work, other: Work | null) {
         this.first = first;
         this.other = other;
-        this.last = last;
     }
 
-    static one(operation: BuiltIn, inputs: Expected): Works { return new Works(new Work(operation, inputs), null, null); }
+    static one(operation: BuiltIn, inputs: Expected): Works { return new Works(new Work(operation, inputs), null); }
 }
 
 function workOf(context: mut<Context>, form: Form, type: TypeId): Work {
@@ -226,23 +198,7 @@ function workOf(context: mut<Context>, form: Form, type: TypeId): Work {
     return new Work(form.operation, new Expected(one, two, null));
 }
 
-// Whether an arrow function is written here, also in one arm of a choice.
-function writesFunction(syntax: Syntax, node: NodeId): boolean {
-    let pending = new IdList<Node>();
-    pending.append(node);
-    while (pending.count() !== 0) {
-        const at = pending.pop();
-        const form = syntax.production(at);
-        if (is<Arrow>(form)) return true;
-        if (is<Unary>(form) && form.operator.same(unaryGroupedExpression)) pending.append(form.operand.of(at));
-        if (!is<Conditional>(form)) continue;
-        pending.append(form.consequent.of(at));
-        pending.append(form.alternative.of(at));
-    }
-    return false;
-}
-
-// What stands in front of a member: a value, or the name of a type.
+// The receiver of a member.
 class Subject implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly node: NodeId;
@@ -418,33 +374,21 @@ export class ResourceUse implements ImplicitlyCopyable {
         return ResourceUse.of(context, target.offer, new Subject(number, base.node, target.receiver), reports);
     }
 
-    // A member of a type name. `name` is the node of the member.
-    static named(context: mut<Context>, owner: CoreDeclaration, offer: Offer, name: NodeId, reports: mut<Reports>): ResourceUse | null {
-        const kind = owner.isScalar() ? new Kind(scalarDomain(owner)) : kindString;
-        const type = context.headers.types().existingPrimitive(kind);
-        return ResourceUse.of(context, offer, new Subject(type, name, null), reports);
-    }
-
     private static of(context: mut<Context>, offer: Offer, subject: Subject, reports: mut<Reports>): ResourceUse | null {
         const type = subject.type;
         const result = resulting(context, offer.result, type, subject.node, reports);
         if (result === null) return null;
         const work = workOf(context, offer.form, type);
         const second = offer.other;
-        const third = offer.last;
         const other = second === null ? null : workOf(context, second, type);
-        const last = third === null ? null : workOf(context, third, type);
-        return new ResourceUse(new Works(work, other, last), type, result, subject.receiver, null);
+        return new ResourceUse(new Works(work, other), type, result, subject.receiver, null);
     }
 
     // The type that is expected of the argument at this node, before it is known.
-    expected(context: Context, node: NodeId, position: uint32): Destination {
+    expected(context: Context, position: uint32): Destination {
         const values = this.staticOrders === null ? atomicValues(this.works.first.operation) : null;
         if (values !== null && position >= values) return orderDestination(context);
-        const input = inputAt(this.works.first, position);
-        const other = this.works.other === null ? null : inputAt(this.works.other, position);
-        if (other === null || !context.headers.types().kind(other.type).same(kindCallable)) return input;
-        return writesFunction(context.bindings.syntax(), node) ? other : input;
+        return inputAt(this.works.first, position);
     }
 
     // Whether each input that this work takes in another way than the first one is of that kind.
@@ -464,8 +408,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const works = this.works;
         const other = works.other;
         if (other !== null && this.suits(context, rows, other, given)) return other;
-        const last = works.last;
-        return last !== null && this.suits(context, rows, last, given) ? last : works.first;
+        return works.first;
     }
 
     // An operation that changes its receiver needs it for itself.
@@ -530,12 +473,4 @@ export class ResourceUse implements ImplicitlyCopyable {
         if (work.operation.replaces() && rows.changes(inputs.at(0))) rows.change(result);
         return result;
     }
-}
-
-// The offer behind a member of a type name, or a report.
-export function namedOffer(context: Context, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): Offer | null {
-    const syntax = context.bindings.syntax();
-    const offer = offeredByName(owner, spelling(syntax, name));
-    if (offer === null) reports.report(unknownName(syntax, name, null));
-    return offer;
 }

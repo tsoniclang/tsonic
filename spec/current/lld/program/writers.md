@@ -138,7 +138,7 @@ existing numeric, layout, effect and device rules of the cited chapters.
 | `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under part 9. |
 | `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under part 8. |
 | `target.linux` | Part 13 system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
-| `process.slot`, `thread.slot`, `loop.slot`, `thread.handle`, `thread.spawn`, `thread.join` | Ordinary storage or job APIs. The external contract carries ownership, including pending results. |
+| `thread.handle`, `thread.spawn`, `thread.join` | Ordinary job APIs. The external contract carries ownership, including pending results. |
 | `io.endpoint`, `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor`, `io.standard`, `io.close` | Ordinary registration, owner and native calls. No descriptor lifetime logic in selection. |
 | `task.spawn`, `task.background`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
 | `pointer.view`, `pointer.edit`, `pointer.heapAllocate`, `pointer.freeBlock` | Ordinary contracted slice projections with pointer-rooted grants and ordinary allocator calls. |
@@ -179,19 +179,32 @@ required entry fails selection. There is no list of package method names
 or separate driver discovery by a writer.
 
 Build the checked `start` as a call to the profile's selected `launch`
-overload with `main`. The compiler admits a private source module that
-imports the registered launch export and, for an application, its main.
-Its ordinary functions are `start()` and `fresh(job)`. The latter takes
-and returns an owned once-only job with the Send contract. The module
-has no path from a user import or ambient list. Check, lower and verify
-it with the rest of the sources. Attribute errors to the registration.
-At an executor receiver callback pass the receiver
-as its hidden executor. For a fresh job input the shared compiler
-checks the actual suppliers. It passes a plain job if none needs an
-executor. Otherwise it transfers the job once into an ordinary closed
-`() => launch(job)` function value. The writer passes the supplied value
-on unchanged. Rejection must still retire the owned input once. Close only
-the executor made by launch. End thread slots at thread exit.
+overload with `main`. The compiler admits a private source module with
+no path from a user import or ambient list. Import the registered launch
+export when present and the application main for `start`. Check, lower
+and verify these functions once with the rest of the sources. Attribute
+errors to the registration. A plain job requires no launch declaration.
+
+At an executor receiver callback pass the receiver as its hidden executor.
+For a fresh callback emit an ordinary private call at the evaluation of
+that input. Its two possible bodies take and return the same owned
+once-only Send job. `plain(job)` returns `move(job)`. `fresh(job)` returns
+the closure `() => launch(job)` with the job moved into it. Both consume
+the same input once and have the same immediate effects. Neither may
+fail, suspend, invoke the job or leave an additional completion duty.
+If a later argument fails, retire the returned value in its normal place.
+
+Before demanding either body, close the suppliers of the original input
+at that call site. Include their calls and releases. Select `fresh` if
+any supplier needs an executor, otherwise `plain`. Reject unresolved
+suppliers or a missing required launch. Store the choice by body and
+operation in the shared selection. Read `selection.index.target(body,
+operation, call)` for the ordinary selected target. All discovery, effect,
+release and writer reads use that same decision. The unused alternative
+contributes no demand or edges at this site. Keep verified rows immutable.
+The writer passes the supplied value on unchanged. Rejection must retire
+it once. Close only the executor made by launch. End thread slots at
+thread exit.
 
 Supply the calling executor as a hidden argument exactly on selected
 calls with `needsExecutor`. Read that Boolean on the closed external

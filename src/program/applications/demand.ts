@@ -88,6 +88,7 @@ export class Followed {
 
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
+    plainJob: InstanceId | null;
     readonly bindings: borrow<Bindings, bindings>;
     layouts: origins<Layouts, bindings>;
     promises: Promises;
@@ -118,6 +119,7 @@ export class Demand {
     private descriptions: List<Descriptions>;
 
     constructor(bindings: Bindings, role: DemandRole) {
+        this.plainJob = null;
         this.symbolic = role.same(demandProof);
         this.asks = this.symbolic || role.same(demandSearch);
         this.early = role.same(demandGroup);

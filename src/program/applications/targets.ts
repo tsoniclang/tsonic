@@ -61,6 +61,13 @@ export class ResolvedTargets implements Targets {
     receiver(node: NodeId): NodeId | null { return this.demand.receiver(node); }
     span(node: NodeId): Span { return this.demand.span(node); }
 
+    job(target: Selected, position: uint32): InstanceId | null {
+        const external = target.header.external;
+        if (external === null) return null;
+        const executor = this.headers.rules(external).input(position).executor;
+        return executor !== null && executor.fresh ? this.demand.plainJob : null;
+    }
+
     access(target: Selected, position: uint32): PassingMode {
         const header = target.header;
         const mode = header.receiver;

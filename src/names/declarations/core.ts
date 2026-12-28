@@ -51,8 +51,6 @@ const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const copyOperation = new Operation("copy");
 const replaceOperation = new Operation("replace");
-// The name of a type of the syntax. As a value it has only members, such as `string.fromCode`.
-const textMembers = new Operation("string");
 const character = new Operation("char");
 
 class Qualifier implements ImplicitlyCopyable {
@@ -157,7 +155,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     }
 
     // Whether a member can stand after the name.
-    hasMembers(): boolean { return this.isScalar() || this.operation(textMembers) || this.denotes(libraryUnknown); }
+    hasMembers(): boolean { return this.denotes(libraryUnknown); }
 
     private qualifier(expected: Qualifier): boolean {
         const meaning = this.meaning;
@@ -262,7 +260,6 @@ export class CoreCatalog {
         this.declare(libraryMatch, "lang:text");
         this.declare(libraryMap, "lang:collections");
         this.declare(librarySet, "lang:collections");
-        this.declare(textMembers, "");
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");

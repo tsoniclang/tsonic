@@ -51,7 +51,7 @@ allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindI
 allow("types/domains/integers", "whole");
 allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
 allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultKey faultForeign faultOrder
-    faultSeparator faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
+    faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal comparePosition
     CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
@@ -61,11 +61,11 @@ allow("types/builtins/operations", `Family Inputs familyList familyText familyMa
     builtWeaken builtUpgrade builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtLock builtCount builtAdd builtInsert
     builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
     builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
-    builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount
-    builtCharacterCount builtCompare builtContains builtStartsWith builtEndsWith builtSplit builtReplaceAll
-    builtTrim builtUpper builtLower builtToBytes builtStart builtEnd builtFind builtFindLast builtSlice
-    builtOffset8 builtAt8 builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtCharacter builtCharCode builtCode8 builtCode16 builtParse builtFromCode builtFromBytes
-    builtRegExp builtTest builtMatch builtMatches builtSwap builtSwapAll builtRewrite builtRewriteAll builtDivide
+    builtReplace builtTake builtInclude builtExclude builtFound
+
+
+    builtCharacter builtCharCode builtCode8 builtCode16
+    builtRegExp builtTest builtMatch builtMatches
     builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
     builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
     BuiltIn`);

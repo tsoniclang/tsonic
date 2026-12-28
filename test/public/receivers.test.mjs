@@ -8,6 +8,11 @@ before(async () => {
 });
 
 const tools = `export type Text = string;
+export function isEmpty(this: string): boolean { return this === ""; }
+export function byteCount(this: string): uint32 { return 7; }
+export function characterCount(this: string): uint32 { return 3; }
+export function compare(this: string, other: string): int32 { return this === other ? 0 : 1; }
+export function find(this: string, code: int32): int32 { return code; }
 export function shout(this: string): string { return this + "!"; }
 export function shout(this: int32, by: int32): int32 { return this + by; }
 export function shout(x: boolean): boolean { return x; }`;
@@ -49,6 +54,14 @@ function refuses(name, code, marked) {
         assert.equal(result.program, null);
     });
 }
+
+accepts("imported text functions own the former property and method names", `
+    import { byteCount, characterCount, isEmpty, compare, find } from "tools";
+    export function run(x: string): boolean {
+        return x.isEmpty() || x.byteCount() === x.characterCount() || x.compare("a") === x.find(7);
+    }`);
+refuses("a text has no implicit isEmpty property", "FIELD04",
+    'export function run(x: string): boolean { return x.~isEmpty~; }');
 
 const alias = 'import { shout as callOut } from "tools";';
 accepts("an alias selects the receiver overload while a direct call keeps the ordinary overload", alias + `

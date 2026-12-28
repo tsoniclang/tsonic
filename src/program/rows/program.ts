@@ -33,6 +33,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 
 // The rows of a program while it is put together. All lists have the order of the sources.
 export class ProgramRows {
+    plainJob: InstanceId | null;
+    freshJob: InstanceId | null;
     // The 0.2 bootstrap requires a place in the receiver for a missing row.
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
@@ -73,6 +75,8 @@ export class ProgramRows {
     private declarations: List<Origin | null>;
 
     constructor() {
+        this.plainJob = null;
+        this.freshJob = null;
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.instances = new Table<InstanceKey, Instance>();

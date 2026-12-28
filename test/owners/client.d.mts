@@ -164,6 +164,7 @@ export class Admitted {
     private readonly brand: void; constructor();
     admit(this: mut<Admitted>, input: ProjectInput, last: boolean, problems: mut<Problems>, reports: mut<Reports>): boolean;
     take(this: mut<Admitted>): Items;
+    readonly wrappers: { readonly registration: ModuleKey, readonly start: boolean, readonly jobs: boolean } | null;
     readonly catalog: Catalog;
     readonly paths: ModulePaths;
     readonly roots: ModuleIds;
@@ -579,10 +580,8 @@ export class NumericConversion {
 }
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
-export function lowerText(text: string): string;
 export function identifierPart(scalar: uint32): boolean;
 export function identifierStart(scalar: uint32): boolean;
-export function upperText(text: string): string;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;

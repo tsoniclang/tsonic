@@ -66,6 +66,23 @@ export class DriverInput implements ImplicitlyCopyable {
     }
 }
 
+// Admission chooses the private exports once, for both their source and their binding.
+export class DriverSource implements ImplicitlyCopyable {
+    readonly key: ModuleKey;
+    readonly registration: ModuleKey;
+    readonly launch: string | null;
+    readonly start: boolean;
+    readonly jobs: boolean;
+
+    constructor(key: ModuleKey, registration: ModuleKey, launch: string | null, application: boolean, jobs: boolean) {
+        this.key = key;
+        this.registration = registration;
+        this.launch = launch;
+        this.start = launch !== null && application;
+        this.jobs = jobs;
+    }
+}
+
 export class SourcePaths implements ImplicitlyCopyable {
     readonly logical: string;
     readonly physical: string;
