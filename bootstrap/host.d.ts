@@ -128,6 +128,7 @@ export function declareItem(project: SourceProject, id: string, name: string, na
 export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;
 export function declareMember(project: SourceProject, id: string, native: string, text: string): void;
 export function referTo(project: SourceProject, name: string, id: string): void;
+export function referRole(project: SourceProject, name: string, key: string): void;
 export function passOn(project: SourceProject, name: string, id: string): void;
 export function omitItem(project: SourceProject, id: string, owner: string | null, name: string, count: number | null, reason: string): void;
 export function omittedInput(project: SourceProject, id: string, position: number, type: string): void;

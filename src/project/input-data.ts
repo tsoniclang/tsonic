@@ -27,17 +27,25 @@ export class ItemInput {
     }
 }
 
-// Another name for a declaration: inside of a described module, or as an export of it.
+// A described module can import a type by declaration id or source role, or re-export a declaration by id.
 export class ReferenceInput {
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
+    readonly byRole: boolean;
 
-    constructor(name: string, id: string, exported: boolean) {
+    private constructor(name: string, id: string, exported: boolean, byRole: boolean) {
         this.name = name;
         this.id = id;
         this.exported = exported;
+        this.byRole = byRole;
     }
+
+    static declaration(name: string, id: string, exported: boolean): ReferenceInput {
+        return new ReferenceInput(name, id, exported, false);
+    }
+
+    static role(name: string, key: string): ReferenceInput { return new ReferenceInput(name, key, false, true); }
 }
 
 export class OmissionInput {

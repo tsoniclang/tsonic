@@ -1,6 +1,7 @@
 // The answer of a target. Its rows become one source for each described module and one item for each id. After parsing,
 // each item gets its declaration. What a statement means is decided later.
 import { Id } from "../base/identity/id.js";
+import { TextIndex } from "../base/text/text-index.js";
 import { appendNumber } from "../base/text/digits.js";
 import { IdList } from "../base/identity/list.js";
 import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
@@ -16,7 +17,7 @@ import { findUnits, scalarAt, unitLength, validLabel } from "../platform/strings
 import { byteLength, SourceText, unitWidth } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { Catalog } from "../source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, type Statement } from "../source/facts.js";
+import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, RuntimeRole, type Statement } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
@@ -62,6 +63,10 @@ class Batch {
     // The known types of omitted inputs of each row: one more than the first, and for each one the next. Zero ends a list.
     private heads: Uint32Vector;
     private nexts: Uint32Vector;
+    private roles: TextIndex;
+    // One plus the source item position. Zero means more than one supplier.
+    private suppliers: Uint32Vector;
+    private sources: IdList<ModuleKey>;
 
     constructor(start: uint32, rows: List<DescribedInput>) {
         this.start = start;
@@ -70,6 +75,9 @@ class Batch {
         this.omitters = new Uint32Vector(0xffff_ffff);
         this.heads = zeros(rowCount(rows));
         this.nexts = new Uint32Vector(0xffff_ffff);
+        this.roles = new TextIndex(0xffff_ffff);
+        this.suppliers = new Uint32Vector(0xffff_ffff);
+        this.sources = new IdList<ModuleKey>();
         let next: uint32 = 0;
         for (let row: uint32 = 0; row < rowCount(rows); row += 1) {
             const file = rowAt(rows, row).native === null;
@@ -92,6 +100,35 @@ class Batch {
             this.heads.replace(owner, slot);
         }
     }
+
+    // A re-export adds no item. Ignore comparison forms and reader declarations.
+    indexRoles(this: mut<Batch>, items: Items, catalog: Catalog): void {
+        for (let position: uint32 = 0; position < items.count(); position += 1) {
+            const item: borrow<Item> = items.at(position);
+            if (item.place.start !== null) continue;
+            for (let slot: uint32 = 0; slot < item.count(); slot += 1) {
+                const fact = item.at(slot).fact;
+                if (!is<RuntimeRole>(fact) || !fact.type) continue;
+                const module = catalog.module(item.module);
+                if (module === null) continue;
+                const key = this.roles.intern(fact.key);
+                if (key === null) throw new Error("Too many type roles");
+                if (key < this.suppliers.count()) this.suppliers.replace(key, 0);
+                else {
+                    this.suppliers.append(position + 1);
+                    this.sources.append(module);
+                }
+            }
+        }
+    }
+
+    supplier(key: string): uint32 | null {
+        const id = this.roles.lookup(key);
+        return id === null || this.suppliers.at(id) === 0 ? null : id;
+    }
+
+    source(id: uint32): ModuleId { return this.sources.at(id); }
+    item(id: uint32): uint32 { return this.suppliers.at(id) - 1; }
 
     first(row: uint32): uint32 { return this.heads.at(row); }
     next(slot: uint32): uint32 { return this.nexts.at(slot - 1); }
@@ -237,12 +274,23 @@ class Description {
         this.write(";\n");
     }
 
-    // False if the id is not known or belongs to a file or a member.
     refer(this: mut<Description>, reference: ReferenceInput, items: Items, batch: Batch): boolean {
-        const position = items.find(reference.id);
-        const module = position === null ? null : batch.module(batch.owners.at(position));
-        if (position === null || module === null || !validLabel(reference.name)) return false;
-        if (items.at(position).place.form.same(itemMember)) return false;
+        if (!validLabel(reference.name)) return false;
+        let position: uint32;
+        let module: ModuleId;
+        if (reference.byRole) {
+            const supplier = batch.supplier(reference.id);
+            if (supplier === null) return false;
+            position = batch.item(supplier);
+            module = batch.source(supplier);
+        } else {
+            const found = items.find(reference.id);
+            if (found === null || items.at(found).place.form.same(itemMember)) return false;
+            const owner = batch.module(batch.owners.at(found));
+            if (owner === null) return false;
+            position = found;
+            module = owner;
+        }
         this.write(reference.exported ? "export { " : "import type { ");
         this.write(items.at(position).name);
         this.write(" as ");
@@ -330,6 +378,7 @@ export function admitDescriptions(input: ProjectInput, catalog: mut<Catalog>, de
         if (first(state(rowAt(input.statements, slot), items), problems)) return move(items);
     }
     batch.collect(input.omitted, items);
+    batch.indexRoles(items, catalog);
     for (let position: uint32 = 0; position < count; position += 1) {
         const row = rowAt(input.descriptions, position);
         const native = row.native;

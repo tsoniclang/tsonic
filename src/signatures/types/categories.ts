@@ -17,7 +17,7 @@ import { Constructor, Contract, Field } from "../../syntax/nodes/declaration.js"
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindBoolean, kindNominal, kindString, kindUInt32, kindUnion, kindVariable, numeric } from "../../types/domains/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindNominal, kindString, kindUInt32, kindUnion, kindVariable, numeric } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { children } from "../../types/relations/substitution.js";
 import { Signature, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -108,6 +108,19 @@ export function ruleOf(bindings: Bindings, owner: DeclarationId): ClassRule | nu
     return new ClassRule(category, facts);
 }
 
+function classFacts(item: Item, count: uint32): boolean {
+    for (let slot: uint32 = 0; slot < item.count(); slot += 1) {
+        const row = item.at(slot);
+        const fact = row.fact;
+        if (is<DeviceFact>(fact)) {
+            if (!fact.forType()) return false;
+        } else if (is<RuntimeRole>(fact)) {
+            if (!fact.type) return false;
+        } else if (row.subject.same(subjectType) ? row.position >= count : !ofClass(fact)) return false;
+    }
+    return true;
+}
+
 // The statements about the class and its head agree. Its members have rules of their own.
 export function checkClass(bindings: Bindings, owner: DeclarationId, types: Types, type: TypeId, reports: mut<Reports>): boolean {
     const syntax: borrow<Syntax> = bindings.syntax();
@@ -120,15 +133,7 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
     if (!reports.admitWork(chargeHeaders, item.count(), site)) return false;
     let fits = true;
     const count = typeParameterCount(syntax, node);
-    for (let slot: uint32 = 0; slot < item.count(); slot += 1) {
-        const row = item.at(slot);
-        const fact = row.fact;
-        if (is<DeviceFact>(fact)) {
-            if (!fact.forType()) fits = false;
-        } else if (is<RuntimeRole>(fact)) {
-            if (!fact.type) fits = false;
-        } else if (row.subject.same(subjectType) ? row.position >= count : !ofClass(fact)) fits = false;
-    }
+    if (!classFacts(item, count)) fits = false;
     const facts = new Stated(item);
     const category = facts.category;
     if (facts.nativeError && (!syntax.fileOf(node).parsed.unit().described() || facts.device
@@ -137,7 +142,8 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
     if (category === null) fits = false;
     else {
         if (types.bounds.plainBound(owner, null)) {
-            if (!category.same(categoryValue) || !facts.device || facts.encoded) fits = false;
+            const reader = syntax.fileOf(node).parsed.unit().described();
+            if (!category.same(categoryValue) || (!facts.device && !reader) || facts.encoded) fits = false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (types.bounds.binderDomain(owner, slot) === null && !types.bounds.plainBound(owner, slot)) fits = false;
             }
@@ -226,6 +232,29 @@ export function uniformField(syntax: Syntax, node: NodeId): boolean {
 }
 
 // A source value embedded by value has both an independently checked layout and an implicit copy.
+// The platform copies the complete inline array. Check its storage once per dimension.
+export function fieldElement(types: Types, field: TypeId): TypeId {
+    let element = field;
+    while (types.kind(element).same(kindArray)) element = types.argument(element, 0);
+    return element;
+}
+
+// Only a native record may contain a raw address as plain storage.
+export function addressField(bindings: Bindings, types: Types, element: TypeId): boolean {
+    let address = element;
+    if (types.kind(element).same(kindUnion)) {
+        if (types.alternativeCount(element) !== 2) return false;
+        const first = types.alternative(element, 0);
+        const second = types.alternative(element, 1);
+        if (types.kind(first).same(kindAbsence)) address = second;
+        else if (types.kind(second).same(kindAbsence)) address = first;
+        else return false;
+    }
+    if (!types.kind(address).same(kindNominal)) return false;
+    const rule = ruleOf(bindings, types.nominalOwner(address));
+    return rule !== null && (rule.runtime ?? "") === "pointer.Pointer";
+}
+
 function copiedField(types: Types, type: TypeId): boolean {
     if (!types.kind(type).same(kindNominal)) return false;
     return types.bounds.plainBound(types.nominalOwner(type), null) && types.nominalCapability(type).implicit();
@@ -247,9 +276,10 @@ function checkFields(bindings: Bindings, types: Types, annotations: Annotations,
         used(types, type, owner, found);
         const place = itemOf(syntax, node);
         const said: uint32 = place === null ? 0 : syntax.items.at(place).count();
-        const variable = types.kind(type).same(kindVariable) && types.variable(type).declaration.same(owner);
+        const element = fieldElement(types, type);
+        const variable = types.kind(element).same(kindVariable) && types.variable(element).declaration.same(owner);
         if (said === 0 || (rule.device !== null && uniformField(syntax, node))) {
-            if (!rule.copied() || variable || plain(bindings, types, type) || copiedField(types, type)) continue;
+            if (!rule.copied() || variable || plain(bindings, types, element) || copiedField(types, element)) continue;
         }
         if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) return false;
     }

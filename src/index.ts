@@ -125,13 +125,19 @@ export function declareMember(project: mut<SourceProject>, id: string, native: s
 // In this module the name is the type with this id.
 export function referTo(project: mut<SourceProject>, name: string, id: string): void {
     let module = project.input.lastDescribed();
-    appendRow(module.references, new ReferenceInput(name, id, false));
+    appendRow(module.references, ReferenceInput.declaration(name, id, false));
+}
+
+// Import a type from the unique source declaration with this runtime role.
+export function referRole(project: mut<SourceProject>, name: string, key: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.references, ReferenceInput.role(name, key));
 }
 
 // This module exports the declaration with this id under this name.
 export function passOn(project: mut<SourceProject>, name: string, id: string): void {
     let module = project.input.lastDescribed();
-    appendRow(module.references, new ReferenceInput(name, id, true));
+    appendRow(module.references, ReferenceInput.declaration(name, id, true));
 }
 
 export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null,

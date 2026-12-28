@@ -18,6 +18,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../../platfor
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Annotations } from "../inputs/type-syntax.js";
+import { addressField, fieldElement } from "./categories.js";
 
 export class Claim {
     readonly owner: uint32;
@@ -105,6 +106,7 @@ export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotat
     for (let index: uint32 = 0; index < rowCount(claims); index += 1) {
         const claim = rowAt(claims, index);
         const foreign = externalClass(syntax.production(syntax.definition(claim.owner)));
+        const native = foreign && syntax.fileOf(syntax.definition(claim.owner)).parsed.unit().described();
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {
             const field = syntax.definition(member);
             const data = syntax.production(field);
@@ -113,11 +115,12 @@ export function checkCapabilities(bindings: Bindings, types: mut<Types>, annotat
             if (stored === null) continue;
             const site = syntax.span(data.annotation.of(field));
             // The platform copies the list of its own class, and needs a copy of each item for it.
-            const type = foreign && grows(types.kind(stored)) ? types.argument(stored, 0) : stored;
+            const element = foreign ? fieldElement(types, stored) : stored;
+            const type = foreign && grows(types.kind(stored)) ? types.argument(stored, 0) : element;
             const mode = annotations.loans.access(data.annotation.of(field));
             const requirement = claim.requirement;
             const invalid = is<PlainCapability>(requirement)
-                ? !mode.value() || !supportsPlain(types, stored, reports, site)
+                ? !mode.value() || (!(native && addressField(bindings, types, element)) && !supportsPlain(types, stored, reports, site))
                 : mode.mutable() || (mode.value() && !supportsCopy(types, type, requirement, reports, site));
             if (invalid) {
                 if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, site, syntax.span(claim.name)))) return false;

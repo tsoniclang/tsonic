@@ -430,6 +430,78 @@ test("throw converts only the native error identified by a reader, with the ordi
     assert.deepEqual(native("const e: Error = last(); throw move(e);").diagnostics.map(d => d.code), ["BODY02"]);
 });
 
+function addressSource(p, file, id) {
+    const source = "export declare class Address<T extends Plain> implements ImplicitlyCopyable {}";
+    api.addModule(p, "app", file, Buffer.from(source));
+    api.nameItems(p, "app", file, source);
+    api.nameItem(p, "Address", id);
+    api.stateFact(p, id, "whole", 0, "category", "handle");
+    api.stateFact(p, id, "whole", 0, "identity", "yes");
+    api.stateFact(p, id, "whole", 0, "runtime", "pointer.Pointer");
+    api.stateFact(p, id, "type", 0, "takes", "any");
+}
+
+test("the native reader and a source re-export use one Pointer identity in a Plain record", () => {
+    const text = `
+        import type { Public } from "./pass";
+        import type { Packet } from "socket";
+        function requirePlain<T extends Plain>(v: T): void {}
+        export function get(packet: Packet): Public<uint8> | null {
+            requirePlain(packet);
+            return packet.link;
+        }
+    `;
+    for (const link of ["Local<uint8>", "Local<uint8> | null"]) {
+        const result = described(text, p => {
+            addressSource(p, "supplier.ts", "source-address");
+            api.addModule(p, "app", "pass.ts", Buffer.from('export { Address as Public } from "./supplier";'));
+            api.mapModule(p, "app", "socket", "sys", "socket");
+            api.describeModule(p, "sys", "socket", "socket", "1");
+            api.referRole(p, "Local", "pointer.Pointer");
+            api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements ImplicitlyCopyable, Plain");
+            api.stateFact(p, "packet", "whole", 0, "category", "value");
+            api.declareMember(p, "packet.link", "link", "link: " + link + ";");
+            api.declareMember(p, "packet.pad", "pad", "pad: uint8[8];");
+            api.declareMember(p, "packet.path", "path", "path: int8[108];");
+        });
+        assert.ok(result.program, JSON.stringify([link, result.issue, result.diagnostics]));
+    }
+});
+
+test("source role imports reject missing, ambiguous and operation suppliers", () => {
+    for (const [count, key] of [[0, "pointer.Pointer"], [2, "pointer.Pointer"], [1, "pointer.read"]]) {
+        const issue = invalid("export function run(): void {}", p => {
+            for (let i = 0; i < count; i++) addressSource(p, "address" + i + ".ts", "owner" + i);
+            api.describeModule(p, "sys", "m", "m", "1");
+            api.referRole(p, "Local", key);
+        });
+        assert.deepEqual(issue, ["IN10", "reference", key]);
+    }
+});
+
+test("a raw native field cannot turn a managed handle, a string or a list into Plain storage", () => {
+    for (const field of ["Handle", "Handle | null", "string", "uint8[]"]) {
+        const result = described('import type { Packet } from "socket"; export function use(packet: Packet): void {}', p => {
+            api.mapModule(p, "app", "socket", "sys", "socket");
+            api.describeModule(p, "sys", "socket", "socket", "1");
+            api.declareType(p, "handle", "Handle", "handle", "export declare class Handle implements ImplicitlyCopyable");
+            api.stateFact(p, "handle", "whole", 0, "category", "handle");
+            api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements ImplicitlyCopyable, Plain");
+            api.stateFact(p, "packet", "whole", 0, "category", "value");
+            api.declareMember(p, "packet.value", "value", "value: " + field + ";");
+        });
+        assert.equal(result.issue?.code, "IN10", JSON.stringify([field, result.issue, result.diagnostics]));
+        assert.ok(["EXTERNAL02", "CAP03"].includes(result.issue.field), JSON.stringify(result.issue));
+    }
+    const source = "export declare class Fake implements ImplicitlyCopyable, Plain { pad: uint8[8]; }";
+    const result = described(source, p => {
+        api.nameItems(p, "app", "entry.ts", source);
+        api.nameItem(p, "Fake", "f");
+        api.stateFact(p, "f", "whole", 0, "category", "value");
+    });
+    assert.deepEqual(result.diagnostics.map(d => d.code), ["EXTERNAL02"]);
+});
+
 test("source rules cannot claim a native error identity", () => {
     const source = "export declare class Failure implements ImplicitlyCopyable {}";
     const result = described(source, p => {
