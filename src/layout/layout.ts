@@ -49,7 +49,6 @@ export class Layout {
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
-    unsafeCalls: Uint32Vector;
     lazyConstants: Uint32Vector;
 
     ends(type: TypeId): boolean {
@@ -88,7 +87,6 @@ export class Layout {
         this.clones = needsClone(program, selection, places, this.boxes);
         this.test = context.test;
         this.lazyConstants = zeros(program.constants());
-        this.unsafeCalls = zeros(program.externals());
         this.attributes = move(attributes);
         const bodies: borrow<BodyList> = selection.bodies;
         const callers = new Callers(program, selection);

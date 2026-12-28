@@ -1,4 +1,4 @@
-import { printType } from "./types.js";
+import { acknowledgedCall, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
@@ -202,17 +202,11 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     if (is<Foreign>(row)) {
         if (row.target.access !== "call") return nativeMember(out, tree, row);
         out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
-        if (row.contract) out.text("unsafe { ");
-        out.text(row.target.path);
-        const actuals = row.target.actuals;
-        if (actuals.count !== 0) {
-            out.text("::<");
-            for (let i: uint32 = 0; i < actuals.count; i += 1) {
-                if (i !== 0) out.text(", ");
-                printType(out, tree, tree.types.at(tree.types.item(actuals, i)));
-            }
-            out.text(">");
-        }
+        if (row.premise === null) nativePath(out, tree, row);
+        else if (row.inputs.count === 0) {
+            acknowledgedCall(out, tree, row);
+            return out.text(")");
+        } else out.text("match ");
     } else if (is<Builtin>(row)) out.text(row.path);
     else {
         out.text("crate::");
@@ -226,10 +220,13 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         if (i !== 0) out.text(", ");
         expression(out, tree, tree.expressions.item(inputs, i));
     }
-    out.text(")");
-    if (contract || (is<Foreign>(row) && row.contract)) out.text(" }");
-    if (is<Foreign>(row)) out.text(")");
-    else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
+    const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;
+    out.text(tuple ? ",)" : ")");
+    if (contract) out.text(" }");
+    if (is<Foreign>(row)) {
+        acknowledgedCall(out, tree, row);
+        out.text(")");
+    } else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
 }
 function nativeResult(out: mut<Writer>, tree: Tree, row: NativeResult): void {
     expression(out, tree, row.value);

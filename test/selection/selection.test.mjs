@@ -59,10 +59,8 @@ test("a missing conversion blames the use and a wrong path or effect blames the 
 
 test("a Rust string conversion keeps ordinary errors at the external boundary", () => {
     const edge = input("edge", "export declare function read(path: string): string;");
-    edge.named = [{
-        name: "read", id: "edge#read",
-        facts: { fails: true, thread: "program", requires: "nothing", inputs: [{}] },
-    }];
+    const facts = { fails: true, thread: "program", requires: "nothing", inputs: [{}] };
+    edge.named = [{ name: "read", id: "edge#read", facts }];
     const entry = input("entry", 'import { read } from "./edge"; export function run(path: string): string { return read(path); }');
     const source = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
     const checked = api.checkSource(build(api, source));
@@ -519,7 +517,7 @@ test("Rust paths use XID identifiers and advance over complete scalars", () => {
     }
 });
 
-test("the Rust declaration alone selects unsafe adapter calls", () => {
+test("only a linked unsafe declaration needs an isolated acknowledged invocation", () => {
     for (const safety of ["safe", "unsafe"]) {
         const { program, options } = example({requires: {text: "the lane is in range"}});
         api.linkFunction(options, "edge#tick", "native::tick");
@@ -529,9 +527,11 @@ test("the Rust declaration alone selects unsafe adapter calls", () => {
         assert.equal(diagnostic, null);
         const code = project.files.map(file => file.text).join("\n");
         assert.match(code, /native::tick\(\)/);
-        assert.equal(/unsafe fn external_/.test(code), safety === "unsafe", code);
+        assert.doesNotMatch(code, /unsafe fn external_|unsafe \{ crate::external_/);
+        assert.equal(/mod ts0_native_external_/.test(code), safety === "unsafe", code);
+        assert.equal(/SAFETY: source caller acknowledges "the lane is in range"/.test(code), safety === "unsafe", code);
         assert.equal(/unsafe \{ native::tick\(\) \}/.test(code), safety === "unsafe", code);
-        assert.equal(/unsafe \{ crate::external_/.test(code), safety === "unsafe", code);
+        assert.equal(code.match(/unsafe \{/g)?.length ?? 0, Number(safety === "unsafe"));
     }
 });
 

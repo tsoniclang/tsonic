@@ -1,3 +1,4 @@
+import { roleAcknowledged } from "@core/storage/origin";
 import { releasedElement } from "@program/types/type-contents";
 import { neverFails } from "@core/bodies/verified";
 import type { Instance } from "@core/bodies/function";
@@ -65,6 +66,7 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
+    if (is<Id<ExternalKey>>(target) && program.external(target).rules.unsafe && !operation.origin.role.same(roleAcknowledged)) return null;
     return direct(tree, ending, program, row, args);
 }
 
@@ -76,7 +78,7 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
         const values = tree.expressions.run(args);
         const fails = program.external(target).rules.effects.mayFail;
         const call = new Builtin(path, values, fails);
-        const native = frame.layout.unsafeCalls.at(target.position) !== 0 ? tree.verified(call) : tree.expressions.add(call);
+        const native = tree.expressions.add(call);
         const slot = row.result;
         if (slot === null) return new Evaluate(native);
         return new Assign(frame.name(slot), native);

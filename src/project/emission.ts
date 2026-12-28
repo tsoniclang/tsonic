@@ -76,9 +76,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(attributes)) return refused(attributes);
     const context = new EntryContext(program, options.test, options.loops);
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
-    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
-        if (rowAt(links, i).unsafe()) layout.unsafeCalls.replace(providers.externals.at(i).position, 1);
-    }
     const bound = checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
     const types = emitTypes(program, layout, structs);

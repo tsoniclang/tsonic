@@ -189,7 +189,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
             out.line();
             out.text("}");
         } else if (is<Export>(item)) continue;
-        else if (item.effects.acknowledged) indexBoundary(out, tree, item);
+        else if (item.effects.acknowledged) boundary(out, tree, item, publicTypes !== null);
         else routine(out, tree, item);
         out.line();
     }
@@ -197,20 +197,25 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
     return out.finish();
 }
 
-// Keep the premise inside its source routine. A shared safe indexing
-// function accepting arbitrary indices would have no such proof.
-function indexBoundary(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text("mod ts0_index_");
+// Only the crate root has native adapters. Keep those private, while
+// preserving the original visibility of a routine containing an index.
+function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): void {
+    out.text(native ? "mod ts0_native_" : "mod ts0_index_");
     out.text(row.name);
     out.text(" {");
     out.depth += 1;
     out.line();
+    if (native) {
+        // A link can name a root provider or an absolute path.
+        out.text("#[allow(unused_imports)] use super::*;");
+        out.line();
+    }
     routine(out, tree, row);
     out.depth -= 1;
     out.line();
     out.text("}");
     out.line();
-    out.text("pub use ts0_index_");
+    out.text(native ? "use ts0_native_" : "pub use ts0_index_");
     out.text(row.name);
     out.text("::*;");
 }

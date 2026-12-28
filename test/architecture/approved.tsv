@@ -17,3 +17,5 @@ test/support/heap.rs	dealloc	unsafe { release(value, layout); }
 src/printer/code.ts	place	out.text(row.mutable ? "unsafe { xs.get_unchecked_mut(at) } })" : "unsafe { xs.get_unchecked(at) } })");
 | Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
 src/printer/attributes.ts	exportName	out.text("#[unsafe(export_name = ");
+| Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
+src/printer/foreign.ts	acknowledgedCall	out.text("unsafe { ");

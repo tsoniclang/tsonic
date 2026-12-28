@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { shared } from "../support/adapter.mjs";
-import { heap, runClient } from "../support/build.mjs";
+import { application, build as compile, execute, heap, runClient } from "../support/build.mjs";
 
 const { build } = await shared("current.mjs");
 const { limits } = await shared("read.mjs");
@@ -198,4 +198,34 @@ mod provider {
     pub fn pop(d: &mut Deque<i32>) -> Option<i32> { d.pop() }
 }`;
     runClient(project, "fn main() { assert_eq!(tsonic_runtime::start::finish(async { library::run() }).unwrap(), 42); }");
+});
+
+test("only the native invocation receives the UTF-8 premise", () => {
+    const edge = input("edge", "export declare function textOf(bytes: uint8[]): string;");
+    const facts = { fails: false, thread: "any", requires: { text: "The input is valid UTF-8." }, inputs: [{ escapes: "no" }] };
+    edge.named = [{ name: "textOf", id: "edge#textOf", facts }];
+    const entry = input("entry", `
+        import { textOf } from "./edge";
+        export function main(): void {
+            const bytes: uint8[] = [65, 66];
+            const text = unsafe(() => textOf(bytes));
+            if (text !== "AB") throw new Error("conversion");
+        }`);
+    const source = { modules: [entry, edge], roots: [["app", "entry"]], library: false, maps: [], limits };
+    const checked = api.checkSource(build(api, source));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.linkFunction(options, "edge#textOf", "std::str::from_utf8_unchecked");
+    api.linkValue(options, "&");
+    api.linkValue(options, "copy-str");
+    api.linkNeeds(options, "none", null, null, "unsafe");
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "main.rs").text;
+    assert.match(text, /match \([^)]*,\) \{ \(input0,\) => \/\/ SAFETY: source caller acknowledges "The input is valid UTF-8\."/);
+    assert.match(text, /unsafe \{ std::str::from_utf8_unchecked\(input0\) \}/);
+    assert.doesNotMatch(text, /pub use ts0_native_|unsafe fn external_/);
+    const folder = application(project);
+    const result = execute(folder, compile(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
 });

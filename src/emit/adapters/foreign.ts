@@ -47,7 +47,9 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const target = foreignName(tree, forms, id, link.path, resultForm);
     if (target === null) return internal("native type argument", site);
     let rows = new IdList<Statement>();
-    const native = tree.expressions.add(new Foreign(target, args, link.unsafe()));
+    const condition = external.rules.effects.condition;
+    const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
+    const native = tree.expressions.add(new Foreign(target, args, premise));
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
     if (link.waits) {
@@ -76,7 +78,7 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     rows.append(tree.addStatement(new Return(call, fails, false)));
     const body = tree.block(rows);
     const inputs = tree.parameters.run(parameters);
-    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, new Convention(false, false, link.unsafe(), false, false), null, false, 0)));
+    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, new Convention(false, false, false, false, premise !== null), null, false, 0)));
     return null;
 }
 

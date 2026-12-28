@@ -284,7 +284,6 @@ src/printer/code.ts	functionValue	out.text("unsafe { ");
 src/printer/code.ts	indirect	out.text("; unsafe { (function.call())(function.environment()");
 src/printer/code.ts	indirect	out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
 src/printer/code.ts	invocation	if (contract) out.text("unsafe { ");
-src/printer/code.ts	invocation	if (row.contract) out.text("unsafe { ");
 src/printer/code.ts	openProjection	out.text(write ? "(*{ let base = &raw mut " : "(*{ let base = &raw const ");
 src/printer/code.ts	place	else out.text(row.mutable ? "&raw mut " : "&raw const ");
 src/printer/code.ts	plain	out.text("(unsafe { ");

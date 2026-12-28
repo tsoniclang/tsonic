@@ -240,7 +240,7 @@ test("an acknowledged unsafe call remains on the program thread", async () => {
         }
         call("calc");
         commandResult(cmd, root, "build", 0);
-        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /unsafe fn external_/);
+        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /mod ts0_native_external_/);
         write("src/main.ts", 'import { restricted } from "calc"; export function main(): void { restricted(); }');
         assert.match(commandResult(cmd, root, "check", 1), /Call on the main thread/);
         function transfer(body) {
@@ -261,7 +261,7 @@ test("an acknowledged unsafe call remains on the program thread", async () => {
         }));
         write("src/local.rs", source);
         commandResult(cmd, root, "build", 0);
-        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /unsafe fn external_/);
+        assert.match(readFileSync(join(root, "out/rust/main.rs"), "utf8"), /mod ts0_native_external_/);
     }
 });
 
