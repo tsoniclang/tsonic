@@ -1,4 +1,4 @@
-import { asciiRun } from "platform:network/framing";
+import { asciiRun } from "common:network/framing";
 import { Header, Head, Format, field, chunkSize } from "./headers";
 import { addUtf8 } from "../text/utf8";
 
