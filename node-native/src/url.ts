@@ -50,7 +50,7 @@ function stripHostnameBrackets(hostname: string): string {
         return hostname;
     }
     const close = hostname.findLast("]");
-    if (close === null || !(from < close)) {
+    if (close === null || from.compare(close) >= 0) {
         return hostname;
     }
     return hostname.slice(from, close);

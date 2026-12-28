@@ -76,18 +76,18 @@ export function decode(payload: string): string | null {
     const delimiter = payload.findLast("-");
     let at = payload.start();
     if (delimiter !== null) {
-        if (delimiter === at) return null;
+        if (delimiter.compare(at) === 0) return null;
         for (const c of payload.slice(at, delimiter)) {
             if (c.code >= 128) return null;
             values.push(c.code);
         }
         at = delimiter.next() ?? payload.end();
     }
-    if (at === payload.end()) return null;
+    if (at.compare(payload.end()) === 0) return null;
     let bias: uint64 = 72;
     let next: uint64 = 128;
     let i: uint64 = 0;
-    while (at !== payload.end()) {
+    while (at.compare(payload.end()) !== 0) {
         const start = i;
         const size = uint64(values.len()) + 1;
         const limit = (0x110000 - next) * size - 1;

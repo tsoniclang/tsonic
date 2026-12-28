@@ -102,7 +102,7 @@ export class Token {
         while (true) {
             const c = this.current;
             if (c === 34 || c === 92) {
-                if (read && this.at !== start) {
+                if (read && this.at.compare(start) !== 0) {
                     const run = this.source.slice(start, this.at);
                     if (value === "") value = run;
                     else value += run;

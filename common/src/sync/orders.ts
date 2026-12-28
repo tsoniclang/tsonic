@@ -50,15 +50,15 @@ export class Atomic<T extends Copy> {
         return load<T, 4>(this.word);
     }
 
-    load(order: Relaxed): T {
+    load(order: Relaxed): origins<T, this> {
         return load<T, 0>(this.word);
     }
 
-    load(order: Acquire): T {
+    load(order: Acquire): origins<T, this> {
         return load<T, 1>(this.word);
     }
 
-    load(order: SeqCst): T {
+    load(order: SeqCst): origins<T, this> {
         return load<T, 4>(this.word);
     }
 
@@ -78,27 +78,27 @@ export class Atomic<T extends Copy> {
         store<T, 4>(this.word, v);
     }
 
-    exchange(v: T): T {
+    exchange(v: T): origins<T, this> {
         return exchange<T, 4>(this.word, v);
     }
 
-    exchange(v: T, order: Relaxed): T {
+    exchange(v: T, order: Relaxed): origins<T, this> {
         return exchange<T, 0>(this.word, v);
     }
 
-    exchange(v: T, order: Acquire): T {
+    exchange(v: T, order: Acquire): origins<T, this> {
         return exchange<T, 1>(this.word, v);
     }
 
-    exchange(v: T, order: Release): T {
+    exchange(v: T, order: Release): origins<T, this> {
         return exchange<T, 2>(this.word, v);
     }
 
-    exchange(v: T, order: AcqRel): T {
+    exchange(v: T, order: AcqRel): origins<T, this> {
         return exchange<T, 3>(this.word, v);
     }
 
-    exchange(v: T, order: SeqCst): T {
+    exchange(v: T, order: SeqCst): origins<T, this> {
         return exchange<T, 4>(this.word, v);
     }
 
@@ -126,63 +126,63 @@ export class Atomic<T extends Copy> {
         return fetchAdd<I, 4>(this.word, v);
     }
 
-    compareExchange(expected: T, desired: T): T {
+    compareExchange(expected: T, desired: T): origins<T, this> {
         return compareExchange<T, 4, 4>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: Relaxed): T {
+    compareExchange(expected: T, desired: T, success: Relaxed): origins<T, this> {
         return compareExchange<T, 0, 0>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: Relaxed, failure: Relaxed): T {
+    compareExchange(expected: T, desired: T, success: Relaxed, failure: Relaxed): origins<T, this> {
         return compareExchange<T, 0, 0>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: Acquire): T {
+    compareExchange(expected: T, desired: T, success: Acquire): origins<T, this> {
         return compareExchange<T, 1, 1>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: Acquire, failure: Relaxed): T {
+    compareExchange(expected: T, desired: T, success: Acquire, failure: Relaxed): origins<T, this> {
         return compareExchange<T, 1, 0>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: Acquire, failure: Acquire): T {
+    compareExchange(expected: T, desired: T, success: Acquire, failure: Acquire): origins<T, this> {
         return compareExchange<T, 1, 1>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: Release): T {
+    compareExchange(expected: T, desired: T, success: Release): origins<T, this> {
         return compareExchange<T, 2, 0>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: Release, failure: Relaxed): T {
+    compareExchange(expected: T, desired: T, success: Release, failure: Relaxed): origins<T, this> {
         return compareExchange<T, 2, 0>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: AcqRel): T {
+    compareExchange(expected: T, desired: T, success: AcqRel): origins<T, this> {
         return compareExchange<T, 3, 1>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: AcqRel, failure: Relaxed): T {
+    compareExchange(expected: T, desired: T, success: AcqRel, failure: Relaxed): origins<T, this> {
         return compareExchange<T, 3, 0>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: AcqRel, failure: Acquire): T {
+    compareExchange(expected: T, desired: T, success: AcqRel, failure: Acquire): origins<T, this> {
         return compareExchange<T, 3, 1>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: SeqCst): T {
+    compareExchange(expected: T, desired: T, success: SeqCst): origins<T, this> {
         return compareExchange<T, 4, 4>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: SeqCst, failure: Relaxed): T {
+    compareExchange(expected: T, desired: T, success: SeqCst, failure: Relaxed): origins<T, this> {
         return compareExchange<T, 4, 0>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: SeqCst, failure: Acquire): T {
+    compareExchange(expected: T, desired: T, success: SeqCst, failure: Acquire): origins<T, this> {
         return compareExchange<T, 4, 1>(this.word, expected, desired);
     }
 
-    compareExchange(expected: T, desired: T, success: SeqCst, failure: SeqCst): T {
+    compareExchange(expected: T, desired: T, success: SeqCst, failure: SeqCst): origins<T, this> {
         return compareExchange<T, 4, 4>(this.word, expected, desired);
     }
 }

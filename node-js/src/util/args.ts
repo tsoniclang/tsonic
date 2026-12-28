@@ -165,7 +165,7 @@ function shortOptions(
             const option = config.options[name];
             const multiple = option.multiple ?? false;
             if (option.type === "string") {
-                if (after < arg.end()) {
+                if (after.compare(arg.end()) < 0) {
                     recordValue(values, name, arg.slice(after, arg.end()), multiple);
                 } else {
                     recordValue(values, name, followingValue(args, index, strict, "-" + ch), multiple);

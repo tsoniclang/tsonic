@@ -91,7 +91,7 @@ export function makeFolder(path: string, parents: boolean): string | null {
     while (true) {
         const slash = path.find("/", start);
         const end = slash ?? path.textEnd();
-        if (start !== end) {
+        if (start.compare(end) !== 0) {
             const folder = path.slice(path.textStart(), end);
             if (ensureDirectory(folder) && first === null) first = folder;
         }

@@ -105,7 +105,7 @@ export class Rows<K extends Key, V> {
         return at;
     }
 
-    remove(this: mut<Rows<K, V>>, link: uint32): V {
+    remove(this: mut<Rows<K, V>>, link: uint32): origins<V, this> {
         const at = this.detach(link);
         const { key: retired, value } = unsafe(() => take(this.data, at));
         return move(value);

@@ -35,7 +35,7 @@ export class Document {
     root(): Place { return { at: this.space(this.source.start()), id: 0 }; }
 
     kind(p: Place): uint32 {
-        if (p.at === this.source.end()) return nullKind;
+        if (p.at.compare(this.source.end()) === 0) return nullKind;
         const c = this.code(p.at);
         if (c === 123) return objectKind;
         if (c === 91) return arrayKind;
@@ -139,7 +139,7 @@ export class Document {
         return n;
     }
 
-    present(p: Place): boolean { return p.at !== this.source.end(); }
+    present(p: Place): boolean { return p.at.compare(this.source.end()) !== 0; }
 
     // Compare the raw range when the name is plain. The syntax pass
     // proved that the colon and value follow the closing quote.
@@ -149,7 +149,7 @@ export class Document {
         let matches = false;
         if (this.code(end) === 34) {
             const after = start.after(key);
-            matches = after !== null && after === end;
+            matches = after !== null && after.compare(end) === 0;
             p.at = advance(end);
         } else {
             let t = new Token(this.source, end);

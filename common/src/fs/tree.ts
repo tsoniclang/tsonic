@@ -70,16 +70,16 @@ class Leave {
 
 function parent(path: string): string {
     let end = path.textEnd();
-    while (end !== path.start()) {
+    while (end.compare(path.start()) !== 0) {
         const previous = end.previous();
         if (previous === null || (previous.code() ?? 0) !== 47) break;
         end = previous;
     }
-    if (end === path.start()) return "/";
+    if (end.compare(path.start()) === 0) return "/";
     const name = path.slice(path.start(), end);
     const mark = name.findLast("/");
     if (mark === null) return ".";
-    return mark === name.start() ? "/" : name.slice(name.start(), mark);
+    return mark.compare(name.start()) === 0 ? "/" : name.slice(name.start(), mark);
 }
 
 function child(folder: string, name: string): string {

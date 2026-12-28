@@ -29,7 +29,7 @@ export function formatWithOptionsParts(
         if (code === 37) {
             const spec = next.code();
             if (spec !== null && (spec === 37 || (isPlaceholder(spec) && argIndex < parts.len()))) {
-                if (literalStart < pos) out.push(template.slice(literalStart, pos));
+                if (literalStart.compare(pos) < 0) out.push(template.slice(literalStart, pos));
                 if (spec === 37) {
                     out.push("%");
                 } else {
@@ -43,7 +43,7 @@ export function formatWithOptionsParts(
         }
         pos = next;
     }
-    if (literalStart < end) {
+    if (literalStart.compare(end) < 0) {
         out.push(template.slice(literalStart, end));
     }
     while (argIndex < parts.len()) {

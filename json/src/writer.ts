@@ -29,7 +29,7 @@ export class Writer {
 
     quoted(this: mut<Writer>, s: string): void {
         const end = plainEnd(s.start());
-        if (end === s.textEnd()) {
+        if (end.compare(s.textEnd()) === 0) {
             this.out += '"';
             this.out += s;
             this.out += '"';

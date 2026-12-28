@@ -49,9 +49,9 @@ export function shareOf(path: string): Share | null {
     if (!isSeparator(path.start().code()) || !isSeparator(after(path, path.start()).code())) return null;
     const server = after(path, after(path, path.start()));
     const behindServer = skip(path, server, false);
-    if (behindServer === path.textEnd() || behindServer === server) return null;
+    if (behindServer.compare(path.textEnd()) === 0 || behindServer.compare(server) === 0) return null;
     const name = skip(path, behindServer, true);
-    if (name === path.textEnd()) return null;
+    if (name.compare(path.textEnd()) === 0) return null;
     const end = skip(path, name, false);
     return new Share(path.slice(server, behindServer), path.slice(name, end), end);
 }
@@ -59,7 +59,7 @@ export function shareOf(path: string): Share | null {
 export function rootOf(path: string): Root {
     const first = path.start().code();
     const second = after(path, path.start());
-    if (second === path.textEnd()) {
+    if (second.compare(path.textEnd()) === 0) {
         const single = isSeparator(first);
         return new Root("", single ? path.textEnd() : path.start(), single);
     }
@@ -84,6 +84,6 @@ export function rootOf(path: string): Root {
 // The place of the first character from `place` on that is a separator, or with `separators` that is none.
 function skip(path: string, place: Position, separators: boolean): Position {
     let at = place;
-    while (at !== path.textEnd() && isSeparator(at.code()) === separators) at = after(path, at);
+    while (at.compare(path.textEnd()) !== 0 && isSeparator(at.code()) === separators) at = after(path, at);
     return at;
 }

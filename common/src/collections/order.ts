@@ -53,7 +53,7 @@ export class Order<K extends Key, V> {
         }
     }
 
-    exchange<U extends NonNull>(this: mut<Order<K, U>>, key: K, value: owned<U>): U | null {
+    exchange<U extends NonNull>(this: mut<Order<K, U>>, key: K, value: owned<U>): origins<U | null, this> {
         const h = this.index.hashOf(key);
         const link = this.index.find(key, h, this.data);
         if (link === null) {
@@ -63,7 +63,7 @@ export class Order<K extends Key, V> {
         return replace(this.data.change(link), move(value));
     }
 
-    remove<U extends NonNull>(this: mut<Order<K, U>>, key: K): U | null {
+    remove<U extends NonNull>(this: mut<Order<K, U>>, key: K): origins<U | null, this> {
         const h = this.index.hashOf(key);
         const link = this.index.remove(key, h, this.data);
         if (link === null) return null;

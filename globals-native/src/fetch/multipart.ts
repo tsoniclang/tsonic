@@ -91,7 +91,7 @@ function parameterValue(item: string, key: string): string | null {
     const content = item.slice(start.next() ?? item.textEnd()).trim();
     if (!content.startsWith("\"")) return content;
     const end = content.textEnd().previous();
-    if (!content.endsWith("\"") || end === null || end === content.textStart()) invalid();
+    if (!content.endsWith("\"") || end === null || end.compare(content.textStart()) === 0) invalid();
     return content.slice(content.textStart().next() ?? content.textEnd(), end);
 }
 
@@ -101,7 +101,7 @@ function parameter(field: string, key: string): string | null {
     let start = first.next() ?? field.textEnd();
     let at = start;
     let quoted = false;
-    while (at !== field.textEnd()) {
+    while (at.compare(field.textEnd()) !== 0) {
         const code = at.code() ?? 0;
         const next = at.next() ?? field.textEnd();
         if (code === 34) quoted = !quoted;

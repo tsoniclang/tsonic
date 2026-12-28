@@ -11,7 +11,7 @@ type Location = { path: string, offset: uint32 };
 function matches(raw: Name, text: string): boolean {
     const end = advance(raw.start).after(text);
     const last = raw.end.previous();
-    return end !== null && last !== null && end === last;
+    return end !== null && last !== null && end.compare(last) === 0;
 }
 
 function equal(source: string, left: Name, right: Name): boolean {
@@ -20,12 +20,12 @@ function equal(source: string, left: Name, right: Name): boolean {
     if (right.escaped) return matches(left, decoded(source, right.start));
     let a = left.start;
     let b = right.start;
-    while (a !== left.end && b !== right.end) {
+    while (a.compare(left.end) !== 0 && b.compare(right.end) !== 0) {
         if ((a.code() ?? endCode) !== (b.code() ?? endCode)) return false;
         a = advance(a);
         b = advance(b);
     }
-    return a === left.end && b === right.end;
+    return a.compare(left.end) === 0 && b.compare(right.end) === 0;
 }
 
 // An object keeps up to eight ranges. Larger objects own a temporary set.
@@ -134,7 +134,7 @@ class Scanner {
 
     reached(): boolean {
         const target = this.stop;
-        return target !== null && target === this.token.at;
+        return target !== null && target.compare(this.token.at) === 0;
     }
 
     scan(this: mut<Scanner>): void {
@@ -187,11 +187,11 @@ class Scanner {
 export function locate(source: string, at: Position): Location {
     let s = new Scanner(source, at);
     try { s.scan(); } catch (error) {
-        if (s.token.at !== at) throw move(error);
+        if (s.token.at.compare(at) !== 0) throw move(error);
     }
     let offset: uint32 = 0;
     let p = source.start();
-    while (p !== at) {
+    while (p.compare(at) !== 0) {
         offset += (p.code() ?? 0) > 65535 ? 2 : 1;
         p = advance(p);
     }

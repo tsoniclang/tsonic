@@ -13,16 +13,16 @@ export function basename(path: string): string { return basename(path, ""); }
 export function basename(path: string, suffix: string): string {
     const floor = startsWithDrive(path) ? after(path, after(path, path.textStart())) : path.textStart();
     let end = path.textEnd();
-    while (end !== floor && endsWithSeparator(path, end)) end = end.previous() ?? floor;
+    while (end.compare(floor) !== 0 && endsWithSeparator(path, end)) end = end.previous() ?? floor;
     let start = end;
-    while (start !== floor && !endsWithSeparator(path, start)) start = start.previous() ?? floor;
+    while (start.compare(floor) !== 0 && !endsWithSeparator(path, start)) start = start.previous() ?? floor;
     return withoutSuffix(path, start, end, suffix);
 }
 
 export function dirname(path: string): string {
     if (path.isEmpty()) return ".";
     const second = after(path, path.textStart());
-    if (second === path.textEnd()) return isSeparator(path.textStart().code()) ? path : ".";
+    if (second.compare(path.textEnd()) === 0) return isSeparator(path.textStart().code()) ? path : ".";
     // Where the root ends, if there is one, and from where separators count.
     let root: Position | null = null;
     let floor = path.textStart();
@@ -30,7 +30,7 @@ export function dirname(path: string): string {
         floor = second;
         const share = shareOf(path);
         if (share !== null) {
-            if (share.end === path.textEnd()) return path;
+            if (share.end.compare(path.textEnd()) === 0) return path;
             floor = after(path, share.end);
         }
         root = floor;
@@ -64,11 +64,11 @@ export function matchesGlob(path: string, pattern: string): boolean {
 
 export function normalize(path: string): string {
     if (path.isEmpty()) return ".";
-    if (after(path, path.textStart()) === path.textEnd()) return path === "/" ? "\\" : path;
+    if (after(path, path.textStart()).compare(path.textEnd()) === 0) return path === "/" ? "\\" : path;
     let root = rootOf(path);
     if (isSeparator(path.textStart().code())) {
         const share = shareOf(path);
-        if (share !== null && share.server !== "." && share.server !== "?" && share.end === path.textEnd()) {
+        if (share !== null && share.server !== "." && share.server !== "?" && share.end.compare(path.textEnd()) === 0) {
             // Only the share: there is nothing to normalize behind it.
             return "\\\\" + share.server + "\\" + share.name + "\\";
         }
@@ -77,7 +77,7 @@ export function normalize(path: string): string {
         const reserved = reservedRoot(path);
         if (reserved !== null) root = move(reserved);
     }
-    let tail = root.end === path.textEnd() ? "" : cleaned(path.slice(root.end), !root.absolute);
+    let tail = root.end.compare(path.textEnd()) === 0 ? "" : cleaned(path.slice(root.end), !root.absolute);
     if (tail.isEmpty() && !root.absolute) tail = ".";
     if (!tail.isEmpty() && endsWithSeparator(path, path.textEnd())) tail += "\\";
     return guarded(path, root, tail);
@@ -88,18 +88,18 @@ export function parse(path: string): ParsedPath {
     const root = rootOf(path);
     let rootEnd = root.end;
     if (root.device.startsWith("\\\\") && root.device !== "\\\\." && root.device !== "\\\\?"
-        && rootEnd !== path.textEnd() && isSeparator(rootEnd.code())) {
+        && rootEnd.compare(path.textEnd()) !== 0 && isSeparator(rootEnd.code())) {
         rootEnd = after(path, rootEnd);
     }
     const rootText = path.slice(path.textStart(), rootEnd);
     let end = path.textEnd();
-    while (end !== rootEnd && endsWithSeparator(path, end)) end = end.previous() ?? rootEnd;
-    if (end === rootEnd) {
+    while (end.compare(rootEnd) !== 0 && endsWithSeparator(path, end)) end = end.previous() ?? rootEnd;
+    if (end.compare(rootEnd) === 0) {
         if (root.device.isEmpty() && !root.absolute) return new ParsedPath("", "", "", "", "");
         return new ParsedPath(rootText, rootText, "", "", "");
     }
     let start = end;
-    while (start !== rootEnd && !endsWithSeparator(path, start)) start = start.previous() ?? rootEnd;
+    while (start.compare(rootEnd) !== 0 && !endsWithSeparator(path, start)) start = start.previous() ?? rootEnd;
     const base = path.slice(start, end);
     const ext = extensionOf(base);
     let name = base;
@@ -108,7 +108,7 @@ export function parse(path: string): ParsedPath {
         if (dot !== null) name = base.slice(base.textStart(), dot);
     }
     let dir = "";
-    if (start !== rootEnd) {
+    if (start.compare(rootEnd) !== 0) {
         const before = start.previous();
         if (before !== null) dir = path.slice(path.textStart(), before);
     } else if (!root.device.isEmpty() || root.absolute) {
@@ -175,7 +175,7 @@ function cleaned(path: string, above: boolean): string {
 // "\\?\COM1:" keeps the reserved name as a part of its root.
 function deviceRoot(path: string, root: Root): Root {
     const colon = path.find(":");
-    if (colon === null || colon < root.end) return new Root(root.device, root.end, true);
+    if (colon === null || colon.compare(root.end) < 0) return new Root(root.device, root.end, true);
     const name = path.slice(root.end, after(path, colon));
     if (!isReserved(path.slice(root.end, colon))) return new Root(root.device, root.end, true);
     return new Root("\\\\?\\" + name, after(path, colon), true);
@@ -245,7 +245,7 @@ function beginsShare(path: string): boolean {
     const second = after(path, path.textStart());
     if (!isSeparator(path.textStart().code()) || !isSeparator(second.code())) return false;
     const third = after(path, second);
-    return third !== path.textEnd() && !isSeparator(third.code());
+    return third.compare(path.textEnd()) !== 0 && !isSeparator(third.code());
 }
 
 function withOneSeparator(path: string): string {
@@ -262,7 +262,7 @@ function withOneSeparator(path: string): string {
 function lastSeparator(path: string, floor: Position): Position | null {
     let place = path.textEnd();
     let inName = false;
-    while (place !== floor) {
+    while (place.compare(floor) !== 0) {
         const before = place.previous() ?? floor;
         if (!isSeparator(before.code())) inName = true;
         else if (inName) return before;
@@ -283,7 +283,7 @@ function names(path: string): string[] {
 // "CON:x" has the reserved name as its device.
 function reservedRoot(path: string): Root | null {
     const colon = path.find(":");
-    if (colon === null || colon === path.textStart() || !isReserved(path.slice(path.textStart(), colon))) return null;
+    if (colon === null || colon.compare(path.textStart()) === 0 || !isReserved(path.slice(path.textStart(), colon))) return null;
     const end = after(path, colon);
     return new Root(path.slice(path.textStart(), end), end, false);
 }

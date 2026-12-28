@@ -104,7 +104,7 @@ export function parse(text: string, options: ParseOptions): QueryString {
     let entries: URLSearchParamsEntry[] = [];
     const end = text.textEnd();
     let pos: Position = text.start();
-    while (pos < end) {
+    while (pos.compare(end) < 0) {
         if (maxKeys !== 0 && count >= maxKeys) break;
         count += 1;
         const separator = text.find("&", pos);
@@ -160,12 +160,12 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
     const end = text.textEnd();
     let literalStart: Position = text.start();
     let pos: Position = text.start();
-    while (pos < end) {
+    while (pos.compare(end) < 0) {
         const code = pos.code() ?? 0;
         if (code === 37) {
             const firstByte = percentByteAt(pos);
             if (firstByte >= 0) {
-                if (literalStart < pos) parts.push(text.slice(literalStart, pos));
+                if (literalStart.compare(pos) < 0) parts.push(text.slice(literalStart, pos));
                 const length = utf8Length(firstByte);
                 let bytes: uint8[] = [uint8(firstByte)];
                 pos = afterPercentTriplet(text, pos);
@@ -188,7 +188,7 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
                 continue;
             }
         } else if (plusAsSpace && code === 43) {
-            if (literalStart < pos) {
+            if (literalStart.compare(pos) < 0) {
                 parts.push(text.slice(literalStart, pos));
             }
             parts.push(" ");
@@ -198,7 +198,7 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
         }
         pos = nextChar(text, pos);
     }
-    if (literalStart < end) {
+    if (literalStart.compare(end) < 0) {
         parts.push(text.slice(literalStart, end));
     }
     return parts.join("");

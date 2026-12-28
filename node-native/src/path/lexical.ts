@@ -6,7 +6,7 @@ import { ParsedPath } from "./parts";
 export function extensionOf(name: string): string {
     if (name === "..") return "";
     const dot = name.findLast(".");
-    if (dot === null || dot === name.textStart()) return "";
+    if (dot === null || dot.compare(name.textStart()) === 0) return "";
     return name.slice(dot);
 }
 

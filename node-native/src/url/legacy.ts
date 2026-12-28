@@ -60,9 +60,9 @@ function prefix(protocol: string, slashes: boolean, auth: string, host: string):
 
 function protocolEnd(text: string): Position {
     let at = text.textStart();
-    while (at !== text.textEnd()) {
+    while (at.compare(text.textEnd()) !== 0) {
         const c = at.code() ?? 0;
-        if (c === char(":").code && at !== text.textStart()) return at.next() ?? text.textEnd();
+        if (c === char(":").code && at.compare(text.textStart()) !== 0) return at.next() ?? text.textEnd();
         if (!(c >= 65 && c <= 90) && !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57)
             && c !== 43 && c !== 45 && c !== 46) break;
         at = at.next() ?? text.textEnd();
@@ -73,8 +73,8 @@ function protocolEnd(text: string): Position {
 function trim(text: string): string {
     let start = text.textStart();
     let end = text.textEnd();
-    while (start < end && (start.code() ?? 0) <= 32) start = start.next() ?? end;
-    while (start < end) {
+    while (start.compare(end) < 0 && (start.code() ?? 0) <= 32) start = start.next() ?? end;
+    while (start.compare(end) < 0) {
         const before = end.previous();
         if (before === null || (before.code() ?? 0) > 32) break;
         end = before;
@@ -102,10 +102,10 @@ function groupedQuery(search: string | null): URLSearchParams {
 export function parseLegacy(input: string, parseQueryString: boolean): LegacyUrl {
     const text = trim(input);
     const hashAt = text.find("#") ?? text.textEnd();
-    const hash = hashAt === text.textEnd() ? null : escape(text.slice(hashAt));
+    const hash = hashAt.compare(text.textEnd()) === 0 ? null : escape(text.slice(hashAt));
     const beforeHash = text.slice(text.textStart(), hashAt);
     const queryAt = beforeHash.find("?") ?? beforeHash.textEnd();
-    const search = queryAt === beforeHash.textEnd() ? null : escape(beforeHash.slice(queryAt));
+    const search = queryAt.compare(beforeHash.textEnd()) === 0 ? null : escape(beforeHash.slice(queryAt));
     const body = beforeHash.slice(beforeHash.textStart(), queryAt).split("\\").join("/");
     const start = protocolEnd(body);
     const protocol = body.slice(body.textStart(), start).toLowercase();

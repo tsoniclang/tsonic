@@ -36,14 +36,14 @@ function key(code: uint32): uint32 {
 function comesBefore(a: string, b: string): boolean {
     let left = a.start();
     let right = b.start();
-    while (left !== a.end() && right !== b.end()) {
+    while (left.compare(a.end()) !== 0 && right.compare(b.end()) !== 0) {
         const first = left.code() ?? 0;
         const second = right.code() ?? 0;
         if (first !== second) return key(first) < key(second);
         left = left.next() ?? a.end();
         right = right.next() ?? b.end();
     }
-    return left === a.end() && right !== b.end();
+    return left.compare(a.end()) === 0 && right.compare(b.end()) !== 0;
 }
 
 // By name, in UTF-16 order. Entries of one name keep their order.

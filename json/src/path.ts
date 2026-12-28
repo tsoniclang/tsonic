@@ -24,7 +24,7 @@ export function appendEscaped(text: mut<string>, s: string): void {
         const next = at.next();
         if (c === null || next === null) break;
         if (c < 32 || c === 34 || c === 92) {
-            if (from !== at) text += s.slice(from, at);
+            if (from.compare(at) !== 0) text += s.slice(from, at);
             if (c === 34) text += '\\"';
             else if (c === 92) text += '\\\\';
             else if (c === 10) text += '\\n';
@@ -37,7 +37,7 @@ export function appendEscaped(text: mut<string>, s: string): void {
         }
         at = next;
     }
-    if (from !== at) text += s.slice(from, at);
+    if (from.compare(at) !== 0) text += s.slice(from, at);
     text += '"';
 }
 

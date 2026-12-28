@@ -20,7 +20,7 @@ export function difference<I extends Integer>(a: I, b: I, low: I, high: I): I {
     return a - b;
 }
 
-export function product<I extends Signed>(a: I, b: I, low: I, high: I): I {
+export function product<I extends Integer>(a: I, b: I, low: I, high: I): I {
     // All divisions have a nonzero denominator. Never divide low by -1.
     if (a > 0) requireFit(b >= low / a && b <= high / a);
     else if (a < 0 && b > 0) requireFit(a >= low / b);
@@ -28,30 +28,21 @@ export function product<I extends Signed>(a: I, b: I, low: I, high: I): I {
     return a * b;
 }
 
-export function product<I extends Unsigned>(a: I, b: I, low: I, high: I): I {
-    requireFit(b === 0 || a <= high / b);
-    return a * b;
+// Only signed words can have this pair. Adding one to a negative
+// divisor stays in range without forming a negative unsigned literal.
+function minimumByMinusOne<I extends Integer>(a: I, b: I, low: I): boolean {
+    return a === low && b < 0 && b + 1 === 0;
 }
 
-export function quotient<I extends Signed>(a: I, b: I, low: I): I {
+export function quotient<I extends Integer>(a: I, b: I, low: I): I {
     divisor(b);
-    requireFit(a !== low || b !== -1);
+    requireFit(!minimumByMinusOne(a, b, low));
     return a / b;
 }
 
-export function quotient<I extends Unsigned>(a: I, b: I, low: I): I {
+export function rest<I extends Integer>(a: I, b: I, low: I): I {
     divisor(b);
-    return a / b;
-}
-
-export function rest<I extends Signed>(a: I, b: I, low: I): I {
-    divisor(b);
-    if (a === low && b === -1) return 0;
-    return a % b;
-}
-
-export function rest<I extends Unsigned>(a: I, b: I, low: I): I {
-    divisor(b);
+    if (minimumByMinusOne(a, b, low)) return 0;
     return a % b;
 }
 

@@ -36,11 +36,11 @@ export class Map<K extends Key, V> {
         this.rows.set(key, move(value));
     }
 
-    replace<U extends NonNull>(this: mut<Map<K, U>>, key: K, value: owned<U>): U | null {
+    replace<U extends NonNull>(this: mut<Map<K, U>>, key: K, value: owned<U>): origins<U | null, this> {
         return this.rows.exchange(key, move(value));
     }
 
-    remove<U extends NonNull>(this: mut<Map<K, U>>, key: K): U | null {
+    remove<U extends NonNull>(this: mut<Map<K, U>>, key: K): origins<U | null, this> {
         return this.rows.remove(key);
     }
 

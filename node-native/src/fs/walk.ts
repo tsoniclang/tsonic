@@ -33,12 +33,12 @@ export class Walk {
         this.recursive = pattern.contains("**");
         const start = pattern.textStart().after("./") ?? pattern.textStart();
         let end = pattern.textEnd();
-        while (end !== start) {
+        while (end.compare(start) !== 0) {
             const before = end.previous() ?? start;
             if ((before.code() ?? 0) !== char("/").code) break;
             end = before;
         }
-        this.foldersOnly = end !== pattern.textEnd();
+        this.foldersOnly = end.compare(pattern.textEnd()) !== 0;
         const expression = pattern.slice(start, end);
         this.pattern = expression;
         const parts = expression.split("/");

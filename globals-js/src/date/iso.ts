@@ -14,7 +14,7 @@ class Place {
     }
 
     atEnd(): boolean {
-        return this.pos === this.text.end();
+        return this.pos.compare(this.text.end()) === 0;
     }
 
     consume(this: mut<Place>, ch: string): boolean {

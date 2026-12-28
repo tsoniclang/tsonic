@@ -11,7 +11,7 @@ export function trimOWS(value: string): string {
     let start = value.textStart();
     while ((start.code() ?? 0) === 32 || (start.code() ?? 0) === 9) start = start.next() ?? value.textEnd();
     let end = value.textEnd();
-    while (start !== end) {
+    while (start.compare(end) !== 0) {
         const previous = end.previous() ?? start;
         if ((previous.code() ?? 0) !== 32 && (previous.code() ?? 0) !== 9) break;
         end = previous;

@@ -21,8 +21,8 @@ export function dirname(path: string): string {
     const absolute = path.startsWith("/");
     // The separator in front of the last part. The first character is never that one.
     const before = partStart(path, trimmed(path)).previous();
-    if (before === null || before === path.textStart()) return absolute ? "/" : ".";
-    if (absolute && (path.textStart().next() ?? path.textStart()) === before) return "//";
+    if (before === null || before.compare(path.textStart()) === 0) return absolute ? "/" : ".";
+    if (absolute && (path.textStart().next() ?? path.textStart()).compare(before) === 0) return "//";
     return path.slice(path.textStart(), before);
 }
 
@@ -59,23 +59,23 @@ export function parse(path: string): ParsedPath {
     const absolute = path.startsWith("/");
     const root = absolute ? "/" : "";
     const end = trimmed(path);
-    if (end === path.textStart()) {
+    if (end.compare(path.textStart()) === 0) {
         return new ParsedPath(root, absolute ? "/" : "", "", "", "");
     }
     const start = partStart(path, end);
     const base = path.slice(start, end);
     // Node's POSIX parser counts the root slash when testing for a bare "..".
-    const ext = absolute && start === (path.textStart().next() ?? path.textEnd()) && base === ".." ? "." : extensionOf(base);
+    const ext = absolute && start.compare((path.textStart().next() ?? path.textEnd())) === 0 && base === ".." ? "." : extensionOf(base);
     let name = base;
     if (!ext.isEmpty()) {
         const dot = base.findLast(".");
         if (dot !== null) name = base.slice(base.textStart(), dot);
     }
     let dir = "";
-    if (start !== path.textStart()) {
+    if (start.compare(path.textStart()) !== 0) {
         const before = start.previous();
         if (before !== null) {
-            if (before === path.textStart()) dir = absolute ? "/" : "";
+            if (before.compare(path.textStart()) === 0) dir = absolute ? "/" : "";
             else dir = path.slice(path.textStart(), before);
         }
     } else if (absolute) {
