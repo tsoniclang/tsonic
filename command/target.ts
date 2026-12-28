@@ -3,6 +3,7 @@ import { Reports } from "../src/selection/reports";
 import type { WaitPlan } from "@program/targets/selection/wait";
 import { WaitEntries } from "../src/selection/executor";
 import { internalCode } from "../src/selection/diagnostic";
+import { rawDigest } from "./raw";
 import { manifestText } from "./manifest";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
@@ -100,9 +101,10 @@ export class CSharp implements Target {
         if (project === null) return;
         checks.operations(program, project);
         if (!checks.check(program, options.names, this.references.providers, output)) return;
-        const images = options.names.images.count !== 0;
-        if (images) imageTargets(options.names.images, output);
-        write(project, this.references, output, images ? join(plan.output, "Tsonic.targets") : null);
+        const digest = rawDigest(project);
+        const targets = options.names.images.count !== 0 || digest !== null;
+        if (targets) imageTargets(options.names.images, digest, output);
+        write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }
 
     setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }

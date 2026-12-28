@@ -1,4 +1,5 @@
 // LLD 8, Managed output checks. A provider cannot relax these checks.
+import { rawTemplate, rawUnit } from "./raw.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -30,6 +31,10 @@ const lease = [
 ];
 
 function template(path, rows, source = readFileSync(path, "utf8")) {
+    if (path === "command/raw.ts" || path === "src/printer/pointer.ts") {
+        if (!rawTemplate(path, source)) rows.push(path + " altered raw projection");
+        return;
+    }
     let admitted = 0;
     const lines = source.split(/\r?\n/);
     for (const [i,line] of lines.entries()) {
@@ -62,6 +67,7 @@ export function remaining() {
         }
     }
     template("command/setup.ts",rows);
+    template("command/raw.ts",rows);
     return rows.sort();
 }
 
@@ -124,6 +130,10 @@ export function inspectOutput(file, source) {
         template("src/" + file, failures, source);
         if (failures.length) throw new Error(file + " forbidden lease operation");
         return;
+    }
+    if (file === "generated/RawStorage.cs") {
+        if (rawUnit(source)) return;
+        throw new Error(file + " forbidden raw projection");
     }
     if (file === "generated/ForeignCalls.cs") {
         if (checkedImports(source)) return;

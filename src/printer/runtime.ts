@@ -1,4 +1,5 @@
 import type { Adapter } from "../tree/binding.js";
+import { printPointer } from "./pointer.js";
 import { printEndpoint } from "./endpoint.js";
 import { typeName } from "./types.js";
 
@@ -82,10 +83,7 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
 
 function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name.startsWith("io.")) return printEndpoint(lines, row);
-    if (row.name === "pointer.cast") {
-        lines.add("        return new(a0.Address);");
-        return;
-    }
+    if (row.name.startsWith("pointer.")) return printPointer(lines, row);
     if (row.name === "failure.host") return hostFailure(lines, row);
     if (row.name === "failure.detail") {
         lines.add("        return a0.Exception.Detail;");

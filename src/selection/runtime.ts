@@ -48,7 +48,9 @@ function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adap
 }
 
 function supports(key: string): boolean {
-    return key === "pointer.cast" || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
+    return key === "pointer.cast" || key === "pointer.heapAllocate" || key === "pointer.freeBlock"
+        || key === "pointer.copyPrefix" || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write"
+        || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
         || key === "io.ready" || key === "io.close" || key === "io.reference" || key === "io.descriptor" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
         || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot" || key === "process.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
@@ -81,6 +83,10 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         adapter.inputs.add(slot);
     }
     if ((key === "io.file" || key === "io.adopt") && !endpointPayload(program, layout, row, adapter)) return null;
+    if (key.startsWith("pointer.") && key !== "pointer.cast") {
+        const pointer = key === "pointer.heapAllocate" ? signature.result : program.input(program.at(signature.inputs, 0)).type;
+        adapter.values.add(program.types.argument(pointer, 0).position);
+    }
     if (key === "failure.host") {
         const kind = program.input(program.at(signature.inputs, 0)).type;
         const code = program.input(program.at(signature.inputs, 1)).type;

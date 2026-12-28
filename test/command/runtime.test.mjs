@@ -314,6 +314,8 @@ function check(p: Address<uint32> | null): void {
 export function main(): void { check(null); }`);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
+    assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);
     const source = moduleSource(cwd);
     assert.match(source, /RawAddress<byte> N\d+\(in RawAddress<uint> a0\)/);
     assert.match(source, /return new\(a0\.Address\);/);

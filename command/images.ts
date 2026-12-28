@@ -1,3 +1,4 @@
+import { rawTarget } from "./raw";
 import { isFile } from "@command/package/sources";
 import type { Output } from "@command/output/output";
 import type { ForeignLink } from "@source/external";
@@ -28,7 +29,7 @@ export function image(instance: string, link: ForeignLink, seen: mut<Map<string,
     return name;
 }
 
-export function imageTargets(images: Map<uint32, string>, output: mut<Output>): void {
+export function imageTargets(images: Map<uint32, string>, digest: string | null, output: mut<Output>): void {
     let seen = new Set<string>();
     let rows: string[] = ["<Project>", "  <ItemGroup>"];
     for (const row of images) {
@@ -37,6 +38,7 @@ export function imageTargets(images: Map<uint32, string>, output: mut<Output>): 
         rows.add(`    <Content Include="$(MSBuildThisFileDirectory)native/${name}" Link="${name}" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />`);
     }
     rows.add("  </ItemGroup>");
+    if (digest !== null) rawTarget(rows, digest);
     rows.add("</Project>");
     output.text("Tsonic.targets", rows.join("\n") + "\n");
 }
