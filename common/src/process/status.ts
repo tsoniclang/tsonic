@@ -1,9 +1,9 @@
 import { slot } from "platform:loop";
 import { finishProgram } from "platform:process";
 import type { Owner } from "../events/registry";
-import { pid } from "./current";
+import { pid } from "./id";
 import { releaseSignal } from "./signals";
-import { writeStandard } from "./terminal";
+import { writeStandard } from "./output";
 
 class Status {
     code: int32 | null;
