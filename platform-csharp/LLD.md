@@ -221,6 +221,13 @@ descriptor. Acquire the environment with the managed map.
 TimeZoneInfo names do not supply the short historical name. Keep zone
 resolution together in the service, including overlap and gap policy.
 
+Keep one service TerminalState token per executor in loop.slot.
+Use terminalState as its factory. For each rawMode call lend that
+same token to updateRawMode, including a query with null. Retain
+no terminal bytes or second copy of the mode. The last executor
+release retires the owned token on both normal exit and failure.
+Reading the dimensions of a descriptor needs no mode token.
+
 NetworkInterface.GetAllNetworkInterfaces provides the interface order.
 Project each IP unicast address with its interface index in this list.
 Preserve the physical address and loopback classification. Obtain the
