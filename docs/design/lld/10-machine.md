@@ -42,8 +42,12 @@ and fetch_add. Write each shared order as a static Ordering. Both
 compare outcomes give the observed word. Addition wraps. The shared
 matrix excludes illegal widths, operations and order pairs.
 
-Len reads the count. Push adds one. Insert and Remove check the index
-before changing the list. Swap checks both indices before exchange.
+Read ListAction, SliceAction and ReplaceValue directly on the checked
+call. Keep the supplied bounds, identities and loan modes. The prefix
+plan recognizes the same Push and read Part actions. Select the owned
+spread by the source representation, including fixed arrays.
+Len checks the count fits the language width. Push adds one. The
+preceding Through bound guards Insert. Remove checks before mutation. Swap checks both indices before exchange.
 Append reserves for the read source and remaining extra elements and
 appends copies in order. AppendOwned moves them and ends empty storage.
 Pop preserves the optional element. Reserve requests additional room.
@@ -174,7 +178,7 @@ message parser nor a registry owns native identity.
 | --- | --- |
 | src/layout/layout.ts owners and src/emit/types/typing.ts shared resource cases | Explicit Rc and Arc library classes own the choice. |
 | src/emit/frame/choices.ts and source.ts presence and walk facts, src/emit/operations/call.ts observer | Library bodies own membership and position walks. Keep general use and loan facts. |
-| src/emit/operations/list.ts and prefix.ts list cases | Machine list and slice actions consume checked inputs. |
+| Built-in list, slice and whole replacement dispatch | Machine actions consume checked inputs. Keep Bound, Split and slice borrowing in list.ts and placement of checked prefix steps in prefix.ts. |
 | src/emit/operations/map.ts and src/emit/values/pattern.ts | Library collections and pattern bodies own these operations. |
 | src/emit/values/shared.ts and text.ts intrinsic cases | Allocation and text library methods own these decisions. Preserve general shared steps and scalar literals. |
 | src/emit/adapters/runtime.ts and src/selection/report.ts role cases | Ordinary described external calls plus reached driver ids. |
