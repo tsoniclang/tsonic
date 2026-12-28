@@ -67,3 +67,21 @@ Hash on one thread. Both measurements include conversion to hexadecimal.
 | SHA-256 | 2107.391 | 28.859 |
 | SHA-384 | 4042.171 | 59.721 |
 | SHA-512 | 4106.533 | 61.007 |
+
+## Declaring a native operation in Tsonic
+
+A Tsonic declaration can state what its implementation promises.
+For example, a native operation that reads a string without keeping it
+can declare the input by name.
+
+```ts
+import { attr, native } from "lang:attributes";
+
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }),
+    { text: native({ escapes: "no" }) });
+export declare function length(text: string): uint32;
+```
+
+Only make these promises if the provider meets them. The declaration
+still needs a provider when called. For an ordinary JavaScript import,
+use the JavaScript file and its TypeScript declaration as shown above.

@@ -11,6 +11,10 @@ reports no devices. Raw pointers and allocators are unavailable.
 A reached dedicated thread start, join or pooled job reports
 `JS_PROVIDER`. See [the JavaScript thread contract](docs/design/lld/05-tasks-and-threads.md#checked-transfer-and-thread-providers).
 
+For Tsonic declarations backed by a native implementation, put
+[`attr(native({...}))`](docs/handbook/javascript-imports.md#declaring-a-native-operation-in-tsonic)
+on the declaration. The provider supplies the implementation.
+
 ## Install and run a program
 
 In an empty project folder, install the launcher and backend and create the starter program.

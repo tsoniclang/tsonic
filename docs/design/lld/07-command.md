@@ -91,7 +91,7 @@ The package index reads the manifest, re-exports Direct functions unchanged, pas
 
 The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
-`scripts/project.mjs` builds an in-memory project, handles compiler questions and function rules, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md)).
+`scripts/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](https://github.com/tsoniclang/tsonic-js/blob/515e95c57f460c190062237d6a630383fcd73876/docs/rebuild.md)).
 
 The installation test packs the checkout with `dist`, `libraries` and three native files of `command`. The exported compiler functions serve the bootstrap and tests in the checkout. The [release archives](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/21-command.md#release-archives) supply the backend entry and its matching platform executable. They expose no programmatic compiler interface.
 
@@ -317,10 +317,10 @@ from the spelling of a file, an external id or an adjacent file.
 
 The first build records the private bindings in dist/compiler/hosts.json.
 Record the checked declaration's source, name and operation id, the role,
-the exact source and rules fingerprint and the native link steps. Use the
+the fingerprint of the exact source bytes and the native link steps. Use the
 declaring class, constructor and receiver facts supplied by the frontend.
 Use those same steps for the first build. The installed reader admits a
-mapping only for the project, with that same source, rules, operation and
+mapping only for the project, with that same source, operation and
 role. Resolve the host in the installed compiler itself. Track these inputs
 with the other files of the reader. An ordinary program gets no new
 native path setting. A missing assignment still fails at its use.
@@ -337,3 +337,29 @@ On the shared revision with Task as the only language name, write
 nested task tests with Task throughout. A host declaration can still
 spell Promise<T>. Sendable and Shareable are checked by the shared
 compiler. They introduce no JavaScript value or marker.
+
+### 8.8. Native declarations in source
+
+Apply shared part 14 section 4. An authored Tsonic declaration carries
+its contract in `attr(native({...}))` and its input facts in the final
+map keyed by written parameter name. A class states its capabilities in
+`implements`. The shared frontend binds each marker to its subject and
+checks all declarations, including unused ones. The JavaScript writer
+consumes the checked `external(id)` and the selected provider steps.
+The marker supplies no JavaScript binding and emits no runtime call.
+
+Pass the selected source bytes once in the first build, the installed
+command and dependency collection. Retain directives when placing
+imports. Package the same bytes and explicit host assignments as in
+section 8.7. Use SHA-256 of those bytes for each private host source.
+A change confined to an attribute must invalidate the assignment.
+Record the selected source among the reader inputs. Never probe, emit
+or hash adjacent contract files. A platform reader can still supply
+facts directly for a declaration it describes. Never combine both
+suppliers for the same fact.
+
+Exercise the ordinary import path, selected and missing native links,
+an edited source contract on a private compiler host and a checked
+parameter contract with a renamed marker. Keep programmatic reader
+tests separate from source fixtures. Check the same declarations and
+links in the first and installed builds.

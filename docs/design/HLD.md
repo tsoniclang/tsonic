@@ -145,3 +145,8 @@ Parts 1–5 implement the vocabulary of P0 and P24. Part 6 covers the separate p
 ## 7. Target access
 
 Use attributes by subject and position (part 1). Use the given access tests (part 4). Keep source evaluation order when laying out records. Emit the host program and omit device code (shared part 25). Device discovery returns null or an empty list. Report a required raw address at the provider use (part 6).
+
+The shared frontend checks authored native declarations and reader facts.
+The JavaScript target links the selected external operation by checked id.
+The [command](lld/07-command.md#88-native-declarations-in-source) packages
+the source with its attributes and verifies that same source on installation.
