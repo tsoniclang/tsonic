@@ -77,7 +77,13 @@ export function carrierEnd(site: MachineSite, receiver: string): string {
     return receiver + ".Retire(" + site.end + ")";
 }
 
-function scalar(row: ScalarUnit, value: string, site: string): string {
+export function unitCall(target: MachineTarget, value: string, site: string): string {
+    const row = target.operation;
+    if (is<ErrorAction>(row)) {
+        if (is<NativeError>(row.action)) return runtime + "ErrorValue.Import(" + value + ", " + site + ")";
+        return runtime + "ErrorValue.Create(" + value + ")";
+    }
+    if (!is<ScalarUnit>(row)) throw new Error("Expected a scalar or error operation");
     if (is<CharCode>(row.action)) return value;
     const method = is<Code8>(row.action) ? "Code8" : is<Code16>(row.action) ? "Code16" : "FromCode";
     return runtime + "Scalar." + method + "(" + value + ", " + site + ")";
@@ -93,11 +99,7 @@ export function machineCall(target: MachineTarget, site: MachineSite, args: stri
     if (is<Atomic>(row)) return wordCall(row, site.owner(), site.element, args);
     if (is<ListAction>(row)) return listAction(row, site.indexed, args, at);
     if (is<SliceAction>(row)) return sliceAction(row, site.indexed, args, at);
-    if (is<ScalarUnit>(row)) return scalar(row, args[0], at);
-    if (is<ErrorAction>(row)) {
-        if (is<NativeError>(row.action)) return runtime + "ErrorValue.Import(" + args[0] + ", " + at + ")";
-        return runtime + "ErrorValue.Create(" + args[0] + ")";
-    }
+    if (is<ScalarUnit | ErrorAction>(row)) return unitCall(target, args[0], at);
     const old = runtime + "Place.Exchange(ref " + args[0] + ", " + args[1] + ")";
     const view = target.view;
     if (view === null || view.same(target.type)) return old;

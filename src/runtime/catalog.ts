@@ -1,5 +1,6 @@
+import { requireMachine } from "../selection/machine.js";
 import type { Transport } from "../tree/binding.js";
-import { Widening, Aggregate, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
+import { MachineUnit, Widening, Aggregate, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import { Raise, If, Loop, Switch, type Condition, Park, Assign, Guard, Try, Extend } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -168,6 +169,15 @@ export class Runtime {
     }
 
     private expression(this: mut<Runtime>, value: Expression): void {
+        if (is<MachineUnit>(value)) {
+            requireMachine(this, value.target, false);
+            this.operand(value.value);
+            return;
+        }
+        this.operands(value);
+    }
+
+    private operands(this: mut<Runtime>, value: Expression): void {
         if (is<Widening>(value)) this.operand(value.source);
         if (is<Aggregate>(value)) this.operand(value);
         if (is<Environment>(value)) {

@@ -1,3 +1,4 @@
+import { MachineTarget, ErrorAction, ScalarUnit, validMachineShape } from "@core/operations/machine";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { textCall } from "../values/text.js";
@@ -7,10 +8,10 @@ import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import { unknownCall } from "../values/unknown.js";
-import { builtUnknown, builtError, builtErrorText } from "@types/builtins/operations";
+import { builtUnknown, builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
 import { patternCall } from "../values/pattern.js";
-import { createError, resourceCall } from "../values/shared.js";
+import { readError, resourceCall } from "../values/shared.js";
 import { valueCall } from "./closure.js";
 import { type Constant, ScalarConstant } from "@core/storage/constant";
 import type { Slot } from "@core/storage/slot";
@@ -20,19 +21,25 @@ import { SlotTarget, ValueTarget, BuiltInTarget, type Call } from "@core/operati
 import type { InstanceKey, ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
-import { Reference, Invoke, TextCall } from "../../tree/expression.js";
+import { Reference, Invoke, MachineUnit, TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 
 export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
     const program: borrow<Program> = shapes.program;
     const target = operation.target;
+    if (is<MachineTarget>(target)) {
+        const result = operation.result;
+        if (result === null || !is<ScalarUnit | ErrorAction>(target.operation)) return null;
+        if (!validMachineShape(target, program.types.carrier(target.type), operation.inputs.count)) return null;
+        const input = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
+        return input === null ? null : new Assign(result.position, new MachineUnit(target, move(input)));
+    }
     if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target, choices);
     if (is<BuiltInTarget>(target)) {
         if (target.operation.family.same(builtUnknown.family)) return unknownCall(shapes, rows, operation, target, routine);
         if (target.operation.replaces()) return exchange(shapes, rows, operation, routine);
-        if (target.operation.same(builtError)) return createError(shapes, rows, operation, false);
-        if (target.operation.same(builtErrorText)) return createError(shapes, rows, operation, true);
+        if (target.operation.same(builtErrorText)) return readError(shapes, rows, operation);
         const resource = resourceCall(shapes, rows, operation, target, routine);
         if (resource !== null) return move(resource);
         const pattern = patternCall(shapes, rows, operation, target.operation);

@@ -1,3 +1,5 @@
+import { unitCall } from "./machine.js";
+import { MachineUnit } from "../tree/expression.js";
 import { retainedPlace } from "./loan.js";
 import { type Symbols, typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
@@ -165,6 +167,7 @@ function atomic(symbols: Symbols, access: AtomicAccess): string {
 }
 
 export function expression(symbols: Symbols, value: Expression, site: string): string {
+    if (is<MachineUnit>(value)) return unitCall(value.target, operand(symbols, value.value), site);
     if (is<AtomicAccess>(value)) return atomic(symbols, value);
     if (is<View>(value)) {
         const source = symbols.slots[value.source];

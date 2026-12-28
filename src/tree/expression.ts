@@ -1,3 +1,4 @@
+import type { MachineTarget } from "@core/operations/machine";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { NumericMethod } from "./operator.js";
@@ -138,7 +139,16 @@ export class Allocate implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = View | Environment | CreateHandle | AtomicAccess | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export class MachineUnit {
+    readonly target: MachineTarget;
+    readonly value: Operand;
+    constructor(target: MachineTarget, value: owned<Operand>) {
+        this.target = target;
+        this.value = move(value);
+    }
+}
+
+export type Expression = MachineUnit | View | Environment | CreateHandle | AtomicAccess | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;

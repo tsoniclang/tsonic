@@ -1,3 +1,4 @@
+import { MachineTarget, machineFails, ErrorAction, NativeError } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Arithmetic, Bound, Find } from "@core/operations/compute";
@@ -44,6 +45,10 @@ function checks(plan: Plan, id: OperationId, value: Expression): boolean {
     if (is<Find | Split>(op)) return op.fails;
     if (is<Call>(op)) {
         const target = op.target;
+        if (is<MachineTarget>(target)) {
+            const action = target.operation;
+            return machineFails(action, op.inputs.count) || (is<ErrorAction>(action) && is<NativeError>(action.action));
+        }
         return is<BuiltInTarget>(target) && target.operation.fails(op.inputs.count);
     }
     if (is<Cast>(value)) return value.exact;

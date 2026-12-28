@@ -15,9 +15,9 @@ import { tagged } from "../../layout/union.js";
 import { Type } from "../../tree/type.js";
 import { kindBFloat16, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64, kindInt128, kindUInt128, kindString } from "@types/domains/domains";
 import { type BuiltIn, builtJoin, builtSplit, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16, builtAt8, builtOffset8,
-    builtNext, builtPrevious, builtCode, builtCharCode, builtCode8, builtCode16, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
+    builtNext, builtPrevious, builtCode, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
     builtStartsWith, builtEndsWith } from "@types/builtins/operations";
-import { Cast, Literal, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
+import { Literal, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
@@ -129,19 +129,6 @@ function parseMethod(program: Program, target: BuiltInTarget): string | null {
 export function textCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTarget): Assign | null {
     const program: borrow<Program> = shapes.program;
     const built = target.operation;
-    if (built.same(builtCharCode) || built.same(builtCode8) || built.same(builtCode16)) {
-        const slot = row.result;
-        if (slot === null || row.inputs.count !== 1) return null;
-        const source = whole(shapes, rows.taken(rows.at(row.inputs, 0)));
-        if (source === null) return null;
-        if (built.same(builtCharCode)) return new Assign(slot.position, move(source));
-        const type = plainType(program.types.kind(rows.slot(slot).type));
-        if (type === null) return null;
-        let cast = new Cast(type, "", move(source), true, true);
-        // The checked intermediate rejects the non-ASCII half of byte.
-        if (built.same(builtCode8)) cast.via = "sbyte";
-        return new Assign(slot.position, move(cast));
-    }
     const name = built.same(builtParse) ? parseMethod(program, target) : method(built);
     if (name === null) return null;
     let call = argumentsOf(shapes, rows, row, name);

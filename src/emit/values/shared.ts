@@ -3,16 +3,16 @@ import type { Body } from "@core/bodies/body";
 import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Routine } from "../../tree/routine.js";
 import { type BuiltIn, builtLoad, builtStore, builtCompareExchange, builtAtomicExchange, builtFetchAdd, builtLock, builtWeaken, builtUpgrade, builtAtomic, builtShared, builtMutex } from "@types/builtins/operations";
-import { AtomicAccess, CreateHandle, MemberCall, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
+import { AtomicAccess, CreateHandle, MemberCall, Reference, TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
-export function createError(shapes: Shapes, rows: Body, operation: Call, read: boolean): Assign | null {
+export function readError(shapes: Shapes, rows: Body, operation: Call): Assign | null {
     const result = operation.result;
     if (result === null || operation.inputs.count !== 1) return null;
     let value = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
-    if (!is<Reference>(value) && (read || !is<TextLiteral>(value))) return null;
-    let call = new TextCall(read ? "Read" : "Create");
+    if (!is<Reference>(value)) return null;
+    let call = new TextCall("Read");
     call.owner = "global::Tsonic.Runtime.ErrorValue";
     call.arguments.add(move(value));
     return new Assign(result.position, move(call));
