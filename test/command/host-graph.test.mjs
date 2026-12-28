@@ -94,7 +94,7 @@ export function main(): void {}
 }
 
 function sourceFiles(write) {
-    const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp"] };
+    const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp", "seconds"] };
     exports["src/thread.ts"] = ["launch"];
     write("src/thread.ts", `import { Builder } from "std::thread";
 export function launch(source: int32): void { const pid = source;
@@ -132,10 +132,11 @@ tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 libc="0.2"
 platform_rust={path="node_modules/@tsonic/platform-rust"}
 `);
-    write("src/main.ts", `import { getuid } from "libc";
+    write("src/main.ts", `import { getuid, time } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
 export function architecture(): string { return ARCH(); }
+export function seconds(): int64 { return unsafe(() => time(null)); }
 export class Stamp implements ImplicitlyCopyable {
     readonly id: uint32;
     constructor(id: uint32) { this.id = id; }
@@ -176,6 +177,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     const code = readdirSync(bodies).map(file => readFileSync(join(bodies, file), "utf8")).join("\n");
     assert.match(code, /let environment = [^;]+; move \|\| /);
     assert.doesNotMatch(code, /&raw mut \(\*environment\d+\)\.field/);
+    assert.match(emitted, /\.map_or\(core::ptr::null_mut\(\), \|p\| p\.as_ptr\(\)\.cast\(\)\)[^}]*libc::time\(input0\)/);
     assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
     assert.doesNotMatch(emitted, /mod tsonic_driver/);

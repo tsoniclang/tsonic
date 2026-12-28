@@ -62,14 +62,14 @@ export function addressable(doc: Document, homes: Homes, type: uint32): boolean 
     return j.key(inner) === "struct" && implementsTrait(doc, doc.item(id), "core::marker::Copy") === "yes" && plainRecord(doc, homes, inner);
 }
 
-export function addressForm(value: owned<Form>, write: boolean, input: boolean, output: boolean): Form {
+export function addressForm(value: owned<Form>, write: boolean, required: boolean, output: boolean): Form {
     value.copy = true;
     value.pointer = true;
     value.text = "Pointer<" + value.text + ">";
     if (output) {
         value.text = "mut<" + value.text + " | null>";
         value.conversion = "raw-output";
-    } else if (!input) {
+    } else if (!required) {
         value.text += " | null";
         value.conversion = write ? "raw-result" : "raw-constant";
     } else value.conversion = write ? "raw-address" : "raw-const";
@@ -78,21 +78,17 @@ export function addressForm(value: owned<Form>, write: boolean, input: boolean, 
 
 export class AddressChoice {
     readonly suffix: string;
-    ranges: Set<uint32>;
-    addresses: Set<uint32>;
+    inputs: Map<uint32, string>;
 
     constructor(suffix: string) {
         this.suffix = suffix;
-        this.ranges = new Set<uint32>();
-        this.addresses = new Set<uint32>();
+        this.inputs = new Map<uint32, string>();
     }
 
-    withInput(row: uint32, position: uint32, address: boolean): AddressChoice {
-        let next = new AddressChoice(this.suffix + (address ? "#address." : "#range.") + `${position}`);
-        for (const item of this.ranges) next.ranges.add(item);
-        for (const item of this.addresses) next.addresses.add(item);
-        if (address) next.addresses.add(row);
-        else next.ranges.add(row);
+    withInput(row: uint32, position: uint32, kind: string): AddressChoice {
+        let next = new AddressChoice(this.suffix + "#" + kind + "." + `${position}`);
+        for (const item of this.inputs) next.inputs.set(item.key, item.value);
+        next.inputs.set(row, kind);
         return move(next);
     }
 }

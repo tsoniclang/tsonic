@@ -77,7 +77,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         const raw = forms.doc.pointer(parameter(j, pair));
         if (raw !== 0) {
             if (!item.link.unsafe) safety(item, "The address is valid for the call only. Check count, layout and initialization on every exit.");
-            if (j.field(raw, "is_mutable") === "true" && input.conversion !== "raw-address") {
+            if (j.field(raw, "is_mutable") === "true" && (!input.pointer || input.conversion === "raw-output")) {
                 const mode = input.conversion === "raw-write" ? "contents" : "replace";
                 item.facts.add(new Fact(receiver ? "receiver" : "input", position, "writes", mode, item.link.immediate === "none" ? "none" : mode));
             }
