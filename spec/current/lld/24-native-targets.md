@@ -18,6 +18,8 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
 | program/targets/selection/providers | Resolve requested support against closed contracts of this program | Inferring effects from target code |
 | program/targets/selection/failure | Resolve the selected factory and its checked kind order once | Choosing a runtime installation or reaching a call |
+| program/targets/selection/wait | Check the broker signatures and endpoint and wake identities in the selected installation | Performing the wait |
+| program/targets/selection/executor | Check the loop entries, port and callback types for the generated driver | Running the loop or generating adapter bodies |
 | program/targets/selection/cycles | Follow runtime requests through ordinary demand and return the first cycle | Forbidding ordinary recursion |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
 | program/targets/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |

@@ -29,7 +29,8 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/command/cases.mjs` | the steps of a command case and their observations | the executable of a target |
 | `test/cases/command/tree.mjs` | names, contents and links of a folder | |
 | `test/cases/command/faults.mjs` | failures and interruption at a selected filesystem call, confined to the test folder | |
-| `test/cases/command/contract.mjs` | the invented target, a private loop selected without source calls, checked callback and port identities, a call to readyWhile alone that selects the checked registration without reaching ready, rejection of a missing or incorrectly typed live question, recovery, limits and competing builds | package installation |
+| `test/cases/command/contract.mjs` | the invented target, a call to readyWhile alone that selects the checked registration without reaching ready, rejection of a missing or incorrectly typed live question, recovery, limits and competing builds | package installation |
+| `test/cases/command/executor.mjs` | a private loop selected without source calls, checked callback and port identities, re-exported post, invalid driver metadata and signatures | executing a real target loop |
 | `test/cases/command/packages.mjs` | the steps for a new application and library with the actual command | files of the platform and the invocation of a built application |
 | `test/cases/command/shutdown.mjs` | entry and background failures with and without an accepting listener, expected trace and exit status | process launch and target-specific cleanup trace |
 | `test/cases/command/suspension.mjs` | waiting task liveness on the owning thread, changes while registered, failure, detachment, trace and exit status | process launch and bounded wait |
