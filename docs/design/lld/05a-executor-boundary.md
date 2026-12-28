@@ -7,8 +7,12 @@ this projection does not grant approval to add native source files.
 ## 1. Broker selection
 
 Call plan.requestBroker once for the installed C# wrapper. The CLR
-retains scheduling. Do not request the common scheduling loop. Keep plan.broker's checked endpoint and
-wake handle types and its six instance identities. Select the single
+retains scheduling. Do not request the common scheduling loop. Require the checked
+endpoint and wake handle types and all seven instance identities.
+The scheduler uses six. The seventh, idle, measures the wait of the
+common executor. C# uses the duration around its own wait, which
+includes both broker polls and Monitor.Wait. Count that duration
+once. Do not demand the unused idle body. Select the single
 registration body readyWhile(port, writing, referenced). The two-input
 ready calls it like any other source caller. Anchor the other five
 requests at a reached operation of that body through the shared provider
@@ -21,7 +25,7 @@ The shared broker alone holds the directional tickets, leases,
 generations, retirement logic and polling budget. The queue needs no
 list of descriptors. Emit a typed call for each operation. Bind the
 wake handle using the actual returned storage and end its owner after
-the last possible signal. The installed wrapper may rename all six
+the last possible signal. The installed wrapper may rename all seven
 exports. Test both renamed and unrelated source operations.
 
 ## 2. CLR scheduling and resource lifetime
