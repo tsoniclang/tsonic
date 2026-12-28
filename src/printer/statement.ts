@@ -7,17 +7,15 @@ import type { Block } from "../tree/block.js";
 import { setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Match, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import type { Parameter } from "../tree/type.js";
-import { printType } from "./types.js";
+import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
-export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
-    if (tree.mutable(row.name)) out.text("mut ");
-    out.text(binding(tree, row.name));
-    out.text(": ");
-    printType(out, tree, row.type);
+function single(out: mut<Writer>, tree: Tree, row: Statement): void {
+    let part = out.statement();
+    statement(part, tree, row);
+    out.appendStatement(part, is<Hold | ErrorValue | Declare | Finalized | ReadNext>(row));
 }
 
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
@@ -25,7 +23,7 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
         out.line();
-        statement(out, tree, tree.statement(body, i));
+        single(out, tree, tree.statement(body, i));
     }
     out.depth -= 1;
     out.line();
@@ -93,7 +91,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
 
 export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
-        statement(out, tree, tree.statement(rows, i));
+        single(out, tree, tree.statement(rows, i));
         out.line();
     }
 }

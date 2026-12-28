@@ -1,4 +1,4 @@
-import { typeSpelling } from "./names.js";
+import { binding, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import type { Captured, FunctionValue } from "../tree/expression.js";
 import type { Arrow } from "../tree/item.js";
@@ -6,8 +6,15 @@ import { quote } from "./words.js";
 import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
-import type { Type } from "../tree/type.js";
+import type { Parameter, Type } from "../tree/type.js";
 import type { Writer } from "./writer.js";
+
+export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
+    if (tree.mutable(row.name)) out.text("mut ");
+    out.text(binding(tree, row.name));
+    out.text(": ");
+    printType(out, tree, row.type);
+}
 
 export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     const inner = type.inner;

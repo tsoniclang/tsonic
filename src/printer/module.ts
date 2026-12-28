@@ -16,8 +16,8 @@ import { type Item, type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue
 import { type Routine, walkOnly, bothEntries } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
-import { arrowType, printType, taskResult } from "./types.js";
-import { block, parameter } from "./statement.js";
+import { arrowType, parameter, printType, taskResult } from "./types.js";
+import { block } from "./statement.js";
 import { Writer } from "./writer.js";
 import { ioFactory } from "./report.js";
 
@@ -537,12 +537,6 @@ function prelude(out: mut<Writer>, tree: Tree, types: Tree): void {
         out.text("#![allow(uncommon_codepoints)]");
         out.line();
     }
-    out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
-    out.line();
-    out.text("#![allow(unused_mut, unused_variables, unused_assignments, unused_labels, unused_unsafe, unused_parens)]");
-    out.line();
     out.text("#![deny(unsafe_op_in_unsafe_fn)]");
-    out.line();
-    out.text("#![allow(dead_code, unreachable_code, unused_must_use)]");
     out.line();
 }

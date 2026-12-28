@@ -21,7 +21,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     const source = forwarded(tree, id);
     if (source !== null) return plain(out, tree, source, propagate);
     const guard = !out.access && scope(tree, id);
-    if (guard) out.access = true;
+    if (guard) out.openGroup();
     if (guard) out.text("(unsafe { ");
     plain(out, tree, id, propagate);
     if (guard) out.text(" })");
@@ -32,7 +32,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     const row = tree.expressions.at(id);
     if (is<VerifiedAccess>(row)) {
         if (out.access) return plain(out, tree, row.value, propagate);
-        out.access = true;
+        out.openGroup();
         out.text("(unsafe { ");
         plain(out, tree, row.value, propagate);
         out.text(" })");

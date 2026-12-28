@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
-import { runClient } from "../support/build.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { runClient, runtime } from "../support/build.mjs";
 
 const keywords = [
     "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match",
@@ -222,8 +224,20 @@ export function main(): void {
 }`, true);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const root = project.files.find(file => file.path === "main.rs").text;
+    assert.doesNotMatch(root, /#!\[allow\(/);
     assert.match(body, /let mut part\d+: i32/);
     assert.match(body, /let part\d+: i32/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
+});
+
+test("the generated reader confines the remaining raw group allowances to statements", () => {
+    const reader = readFileSync(join(runtime, "pattern_reader.rs"), "utf8");
+    const groups = reader.match(/#\[allow\(unused_parens\)\]/g) ?? [];
+    assert.ok(groups.length <= 86, groups.length + " raw group allowances");
+    for (const line of reader.split("\n")) {
+        if (line.includes("#[allow(unused_parens)]")) assert.ok(line.includes("(unsafe {"), line);
+    }
+    assert.doesNotMatch(reader, /#!\[allow\(unused_parens\)\]/);
 });
