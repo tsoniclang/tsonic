@@ -191,3 +191,30 @@ returns the current numeric identity. Check all four choices against
 the calling process. Restrict each unsafe acknowledgement to that call.
 Read other system data only through checked declarations. No hand-coded
 native package or unreviewed pointer conversion.
+
+## 11. Opening files and observing paths
+
+In src/fs.ts give OpenOptions the seven bits of the fs contract, in
+order read, write, create, truncate, append, create_new and O_SYNC.
+Set the creation mode before open. Move the resulting File into one
+Endpoint as in §9. Hold one lease for each File operation. Share the
+metadata conversion of §6. Reject a negative truncation length before
+conversion. Use set_len, sync_all and set_permissions. For a path use
+std::fs::set_permissions with the same Permissions::from_mode.
+
+Use CString for each libc path so an embedded zero fails before entry.
+Use access for the exact mode. Use statfs with one mutable result record
+and expose only type, block size, blocks, free blocks, available blocks,
+files and free files, in that order. Set both times with utimensat at
+AT_FDCWD. Use AT_SYMLINK_NOFOLLOW only when changing the link itself.
+Validate both pairs. For [0, -1] take one real clock sample shared across
+the pair of times, rounded down to a millisecond, even before the epoch.
+Keep the initialized two-element timespec array alive until return.
+
+Only the native call needs unsafe. Each pointer is a loan for the call,
+including the terminating zero for text. On failure take last_os_error
+immediately and throw that native error. Verify §8, access denied, a
+missing path, an embedded zero, equal sampled times, a negative second,
+invalid fractions, the volume counters and the original OS error number.
+The checked descriptions of the Unix extensions and libc record loans
+must be available to build these functions.
