@@ -83,6 +83,16 @@ export function mapCall(frame: mut<Frame>, source: Source, operation: Call, targ
     const value = shape.value;
     if (wanted.same(builtPut) || wanted.same(builtGet) || wanted.same(builtReplace) || wanted.same(builtTake)) {
         if (value === null) throw new Error("Expected a map");
+        if (source.layout.maps.plain(target.type) && (wanted.same(builtPut) || wanted.same(builtGet))) {
+            let args = new IdList<Expression>();
+            args.append(inputs.at(1));
+            if (wanted.same(builtPut)) {
+                args.append(inputs.at(2));
+                return invokeMember(frame.link.tree, map, "set", args);
+            }
+            const found = invokeMember(frame.link.tree, map, "get", args);
+            return orNothing(frame, source, value, found);
+        }
         if (wanted.same(builtGet)) return get(frame, source, operation, value, inputs);
         if (!wanted.same(builtPut)) {
             const old = frame.link.invoke(wanted.same(builtTake) ? runtimeTake : runtimeReplace, inputs);

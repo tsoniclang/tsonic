@@ -505,3 +505,64 @@ test("an external array spread keeps indexed reads and ignores a custom iterator
     xs[Symbol.iterator] = () => { throw Error("custom iterator"); };
     assert.equal(api.copyItems(xs), 12);
 });
+
+test("a private scalar map stores zero directly and distinguishes an absent key", async () => {
+    const { api, text } = await run(`
+        export function values(n:int32):int32 {
+            let m=new Map<int32,int32>()
+            m.set(3,7)
+            m.set(3,n)
+            return (m.get(3) ?? -1)+(m.get(4) ?? 5)
+        }
+    `);
+    assert.equal(api.values(0), 5);
+    assert.equal(api.values(3), 8);
+    assert.match(text, /m\.set\(3, n\)/);
+    assert.match(text, /m\.get\(3\) \?\? null/);
+    assert.doesNotMatch(text, /runtime\/map/);
+});
+
+test("an indexed read keeps cells at every use of the closed map", async () => {
+    const { api, text } = await run(`
+        export function first(n:int32):int32 {
+            let m=new Map<int32,int32>()
+            m.set(0,n)
+            return m[0]
+        }
+        export function second(n:int32):int32 {
+            let m=new Map<int32,int32>()
+            m.set(1,n)
+            return m.get(1) ?? -1
+        }
+    `);
+    assert.equal(api.first(10), 10);
+    assert.equal(api.second(11), 11);
+    assert.equal(text.match(/put\(m,/g)?.length, 2);
+});
+
+test("a local Shared without observers needs one handle and no count", async () => {
+    const { api, text } = await run(`
+        export function read(n:int32):int32 {
+            const x=new Shared<int32>(n)
+            const y=copy(x)
+            return x.value+y.value
+        }
+    `);
+    assert.equal(api.read(11), 22);
+    assert.match(text, /const y = x;/);
+    assert.doesNotMatch(text, /runtime\/shared|release/);
+});
+
+test("a local weak observer keeps the count until the last owner", async () => {
+    const { api, text } = await run(`
+        function make(n:int32):Weak<int32> {
+            const x=new Shared<int32>(n)
+            const y=copy(x)
+            return y.weak()
+        }
+        export function expired(n:int32):boolean { return make(n).upgrade()===null }
+    `);
+    assert.equal(api.expired(7), true);
+    assert.match(text, /retain\(/);
+    assert.match(text, /leave\(/);
+});

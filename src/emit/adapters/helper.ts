@@ -27,7 +27,8 @@ import { writeRelease, writeStep } from "../releases/unwind.js";
 export function same(layout: Layout, type: TypeId): boolean {
     if (layout.fixed.fixed(type)) return true;
     const shape = layout.shapes.at(type);
-    return is<ResourceShape>(shape) && shape.library.same(libraryWeak);
+    return is<ResourceShape>(shape) && (shape.library.same(libraryWeak)
+        || shape.library.same(libraryShared) && !layout.releasing.has(type));
 }
 
 // The function that copies a value which is not its own copy.

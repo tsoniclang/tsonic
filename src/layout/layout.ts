@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { type Library, libraryAtomic, libraryError, libraryMutex, libraryWeak } from "@names/declarations/standard";
+import { type Library, libraryAtomic, libraryError, libraryMutex, libraryShared, libraryWeak } from "@names/declarations/standard";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
 import { storage, type StorageUses } from "@program/targets/selection/storage";
 import type { LoanNodes } from "@program/loans/nodes";
@@ -12,6 +12,7 @@ import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeRow } from "@types/rows/type-rows";
 import { ObjectInputs } from "./loans/forms.js";
+import { Maps } from "./maps.js";
 import { Classes } from "./classes.js";
 import { FixedTypes } from "./fixed.js";
 import { SharedMemory } from "./model/memory.js";
@@ -25,13 +26,16 @@ function counted(library: Library): boolean {
 }
 
 // By type: one if it is a type of the library that has something to release.
-function countedTypes(program: Program, shapes: Shapes): Uint32Vector {
+function countedTypes(program: Program, shapes: Shapes, owners: SharedOwners, outside: Outside): Uint32Vector {
     let own = zeros(program.types.count());
     for (let position: uint32 = 0; position < own.count(); position += 1) {
         const type = new Id<TypeRow>(position);
         if (!shapes.closed(type)) continue;
         const shape = shapes.at(type);
-        if (is<ResourceShape>(shape) && counted(shape.library)) own.replace(position, 1);
+        if (!is<ResourceShape>(shape) || !counted(shape.library)) continue;
+        const payload = shape.payload;
+        if (shape.library.same(libraryShared) && payload !== null && !owners.cross(payload) && !outside.crosses(type)) continue;
+        own.replace(position, 1);
     }
     return move(own);
 }
@@ -45,6 +49,7 @@ export class Layout {
     readonly inputs: origins<ObjectInputs, selection>;
     readonly storage: StorageUses;
     readonly nodes: borrow<LoanNodes, selection>;
+    readonly maps: Maps;
     readonly classes: Classes;
     readonly fixed: FixedTypes;
     readonly outside: borrow<Outside, selection>;
@@ -64,8 +69,9 @@ export class Layout {
         const inputs = new ObjectInputs(program, selection);
         this.fixed = new FixedTypes(program, shapes, selection, owners);
         this.outside = selection.outside;
-        const own = countedTypes(program, shapes);
+        const own = countedTypes(program, shapes, owners, selection.outside);
         const releasing = new Releasing(program, selection, own);
+        this.maps = new Maps(program, selection, shapes, owners, releasing);
         this.classes = new Classes(program, selection, owners, inputs, releasing);
         this.releasing = move(releasing);
         this.inputs = move(inputs);
