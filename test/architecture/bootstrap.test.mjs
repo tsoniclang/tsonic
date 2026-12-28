@@ -1,12 +1,74 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isBuiltin } from "node:module";
+import { basename, join } from "node:path";
 import test from "node:test";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
+import ts from "typescript";
 import { kept, pin, unpack } from "../../bootstrap/archive.mjs";
+import { packageFiles } from "../../bootstrap/tar.mjs";
+
+// Include every kind of npm dependency, even when npm omits it on this host.
+function checkDependencies(manifest, expected, file) {
+    const fields = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies",
+        "bundleDependencies", "bundledDependencies", "overrides", "workspaces"];
+    const actual = Object.fromEntries(fields.filter(key => Object.hasOwn(manifest, key)).map(key => [key, manifest[key]]));
+    assert.deepEqual(actual, expected, file);
+}
+
+test("the shared compiler, launcher and build tools account for every npm dependency", async t => {
+    const json = file => JSON.parse(readFileSync(file, "utf8"));
+    const manifests = globSync("**/{package.json,package-lock.json,npm-shrinkwrap.json}", { exclude: ["dist", "node_modules"] });
+    assert.deepEqual(manifests.sort(), ["launcher/package.json", "package-lock.json", "package.json"]);
+    checkDependencies(json("launcher/package.json"), {}, "launcher");
+    assert.equal(pin.package, "@tsonic/javascript");
+    const archive = await readFile(process.env.TSONIC_BOOTSTRAP ?? kept);
+    const files = packageFiles(gunzipSync(archive, { maxOutputLength: pin.tarBytes }), pin.modules, pin.files);
+    checkDependencies(JSON.parse(files.get("package/package.json")), {}, pin.package);
+
+    // These two open decisions concern declarations used only by tsc on test sources.
+    const openDeclarations = { "@types/node": "25.9.1", "undici-types": "7.24.6" };
+    for (const [name, version] of Object.entries(openDeclarations)) {
+        t.diagnostic(`Open test declaration dependency: ${name}@${version}`);
+        const folder = join("node_modules", name);
+        const installed = json(join(folder, "package.json"));
+        assert.equal(installed.name, name);
+        assert.equal(installed.version, version);
+        assert.deepEqual(installed.scripts ?? {}, {});
+        const contents = await readdir(folder, { recursive: true, withFileTypes: true });
+        assert.deepEqual(contents.filter(file => !file.isDirectory() && !file.name.endsWith(".d.ts"))
+            .map(file => file.name).sort(), ["LICENSE", "README.md", "package.json"], name);
+    }
+    const tools = { typescript: "6.0.3", "@types/node": openDeclarations["@types/node"] };
+    const versions = { ...tools, ...openDeclarations };
+    const lock = json("package-lock.json");
+    assert.equal(lock.lockfileVersion, 3);
+    checkDependencies(json("package.json"), { devDependencies: tools }, "package.json");
+    checkDependencies(lock.packages[""], { devDependencies: tools }, "package-lock.json");
+    const paths = Object.keys(versions).map(name => "node_modules/" + name);
+    assert.deepEqual(Object.keys(lock.packages).sort(), ["", ...paths.sort()]);
+    for (const [name, version] of Object.entries(versions)) {
+        const entry = lock.packages["node_modules/" + name];
+        assert.equal(entry.dev, true, name);
+        assert.equal(entry.name ?? name, name);
+        assert.equal(entry.version, version, name);
+        assert.equal(entry.resolved, `https://registry.npmjs.org/${name}/-/${basename(name)}-${version}.tgz`);
+        const expected = name === "@types/node" ? { dependencies: { "undici-types": ">=7.24.0 <7.24.7" } } : {};
+        checkDependencies(entry, expected, name);
+    }
+
+    // A hoisted package can resolve even when it is absent from this project's lock.
+    for (const file of globSync("{bootstrap,launcher,scripts}/**/*.{js,mjs,cjs,ts,mts,cts}")) {
+        const { importedFiles } = ts.preProcessFile(readFileSync(file, "utf8"), true, true);
+        for (const { fileName } of importedFiles) {
+            if (isBuiltin(fileName) || (/^\.\.?\//.test(fileName) && !fileName.split("/").includes("node_modules"))) continue;
+            assert.ok(file.startsWith("scripts/") && fileName === "typescript", file + " imports " + fileName);
+        }
+    }
+});
 
 test("a bootstrap failure never extracts files or changes the acquisition source", async t => {
     await mkdir(".temp", {recursive:true});
