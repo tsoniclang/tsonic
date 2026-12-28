@@ -565,3 +565,51 @@ the nested, call-local iovec and control loans and distinguish a kernel
 read from a kernel write. Check simultaneous payload and rights, partial
 send, empty input, interruption, EOF, a retired right, truncated control
 data and a failing descriptor setup without leaks.
+
+## S1. OS, account and terminal suppliers
+
+Complete §§3, 4, 11 and 13 with the following operations. Keep native
+records, codes and pointers private. Only the common values, endpoints
+or a typed native failure reach a caller. Select target-only imports
+through system/host.linux(). A Darwin observation on Linux fails.
+
+* Use uname for five bounded names. Read a process priority with errno
+  cleared on this thread and capture it immediately on -1. Return the
+  requested priority after a successful set. Read the Linux mask from
+  the [Umask field](https://man7.org/linux/man-pages/man2/umask.2.html)
+  in /proc/self/status. Only an explicit change may call umask.
+* Use getpwuid_r for the account and getpwnam_r or getgrnam_r for
+  name lookup. Retry ERANGE with a larger live buffer. Reject a null
+  result on success as an unknown account. Copy the name, home and
+  optional shell before releasing that buffer. Preserve numeric IDs.
+* Copy getifaddrs in two passes inside one loan. Index names in first
+  observation order and obtain hardware addresses from AF_PACKET on
+  Linux or AF_LINK on Darwin. Read only returned bytes after the Darwin
+  link name. Validate lengths. Use a second pass for IP rows and masks,
+  including a short Darwin mask with implicit zero suffix. Preserve
+  loopback, scope and original row order. Free the list in finally.
+* Read Darwin hw.memsize, kern.boottime and vm.loadavg as in §13.
+  Use the [native load record](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/sysctl.h)
+  with its own scale. Obtain free, inactive and purgeable counts with
+  host_statistics64 and page size from sysconf. For processor rows
+  check the returned integer count, convert ticks through _SC_CLK_TCK
+  to milliseconds and emit zero for the separate IRQ column which
+  Darwin includes in other states. Read model and frequency in Hz from
+  sysctl, convert speed to MHz. Release the allocated processor array
+  and acquired host port on every exit. Do not guess a missing speed.
+* Use isatty and TIOCGWINSZ. A nonterminal is absent. A terminal with
+  no dimensions has unknown size. Use a single program slot for the
+  original stdin termios. Serialize mode changes. Apply cfmakeraw to a
+  copy. Save the original only after a successful enable. Restore it on
+  disable and shutdown. A failed restore keeps the saved attributes.
+* A signal subscription must restore the old disposition on endpoint
+  retirement. A parent channel must validate the launch, peer and live
+  parent before adoption and retain a death watch. Neither may be
+  approximated by an unchecked raw descriptor. The lifetime owner,
+  the Darwin mask query and missing Mach declarations remain open.
+
+Check the five names, priorities including -1, original and changed
+masks, present and missing accounts, UTF-8 names, loopback, IPv6
+scopes, hardware addresses, CPU and VM units, a pipe, a terminal with
+no size, repeated mode changes and restoration. Verify native failures
+including failing cleanup.
