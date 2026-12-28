@@ -55,32 +55,30 @@ function interfaceIndex(local: Address | null): uint32 {
     const target = Ipv6Addr.from_str(local.text);
     if (target.is_unspecified()) return 0;
     const bits = target.to_bits();
-    return unsafe(() => {
-        let first: ifaddrs | null = null;
-        if (getifaddrs(first) < 0) throw IoError.last_os_error();
-        if (first === null) throw new Error("ENODEV: No local interfaces");
-        try {
-            let current: ifaddrs | null = first;
-            while (current !== null) {
-                const source = current.ifa_addr;
-                if (source !== null && int32(source.sa_family) === AF_INET6) {
-                    let value = zeroed<sockaddr_in6>();
-                    memcpy(value, source, size_of<sockaddr_in6>());
-                    if (Ipv6Addr.from(value.sin6_addr.s6_addr).to_bits() === bits) {
-                        const name = current.ifa_name;
-                        if (name === null) throw new Error("ENODEV: Missing interface name");
-                        const index = if_nametoindex(name);
-                        if (index === 0) throw IoError.last_os_error();
-                        return index;
-                    }
+    let first: ifaddrs | null = null;
+    if (unsafe(() => getifaddrs(first)) < 0) throw IoError.last_os_error();
+    if (first === null) throw new Error("ENODEV: No local interfaces");
+    try {
+        let current: ifaddrs | null = first;
+        while (current !== null) {
+            const source = current.ifa_addr;
+            if (source !== null && int32(source.sa_family) === AF_INET6) {
+                let value = unsafe(() => zeroed<sockaddr_in6>());
+                unsafe(() => memcpy(value, source, size_of<sockaddr_in6>()));
+                if (Ipv6Addr.from(value.sin6_addr.s6_addr).to_bits() === bits) {
+                    const name = current.ifa_name;
+                    if (name === null) throw new Error("ENODEV: Missing interface name");
+                    const index = unsafe(() => if_nametoindex(name));
+                    if (index === 0) throw IoError.last_os_error();
+                    return index;
                 }
-                current = current.ifa_next;
             }
-            throw new Error("ENODEV: Unknown local IPv6 interface");
-        } finally {
-            freeifaddrs(first);
+            current = current.ifa_next;
         }
-    });
+        throw new Error("ENODEV: Unknown local IPv6 interface");
+    } finally {
+        unsafe(() => freeifaddrs(first));
+    }
 }
 
 function membership(fd: int32, request: Membership): void {

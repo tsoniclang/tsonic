@@ -81,9 +81,9 @@ class Tree {
             if (folder === null) break;
             let names: string[] = [];
             let present = new HashSet<string>();
-            for (const item of read_dir(child(this.root, folder))) {
+            for (const item of read_dir(child(this.root, folder)).sequence()) {
                 const component = item.file_name();
-                const text = component.to_str();
+                const text = component.as_os_str().to_str();
                 if (text === null) throw new Error("EINVAL: Invalid directory entry name");
                 const info = item.metadata();
                 if (info.is_symlink() || (linux() && !info.is_dir())) continue;

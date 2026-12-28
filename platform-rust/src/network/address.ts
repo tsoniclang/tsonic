@@ -10,7 +10,7 @@ import { Address } from "./types";
 import { addressFrom, domain, nativeAddress, storageSize } from "./layout";
 
 export function scopeIndex(zone: string): uint32 {
-    const name = new CString(zone);
+    const name = CString.new(zone.toBytes());
     const index = unsafe(() => if_nametoindex(name));
     if (index === 0) throw IoError.last_os_error();
     return index;
@@ -35,36 +35,34 @@ function hints(flags: int32): int32 {
 export function resolveHost(
     host: string, port: uint16, family: int32, datagram: boolean, flags: int32
 ): Address[] {
-    const name = new CString(host);
-    const service = new CString(`${port}`);
+    const name = CString.new(host.toBytes());
+    const service = CString.new(`${port}`.toBytes());
     let query = unsafe(() => zeroed<addrinfo>());
     query.ai_family = domain(family, true);
     query.ai_socktype = datagram ? SOCK_DGRAM : SOCK_STREAM;
     query.ai_flags = hints(flags);
-    return unsafe(() => {
-        let first: addrinfo | null = null;
-        const code = getaddrinfo(name, service, query, first);
-        if (code !== 0) return resolverError(code);
-        if (first === null) return [];
-        try {
-            let results: Address[] = [];
-            let current: addrinfo | null = first;
-            while (current !== null) {
-                const source = current.ai_addr;
-                const count = current.ai_addrlen;
-                if (source === null || count < 2 || count > storageSize()) {
-                    throw new Error("EINVAL: Invalid name service address");
-                }
-                let storage = zeroed<sockaddr_storage>();
-                memcpy(storage, source, uint64(count));
-                results.add(addressFrom(storage, count));
-                current = current.ai_next;
+    let first: addrinfo | null = null;
+    const code = unsafe(() => getaddrinfo(name, service, query, first));
+    if (code !== 0) return resolverError(code);
+    if (first === null) return [];
+    try {
+        let results: Address[] = [];
+        let current: addrinfo | null = first;
+        while (current !== null) {
+            const source = current.ai_addr;
+            const count = current.ai_addrlen;
+            if (source === null || count < 2 || count > storageSize()) {
+                throw new Error("EINVAL: Invalid name service address");
             }
-            return move(results);
-        } finally {
-            freeaddrinfo(first);
+            let storage = unsafe(() => zeroed<sockaddr_storage>());
+            unsafe(() => memcpy(storage, source, uint64(count)));
+            results.add(addressFrom(storage, count));
+            current = current.ai_next;
         }
-    });
+        return move(results);
+    } finally {
+        unsafe(() => freeaddrinfo(first));
+    }
 }
 
 function decoded(bytes: uint8[]): string {

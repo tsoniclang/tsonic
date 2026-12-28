@@ -66,22 +66,20 @@ export function priority(pid: int32, value: int32 | null): int32 {
         if (unsafe(() => setpriority(PRIO_PROCESS, process, value)) < 0) throw IoError.last_os_error();
         return value;
     }
-    return unsafe(() => {
-        if (linux()) write(__errno_location(), 0);
-        else write(__error(), 0);
-        const result = getpriority(PRIO_PROCESS, process);
-        if (result === -1) {
-            const error = IoError.last_os_error();
-            if (error.raw_os_error() !== 0) throw move(error);
-        }
-        return result;
-    });
+    if (linux()) unsafe(() => write(unsafe(() => __errno_location()), 0));
+    else unsafe(() => write(unsafe(() => __error()), 0));
+    const result = unsafe(() => getpriority(PRIO_PROCESS, process));
+    if (result === -1) {
+        const error = IoError.last_os_error();
+        if (error.raw_os_error() !== 0) throw move(error);
+    }
+    return result;
 }
 
 function readValue<T>(key: string, data: mut<T>): void {
     if (linux()) throw new Error("Darwin sysctl required");
     else {
-        const name = new CString(key);
+        const name = CString.new(key.toBytes());
         const size = size_of<T>();
         let length = size;
         if (unsafe(() => sysctlbyname(name, data, length, null, 0)) < 0) throw IoError.last_os_error();
@@ -102,7 +100,7 @@ export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
     if (is<ReadCapacity>(query)) {
         let size: uint64 = 0;
         readValue<uint64>("hw.memsize", size);
-        if (size > 9223372036854775807) throw new Error("EOVERFLOW: Physical memory size");
+        if (size > uint64(9223372036854775807)) throw new Error("EOVERFLOW: Physical memory size");
         const capacity: Capacity = { bytes: int64(size) };
         return move(capacity);
     }
@@ -122,7 +120,7 @@ export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
     if (count < 0) throw IoError.last_os_error();
     if (count !== 3) throw new Error("Missing system load average");
     const load: Load = {
-        one: fixedLoad(values[0]), five: fixedLoad(values[1]), fifteen: fixedLoad(values[2]), scale: 4294967296
+        one: fixedLoad(values[0]), five: fixedLoad(values[1]), fifteen: fixedLoad(values[2]), scale: int64(4294967296)
     };
     return move(load);
 }
@@ -159,10 +157,10 @@ export function vmPages(): VmPages {
 function modelName(): string {
     if (linux()) throw new Error("Darwin CPU query required");
     else {
-        const name = new CString("machdep.cpu.brand_string");
+        const name = CString.new("machdep.cpu.brand_string".toBytes());
         let size: uint64 = 0;
         if (unsafe(() => sysctlbyname(name, null, size, null, 0)) < 0) throw IoError.last_os_error();
-        if (size === 0 || size > 4294967295) throw new Error("Invalid CPU model length");
+        if (size === 0 || size > uint64(4294967295)) throw new Error("Invalid CPU model length");
         let bytes: uint8[] = [];
         bytes.resize(uint32(size), 0);
         if (unsafe(() => sysctlbyname(name, bytes.slice(0), size, null, 0)) < 0) throw IoError.last_os_error();
@@ -182,38 +180,36 @@ export function nativeCpus(): CpuSample[] {
         let frequency: uint64 = 0;
         readValue<uint64>("hw.cpufrequency", frequency);
         const mhz = frequency / 1000000;
-        if (mhz > 4294967295) throw new Error("EOVERFLOW: CPU speed");
+        if (mhz > uint64(4294967295)) throw new Error("EOVERFLOW: CPU speed");
         const factor = 1000.0 / float64(setting(_SC_CLK_TCK));
         const port = hostPort();
-        return unsafe(() => {
-            let processors: uint32 = 0;
-            let count: uint32 = 0;
-            let words: Slice<int32> | null = null;
-            const code = host_processor_info(port, PROCESSOR_CPU_LOAD_INFO, processors, words, count);
-            if (code !== KERN_SUCCESS) throw new Error(`Processor statistics failed (${code})`);
-            if (words === null) throw new Error("Missing processor statistics");
-            try {
-                const width = uint32(CPU_STATE_MAX);
-                if (processors === 0 || uint64(processors) * uint64(width) !== uint64(count) || words.count !== count) {
-                    throw new Error("Invalid processor statistics length");
-                }
-                let rows: CpuSample[] = [];
-                rows.reserve(processors);
-                for (let i: uint32 = 0; i < processors; i += 1) {
-                    const start = i * width;
-                    const times: float64[5] = [
-                        float64(uint32(words[start + uint32(CPU_STATE_USER)])) * factor,
-                        float64(uint32(words[start + uint32(CPU_STATE_NICE)])) * factor,
-                        float64(uint32(words[start + uint32(CPU_STATE_SYSTEM)])) * factor,
-                        float64(uint32(words[start + uint32(CPU_STATE_IDLE)])) * factor, 0.0
-                    ];
-                    rows.add({ model, speed: uint32(mhz), times });
-                }
-                return move(rows);
-            } finally {
-                const status = vm_deallocate(mach_task_self(), words, uint64(count) * size_of<int32>());
-                if (status !== KERN_SUCCESS) throw new Error(`Processor storage release failed (${status})`);
+        let processors: uint32 = 0;
+        let count: uint32 = 0;
+        let words: Slice<int32> | null = null;
+        const code = unsafe(() => host_processor_info(port, PROCESSOR_CPU_LOAD_INFO, processors, words, count));
+        if (code !== KERN_SUCCESS) throw new Error(`Processor statistics failed (${code})`);
+        if (words === null) throw new Error("Missing processor statistics");
+        try {
+            const width = uint32(CPU_STATE_MAX);
+            if (processors === 0 || uint64(processors) * uint64(width) !== uint64(count) || words.count !== count) {
+                throw new Error("Invalid processor statistics length");
             }
-        });
+            let rows: CpuSample[] = [];
+            rows.reserve(processors);
+            for (let i: uint32 = 0; i < processors; i += 1) {
+                const start = i * width;
+                const times: float64[5] = [
+                    float64(uint32(words[start + uint32(CPU_STATE_USER)])) * factor,
+                    float64(uint32(words[start + uint32(CPU_STATE_NICE)])) * factor,
+                    float64(uint32(words[start + uint32(CPU_STATE_SYSTEM)])) * factor,
+                    float64(uint32(words[start + uint32(CPU_STATE_IDLE)])) * factor, 0.0
+                ];
+                rows.add({ model, speed: uint32(mhz), times });
+            }
+            return move(rows);
+        } finally {
+            const status = unsafe(() => vm_deallocate(unsafe(() => mach_task_self()), words, uint64(count) * size_of<int32>()));
+            if (status !== KERN_SUCCESS) throw new Error(`Processor storage release failed (${status})`);
+        }
     }
 }

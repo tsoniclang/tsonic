@@ -54,34 +54,32 @@ function sendRights(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint
     const bytes = descriptors.count * uint32(size_of<int32>());
     const space: uint32 = bytes === 0 ? 0 : unsafe(() => CMSG_SPACE(bytes));
     let control = controlArea(space);
-    return unsafe(() => {
-        const payload: iovec = { iov_base: data, iov_len: uint64(data.count) };
-        let message = zeroed<msghdr>();
-        message.msg_iov = payload;
-        message.msg_iovlen = 1;
-        if (bytes !== 0) {
-            message.msg_control = control.slice(0);
-            if (linux()) message.msg_controllen = uint64(space);
-            else message.msg_controllen = space;
-            let header = CMSG_FIRSTHDR(message);
-            if (header === null) throw new Error("EINVAL: Missing control header");
-            header.cmsg_level = SOL_SOCKET;
-            header.cmsg_type = SCM_RIGHTS;
-            if (linux()) header.cmsg_len = uint64(CMSG_LEN(bytes));
-            else header.cmsg_len = CMSG_LEN(bytes);
-            memcpy(CMSG_DATA(header), descriptors.slice(), uint64(bytes));
-        }
-        while (true) {
-            const result = sendmsg(fd, message, MSG_NOSIGNAL);
-            if (result >= 0) return uint32(result);
-            const error = IoError.last_os_error();
-            const code = error.raw_os_error();
-            if (code === EINTR) continue;
-            if (code === EAGAIN || code === EWOULDBLOCK) return 0;
-            if (code === EPIPE) return null;
-            throw move(error);
-        }
-    });
+    const payload: iovec = { iov_base: data, iov_len: uint64(data.count) };
+    let message = unsafe(() => zeroed<msghdr>());
+    message.msg_iov = payload;
+    message.msg_iovlen = 1;
+    if (bytes !== 0) {
+        message.msg_control = control.slice(0);
+        if (linux()) message.msg_controllen = uint64(space);
+        else message.msg_controllen = space;
+        let header = unsafe(() => CMSG_FIRSTHDR(message));
+        if (header === null) throw new Error("EINVAL: Missing control header");
+        header.cmsg_level = SOL_SOCKET;
+        header.cmsg_type = SCM_RIGHTS;
+        if (linux()) header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));
+        else header.cmsg_len = unsafe(() => CMSG_LEN(bytes));
+        unsafe(() => memcpy(unsafe(() => CMSG_DATA(header)), descriptors.slice(), uint64(bytes)));
+    }
+    while (true) {
+        const result = unsafe(() => sendmsg(fd, message, MSG_NOSIGNAL));
+        if (result >= 0) return uint32(result);
+        const error = IoError.last_os_error();
+        const code = error.raw_os_error();
+        if (code === EINTR) continue;
+        if (code === EAGAIN || code === EWOULDBLOCK) return 0;
+        if (code === EPIPE) return null;
+        throw move(error);
+    }
 }
 
 export function sendHandles(port: Endpoint, data: Slice<uint8>, handles: Slice<Endpoint>): uint32 | null {
@@ -103,60 +101,59 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     descriptors.resize(space / width, 0);
     let files: File[] = [];
     files.reserve(descriptors.count);
-    const used = unsafe(() => {
-        let payload: iovec = { iov_base: data, iov_len: uint64(count) };
-        let message = zeroed<msghdr>();
-        message.msg_iov = payload;
-        message.msg_iovlen = 1;
-        message.msg_control = control.slice(0);
-        const flags = linux() ? MSG_CMSG_CLOEXEC : 0;
-        while (true) {
-            if (linux()) message.msg_controllen = uint64(space);
-            else message.msg_controllen = space;
-            const result = recvmsg(fd, message, flags);
-            if (result < 0) {
-                const error = IoError.last_os_error();
-                const code = error.raw_os_error();
-                if (code === EINTR) continue;
-                if (code === EAGAIN || code === EWOULDBLOCK) return null;
-                throw move(error);
-            }
-            if (uint64(message.msg_controllen) > uint64(space)) throw new Error("EIO: Invalid control size");
-            let remaining = uint32(message.msg_controllen);
-            let invalid = (message.msg_flags & (MSG_CTRUNC | MSG_TRUNC)) !== 0;
-            const prefix = CMSG_LEN(0);
-            let header = CMSG_FIRSTHDR(message);
-            while (header !== null) {
-                const length = uint64(header.cmsg_len);
-                if (length < uint64(prefix) || length > uint64(remaining)) {
-                    invalid = true;
-                    break;
-                }
-                const bytes = uint32(length) - prefix;
-                if (header.cmsg_level === SOL_SOCKET && header.cmsg_type === SCM_RIGHTS) {
-                    const amount = bytes / width;
-                    if (bytes % width !== 0) invalid = true;
-                    if (amount > 0) {
-                        memcpy(descriptors.slice(0, amount), CMSG_DATA(header), uint64(amount * width));
-                        for (let i: uint32 = 0; i < amount; i += 1) {
-                            const descriptor = descriptors[i];
-                            if (descriptor < 0) invalid = true;
-                            else files.add(File.from_raw_fd(descriptor));
-                        }
-                    }
-                } else invalid = true;
-                const step = CMSG_SPACE(bytes);
-                if (step >= remaining) break;
-                remaining -= step;
-                header = CMSG_NXTHDR(message, header);
-            }
-            if (invalid || uint64(result) > uint64(count) || (result === 0 && files.count !== 0)) {
-                throw new Error("EMSGSIZE: Incomplete worker control message");
-            }
-            return uint32(result);
+    let used: uint32 = 0;
+    let payload: iovec = { iov_base: data, iov_len: uint64(count) };
+    let message = unsafe(() => zeroed<msghdr>());
+    message.msg_iov = payload;
+    message.msg_iovlen = 1;
+    message.msg_control = control.slice(0);
+    const flags = linux() ? MSG_CMSG_CLOEXEC : 0;
+    while (true) {
+        if (linux()) message.msg_controllen = uint64(space);
+        else message.msg_controllen = space;
+        const result = unsafe(() => recvmsg(fd, message, flags));
+        if (result < 0) {
+            const error = IoError.last_os_error();
+            const code = error.raw_os_error();
+            if (code === EINTR) continue;
+            if (code === EAGAIN || code === EWOULDBLOCK) return null;
+            throw move(error);
         }
-    });
-    if (used === null) return null;
+        if (uint64(message.msg_controllen) > uint64(space)) throw new Error("EIO: Invalid control size");
+        let remaining = uint32(message.msg_controllen);
+        let invalid = (message.msg_flags & (MSG_CTRUNC | MSG_TRUNC)) !== 0;
+        const prefix = unsafe(() => CMSG_LEN(0));
+        let header = unsafe(() => CMSG_FIRSTHDR(message));
+        while (header !== null) {
+            const length = uint64(header.cmsg_len);
+            if (length < uint64(prefix) || length > uint64(remaining)) {
+                invalid = true;
+                break;
+            }
+            const bytes = uint32(length) - prefix;
+            if (header.cmsg_level === SOL_SOCKET && header.cmsg_type === SCM_RIGHTS) {
+                const amount = bytes / width;
+                if (bytes % width !== 0) invalid = true;
+                if (amount > 0) {
+                    unsafe(() => memcpy(descriptors.slice(0, amount), unsafe(() => CMSG_DATA(header)), uint64(amount * width)));
+                    for (let i: uint32 = 0; i < amount; i += 1) {
+                        const descriptor = descriptors[i];
+                        if (descriptor < 0) invalid = true;
+                        else files.add(unsafe(() => File.from_raw_fd(descriptor)));
+                    }
+                }
+            } else invalid = true;
+            const step = unsafe(() => CMSG_SPACE(bytes));
+            if (step >= remaining) break;
+            remaining -= step;
+            header = unsafe(() => CMSG_NXTHDR(message, header));
+        }
+        if (invalid || uint64(result) > uint64(count) || (result === 0 && files.count !== 0)) {
+            throw new Error("EMSGSIZE: Incomplete worker control message");
+        }
+        used = uint32(result);
+        break;
+    }
     if (!linux()) {
         for (const file of files) {
             const received = file.as_raw_fd();

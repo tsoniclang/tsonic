@@ -26,7 +26,7 @@ export function statNumbers(path: string, follow: boolean): int64[8] {
 
 export function readLink(path: string): string {
     const target = read_link(path);
-    const text = target.to_str();
+    const text = target.as_path().to_str();
     if (text === null) throw new Error("Link target is not valid UTF-8");
     return text;
 }
@@ -71,9 +71,9 @@ function kind(type: FileType): uint8 {
 export function directoryEntries(path: string): Entries {
     let names: string[] = [];
     let kinds: uint8[] = [];
-    for (const entry of read_dir(path)) {
+    for (const entry of read_dir(path).sequence()) {
         const name = entry.file_name();
-        const text = name.to_str();
+        const text = name.as_os_str().to_str();
         if (text === null) throw new Error("Directory entry is not valid UTF-8");
         names.add(text);
         kinds.add(kind(entry.file_type()));
@@ -122,7 +122,7 @@ export function changeMode(file: string | Endpoint, mode: uint32): void {
 }
 
 export function accessPath(path: string, mode: uint32): void {
-    const name = new CString(path);
+    const name = CString.new(path.toBytes());
     if (unsafe(() => access(name, int32(mode))) < 0) throw IoError.last_os_error();
 }
 
@@ -141,7 +141,7 @@ function fileTime(seconds: int64, nanos: int64, sample: int64): timespec {
 }
 
 export function changeTimes(path: string, times: int64[4], follow: boolean): void {
-    const name = new CString(path);
+    const name = CString.new(path.toBytes());
     const sampled = (times[0] === 0 && times[1] === -1) || (times[2] === 0 && times[3] === -1);
     const sample: int64 = sampled ? now(true) : 0;
     const pair: timespec[2] = [fileTime(times[0], times[1], sample), fileTime(times[2], times[3], sample)];
@@ -150,7 +150,7 @@ export function changeTimes(path: string, times: int64[4], follow: boolean): voi
 }
 
 export function fileSystemNumbers(path: string): int64[7] {
-    const name = new CString(path);
+    const name = CString.new(path.toBytes());
     // The statfs output contains only integer fields and fixed buffers.
     let value = unsafe(() => zeroed<statfs>());
     if (unsafe(() => statfs(name, value)) < 0) throw IoError.last_os_error();

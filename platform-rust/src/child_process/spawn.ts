@@ -71,12 +71,10 @@ function prepare(command: mut<Command>, plan: Plan, channel: File | null): void 
     const detached = plan.detached;
     if (source < 0 && !detached) return;
     // Only scalar captures. The native callback must return io::Error directly.
-    unsafe(() => {
-        command.pre_exec(() => {
-            if (detached && setsid() < 0) throw IoError.last_os_error();
-            if (source >= 0 && dup2(source, 3) < 0) throw IoError.last_os_error();
-        });
-    });
+    unsafe(() => command.pre_exec(() => {
+        if (detached && unsafe(() => setsid()) < 0) throw IoError.last_os_error();
+        if (source >= 0 && unsafe(() => dup2(source, 3)) < 0) throw IoError.last_os_error();
+    }));
 }
 
 export function start(plan: Plan): Started {

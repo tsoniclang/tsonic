@@ -4,7 +4,7 @@ import { size_of, zeroed } from "std::mem";
 import {
     socket, accept as takeSocket, accept4, bind as bindFd, listen as listenFd, connect as connectFd,
     getpeername, getsockname, shutdown, recvmsg, msghdr, iovec, MSG_TRUNC, sendto, send as sendFd, fcntl, sockaddr, sockaddr_storage,
-    AF_UNSPEC, sa_family_t, SOCK_STREAM, SOCK_DGRAM, SOCK_NONBLOCK, SOCK_CLOEXEC,
+    AF_UNSPEC, SOCK_STREAM, SOCK_DGRAM, SOCK_NONBLOCK, SOCK_CLOEXEC,
     F_SETFD, FD_CLOEXEC, F_GETFL, F_SETFL, O_NONBLOCK, SO_NOSIGPIPE, SHUT_WR,
     EAGAIN, EWOULDBLOCK, EINPROGRESS, EALREADY, SOL_SOCKET, SO_SNDBUF, SO_RCVBUF, SO_ERROR, MSG_NOSIGNAL
 } from "libc";
@@ -105,7 +105,8 @@ export function datagramPeer(port: Endpoint, address: Address | null): void {
         return;
     }
     let empty = unsafe(() => zeroed<sockaddr>());
-    empty.sa_family = sa_family_t(AF_UNSPEC);
+    if (linux()) empty.sa_family = uint16(AF_UNSPEC);
+    else empty.sa_family = uint8(AF_UNSPEC);
     const length = uint32(size_of<sockaddr>());
     if (!linux()) empty.sa_len = uint8(length);
     if (unsafe(() => connectFd(fd, empty, length)) < 0) throw IoError.last_os_error();
@@ -134,25 +135,23 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     if (capacity === 0) throw new Error("EINVAL: Empty datagram receive buffer");
     const lease = port.acquire();
     const fd = lease.descriptor();
-    return unsafe(() => {
-        let storage = zeroed<sockaddr_storage>();
-        let payload: iovec = { iov_base: data, iov_len: uint64(capacity) };
-        let message = zeroed<msghdr>();
-        message.msg_name = storage;
-        message.msg_namelen = storageSize();
-        message.msg_iov = payload;
-        message.msg_iovlen = 1;
-        const count = recvmsg(fd, message, 0);
-        if (count < 0) {
-            const error = IoError.last_os_error();
-            if (blocked(error)) return null;
-            throw move(error);
-        }
-        if ((message.msg_flags & MSG_TRUNC) !== 0 || count > int64(capacity)) {
-            throw new Error("EMSGSIZE: Datagram exceeds the receive buffer");
-        }
-        return new Packet(addressFrom(storage, message.msg_namelen), uint32(count));
-    });
+    let storage = unsafe(() => zeroed<sockaddr_storage>());
+    let payload: iovec = { iov_base: data, iov_len: uint64(capacity) };
+    let message = unsafe(() => zeroed<msghdr>());
+    message.msg_name = storage;
+    message.msg_namelen = storageSize();
+    message.msg_iov = payload;
+    message.msg_iovlen = 1;
+    const count = unsafe(() => recvmsg(fd, message, 0));
+    if (count < 0) {
+        const error = IoError.last_os_error();
+        if (blocked(error)) return null;
+        throw move(error);
+    }
+    if ((message.msg_flags & MSG_TRUNC) !== 0 || count > int64(capacity)) {
+        throw new Error("EMSGSIZE: Datagram exceeds the receive buffer");
+    }
+    return new Packet(addressFrom(storage, message.msg_namelen), uint32(count));
 }
 
 export function send(port: Endpoint, data: Slice<uint8>, destination: Address | null): boolean {

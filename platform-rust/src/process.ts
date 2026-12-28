@@ -1,6 +1,6 @@
 import { resolve } from "./system/accounts";
 import { read_to_string } from "std::fs";
-import { umask, mode_t } from "libc";
+import { umask } from "libc";
 import { linux } from "./system/host";
 import { size_of, zeroed } from "std::mem";
 import {
@@ -22,13 +22,13 @@ export type TaskInfo = { epochMicros: int64, virtual: int64, resident: int64 };
 
 export function programArguments(): string[] {
     let values: string[] = [];
-    for (const value of args_os()) values.add(value.to_string_lossy());
+    for (const value of args_os().sequence()) values.add(value.as_os_str().to_string_lossy());
     return move(values);
 }
 
 export function executablePath(): string {
     const file = current_exe();
-    const path = file.to_str();
+    const path = file.as_path().to_str();
     if (path === null) throw new Error("Executable path is not valid UTF-8");
     return path;
 }
@@ -86,7 +86,7 @@ export function setSupplementary(groups: uint32[]): void {
 }
 
 export function initializeGroups(user: string, extraGroup: uint32): void {
-    const name = new CString(user);
+    const name = CString.new(user.toBytes());
     if (linux()) {
         if (unsafe(() => initgroups(name, extraGroup)) !== 0) throw IoError.last_os_error();
     } else if (unsafe(() => initgroups(name, int32(extraGroup))) !== 0) throw IoError.last_os_error();
@@ -97,12 +97,12 @@ export function addressLimit(): int64 | null {
     if (unsafe(() => getrlimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
     const value = limit.rlim_cur;
     if (value === RLIM_INFINITY) return null;
-    if (value > 9223372036854775807) throw new Error("EOVERFLOW: Address limit exceeds int64");
+    if (value > uint64(9223372036854775807)) throw new Error("EOVERFLOW: Address limit exceeds int64");
     return int64(value);
 }
 
 function micros(seconds: int64, part: int64): int64 {
-    if (seconds < 0 || part < 0 || part >= 1000000 || seconds > (9223372036854775807 - part) / 1000000) {
+    if (seconds < 0 || part < 0 || part >= 1000000 || seconds > (int64(9223372036854775807) - part) / 1000000) {
         throw new Error("EOVERFLOW: Invalid resource time");
     }
     return seconds * 1000000 + part;
@@ -110,7 +110,7 @@ function micros(seconds: int64, part: int64): int64 {
 
 export function resourceNumbers(thread: boolean): Resources {
     if (thread && !linux()) {
-        const port = unsafe(() => pthread_mach_thread_np(pthread_self()));
+        const port = unsafe(() => pthread_mach_thread_np(unsafe(() => pthread_self())));
         let info = unsafe(() => zeroed<thread_basic_info>());
         let count = THREAD_BASIC_INFO_COUNT;
         const result = unsafe(() => thread_info(port, THREAD_BASIC_INFO, info, count));
@@ -149,7 +149,7 @@ export function taskSnapshot(): TaskInfo {
     const used = unsafe(() => proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, data, size));
     if (used <= 0) throw IoError.last_os_error();
     if (used !== size) throw new Error("Incomplete Darwin task information");
-    if (data.ptinfo.pti_virtual_size > 9223372036854775807 || data.ptinfo.pti_resident_size > 9223372036854775807) {
+    if (data.ptinfo.pti_virtual_size > uint64(9223372036854775807) || data.ptinfo.pti_resident_size > uint64(9223372036854775807)) {
         throw new Error("EOVERFLOW: Task size exceeds int64");
     }
     return {
@@ -180,11 +180,13 @@ function linuxMask(): uint32 {
 }
 
 export function fileMask(mask: uint32 | null): uint32 {
-    if (mask !== null) return uint32(unsafe(() => umask(mode_t(mask))));
+    if (mask !== null) {
+        const bits = mask & 0o777;
+        if (linux()) return unsafe(() => umask(bits));
+        return uint32(unsafe(() => umask(uint16(bits))));
+    }
     if (linux()) return linuxMask();
-    return unsafe(() => {
-        const old = umask(0o077);
-        umask(old);
-        return uint32(old);
-    });
+    const old = unsafe(() => umask(0o077));
+    unsafe(() => umask(old));
+    return uint32(old);
 }

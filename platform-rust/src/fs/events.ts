@@ -29,7 +29,7 @@ export function notifications(): File {
 
 export function subscribe(fd: int32, path: string, directory: boolean, root: boolean): Subscription {
     if (linux()) {
-        const text = new CString(path);
+        const text = CString.new(path.toBytes());
         let mask = IN_ATTRIB | IN_MODIFY | IN_MOVE_SELF | IN_DELETE_SELF;
         if (!root) mask |= IN_DONT_FOLLOW;
         if (directory) mask |= IN_ONLYDIR | IN_CREATE | IN_DELETE | IN_MOVED_TO | IN_MOVED_FROM;
@@ -93,7 +93,7 @@ export function nextEvent(fd: int32): Event | null {
             }
             if (count < int64(header) || count > int64(capacity)) throw new Error("EIO: Short inotify event");
             let item = unsafe(() => zeroed<inotify_event>());
-            unsafe(() => { memcpy(item, bytes.slice(0, header), uint64(header)); });
+            unsafe(() => memcpy(item, bytes.slice(0, header), uint64(header)));
             if (item.len !== uint32(count) - header) throw new Error("EIO: Invalid inotify length");
             const flags = item.mask;
             if ((flags & IN_Q_OVERFLOW) !== 0) throw new Error("ENOSPC: Filesystem watch overflow");

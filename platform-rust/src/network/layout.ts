@@ -2,7 +2,7 @@ import { size_of, zeroed } from "std::mem";
 import { Ipv4Addr, Ipv6Addr } from "std::net";
 import {
     AF_INET, AF_INET6, AF_UNIX, AF_UNSPEC, htons, ntohs, htonl, ntohl, memcpy,
-    sockaddr_in, sockaddr_in6, sockaddr_un, sockaddr_storage, sa_family_t, c_char
+    sockaddr_in, sockaddr_in6, sockaddr_un, sockaddr_storage
 } from "libc";
 import { linux } from "../system/host";
 import { Address } from "./types";
@@ -33,9 +33,10 @@ function unixName(text: string): NativeAddress {
     }
     const header = uint32(size_of<sockaddr_un>()) - capacity;
     const length = header + bytes.count + (abstractName ? 0 : 1);
-    value.sun_family = sa_family_t(AF_UNIX);
+    if (linux()) value.sun_family = uint16(AF_UNIX);
+    else value.sun_family = uint8(AF_UNIX);
     if (!linux()) value.sun_len = uint8(length);
-    for (let i: uint32 = 0; i < bytes.count; i += 1) value.sun_path[i] = c_char(bytes[i]);
+    unsafe(() => memcpy(value.sun_path.slice(0), bytes.slice(), uint64(bytes.count)));
     return { value: move(value), length };
 }
 
@@ -44,7 +45,8 @@ export function nativeAddress(address: Address): NativeAddress {
     if (address.family === 4) {
         let value = unsafe(() => zeroed<sockaddr_in>());
         const length = uint32(size_of<sockaddr_in>());
-        value.sin_family = sa_family_t(AF_INET);
+        if (linux()) value.sin_family = uint16(AF_INET);
+        else value.sin_family = uint8(AF_INET);
         if (!linux()) value.sin_len = uint8(length);
         value.sin_port = htons(address.port);
         value.sin_addr.s_addr = htonl(Ipv4Addr.from_str(address.text).to_bits());
@@ -53,7 +55,8 @@ export function nativeAddress(address: Address): NativeAddress {
     if (address.family !== 6) throw new Error("EAFNOSUPPORT: Invalid IP family");
     let value = unsafe(() => zeroed<sockaddr_in6>());
     const length = uint32(size_of<sockaddr_in6>());
-    value.sin6_family = sa_family_t(AF_INET6);
+    if (linux()) value.sin6_family = uint16(AF_INET6);
+    else value.sin6_family = uint8(AF_INET6);
     if (!linux()) value.sin6_len = uint8(length);
     value.sin6_port = htons(address.port);
     value.sin6_addr.s6_addr = Ipv6Addr.from_str(address.text).octets();
@@ -72,7 +75,7 @@ export function addressFrom(storage: sockaddr_storage, length: uint32): Address 
         const size = size_of<sockaddr_in>();
         if (uint64(length) < size) return badLength();
         let ip = unsafe(() => zeroed<sockaddr_in>());
-        unsafe(() => { memcpy(ip, storage, size); });
+        unsafe(() => memcpy(ip, storage, size));
         const text = Ipv4Addr.from_bits(ntohl(ip.sin_addr.s_addr)).to_string();
         return new Address(4, text, ntohs(ip.sin_port), 0);
     }
@@ -80,7 +83,7 @@ export function addressFrom(storage: sockaddr_storage, length: uint32): Address 
         const size = size_of<sockaddr_in6>();
         if (uint64(length) < size) return badLength();
         let ip = unsafe(() => zeroed<sockaddr_in6>());
-        unsafe(() => { memcpy(ip, storage, size); });
+        unsafe(() => memcpy(ip, storage, size));
         const text = Ipv6Addr.from(ip.sin6_addr.s6_addr).to_string();
         return new Address(6, text, ntohs(ip.sin6_port), ip.sin6_scope_id);
     }
@@ -91,7 +94,7 @@ export function addressFrom(storage: sockaddr_storage, length: uint32): Address 
     // Linux may append a zero just past a full pathname on output.
     if (length < header || length > size + 1) return badLength();
     const used = length > size ? size : length;
-    unsafe(() => { memcpy(local, storage, uint64(used)); });
+    unsafe(() => memcpy(local, storage, uint64(used)));
     const abstractName = linux() && used > header && local.sun_path[0] === 0;
     let bytes: uint8[] = [];
     for (let i: uint32 = 0; i < used - header; i += 1) {
