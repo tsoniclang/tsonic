@@ -162,12 +162,14 @@ where a provider owns nontrivial elements. Never take their addresses.
 The pointer package owns physical address arithmetic and any native
 element operations. Use its typed handle for an explicit raw allocation.
 For the checked pointer.Pointer role, use a readonly RawAddress<T> with
-one System.IntPtr field. Keep the closed Plain element type on the CLR
-handle. Identity compares the two addresses. The pointer.cast adapter
-takes the receiver by in and constructs the result with its address
-unchanged, even at zero. No pointer arithmetic, element access, pin,
-allocation or integer conversion is involved. The caller gains no proof
-for a subsequent access. Include this handle only when selected.
+a System.IntPtr field. Keep the closed Plain element type on the CLR
+handle. Without a reached pointer.address this is the complete handle.
+Otherwise add the ability to pin a particular managed view. For a heap
+allocation the field remains the original address and there is no view.
+For a managed view the field is a signed byte displacement from its start.
+The pointer.cast adapter takes the receiver by in and preserves both
+parts unchanged, even at zero. It requires no pin or access. Include this
+handle only when selected. The caller gains no proof for a later access.
 
 ### Plain element layout
 
@@ -195,8 +197,34 @@ is a selection failure, never a guessed word size or a managed bit copy.
 
 ### Managed storage and allocators
 
-For a pointer into managed storage carry its actual backing and index.
-Reproject per access. Never export an untracked interior address.
+For either checked pointer.address input, read or writable, bind Pin
+on the original Memory<T> of the exact slice. The method group retains
+the view across a collection and includes its starting index. It holds
+no pin. Do not materialize an element, promote a read loan to a write
+loan or change a count. Offset changes only the signed displacement.
+Preserve the source access obligation through all casts and transfers.
+For example, the address of the suffix starting at 2 and an offset of
+one from the suffix starting at 1 compare equal on the same array.
+
+Select array backing from creation for fixed origins of addressed views,
+following the existing shared origin edges. The element itself must be
+contiguous. Lay out its Plain records and nested fixed extents inline
+in checked order even above the usual size threshold. Verify the leaf
+widths and each nested layout against the physical stride rules. Reject
+an incompatible field representation, an unproved alignment or a
+call-only external span before emission. Never synthesize a temporary
+array to make a call pass.
+
+At each physical access acquire the needed pins as scoped using locals.
+For comparison and prefix copy acquire both before extracting either
+address. The first pin must unwind even on failure to acquire the second.
+A heap operand uses its original address. For a managed operand use the
+checked sum of the current pinned address and its signed displacement.
+Keep the pins through the entire operation and release in reverse order
+on every exit. A zero count performs no pin or address calculation.
+No physical managed address survives that scope. Preserve this rule
+also at any future native call taking such a pointer. An adapter that
+does not supply the full scope cannot accept that argument.
 The package owns offset, extent, alignment and overlapping copy proofs.
 Use a typed policy for nontrivial elements. A read duplicates each
 required claim. A write duplicates before releasing the previous claim.
@@ -254,6 +282,7 @@ selected explicit storage uses. No handwritten implementation is admitted.
 
 | Selected role | Projection and proof |
 | --- | --- |
+| address | Only the selected managed view with a physical use admits the exact MemoryHandle.Pointer extraction of shared part 30 §3. The platform returns void*. Scope the pin as in §4. A cast or displacement alone needs no extraction. |
 | heapAllocate | Zero gives the zero sentinel. Otherwise check native count times stride before NativeMemory.Alloc. The checked layout needs at most the natural alignment of a 64-bit numeric leaf on supported targets. Translate overflow and unavailable storage to a checked fault. |
 | freeBlock | Skip the sentinel. The caller promises the original typed block and count once, with no further access. Use NativeMemory.Free of that original base. |
 | offset | Check signed displacement times stride and address addition before use. Zero preserves the original address. The explicit obligation covers one live allocation through one past its end. |
@@ -261,6 +290,6 @@ selected explicit storage uses. No handwritten implementation is admitted.
 | write | Read the input before replacing each numeric leaf. Plain has no managed claim. Require a complete source and exclusive, live, aligned target. |
 | copyPrefix | Check byte count as for allocation. Skip zero. Use NativeMemory.Copy in source to target order only under the explicit initialized, disjoint, sufficient-storage obligation. |
 
-No operation here accepts a movable interior address. Unknown alignment
+No operation here accepts an unpinned movable interior address. Unknown alignment
 must fail selection. Arithmetic violations in a nonfailing unsafe operation
 are broken caller conditions. Never wrap and access a different address.
