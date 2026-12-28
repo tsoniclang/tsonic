@@ -220,6 +220,7 @@ export async function main(): Task<void> { elapsed(); }
 
 function suspension(dir, cli) {
     writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
+import { Wake } from "common:tasks/completion";
 type Resume = (error: owned<Error | null>) => void;
 function register(resume: owned<Resume>): void { resume(null); }
 function detach(): void {}
@@ -227,11 +228,20 @@ function live(): boolean { return true; }
 async function observe(): Task<void> {
     await suspend(register, detach);
     await suspend(register, detach, live);
+    const wake = new Wake();
+    wake.wake();
+    await wake.wait();
+    const pending = wake.wait();
+    wake.wake();
+    await pending;
 }
 export function main(): void { background(observe()); }
 `);
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
+    const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
+    assert.match(types, /fn end\(self: Box<Self>\)[^\n]+self\.0\.try_release\(\)/);
+    assert.match(types, /Self::Bound\(f\) = self \{ return f\.end\(\)/);
     assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
     assert.match(root, /let ticket = crate::m\d+::f\d+\(\)/);
     assert.match(root, /let id = crate::m\d+::f\d+\(register, detach, referenced, deliver\)/);

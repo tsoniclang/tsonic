@@ -330,7 +330,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
     if (capture === null) out.text(typed ? "::Plain(" : "::plain(");
     else {
         const local = capture.local;
-        if (typed) out.text("::new({ let environment = ");
+        if (typed) out.text(row.form.bound ? "::bind(" : "::new({ let environment = ");
         else if (local === null) out.text("::owned(");
         else {
             out.text("::local(");
@@ -344,7 +344,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
     if (!row.form.plain) openCall(out, row.effect);
     out.text(row.path);
     out.text("(");
-    if (capture !== null) out.text(typed ? "&environment" : "_env.cast()");
+    if (capture !== null) out.text(!typed ? "_env.cast()" : row.form.bound ? "environment" : "&environment");
     for (let i: uint32 = 0; i < row.count; i += 1) {
         if (i !== 0 || capture !== null) out.text(", ");
         out.text("a");

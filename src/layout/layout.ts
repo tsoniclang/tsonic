@@ -124,7 +124,7 @@ export class Layout {
     readonly owners: SharedOwners;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        return new ArrowForm(this.plainArrow(program, type), this.environments.typed(type), false);
+        return new ArrowForm(this.plainArrow(program, type), this.environments.typed(type), false, this.environments.bound(type));
     }
     readonly releasing: origins<Releasing, selection>;
 
