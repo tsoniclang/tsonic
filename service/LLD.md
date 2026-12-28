@@ -42,7 +42,8 @@ forms and the address readers to their public names, all ten option
 entries to network/socket.setOption and both channel forms to the same
 worker_threads/native operations. Map transfer.open to fs.open. The
 descriptor helpers use the read, write or file stat contract they serve.
-Lease helpers use the waiting contract. Preserve the checked thread
+Acquire and descriptor use their own io contracts. The private release
+of a lease has the same thread rule as its acquisition. Preserve the checked thread
 through each private reader. Require a complete valid mapping even for
 an operation allowed on any thread. Check every projected symbol against
 the selection and compile a restricted worker call beside a permitted one.
@@ -114,7 +115,10 @@ sees a portable slot and turn. No native class crosses the boundary.
 Each service Lease also has its own slot and turn. The broker holds
 that lease throughout a wait. Observe its descriptor only under that
 lease. Check that close leaves an existing lease usable until release.
-Release it exactly once. Never derive a Lease from the endpoint's slot. In `selection.mjs` declare two ordinary
+An owned Lease retires automatically on drop. Re-export acquire and
+descriptor. Keep release private in the token reader. For equality compare
+both the slot and the turn. Never derive a Lease from the endpoint's slot.
+In `selection.mjs` declare two ordinary
 retirements, `bridge.io.close` for Endpoint and `bridge.io.release` for
 Lease. A stale token gives EBADF. Reject a token of the wrong resource
 kind. Map the checked bridge/io reader to io. Mojo uses this interface.

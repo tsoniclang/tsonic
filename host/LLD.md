@@ -110,6 +110,29 @@ For entirely fixed members reserve four bytes plus the largest member width. Zer
 
 ## Typed resource leases
 
+### Copy permission and retirement
+
+Read implicit copy permission from the checked class layout with
+`program.rows.implicit(type)`. Carry that boolean as `implicit` in each
+Shape through both the compiler API and the detached graph. A missing or
+malformed fact on a selected resource is an error. Native storage and
+language copy permission are independent.
+
+For an implicitly copyable class generate a token implementing
+ImplicitlyCopyable and keep its explicit retirement operation. Otherwise
+generate an owned class with one @drop method. Move the selected
+retirement reader into the internal handles module as a private function
+and call it from @drop with the live token. Generate the same argument
+encoding, status checks and failure path as for an explicit retirement.
+Never offer both forms of retirement. Loaning an owned token does not
+move it. A returned owner moves once. Pending owners remain subject to
+the same take, finish and discard rules until their publication commits.
+
+Check both forms on the same class under different checked permissions.
+Verify that a public reader cannot call the private retirement, that
+copying an owned token is refused and that normal and failing exits end
+the loan and retire its owner. Keep the original author spelling.
+
 An explicit author build input identifies each retirement entry among the selected roots. This is a parameter until the settings are settled. Check that the entry has one read parameter of a nominal resource type, a void result, a synchronous public binding and no receiver. Key the resource by that parameter’s checked type id. Match the writer’s public class binding. Do not traverse or encode the owner’s private fields. All operations on the same type, including operations in other modules, use one table and one nominal ETS token. The token has no runtime role and contains no descriptor. Do not derive a resource or a handoff from a class spelling.
 
 Require the writer's checked nativeOwner boolean for class storage and its public read binding for calls. Keep a native owner result intact inside its release guard in the table, including during failed publication and retirement. A call borrows the payload through the guard's safe accessor. The guard stays alive until after the retirement call, then runs the original release exactly once. Never transfer out of it, clone it, or guess the representation from a public name. Refuse an unsupported representation or passing mode before staging.
