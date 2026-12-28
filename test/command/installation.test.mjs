@@ -313,3 +313,18 @@ export function read(): int32 { return get(); }`, ["read"]);
     rule("any");
     assert.equal(project.build().host, null);
 });
+
+test("the reader permits only framework descriptions backed by the SDK reference pack", async () => {
+    const { verifyReader } = await import("../../scripts/pattern-reader.mjs");
+    const manifest = {
+        profile: "net11.0", host: null, packages: [{id:"net11.0/System"}],
+        references: [{origin:"pack/Microsoft.NETCore.App.Ref/11.0.0", role:"compile"}],
+        exports: [{name:"validate", method:"validate", type:"Tsonic.Exports.Package_1.Check", waits:false}]
+    };
+    verifyReader(manifest);
+    for (const invalid of [
+        {packages:[{id:"other@1.0.0/reader.cs"}]}, {host:"host"}, {references:[]},
+        {references:[{origin:"package/Other",role:"compile"}]},
+        {exports:[{...manifest.exports[0],waits:true}]}
+    ]) assert.throws(() => verifyReader({...manifest,...invalid}), /self-contained pattern reader/);
+});

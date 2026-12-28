@@ -46,7 +46,7 @@ async function build(bootstrap, provider, destination) {
     const runtime = join(destination,"runtime");
     await runtimeSources(runtime);
     let command = [process.execPath,bootstrap];
-    await prepareReader(command,join(destination,"patterns"),runtime);
+    await prepareReader(command,join(destination,"patterns"),runtime,provider);
     let expected;
     for (const round of [1,2,3]) {
         const cwd = join(destination,"generation-" + round);

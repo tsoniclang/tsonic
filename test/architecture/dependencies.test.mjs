@@ -126,7 +126,7 @@ async function projects(list, folder) {
     const allowed = new Set(names.map(name => realpathSync(join(stage, name, name + ".csproj"))));
     for (const name of names) native(list, join(stage, name));
     const reader = join(folder, "reader");
-    await sourceProject(reader);
+    await sourceProject(reader, join(stage, "node-csharp"));
     const command = join(folder, "command");
     await assemble(command, join(stage, "node-csharp"));
     const roots = [[app, "Example"], [reader, "Reader"], [command, "Command"]];

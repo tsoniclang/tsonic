@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { execFileSync } from "node:child_process";
 import { generatedHeader } from "../src/project/files.ts";
+import { installWrapper } from "./target.mjs";
 import { commandPackage } from "./command-package.mjs";
 
 const entry = `import { readFlags } from "./frontend/patterns/flags";
@@ -18,7 +19,7 @@ export function validate(source: string, flags: string): string {
 }
 `;
 
-export async function sourceProject(folder) {
+export async function sourceProject(folder, provider) {
     const { sources } = await commandPackage(true);
     sources.set("check.ts", entry);
     const pending = new Set(["check.ts"]);
@@ -34,7 +35,8 @@ export async function sourceProject(folder) {
         await mkdir(dirname(file), {recursive:true});
         await writeFile(file, source);
     }
-    await writeFile(join(folder,"package.json"), JSON.stringify({name:"@tsonic/csharp-reader",private:true}));
+    const dependencies = await installWrapper(folder, provider);
+    await writeFile(join(folder,"package.json"), JSON.stringify({name:"@tsonic/csharp-reader",private:true,dependencies}));
     await writeFile(join(folder,"tsonic.json"), JSON.stringify({
         targets:{csharp:{exports:{"src/check.ts":["validate"]}}}
     }));
@@ -86,16 +88,28 @@ export function embed(file, code, owner) {
     return generatedHeader + nested + "\n" + code.slice(header.length).replace(/^[ \t]*#line [^\n]*$/gm, "");
 }
 
-export async function prepareReader(command, folder, runtime) {
-    await sourceProject(folder);
+// A namespace description is part of the framework only when all its
+// assemblies come from the reference pack of this SDK.
+export function verifyReader(manifest) {
+    const pack = "pack/Microsoft.NETCore.App.Ref/11.0.0";
+    if (manifest.host !== null || manifest.profile !== "net11.0" ||
+        manifest.packages.some(row => !row.id.startsWith("net11.0/")) ||
+        (manifest.packages.length !== 0 && manifest.references.length === 0) ||
+        manifest.references.some(row => row.origin !== pack || row.role !== "compile") ||
+        manifest.exports.length !== 1 ||
+        !/^Tsonic\.Exports\.Package(?:_\d+)+\.Check$/.test(manifest.exports[0].type) ||
+        manifest.exports[0].method !== "validate" || manifest.exports[0].name !== "validate" || manifest.exports[0].waits)
+        throw new Error("Expected one synchronous, self-contained pattern reader");
+}
+
+export async function prepareReader(command, folder, runtime, provider) {
+    await sourceProject(folder, provider);
+    execFileSync("dotnet", ["restore","Reader.csproj","--disable-build-servers"], {cwd:folder,stdio:"inherit"});
     const [bin,...args] = command;
     execFileSync(bin,[...args,"build"],{cwd:folder,stdio:"inherit"});
     const out = join(folder,"out/csharp");
     const manifest = JSON.parse(await readFile(join(out,"manifest.json"),"utf8"));
-    if (manifest.host || manifest.packages.length || manifest.exports.length !== 1 ||
-        !/^Tsonic\.Exports\.Package(?:_\d+)+\.Check$/.test(manifest.exports[0].type) ||
-        manifest.exports[0].method !== "validate" || manifest.exports[0].name !== "validate" || manifest.exports[0].waits)
-        throw new Error("Expected one synchronous, self-contained pattern reader");
+    verifyReader(manifest);
     const dest = join(runtime,"reader");
     await mkdir(dest,{recursive:true});
     const names = ["reader/Bridge.cs"];

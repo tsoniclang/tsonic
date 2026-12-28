@@ -1,7 +1,7 @@
 // Assemble a generation and prepare its runtime tools outside the user's project.
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { commandPackage, root } from "./command-package.mjs";
 
 const project = `<Project Sdk="Microsoft.NET.Sdk">
@@ -26,6 +26,17 @@ const project = `<Project Sdk="Microsoft.NET.Sdk">
 </Project>
 `;
 
+export async function installWrapper(folder, provider) {
+    const backend = resolve(process.env.TSONIC_CSHARP_WRAPPER ?? join(dirname(provider), "csharp"));
+    const wrapper = JSON.parse(await readFile(join(backend, "package.json"), "utf8"));
+    if (wrapper.name !== "@tsonic/csharp" || wrapper.tsonic?.target !== "csharp") {
+        throw new Error("Expected the installed @tsonic/csharp wrapper in " + backend);
+    }
+    await mkdir(join(folder,"node_modules/@tsonic"),{recursive:true});
+    await symlink(backend,join(folder,"node_modules",wrapper.name),"dir");
+    return { [wrapper.name]: wrapper.version };
+}
+
 export async function assemble(folder, provider) {
     const info = JSON.parse(await readFile(join(provider,"package.json"),"utf8"));
     if (info.name !== "@tsonic/node-csharp") throw new Error("Expected @tsonic/node-csharp");
@@ -36,10 +47,10 @@ export async function assemble(folder, provider) {
         await mkdir(dirname(file),{recursive:true});
         await writeFile(file,bytes,{flag:"wx"});
     }
-    await mkdir(join(folder,"node_modules/@tsonic"),{recursive:true});
+    const wrapper = await installWrapper(folder, provider);
     await symlink(provider,join(folder,"node_modules",info.name),"dir");
     await writeFile(join(folder,"package.json"),JSON.stringify({
-        private:true, name:"@tsonic/csharp-command", dependencies:{[info.name]:info.version}
+        private:true, name:"@tsonic/csharp-command", dependencies:{[info.name]:info.version,...wrapper}
     }));
     await writeFile(join(folder,"tsonic.json"),JSON.stringify({
         main:"src/backend/command/main.ts", targets:["csharp"]
