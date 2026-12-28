@@ -286,7 +286,7 @@ export function writeCells(link: mut<Link>): void {
         upgrade(link, payload);
     }
     const executor = link.names.functions.slots.count();
-    const seen = zeros(link.program.types.count());
+    let seen = zeros(link.program.types.count());
     for (let i: uint32 = 0; i < executor + link.names.functions.threadSlots.count(); i += 1) {
         const shared = i < executor ? link.names.functions.slots.at(i) : link.names.functions.threadSlots.at(i - executor);
         if (seen.at(shared.position) !== 0) continue;

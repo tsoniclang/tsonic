@@ -232,7 +232,8 @@ export class SuppliedLinks {
     stores(id: string): boolean { return this.phantom.lookup(id) === null; }
 
     boundary(this: mut<SuppliedLinks>, form: string): void {
-        replaceRow(this.signatures, rowCount(this.signatures) - 1, form);
+        const last = rowCount(this.signatures) - 1;
+        replaceRow(this.signatures, last, form);
     }
 
     compatible(position: uint32, site: External): boolean {

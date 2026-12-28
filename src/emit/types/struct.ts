@@ -29,11 +29,11 @@ import { changesLoans, contentType, loopParameter, readsLoans, valueType, whichT
 
 // The fields in the order of the program.
 function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>): IdList<StructField> {
-    const plan = link.program.packed(type);
-    const count = plan === null ? fieldRun(link.program, type).count : plan.count();
+    const count = fieldRun(link.program, type).count;
     let rows = new IdList<StructField>();
     link.inside = true;
     for (let position: uint32 = 0; position < count; position += 1) {
+        const plan = link.program.packed(type);
         const logical = plan === null ? position : plan.at(position).logical;
         const field: Field = fieldAt(link.program, type, logical);
         const form = storage(link, type, logical) ?? contentType(link, field.type, field.content);

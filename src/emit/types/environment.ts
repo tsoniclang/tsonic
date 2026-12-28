@@ -134,7 +134,8 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
             let inside = new IdList<Statement>();
             inside.append(link.tree.addStatement(end));
             const guard = new If(present, link.tree.block(inside), null);
-            endings.add(link, guard, known === null && link.layout.releasing.throws(slot.type));
+            const fails = known === null && link.layout.releasing.throws(slot.type);
+            endings.add(link, guard, fails);
         } else if (known === null) endField(link, endings, name, slot.type, loop);
         else {
             const self = link.tree.expressions.add(receiver);

@@ -72,7 +72,7 @@ function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uin
             component += 1;
             const at = plainIndex(frame.link, index);
             const path = spot.packed;
-            const value = path === null ? frame.link.tree.expressions.add(new Subscript(spot.value, at))
+            const value: ExpressionId | PackedValue = path === null ? frame.link.tree.expressions.add(new Subscript(spot.value, at))
                 : insideArray(frame.link, path, at, step.type);
             spot = new Spot(value, step.type, ownedPassing);
         } else throw new Error("Unknown step in a saved position");

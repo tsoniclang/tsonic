@@ -1,10 +1,11 @@
 // Lowering §24.1. Select a private implementation through shared requests.
 import { Id } from "@base/identity/id";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
+import type { Body } from "@core/bodies/body";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import type { OperationRow } from "@core/operations/operation";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
-import { is, move, type uint32 } from "@platform/core";
+import { type borrow, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -35,7 +36,7 @@ export class ReportRequests {
         }
         const bodies = new BodyList(program);
         for (let index: uint32 = 0; index < bodies.count; index += 1) {
-            const body = bodies.code(program, index).body;
+            const body: borrow<Body> = bodies.code(program, index).body;
             for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
                 const id = new Id<OperationRow>(i);
                 const operation = body.row(id).operation;

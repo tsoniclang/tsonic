@@ -61,7 +61,10 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
             const owner = take(link.tree, field);
             value = runtimeCall(link, runtimeTakeOption, owner);
         } else value = method0(link.tree, field, "take");
-        if (link.layout.boxes.has(arm)) value = method0(link.tree, value, scheduledBox(link, type) ? "take" : "into_inner");
+        if (link.layout.boxes.has(arm)) {
+            const method = scheduledBox(link, type) ? "take" : "into_inner";
+            value = method0(link.tree, value, method);
+        }
     }
     body.append(link.tree.addStatement(new Return(value)));
     return method(link, takeName(arm), true, result, body);
@@ -171,7 +174,10 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             content = typeOf2(link, intrinsicPointer, content, from);
         } else if (read) content = loanType(link, arm, false);
         if (pointer) {
-            if (!read) origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, boxed && scheduledBox(link, type), null)));
+            if (!read) {
+                const scheduled = boxed && scheduledBox(link, type);
+                origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, scheduled, null)));
+            }
             count += 1;
         }
         const optional = typeOf1(link, intrinsicOptional, content);

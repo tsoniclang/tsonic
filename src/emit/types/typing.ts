@@ -239,7 +239,8 @@ export function upgradeName(payload: TypeId): string { return concat("upgrade_ce
 
 export function atomicAddress(link: Link, payload: TypeId): boolean {
     const layout: borrow<ClassLayout | null> = link.program.classLayout(payload);
-    return layout !== null && layout.form.runtime === "pointer.Pointer";
+    const role = layout === null ? null : layout.form.runtime;
+    return role !== null && role === "pointer.Pointer";
 }
 
 function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {

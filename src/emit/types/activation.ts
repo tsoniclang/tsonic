@@ -484,7 +484,8 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
     writeFrame(frame.link, source, frame.fields, inner);
     const driver = frame.link.names.driver;
     if (driver !== null && body === driver.main.position) {
-        const fresh = emptyFrame(frame.link, frame.fields, form, inner, null, frame.link.names.functions.mixed);
+        const mixed = frame.link.names.functions.mixed;
+        const fresh = emptyFrame(frame.link, frame.fields, form, inner, null, mixed);
         writeDriver(frame.link, driver, form, fresh);
     }
     const step = frame.link.runtimeType(runtimeStep);

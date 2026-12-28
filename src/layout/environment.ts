@@ -9,7 +9,7 @@ import type { Origin } from "@core/storage/origin";
 import type { Slot } from "@core/storage/slot";
 import { type Action, RunEnd } from "@core/bodies/release";
 import type { FunctionEnd, Verified } from "@core/bodies/verified";
-import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/selection/selection";
 import type { BodyList } from "@program/rows/body-list";
@@ -62,7 +62,7 @@ export class Environments {
                 const type = code.body.slot(operation.result).type;
                 if (program.callableOnce(type)) this.consuming.replace(operation.body.position, 1);
                 if (selection.index.body(body)) this.capturedTypes.replace(type.position, 1);
-                if (!this.block(operation.body) && stays.inside(program, id)) continue;
+                if (this.blocks.at(operation.body.position) === 0 && stays.inside(program, id)) continue;
                 this.blocks.replace(operation.body.position, 1);
                 this.owners.replace(code.body.slot(operation.result).type.position, 1);
             }

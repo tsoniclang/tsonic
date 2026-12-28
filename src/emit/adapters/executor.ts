@@ -95,7 +95,8 @@ class Slot {
 export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId, factory: ExpressionId, place: ExpressionId, body: mut<IdList<Statement>>): void {
     const signature = link.program.external(id).signature;
     const creator = link.program.input(link.program.at(signature.inputs, 0)).type;
-    const thread = link.program.external(id).rules.effects.runtime === "thread.slot";
+    const role = link.program.external(id).rules.effects.runtime;
+    const thread = role !== null && role === "thread.slot";
     const slot = new Slot(link, loop, signature.result, thread ? place : null);
     const current = slot.current;
     const state = slot.state;

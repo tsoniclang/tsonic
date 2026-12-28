@@ -58,7 +58,7 @@ export class KernelOutput {
 
     // One scratch identity for the original method call and the allocation within its helper.
     allocation(this: mut<KernelOutput>, method: Origin | null, origin: Origin): uint32 {
-        const caller = method === null ? 0 : method.node.position + 1;
+        const caller: uint32 = method === null ? 0 : method.node.position + 1;
         const site = origin.node.position;
         const known = this.allocations.lookup(caller, site);
         if (known !== null) return known;

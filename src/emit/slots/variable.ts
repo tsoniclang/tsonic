@@ -259,7 +259,8 @@ export class Variables {
 
     // A loan that only names a place uses what is in that place.
     private use(this: mut<Variables>, source: Source, levels: Levels, slot: SlotId, spot: Location): void {
-        if (this.reads.at(slot.position) < 2) this.reads.replace(slot.position, this.reads.at(slot.position) + 1);
+        const reads = this.reads.at(slot.position);
+        if (reads < 2) this.reads.replace(slot.position, reads + 1);
         this.mention(levels, slot, spot);
         const named = source.named(slot);
         if (named !== null) this.place(source, levels, named, spot);

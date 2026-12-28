@@ -58,8 +58,9 @@ function number(link: mut<Link>, domain: NumericDomain, high: uint32, low: uint3
         const signed = signedInteger(domain);
         const width = widthOf(domain);
         // Stored bits stop at the declared width. The decimal printer consumes signed pairs.
-        if (signed && width <= 32 && (low & (1 << (width - 1))) !== 0) {
-            const extended = width === 32 ? low : low | (0xffff_ffff << width);
+        if (signed && width <= 32 && (low & (signBit >> (32 - width))) !== 0) {
+            const all: uint32 = 0xffff_ffff;
+            const extended = width === 32 ? low : low | (all << width);
             return link.tree.expressions.add(new IntegerLiteral(0xffff_ffff, extended, true));
         }
         return link.tree.expressions.add(new IntegerLiteral(high, low, signed));

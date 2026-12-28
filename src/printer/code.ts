@@ -327,7 +327,10 @@ export class Code {
             else if (is<Capturing>(row)) this.declare(row.binding);
             else if (is<Inferred>(row)) this.declare(row.binding);
             else if (is<Destructure>(row)) {
-                for (let i: uint32 = 0; i < row.bindings.count; i += 1) this.declare(this.tree.bindings.item(row.bindings, i));
+                for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
+                    const binding = this.tree.bindings.item(row.bindings, i);
+                    this.declare(binding);
+                }
             }
         }
         if (block.count === 0) {
@@ -357,7 +360,8 @@ export class Code {
             this.text.out.text("var ");
             for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
                 if (i !== 0) this.text.out.text(", ");
-                this.name(this.tree.bindings.item(row.bindings, i));
+                const binding = this.tree.bindings.item(row.bindings, i);
+                this.name(binding);
             }
             this.text.out.text(" = ");
             return this.expression(row.value, choiceStrength);

@@ -4,7 +4,7 @@ import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { Cleanup } from "@core/storage/layout";
-import { is, type uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
