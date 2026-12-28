@@ -731,8 +731,8 @@ supply this with an executor cell, thread-local value or private
 global address. In Mojo 1.3 an immutable global constant cannot hold
 a mutable, fallibly initialized owner. Reject this selected role in
 link selection at its use site before emitting files. An unused
-declaration has no effect. A mere spelling such as `processSlot` does
-not identify the role. Signal handling belongs to the service.
+declaration has no effect. Only the checked declaration identifies
+the role. Signal handling belongs to the service.
 
 ### 30.4. Recursive owners with inline fields
 
