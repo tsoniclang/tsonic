@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll, stateFacts } from "../../../bootstrap/statements.mjs";
+import { suspensionTests } from "./suspension.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
@@ -354,19 +355,7 @@ test("a worker preserves the owned argument as a possible origin of its generic 
     compile(entry, { native: native.replace("I extends Sendable", "I"), named, refused: ["EXTERNAL02"] });
 });
 
-test("readiness uses a checked endpoint role independent of the local class name", () => {
-    const native = `export declare class Port implements ImplicitlyCopyable {}
-export declare function wait(port: Port, writing: boolean): Task<void>;`;
-    const entry = 'import { wait, Port } from "./native.ts"; export function run(): void {}';
-    const named = [
-        { name: "Port", id: "port", facts: { category: "handle", identity: true, runtime: "io.endpoint", sendable: true, shareable: true } },
-        { name: "wait", id: "poll", facts: { ...whole, runtime: "io.ready", thread: "program", fails: true,
-            failslater: true, failsclose: true, reenters: false, inputs: [{}, {}] } }
-    ];
-    compile(entry, { native, named });
-    delete named[0].facts.runtime;
-    compile(entry, { native, named, refused: ["EXTERNAL02"] });
-});
+suspensionTests(compile, whole);
 
 test("the target query is a typed imported operation and never a reserved identifier", () => {
     const entry = 'import { choose } from "./native.ts"; export function read(): boolean { return choose(); }';

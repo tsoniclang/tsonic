@@ -266,7 +266,7 @@ export class RuntimeRole implements ImplicitlyCopyable {
         if (key === "gpu.at" || key === "io.endpoint" || key === "io.lease" || key === "pointer.Pointer" || key === "simd.Packed") return new RuntimeRole(key, true);
         if (key === "task.suspend" || key === "task.spawn" || key === "task.background"
             || key === "task.uncaught" || key === "task.microtask" || key === "loop.slot" || key === "process.slot" || key === "loop.idle"
-            || key === "timer.start" || key === "io.ready" || key === "io.reference" || key === "diagnostics.stack"
+            || key === "timer.start" || key === "diagnostics.stack"
             || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.descriptor"
             || key === "io.standard" || key === "io.close"
             || key === "memory.list" || key === "memory.array" || key === "pointer.address"

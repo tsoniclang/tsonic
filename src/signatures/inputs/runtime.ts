@@ -4,7 +4,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { OperationRule } from "../../source/external.js";
-import { Accepts, calledDuring, calledForeign, calledLater, CallTime, Keeps, subjectInput } from "../../source/facts.js";
+import { Accepts, calledDuring, calledForeign, calledLater, calledRepeated, CallTime, Keeps, subjectInput } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
 import { Constructor } from "../../syntax/nodes/declaration.js";
 import { type Kind, kindAbsence, kindArray, kindBoolean, kindCallable, kindError, kindInt32, kindInt64, kindList,
@@ -93,7 +93,13 @@ function registration(types: Types, type: TypeId): boolean {
 }
 
 // A runtime call must never be allowed to keep or invoke an input contrary to its declaration.
-function calls(item: Item, slot: uint32, during: boolean, later: boolean, foreign: boolean, passes: boolean): boolean {
+// A worker can enter immediately or later. A reference predicate is repeatedly
+// called only after registration. The other runtime callbacks have one call time.
+function calls(item: Item, slot: uint32, time: CallTime, passes: boolean): boolean {
+    const foreign = time.same(calledForeign);
+    const during = foreign || time.same(calledDuring);
+    const later = foreign || time.same(calledLater) || time.same(calledRepeated);
+    let repeated = false;
     let entered = false;
     let deferred = false;
     let worker = false;
@@ -109,10 +115,12 @@ function calls(item: Item, slot: uint32, during: boolean, later: boolean, foreig
             if (fact.same(calledDuring)) entered = true;
             else if (fact.same(calledLater)) deferred = true;
             else if (fact.same(calledForeign)) worker = true;
+            else if (fact.same(calledRepeated)) repeated = true;
             else return false;
         }
     }
-    return handled && entered === during && deferred === later && worker === foreign && keeps === later;
+    return handled && entered === during && deferred === later && worker === foreign && keeps === later
+        && repeated === time.same(calledRepeated);
 }
 
 function task(types: Types, type: TypeId): boolean {
@@ -207,7 +215,7 @@ class Signature implements ImplicitlyCopyable {
                 || !types.bounds.threadBound(this.declaration, 0, shareable))) return false;
             const create = types.parameterType(this.type, 0);
             return callback(types, create, 0) && this.parameter(types, types.resultType(create), 0)
-                && this.range(types, result, kindShared) && calls(item, 0, true, false, false, true);
+                && this.range(types, result, kindShared) && calls(item, 0, calledDuring, true);
         }
         if (key === "task.spawn") {
             if (this.arity !== 2 || count !== 2 || !types.bounds.threadBound(this.declaration, 0, sendable)
@@ -216,7 +224,7 @@ class Signature implements ImplicitlyCopyable {
             return this.parameter(types, types.parameterType(this.type, 0), 0) && callback(types, run, 1)
                 && this.parameter(types, types.parameterType(run, 0), 0) && this.parameter(types, types.resultType(run), 1)
                 && types.kind(result).same(kindTask) && this.parameter(types, types.argument(result, 0), 1)
-                && calls(item, 1, true, true, true, false);
+                && calls(item, 1, calledForeign, false);
         }
         if (this.arity !== 0) return false;
         if (key === "failure.detail") return count === 1 && this.input(types, 0, kindError) && optionalNominal(types, result);
@@ -249,16 +257,20 @@ class Signature implements ImplicitlyCopyable {
         if (key === "task.uncaught") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);
         if (key === "task.background") return count === 1 && task(types, first) && action(types, result);
         if (key === "task.microtask") return count === 1 && action(types, first) && types.kind(result).same(kindVoid)
-            && calls(item, 0, false, true, false, false);
-        if (key === "task.suspend") return count === 2 && registration(types, first) && action(types, types.parameterType(this.type, 1))
-            && task(types, result) && calls(item, 0, true, false, false, false) && calls(item, 1, false, true, false, false);
+            && calls(item, 0, calledLater, false);
+        if (key === "task.suspend") {
+            if ((count !== 2 && count !== 3) || !task(types, result) || !registration(types, first)
+                || !action(types, types.parameterType(this.type, 1)) || !calls(item, 0, calledDuring, false)
+                || !calls(item, 1, calledLater, false)) return false;
+            if (count === 2) return true;
+            const query = types.parameterType(this.type, 2);
+            return callback(types, query, 0) && types.kind(types.resultType(query)).same(kindBoolean)
+                && calls(item, 2, calledRepeated, false);
+        }
         if (key === "io.standard") return count === 1 && this.input(types, 0, kindInt32) && nominal(bindings, types, result, "io.endpoint");
         if (key === "io.close") return count === 1 && nominal(bindings, types, first, "io.endpoint") && types.kind(result).same(kindVoid);
-        if (count !== 2 || !this.input(types, 1, kindBoolean)) return false;
-        if (key === "timer.start") return this.input(types, 0, kindUInt32) && task(types, result);
-        if (!nominal(bindings, types, first, "io.endpoint")) return false;
-        if (key === "io.ready") return task(types, result);
-        return key === "io.reference" && types.kind(result).same(kindVoid);
+        return key === "timer.start" && count === 2 && this.input(types, 0, kindUInt32)
+            && this.input(types, 1, kindBoolean) && task(types, result);
     }
 
     matches(bindings: Bindings, types: Types, key: string, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
@@ -326,7 +338,7 @@ export function runtimeSignature(key: string, bindings: Bindings, declaration: D
         || pointer(key) || unfilled(key) || vectorOperation(key);
     const unsafe = (pointer(key) && key !== "pointer.heapAllocate" && key !== "pointer.cast") || unfilled(key) || key === "simd.load"
         || key === "simd.store" || key === "simd.gather";
-    const fails = key !== "failure.detail" && key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.reference" && key !== "io.adopt" && key !== "io.descriptor"
+    const fails = key !== "failure.detail" && key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.adopt" && key !== "io.descriptor"
         && key !== "memory.array" && (!pointer(key) || key === "pointer.heapAllocate") && !vectorOperation(key);
     const nested = key === "task.suspend" || key === "task.uncaught" || slotOperation(key);
     if (reenters === null || reenters !== nested || independent !== effects.independent || fails !== effects.mayFail
@@ -336,7 +348,7 @@ export function runtimeSignature(key: string, bindings: Bindings, declaration: D
     if (key === "simd.pack" || key === "simd.lanes") {
         if (device === null || (device.role ?? "") !== "uniform") return false;
     } else if (device !== null) return false;
-    if ((key === "task.spawn" || key === "task.suspend" || key === "timer.start" || key === "io.ready")
+    if ((key === "task.spawn" || key === "task.suspend" || key === "timer.start")
         && (!effects.executionMayFail || !effects.closeMayFail)) return false;
     const shape = new Signature(declaration, signature, types.resultType(signature), arity);
     return access(key, types, signature) && shape.matches(bindings, types, key, owner, receiver, item);
