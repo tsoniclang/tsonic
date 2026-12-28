@@ -30,7 +30,13 @@ function supplier(dir) {
     write("package.json", JSON.stringify({ name: "probe", dependencies: {
         "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
     } }));
-    write("node_modules/@tsonic/rust/package.json", JSON.stringify({
+    supplyRuntime(dir, false);
+    sourceFiles(write);
+    run(dir, "cargo", "generate-lockfile", "--offline");
+}
+
+function supplyRuntime(dir, program) {
+    const wrapper = {
         name: "@tsonic/rust", version: "0.3.0",
         tsonic: { target: "rust", runtime: {
             package: "@tsonic/common", platform: "@tsonic/platform-rust",
@@ -44,9 +50,12 @@ function supplier(dir) {
             }
         } },
         dependencies: { "@tsonic/common": "0.3.0" }
-    }));
-    sourceFiles(write);
-    run(dir, "cargo", "generate-lockfile", "--offline");
+    };
+    if (!program) {
+        delete wrapper.tsonic.runtime.broker;
+        delete wrapper.tsonic.runtime.executor;
+    }
+    writeFileSync(join(dir, "node_modules/@tsonic/rust/package.json"), JSON.stringify(wrapper));
 }
 
 function sourceFiles(write) {
@@ -107,9 +116,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
     assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
-    assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
-    assert.match(emitted, /impl Wake for Right/);
-    assert.match(emitted, /close_frame\(Pin::as_mut\(&mut future\), release\)/);
+    assert.doesNotMatch(emitted, /mod tsonic_driver/);
     assert.ok(!operations.some(row => ["enter", "stop", "port", "post", "run"].includes(row.name)));
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
@@ -132,4 +139,20 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     for (const item of shapes) {
         for (const part of item.parts) assert.ok(shapes.some(shape => shape.id === part.type));
     }
+    application(dir, cli);
 });
+
+function application(dir, cli) {
+    supplyRuntime(dir, true);
+    writeFileSync(join(dir, "src/main.ts"), "export async function main(): Task<void> {}\n");
+    writeFileSync(join(dir, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+    const cargo = join(dir, "Cargo.toml");
+    writeFileSync(cargo, readFileSync(cargo, "utf8").replace('[lib]\npath="out/rust/lib.rs"', '[[bin]]\nname="probe"\npath="out/rust/main.rs"'));
+    run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
+    const emitted = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
+    assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
+    assert.match(emitted, /impl Wake for Right/);
+    assert.match(emitted, /close_frame\(Pin::as_mut\(&mut future\), release\)/);
+    assert.match(emitted, /tsonic_driver::application\(/);
+    assert.doesNotMatch(emitted, /tsonic_runtime::start::run/);
+}
