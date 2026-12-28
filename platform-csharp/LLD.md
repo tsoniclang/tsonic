@@ -85,6 +85,7 @@ Do not sequentially poll disjoint parts of a mixed set.
 The network records follow [the exact common shapes](../common/LLD-network.md#63-contract-records).
 Convert a validated numeric Address to IPAddress and IPEndPoint with
 its scope or to UnixDomainSocketEndPoint with the exact path.
+Widen each to EndPoint by asBase, retaining the original object.
 For Unix names read the bytes from the managed SocketAddress after
 the two-byte family header on Linux and macOS. Preserve a leading zero
 and all abstract bytes. Trim only the terminator of filesystem paths.
@@ -146,7 +147,10 @@ error. No check followed by an unprotected operation can implement
 exclusive directory creation, anchored removal or an atomic rename.
 
 Use one .NET environment snapshot per initial context, enumerated
-as name=value entries. The managed map has no stable OS order. Never change the process environment to implement per-executor
+as name=value entries. Use the declared IDictionaryEnumerator methods
+and require both objects to contain text. No string conversion on an
+arbitrary object can stand in for this check. The managed map has no
+stable OS order. Never change the process environment to implement per-executor
 changes. A worker inherits the parent's current values.
 
 
@@ -174,7 +178,9 @@ and failure facts. No runtime operation goes through a foreign service.
 A nonblocking Socket.Connect either completes or reports its exception.
 Common handles pending progress. After readiness read SO_ERROR once
 with GetSocketOption and throw the native SocketException on failure.
-The normal projection of a thrown native value preserves kind and code.
+Use ExceptionDispatchInfo.Throw on the exception widened to Exception
+through its declared bases. The normal projection of a thrown native
+value preserves kind and code.
 
 For asynchronous readiness use the common executor broker. Its tickets
 retain leases through cancellation or completion. The owner queries an
