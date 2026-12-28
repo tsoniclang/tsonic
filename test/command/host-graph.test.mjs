@@ -30,12 +30,12 @@ function supplier(dir) {
     write("package.json", JSON.stringify({ name: "probe", dependencies: {
         "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
     } }));
-    supplyRuntime(dir, false);
+    supplyRuntime(dir);
     sourceFiles(write);
     run(dir, "cargo", "generate-lockfile", "--offline");
 }
 
-function supplyRuntime(dir, program) {
+function supplyRuntime(dir) {
     const wrapper = {
         name: "@tsonic/rust", version: "0.3.0",
         tsonic: { target: "rust", runtime: {
@@ -43,7 +43,7 @@ function supplyRuntime(dir, program) {
             failure: { module: "common:failure", factory: "makeReport" },
             broker: {
                 module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle",
-                wake: "wake", wait: "wait", cancel: "cancel", shutdown: "shutdown"
+                wake: "wake", wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle"
             },
             executor: {
                 module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run"
@@ -51,10 +51,6 @@ function supplyRuntime(dir, program) {
         } },
         dependencies: { "@tsonic/common": "0.3.0" }
     };
-    if (!program) {
-        delete wrapper.tsonic.runtime.broker;
-        delete wrapper.tsonic.runtime.executor;
-    }
     writeFileSync(join(dir, "node_modules/@tsonic/rust/package.json"), JSON.stringify(wrapper));
 }
 
@@ -143,7 +139,6 @@ test("the reader sees native signatures and shared type ids in the emitting comp
 });
 
 function application(dir, cli) {
-    supplyRuntime(dir, true);
     writeFileSync(join(dir, "src/main.ts"), "export async function main(): Task<void> {}\n");
     writeFileSync(join(dir, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
     const cargo = join(dir, "Cargo.toml");

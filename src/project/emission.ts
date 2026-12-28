@@ -84,7 +84,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const names = routineNames(program, selection, output.report);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
-    const executor = options.executor;
+    const executor = selectedExecutor(selection, options.executor);
     if (executor !== null) layout.environments.driver(program, selection, executor);
     const bound = checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
@@ -158,6 +158,11 @@ function detailIssue(program: Program, providers: Providers, report: Report | nu
         }
     }
     return null;
+}
+
+function selectedExecutor(selection: Selection, plan: ExecutorPlan | null): ExecutorPlan | null {
+    if (plan === null || !selection.index.body(selection.bodies.instance(plan.run))) return null;
+    return plan;
 }
 
 function driverCall(layout: Layout, id: InstanceId): DriverCall {
