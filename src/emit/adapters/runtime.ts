@@ -8,7 +8,7 @@ import type { Type } from "../../tree/type.js";
 import { valueType } from "../types/typing.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { plainType } from "../../layout/shape.js";
-import { type ExpressionId, invoke, invoke0, invoke1, load, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke, invoke0, invoke1, load, member, method0, method1, reference, typeValue } from "../frame/expression.js";
 import { localCall } from "./local.js";
 import type { Link } from "../frame/link.js";
 
@@ -24,6 +24,10 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
         const name = link.library(faultFile, "raiseHost");
         const callee = reference(link.tree, name);
         return invoke(link.tree, callee, given);
+    }
+    if (role === "failure.detail") {
+        const detail = member(link.tree, given.at(0), "detail");
+        return method0(link.tree, detail, "copy");
     }
     if (role === "failure.damaged") return damaged(link, given.at(0));
     if (role === "target.linux") {

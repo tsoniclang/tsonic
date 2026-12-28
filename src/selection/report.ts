@@ -37,7 +37,7 @@ export class ReportRequests {
             const row = program.external(id);
             const effects = row.rules.effects;
             const delayed = produces(program.types.kind(row.signature.result));
-            if (!effects.mayFail && !(delayed && (effects.executionMayFail || effects.closeMayFail))) continue;
+            if ((effects.runtime ?? "") !== "failure.detail" && !effects.mayFail && !(delayed && (effects.executionMayFail || effects.closeMayFail))) continue;
             const request = this.providers.adapter(id, this.factory);
             appendRow(this.requests, request);
         }

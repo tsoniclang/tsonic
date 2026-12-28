@@ -92,7 +92,7 @@ function operation(role: string): RuntimeLink | null {
     if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "loop.idle") return new RuntimeLink(role, new Needs(false, true, null));
     if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return new RuntimeLink(role, nothing);
-    if (role === "failure.damaged") return new RuntimeLink(role, nothing);
+    if (role === "failure.damaged" || role === "failure.detail") return new RuntimeLink(role, nothing);
     if (role === "target.linux" || role === "pointer.cast" || role === "pointer.read"
         || role === "pointer.write" || role === "pointer.offset") {
         return new RuntimeLink(role, nothing);
@@ -474,7 +474,7 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         const effects = program.external(id).rules.effects;
         if (effects.foreign !== null || effects.runtime !== null) {
             const role = effects.runtime;
-            if (role !== null && role === "failure.host" && order.selection.providers.count() === 0) {
+            if (role !== null && (role === "failure.host" || role === "failure.detail") && order.selection.providers.count() === 0) {
                 return new Refusal("MOJO_LINK", "A host failure needs the selected report factory", siteOf(program, use.origin));
             }
             if (found !== null) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, use.origin));
