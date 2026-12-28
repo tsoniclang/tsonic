@@ -191,6 +191,17 @@ Key and Value are managed objects. Check both as text. Never claim a
 Sequence contract from these declarations. Keep the complete safety and
 disposal checks for implicit iteration.
 
+### Indexed properties
+
+For an instance Item accessor with one or more index arguments, record
+indexed access separately from ordinary property access. Check the exact
+getter or setter signature. Print get(i, j) as receiver[i, j] and
+set(i, j, value) as receiver[i, j] = value. Use the already evaluated
+receiver, indices and value once in their original order. A property
+named Item with no indices stays an ordinary property. Test reads on a
+network interface collection and a SocketAddress and a write on a
+private SocketAddress. An ordinary method named get remains a method.
+
 ### Adapter selection
 
 Keep the token and selected passing on the link, including in, hidden out positions and params count or list.
