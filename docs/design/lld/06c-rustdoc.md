@@ -103,7 +103,8 @@ predicates of that document for the selected target. Interpret the
 documented Unix, Windows, target_os and target_vendor conditions against
 the rustdoc triple. Exclude the inactive module and its implementations
 from method selection in `libraries/shapes.ts` before checking competing
-signatures. Use the defining trait path to test availability and the
+signatures. Check the defining paths of the trait and its type arguments,
+including an argument from an inactive module of a common trait. Use the
 public home to write the call. Keep genuinely competing methods and
 unresolved conditions subject to the usual ambiguity rule. Never
 infer support from the spelling of a method. Apply this rule only
