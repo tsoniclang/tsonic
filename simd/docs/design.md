@@ -65,6 +65,10 @@ Record the calls in `common/contracts/simd.json`. The compiler checks the
 same declaration facts and closed signature for any library. No writer
 may infer a layout or an operation from the package, module, path or
 spelling. A matching name alone confers no binding.
+Use the checked `runtime` field of each declaration. The nominal role
+is `simd.Packed`. Use `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`
+and `simd.gather` for the matching operations. Keep nominal identities
+distinct even where two providers claim the same representation.
 
 | Declaration | User | Exact work of the writer |
 | --- | --- | --- |
