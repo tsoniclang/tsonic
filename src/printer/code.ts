@@ -30,7 +30,7 @@ export function operand(symbols: Symbols, value: Operand): string {
     if (!is<Reference>(value)) return numberText(value);
     if (value.lend) return `UnionLoan.From(${retainedPlace(symbols, value)})`;
     if (value.arm !== null && !value.scalarArm) return `UnionLoan.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
-    const base = value.constant ? symbols.constants.get(value.slot) ?? `C${value.slot}.Storage` : symbols.slots[value.slot];
+    const base = value.constant ? symbols.constants.get(value.slot) ?? `M0.C${value.slot}.Storage` : symbols.slots[value.slot];
     return projection(symbols, base, value);
 }
 
@@ -102,7 +102,10 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
     const ctor = direct ? symbols.constructors.get(value.method) : null;
     for (let i: uint32 = member ? 1 : 0; i < value.arguments.count; i += 1) {
         const arg: borrow<Operand> = value.arguments[i];
-        if (value.modes[i] === "readList") args.add(operand(symbols, arg) + ".Part()");
+        if (value.modes[i] === "arraySlice" && is<Reference>(arg)) {
+            const array = symbols.slots[arg.slot];
+            args.add(`new(${array}, (uint)${array}.Length)`);
+        } else if (value.modes[i] === "readList") args.add(operand(symbols, arg) + ".Part()");
         else if (value.modes[i] !== "loan") args.add(value.modes[i] + operand(symbols, arg));
         else args.add(is<Reference>(arg) ? retainedPlace(symbols, arg) : `Loan.Snapshot(${operand(symbols, arg)})`);
     }
@@ -144,13 +147,13 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         const index = value.index;
         if ((symbols.lists.get(value.source) ?? "") === "list" && index === null) {
             const item = `ListOps.Pop(${source})`;
-            const arm = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false);
+            const arm = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false, symbols.patternLocal);
             return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
         }
         const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
         const name = index === null ? "RemoveKnown" : "TakeAt";
         const item = `${source}.${name}(${at})`;
-        const present = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false);
+        const present = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false, symbols.patternLocal);
         return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
     }
     if (is<CollectionCall>(value)) return collection(symbols, value, site);
@@ -207,16 +210,16 @@ function tagged(type: Type, armIndex: uint32, value: string): string {
 }
 
 function widening(symbols: Symbols, row: Widening): string {
-    return convert(operand(symbols, row.source), row.destination, row.tags, false);
+    return convert(operand(symbols, row.source), row.destination, row.tags, false, symbols.patternLocal);
 }
 
-function convert(source: string, type: Type | null, tags: uint32[], nullable: boolean): string {
+function convert(source: string, type: Type | null, tags: uint32[], nullable: boolean, local: string): string {
     let arms: string[] = [];
     if (nullable && type !== null) arms.add(`null => default(${type.keyword})`);
     for (const armIndex of tags) {
-        const item = armIndex === 0 ? "(byte)0" : `arm.Data.a${armIndex}`;
+        const item = armIndex === 0 ? "(byte)0" : `${local}.Data.a${armIndex}`;
         const value = type === null ? item : tagged(type, armIndex, item);
-        arms.add(`{ Tag: ${armIndex}U } arm => ${value}`);
+        arms.add(`{ Tag: ${armIndex}U } ${local} => ${value}`);
     }
     arms.add("_ => throw new global::System.Diagnostics.UnreachableException()");
     return `(${source} switch { ${arms.join(", ")} })`;
@@ -250,7 +253,7 @@ function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall, site: 
     const value = call.method === "Concat" ? `Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
     if (optional !== null && optional.keyword === "byte") return value + ".GetValueOrDefault()";
-    if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true);
+    if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true, symbols.patternLocal);
     return optional === null ? value : `${optional.keyword}.From(${value})`;
 }
 

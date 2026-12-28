@@ -561,3 +561,38 @@ export function main():void {
     assert.match(code, /t\.increment\(4\)/);
     assert.match(code, /t\.read\(\)/);
 });
+
+test("product methods see constants and generated patterns do not shadow authored names", () => {
+    const code = run(`const extra: int32 = 11;
+class Action {
+    value: int32;
+    constructor(n: int32) { this.value = n; }
+    total(): int32 { return this.value + extra; }
+}
+class Payload { value: int32; constructor(n: int32) { this.value = n; } }
+function widen(arm: owned<Action | Payload>): Action | Payload | null { return move(arm); }
+export function main():void {
+    const a = widen(new Action(5));
+    const b = widen(new Payload(7));
+    if (!is<Action>(a) || a.total() !== 16 || !is<Payload>(b) || b.value !== 7) throw new Error("scope");
+}`);
+    assert.match(code, /internal partial struct Action_2/);
+    assert.match(code, /M0\.C\d+\.Storage/);
+    assert.match(code, /arm_2 =>/);
+    assert.doesNotMatch(code, /sealed class Storage/);
+});
+
+test("a list read projected into a managed range keeps both array and counted owners", () => {
+    const code = run(`function listed(values: Slice<string>): string { return values.join(":"); }
+function describe(inputs: string[]): string { return listed(inputs); }
+export function main(): void {
+    let growing: string[] = [];
+    growing.add("a");
+    growing.add("b");
+    const fixed: string[] = ["x", "y"];
+    if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
+}`);
+    assert.match(code, /describe\(Slice<Text> inputs\)/);
+    assert.match(code, /describe\(growing\.Part\(\)\)/);
+    assert.match(code, /describe\(new\(@fixed, \(uint\)@fixed\.Length\)\)/);
+});

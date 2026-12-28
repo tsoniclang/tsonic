@@ -4,7 +4,7 @@ import { typeName, type Symbols } from "./types.js";
 // Capture a descriptor and its evaluated position at each out-of-line
 // boundary. Inline fields follow the actual slot of their surviving owner.
 export function retainedPlace(symbols: Symbols, value: Reference): string {
-    let place = value.constant ? `Loan.Of(static () => ref ${symbols.constants.get(value.slot) ?? `C${value.slot}.Storage`})` : `loan${value.slot}`;
+    let place = value.constant ? `Loan.Of(static () => ref ${symbols.constants.get(value.slot) ?? `M0.C${value.slot}.Storage`})` : `loan${value.slot}`;
     let choice = "";
     for (let i: uint32 = 0; i < value.fields.count; i += 1) {
         const part = value.fields[i];

@@ -377,7 +377,18 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
     const alias = shapes.selected.names.alias(id);
     const source = row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
     const name = source.isEmpty ? `T${id.position}` : source;
-    const reserved = " M0 Data Text Start Fault ErrorValue Pattern Hit Position Binding Managed Owner Cell Unit Bounds Capacity Loop Messages UnionLoan BFloat Stage Number Job Shared Work ";
-    if (reserved.contains(" " + name + " ")) taken.add(name);
+    if (productScope.contains(" " + name + " ")) taken.add(name);
     return distinct(className(name), taken);
 }
+
+// Zero-arity declarations and unqualified platform types used in the
+// generated namespace. A product also occurs inside Payload and Fields.
+const productScope = " M0 Start Data Messages ExportCalls NativeSymbols Payload Storage Fields " +
+    "Arrays Background Binding BorrowedRange Bounds Capacity Closed Count ErrorValue Events Fault FixedViews Flow Foreign Frame Gate " +
+    "Hit Host ListOps Loan Loop Managed ManagedArrays MapRead Number NumberText Owner Pattern PatternData PatternProgram PatternSets " +
+    "Pending PendingAction Place Position ReferenceHandles SmallFloat Text TextArrays TextKey Uncaught Unicode UnionLoan Unit " +
+    "Action ArgumentException ArgumentNullException ArgumentOutOfRangeException Array BFloat BigInteger BinaryPrimitives BitConverter " +
+    "BitOperations CancellationToken Console Convert CultureInfo Encoding Environment Exception HashCode Interlocked InvalidOperationException " +
+    "Math MethodImplOptions Monitor NumberStyles ObjectDisposedException OperationStatus OverflowException Range Rune Stopwatch " +
+    "StringComparer StringComparison SynchronizationContext System Task TaskContinuationOptions TaskCreationOptions TaskScheduler " +
+    "Thread Tsonic Type ValueTask Volatile ";

@@ -63,9 +63,10 @@ export class ListInputs {
         if (grows && (needs.readProjection || needs.changeProjection)) return type;
         const item = type.viewItem;
         const read = this.reads.has(group);
+        const range = read && needs.readProjection;
         const name = grows ? `global::System.Collections.Generic.List<${item}>` : `${item}[]`;
-        let result = new Type(read ? `global::System.ReadOnlySpan<${item}>` : name);
-        result.listForm = read ? "read" : grows ? "list" : "array";
+        let result = new Type(range ? `Slice<${item}>` : read ? `global::System.ReadOnlySpan<${item}>` : name);
+        result.listForm = range ? "slice" : read ? "read" : grows ? "list" : "array";
         result.viewItem = item;
         result.view = read && is<InputSlot>(slot.role);
         result.block = !read;

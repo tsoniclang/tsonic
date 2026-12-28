@@ -11,6 +11,7 @@ export class Symbols {
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     readonly methods: Map<uint32, string>;
+    patternLocal: string;
     lists: Map<uint32, string>;
     slots: string[];
     defaults: string[];
@@ -50,13 +51,14 @@ export class Symbols {
         this.methods = move(names);
         this.members = move(members);
         this.constructors = move(constructors);
+        this.patternLocal = "arm";
         this.lists = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         let next: uint32 = 0;
         this.slots = ["v0"];
         this.defaults = ["v0 = default!"];
         this.constants = new Map<uint32, string>();
-        for (const item of tree.constants) this.constants.set(item.id, `C${item.id}.Storage`);
+        for (const item of tree.constants) this.constants.set(item.id, `M0.C${item.id}.Storage`);
         for (const row of tree.methods) {
             if (row.sites.count !== 0) this.offsets.set(row.method, next);
             next += row.sites.count;
@@ -108,8 +110,9 @@ export class Symbols {
             if (row.receiver !== null && row.receiver === i) this.slots[i] = "this";
             this.defaults[i] = this.slots[i] + " = default!";
             const form = row.slots[i].type.listForm;
-            if (!form.isEmpty) this.lists.set(i, form);
+            if (!form.isEmpty && form !== "slice") this.lists.set(i, form);
         }
+        this.patternLocal = distinct("arm", taken);
     }
 
     site(method: uint32, index: uint32 | null): string {

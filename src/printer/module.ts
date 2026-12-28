@@ -345,7 +345,7 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
     for (const item of tree.constants) {
         lines = [];
         const type = typeName(item.type);
-        lines.add(`    private static class C${item.id}`);
+        lines.add(`    internal static class C${item.id}`);
         lines.add("    {");
         lines.add(`        internal static ${type} Storage;`);
         lines.add(`        static C${item.id}() { Storage = ${operand(symbols, item.value)}; }`);

@@ -17,7 +17,7 @@ function key(id: uint32, slot: uint32 | null): string {
 class Nodes {
     readonly starts: uint32[];
     readonly inputs: Map<string, uint32[]>;
-    readonly readLists: Set<uint32>;
+    readonly readLists: Map<uint32, string>;
     readonly aliases: Set<uint32>;
     readonly results: Map<string, uint32>;
     ranges: Graph;
@@ -29,14 +29,15 @@ class Nodes {
         let starts: uint32[] = [];
         let inputs = new Map<string, uint32[]>();
         let results = new Map<string, uint32>();
-        let reads = new Set<uint32>();
+        let reads = new Map<uint32, string>();
         let aliases = new Set<uint32>();
         let next: uint32 = 0;
         for (const row of tree.methods) {
             starts.add(next);
             let args: uint32[] = [];
             for (const slot of row.inputs) {
-                if (row.slots[slot].type.listForm === "read") reads.add(next + slot);
+                const form = row.slots[slot].type.listForm;
+                if (form === "read" || form === "slice") reads.set(next + slot, form);
                 if (row.slots[slot].mode !== "") aliases.add(next + slot);
                 args.add(next + slot);
             }
@@ -205,10 +206,11 @@ class Nodes {
             const args = this.inputs.get(invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot));
             if (args === null) continue;
             for (let n: uint32 = 0; n < args.count; n += 1) {
-                if (this.readLists.has(args[n])) {
+                const read = this.readLists.get(args[n]);
+                if (read !== null) {
                     const arg: borrow<Operand> = invoke.arguments[n];
-                    invoke.modes[n] = is<Reference>(arg) && !arg.constant && arg.fields.count === 0 &&
-                        !row.slots[arg.slot].type.listForm.isEmpty ? "" : "readList";
+                    const form = is<Reference>(arg) && !arg.constant && arg.fields.count === 0 ? row.slots[arg.slot].type.listForm : "";
+                    invoke.modes[n] = form.isEmpty ? "readList" : read === "slice" && form === "array" ? "arraySlice" : "";
                 } else if (this.held.at(args[n]) !== 0 && this.aliases.has(args[n])) invoke.modes[n] = "loan";
             }
         }
