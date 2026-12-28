@@ -321,22 +321,35 @@ Check dropping the stop function, stopping before the first wake, stopping from 
 
 ### A completion on the same executor
 
-The private runtime module `common:tasks` supplies one declared operation for code that must wait for a notification from another task on the same executor.
+The private runtime module `common:tasks` supplies one operation with two overloads for a notification on the same executor. Apply the same contract on JavaScript, C#, Rust and Mojo.
 
 ```ts
 export declare function suspend(
     register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>,
     detach: owned<() => void>
 ): Task<void>;
+export declare function suspend(
+    register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>,
+    detach: owned<() => void>,
+    referenced: owned<() => boolean>
+): Task<void>;
 ```
 
-The writer uses the existing task and resumption mechanism. The result belongs to the caller on the current executor. The caller assigns the identity of this wait before entry and supplies two independent owned callbacks. For a shared cell, detach captures a weak reference and this identity. Registration returns no value. Its type permits storing the owned resume function without inferring a dependency of detach on resume ([part 6](06-closures.md)).
+The writer uses the existing task and resumption mechanism. The result belongs to the caller on the current executor. The caller assigns the identity of this wait before entry and supplies independent owned callbacks. For a shared cell, detach captures a weak reference and this identity. Registration returns no value. Its type permits storing the owned resume function without inferring a dependency of detach on resume ([part 6](06-closures.md)).
 
-Take both callbacks and call `register` once during entry with an owned completion function for this wait. Hold no guard over a callback. A registration that throws must undo any partial subscription. Invalidate its completion function, end detach without invoking it and propagate the original failure. If registration signalled before throwing, retire that pending signal without delivery. After successful registration retain detach until delivery or close.
+Take the supplied callbacks and call `register` once during entry with an owned completion function for this wait. Hold no guard over a callback. A registration that throws must undo any partial subscription. Invalidate its completion function, end detach and any reference predicate without invoking them and propagate the original failure. If registration signalled before throwing, retire that pending signal without delivery. After successful registration retain detach until delivery or close.
 
 The first `resume(null)` requests success. The first `resume(error)` instead transfers that failure unchanged. Accept just one outcome. Queue delivery on the owner after registration returns. Never run the waiting continuation inside registration or notification. Complete the detach call once before delivering. A failure of detach follows the ordinary cleanup replacement rule. An invocation after the first signal or after retirement ends its incoming payload without another delivery.
 
 Closing a pending task invalidates its continuation before calling detach. Retire only this subscription, including a queued outcome. Leave its producer and other waiters alone. A close during detach cannot start another detach. End the owned callbacks and any remaining outcome exactly once. Preserve the ordinary close failure. No polling, platform signal, cross-thread wake or independent queue. Test early and late completion, failure, throwing registration, cancellation, a duplicate signal and two subscribers.
+
+**Keeping the program alive.** Without the third input the pending wait counts as referenced. Otherwise keep the owned predicate after successful registration. For example, `suspend(register, detach, () => socket.isReferenced())` asks about the current flag. Only the owning executor calls it, serially, outside any guard and before deciding whether to keep waiting for work. Never snapshot a Boolean at registration. Reconsider the answer after a turn that could change it and recheck queued work before sleeping or ending. Do not poll to keep the executor alive.
+
+A false answer removes only this wait's contribution to liveness. It does not cancel the task, lose a notification or make a pending result ready. Work that is independently live, including a caller waiting for a result, retains its own claim. While other work keeps the executor running, a later true answer counts again. Once no work keeps it alive, use ordinary shutdown and close. A later change cannot restart the executor.
+
+The question must not throw through the executor. A predicate is a synchronous read returning a Boolean. If it fails, offer the failure as this wait's outcome through the same first-outcome and detach rules. End the predicate once when the wait stops being pending. Never ask after a signal, during detach or after close. Recheck identity after a callback that signals or closes the wait. Use the ordinary owning task and queue on every target.
+
+Test both overloads on each target. Cover an absent predicate, false from entry, true becoming false with no other work, false becoming true before other work ends, an independently live caller awaiting an unreferenced task, owner-only calls and no escaping exception. Observe one detach and no calls after retirement.
 
 ### Listener errors and microtasks
 
