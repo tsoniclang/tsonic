@@ -615,18 +615,34 @@ test("endpoint adoption and a lease projection admit a closed union of nominal p
 export declare class Socket {}
 export declare class Token {}
 type Payload = File | Socket | Token;
-export declare class Endpoint implements ImplicitlyCopyable { constructor(file: owned<Payload>); }
-export declare class Lease { file(): borrow<Payload, this>; }`;
+export declare class Endpoint implements ImplicitlyCopyable {}
+export declare class Lease {}
+export declare function adopt(file: owned<Payload>): Endpoint;
+export declare function file(lease: Lease): borrow<Payload, lease>;`;
     const entry = 'import { Endpoint } from "./native.ts"; export function run(): void {}';
     const owner = { category: "owner", release: "platform" };
     const rules = {
         File: owner, Socket: owner, Token: owner,
         Endpoint: { category: "handle", identity: true, runtime: "io.endpoint" },
-        "Endpoint.constructor": { ...whole, runtime: "io.adopt", reenters: false, inputs: [{}] },
+        adopt: { ...whole, runtime: "io.adopt", reenters: false, inputs: [{}] },
         Lease: { ...owner, runtime: "io.lease" },
-        "Lease.file": { ...whole, runtime: "io.file", fails: true, reenters: false, receiver: { escapes: "result" } }
+        file: { ...whole, runtime: "io.file", fails: true, reenters: false, inputs: [{ escapes: "result" }] }
     };
     const named = Object.entries(rules).map(([name, facts]) => ({ name, id: name, facts }));
     compile(entry, { native, named });
     compile(entry, { native: native.replace(" | Token", " | int32"), named, refused: ["EXTERNAL02", "EXTERNAL02"] });
+    compile(entry, { native: native.replace("File | Socket | Token", "File"), named });
+    compile(entry, { native: native.replace("owned<Payload>", "Payload"), named, refused: ["EXTERNAL02"] });
+    compile(entry, { native: native.replace("borrow<Payload, lease>", "Payload"), named, refused: ["EXTERNAL02"] });
+    compile(entry, { native: native.replace("lease: Lease", "lease: File"), named, refused: ["EXTERNAL02"] });
+    const members = native.slice(0, native.indexOf("export declare class Endpoint")) + `
+        export declare class Endpoint implements ImplicitlyCopyable { constructor(file: owned<Payload>); }
+        export declare class Lease { file(): borrow<Payload, this>; }`;
+    const old = named.slice(0, 3).concat([
+        { name: "Endpoint", id: "E", facts: rules.Endpoint },
+        { name: "Endpoint.constructor", id: "a", facts: rules.adopt },
+        { name: "Lease", id: "L", facts: rules.Lease },
+        { name: "Lease.file", id: "b", facts: { ...rules.file, receiver: { escapes: "result" }, inputs: [] } }
+    ]);
+    compile(entry, { native: members, named: old, refused: ["EXTERNAL02", "EXTERNAL02"] });
 });

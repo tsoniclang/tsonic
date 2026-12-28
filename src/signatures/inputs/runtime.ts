@@ -6,7 +6,6 @@ import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js
 import type { OperationRule } from "../../source/external.js";
 import { Accepts, calledDuring, calledForeign, calledLater, calledRepeated, CallTime, Keeps, subjectInput } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
-import { Constructor } from "../../syntax/nodes/declaration.js";
 import { type Kind, kindAbsence, kindArray, kindBoolean, kindCallable, kindError, kindInt32, kindInt64, kindList,
     kindNever, kindNominal, kindShared, kindSlice, kindString, kindTask, kindUInt32, kindUnion, kindVariable, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -271,6 +270,9 @@ class Signature implements ImplicitlyCopyable {
             const query = types.parameterType(this.type, 2);
             return liveQuestion(types, query) && calls(item, 2, calledRepeated, false);
         }
+        // The reader also checks exact payload identity at adoption and projection.
+        if (key === "io.adopt") return count === 1 && payload(types, first) && nominal(bindings, types, result, "io.endpoint");
+        if (key === "io.file") return count === 1 && nominal(bindings, types, first, "io.lease") && payload(types, result);
         if (key === "io.standard") return count === 1 && this.input(types, 0, kindInt32) && nominal(bindings, types, result, "io.endpoint");
         if (key === "io.close") return count === 1 && nominal(bindings, types, first, "io.endpoint") && types.kind(result).same(kindVoid);
         return key === "timer.start" && count === 2 && this.input(types, 0, kindUInt32)
@@ -285,11 +287,6 @@ class Signature implements ImplicitlyCopyable {
                 && nominal(bindings, types, owner, "pointer.Pointer") && this.address(bindings, types, this.result)
                 && types.nominalOwner(owner).same(types.nominalOwner(this.result));
             if (this.arity !== 0) return false;
-            if (key === "io.adopt") {
-                const node = bindings.definition(this.declaration);
-                return is<Constructor>(bindings.syntax().production(node)) && nominal(bindings, types, owner, "io.endpoint")
-                    && count === 1 && payload(types, types.parameterType(this.type, 0));
-            }
             if (pointer(key)) {
                 if (receiver === null || !receiver.read() || !nominal(bindings, types, owner, "pointer.Pointer")
                     || types.argumentCount(owner) !== 1) return false;
@@ -302,8 +299,6 @@ class Signature implements ImplicitlyCopyable {
             if (count !== 0 || receiver === null || !receiver.read()) return false;
             if (key === "io.acquire") return nominal(bindings, types, owner, "io.endpoint") && nominal(bindings, types, this.result, "io.lease");
             if (!nominal(bindings, types, owner, "io.lease")) return false;
-            // The target reader must also prove the exact native file identity at adoption and projection.
-            if (key === "io.file") return payload(types, this.result);
             return key === "io.descriptor" && types.kind(this.result).same(kindInt32);
         }
         if (receiver !== null) return false;
@@ -320,7 +315,7 @@ function access(key: string, types: Types, signature: TypeId): boolean {
     if (key === "io.file" || key === "pointer.view" || key === "pointer.edit") {
         if (result.count() !== 1 || (key === "pointer.edit" ? !result.access.mutable() : !result.access.read())) return false;
         const source = result.at(0).parameter;
-        if (key === "io.file" ? source !== null : source === null || source !== 0) return false;
+        if (source === null || source !== 0) return false;
     } else if (!result.access.value() || result.count() !== 0) return false;
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
