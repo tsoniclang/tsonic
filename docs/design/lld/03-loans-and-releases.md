@@ -33,6 +33,9 @@ Omit an address binding only when it denotes a fixed Rust place at every use. St
 * For a loan awaiting an update, use `Fillers.waits`. Check ordered uses including actions. After filling the temporary only accesses to its referent through one TargetStep may share that place. Keep the read and write separate across a failing or suspending right side. For text keep the checked prefix, extension and swap at Replace only under `canGive`. Follow Install even after a failed old end where required.
 * At an argument use the permitted suffix in [part 4](04-functions.md#4-order-of-reading). A shared `original` answer may give one implicit Copy followed by one forwarding Borrow, with no intervening physical end. Require the placement at each nested use. Omit the two address bindings together for a synchronous call with no retention of this right. Use the requested reference to the exact field. Preserve explicit copies and conversions. Preserve the saved operand whenever its evaluation or lifetime cannot move.
 
+* For a synchronous local loan with one source use `Fillers.lent`. Keep the temporary and the local as references of their own access modes. Select the exact plain field path from an ordinary owner or the referent of an unchanged reference input. The selected field can be the whole place. A mutable reservation becomes a reference here only on direct delivery to the local. Do not advance the activation of a delayed argument. Keep the whole owner available for access after the last use of the loan. Two sibling loans name their fields independently.
+* A further immediate update through such a local uses its referent directly under the same ordered-use rule as an input. Keep the parent loan in place. A manual slot, captured storage, suspended call or input that supports a returned loan uses its own storage and lifetime rule.
+
     let old = p.x;
     let next = rhs()?;
     p.x = old.wrapping_add(next);
