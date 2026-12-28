@@ -1,9 +1,9 @@
-import { Handle as nativeHandle, start as nativeStart, pooled as nativePooled, Lock as nativeLock, WaitSet as nativeWaitSet } from "./threads.mojo";
+import { Handle as nativeHandle, start as nativeStart, submit as nativeSubmit, Lock as nativeLock, WaitSet as nativeWaitSet } from "./native/threads.mojo";
 import { attr, native } from "lang:attributes";
 import { Send, Sync } from "lang:capabilities";
 import { mut, once, owned } from "lang:ownership";
 import { Unsafe } from "lang:unsafe";
-import { Group as NativeGroup, scope as run } from "./threads.mojo";
+import { Group as NativeGroup, scope as run } from "./native/threads.mojo";
 
 // A detached handle retires only the native execution. The job and
 // the joiner share an ets completion. No provider stores a result T.
@@ -21,10 +21,10 @@ attr(native({ binds: nativeStart, thread: "any", requires: "nothing", fails: tru
     { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
 export declare function start(job: owned<once<() => void> & Send>): Handle;
 
-attr(native({ binds: nativePooled, thread: "program", executor: "caller", requires: "nothing",
-    fails: true, reenters: false, failslater: true, failsclose: true }),
-    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
-export declare function pooled(job: owned<once<() => void> & Send>): Task<void>;
+// Only the transfer of a void job belongs to the pool.
+attr(native({ binds: nativeSubmit, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+export declare function submit(job: owned<once<() => void> & Send>): void;
 
 attr(native({ binds: NativeGroup, category: "owner", release: "platform" }), {
     spawn: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
@@ -52,19 +52,19 @@ export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
     leave(): void;
 }
 
-// Wait atomically enrolls and relinquishes the grant. Both normal and
-// failing returns hold it again. Notifications are never stored.
+// The first wait fixes the lock identity. A foreign lock returns false
+// with the grant untouched. Reacquire before returning true or failing.
 attr(native({ binds: nativeWaitSet, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     wait: [native({ thread: "any", fails: true, reenters: false,
-        requires: { text: "Use one bound lock with the current grant held and no content loans." } }),
+        requires: { text: "Hold the current grant with no content loans." } }),
         { lock: native({ escapes: "no" }) }],
     notifyOne: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
     notifyAll: native({ thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class WaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    wait(lock: Lock): void;
+    wait(lock: Lock): boolean;
     notifyOne(): void;
     notifyAll(): void;
 }

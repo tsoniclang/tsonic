@@ -24,9 +24,9 @@ def _kind(code: ErrNo) -> UInt32:
         return 8
     if code == ErrNo.EXDEV:
         return 9
-    if code == ErrNo.ELOOP:
+    if code == ErrNo.EMLINK:
         return 10
-    if code == ErrNo.EBUSY:
+    if code == ErrNo.EBUSY or code == ErrNo.ETXTBSY:
         return 11
     if code == ErrNo.ENAMETOOLONG:
         return 12
@@ -69,11 +69,14 @@ struct Fault(Movable):
         return None
 
 
-def message(error: Failure) -> String:
-    return error.text.copy()
+def claim(mut error: Failure) -> Bool:
+    if error.offered:
+        return False
+    error.offered = True
+    return True
 
 
-def raw_fault(error: Failure) -> Optional[Fault]:
+def fault(error: Failure) -> Optional[Fault]:
     if error.number or error.cause:
         return Fault(error.number.copy())
     return None

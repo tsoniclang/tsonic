@@ -1,5 +1,5 @@
 import { attr, native } from "lang:attributes";
-import { Fault as NativeFault, message as read, raw_fault, damaged as fatal, stack as trace } from "./diagnostics.mojo";
+import { Fault as NativeFault, fault as nativeFault, claim as nativeClaim, damaged as fatal, stack as trace } from "./native/diagnostics.mojo";
 
 attr(native({ binds: NativeFault, category: "owner", release: "platform" }), {
     kind: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
@@ -13,15 +13,11 @@ export declare class Fault {
     name(): string | null;
 }
 
-attr(native({ binds: raw_fault, thread: "any", requires: "nothing", fails: false, reenters: false }),
+attr(native({ binds: nativeFault, thread: "any", requires: "nothing", fails: false, reenters: false }),
     { error: native({ escapes: "no" }) });
 export declare function fault(error: Error): Fault | null;
 
-attr(native({ binds: read, thread: "any", requires: "nothing", fails: false, reenters: false }),
-    { error: native({ escapes: "no" }) });
-export declare function message(error: Error): string;
-
-attr(native({ runtime: "failure.claim", thread: "any", requires: "nothing", fails: false, reenters: false }),
+attr(native({ binds: nativeClaim, thread: "any", requires: "nothing", fails: false, reenters: false }),
     { error: native({ escapes: "no", writes: ["contents", "none"] }) });
 export declare function claim(error: mut<Error>): boolean;
 

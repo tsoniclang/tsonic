@@ -1,5 +1,5 @@
 import { attr, native } from "lang:attributes";
-import { Handle as NativeHandle } from "./interop.mojo";
+import { Handle as NativeHandle } from "./native/interop.mojo";
 import { ThreadBound } from "lang:capabilities";
 
 // Each owner retains the same object. The last owner releases the host claim.

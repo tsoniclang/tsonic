@@ -1,26 +1,23 @@
 import { Executor as NativeExecutor, Reservation as NativeReservation, ProcessReservation as NativeProcessReservation,
-    reserve_process, reserve_thread, reserve_executor, end_thread } from "./loop.mojo";
+    reserve_process, reserve_thread, reserve_executor, end_thread } from "./native/loop.mojo";
 import { attr, native } from "lang:attributes";
 import { once } from "lang:ownership";
 import { Send, Sync, ThreadBound } from "lang:capabilities";
 import { Allocation } from "./allocation";
 
-// One slot table and native wake per execution. The callback inherits
+// One slot table per execution. The callback inherits
 // this particular executor even if its source signature has no inputs.
 attr(native({ binds: NativeExecutor, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", fails: true, reenters: false,
         requires: { text: "Create one executor for this driver entry. Close it before thread retirement." } }),
-    wake: native({ thread: "any", fails: false, reenters: false,
-        requires: { text: "Keep this executor and its wake alive through notification." } }),
     enter: [native({ thread: "any", fails: true, reenters: true,
         requires: { text: "Enter on the owning thread once. Drain work before returning." } }),
         { body: native({ executor: "receiver", keeps: false, calls: ["during"], accepts: "passes" }) }],
     close: native({ thread: "any", fails: true, reenters: true,
-        requires: { text: "Retire this executor once, after its last entry and all in-flight wakes." } })
+        requires: { text: "Retire this executor once, after its last entry and all pending work." } })
 });
 export declare class Executor implements ThreadBound {
     constructor();
-    wake(): void;
     enter(this: Executor, body: owned<once<() => void>>): void;
     close(this: mut<Executor>): void;
 }
@@ -40,7 +37,7 @@ export const executor = new ExecutorScope();
 // space before handing it out. Detect self reentry instead of blocking.
 // An abandoned reservation rolls back and wakes contenders. An occupied
 // reservation carries only the stable identity, without a registry lock.
-attr(native({ binds: NativeReservation, category: "owner", release: "platform", types: [{ takes: "any" }, { takes: "any" }] }), {
+attr(native({ binds: NativeReservation, category: "owner", release: "platform", types: [{ takes: "any", storage: "pending" }, { takes: "any", storage: "pending" }] }), {
     current: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
     publish: [native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Publish into this vacant scope only. Retire the identity in the supplied job exactly once." } }),
@@ -54,7 +51,7 @@ export declare class Reservation<H, T> implements ThreadBound {
 
 // Detached readers can outlive the main thread. Once published, this
 // root remains valid until process exit and has no retirement job.
-attr(native({ binds: NativeProcessReservation, category: "owner", release: "platform", types: [{ takes: "any" }, { takes: "any" }] }), {
+attr(native({ binds: NativeProcessReservation, category: "owner", release: "platform", types: [{ takes: "any", storage: "pending" }, { takes: "any", storage: "pending" }] }), {
     current: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
     publish: native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Publish a process-lifetime allocation once into this vacant process slot." } })

@@ -1,9 +1,9 @@
-import { allocate as nativeHeapAllocate, free as nativeFreeBlock, view as nativeView, edit as nativeEdit } from "./pointers.mojo";
+import { allocate as nativeHeapAllocate, free as nativeFreeBlock, view as nativeView, edit as nativeEdit } from "./native/pointers.mojo";
 import { attr, native } from "lang:attributes";
 import { ThreadBound } from "lang:capabilities";
 import { Copy, Plain } from "lang:capabilities";
 
-attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
+attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] }), {
     offset: native({ runtime: "pointer.offset", fails: false, reenters: false, thread: "any", requires: { text: "Use a representable element displacement within one live allocation or one element past its end." } }),
     cast: native({ runtime: "pointer.cast", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }),
     read: native({ runtime: "pointer.read", fails: false, reenters: false, thread: "any", requires: { text: "Read one aligned, live, initialized element without conflicting access." } }),

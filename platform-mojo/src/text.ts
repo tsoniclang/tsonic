@@ -1,5 +1,5 @@
 import { attr, native } from "lang:attributes";
-import { unit_length, scalar_at, slice_units, scalar_text } from "./text.mojo";
+import { unit_length, scalar_at, slice_units, scalar_text } from "./native/text.mojo";
 
 // Offsets count native units. An interior offset or the end has no scalar.
 attr(native({ binds: unit_length, thread: "any", requires: "nothing", fails: false, reenters: false }), { text: native({ escapes: "no" }) });

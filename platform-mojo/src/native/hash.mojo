@@ -21,3 +21,14 @@ def process_seed() raises Failure -> UInt64:
     except error:
         raise Failure(String(error), "")
     raise Failure("Cannot obtain a process hash seed", "")
+
+
+@always_inline
+def unit_word(text: String, offset: UInt32) -> UInt32:
+    var bytes = text.as_bytes()
+    var start = Int(offset)
+    var word: UInt32 = 0
+    comptime for i in range(4):
+        if start + i < len(bytes):
+            word |= UInt32(bytes[start + i]) << UInt32(8 * i)
+    return word

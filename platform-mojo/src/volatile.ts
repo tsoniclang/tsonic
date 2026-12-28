@@ -11,7 +11,7 @@ import {
     read_u32, write_u32,
     read_i64, write_i64,
     read_u64, write_u64
-} from "./word_ops.mojo";
+} from "./native/word_ops.mojo";
 
 attr(native({ binds: byte_size, thread: "any", fails: false, reenters: false,
     requires: "nothing", types: [{ takes: "any" }] }));
