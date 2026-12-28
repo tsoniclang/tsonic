@@ -3,12 +3,12 @@ import { Id } from "@base/identity/id";
 import { builtShared } from "@types/builtins/operations";
 import { sharedFunction } from "../values/shared.js";
 import type { ExternalId, ExternalKey } from "@core/storage/key";
-import { type mut } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { concat } from "../../platform/format.js";
 import { internal } from "../../selection/diagnostic.js";
 import { externalName } from "../../selection/names.js";
-import { Builtin, type Expression, Indirect, ProcessSlot, RuntimeOperation, Variable } from "../../tree/expression.js";
+import { Builtin, type Expression, Indirect, OwnerSlot, RuntimeOperation, Variable } from "../../tree/expression.js";
 import { type Effects, Routine } from "../../tree/routine.js";
 import { Run } from "../../tree/run.js";
 import { Return, type Statement } from "../../tree/statement.js";
@@ -34,7 +34,9 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const site = siteOf(forms.program, row.origin);
     if (role === null) return internal("missing runtime role", site);
     const raw = addresses(role);
-    if (!raw && !endpoint(role) && role !== "pointer.cast" && role !== "process.slot" && role !== "target.linux" && role !== "diagnostics.stack") {
+    const slot = role === "loop.slot" || role === "process.slot";
+    if (!raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
+        role !== "target.linux" && role !== "diagnostics.stack") {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role), site);
     }
     let element: Type | null = null;
@@ -50,9 +52,9 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const place = placeText(forms.program, row.origin);
     const result = contentType(tree, forms, row.signature.result, row.signature.content, false);
     if (result === null) return internal("runtime result", site);
-    const value = role === "process.slot" ? processSlot(tree, forms, id, inputs, result) :
+    const value = slot ? ownerSlot(tree, forms, id, inputs, result) :
         tree.expressions.add(new RuntimeOperation(role, inputs, element, place));
-    if (value === null) return internal("process slot owner", site);
+    if (value === null) return internal("shared slot owner", site);
     let rows = new IdList<Statement>();
     rows.append(tree.addStatement(new Return(value, effects.fails, false)));
     const body = tree.block(rows);
@@ -62,23 +64,27 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
 
 // A second declaration of the same closed role forwards the owned factory
 // to the first. Only the canonical routine publishes the owner.
-function processSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Parameter>, result: Type): Id<Expression> | null {
+function ownerSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Parameter>, result: Type): Id<Expression> | null {
     const row = forms.program.external(id);
     const payload = forms.program.types.argument(row.signature.result, 0);
     const factory = tree.parameters.at(tree.parameters.item(inputs, 0)).name;
     const input = tree.expressions.add(new Variable(factory));
-    const previous = tree.processSlots.lookup(payload.position, 0);
+    const executor = (row.rules.effects.runtime ?? "") === "loop.slot";
+    const scope: uint32 = executor ? 1 : 0;
+    const previous = tree.ownerSlots.lookup(payload.position, scope);
     if (previous !== null) {
         let args = new IdList<Expression>();
         args.append(input);
         const run = tree.expressions.run(args);
         return tree.expressions.add(new Builtin(externalName(new Id<ExternalKey>(previous)), run, true));
     }
-    tree.processSlots.insert(payload.position, 0, id.position);
+    tree.ownerSlots.insert(payload.position, scope, id.position);
     const release = forms.layout.releasePolicy(payload);
     const allocate = sharedFunction(builtShared, release !== 0, release === 2);
-    if (allocate === null || result.name !== "tsonic_runtime::shared::Concurrent") return null;
+    if (allocate === null || (result.name !== "tsonic_runtime::shared::Concurrent" && (!executor || result.name !== "tsonic_runtime::shared::Local"))) return null;
     const call = tree.expressions.add(new Indirect(input, new Run<Expression>(0, 0), true));
     const place = placeText(forms.program, row.origin);
-    return tree.expressions.add(new ProcessSlot(result, factory, call, allocate, place));
+    let slot = new OwnerSlot(result, factory, call, allocate, place);
+    slot.executor = executor;
+    return tree.expressions.add(slot);
 }

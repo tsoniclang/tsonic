@@ -191,3 +191,34 @@ test("renamed endpoint roles share retirement and require the selected File payl
         assert.match(rust, /core::ptr::from_ref\(file\.as_ref\(\)\)/);
     }
 });
+
+test("executor slots share aliases, retire at shutdown and stay separate from process slots", () => {
+    const local = { ...total, thread: "program", runtime: "loop.slot", fails: true, reenters: true,
+        types: [{ takes: "any" }], callsThroughResult: "none",
+        inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
+    const edge = unit("local", `
+        export declare function here<T>(factory: owned<() => T>): Shared<T>;
+        export declare function there<T>(factory: owned<() => T>): Shared<T>;
+        export declare function all<T extends Sendable & Shareable>(factory: owned<() => T>): Shared<T>;
+        export declare function elapsed(): int64;
+    `, {
+        here: local, there: local, all: { ...local, thread: "any", runtime: "process.slot" },
+        elapsed: { ...total, thread: "program", runtime: "loop.idle", fails: true }
+    });
+    const { program, options } = checked(edge, `import { here, there, all, elapsed } from "./local";
+        function make(): int32 { return 20; }
+        export function run(): int64 {
+            const a = here<int32>(make);
+            const b = there<int32>(make);
+            const c = all<int32>(make);
+            return elapsed() + int64(a.value + b.value + c.value);
+        }`);
+    const result = api.emitRust(program, options);
+    assert.equal(result.diagnostic, null);
+    const root = result.project.files.find(file => file.path === "lib.rs").text;
+    assert.equal(root.match(/static OWNER: std::sync::OnceLock/g)?.length, 1);
+    assert.equal(root.match(/static OWNER: std::cell::RefCell/g)?.length, 1);
+    assert.equal(root.match(/wait::at_end/g)?.length, 1);
+    assert.match(root, /OWNER\.take\(\).*TryRelease::try_release/);
+    assert.match(root, /wait::idle_time\(\).as_nanos\(\)/);
+});
