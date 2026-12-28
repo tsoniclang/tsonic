@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
 using Tsonic.Native;
 
 namespace Tsonic.Platform;
@@ -13,6 +14,18 @@ public static class Threads
         var worker = new ThreadHandle(job);
         worker.Start();
         return worker;
+    }
+
+    internal static void Run(Action job)
+    {
+        Exception? failure = null;
+        try { job(); }
+        catch (Exception error) { failure = error; throw; }
+        finally
+        {
+            try { Loop.endthread(); }
+            catch (Exception) when (failure != null) { /* Preserve the earlier job failure. */ }
+        }
     }
 
     public static void scope(ScopeBody<Group> body)
@@ -106,7 +119,7 @@ public sealed class ThreadHandle : Owner
     {
         worker = new System.Threading.Thread(() =>
         {
-            try { job(); }
+            try { Threads.Run(job); }
             catch (Exception error) { failure = ExceptionDispatchInfo.Capture(error); }
         }) { IsBackground = true };
     }
