@@ -7,6 +7,15 @@ const condition = value => typeof value === "string" ? [value, null] : ["text", 
 const wholeFacts = ["fails", "failslater", "failsclose", "ends", "reenters", "device", "encoded", "deviceRole", "devicePlace", "deviceFeature", "runtime", "callsThroughResult", "category", "identity", "equality", "release", "sendable", "shareable"];
 
 function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...whole }) {
+    if (whole.foreign !== undefined) {
+        const { symbol, abi, archives = {} } = whole.foreign;
+        yield ["stateFact", id, "whole", 0, "foreignSymbol", symbol ?? ""];
+        yield ["stateFact", id, "whole", 0, "foreignAbi", abi ?? ""];
+        for (const [system, path] of Object.entries(archives)) {
+            const key = system === "linux" ? "foreignLinux" : system === "macos" ? "foreignMacos" : "unknownArchive";
+            yield ["stateFact", id, "whole", 0, key, path];
+        }
+    }
     for (const site of whole.markerSite ?? []) yield ["stateFact", id, "whole", 0, "markerSite", site];
     for (const field of whole.markerNamed ?? []) yield ["stateFact", id, "whole", 0, "markerNamed", field];
     if (whole.markerRepeatable !== undefined) yield ["stateFact", id, "whole", 0, "markerRepeatable", word(whole.markerRepeatable)];
@@ -19,6 +28,7 @@ function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...
         for (const name of ["keeps", "escapes", "accepts"]) {
             if (input[name] !== undefined) yield ["stateFact", id, subject, position, name, word(input[name])];
         }
+        if (input.byteCount !== undefined) yield ["stateFact", id, subject, position, "byteCount", String(input.byteCount)];
         if (input.writes !== undefined) yield ["stateWrites", id, subject, position, ...input.writes];
         if (input.requires !== undefined) yield ["stateRequires", id, subject, position, ...condition(input.requires)];
         for (const how of input.calls?.length === 0 ? ["never"] : input.calls ?? []) yield ["stateCalls", id, subject, position, how];

@@ -9,7 +9,10 @@ export class Passing implements ImplicitlyCopyable {
     readonly retained: boolean;
     readonly plain: boolean;
 
-    constructor(retained: boolean, plain: boolean) {
+    readonly byteCount: uint32 | null;
+
+    constructor(retained: boolean, plain: boolean, byteCount: uint32 | null) {
+        this.byteCount = byteCount;
         this.retained = retained;
         this.plain = plain;
     }
@@ -40,6 +43,8 @@ export class CallRule implements ImplicitlyCopyable {
 }
 
 export class ParameterRule {
+    // The uint64 count input for a call-local byte range, or null for all other inputs.
+    readonly byteCount: uint32 | null;
     readonly normal: Write;
     readonly failure: Write;
     readonly retained: boolean;
@@ -51,6 +56,7 @@ export class ParameterRule {
     private readonly values: List<AllowedValue> | null;
 
     constructor(writes: Writes, passing: Passing, condition: Condition, calls: CallRule, values: owned<List<AllowedValue> | null>) {
+        this.byteCount = passing.byteCount;
         this.normal = writes.success;
         this.failure = writes.error;
         this.retained = passing.retained;
@@ -75,7 +81,7 @@ export class ParameterRule {
             for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) appendRow(rows, rowAt(this.values, slot));
             values = move(rows);
         }
-        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain), this.condition, this.calls, move(values));
+        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain, this.byteCount), this.condition, this.calls, move(values));
     }
 }
 
@@ -102,11 +108,28 @@ export class DeviceOperation implements ImplicitlyCopyable {
     }
 }
 
+export class ForeignLink implements ImplicitlyCopyable {
+    readonly symbol: string;
+    readonly abi: string;
+    readonly linux: string | null;
+    readonly macos: string | null;
+
+    constructor(symbol: string, abi: string, linux: string | null, macos: string | null) {
+        this.symbol = symbol;
+        this.abi = abi;
+        this.linux = linux;
+        this.macos = macos;
+    }
+}
+
 export class OperationSupport implements ImplicitlyCopyable {
     readonly condition: string | null;
     readonly unsupported: string | null;
 
-    constructor(condition: string | null, unsupported: string | null) {
+    readonly foreign: ForeignLink | null;
+
+    constructor(condition: string | null, unsupported: string | null, foreign: ForeignLink | null) {
+        this.foreign = foreign;
         this.condition = condition;
         this.unsupported = unsupported;
     }
@@ -141,11 +164,13 @@ export class OperationRule implements ImplicitlyCopyable {
 
     readonly device: DeviceOperation | null;
     readonly runtime: string | null;
+    readonly foreign: ForeignLink | null;
     readonly noResultCalls: boolean;
 
     constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport,
         device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean) {
         this.runtime = runtime;
+        this.foreign = support.foreign;
         this.noResultCalls = noResultCalls;
         this.device = device;
         this.mayFail = failures.entry;
@@ -160,7 +185,7 @@ export class OperationRule implements ImplicitlyCopyable {
 
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
-        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason), this.device, this.runtime, this.noResultCalls);
+        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason, this.foreign), this.device, this.runtime, this.noResultCalls);
     }
 }
 

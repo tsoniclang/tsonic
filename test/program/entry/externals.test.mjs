@@ -420,3 +420,70 @@ test("typed failure construction distinguishes an absent code from no detail", (
         compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
     }
 });
+
+test("a foreign link preserves symbol, selected archives and count slots on the actual operation", () => {
+    const native = "export declare function copy(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32;";
+    const entry = `import { copy } from "./native.ts";
+export function use(): uint32 {
+    const bytes: uint8[] = [1];
+    let output: uint8[] = [0];
+    return unsafe(() => copy(bytes, 1, output, 1));
+}`;
+    const foreign = { symbol: "copy_bytes", abi: "system", archives: { linux: "lib/in.a", macos: "lib/out.a" } };
+    const inputs = [{ escapes: "no", byteCount: 1 }, {}, { escapes: "no", writes: ["contents", "none"], byteCount: 3 }, {}];
+    const facts = { ...whole, foreign, reenters: false, requires: { text: "Supply stable disjoint buffers of the exact size." }, inputs };
+    const named = changes => [{ name: "copy", id: "direct", facts: { ...facts, ...changes } }];
+    const program = compile(entry, { native, named: named({}) });
+    assert.deepEqual(range(4).map(i => api.foreignLink(program, i)), ["copy_bytes", "system", "lib/in.a", "lib/out.a"]);
+    assert.deepEqual(range(4).map(i => api.countInput(program, i)), [1, null, 3, null]);
+    const use = 'import { copy } from "./native.ts"; export function run(): void {}';
+    // Without the link, both range inputs carry a count fact that has no owner.
+    compile(use, { native, named: named({ foreign: undefined }), refused: ["EXTERNAL02", "EXTERNAL02"] });
+    for (const changes of [{ runtime: "failure.host" }, { foreign: { ...foreign, archives: {} } },
+        { fails: true }, { reenters: true }, { requires: "nothing" }, { thread: "program" },
+        ...[{}, { byteCount: 0 }, { byteCount: 2 }, { byteCount: 4 }].map(row => ({ inputs: [{ escapes: "no", ...row }, ...inputs.slice(1)] }))]) {
+        compile(use, { native, named: named(changes), refused: ["EXTERNAL02"] });
+    }
+    for (const invalid of [native.replace("uint64", "uint32"), native.replace("uint8", "int8"), native.replace("uint32", "string")]) {
+        compile(use, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
+    }
+    for (const change of [{ symbol: "copy bytes" }, { abi: "other" }, { archives: { linux: "../bad.a" } }, { archives: { macos: "/bad.a" } }]) {
+        compile(use, { native, named: named({ foreign: { ...foreign, ...change } }), refused: ["IN10"] });
+    }
+    for (const byteCount of [-1, 1.5, 4294967296]) {
+        compile(use, { native, named: named({ inputs: [{ escapes: "no", byteCount }, ...inputs.slice(1)] }), refused: ["IN10"] });
+    }
+});
+
+test("a damaged installation stops outside application failure", () => {
+    const native = "export declare function stop(message: string): never;";
+    const entry = 'import { stop } from "./native.ts"; export function run(): never { return stop("invalid answer"); }';
+    const facts = { ...whole, runtime: "failure.damaged", ends: false, reenters: false, inputs: [{ escapes: "no" }] };
+    const named = [{ name: "stop", id: "damaged", facts }];
+    const program = compile(entry, { native, named });
+    assert.equal(api.runtimeRole(program, 0), "failure.damaged");
+    assert.equal(api.externalEnds(program, 0), false);
+    facts.fails = true;
+    compile(entry, { native, named, refused: ["EXTERNAL02"] });
+});
+
+test("endpoint adoption and a lease projection admit a closed union of nominal payloads", () => {
+    const native = `export declare class File {}
+export declare class Socket {}
+export declare class Token {}
+type Payload = File | Socket | Token;
+export declare class Endpoint implements ImplicitlyCopyable { constructor(file: owned<Payload>); }
+export declare class Lease { file(): borrow<Payload, this>; }`;
+    const entry = 'import { Endpoint } from "./native.ts"; export function run(): void {}';
+    const owner = { category: "owner", release: "platform" };
+    const rules = {
+        File: owner, Socket: owner, Token: owner,
+        Endpoint: { category: "handle", identity: true, runtime: "io.endpoint" },
+        "Endpoint.constructor": { ...whole, runtime: "io.adopt", reenters: false, inputs: [{}] },
+        Lease: { ...owner, runtime: "io.lease" },
+        "Lease.file": { ...whole, runtime: "io.file", fails: true, reenters: false, receiver: { escapes: "result" } }
+    };
+    const named = Object.entries(rules).map(([name, facts]) => ({ name, id: name, facts }));
+    compile(entry, { native, named });
+    compile(entry, { native: native.replace(" | Token", " | int32"), named, refused: ["EXTERNAL02", "EXTERNAL02"] });
+});

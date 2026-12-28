@@ -139,7 +139,7 @@ allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
 allow("source/position", "Position");
 allow("source/span", "Span");
-allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
+allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
 allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
     calledForeign calledOverlapping AboveMinimum Residual Condition Requires AnyThread ProgramThread InputThread ThreadFact Category

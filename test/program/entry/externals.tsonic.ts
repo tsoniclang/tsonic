@@ -32,6 +32,16 @@ export function inputText(program: Program, position: uint32, slot: uint32): str
 }
 export function resultText(program: Program, position: uint32): string { return textOfType(program, at(program, position).signature.result); }
 export function runtimeRole(program: Program, position: uint32): string | null { return at(program, position).rules.effects.runtime; }
+export function foreignLink(program: Program, field: uint32): string {
+    const link = at(program, 0).rules.effects.foreign;
+    if (link === null) return "";
+    if (field === 0) return link.symbol;
+    if (field === 1) return link.abi;
+    return field === 2 ? (link.linux ?? "") : (link.macos ?? "");
+}
+export function countInput(program: Program, slot: uint32): uint32 | null {
+    return at(program, 0).rules.parameter(slot).byteCount;
+}
 export function externalEnds(program: Program, position: uint32): boolean { return at(program, position).rules.effects.ends ?? true; }
 
 export function inputWrites(program: Program, failed: boolean): string {

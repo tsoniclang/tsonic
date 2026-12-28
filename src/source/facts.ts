@@ -268,9 +268,55 @@ export class RuntimeRole implements ImplicitlyCopyable {
             || key === "pointer.view" || key === "pointer.edit"
             || key === "pointer.heapAllocate" || key === "pointer.freeBlock" || key === "pointer.copyPrefix"
             || key === "pointer.read" || key === "pointer.write" || key === "pointer.offset"
-            || key === "gpu.launch" || key === "target.linux" || key === "failure.host" || key === "simd.pack" || key === "simd.lanes"
+            || key === "gpu.launch" || key === "target.linux" || key === "failure.damaged" || key === "failure.host" || key === "simd.pack" || key === "simd.lanes"
             || key === "simd.load" || key === "simd.store" || key === "simd.gather") return new RuntimeRole(key, false);
         return null;
+    }
+}
+
+export class ForeignFact implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly value: string;
+    constructor(name: string, value: string) { this.name = name; this.value = value; }
+}
+
+// A symbol is a C identifier. An archive is a package-relative path, never a linker option.
+function symbolName(text: SourceText): boolean {
+    for (let index: uint32 = 0; index < text.length; index += 1) {
+        const c = text.scalarAt(index);
+        if (c === null || !(c === 95 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+            || (index !== 0 && c >= 48 && c <= 57))) return false;
+    }
+    return text.length !== 0;
+}
+
+function archivePath(path: string): boolean {
+    if (!validLabel(path)) return false;
+    const size = unitLength(path);
+    let begin: uint32 = 0;
+    while (true) {
+        const slash = findUnits(path, "/", begin);
+        const part = sliceUnits(path, begin, slash ?? size);
+        if (part === null || part === "" || part === "." || part === ".." || findUnits(part, ":", 0) !== null
+            || findUnits(part, "\\", 0) !== null || (begin === 0 && (findUnits(part, "-", 0) ?? 1) === 0)) return false;
+        if (slash === null) return true;
+        begin = slash + 1;
+    }
+}
+
+export class ByteCount implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+
+    static read(text: SourceText): ByteCount | null {
+        if (text.length === 0 || (text.length > 1 && text.hasScalar(0, 48))) return null;
+        let slot: uint32 = 0;
+        for (let i: uint32 = 0; i < text.length; i += 1) {
+            const c = text.scalarAt(i);
+            if (c === null || c < 48 || c > 57 || slot > 429496729 || (slot === 429496729 && c > 53)) return null;
+            slot = slot * 10 + (c - 48);
+        }
+        return new ByteCount(slot);
     }
 }
 
@@ -345,7 +391,7 @@ function markerFact(name: string, value: string): MarkerFact | null {
     return null;
 }
 
-export type Fact = RuntimeRole | NoResultCalls | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+export type Fact = ForeignFact | ByteCount | RuntimeRole | NoResultCalls | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -372,7 +418,7 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
-    if (is<RuntimeRole | NoResultCalls | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
+    if (is<ForeignFact | RuntimeRole | NoResultCalls | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
     if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
@@ -385,6 +431,10 @@ export function fits(subject: Subject, fact: Fact): boolean {
 
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
+    if (name === "foreignSymbol") return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;
+    if (name === "foreignAbi") return value === "system" ? new ForeignFact(name, value) : null;
+    if (name === "foreignLinux" || name === "foreignMacos") return archivePath(value) ? new ForeignFact(name, value) : null;
+    if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));
     if (name === "runtime") return RuntimeRole.named(value);
     if (name === "callsThroughResult") return value === "none" ? new NoResultCalls() : null;
     if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") return markerFact(name, value);
@@ -442,6 +492,8 @@ export function threadNamed(place: string, position: uint32): ThreadFact | null 
 
 // Two rows of one kind about one subject contradict each other or repeat themselves. Only values, conditions and the times of calls can be several.
 export function sameKind(first: Fact, second: Fact): boolean {
+    if (is<ForeignFact>(first)) return is<ForeignFact>(second) && first.name === second.name;
+    if (is<ByteCount>(first)) return is<ByteCount>(second);
     if (is<RuntimeRole>(first)) return is<RuntimeRole>(second);
     if (is<NoResultCalls>(first)) return is<NoResultCalls>(second);
     if (is<MarkerFact>(first)) {

@@ -96,6 +96,7 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void 
         const value = row.text(key);
         if (value !== null) stateFact(project, id, "whole", 0, key, value.text);
     }
+    foreign(project, row, id);
     const category = word(row, "category", categories);
     if (category !== null) stateFact(project, id, "whole", 0, "category", category);
     const release = word(row, "release", ["platform", "finish"]);
@@ -113,6 +114,27 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void 
     types(project, row, id);
     each(project, row, id, "inputs");
     each(project, row, id, "result");
+}
+
+function foreign(project: mut<SourceProject>, row: mut<Fields>, id: string): void {
+    let link = row.object("foreign");
+    if (link === null) return;
+    const symbol = link.text("symbol");
+    const abi = link.text("abi");
+    let paths = link.object("archives");
+    if (symbol !== null) stateFact(project, id, "whole", 0, "foreignSymbol", symbol.text);
+    if (abi !== null) stateFact(project, id, "whole", 0, "foreignAbi", abi.text);
+    if (symbol === null || abi === null || paths === null) refuseAt(row, "foreign", "A foreign link needs symbol, abi and archives.");
+    if (paths !== null) {
+        const linux = paths.text("linux");
+        const macos = paths.text("macos");
+        if (linux !== null) stateFact(project, id, "whole", 0, "foreignLinux", linux.text);
+        if (macos !== null) stateFact(project, id, "whole", 0, "foreignMacos", macos.text);
+        paths.finish();
+        link.absorb(paths);
+    }
+    link.finish();
+    row.absorb(link);
 }
 
 // Whether a value of the class can go to another thread, or be read there: true, false, or "if".
@@ -185,6 +207,8 @@ function called(project: mut<SourceProject>, row: mut<Fields>, part: Part): void
 }
 
 function input(project: mut<SourceProject>, row: mut<Fields>, part: Part): void {
+    const bytes = row.number("byteCount");
+    if (bytes !== null) stateFact(project, part.id, part.subject, part.position, "byteCount", bytes.digits);
     const keeps = row.truth("keeps");
     if (keeps !== null) stateFact(project, part.id, part.subject, part.position, "keeps", yes(keeps.value));
     const escapes = word(row, "escapes", ["no", "result"]);

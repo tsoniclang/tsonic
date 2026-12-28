@@ -286,7 +286,7 @@ function makeBody(t: TicketTypes, change: string): Body {
 
 function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: string, result: TypeId): void {
     const source = new Definition(originAt(index + 2), new Id<ModuleKey>(0), name);
-    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null), null, null, false);
+    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null, null), null, null, false);
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());

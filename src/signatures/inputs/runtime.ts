@@ -33,6 +33,16 @@ function nominal(bindings: Bindings, types: Types, type: TypeId, key: string): b
     return rule !== null && (rule.runtime ?? "") === key;
 }
 
+// The target reader verifies the exact closed set of native payload identities.
+function payload(types: Types, type: TypeId): boolean {
+    if (types.open(type)) return false;
+    if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kindNominal);
+    for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
+        if (!types.kind(types.alternative(type, i)).same(kindNominal)) return false;
+    }
+    return true;
+}
+
 function callback(types: Types, type: TypeId, inputs: uint32): boolean {
     if (!types.kind(type).same(kindCallable) || types.parameterCount(type) !== inputs) return false;
     // A generic worker may return a value derived from its owned input. The thread proof checks both closed types.
@@ -196,6 +206,7 @@ class Signature implements ImplicitlyCopyable {
                 && calls(item, 1, true, true, true, false);
         }
         if (this.arity !== 0) return false;
+        if (key === "failure.damaged") return count === 1 && this.input(types, 0, kindString) && types.kind(result).same(kindNever);
         if (key === "failure.host") return count === 4 && detail(types, types.parameterType(this.type, 0), false)
             && detail(types, types.parameterType(this.type, 1), true) && this.input(types, 2, kindString)
             && this.input(types, 3, kindString) && types.kind(result).same(kindNever);
@@ -243,7 +254,7 @@ class Signature implements ImplicitlyCopyable {
             if (key === "io.adopt") {
                 const node = bindings.definition(this.declaration);
                 return is<Constructor>(bindings.syntax().production(node)) && nominal(bindings, types, owner, "io.endpoint")
-                    && count === 1 && this.input(types, 0, kindNominal);
+                    && count === 1 && payload(types, types.parameterType(this.type, 0));
             }
             if (pointer(key)) {
                 if (receiver === null || !receiver.read() || !nominal(bindings, types, owner, "pointer.Pointer")
@@ -258,7 +269,7 @@ class Signature implements ImplicitlyCopyable {
             if (key === "io.acquire") return nominal(bindings, types, owner, "io.endpoint") && nominal(bindings, types, this.result, "io.lease");
             if (!nominal(bindings, types, owner, "io.lease")) return false;
             // The target reader must also prove the exact native file identity at adoption and projection.
-            if (key === "io.file") return types.kind(this.result).same(kindNominal);
+            if (key === "io.file") return payload(types, this.result);
             return key === "io.descriptor" && types.kind(this.result).same(kindInt32);
         }
         if (receiver !== null) return false;
@@ -291,16 +302,17 @@ function access(key: string, types: Types, signature: TypeId): boolean {
 export function runtimeSignature(key: string, bindings: Bindings, declaration: DeclarationId, owner: TypeId | null,
     receiver: PassingMode | null, signature: TypeId, types: Types, arity: uint32, effects: OperationRule,
     reenters: boolean | null, item: Item): boolean {
-    const independent = key === "failure.host" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
+    const stops = key === "failure.host" || key === "failure.damaged";
+    const independent = stops || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
         || key === "io.descriptor" || key === "io.standard" || key === "io.close"
         || pointer(key) || unfilled(key) || vectorOperation(key);
     const unsafe = (pointer(key) && key !== "pointer.heapAllocate") || unfilled(key) || key === "simd.load"
         || key === "simd.store" || key === "simd.gather";
-    const fails = key !== "target.linux" && key !== "task.uncaught" && key !== "io.reference" && key !== "io.adopt" && key !== "io.descriptor"
+    const fails = key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.reference" && key !== "io.adopt" && key !== "io.descriptor"
         && key !== "memory.array" && (!pointer(key) || key === "pointer.heapAllocate") && !vectorOperation(key);
     const nested = key === "task.suspend" || key === "task.uncaught" || key === "loop.slot";
     if (reenters === null || reenters !== nested || independent !== effects.independent || fails !== effects.mayFail
-        || unsafe !== (effects.condition !== null) || (effects.ends !== null && effects.ends === (key === "failure.host"))) return false;
+        || unsafe !== (effects.condition !== null) || (effects.ends !== null && effects.ends === stops)) return false;
     if (key === "loop.slot" && !effects.noResultCalls) return false;
     const device = effects.device;
     if (key === "simd.pack" || key === "simd.lanes") {

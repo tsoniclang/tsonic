@@ -5,8 +5,8 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { CallRule, DeviceOperation, ExternalRules, Failures, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
-import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
+import { CallRule, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
+import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, ByteCount, ForeignFact, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, Residual, RuntimeRole, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
     subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
@@ -19,15 +19,47 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { runtimeSignature } from "./runtime.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindSlice, kindString,
-    kindCallable, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+    kindCallable, kindUInt32, kindUInt64, kindUInt8, kindFloat16, kindBFloat16, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { SourceText } from "../../platform/text.js";
 import { numberIn } from "../../types/domains/numbers.js";
 import type { Types } from "../../types/formation/formation.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
+// Part 14. A partial link must never disappear into an ordinary external declaration.
+class Link {
+    symbol: string | null;
+    abi: string | null;
+    linux: string | null;
+    macos: string | null;
+
+    constructor() {
+        this.symbol = null;
+        this.abi = null;
+        this.linux = null;
+        this.macos = null;
+    }
+
+    learn(this: mut<Link>, fact: ForeignFact): void {
+        if (fact.name === "foreignSymbol") this.symbol = fact.value;
+        else if (fact.name === "foreignAbi") this.abi = fact.value;
+        else if (fact.name === "foreignLinux") this.linux = fact.value;
+        else this.macos = fact.value;
+    }
+
+    stated(): boolean { return this.symbol !== null || this.abi !== null || this.linux !== null || this.macos !== null; }
+
+    checked(): ForeignLink | null {
+        const symbol = this.symbol;
+        const abi = this.abi;
+        if (symbol === null || abi === null || (this.linux === null && this.macos === null)) return null;
+        return new ForeignLink(symbol, abi, this.linux, this.macos);
+    }
+}
+
 // What is stated about the operation as a whole.
 class Whole {
+    link: Link;
     runtime: string | null;
     noResultCalls: boolean;
     reenters: boolean | null;
@@ -45,6 +77,7 @@ class Whole {
     thread: uint32 | null;
 
     constructor(item: Item) {
+        this.link = new Link();
         this.runtime = null;
         this.noResultCalls = false;
         this.reenters = null;
@@ -74,6 +107,7 @@ class Whole {
                 else if (fact.name === "deviceFeature") this.feature = fact.value;
                 else if (fact.name === "devicePlace") this.place = fact.value === "yes";
             }
+            else if (is<ForeignFact>(fact)) this.link.learn(fact);
             else if (is<RuntimeRole>(fact)) this.runtime = fact.key;
             else if (is<NoResultCalls>(fact)) this.noResultCalls = true;
             else if (is<Reenters>(fact)) this.reenters = fact.possible;
@@ -124,6 +158,7 @@ const noCalls = new Calls(false, false, false, false, false);
 
 // What is stated about one input.
 class Stated {
+    byteCount: uint32 | null;
     writes: Writes | null;
     keeps: boolean | null;
     escapes: boolean | null;
@@ -133,6 +168,7 @@ class Stated {
     values: List<AllowedValue>;
 
     constructor(item: Item, subject: Subject, input: uint32) {
+        this.byteCount = null;
         this.writes = null;
         this.keeps = null;
         this.escapes = null;
@@ -149,6 +185,7 @@ class Stated {
     private learn(this: mut<Stated>, row: Statement): void {
         const fact = row.fact;
         if (is<Writes>(fact)) this.writes = fact;
+        else if (is<ByteCount>(fact)) this.byteCount = fact.position;
         else if (is<Keeps>(fact)) this.keeps = fact.possible;
         else if (is<Escapes>(fact)) this.escapes = fact.result;
         else if (is<Accepts>(fact)) this.accepts = fact;
@@ -298,7 +335,7 @@ function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule 
     const empty = createList<AllowedValue>();
     const values = move(stated.values);
     stated.values = move(empty);
-    return new ParameterRule(writes, new Passing(retained, input.plain), condition, called, every ? null : move(values));
+    return new ParameterRule(writes, new Passing(retained, input.plain, stated.byteCount), condition, called, every ? null : move(values));
 }
 
 // Statements about the whole or about inputs that this operation does not have.
@@ -382,6 +419,33 @@ function markerSignature(item: Item, head: ExternalHead, types: Types, arity: ui
     return true;
 }
 
+function scalar(type: Kind): boolean {
+    return type.numeric() && !type.same(kindFloat16) && !type.same(kindBFloat16);
+}
+
+function foreignSignature(whole: Whole, head: ExternalHead, types: Types, arity: uint32): boolean {
+    const result = types.kind(types.resultType(head.signature));
+    const requires = whole.requires;
+    return !whole.device && whole.runtime === null && head.owner === null && head.receiver === null && arity === 0
+        && !whole.fails && whole.execution === null && whole.close === null && (whole.independent ?? false)
+        && !(whole.reenters ?? true) && requires !== null && is<Residual>(requires.condition)
+        && (result.same(kindVoid) || scalar(result)) && types.resultBinding(head.signature).access.value();
+}
+
+function foreignInput(types: Types, input: Input, stated: Stated): boolean {
+    const slot = input.position;
+    if (slot === null || stated.calls !== null || stated.accepts !== null || input.access.owned()) return false;
+    const type = types.parameterType(input.signature, slot);
+    const bytes = stated.byteCount;
+    if (bytes === null) return input.access.read() && scalar(types.kind(type));
+    if (bytes >= types.parameterCount(input.signature) || bytes === slot
+        || !types.kind(types.parameterType(input.signature, bytes)).same(kindUInt64)
+        || !types.kind(type).same(kindSlice) || !types.kind(types.argument(type, 0)).same(kindUInt8)
+        || (stated.escapes ?? true)) return false;
+    const writes = stated.writes;
+    return input.access.read() || (writes !== null && writes.success.changes() && !writes.error.changes());
+}
+
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
@@ -399,12 +463,14 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const count = types.parameterCount(signature);
     if (!reports.admitWork(chargeHeaders, count + 1, site) || !reports.admitWork(chargeHeaders, item.count(), site)) return null;
     const whole = new Whole(item);
+    const link = whole.link.checked();
     const requires = whole.requires;
     const independent = whole.independent;
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
     const arity = typeParameterCount(syntax, node);
     if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
+        || (whole.link.stated() && (link === null || !foreignSignature(whole, head, types, arity)))
         || !markerSignature(item, head, types, arity) || !deviceRule(whole, head, types, arity)
         || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
@@ -428,8 +494,9 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
         const calls = stated.calls;
+        const fits = link === null ? stated.byteCount === null : foreignInput(types, input, stated);
         const accepted = rule(types, input, move(stated));
-        if (accepted === null || (whole.device && calls !== null && calls.later)
+        if (!fits || accepted === null || (whole.device && calls !== null && calls.later)
             || (whole.runtime !== null && (accepted.condition !== null || accepted.limited()
                 || (input.access.owned() && accepted.retained !== (runtime !== "loop.slot" && (runtime !== "task.suspend" || slot !== 0)))
                 || (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store") || accepted.failure.changes()))))) {
@@ -442,7 +509,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (!valid || places === null) return null;
     const condition = requires.condition;
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place) : null;
-    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported);
+    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link);
     const failures = new Failures(whole.fails, whole.execution, whole.close);
     const effects = new OperationRule(failures, ends, independent, support, device, whole.runtime, whole.noResultCalls);
     const key = whole.runtime;
