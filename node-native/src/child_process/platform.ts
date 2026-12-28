@@ -98,7 +98,7 @@ async function monitor(
             try { entry.value.handler(); }
             catch (failure) { uncaught(move(failure)); }
         }
-        await reap(child, timeout);
+        await reap(move(child), timeout);
         owner.value.notify(owner.value.exit);
     } catch (error) {
         owner.value.failed(error.message);

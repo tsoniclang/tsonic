@@ -88,7 +88,7 @@ function deadline(child: NativeChild, timeout: uint32): Timeout | null {
     return setTimeout(move((): void => { expired(target); }), timeout);
 }
 
-export async function reap(child: NativeChild, timeout: uint32): Task<void> {
+export async function reap(child: owned<NativeChild>, timeout: uint32): Task<void> {
     const alarm = deadline(child, timeout);
     try {
         await childReady(child);
@@ -98,7 +98,7 @@ export async function reap(child: NativeChild, timeout: uint32): Task<void> {
     }
 }
 
-async function readAll(child: NativeChild, index: int32): Task<void> {
+async function readAll(child: owned<NativeChild>, index: int32): Task<void> {
     while (!readOutput(child, index)) await outputReady(child, index);
 }
 
@@ -111,9 +111,9 @@ export async function execFileNative(
     closeInput(child);
     const alarm = deadline(child, handle.timeout);
     try {
-        const done = reap(child, 0);
-        const output = readAll(child, 1);
-        const errors = readAll(child, 2);
+        const done = reap(copy(child), 0);
+        const output = readAll(copy(child), 1);
+        const errors = readAll(copy(child), 2);
         await move(output);
         await move(errors);
         await move(done);
