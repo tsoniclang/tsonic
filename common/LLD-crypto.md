@@ -133,7 +133,7 @@ unchanged. Only `engine.js.ts` re-exports `Engine` from `platform:hash`.
 Keep incremental hash and keyed prefixes in common code on C#.
 For complete inputs select `digest.csharp.ts`, `mac.csharp.ts` and
 `derive.csharp.ts`. Call HashData on the selected digest or HMAC.
-Own a copy of the keyed input for repeated signing. Use HKDF.DeriveKey
+Re-export the reusable Mac from keyed.ts. Use HKDF.DeriveKey
 and Rfc2898DeriveBytes.Pbkdf2 for their supported algorithms and
 the common derivation for MD5 where unsupported. Apply the common
 range checks before conversion, including for zero-length results.
@@ -200,3 +200,34 @@ Compile an installed client of each of `node:crypto`, `js:crypto`
 and `js:globals` against each native target. Check all three paths
 with the same source on JavaScript. Collect failures by target and
 program. The results do not imply timing guarantees.
+
+## 9. Complete messages
+
+Core decision A-2493 applies to digest, HMAC over one complete message,
+HKDF and PBKDF2. Keep Engine and the reusable Mac common. Put Mac in
+hash/keyed.ts. Re-export it from hash/mac.ts and its target forms.
+The separate mac(name, key, data) computes one tag. Use it for the
+extract step in the portable HKDF. Expansion can reuse prepared state.
+The other portable operations remain available without a host library.
+
+Use hash/limits.ts for both derivations. Check the HKDF info limit
+before the digest size and output limit. For PBKDF2 check the iteration
+and output limits before the digest name. Validate even for an empty
+result. Accept exactly the five canonical names of §1 at this boundary.
+An invalid name fails with ERR_CRYPTO_INVALID_DIGEST. Return a fresh
+empty list for zero output after validation.
+
+Select digest, mac and derive with the js and csharp target suffixes.
+Keep all signatures, error checks, thread properties and slice ranges.
+Each call may use a hash or keyed hash object only within that call.
+Return owned bytes. No platform operation retains the key or message.
+Record each selected file in the target inventory with the core
+decision, measurement and common vectors. Record platform calls with
+their exact typed inputs and the consuming production call.
+
+Run the same fixed vectors through digest and incremental updates,
+complete mac and reusable Mac, and both derivations. Include nonzero
+slice offsets, empty output and invalid lengths and names. Compare a
+64,000,000-byte SHA-256 message on each selected target with its own
+common Engine. Prepare the bytes before the measured calls. Reject
+any difference in results.
