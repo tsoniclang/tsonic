@@ -26,7 +26,7 @@
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Read the initial OS environment as ordered name=value strings captured before user code, independent of later executor changes.",
+        "reason": "Read initial name=value strings independently of later executor changes. A native map may collapse duplicate names and use its own enumeration order.",
         "demand": "common/src/process/context.ts#environment"
     }
 }
