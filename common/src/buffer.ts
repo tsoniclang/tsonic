@@ -2,6 +2,9 @@ import { encodingName } from "./text/encoding";
 import { decodeBuffer, encodeBytes } from "./text/base64";
 import { Utf8State, addUtf8, decodeUtf8, finishUtf8, replacement } from "./text/utf8";
 
+export const maximumTextLength: uint32 = 4294967295;
+export const maximumBufferLength: uint64 = 4294967295;
+
 export function isAsciiBytes(data: Slice<uint8>): boolean {
     for (const b of data) if (b > 127) return false;
     return true;
