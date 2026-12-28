@@ -171,3 +171,12 @@ resource usage, worker entry and status, signal and error tables, OS title,
 priority, terminal size, detached sessions and pipe ownership with the stream
 provider. Use the selected service for each missing operation only after its
 individual decision. Never add a local native method to bridge a gap.
+
+### 6.1. Shared time requests
+
+Read the four words of the [exact file time contract](../common/LLD.md#exact-file-times)
+only after common:fs/times.validatePairs succeeds. If either fraction requests
+now, sample DateTimeOffset.UtcNow once in Unix milliseconds, then construct
+one UTC DateTime at that millisecond for both requests. Interpret signed
+seconds independently of the fraction. Form both DateTime values before
+either write. Explicitly reject the unsupported no-follow route.
