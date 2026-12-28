@@ -86,6 +86,13 @@ when the isolated Node lookup reaches that exact real file (part 13 B9).
 Otherwise use its escaped path. Retain the installed resolution checks
 for ordinary package names.
 
+A package can have both Tsonic sources and its own JavaScript declarations.
+Resolve selected ids in the ordinary reader first. Only ids still without
+a reader binding may request an attached provider under section 8.
+Never infer the kind of declaration from the package identity. For
+`pkg/src/util/codec.js` the function of `codec.d.ts` is already supplied.
+Test an installed Tsonic package importing this file with no companion.
+
 Part 21 §7 protects the reader's inputs even for an unused import. Keep
 the spelling used before resolving a link. Register the declaration,
 its consulted type dependencies, source and package metadata through
