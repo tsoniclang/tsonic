@@ -12,7 +12,7 @@ function at(input: Slice<uint32>, i: uint32): uint32 {
 }
 
 function isSlash(c: uint32, special: boolean): boolean {
-    return c === "/".code || (special && c === "\\".code);
+    return c === char("/").code || (special && c === char("\\").code);
 }
 
 // A URL without a scheme, or with that of its base and without "//", for a base that is not a file.
@@ -23,7 +23,7 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
     if (slash && special && isSlash(at(input, start + 1), true)) {
         return parseAuthority(url, input, skipSlashes(input, start + 2));
     }
-    if (slash && at(input, start + 1) === "/".code) return parseAuthority(url, input, start + 2);
+    if (slash && at(input, start + 1) === char("/").code) return parseAuthority(url, input, start + 2);
     url.username = base.username;
     url.password = base.password;
     url.host = base.host;
@@ -35,9 +35,9 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
     url.segments = [...base.segments];
     if (start >= input.count) {
         url.query = base.query;
-    } else if (c === "?".code) {
+    } else if (c === char("?").code) {
         parseQuery(url, input, start + 1);
-    } else if (c === "#".code) {
+    } else if (c === char("#").code) {
         url.query = base.query;
         parseFragment(url, input, start + 1);
     } else {
@@ -49,7 +49,7 @@ function parseRelative(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
 
 function parseFileHost(url: mut<UrlRecord>, input: Slice<uint32>, start: uint32): boolean {
     let end = start;
-    while (end < input.count && !isSlash(input[end], true) && input[end] !== "?".code && input[end] !== "#".code) {
+    while (end < input.count && !isSlash(input[end], true) && input[end] !== char("?").code && input[end] !== char("#").code) {
         end += 1;
     }
     if (end - start === 2 && startsWithDriveLetter(input, start)) {
@@ -86,12 +86,12 @@ function parseInFolder(url: mut<UrlRecord>, base: UrlRecord, input: Slice<uint32
     url.query = base.query;
     if (start >= input.count) return;
     const c = input[start];
-    if (c === "#".code) {
+    if (c === char("#").code) {
         parseFragment(url, input, start + 1);
         return;
     }
     url.query = null;
-    if (c === "?".code) {
+    if (c === char("?").code) {
         parseQuery(url, input, start + 1);
         return;
     }
@@ -111,13 +111,13 @@ function parseFile(url: mut<UrlRecord>, base: UrlRecord | null, input: Slice<uin
 // A URL that has a scheme, from the character after ':'.
 function parseAbsolute(url: mut<UrlRecord>, base: UrlRecord | null, input: Slice<uint32>, start: uint32): boolean {
     if (url.scheme === "file") return parseFile(url, base, input, start);
-    const doubled = at(input, start) === "/".code && at(input, start + 1) === "/".code;
+    const doubled = at(input, start) === char("/").code && at(input, start + 1) === char("/").code;
     if (isSpecial(url.scheme)) {
         if (base !== null && base.scheme === url.scheme && !doubled) return parseRelative(url, base, input, start);
         return parseAuthority(url, input, skipSlashes(input, start));
     }
     if (doubled) return parseAuthority(url, input, start + 2);
-    if (at(input, start) === "/".code) parsePath(url, input, start + 1, false);
+    if (at(input, start) === char("/").code) parsePath(url, input, start + 1, false);
     else parseOpaquePath(url, input, start);
     return true;
 }
@@ -126,7 +126,7 @@ function withoutScheme(base: UrlRecord, input: Slice<uint32>): UrlRecord | null 
     let url = new UrlRecord(base.scheme);
     const opaque = base.opaque;
     if (opaque !== null) {
-        if (at(input, 0) !== "#".code) return null;
+        if (at(input, 0) !== char("#").code) return null;
         url.opaque = opaque;
         url.query = base.query;
         parseSuffix(url, input, 0);

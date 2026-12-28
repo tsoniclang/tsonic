@@ -1,4 +1,4 @@
-import { blocking } from "../tasks/blocking";
+import { pooled } from "../threads";
 import { coding, Coding, Options, Delivery } from "./options";
 import { Input } from "./input";
 import { Deflate } from "./deflate";
@@ -101,7 +101,7 @@ function collect(request: owned<Request>): uint8[] {
 
 export function task(codec: owned<Codec>, data: owned<uint8[]>): Task<uint8[]> {
     const request: Request = { codec: move(codec), data: move(data) };
-    return blocking(move(request), collect);
+    return pooled<uint8[]>(() => collect(move(request)));
 }
 
 function advance(state: owned<Codec>): Codec {
@@ -113,5 +113,5 @@ function advance(state: owned<Codec>): Codec {
 export function step(state: owned<Codec>, data: owned<uint8[] | null>, final: boolean): Task<Codec> {
     let codec = move(state);
     if (data !== null) codec.put(move(data), final);
-    return blocking(move(codec), advance);
+    return pooled<Codec>(() => advance(move(codec)));
 }

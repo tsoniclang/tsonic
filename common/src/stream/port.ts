@@ -4,7 +4,7 @@ import { type Endpoint, close, standard } from "platform:io";
 import { ready } from "../executor/broker";
 import { read, write } from "../io";
 import { open } from "platform:fs";
-import { blocking } from "../tasks/blocking";
+import { pooled } from "../threads";
 import { Waiters } from "../streams/wait";
 import { advanceWrite } from "../stream";
 import { FileRequest, Source, Port, Range, fileRequest as fileSource, standard as standardSource, pipe } from "./native";
@@ -59,7 +59,7 @@ function openJob(request: owned<FileRequest>): Endpoint {
 
 async function opening(stream: owned<NativeStream>, port: owned<Port>, request: owned<FileRequest>): Task<void> {
     try {
-        const endpoint = await blocking<FileRequest, Endpoint>(move(request), openJob);
+        const endpoint = await pooled<Endpoint>(() => openJob(move(request)));
         if (port.opened()) {
             using guard = stream.handle.value.lock();
             guard.value = endpoint;
@@ -92,7 +92,7 @@ function readJob(job: owned<ReadJob>): uint8[] {
 async function reading(stream: owned<NativeStream>, port: owned<Port>): Task<void> {
     try {
         const job = new ReadJob(stream.endpoint(), port.readRange());
-        const bytes = await blocking<ReadJob, uint8[]>(move(job), readJob);
+        const bytes = await pooled<uint8[]>(() => readJob(move(job)));
         if (port.deliver(move(bytes), null)) stream.release();
     } catch (error) {
         if (port.failedFile(error.message)) stream.release();
@@ -215,7 +215,7 @@ export async function writePort(port: owned<NativePort>, data: owned<uint8[]>): 
         const count = data.count;
         const job = new WriteJob(endpoint, move(data), port.state.beginWrite());
         try {
-            await blocking<WriteJob, void>(move(job), writeJob);
+            await pooled<void>(() => writeJob(move(job)));
             port.state.checkWrite();
             port.state.wroteFile(count);
         } catch (error) {

@@ -14,6 +14,11 @@ list replaces the defaults. Import every other language name from its
 home module in the file that uses it, including decorators and compile
 time operations. Preserve local bindings, native imports and field names.
 
+Convert a single-character text literal with `char` before reading its
+numeric code, including escaped characters. For example, compare the
+digit with `char("0").code`. Keep the selected width and preserve the
+existing cursor behavior.
+
 Each step over text supplies one `char`. Read `.code` when the consumer
 takes a scalar number. Keep the original order, one advance per character,
 and the original byte and position accounting. A loop that only counts

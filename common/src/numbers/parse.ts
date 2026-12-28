@@ -24,8 +24,8 @@ class Decimal {
     }
 
     negative(this: mut<Decimal>): boolean {
-        if (this.take("-".code)) return true;
-        this.take("+".code);
+        if (this.take(char("-").code)) return true;
+        this.take(char("+").code);
         return false;
     }
 
@@ -33,10 +33,10 @@ class Decimal {
         const first = this.at;
         while (true) {
             const code = this.at.code ?? 0;
-            if (code < "0".code || code > "9".code) return first !== this.at;
+            if (code < char("0").code || code > char("9").code) return first !== this.at;
             this.at = this.at.next() ?? this.at;
             if (fraction) this.scale -= 1;
-            const digit = code - "0".code;
+            const digit = code - char("0").code;
             if (this.kept === 0 && digit === 0) continue;
             if (this.kept === 768) {
                 this.scale += 1;
@@ -50,17 +50,17 @@ class Decimal {
 
     read(this: mut<Decimal>): boolean {
         if (!this.digits(false)) return false;
-        if (this.take(".".code) && !this.digits(true)) return false;
-        if (this.take("e".code) || this.take("E".code)) {
+        if (this.take(char(".").code) && !this.digits(true)) return false;
+        if (this.take(char("e").code) || this.take(char("E").code)) {
             const minus = this.negative();
             const first = this.at;
             let power: int64 = 0;
             while (true) {
                 const code = this.at.code ?? 0;
-                if (code < "0".code || code > "9".code) break;
+                if (code < char("0").code || code > char("9").code) break;
                 this.at = this.at.next() ?? this.at;
                 // Beyond the largest possible cancellation by a uint32 text length.
-                if (power < 10000000000) power = power * 10 + int64(code - "0".code);
+                if (power < 10000000000) power = power * 10 + int64(code - char("0").code);
             }
             if (first === this.at) return false;
             this.scale += minus ? -power : power;

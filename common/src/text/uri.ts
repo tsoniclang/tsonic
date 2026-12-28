@@ -3,18 +3,18 @@ import { addUtf8 } from "./utf8";
 import { leadSurrogate, pairedCharacter, trailSurrogate } from "./utf16";
 
 function isLetterOrDigit(c: uint32): boolean {
-    return (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code) || (c >= "0".code && c <= "9".code);
+    return (c >= char("a").code && c <= char("z").code) || (c >= char("A").code && c <= char("Z").code) || (c >= char("0").code && c <= char("9").code);
 }
 
 // The characters that have a meaning in a URI, which encodeURI and decodeURI leave as they are.
 function isReserved(c: uint32): boolean {
-    return c === ";".code || c === ",".code || c === "/".code || c === "?".code || c === ":".code || c === "@".code
-        || c === "&".code || c === "=".code || c === "+".code || c === "$".code || c === "#".code;
+    return c === char(";").code || c === char(",").code || c === char("/").code || c === char("?").code || c === char(":").code || c === char("@").code
+        || c === char("&").code || c === char("=").code || c === char("+").code || c === char("$").code || c === char("#").code;
 }
 
 function isMark(c: uint32): boolean {
-    return c === "-".code || c === "_".code || c === ".".code || c === "!".code || c === "~".code || c === "*".code
-        || c === "'".code || c === "(".code || c === ")".code;
+    return c === char("-").code || c === char("_").code || c === char(".").code || c === char("!").code || c === char("~").code || c === char("*").code
+        || c === char("'").code || c === char("(").code || c === char(")").code;
 }
 
 function textOf(bytes: Slice<uint8>): string {
@@ -68,8 +68,8 @@ function addUnitEscape(out: mut<uint8[]>, unit: uint32): void {
 export function escape(text: string): string {
     let out: uint8[] = [];
     for (const c of text) {
-        if (isLetterOrDigit(c.code) || c.code === "@".code || c.code === "*".code || c.code === "_".code || c.code === "+".code
-            || c.code === "-".code || c.code === ".".code || c.code === "/".code) {
+        if (isLetterOrDigit(c.code) || c.code === char("@").code || c.code === char("*").code || c.code === char("_").code || c.code === char("+").code
+            || c.code === char("-").code || c.code === char(".").code || c.code === char("/").code) {
             out.add(uint8(c.code));
         } else if (c.code < 256) {
             addEscape(out, uint8(c.code));
