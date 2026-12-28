@@ -218,3 +218,54 @@ missing path, an embedded zero, equal sampled times, a negative second,
 invalid fractions, the volume counters and the original OS error number.
 The checked descriptions of the Unix extensions and libc record loans
 must be available to build these functions.
+
+## 11. Clock, credentials, process signals and limits
+
+Use `libc` from rust-lang for the individual OS operations below.
+Use part 6A of the Rust writer. Keep each unsafe acknowledgement
+inside the typed function with its exact arguments. No pointer is
+retained. On the documented failure return capture last_os_error
+immediately and throw that native error. Preserve kind and number.
+
+* clock_gettime writes one initialized timespec. Use CLOCK_REALTIME
+  for epoch time, CLOCK_MONOTONIC for intervals. Check §2 bounds.
+* kill takes an exact pid and signal including zero. Return true on
+  success. A failed call is an error. Keep user validation in common.
+* setuid, seteuid, setgid and setegid each receive one numeric identity.
+  Keep real and effective changes separate. Check the result of each.
+* getgroups with capacity zero reports the count. Supply an initialized
+  mutable gid range of the checked count on the second call. Never
+  expose unwritten entries. A smaller result shrinks the list. A
+  concurrent growth can fail. setgroups reads the whole ordered vector
+  once. initgroups reads a live CString and the supplied extra group.
+* getrlimit reads the address-space limit into one initialized rlimit.
+  Infinity gives null. Reject a finite value outside the signed range.
+* A priority read clears the calling thread's errno immediately before
+  getpriority. A result of -1 fails only with nonzero errno. A change
+  calls setpriority once. Never read the priority back to infer success.
+* Change a file mask only on a request to set it. Reading must not
+  temporarily alter the permissions of files another thread can create.
+
+Check both identities, zero groups, concurrent group changes, a missing
+process, a permission error, negative priority, a finite zero limit,
+infinity and overflow. Observe clock behavior under §5. Run credential,
+signal and mask changes only in isolated child processes.
+
+## 12. Transfers
+
+In `src/io.ts` keep a lease until after each system call, on either
+outcome. The caller supplies an already initialized exclusive byte
+slice to read or pread and a read slice to write or pwrite. Select the
+offset variant only on an explicit position. Use exactly the slice
+count as bytes, starting at its actual first element, including for a
+subslice. A nonnegative return is the count transferred. Propagate
+errors immediately as in §11. No loop, seek, resizing of a borrowed
+buffer, decoding of a status string or buffering of standard streams.
+
+poll takes initialized descriptors and requested directions from live
+leases in the same order. All leases outlive the wait. Compute a single
+saturating deadline, round a positive remainder up to milliseconds and
+honor the original timeout on the first call. After EINTR retry even if
+the remainder is zero. Keep negative waits indefinite. Check every
+nonzero returned event mask, including descriptor errors. Test §8 with
+multiple claims on one endpoint and a partial read into a larger buffer.
