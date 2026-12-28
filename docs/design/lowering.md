@@ -123,7 +123,7 @@ Use the form of each closed arm in [part 2](lld/02-values.md#4-absence-and-union
 
 ## 24. Modular arithmetic
 
-Only a wrapping 64-bit or 128-bit sum or difference may absorb the final reduction of a nested wrapping sum, difference or product of the same domain. Require P24 placement inside that operand and an unnamed, unobserved temporary. For `a * b + c` use `BigInt.asIntN(64, a * b + c)` on signed inputs. Unsigned inputs use asUintN. These operations preserve congruence modulo 2⁶⁴. A product always takes reduced inputs. The magnitude of a partial sum of n products is less than n times 2¹²⁸. Do not grow intermediates by successive multiplies. Reduce before a shift, division, remainder, comparison, checked operation, conversion, storage or any other use. Keep all operand and check order.
+Only a wrapping 64-bit or 128-bit sum or difference may absorb the final reduction of a nested wrapping sum, difference or product of the same domain. Require P24 placement inside that operand and an unnamed, unobserved temporary. For `a * b + c` use `BigInt.asIntN(64, a * b + c)` on signed inputs. Unsigned inputs use asUintN. These operations preserve congruence modulo 2⁶⁴. A product always takes reduced inputs. For width w the magnitude of a partial sum of n products is less than n times 2^(2w). Do not grow intermediates by successive multiplies. Reduce before a shift, division, remainder, comparison, checked operation, conversion, storage or any other use. Keep all operand and check order.
 
 ## 25. Language errors
 
