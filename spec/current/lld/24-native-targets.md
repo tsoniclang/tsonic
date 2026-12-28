@@ -245,6 +245,8 @@ The destination is the skipped slot for a gap, the tail slot for a tail and null
 
 **Storage permissions.** Read the following must facts on this body. A failed proof requires the general representation. For each operation read locality and frame containment, for each slot its unique maker and for each call its frame body. For each body read the exact recursion group. The optional unique maker and frame body are absent without proof.
 
+Use `ClosureBuild.exclusive` at construction to choose the access the invocation needs to its own environment. Keep `ValueTarget.exclusive` at a call through a possibly joined function. Neither capture storage mode alone nor a rescan of the callee decides invocation access.
+
 For a `ClosureBuild`, for an `InterfaceBuild` that owns its object, and for a `Call` whose result is a task or a sequence. `inside` means that one place in the storage of the running function is enough for the environment, the object or the frame:
 
 1. **It does not outlive the function.** Its value is only in slots of this body. It gets there by the operation itself, or by a `Write`, a `Move` or a `Widen` of the whole slot. Every other operation that takes it lets it leave: a return, a capture, a field, an element, an owned input of a call. So does a `Copy`, and a loan for change of the slot that goes to somebody who could put it elsewhere. A loan for change does not count if it is only used to call the function value, or as the receiver of a function of the interface. A loan for reading does not either, because it ends before the slot does.
