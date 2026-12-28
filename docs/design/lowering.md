@@ -1293,3 +1293,52 @@ again. The common loop alone decides when to invoke the suppliers.
 Check two waits in one entry, a local across both, normal and
 throwing completion, and disposal of an unreferenced pending wait.
 Keep the ordinary one-turn entry free of this storage.
+
+### 34.6. A subscription and its delivery
+
+Select `task.suspend` through the checked executor plan of shared
+parts 9, 21 and 24. Use its current, subscribe, cancel, port and
+post instances and the published incoming callback types. Never
+look up a library function by spelling. Both source overloads
+consume register and detach once. Supply an absent live question
+for the two-input form, otherwise transfer the question into the
+selected optional type. Subscribe owns registration, readiness,
+the live question, detach and its failure, and cancellation. A
+throw from subscribe returns no task. A timer is ordinary library
+code above this operation.
+
+For a single entry coroutine whose void waits come from this
+provider, use a move-only pair of numbers for each delivered task.
+One is the cancellation ticket returned by subscribe. The other
+identifies its result, which needs a name before subscribe can
+take the delivery function. Issue increasing nonzero UInt64 names
+within this executor. Stop before reuse. Only the checked delivery
+function type needs a field for this number. Ordinary suppliers
+store zero. Use a private supplier number after the ordinary ones.
+Its only capture is the number. It owns no native address.
+
+Keep completed answers by result number in executor storage.
+Presence means delivered, including a successful absent error.
+A pending entry has one current wait. Store its result number and
+the consumer ticket from current. A delivery puts the owned error
+or absence into the table before posting that ticket through the
+checked port. Never post for a different result. A completed
+unobserved task can be awaited later without a second post.
+The common subscription is taken before delivery and cancellation
+removes it before calling detach, so no callback can repopulate
+a retired answer. None of these records schedules a turn.
+
+Consume the task into the entry's pending position on await.
+Save the checked continuation before suspension. On delivery take
+the answer once and raise its error at the original await site.
+On abandonment discard any stored answer and cancel the matching
+ticket. Clear the pending position before any reentrant close.
+Use the same disposal for a task dropped before await. Select no
+native pending frame for a suspension. Do not substitute this
+representation for other task producers or other result types.
+
+Exercise an installed program with two timer waits, synchronous
+notification, a failure through delivery, close before completion
+and a wait with no live claim. Inspect the checked entries and the
+user callback using the same type. Check that an empty entry and
+a program without subscriptions acquire none of this machinery.
