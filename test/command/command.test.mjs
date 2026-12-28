@@ -77,8 +77,9 @@ test("new writes only Tsonic files and points to manual setup", () => {
         assert.deepEqual(readdirSync(join(at, "src")), [library ? "index.ts" : "main.ts"]);
         const settings = JSON.parse(readFileSync(join(at, "tsconfig.json"), "utf8"));
         assert.deepEqual(settings.compilerOptions.moduleSuffixes, [".mojo", ""]);
-        assert.deepEqual(settings.compilerOptions.paths["node:*"], ["./node_modules/@tsonic/node-native/types/*"]);
-        assert.deepEqual(settings.compilerOptions.paths["js:*"], ["./node_modules/@tsonic/globals-native/types/*"]);
+        assert.deepEqual(settings.compilerOptions.paths, {
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
+        });
     }
 });
 test("new keeps the existing platform project", () => {
