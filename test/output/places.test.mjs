@@ -558,3 +558,29 @@ test("a checked local loan retains its chosen element when the index changes", (
     assert.match(body, /= &mut .+\[\w+ as usize\]/);
     assert.doesNotMatch(body, /&raw|\*mut i32|unsafe \{/);
 });
+
+test("a failed constructor ends either the installed field or the assembled receiver", () => {
+    const { body } = example(`
+        class Part {
+            value: int32;
+            constructor(n: int32) { this.value = n; }
+            @drop close(this: mut<this>): void { this.value += 1; }
+        }
+        function check(n: int32): int32 { return 12 / n; }
+        class Pair {
+            first: Part;
+            second: int32;
+            constructor(n: int32) {
+                this.first = new Part(n);
+                this.second = check(n);
+                check(n);
+            }
+        }
+        export function read(n: int32): int32 {
+            const pair = new Pair(n);
+            return pair.second;
+        }`);
+    assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
+    assert.match(body, /Release::release\(part\d+\)/);
+    assert.match(body, /Release::release\(crate::tsonic_types::T\d+ \{/);
+});

@@ -93,9 +93,9 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): List<Reta
         const step = code.release(new Id<Release>(i));
         const root = code.body.place(step.place).root;
         if (!is<Id<Slot>>(root)) continue;
-        if (frame.building(root) && frame.assembled) continue;
         const explicit = frame.layout.releasing.has(step.type) && !emptyEnvironment(code, step.place);
-        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual || explicit) {
+        const storage = frame.building(root) ? !frame.assembled : tree.bindings.at(frame.name(root)).manual;
+        if (storage || explicit) {
             appendRow<Retained>(kept, step.place);
         }
     }

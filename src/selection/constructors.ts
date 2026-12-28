@@ -1,9 +1,10 @@
-import type { Releasing } from "@program/targets/releasing";
+import type { Verified } from "@core/bodies/verified";
+import { Always, type Release } from "@core/bodies/release";
 import type { Program } from "@program/rows/program";
 import { Choose, Loop, Protect } from "@core/operations/control";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Slot } from "@core/storage/slot";
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { borrow, ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import type { OperationRow } from "@core/operations/operation";
@@ -14,9 +15,9 @@ export class ConstructionPlan implements ImplicitlyCopyable {
     readonly fields: uint32;
     readonly assembled: boolean;
 
-    constructor(body: Body, program: Program, releasing: Releasing, object: SlotId | null) {
+    constructor(code: Verified, program: Program, object: SlotId | null) {
         this.object = object;
-        const count = object === null ? null : separate(body, program, releasing, object);
+        const count = object === null ? null : separate(code, program, object);
         this.assembled = count !== null;
         this.fields = count === null ? 0 : count;
     }
@@ -25,9 +26,15 @@ export class ConstructionPlan implements ImplicitlyCopyable {
 // A field projection can already use its final local. A receiver passed as
 // a whole needs contiguous storage. Planned releases can likewise consume
 // the entire receiver on the edge immediately after its last field write.
-function separate(body: Body, program: Program, releasing: Releasing, object: SlotId): uint32 | null {
+function separate(code: Verified, program: Program, object: SlotId): uint32 | null {
+    const body: borrow<Body> = code.body;
     const type = body.slot(object).type;
-    if (releasing.has(type)) return null;
+    for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
+        const release = code.release(new Id<Release>(i));
+        if (is<Always>(release.when)) continue;
+        const root = body.place(release.place).root;
+        if (is<Id<Slot>>(root) && root.same(object)) return null;
+    }
     const fields = program.fieldsOf(type);
     if (fields === null) return null;
     const allOperations = body.operationCount();
