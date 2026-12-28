@@ -6,12 +6,11 @@ import { is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { emptyField, fieldAt, fieldRun, fieldName } from "../../layout/class.js";
+import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure, runtimePlaceas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
-import { intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels } from "../../tree/item.js";
 import { Deprecation, Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
@@ -19,13 +18,13 @@ import { Parameter, conventionEnd, conventionMake, conventionOwn, conventionRead
 import { reportConstructor } from "../adapters/fault.js";
 import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
-import { type ExpressionId, integer, member, reference } from "../frame/expression.js";
+import { type ExpressionId, member, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
 import { instanceBody } from "../routine.js";
 import { changesLoans, contentType, loopParameter, readsLoans, valueType, whichType } from "./typing.js";
 
-// The fields in the order of the program. A class without fields has one byte, so that every object has an address of its own.
+// The fields in the order of the program.
 function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>): IdList<StructField> {
     const count = fieldRun(link.program, type).count;
     let rows = new IdList<StructField>();
@@ -38,10 +37,6 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
         if (origin === null) continue;
         const old = link.program.attributes.find(origin, attrDeprecated);
         if (old !== null) notes.append(link.tree.notes.add(new Deprecation(position, field.name, link.program.attributes.text(old))));
-    }
-    if (count === 0) {
-        const nothing = link.plain(intrinsicUInt8);
-        rows.append(link.tree.fields.add(new StructField(emptyField, nothing)));
     }
     link.inside = false;
     return move(rows);
@@ -119,12 +114,6 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
         const object = link.tree.expressions.add(receiver);
         const target = member(link.tree, object, name);
         statements.append(link.tree.addStatement(new Assign(target, value)));
-    }
-    if (count === 0) {
-        const object = link.tree.expressions.add(receiver);
-        const target = member(link.tree, object, emptyField);
-        const nothing = integer(link.tree, 0);
-        statements.append(link.tree.addStatement(new Assign(target, nothing)));
     }
     const body = link.tree.block(statements);
     const parameters = link.tree.parameters.run(inputs);

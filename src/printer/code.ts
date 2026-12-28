@@ -220,7 +220,6 @@ export class Code {
 
     // `@fieldwise_init` makes the constructor of a struct that has none.
     structure(this: mut<Code>, item: StructItem): void {
-        if (item.fields.count === 0) throw new Error("A class without fields has one byte");
         const labels = item.labels;
         if (labels !== null) {
             if (labels.message !== null) this.annotation("@deprecated(", labels.message);
@@ -242,6 +241,10 @@ export class Code {
         structHead(this.text, item.form);
         this.text.out.depth += 1;
         this.fields(item);
+        if (item.fields.count === 0 && item.methods.count === 0) {
+            this.text.out.line();
+            this.text.out.text("pass");
+        }
         for (let position: uint32 = 0; position < item.methods.count; position += 1) {
             this.text.out.text("\n");
             this.text.out.line();

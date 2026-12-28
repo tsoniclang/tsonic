@@ -4,7 +4,7 @@ import { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import { Copy, type Write } from "@core/operations/transfer";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { emptyField, fieldRun, fieldName } from "../../layout/class.js";
+import { fieldRun, fieldName } from "../../layout/class.js";
 import type { Expression } from "../../tree/expression.js";
 import { kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -16,7 +16,7 @@ import { arm, placeSpot } from "../values/place.js";
 import { Assign, Evaluate, If } from "../../tree/statement.js";
 import { newObject, runtimeCall2 } from "../adapters/apply.js";
 import { elements, filled } from "../values/array.js";
-import { binary, type ExpressionId, integer, member, named, text } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, named, text } from "../frame/expression.js";
 import { type Frame, heldValue, Open, Result } from "../frame/frame.js";
 import type { Literals } from "../slots/literal.js";
 import { onward, still } from "../slots/moved.js";
@@ -28,17 +28,12 @@ import { widen } from "../values/union.js";
 import type { Variables } from "../slots/variable.js";
 import { view } from "../values/view.js";
 
-// In a constructor the fields are written one by one, and nothing begins. Only a class without fields has one byte to write.
-function begin(frame: mut<Frame>, source: Source, operation: Begin): void {
+// The source constructor initializes its actual fields. Begin only checks the destination.
+function begin(source: Source, operation: Begin): void {
     const object = source.object;
     if (object === null || !object.same(operation.result)) {
         throw new Error("Expected an object that is written as one call");
     }
-    if (fieldRun(source.program, operation.type).count !== 0) return;
-    const self = frame.variable(object);
-    const place = member(frame.link.tree, self, emptyField);
-    const nothing = integer(frame.link.tree, 0);
-    frame.statement(new Assign(place, nothing));
 }
 
 // The value of one field of an object that is written with all fields at once. It is an open expression until the object is.
@@ -68,7 +63,7 @@ export function complete(frame: mut<Frame>, source: Source, variables: Variables
 }
 
 export function build(frame: mut<Frame>, source: Source, variables: Variables, operation: Build): void {
-    if (is<Begin>(operation)) return begin(frame, source, operation);
+    if (is<Begin>(operation)) return begin(source, operation);
     if (is<Widen>(operation)) return widen(frame, source, variables, operation);
     if (is<InterfaceBuild>(operation)) return view(frame, source, variables, operation);
     if (is<Join>(operation)) {

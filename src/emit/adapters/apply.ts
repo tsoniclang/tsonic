@@ -1,13 +1,12 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, type mut, type owned, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { emptyField } from "../../layout/class.js";
 import { runtimeAcknowledgedindex, runtimeAddressof, runtimeLend, runtimeLendmaybe, runtimeLendmaybebox, runtimeLendmut, runtimeLendstate,
     type RuntimeName, runtimeObjectof, runtimePlaceas, runtimePlaceat, runtimeSharedvalue, runtimeUnionarm, runtimeViewarray, runtimeViewlist } from "../../runtime/catalog.js";
 import { type Expression, Invoke, Load, Member, Subscript, Receiver, Reference, Specialize } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
-import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, named, reference, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke, invoke0, invoke1, invoke2, invoke3, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { valueType, whichType } from "../types/typing.js";
 
@@ -115,12 +114,7 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
 
 // Point(x=a, y=b), an object with all its fields
 export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
-    let inputs = move(fields);
-    if (inputs.count() === 0) {
-        const nothing = integer(link.tree, 0);
-        inputs.append(named(link.tree, emptyField, nothing));
-    }
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
-    return invoke(link.tree, callee, inputs);
+    return invoke(link.tree, callee, fields);
 }

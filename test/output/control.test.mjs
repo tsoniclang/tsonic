@@ -460,3 +460,27 @@ test("ordered text parts retain widths, spelling, aliasing and failure order", (
     assert.doesNotMatch(entry, /import (?:join|piece|digits|truth)\b/);
     assert.equal(runOutput(files, "ordered-text"), "");
 });
+
+test("empty classes keep constructor effects and distinct nominal arms", () => {
+    const source = `
+class First implements ImplicitlyCopyable {}
+class Second implements ImplicitlyCopyable {}
+class Counted {
+    constructor(count: mut<uint32>) { count += 1; }
+}
+function first(value: First | Second): boolean { return is<First>(value); }
+export function main(): void {
+    let count: uint32 = 0;
+    const value = new Counted(count);
+    let rows: First[] = [];
+    rows.add(new First());
+    rows.add(new First());
+    if (count !== 1 || rows.count !== 2 || !first(rows[1]) || first(new Second())) throw new Error("empty");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(entry, /struct First[^:]*:\s+pass/);
+    assert.doesNotMatch(entry, /\bnothing\b/);
+    assert.equal(runOutput(files, "empty-classes"), "");
+});

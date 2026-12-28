@@ -224,13 +224,13 @@ test("prelude names get aliases only where declarations need them", () => {
     assert.equal(lines.filter(row => row.startsWith("from std.prelude import ")).length, 1);
 });
 
-test("a struct without fields is rejected", () => {
-    assert.throws(() => {
-        const b = api.createBuilder();
-        const empty = api.nameBinding(b, "Empty");
-        api.structItem(b, empty);
-        api.print(b);
-    }, /A class without fields has one byte/);
+test("an empty type keeps its constructor and has no synthetic field", () => {
+    const b = api.createBuilder();
+    const empty = api.nameBinding(b, "Empty");
+    api.structItem(b, empty);
+    const code = api.print(b);
+    assert.match(code, /@fieldwise_init\s+struct Empty[^:]*:\s+pass\s*$/);
+    assert.doesNotMatch(code, /var nothing/);
 });
 
 test("Mojo constructs and reads printed struct values", () => {

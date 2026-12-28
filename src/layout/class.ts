@@ -32,6 +32,3 @@ export function fieldName(program: Program, type: TypeId, name: string): string 
     if (name !== "copy" && name !== "release" && name !== "Error" && !startsAt(name, 0, "__") && !startsAt(name, 0, "field_")) return name;
     return ownStruct(program, type) ? concat("field_", name) : name;
 }
-
-// The field that gives an object without fields an address of its own.
-export const emptyField = "nothing";
