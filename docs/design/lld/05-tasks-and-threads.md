@@ -132,8 +132,8 @@ context to preserve affinity.
 Every application enters through `Loop.MainProgram`, even for synchronous
 `main`. For each library entry use part 24, Call dependencies. Take the
 union of `startsTask` and `uses(constants, externals)`. Select only linked
-C# source operations bound to the program thread, including the default
-when rules are absent. Only `Host.Run` establishes that thread for a library.
+C# source operations whose checked thread rule requires the program thread.
+Only `Host.Run` establishes that thread for a library.
 Source operations with `thread: "any"`, assembly members and static constants
 add no demand. Include indirect calls and outward ends through these answers.
 
@@ -418,9 +418,9 @@ identity uses the live thread, independent of managed task ids. Never infer
 
 Use the single answer from §5 to publish `Host.Run(Func<Task>)` if any
 export needs it, check `Loop.Current` before each such entry and refuse
-its C export. The thread-static loop belongs to this library. A foreign
-context or another library's loop fails before any effect and the error
-names `Host.Run`. A pure sibling can run outside the scope. Invoke once,
+its C export. At entry the current SynchronizationContext must be this
+library's live thread-static loop. Even a replacement inside the scope
+fails before any effect and names `Host.Run`. Pure siblings need no scope. Invoke once,
 pump on that thread, propagate failure and release in finally. Reject
 nested pumps and exclude incompatible callbacks under LINK10.
 
