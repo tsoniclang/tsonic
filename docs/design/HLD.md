@@ -33,6 +33,9 @@ the platform. Neither adds operations, permissions or exits.
 
 [Part 1](lld/01-output.md#6-names) groups generated
 methods by source module and splits large files at member boundaries.
+Preserve authored identifiers with exact spelling and case on declarations
+and uses. Escape C# keywords. Suffix only a real collision. Generated
+details have separate identities. Imported CLR names retain their spelling.
 The compiler project disables the trim, AOT and single-file analyzers,
 while NativeAOT publication retains the IL checks.
 
