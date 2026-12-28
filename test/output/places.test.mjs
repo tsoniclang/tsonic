@@ -233,7 +233,7 @@ test("record stores keep source order through failure of the second argument", (
             } catch (e) { return log; }
         }`);
     assert.match(body, /= crate::tsonic_types::T\d+ \{ field\d: \w+, field\d: \w+ \}/);
-    assert.doesNotMatch(body, /Space::|\.write\(|\.read\(/);
+    assert.doesNotMatch(body, /Space::|\.write\(|\.read\(|\.field\d+ = /);
     checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
 });
 

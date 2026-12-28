@@ -235,7 +235,12 @@ export class Uses {
             const op = code.body.row(id).operation;
             if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) continue;
             const run = construction(program, code, stays.outline, id);
-            if (run !== null) runs.insert(id.position, 0, run.count());
+            if (run === null) continue;
+            runs.insert(id.position, 0, run.count());
+            for (let i: uint32 = 0; i < run.count(); i += 1) {
+                const store = run.at(i);
+                runs.insert(store.operation.position, 1, store.field);
+            }
         }
         this.runs = move(runs);
         this.stays = move(stays);
@@ -266,6 +271,8 @@ export class Uses {
     }
 
     fieldsAt(begin: OperationId): uint32 | null { return this.runs.lookup(begin.position, 0); }
+
+    literalField(write: OperationId): uint32 | null { return this.runs.lookup(write.position, 1); }
 
     condition(code: Verified, loop: OperationId): LoopGuard | null {
         return guard(code, this.placement, loop);

@@ -351,6 +351,9 @@ export class Ending {
                 this.flags.on(tree, this.plan, id, out);
                 if (!this.plan.work(id)) continue;
                 if (is<Install>(work)) {
+                    // A granted FirstStore contributes its input to the literal.
+                    // Its flag changes above still belong to this action.
+                    if (this.frame.uses.literalField(work.write) !== null) continue;
                     const held = at.held;
                     if (held !== null && held.write.same(work.write)) {
                         const target = tree.dereference(held.address);

@@ -1,4 +1,4 @@
-import { assemble, emptyValue } from "./values/build.js";
+import { Fields, emptyValue } from "./values/build.js";
 import { Literal } from "../tree/literal.js";
 import type { Prefixes } from "./operations/prefix.js";
 import { internal } from "../selection/diagnostic.js";
@@ -114,17 +114,18 @@ export class Writer {
                 const reason = this.write(tree, op.body, this.outline.inside(id), out);
                 if (reason !== null) return reason;
             } else if (is<Write>(op)) {
-                const grow = this.prefixes.replace(tree, this.frame, program, code, id);
-                if (grow !== null) out.append(grow);
-                this.ending.paths(tree, replacements(code, id), false, out);
+                this.replace(tree, id, out);
             } else if (is<Begin>(op)) {
                 const count = this.frame.uses.fieldsAt(id);
                 if (count !== null && count > 0) {
                     this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
-                    let stores = new IdList<Statement>();
-                    const reason = this.rows(tree, block, i + 1, i + count + 1, stores);
-                    if (reason !== null) return reason;
-                    out.append(assemble(tree, program, this.frame, op, stores));
+                    let fields = new Fields();
+                    for (let j: uint32 = 1; j <= count; j += 1) {
+                        const write = code.body.operation(block, i + j);
+                        const reason = this.field(tree, write, fields);
+                        if (reason !== null) return reason;
+                    }
+                    fields.assemble(tree, program, this.frame, op, out);
                     i += count;
                     continue;
                 }
@@ -140,6 +141,28 @@ export class Writer {
             }
             this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
         }
+        return null;
+    }
+
+    private replace(tree: mut<Tree>, id: OperationId, out: mut<IdList<Statement>>): void {
+        const code: borrow<Verified> = this.ending.code;
+        const grow = this.prefixes.replace(tree, this.frame, this.ending.program, code, id);
+        if (grow !== null) out.append(grow);
+        this.ending.paths(tree, replacements(code, id), false, out);
+    }
+
+    private field(tree: mut<Tree>, id: OperationId, fields: mut<Fields>): Refusal | null {
+        const code: borrow<Verified> = this.ending.code;
+        const program: borrow<Program> = this.ending.program;
+        const row = code.body.row(id);
+        const op = row.operation;
+        const field = this.frame.uses.literalField(id);
+        if (field === null || !is<Write>(op)) return internal("a construction input", siteOf(program, row.origin));
+        this.replace(tree, id, fields.work);
+        const value = taken(tree, this.frame, program, op.value);
+        if (value === null) return internal("a field operand", siteOf(program, row.origin));
+        fields.input(field, value);
+        this.ending.paths(tree, starts(code, id, wayCompleted), false, fields.work);
         return null;
     }
 
