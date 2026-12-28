@@ -36,3 +36,9 @@ Place each provider directly under libs using the unscoped package name. Keep sh
 ## Dependency direction
 
 The common package is the bottom layer. It imports no other package. Its own platform needs are resolved through the compiler's checked provision mechanism. Each private platform package depends on that same pinned common version. A public provider depends on common and on the target suppliers it uses. A compiler wrapper pins common and the supplier for its own target. Keep the contract data in the repository for verification. Do not distribute it as package content.
+
+## Demand for private operations
+
+Begin with the public operation or the actual language runtime request. Write the behavior once in ets. The public providers own adaptation. Common owns shared behavior. At a system boundary, or when an exact native primitive exists, reuse the smallest sufficient checked operation. Only a real consumer justifies a contract. Only a contract with such a consumer justifies a target supplier. An approved host service also needs an actual caller. A package, implementation or planned feature cannot justify itself.
+
+Enforce this direction in repository checks. Begin the transition with an empty contract, platform and host set. Keep the shared ets and its public cases. Retire the previous catalogue and supplier packages together. Use history to recover a needed implementation after reviewing it against the new demand. Restore dependency edges only for actual suppliers. The supported roots are node:, js:, the language and its compiler provisions, json, memory, simd, pointers and gpu.
