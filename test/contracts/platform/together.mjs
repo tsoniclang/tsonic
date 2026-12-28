@@ -247,6 +247,7 @@ async function run() {
         throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
     }
     const platform = library(process.argv[2], "../../../service/producer/package.json");
+    if (withOS) assert(!platform.expected.includes(platform.names.entry(["os", "targetArchitecture"])));
     if (withEndpoints) checkReaders(process.argv[2], withNetwork);
     const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
     const linked = link(platform, outside, process.argv[4]);

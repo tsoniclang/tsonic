@@ -6,7 +6,7 @@ export type { MachineQuery } from "./system/queries";
 export type { Capacity, BootTime, Load } from "./bridge/queries";
 export type { VmPages, Account, CpuSample, InterfaceAddress, Interfaces } from "./bridge/os";
 export {
-    targetArchitecture, processors, accountDetails, networkSnapshot, kernelSnapshot, priority, vmPages, nativeCpus
+    processors, accountDetails, networkSnapshot, kernelSnapshot, priority, vmPages, nativeCpus
 } from "./bridge/os";
 
 export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {

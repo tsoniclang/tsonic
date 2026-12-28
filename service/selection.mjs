@@ -29,7 +29,7 @@ export const roots = {
     "src/bridge/rights.ts": ["channelPair", "sendHandles", "receiveHandles"],
     "src/system/context.ts": ["workingFolder", "environment", "adoptParent"],
     "src/os.ts": [
-        "targetArchitecture", "processors", "accountDetails", "networkSnapshot", "kernelSnapshot",
+        "processors", "accountDetails", "networkSnapshot", "kernelSnapshot",
         "priority", "vmPages", "nativeCpus"
     ],
     "src/bridge/queries.ts": ["capacity", "bootTime", "load"],

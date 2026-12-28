@@ -7,7 +7,7 @@ import { recordTag, tags } from "./tags.mjs";
 const span = ["buffer", "uint64"];
 const query = "bridge/queries";
 export const osEntries = [
-    ["os", "targetArchitecture", span], ["os", "processors", span],
+    ["os", "processors", span],
     ["os", "accountDetails", ["uint32", ...span]], ["os", "networkSnapshot", span],
     ["os", "kernelSnapshot", span], ["os", "priority", ["int32", ...span, ...span]],
     ["os", "vmPages", span], ["os", "nativeCpus", span],
@@ -89,9 +89,6 @@ export function checkOS(host, names, claim) {
         assert.equal(operation(...inputs, result, BigInt(size)), status, key);
         return status === 0 ? result : claim(result);
     };
-    const arch = read(call("targetArchitecture", [], 1));
-    assert.equal(arch.text(), { x64: "x86_64", arm64: "aarch64" }[process.arch]);
-    arch.finish();
     assert(call("processors").readUInt32LE() > 0);
     const kernel = read(call("kernelSnapshot", [], 1));
     assert.equal(kernel.text(), type());
