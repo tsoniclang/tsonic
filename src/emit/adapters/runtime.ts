@@ -8,7 +8,15 @@ import { plainType } from "../../layout/shape.js";
 import { type ExpressionId, invoke1, load, method0, method1, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
+// Lowering §23.2. A damaged installation is outside the catchable failure route.
+export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
+    const abort = link.library("std.os", "abort");
+    const callee = reference(link.tree, abort);
+    return invoke1(link.tree, callee, message);
+}
+
 export function runtimeExpression(link: mut<Link>, id: ExternalId, role: string, given: IdList<Expression>): ExpressionId {
+    if (role === "failure.damaged") return damaged(link, given.at(0));
     if (role === "target.linux") {
         const target = link.library("std.sys.info", "CompilationTarget");
         const name = reference(link.tree, target);

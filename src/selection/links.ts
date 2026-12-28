@@ -87,6 +87,7 @@ export class ArchiveLink implements ImplicitlyCopyable {
 }
 
 function operation(role: string): RuntimeLink | null {
+    if (role === "failure.damaged") return new RuntimeLink(role, nothing);
     if (role === "target.linux" || role === "pointer.read" || role === "pointer.write" || role === "pointer.offset") {
         return new RuntimeLink(role, nothing);
     }

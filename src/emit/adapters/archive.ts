@@ -14,9 +14,10 @@ import { operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Outcome, Parameter, TextName, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, invoke, invoke1, method0, reference, text } from "../frame/expression.js";
+import { binary, type ExpressionId, invoke, method0, reference, text } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, valueType } from "../types/typing.js";
+import { damaged } from "./runtime.js";
 import { plainInvoke } from "./view.js";
 
 // This is an installation or caller error. A no-failure callee cannot acquire a catchable exit.
@@ -24,10 +25,8 @@ function checkLength(link: mut<Link>, span: ExpressionId, count: ExpressionId): 
     const length = plainInvoke(link, intrinsicLen, span);
     const size = plainInvoke(link, intrinsicUInt64, length);
     const wrong = binary(link.tree, operatorNotEqual, size, count);
-    const abort = link.library("std.os", "abort");
-    const callee = reference(link.tree, abort);
     const message = text(link.tree, "Foreign byte count differs from span length");
-    const stop = invoke1(link.tree, callee, message);
+    const stop = damaged(link, message);
     let body = new IdList<Statement>();
     body.append(link.tree.addStatement(new Evaluate(stop, true)));
     const failure = link.tree.block(body);

@@ -50,7 +50,8 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
             files.type(new ExternalType(program, layout.form.external, layout), plan, options, output, at);
         } else if (is<Id<ExternalKey>>(key)) {
             const external = program.external(key);
-            if (external.rules.effects.runtime !== null) continue;
+            // Checked declarations have no companion file. Selection requires a verified archive for a symbol.
+            if (external.rules.effects.runtime !== null || external.rules.effects.foreign !== null) continue;
             const site = new ExternalSite(program, external);
             if (site.intrinsic) continue;
             const found = files.site(site, plan, output, at);
