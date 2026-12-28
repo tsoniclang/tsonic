@@ -355,6 +355,7 @@ export class FunctionLinks {
         }
         const role = effects.runtime;
         if (role === null) throw new Error("Expected a runtime role or archive symbol");
+        if (role === "process.slot") return "this target has no safe value for the whole process";
         const selected = operation(role);
         if (selected === null) return concat("No Mojo runtime operation for ", role);
         if (role === "failure.host") this.host = id;

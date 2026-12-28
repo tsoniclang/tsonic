@@ -628,3 +628,32 @@ test("a shared library exports the source C name", () => {
     assert.match(symbols.out, process.platform === "darwin" ? /\bT _tsonic_echo$/m : /\bT tsonic_echo$/m);
 });
 entryTests();
+
+test("a selected process slot reports the missing process owner at its use", () => {
+    const at = placed("process-slot", "test/command/hello", []);
+    writeFileSync(join(at, "src/store.ts"),
+        "export declare function keep<T extends Sendable & Shareable>(make: owned<() => T>): Shared<T>;\n");
+    writeFileSync(join(at, "src/store.rules.json"), JSON.stringify({
+        keep: {
+            runtime: "process.slot", callsThroughResult: "none", types: [{ takes: "any" }],
+            fails: true, reenters: true, thread: "any", requires: "nothing",
+            inputs: [{ keeps: false, calls: ["during"], accepts: "passes" }]
+        }
+    }));
+    const check = active => {
+        const source = `import { keep } from "./store";
+class State { readonly index: int32; constructor() { this.index = 1; } }
+function make(): State { return new State(); }
+function value(): int32 { const owner = keep<State>(make); return owner.value.index; }
+export function main(): void { ${active ? "value();" : ""} }
+`;
+        writeFileSync(join(at, "src/main.ts"), source);
+        return run(at, "check");
+    };
+    const unused = check(false);
+    assert.equal(unused.code, 0, unused.errors);
+    const used = check(true);
+    assert.notEqual(used.code, 0);
+    assert.match(used.errors, /src\/main\.ts:4:\d+ MOJO_LINK this target has no safe value for the whole process/);
+    assert.equal(existsSync(join(at, "out/mojo/start.mojo")), false);
+});
