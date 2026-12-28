@@ -57,10 +57,9 @@ compiler responsibilities. Preserve the full operating system failure.
 
 ## 3. Endpoints and network
 
-Use one Endpoint class carrying a Socket, a SafeFileHandle or a generated
-service identity. Never retain a Stream. The generator owns the token
-and its turn. Add the service arm when the checked binding is available.
-Message ports belong to that service. Adopt only standard descriptors
+Use one Endpoint carrying a Socket or a SafeFileHandle. Never retain
+a Stream. Message ports use the transferred socket pair. Adopt only
+standard descriptors
 or a checked one-time transfer under §12. An endpoint has a single
 retirement owner. Preserve the same managed resource across value copies.
 Compare sockets by the number assigned at publication in common.
@@ -184,8 +183,8 @@ and error interests. Preserve input order and repeated positions even
 when the platform collapses duplicate sockets. Split long waits into
 representable microsecond intervals measured against one Stopwatch
 deadline. Retry interrupted calls using the remaining time. A zero poll
-still makes a call. The service owns non-socket sets. Current consumers
-never construct mixed sets.
+still makes a call. Pass non-socket or mixed sets to one service wait under
+a live lease for each descriptor.
 
 ## 7. Process and system
 
@@ -250,20 +249,20 @@ These declarations do not supply that proof.
 
 ## 9. Generated service readers
 
-Use the [host generator](../host/LLD.md) for the exact module under
-src/host. Import or re-export the checked function and its nominal types.
+Use the [host generator](../host/LLD.md) for the exact module of the
+service: package. Import or re-export the checked function and its nominal types.
 There is one entry per selected operation. No duplicate status decoding,
 hidden call by name, handwritten native wrapper, or second wire layout.
 No service supplier is linked until the reader and checked shapes exist.
 
 * For child_process/system keep the generated Plan, Launch and Handle
-  layout. Only a service channel may enter a child plan. Publish every
+  layout. Lend the required channels for the duration of launch. Publish every
   returned port under the same Endpoint rules, including the exit port.
   Signal and reap by child identity. Process.Start does not provide this
   atomic set of file actions, credentials and channel transfers.
-* For worker_threads/native send and receive service channel identities
-  along with the byte payload. A local socket, file or numeric descriptor
-  cannot be transferred as a service right. No managed stream replacement.
+* For worker_threads/native send borrowed descriptors alongside the
+  bytes. Adopt each newly received right once, keeping its close guard
+  through all subsequent decoding and endpoint construction.
 * For fs/watch keep the registration owner and its signal port together.
   Use the service notification queue, preserving overflow and invalidation.
   A FileSystemWatcher callback alone has no such readiness endpoint.
@@ -280,16 +279,15 @@ No service supplier is linked until the reader and checked shapes exist.
   Bind target.linux by its checked zero-input boolean role. Both portable
   IL branches remain. OperatingSystem.IsLinux supplies the decision.
 
-The host reader owns a typed service token. Let it wrap returned tokens
-in the selected Endpoint and require the service arm for every argument
-including nested ones. Retain the turn. Never expose a raw descriptor or
-open by path again. For operations serving several resource kinds, dispatch
-on the backing of the Endpoint before selecting the .NET or host operation.
-Check a synchronous wait set for one backing kind before waiting. Direct
-service forwards use the same checked types and propagate the same failure,
-including code and caller place. The generator must retire any unpublished
-identity on decoding failure. All conversions depend on generated type
-availability, including the service token. No synthetic declaration.
+The .NET consumer takes one-time ownership of every transferred file,
+socket, pipe, watcher and child channel. For an operation on one of
+these resources the service receives a borrowed descriptor from the
+lease. Keep the registration and every lease live to the end of the
+call, including for arrays. Never store a borrowed number or use it
+as endpoint identity. Direct service forwards use the same checked
+types and propagate the same failure, including code and caller place.
+The producer retires any unpublished result on failure. Use the
+generated service types. No synthetic declaration.
 
 For Socket.Select on Linux both sides of the 80-entry threshold use
 [SelectViaPoll](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketPal.Unix.cs#L1792-L1833)
@@ -302,13 +300,13 @@ There the interrupted operation still needs a typed retry before delivery.
 
 The representation of §3 lives inside the runtime. Declare io.endpoint
 as an opaque identity handle. Its checked io.adopt constructor consumes
-one Socket, SafeFileHandle or generated service token. Check the exact
+one Socket or SafeFileHandle. Check the exact
 closed resource union in both adoption and io.file. No Stream, numeric
 descriptor or arbitrary disposable value qualifies. io.acquire claims a
 live lease before observation. io.file lends the closed resource through
 that lease. Retain a lease for the entire native call, including every
 socket in a readiness set. Return neither the loan nor a copied resource
-to user code. Use the service token only under the matching owner.
+to user code.
 
 The io.close operation seals admission and invalidates registrations.
 An outstanding lease postpones disposal until the last user leaves.
@@ -316,7 +314,7 @@ A repeated close cannot release another identity. The lease is an opaque
 platform owner. It is released on ordinary, failed and cancelled exits.
 Its one backing resource is closed exactly once by the runtime. Ready
 and reference use the same identity. Inactive handles reject new leases.
-C# needs no integer descriptor projection for a managed socket.
+Use io.descriptor only when lending to a service operation.
 
 ## 11. Destination slices
 
