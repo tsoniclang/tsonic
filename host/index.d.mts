@@ -13,6 +13,8 @@ export interface Settings {
     readonly consumers: readonly Consumer[];
     readonly systems: readonly System[];
     readonly resources?: readonly Resource[];
+    readonly sources?: Readonly<Record<string, string>>;
+    readonly internal?: readonly string[];
     readonly output?: string;
     readonly runtime?: string;
     readonly dependencies?: readonly string[];

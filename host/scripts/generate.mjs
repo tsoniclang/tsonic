@@ -5,13 +5,7 @@ import { failureLayout } from "./failure.mjs";
 import { project } from "./projection.mjs";
 import { readers } from "./reader.mjs";
 import { rust } from "./rust.mjs";
-
-function supportDirectory(rows) {
-    const selected = new Set(rows.map(row => row.parts[0].toLowerCase()));
-    let folder = "wire";
-    for (let suffix = 1; selected.has(folder); suffix++) folder = "wire" + suffix;
-    return folder;
-}
+import { packageModules } from "./modules.mjs";
 
 function bitConversions(widths, target) {
     const csharp = target === "csharp";
@@ -40,7 +34,7 @@ function packageFiles(shared, bits, options) {
     const directory = "src/" + support + "/";
     if (bits.size) shared.set(directory + "bits.ts", bitConversions(bits, null));
     const internal = [...shared.keys()].filter(path => path.startsWith(directory) && path.endsWith(".ts"))
-        .map(path => path.slice(4, -3)).sort();
+        .map(path => path.slice(4, -3)).concat(options.internal ?? []).sort();
     if (bits.size) {
         for (const target of consumers) {
             shared.set(directory + "bits." + target + ".ts", bitConversions(bits, target));
@@ -56,7 +50,7 @@ export function generateSource(source, manifest, inputs) {
     const info = failureLayout(failure);
     const files = new Map(), shared = new Map();
     rust(files, operations, info, options.symbols, resources);
-    const support = supportDirectory(operations);
+    const support = packageModules(shared, operations, options);
     const settings = { ...options, support };
     const facts = project(shared, operations, info, settings);
     const bits = readers(shared, operations, info, resources, support);

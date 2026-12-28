@@ -12,6 +12,7 @@ function open(file, symbols) {
     const rows = names.map(name => [symbols.entry(["items", name]), call(...span, ...span)]);
     return dlopen(resolve(file), {
         ...Object.fromEntries(rows),
+        [symbols.entry(["ranges", "include"])]: call(...span, "int32", ...span),
         [symbols.take]: call(u, u, ...span),
         [symbols.release]: call(u, u)
     });
@@ -27,11 +28,11 @@ function counted(bytes) {
     return Buffer.concat([size(bytes.length), bytes]);
 }
 
-function invoke(service, operation, input, status) {
+function invoke(service, operation, input, status, extra = []) {
     const output = Buffer.alloc(24, 67);
-    const { symbols, functions } = service;
-    const entry = functions[symbols.entry(["items", operation])];
-    assert.equal(entry(input, BigInt(input.length), output, 24n), status, operation);
+    const { symbols, functions, module } = service;
+    const entry = functions[symbols.entry([module, operation])];
+    assert.equal(entry(input, BigInt(input.length), ...extra, output, 24n), status, operation);
     if (status !== 1 && status !== 2) return output;
     const slot = output.readBigUInt64LE();
     const turn = output.readBigUInt64LE(8);
@@ -116,11 +117,27 @@ function alternatives(service, graph) {
     invoke(service, "passFlag", none, 3);
 }
 
+function intervals(service) {
+    const pair = (start, stop) => {
+        const record = Buffer.alloc(8);
+        record.writeInt32LE(start);
+        record.writeInt32LE(stop, 4);
+        return record;
+    };
+    for (const [value, start, stop] of [[-2147483648, -2147483648, 5], [3, 2, 5], [2147483647, 2, 2147483647]]) {
+        const reply = invoke(service, "include", pair(2, 5), 0, [value]);
+        assert.deepEqual(reply, Buffer.concat([pair(start, stop), Buffer.alloc(16)]));
+    }
+    const failure = invoke(service, "include", pair(5, 2), 2, [3]);
+    assert.equal(failure.subarray(16, 16 + Number(failure.readBigUInt64LE(8))).toString(), "Reversed interval");
+}
+
 export function checkItems(file, symbols, graph) {
     using handle = open(file, symbols);
-    const service = { symbols, functions: handle.functions };
+    const service = { symbols, functions: handle.functions, module: "items" };
     roundTrip(service);
     alternatives(service, graph);
+    intervals({ ...service, module: "ranges" });
 }
 
 if (import.meta.main) {

@@ -74,7 +74,44 @@ For a package covering Linux and macOS, use `["linux", "macos"]` on both systems
 On the first machine, use `stageSystem` in place of `packLibrary`. Copy that staged
 directory to the second machine. Pass its location to `packLibrary` as the third
 argument, for example `{ linux: linuxDirectory }` when finishing on macOS.
-The tool compares the generated sources and requires all declared systems.
+The tool compares all generated and supplied sources and requires all declared systems.
+
+## Share a data class
+
+The [Interval class](../../../examples/outside/src/interval.ts) has no platform imports.
+Its constructor rejects a start greater than the end. Each target compiles this same
+source. A structural record called `Bounds` carries the two numbers across the boundary.
+
+The [Rust supplier](../../../examples/outside/src/ranges.ts) exports `include`. It takes
+the record, calls the public constructor, expands the interval and returns a record.
+The [consumer module](../../../examples/outside/consumer/intervals.ts) calls the private
+reader and constructs the returned interval. The generator never reads class fields
+to infer a constructor.
+
+The build driver includes these package settings.
+
+```js
+sources: { interval: "src/interval.ts", intervals: "consumer/intervals.ts" },
+internal: ["interval", "ranges"]
+```
+
+Each key in `sources` names a module in the installed package. Its value is a shared
+source file relative to the producer. Keep relative imports valid at the destination.
+The public module `sample:intervals` exports `include` and re-exports the original
+class. The class definition module and the generated `ranges` reader are private.
+For this operation, select `include` from `src/ranges.ts` in the Rust export list.
+
+```ts
+import { Interval, include } from "sample:intervals";
+
+export function expanded(): int32 {
+    const interval = new Interval(2, 5);
+    return include(interval, 9).stop;
+}
+```
+
+This returns `9`. A reversed interval fails with `Reversed interval`. Keep a resource
+with one live owner, such as a credit, on the resource path below.
 
 ## Use a credit
 

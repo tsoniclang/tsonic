@@ -8,6 +8,8 @@ export function settings(systems) {
         consumers: ["csharp", "mojo"],
         consumerPackage: "@example/client",
         provider: "sample:",
+        sources: { interval: "src/interval.ts", intervals: "consumer/intervals.ts" },
+        internal: ["interval", "ranges"],
         resources: [{
             retire: "credits.retire",
             closed: { kind: "Other", code: "CLOSED", message: "Closed credit" }

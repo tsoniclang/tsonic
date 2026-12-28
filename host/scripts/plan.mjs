@@ -1,4 +1,5 @@
 import { resourceTypes } from "./resources.mjs";
+import { requireModule } from "./modules.mjs";
 
 function moduleName(name) {
     return name.endsWith(".ts") ? name.slice(0, -3).replaceAll("/", ".") : name;
@@ -89,9 +90,7 @@ function describe(key, entry, binding, read, symbols) {
     requireBinding(entry, binding);
     const parts = moduleName(entry.module).split(".");
     const name = entry.name;
-    if (!parts.every(segment => /^[\p{ID_Start}_][\p{ID_Continue}-]*$/u.test(segment))) {
-        throw Error("invalid module path");
-    }
+    requireModule(parts.join("/"));
     const authored = entry.inputs.map(part => part.name).filter(Boolean);
     if (new Set(authored).size !== authored.length) throw Error("Duplicate parameter name");
     const local = names(authored);

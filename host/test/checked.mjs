@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { sourceModules } from "../scripts/author.mjs";
 import { settings as authorSettings } from "../examples/outside/build.mjs";
 import * as api from "../dist/index.js";
 import { generateHost } from "../scripts/combined.mjs";
@@ -10,8 +12,10 @@ const settings = JSON.parse(readFileSync(new URL("tsonic.json", outside)));
 const pkg = JSON.parse(readFileSync(new URL("package.json", outside)));
 const selection = Object.entries(settings.targets.rust.exports);
 const source = { instance: "common", module: "failure.ts", factory: "makeReport" };
+const packaging = authorSettings(["linux", "macos"]);
 export const options = {
-    ...authorSettings(["linux", "macos"]), identity: pkg.name, version: pkg.version, instance: "project"
+    ...packaging, sources: sourceModules(fileURLToPath(outside), packaging.sources),
+    identity: pkg.name, version: pkg.version, instance: "project"
 };
 
 function example(extra = {}) {
@@ -19,6 +23,7 @@ function example(extra = {}) {
     api.limitSource(project, 50, 1000000, 200000, 100);
     api.limitAnalysis(project, 1000, 3000000, 1000);
     api.limitEvaluation(project, 100000, 100, 500000);
+    api.addModule(project, options.instance, "interval.ts", options.sources.get("interval"));
     for (const [file] of selection) {
         const path = file.slice(4);
         api.addModule(project, options.instance, path, readFileSync(new URL(file, outside)));
@@ -99,7 +104,7 @@ function checkPrivatePaths() {
     const { internal } = JSON.parse(shared.get("tsonic.json"));
     const expected = [...shared.keys()].filter(path => path.startsWith("src/wire2/") && path.endsWith(".ts") &&
         !path.endsWith(".mojo.ts") && !path.endsWith(".csharp.ts")).map(path => path.slice(4, -3)).sort();
-    assert.deepEqual(internal, expected);
+    assert.deepEqual(internal, expected.concat(options.internal).sort());
     assert(internal.includes("wire2/reader") && internal.includes("wire2/handles") && internal.includes("wire2/bits"));
     assert(facts.bindings.every(binding => internal.includes(binding.module.slice(4, -3))));
     assert(internal.includes(facts.restore.module.slice(4, -3)));
@@ -108,6 +113,11 @@ function checkPrivatePaths() {
     assert.match(entry, /from "\.\.\/wire2\/bits"/);
     assert.match(shared.get("src/wire1.ts"), /export function wide/);
     assert.doesNotMatch(shared.get("src/items.ts"), /handles|Credit/);
+    const sources = new Map(options.sources);
+    sources.set("wire2/details", Buffer.from("export type Count = uint32;"));
+    const moved = generateHost(program, manifest, { ...options, failure: source, sources });
+    assert(moved.shared.has("src/wire3/reader.ts"));
+    assert.deepEqual(moved.shared.get("src/wire2/details.ts"), sources.get("wire2/details"));
     assert.match(shared.get("src/credits.ts"), /export \{ Credit \} from "\.\/wire2\/handles"/);
     const types = shared.get("src/wire2/bits.ts").trim().split("\n");
     assert.equal(types.length, 4);
@@ -151,7 +161,9 @@ async function checkNames() {
     }
     const main = readFileSync(new URL("../examples/consumer/src/main.ts", import.meta.url));
     api.addModule(project, "app", "main.ts", main);
-    for (const file of ["credits", "items"]) api.mapModule(project, "app", "sample:" + file, "sample", file + ".ts");
+    for (const file of ["credits", "items", "intervals"]) {
+        api.mapModule(project, "app", "sample:" + file, "sample", file + ".ts");
+    }
     api.addRoot(project, "app", "main.ts");
     const result = api.checkSource(project);
     assert(result.program, JSON.stringify(result.diagnostics[0] ?? result.issue ?? result.limit));

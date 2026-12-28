@@ -1,12 +1,13 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateOptions } from "./scripts/configuration.mjs";
+import { validateSources } from "./scripts/modules.mjs";
 import * as author from "./scripts/author.mjs";
 
 const reader = fileURLToPath(new URL("./src/index.ts", import.meta.url));
 const builds = new WeakMap();
 const fields = ["prefix", "provider", "consumerPackage", "consumers", "systems", "resources",
-    "output", "runtime", "dependencies"];
+    "output", "runtime", "dependencies", "sources", "internal"];
 
 function only(value, allowed, label) {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Expected " + label);
@@ -18,6 +19,7 @@ function only(value, allowed, label) {
 function validate(settings) {
     only(settings, fields, "library");
     validateOptions(settings);
+    validateSources(settings);
     const { resources = [], dependencies = [] } = settings;
     if (!Array.isArray(resources) || !Array.isArray(dependencies)) throw Error("Expected resources and dependencies lists");
     for (const resource of resources) {

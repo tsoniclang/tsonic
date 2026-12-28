@@ -48,6 +48,18 @@ reject({ systems: systems.concat(systems) }, /Repeated/);
 reject({ consumers: ["csharp", "csharp"] }, /Repeated/);
 reject({ resources: [...settings.resources, ...settings.resources] }, /one nominal retirement/);
 reject({ resources: [{ ...settings.resources[0], guess: true }] }, /Unknown resource/);
+reject({ sources: [] }, /sources by module/);
+reject({ sources: { x: "src/missing.ts" } }, /ENOENT/);
+reject({ sources: { x: "../other.ts" } }, /Invalid staging path/);
+reject({ sources: { x: "src/interval.mojo.ts" } }, /shared Tsonic source/);
+reject({ sources: { "../x": "src/interval.ts" } }, /invalid module path/);
+reject({ sources: { ...settings.sources, x: "src/interval.ts" } }, /Repeated consumer source/);
+for (const name of ["items", "ITEMS", "INTERVAL"]) {
+    reject({ sources: { ...settings.sources, [name]: "src/items.ts" } }, /Conflicting consumer module/);
+}
+reject({ internal: ["ranges", "ranges"] }, /distinct internal/);
+reject({ internal: ["missing"] }, /Unknown internal/);
+reject({ internal: ["wire/reader"] }, /Unknown internal/);
 const library = prepareLibrary(author, folder, settings);
 assert(Object.isFrozen(library));
 assert.throws(() => stageSystem({ ...library }, ""), /original prepared/);
@@ -61,6 +73,12 @@ const messages = cargo(library.project, "build", "--locked", "--offline", "-j", 
 assert.throws(() => packLibrary(library, ""), /one completed build/);
 assert.throws(() => packLibrary(library, messages + messages), /one completed build/);
 const product = packLibrary(library, messages);
+for (const [name, file] of Object.entries(settings.sources)) {
+    assert.deepEqual(readFileSync(join(product.directory, "src", name + ".ts")), readFileSync(join(author, file)));
+}
+const consumer = JSON.parse(readFileSync(join(product.directory, "tsonic.json")));
+assert(consumer.internal.includes("ranges") && consumer.internal.includes("interval"));
+assert(!consumer.internal.includes("intervals"));
 const image = join(product.directory, product.companion);
 checkItems(image, configuration(options).symbols, graph);
 await checkCredits(image, options);

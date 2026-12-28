@@ -21,6 +21,10 @@ function json(root, path) {
     return JSON.parse(file(root, path).toString("utf8"));
 }
 
+export function sourceModules(author, sources = {}) {
+    return new Map(Object.entries(sources).map(([name, path]) => [name, file(author, path)]));
+}
+
 function write(root, path, bytes) {
     const output = child(root, path);
     mkdirSync(dirname(output), { recursive: true });
@@ -77,7 +81,7 @@ export function prepareLibrary(directory, destination, settings) {
     const manifest = json(author, output + "/manifest.json");
     const graph = json(author, output + "/host-graph.json");
     if (manifest.target !== "rust") throw Error("Expected the Rust writer manifest");
-    const result = generateDetached(graph, manifest, { ...options, instance: "project",
+    const result = generateDetached(graph, manifest, { ...options, sources: sourceModules(author, options.sources), instance: "project",
         identity: pkg.name, version: pkg.version });
     if (result.issues.length || options.development) throw Error("Cannot pack a development selection");
     const { files, fault } = supplier(author, output, manifest, result);
