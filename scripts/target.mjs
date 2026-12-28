@@ -59,7 +59,7 @@ export async function runtimeSources(folder) {
 }
 
 // Portable IL. Roslyn and its dependencies come from the selected SDK at run time.
-async function inspector(folder) {
+export async function inspectorReferences() {
     const options = {encoding:"utf8",timeout:30000};
     const installed = execFileSync("dotnet",["--list-sdks"],options);
     const directory = /^11\.0\.100 \[(.+)\]$/m.exec(installed)?.[1];
@@ -67,9 +67,15 @@ async function inspector(folder) {
     const roslyn = join(directory,"11.0.100","Roslyn","bincore");
     const pack = join(directory,"..","packs","Microsoft.NETCore.App.Ref","11.0.0","ref","net11.0");
     const references = (await readdir(pack)).filter(file => file.endsWith(".dll")).sort();
+    const compiler = ["Microsoft.CodeAnalysis.dll", "Microsoft.CodeAnalysis.CSharp.dll"];
+    return {roslyn, pack, references, compiler};
+}
+
+async function inspector(folder) {
+    const {roslyn, pack, references, compiler} = await inspectorReferences();
+    const options = {encoding:"utf8",timeout:30000};
     execFileSync("dotnet",[join(roslyn,"csc.dll"),"-nologo","-noconfig","-deterministic+","-optimize+",
-        "-out:" + join(folder,"Fields.dll"), "-r:" + join(roslyn,"Microsoft.CodeAnalysis.dll"),
-        "-r:" + join(roslyn,"Microsoft.CodeAnalysis.CSharp.dll"),
+        "-out:" + join(folder,"Fields.dll"), ...compiler.map(file => "-r:" + join(roslyn,file)),
         ...references.map(file => "-r:" + join(pack,file)),join(folder,"Fields.cs")],options);
     const kinds = execFileSync("dotnet",["exec","--runtimeconfig",join(roslyn,"csc.runtimeconfig.json"),
         "--depsfile",join(roslyn,"csc.deps.json"),join(folder,"Fields.dll"),"--identifiers"],options);

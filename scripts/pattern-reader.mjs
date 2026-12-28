@@ -18,7 +18,7 @@ export function validate(source: string, flags: string): string {
 }
 `;
 
-async function sourceProject(folder) {
+export async function sourceProject(folder) {
     const { sources } = await commandPackage(true);
     sources.set("check.ts", entry);
     const pending = new Set(["check.ts"]);
