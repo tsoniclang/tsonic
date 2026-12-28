@@ -496,6 +496,13 @@ check there. An unsupported subject remains a diagnostic.
 | jointActivation | For the two checked disjoint index arguments of the same call use one simultaneous access at activation. Keep address formation and bounds in order. Separate loans retain their individual starts and ends. |
 | Selected generated items | Print report construction only for a selected conversion that builds the report. Print only used task, callable and payload forms. Distinguish an unused input required by a signature from an optional helper. Omit needless grouping and mutability. Keep authored names and required evaluations. No enclosing lint suppression. |
 
+The command and the direct linking API record native I/O conversions
+in the same index in Links. The command supplies the declaration id.
+When closing a direct link, read that id from the pending input and
+borrow only the index for insertion. Reading the id does not consume
+it or permit a change to the pending link. Report selection consults
+this index before emitting any I/O adapter.
+
 Exercise the input boundaries with explicit file and language imports,
 a unit member, scalar limits and cleanup, native Send and refused bounds,
 whole and widened variants, consecutive field writes and a disjoint call.
