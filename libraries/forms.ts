@@ -1,4 +1,4 @@
-import { AddressChoice, addressable, addressForm, plainField } from "./addresses";
+import { AddressChoice, addressable, addressForm, plainField, platformInteger } from "./addresses";
 import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
@@ -68,7 +68,8 @@ export class Forms {
             if (actual === 0) { return missing("no unique associated type for " + j.field(row, "name")); }
             return this.read(actual, side);
         }
-        if (kind === "raw_pointer") return this.address(row, side);
+        const pointer = this.doc.pointer(type);
+        if (pointer !== 0) return this.address(type, pointer, side);
         if (kind === "borrowed_ref") { return this.reference(row, side); }
         if (kind === "resolved_path") { return this.path(row, side); }
         if (kind === "tuple") { return this.tuple(row, side); }
@@ -149,7 +150,7 @@ export class Forms {
 
     recordRange(type: uint32): boolean {
         const j: borrow<Json> = this.doc.json;
-        const raw = j.get(type, "raw_pointer");
+        const raw = this.doc.pointer(type);
         if (raw === 0) return false;
         const target = j.get(raw, "type");
         return this.doc.kind(j.field(j.get(target, "resolved_path"), "id")) === "struct" && this.copyable(target);
@@ -160,14 +161,14 @@ export class Forms {
         return row !== 0 && addressable(this.doc, this.homes, target);
     }
 
-    private address(row: uint32, side: string): Form {
+    private address(type: uint32, row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const input = side === "input";
         const target = j.get(row, "type");
-        const nested = j.get(target, "raw_pointer");
+        const nested = this.doc.pointer(target);
         const write = j.field(row, "is_mutable") === "true";
         if (nested !== 0 && (!write || !input)) return missing("unresolved pointer indirection");
-        const pointer = nested !== 0 || !input || this.choice.addresses.has(row);
+        const pointer = nested !== 0 || !input || this.choice.addresses.has(type);
         const actual = nested === 0 ? row : nested;
         if (pointer && !this.directAddress(actual)) return missing("no Plain pointer element");
         const element = j.get(actual, "type");
@@ -182,10 +183,11 @@ export class Forms {
         const bytes = name === "core::ffi::c_void" || (!pointer && character);
         let value = bytes ? direct("uint8", true) : this.read(element, "inner");
         if (!value.error.isEmpty) return move(value);
+        if (platformInteger(value.conversion)) value = direct(value.text, true);
         if (value.conversion !== "direct" || value.text === "void") return missing("no exact pointer element for " + name);
         if (pointer) return addressForm(move(value), write, input, nested !== 0);
         const record = this.doc.kind(j.field(path, "id")) === "struct";
-        const range = !record || this.choice.ranges.has(row);
+        const range = !record || this.choice.ranges.has(type);
         if (!record && !value.copy) return missing("no initialized pointer range for " + name);
         if (range) value.text = "Slice<" + value.text + ">";
         if (write) value.text = "mut<" + value.text + ">";

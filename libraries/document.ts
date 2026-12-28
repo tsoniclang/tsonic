@@ -36,6 +36,23 @@ export class Document {
         return false;
     }
 
+    // Keep aliases of a raw pointer transparent to every projection.
+    pointer(type: uint32): uint32 {
+        const j: borrow<Json> = this.json;
+        let row = j.first(type);
+        if (j.key(row) === "raw_pointer") return row;
+        if (j.key(row) !== "resolved_path") return 0;
+        let seen = new Set<string>();
+        while (j.key(row) === "resolved_path") {
+            const id = j.field(row, "id");
+            const alias = this.inner(this.item(id));
+            if (j.key(alias) !== "type_alias" || j.first(j.get(j.get(alias, "generics"), "params")) !== 0) return 0;
+            if (!seen.add(id)) return 0;
+            row = j.first(j.get(alias, "type"));
+        }
+        return j.key(row) === "raw_pointer" ? row : 0;
+    }
+
     primitive(id: string, aliases: Map<string, string>): string {
         const j: borrow<Json> = this.json;
         let current = id;

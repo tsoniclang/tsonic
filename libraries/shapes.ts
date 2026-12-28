@@ -299,14 +299,14 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
     let position: uint32 = 0;
     for (const pair of j.children(j.get(sig, "inputs"))) {
         const type = parameter(j, pair);
-        const row = j.get(type, "raw_pointer");
+        const row = forms.doc.pointer(type);
         if (row !== 0) {
             const range = forms.recordRange(type);
             const address = forms.directAddress(row);
             const count = choices.count;
             for (let i: uint32 = 0; i < count; i += 1) {
-                if (range) choices.add(choices[i].withInput(row, position, false));
-                if (address) choices.add(choices[i].withInput(row, position, true));
+                if (range) choices.add(choices[i].withInput(type, position, false));
+                if (address) choices.add(choices[i].withInput(type, position, true));
             }
         }
         position += 1;

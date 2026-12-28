@@ -71,7 +71,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         item.link.conversions.add(input.conversion);
         const carried = carries(forms, result, input, receiver);
         if (carried) providers.add(name);
-        const raw = j.get(parameter(j, pair), "raw_pointer");
+        const raw = forms.doc.pointer(parameter(j, pair));
         if (raw !== 0) {
             if (!item.link.unsafe) safety(item, "The address is valid for the call only. Check count, layout and initialization on every exit.");
             if (j.field(raw, "is_mutable") === "true" && input.conversion !== "raw-address") {
