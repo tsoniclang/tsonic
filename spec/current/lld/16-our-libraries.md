@@ -26,7 +26,7 @@ For all other libraries, the [second condition](../HLD.md#second-condition-the-t
 
 ## 2. `node:` and `js:`
 
-The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md). The reference for `js:`, including `js:globals` and `js:intl`, is the [scope of globals-js](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
+The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md). The reference for `js:`, including `js:globals`, is the [scope of globals-js](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
 
 A global operation belongs to one subject. For example, `js:uri` owns URI and legacy escapes, `js:base64` owns the Latin-1 conversions and `js:number` owns numeric parsing and predicates. `js:math` imports those predicates. `js:globals` forwards the same declarations, including when it is ambient.
 
