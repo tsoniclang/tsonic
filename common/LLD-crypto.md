@@ -164,3 +164,26 @@ Equal inputs succeed. Changing either the first or the last byte
 returns false. Different lengths raise the length error before the
 loop. These observations apply to this build only. There is no
 constant-time guarantee.
+
+## 8. Public providers
+
+Keep one Node interface and one Web interface across the four targets.
+The Node and Web provider pages specify the exports and installed
+cases. Remove obsolete declarations, native files, manifest entries,
+tests and exceptions for the earlier surface. Check direct platform
+imports under both crypto trees exactly as in any other native
+provider. A call to a host builtin in a JavaScript provider uses
+that package's ordinary Node declarations.
+
+Both native providers use the same UUID function in
+`common:hash/random`. Fill 16 bytes through `common:random`, set the
+version and variant as in §4 and format using the common buffer hex
+encoder. Keep the Node bounded integer operation in its private
+provider. The JavaScript providers import Node random operations
+directly. Transfer only the requested byte range. Check its length
+before writing back any borrowed bytes. An error has no fallback.
+
+Compile an installed client of each of `node:crypto`, `js:crypto`
+and `js:globals` against each native target. Check all three paths
+with the same source on JavaScript. Collect failures by target and
+program. The results do not imply timing guarantees.

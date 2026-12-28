@@ -34,7 +34,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | values | text | UTF-8 encoding and incremental decoding | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
 | values | date | Calendar, time zones and date values | — | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | URL, search parameters and their shared state | — | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
-| values | crypto | Key objects and cryptographic operations | — | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
+| values | crypto | System random values and digests | — | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
 | delivery | subscriptions | Subscription lifetime and delivery of listener errors | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
 | delivery | performance | Performance marks, measures and observers | subscriptions | `src` | `src/performance.ts` | `docs/web/performance.md` | `contract/cases/performance` |
 | delivery | abort | Cancellation signals, reasons and timeouts | subscriptions | `src`, `src/abort` | `src/abort.ts` | `docs/web/abort.md` | `contract/cases/abort` |
@@ -48,7 +48,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | tests | architecture | Source structure and callback retention | support | `test/architecture` | — | `docs/design.md` | `test/architecture` |
 | tests | api | Public signatures and checked client uses | — | `test/architecture/api` | — | `docs/design.md` | `test/architecture/api` |
 | tests | support | Installed builds and parsing helpers | api, peers, platform | `test/support` | — | `docs/design.md` | `test/support` |
-| tests | platform | Host clients, generated controls and their fixtures | — | `test/platform`, `test/platform/javascript`, `test/platform/crypto` | — | `docs/design.md` | `test/platform` |
+| tests | platform | Host clients, generated controls and their fixtures | — | `test/platform`, `test/platform/javascript` | — | `docs/design.md` | `test/platform` |
 | tests | peers | Live HTTP and WebSocket peers | — | `test/network` | — | `docs/design.md` | `test/network` |
 | tests | native-subscriptions | Lifetime of retained callbacks | subscriptions | `test/native/subscriptions` | — | `docs/web/events.md` | `test/native/subscriptions` |
 | tests | native-fetch | Cancellation and refusal before transport | fetch, websocket | `test/native/fetch` | — | `docs/web/fetch.md` | `test/native/fetch` |
@@ -107,8 +107,6 @@ the request options, performance measure options and pipe flags.
 
 | File | Function | Inputs | Reason |
 | --- | --- | ---: | --- |
-| `src/crypto.ts` | `SubtleCrypto.unwrapKey` | 7 | The Web Crypto operation takes wrapping, key and usage arguments in the public order. |
-| `src/crypto/model.ts` | `CryptoKeyAlgorithm.constructor` | 6 | The shared key algorithm constructor takes the six public properties. |
 | `src/date.ts` | `Date.constructor` | 6 | The Date overload takes the public calendar and clock components. |
 | `src/date.ts` | `Date.constructor` | 7 | The Date overload takes the public calendar and clock components. |
 | `src/date.ts` | `Date.UTC` | 7 | The Date overload takes the public calendar and clock components. |
@@ -153,10 +151,6 @@ applies here. `TSONIC_DRIVER` and `TSONIC_PROVIDER` select another installed
 target. The same runner generates `url/platform.ts` and its expected results
 from Node. `test/platform/date.mjs` supplies `date/zone.ts` and its direct Node
 control for the active time zone and its transitions. Only the JavaScript runner also generates `javascript/date-zone.ts` at the host range edges.
-For `crypto/vectors.ts`, the runner combines the published cases in
-`test/platform/crypto/vectors.json` with the Tsonic operations in
-`test/platform/crypto/vectors.ts`. Both installed targets use the same client.
-[Crypto](web/crypto.md) identifies the sources and the full-run case.
 Shared clients check an empty abort group, timeout delivery without a
 listener, the active event error code, copied pipe flags and signal,
 shared request consumption, the three portable non-UTF-8 encodings and
@@ -332,9 +326,6 @@ publication. Resolve the compiler and test reader beside libs.
 
 ### Files of platform
 
-- `test/platform/crypto/vectors.json`
-- `test/platform/crypto/vectors.mjs`
-- `test/platform/crypto/vectors.ts`
 - `test/platform/date.mjs`
 - `test/platform/javascript/after-main.ts`, `test/platform/javascript/after-main.out`
 - `test/platform/javascript/date.ts`, `test/platform/javascript/date.out`

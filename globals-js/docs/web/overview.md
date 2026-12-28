@@ -16,7 +16,7 @@ behavior. The package needs no installed `node:` library.
       url.md               URL, URLSearchParams
       timers.md            setTimeout, setInterval, setImmediate, queueMicrotask, Timer
       performance.md       performance, PerformanceEntry, PerformanceObserver
-      crypto.md            crypto, CryptoKey, SubtleCrypto, algorithm parameters
+      crypto.md            crypto, SubtleCrypto and system randomness
       text.md              TextEncoder, TextDecoder
       clone.md             structuredClone for Copyable types
       date.md              Date local time and constructors, immutable rules
@@ -130,7 +130,7 @@ and reason travel in the `Error` message prefix.
 ## Test requirements
 
 `test/support/run.mjs` discovers grouped clients under `contract/cases` and generates
-`url/platform.ts`, `date/zone.ts` and `crypto/vectors.ts`. The JavaScript runner
+`url/platform.ts` and `date/zone.ts`. The JavaScript runner
 also generates `javascript/date-zone.ts`. Module pages identify installed clients and list required
 scenarios. An item in a test plan alone does not establish coverage. Section 6
 of [the design](../design.md) describes the checks on both targets.
