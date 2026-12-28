@@ -60,8 +60,7 @@ replacement characters according to `fatal`. `fatal` defaults false and
 `decode` overload changes the decoder's streaming state and therefore requires
 `this: mut<TextDecoder>`.
 
-**Ownership and errors.** `TextEncoder` stores only the encoding label. Each native
-encoding call creates its own platform encoder. `TextDecoder` holds a
+**Ownership and errors.** `TextEncoder` stores only the encoding label. `TextDecoder` holds a
 platform decoder with streaming state between calls and changes it through
 `this: mut<TextDecoder>`. Neither has a platform close operation, so no close
 duty or finalizer is added. Byte inputs are `Slice<uint8>` used only during
@@ -69,12 +68,14 @@ the call and never retained. Results are owned `uint8[]` or `string`. Unknown
 labels and invalid options fail with `ERR_INVALID_ARG_VALUE`. With
 `fatal: true` invalid input fails with `ERR_ENCODING_INVALID`.
 
-**JavaScript implementation.** `text.mjs` calls global `TextEncoder` and
-`TextDecoder`. `text.rules.json` marks the calls synchronous and failing only
-for the documented label, option and decoding errors, thread program, keeping
-no input loans, and the decoder as a handle with no finalizer duty. `encodeInto`
-writes only the destination contents and reports counts. It does not replace
-the destination array.
+**JavaScript implementation.** Encode with `text.toBytes()`. Write complete
+characters with `common:text/codecs.TextEncoder.encodeInto` directly into
+the caller's subrange. Convert its written byte count to a position with
+`at8`. Reject a split boundary. Use `offset16` for the read count of the
+local result. Test short and exact supplementary characters with guards.
+The explicit import of `./text.js` provides the host decoder and its error
+mapping. Read the three properties on its handle. Keep that object for the
+stream. Copy the selected input only. A flush supplies no input.
 
 **Omissions.** `TextEncoderStream` and `TextDecoderStream` are omitted until
 streams can carry typed text chunks. `streams.md` defines concrete byte-only
@@ -102,4 +103,4 @@ suffix with a fresh options object.
 - `contract/cases/text/invalid.out`, `contract/cases/text/invalid.ts`
 - `contract/cases/text/range.out`, `contract/cases/text/range.ts`
 - `contract/cases/text/stream.out`, `contract/cases/text/stream.ts`
-- `src/text.mjs`, `src/text.rules.json`, `src/text.ts`
+- `src/text.js`, `src/text.d.ts`, `src/text.ts`

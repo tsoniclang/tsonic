@@ -175,6 +175,16 @@ input, invalid styles, quoted values, duplicates and comments. The native adapte
 The decoder and style adapters use `coded` from `src/events/transport.mjs`. Check a fatal decoder flush, encodings
 with aliases, incomplete placeholders and strict prefix byte comparisons.
 
+The platform module imports `./codec.js` for the Node decoder, styles
+and environment grammar. Keep the decoder handle across chunks. Read its
+three properties directly through the reader. Copy only the selected
+input bytes or style names. Convert the returned entry list to a fresh
+map. Keep coded failures. Encode with `text.toBytes()`. Write whole
+scalars with `common:text/codecs.TextEncoder.encodeInto`. Convert the
+written byte count with `at8` and `offset16`. Reject a split boundary.
+Keep the local result class because its read count measures UTF-16.
+Test empty, short and exact subranges with an emoji and guards.
+
 ### Files of util
 
 - `contract/cases/util/relaxed.out`, `contract/cases/util/relaxed.ts`
@@ -193,4 +203,4 @@ with aliases, incomplete placeholders and strict prefix byte comparisons.
 - `src/util/format.ts`
 - `src/util/inspect.mjs`, `src/util/inspect.rules.json`, `src/util/inspect.ts`
 - `src/util/options.ts`
-- `src/util/platform.mjs`, `src/util/platform.rules.json`, `src/util/platform.ts`
+- `src/util/codec.js`, `src/util/codec.d.ts`, `src/util/platform.ts`

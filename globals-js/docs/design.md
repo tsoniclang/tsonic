@@ -7,7 +7,7 @@ What a library is, and which contents this one has, is in the specification of T
 ## 1. Rules
 
 - On the JavaScript target the names and operations follow JavaScript, subject to the differences on this page. Other targets use their own numeric operations, ranges, text units and event loops. See [Differences of the targets](differences.md). The module pages give the reasons for deliberate differences. Where the scope says `| null`, that stands for "there is no result". The results of `Math` stay numbers, with `NaN`, the infinities and negative zero.
-- The library is written in Tsonic. Native code is only what the platform alone can do: clocks, output, math, system services and native web APIs. Each native function has its rules in `<name>.rules.json`.
+- The library is written in Tsonic. Native code is only what the platform alone can do: clocks, output, math, system services and native web APIs.
 - No code runs when a module is loaded.
 - A name of the language, such as `Map`, is never declared here.
 - `Math` and `console` are classes with static functions and a private constructor. See [Math](web/math.md) for numeric constants and rest inputs.
@@ -22,9 +22,20 @@ target.
 
 A row names the sole owner of a decision. The folders contain its source
 files. Public entries stay at their import paths, including subpaths.
-The linker resolves native calls and rules by replacing the same module's
-`.ts` suffix with `.mjs` and `.rules.json`. These companions must stay
-beside the declaration. All other Tsonic source files appear in
+Use ordinary Tsonic for portable work. For a host operation import the
+explicit relative JavaScript file and supply its ordinary TypeScript
+declaration beside it. Both files have the same module owner. For
+example, an import of `./codec.js` requires `codec.d.ts`. Check both
+directions of that pair and its imports. Count both as one unit. Check
+the declarations as TypeScript and the implementation as JavaScript.
+Neither file adds a public Tsonic entry. A missing declaration fails.
+The forms of a host call come from the JavaScript reader. Assume the
+call can fail and reenter on the program thread. Pass owned callbacks.
+Copies isolate selected array inputs and supply owned results. A
+declaration cannot promise writeback. Keep widths in Tsonic and check
+the range and the exact round trip before returning an integer from a
+host number. Preserve full 64-bit values without rounding.
+All other Tsonic source files appear in
 `tsonic.json` under `internal`. Every part lists the full paths it owns.
 The test column names installed clients, grouped by module.
 
