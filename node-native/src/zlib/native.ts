@@ -1,31 +1,29 @@
-import { sync, task, Options, NativeCodec } from "platform:zlib/native";
+import { Codec, task } from "common:compression/codec";
 import { Transform } from "../stream";
 import { NativeOptions } from "./options";
 import { transform } from "./stream";
 
-export { step, NativeCodec } from "platform:zlib/native";
-
-function configure(method: string, source: NativeOptions): Options {
-    let result = new Options(method, source.chunkSize, source.maxOutputLength);
-    result.tune(source.level, source.strategy, source.windowBits, source.memLevel);
-    result.framing(source.quality, source.mode, source.finishFlush, source.flush);
-    return move(result);
+function create(method: string, options: NativeOptions, supplied: boolean, dictionary: owned<uint8[]>): Codec {
+    const members = method === "gunzip" || method === "unzip";
+    const preset: uint8[] | null = supplied ? move(dictionary) : null;
+    return new Codec(method, options, move(preset), members, false);
 }
 
 export function compressSync(
     method: string, data: Slice<uint8>, options: NativeOptions, supplied: boolean, dictionary: Slice<uint8>
 ): uint8[] {
-    return sync(configure(method, options), data, supplied, dictionary);
+    let codec = create(method, options, supplied, [...dictionary]);
+    return codec.collect([...data]);
 }
 
 export function compress(
     method: string, data: owned<uint8[]>, options: NativeOptions, supplied: boolean, dictionary: owned<uint8[]>
 ): Task<uint8[]> {
-    return task(configure(method, options), move(data), supplied, move(dictionary));
+    return task(create(method, options, supplied, move(dictionary)), move(data));
 }
 
 export function createTransform(
     method: string, options: owned<NativeOptions>, supplied: boolean, dictionary: owned<uint8[]>
 ): Transform {
-    return transform(new NativeCodec(configure(method, options), supplied, move(dictionary)));
+    return transform(create(method, options, supplied, move(dictionary)));
 }

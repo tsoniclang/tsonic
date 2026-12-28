@@ -131,7 +131,8 @@ export class Dynamic {
         if (extra === null) return false;
         const count = this.lengths.count;
         if (kind === 16 && count === 0) corrupt("repeat without previous length");
-        const end = count + extra + (kind === 18 ? 11 : 3);
+        const base: uint32 = kind === 18 ? 11 : 3;
+        const end = count + extra + base;
         if (end > this.total) corrupt("code repeat exceeds alphabet");
         const width = kind === 16 ? this.lengths[count - 1] : 0;
         this.lengths.resize(end, width);
@@ -141,9 +142,9 @@ export class Dynamic {
 
     read(this: mut<Dynamic>, input: mut<Input>): Tables | null {
         if (this.codes === null && !this.alphabet(input)) return null;
-        if (this.codes === null) corrupt("missing code alphabet");
         while (this.lengths.count < this.total) {
             if (this.repeat === 0) {
+                if (this.codes === null) corrupt("missing code alphabet");
                 const symbol = this.reader.read(input, this.codes);
                 if (symbol === null) return null;
                 if (symbol < 16) this.lengths.add(symbol);

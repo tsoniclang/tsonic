@@ -1,7 +1,7 @@
 import { ByteQueue } from "../stream/state";
 import { getDefaultHighWaterMark, Duplex, ReadableSource, Transform, WritableSink } from "../stream";
 import { Wake } from "../events/wake";
-import { NativeCodec, step } from "./native";
+import { Codec as NativeCodec, step } from "common:compression/codec";
 
 class State {
     codec: NativeCodec | null;

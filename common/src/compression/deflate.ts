@@ -17,7 +17,8 @@ function header(writer: mut<Writer>, settings: Coding, dictionary: uint8[] | nul
     const preset = dictionary !== null && dictionary.count > 0;
     const level = settings.level === -1 ? 6 : settings.level;
     const hint: uint32 = level <= 1 ? 0 : level <= 5 ? 1 : level === 6 ? 2 : 3;
-    const flags = (hint << 6) | (preset ? 32 : 0);
+    const marker: uint32 = preset ? 32 : 0;
+    const flags = (hint << 6) | marker;
     writer.put(method, 8);
     writer.put(flags + (31 - ((method << 8) | flags) % 31) % 31, 8);
     if (dictionary !== null && dictionary.count > 0) writer.word(adler32(dictionary), false);
