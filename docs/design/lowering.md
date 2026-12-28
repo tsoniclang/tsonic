@@ -1458,9 +1458,9 @@ Writer calls in `emit/adapters/mixed.ts`
 
 - `backgroundTask(link, loop, task): ExpressionId` builds the transfer
   call and returns the cancellation ticket expression.
-- `nativeTask(link, loop, result, pending, place): ExpressionId`
-  takes the closed Task type id, the owned `Pending[T]` expression
-  produced by `loop.work` and its source location. The result
+- `nativeTask(link, loop, result, work, place): ExpressionId`
+  takes the closed Task type id, an owned Work expression and its
+  source location. The result
   expression owns one mixed handle.
 - `callbackWithKey(link, type, number, key): ExpressionId` in
   `emit/types/dispatch.ts` supplies the checked callback. The
@@ -1468,6 +1468,27 @@ Writer calls in `emit/adapters/mixed.ts`
   the first number after the ordinary suppliers. The next number
   is reserved for the background stop callback. Other generated
   actions follow. No user callback acquires a stop right.
+
+#### Native completion on the common port
+
+`FinishedJob` requires `Movable`, `Deinitable` and
+`finish(deinit self, worker: Bool)`. The existing `Job[W]` and the
+generated typed job both satisfy it. `Loop.submit(job)` and
+`PoolShare.submit(job)` transfer a finished job into the same pool.
+`PoolShare.add(work, sender)` submits the existing job. Keep one
+allocation per order. Specialize the allocation, take, drop and free
+with the same closed job type. The queue owns that block until a
+single take or destruction. Never carry a reference through unlock.
+
+A generated job owns its Work input, a shared typed outcome cell,
+the checked port and its consumer ticket. Publish the result or
+failure under the cell lock before posting outside the lock. This
+includes failure to start a worker. The consumer takes the outcome
+on the owner or retires the claim on close. Posting after retirement
+cannot resume it. When the pool is closed the executor has already
+retired the waiters. Dropping a job still in that queue therefore
+requires no post and must release its input exactly once. Do not
+publish through the old native inbox on this path.
 
 ## 35. Mixed functions and tasks (16)
 
