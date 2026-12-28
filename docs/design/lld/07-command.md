@@ -177,6 +177,16 @@ JavaScript dependencies go to the TypeScript reader. Reject a missing
 library there by name before constructing a TypeScript source path.
 Use one runtime-key decision for command linking and direct emission.
 
+#### Installed Tsonic source selection
+
+The first command and the client checker use the target file before
+the default, as in the installed command. For example a request for
+`common:hash/equal` reads `src/hash/equal.js.ts` when present, else
+`src/hash/equal.ts`. Keep the logical module `hash/equal.ts` in both
+cases. Apply this to installed relative dependencies too. Use only
+the selected file's rules. A literal JavaScript import still follows
+the explicit file rule below.
+
 #### Explicit files in a compiler build
 
 The compiler being built and the reference client checker select `.js`
