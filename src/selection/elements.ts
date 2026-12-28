@@ -6,7 +6,8 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { Fillers } from "@core/bodies/fillers";
-import { BuiltInTarget, Call, ValueTarget } from "@core/operations/call";
+import { Len, ListAction, MachineTarget } from "@core/operations/machine";
+import { Call, ValueTarget } from "@core/operations/call";
 import { Borrow, Pin, Write } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
 import type { OperationId, OperationRow } from "@core/operations/operation";
@@ -20,7 +21,6 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { attrCname } from "@program/rows/attributes";
 import { jointActivation } from "@program/targets/control/storage";
 import type { Program } from "@program/rows/program";
-import { builtCount } from "@types/builtins/operations";
 import { kindArray, kindBoolean, kindList, kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
@@ -148,13 +148,15 @@ function directPair(program: Program, rows: Body, fillers: Fillers, call: Call, 
 }
 
 // An ordinary checked subscript first reads the list length. That temporary is
-// consumed by count before the bound and never lends any element.
+// consumed by Len before the bound and never lends any element.
 function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
     if (!op.access.read() || !isTemporary(code.body.slot(op.result))) return false;
     const next = code.nextReached(id.position + 1);
     if (next === null) return false;
     const call = code.body.row(next).operation;
-    if (!is<Call>(call) || !is<BuiltInTarget>(call.target) || !call.target.operation.same(builtCount)) return false;
+    if (!is<Call>(call) || !is<MachineTarget>(call.target)) return false;
+    const action = call.target.operation;
+    if (!is<ListAction>(action) || !is<Len>(action.action)) return false;
     const input = code.body.taken(code.body.at(call.inputs, 0));
     return is<Id<Slot>>(input) && input.same(op.result);
 }

@@ -3,11 +3,12 @@ import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { Find } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import { Error, type mut } from "@platform/core";
-import { builtExclude, builtFound, builtGet, builtInclude, builtMap, builtPut, builtReplace,
+import { builtClear, builtCount, builtReserve, builtExclude, builtFound, builtGet, builtInclude, builtMap, builtPut, builtReplace,
     builtSet, builtTake } from "@types/builtins/operations";
+import { kindMap } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeExcludekey, runtimeGetcopy, runtimeIncludekey, runtimeNeedentry, runtimeNothingleft,
+import { runtimeClearentries, runtimeClearmap, runtimeDrainmap, runtimeExcludekey, runtimeGetcopy, runtimeIncludekey, runtimeNeedentry, runtimeNothingleft,
     runtimePutentry, runtimePutplanned, runtimeTakeOption } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
@@ -147,9 +148,22 @@ function change(frame: mut<Frame>, source: Source, operation: Call, map: TypeId)
     branch(frame, there, yes, no);
 }
 
+function clearEntries(frame: mut<Frame>, source: Source, operation: Call, type: TypeId): ExpressionId {
+    const keyValue = source.program.types.kind(type).same(kindMap);
+    const element = source.program.types.argument(type, keyValue ? 1 : 0);
+    const place = input(frame, source, operation, 0);
+    if (!frame.link.layout.releasing.has(element)) return runtimeCall(frame.link, runtimeClearentries, place);
+    if (planned(frame.link, element)) return runtimeCall(frame.link, runtimeClearmap, place);
+    const old = runtimeCall(frame.link, runtimeDrainmap, place);
+    return released(frame.link, type, old, frame.loop);
+}
+
 // An operation of a map or a set.
 export function mapCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
     const built = target.operation;
+    if (built.same(builtCount)) return onMap(frame, source, operation, "count");
+    if (built.same(builtReserve)) return onMap(frame, source, operation, "reserve");
+    if (built.same(builtClear)) return clearEntries(frame, source, operation, target.type);
     if (built.same(builtMap) || built.same(builtSet)) {
         const type = valueType(frame.link, target.type);
         const callee = typeValue(frame.link.tree, type);

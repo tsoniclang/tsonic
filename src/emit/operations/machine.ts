@@ -24,7 +24,7 @@ import { armOut } from "../values/arm.js";
 import { machineList, part } from "./list.js";
 import { wordCall } from "./word.js";
 
-export function exchange(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+function exchange(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
     const place = input(frame, source, operation, 0);
     const next = input(frame, source, operation, 1);
     return runtimeCall2(frame.link, runtimeExchangeplace, place, next);

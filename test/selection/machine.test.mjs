@@ -143,16 +143,129 @@ test("source scalar and error actions preserve values and failure routes in Mojo
     api.linkClass(options, "F", "std.ffi", "ErrNo");
     api.linkFunction(options, "L", "std.ffi", "", "get_errno");
     api.linkNeeds(options, false, false, "");
+    runApplication(program, "machine-source", options, ["checkedscalar", "conversion", "makefailure", "fromnative"]);
+});
+
+function runApplication(program, label, options = api.createOptions(), calls = []) {
     const { project, diagnostic } = api.emitMojo(program, options);
     assert.equal(diagnostic, null, diagnostic?.message);
-    const dir = scratch("machine-source");
+    const dir = scratch(label);
     for (const file of project.files) {
         const path = join(dir, file.path);
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, file.text);
     }
     const output = project.files.map(file => file.text).join("\n");
-    for (const call of ["checkedscalar", "conversion", "makefailure", "fromnative"]) assert.ok(output.includes(call), call);
+    for (const call of calls) assert.ok(output.includes(call), call);
     const result = runMojo(join(dir, "start.mojo"), ["-I", resolve("dist/mojo")]);
     assert.equal(result.code, 0, result.errors);
+}
+
+test("list calls keep both spread modes and leave the list intact on a failed swap", () => {
+    runApplication(checked(`
+        import { move } from "lang:ownership";
+        function initial(): int32[] {
+            let first: int32[] = [1, 2];
+            return [...move(first), 3];
+        }
+        function longer(xs: int32[]): int32[] { return [...xs, 4]; }
+        export function main(): void {
+            const source = initial();
+            let xs = longer(source);
+            xs.reserve(3);
+            xs.push(5);
+            xs.insert(4, 9);
+            xs.swap(0, 5);
+            let failed = false;
+            try { xs.swap(1, xs.len()); } catch (e) { failed = true; }
+            if (!failed || source.len() !== 3 || xs.len() !== 6 || xs[0] !== 5 || xs[1] !== 2) throw new Error("swap");
+            const last = xs.pop();
+            if (last === null || last !== 1 || xs.remove(4) !== 9) throw new Error("remove");
+            xs.resize(6, 7);
+            if (xs[5] !== 7 || xs[3] !== 4) throw new Error("grow");
+            xs.resize(2, 8);
+            if (xs.len() !== 2 || xs[1] !== 2) throw new Error("shrink");
+            xs.clear();
+            if (xs.len() !== 0 || xs.pop() !== null) throw new Error("empty");
+        }`, false), "list-actions");
+});
+
+test("a writable part and both split results change the same storage", () => {
+    runApplication(checked(`
+        import { mut } from "lang:ownership";
+        import { Slice } from "lang:collections";
+        function edit(xs: mut<int32[]>): void {
+            let view: mut<Slice<int32>> = xs.slice(1);
+            view.swap(0, 1);
+        }
+        function halves(xs: mut<int32[]>): void {
+            let [left, right]: mut<Slice<int32>> = xs.split(2);
+            left[0] = right[0];
+            right[1] = left[1];
+        }
+        export function main(): void {
+            let xs: int32[] = [1, 2, 3, 4];
+            edit(xs);
+            halves(xs);
+            const fixed: int32[3] = [1, 2, 3];
+            if (fixed.len() !== 3 || xs.slice(1, 3).len() !== 2) throw new Error("length");
+            if (xs[0] !== 2 || xs[1] !== 3 || xs[2] !== 2 || xs[3] !== 3) throw new Error("split");
+        }`, false), "slice-actions");
+});
+
+test("whole-place replacement returns the old value and installs the new one", () => {
+    runApplication(checked(`
+        import { replace } from "lang:storage";
+        export function main(): void {
+            let xs: int32[] = [3, 5];
+            const old = replace(xs[1], 7);
+            if (old !== 5 || xs[0] !== 3 || xs[1] !== 7) throw new Error("element");
+            const prior = replace(xs, [9]);
+            if (prior.len() !== 2 || prior[1] !== 7 || xs.len() !== 1 || xs[0] !== 9) throw new Error("list");
+        }`, false), "replace-value");
+});
+
+test("clear empties the list and runs the detached ends once in reverse order", () => {
+    runApplication(checked(`
+        import { drop } from "lang:classes";
+        import { copy, mut } from "lang:ownership";
+        import { Shared } from "lang:sharing";
+        import { Atomic } from "lang:threads";
+        class Item {
+            n: int32;
+            log: Shared<Atomic<int32>>;
+            constructor(n: int32, log: Shared<Atomic<int32>>) {
+                this.n = n;
+                this.log = copy(log);
+            }
+            @drop close(this: mut<Item>): void {
+                const previous = this.log.value.load();
+                if (this.n === 2 && previous === 0) this.log.value.store(2);
+                else if (this.n === 1 && previous === 2) this.log.value.store(1);
+                else this.log.value.store(-1);
+            }
+        }
+        export function main(): void {
+            const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+            let xs: Item[] = [new Item(1, log), new Item(2, log)];
+            xs.clear();
+            if (xs.len() !== 0 || log.value.load() !== 1) throw new Error("ends");
+        }`, false), "clear-ends");
+});
+
+test("table reserve, count and clear still use table storage", () => {
+    runApplication(checked(`
+        import { Map, Set } from "lang:collections";
+        export function main(): void {
+            let map = new Map<string, int32>();
+            let set = new Set<string>();
+            map.reserve(2);
+            set.reserve(2);
+            map.set("a", 2);
+            set.add("b");
+            if (map.count !== 1 || set.count !== 1) throw new Error("entries");
+            map.clear();
+            set.clear();
+            if (map.count !== 0 || set.count !== 0) throw new Error("clear");
+        }`, false), "tables");
 });

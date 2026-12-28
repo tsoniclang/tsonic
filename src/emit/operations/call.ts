@@ -1,5 +1,5 @@
 import { MachineTarget } from "@core/operations/machine";
-import { machineCall, exchange } from "./machine.js";
+import { machineCall } from "./machine.js";
 import { positionType } from "../values/position.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -8,7 +8,7 @@ import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operati
 import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
+import { builtRegExp, builtUnknown, familyList, familyMap, familyText } from "@types/builtins/operations";
 import { runtimeLendmut } from "../../runtime/catalog.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign } from "../../tree/statement.js";
@@ -21,7 +21,6 @@ import { giveFrame } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { libraryCall } from "../adapters/library.js";
 import type { Link } from "../frame/link.js";
-import { listCall } from "./list.js";
 import { mapCall } from "./map.js";
 import { finish, input, passed, variableOf } from "../slots/operand.js";
 import { patternCall } from "../values/pattern.js";
@@ -127,12 +126,11 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
 function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
     const built = target.operation;
     const family = built.family;
-    if (family.same(familyList)) return listCall(frame, source, id, operation, built);
-    if (family.same(familyMap)) return mapCall(frame, source, id, operation, target);
+    // Only map and set still publish built-in count, clear and reserve.
+    if (family.same(familyMap) || family.same(familyList)) return mapCall(frame, source, id, operation, target);
     if (family.same(familyText)) return textCall(frame, source, id, operation, target);
     if (family.same(builtRegExp.family)) return patternCall(frame, source, id, operation, built);
     if (family.same(builtUnknown.family)) return unknownCall(frame, source, operation, target);
-    if (family.same(familyPlace)) return exchange(frame, source, operation);
     return resourceCall(frame, source, id, operation, target);
 }
 

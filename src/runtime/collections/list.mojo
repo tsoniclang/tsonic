@@ -5,7 +5,7 @@ from std.os import abort
 from std.traits import is_trivially_movable
 
 from .fault import Failure, bounds
-from .place import Change, Planned, Read, endvalue, exchangeplace, forget, takefrom
+from .place import Change, Read, endvalue, exchangeplace, forget, takefrom
 from .slice import viewarray
 
 
@@ -47,52 +47,11 @@ def drainlist[T: Movable](ref list: List[T]) -> List[T]:
     return exchangeplace(list, List[T](capacity=list.capacity()))
 
 
-def clearplanned[T: Planned](mut list: List[T]) raises T.Error:
-    """From the last element to the first. The memory stays."""
-    shrinkplanned(list, 0)
-
-
-def shrinkplanned[T: Planned](mut list: List[T], count: Int) raises T.Error:
-    var pending: Optional[T.Error] = None
-    while len(list) > count:
-        var last = list.pop()
-        try:
-            last^.release()
-        except error:
-            pending = error^
-    if pending:
-        raise pending.take()
-
-
 def resizelist[T: Copyable & Deinitable](mut list: List[T], count: UInt32, value: T):
     if Int(count) <= len(list):
         list.shrink(Int(count))
     else:
         list.resize(Int(count), value)
-
-
-def resizeplanned[T: Planned & Copyable](mut list: List[T], count: UInt32, value: T) raises T.Error:
-    if Int(count) <= len(list):
-        shrinkplanned(list, Int(count))
-        return
-    list.reserve(Int(count))
-    while len(list) < Int(count):
-        list.append(value.copy())
-
-
-def resizecut[T: Copyable](mut list: List[T], count: UInt32, value: T) -> List[T]:
-    """The elements that are too many, for a release by steps."""
-    var rest: List[T] = []
-    if Int(count) >= len(list):
-        list.reserve(Int(count))
-        while len(list) < Int(count):
-            list.append(value.copy())
-        return rest^
-    rest.reserve(len(list) - Int(count))
-    while len(list) > Int(count):
-        rest.append(list.pop())
-    rest.reverse()
-    return rest^
 
 
 # Appending. `room` is the number of single elements that still come after these.
