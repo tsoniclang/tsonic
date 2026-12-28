@@ -154,7 +154,10 @@ selected local class constructor and receiver method in an inherent `impl`.
 The implementation stays in the defining module. Static functions have no
 applied owner in the published program. Keep them with free functions. Do
 not infer a class from source locations. Skip native aliases and trait
-requirements. In `selection/members` resolve the home,
+requirements. The selected report, its detail and its nominal kind cases
+are defined in the runtime crate. Keep their local routines free even
+when the source class is defined in Tsonic. Use the checked failure plan
+to identify those types. In `selection/members` resolve the home,
 private worker and callable path once per selected instance. `project/emission`
 passes the table to `layout/layout`. The rows are ordinary data in `tree/routine`.
 Use `new` for a constructor, the source identifier for other members and the
