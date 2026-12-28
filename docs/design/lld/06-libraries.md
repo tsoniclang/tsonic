@@ -59,6 +59,9 @@ source paths. Require their inline text to equal the UTF-8 file bytes
 after decoding. Apply the same rule to the injected format module.
 Keep the pinned seed inventory separate. Use a module's source identity
 unchanged all the way to bootstrap host selection.
+Pass authored modules to the JavaScript collector with `named: null`.
+Only a programmatic reader supplies named operations. An absent field
+is not the collector’s discriminator for authored bytes.
 
 A checked `binds` reference to an explicit native import uses the
 reader's original link id and class identity. The authored declaration
