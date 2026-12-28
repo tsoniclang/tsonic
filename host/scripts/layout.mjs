@@ -154,5 +154,6 @@ export function lower(row, types, resources = new Map()) {
     const count = result.kind === "resource" ? 0 : ownerCount(result);
     result.owners = result.width === null && count !== 0;
     result.fixedOwners = result.width === null ? 0 : count;
-    return { ...row, inputs, result, shape: row.result, capacity: Math.max(24, result.width ?? 0) };
+    const fallible = row.fails || inputs.some(arg => arg.kind === "resource" || arg.item?.kind === "resource");
+    return { ...row, fallible, inputs, result, shape: row.result, capacity: Math.max(24, result.width ?? 0) };
 }

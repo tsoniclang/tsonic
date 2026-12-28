@@ -22,6 +22,8 @@ function source(module, names) {
 
 export function createProducer(directory) {
     mkdirSync(directory);
+    mkdirSync(join(directory, "consumer"));
+    copyFileSync(join(import.meta.dirname, "../platform-rust/consumer/fs.ts"), join(directory, "consumer/fs.ts"), constants.COPYFILE_EXCL);
     for (const path of ["package.json", "Cargo.toml", "Cargo.lock"]) {
         copyFileSync(join(import.meta.dirname, "producer", path), join(directory, path), constants.COPYFILE_EXCL);
     }

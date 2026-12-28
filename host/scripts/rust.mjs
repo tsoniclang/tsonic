@@ -68,7 +68,7 @@ export function rust(files, operations, info, symbols, resources) {
     if (operations.some(row => row.inputs.some(arg => arg.prepare))) top.push(inputReader);
     if (operations.some(row => composite(row.result))) top.push(packet);
     const fails = operations.some(row => row.fails);
-    if (fails || operations.some(row => row.result.span && !composite(row.result))) top.push(append);
+    if (fails || resources.length || operations.some(row => row.result.span && !composite(row.result))) top.push(append);
     if (fails) top.push(failure(info));
     if (resources.length) top.push(owners, resourceDefinitions(resources, info));
     const width = 16;

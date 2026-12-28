@@ -5,7 +5,8 @@ export const roots = {
     "src/fs.ts": [
         "statNumbers", "readLink", "removeFile", "removeFolder",
         "removeTree", "rename", "createLink", "createDirectory",
-        "changeOwner", "accessPath", "changeTimes", "fileSystemNumbers", "directoryEntries"
+        "changeOwner", "accessPath", "changeTimes", "fileSystemNumbers", "directoryEntries",
+        "open", "statFile", "truncateOpen", "syncFile"
     ],
     "src/process.ts": [
         "programArguments", "executablePath", "changeDirectory", "abortProgram", "finishProgram",
@@ -15,10 +16,18 @@ export const roots = {
     "src/system/accounts.ts": ["lookup", "resolve"],
     "src/date.ts": ["zone"],
     "src/process/native.ts": ["terminal"],
+    "src/bridge/io.ts": ["standard", "close", "acquire", "release", "descriptor", "read", "write", "waitReady"],
+    "src/bridge/mode.ts": ["pathMode", "endpointMode"],
     "src/bridge/transfer.ts": ["open"]
 };
 
 export const bindings = {
     dependencies: ["node_modules/@tsonic/platform-rust"],
-    readers: { "bridge/transfer": "transfer" }
+    resources: [
+        { retire: "bridge.io.close", closed: { kind: "Other", code: "EBADF", message: "Closed endpoint" } },
+        { retire: "bridge.io.release", closed: { kind: "Other", code: "EBADF", message: "Closed lease" } }
+    ],
+    sources: { fs: "consumer/fs.ts" },
+    readers: { fs: "bridge/files", "bridge/transfer": "transfer", "bridge/io": "io" },
+    internal: ["bridge/files", "bridge/mode"]
 };
