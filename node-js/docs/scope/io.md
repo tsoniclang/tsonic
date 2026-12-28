@@ -21,11 +21,11 @@
     export function createReadStream(path: string, options: StreamOptions): Readable;
     export function createWriteStream(path: string): Writable;
     export function createWriteStream(path: string, options: WriteStreamOptions): Writable;
-    export class FSWatcher { constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>); onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>; close(): void; isClosed(): boolean }
+    export class FSWatcher { onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>; close(): void; isClosed(): boolean }
     export function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
     export function watch(path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
     export class constants { static readonly F_OK: uint32 = 0; static readonly R_OK: uint32 = 4; static readonly W_OK: uint32 = 2; static readonly X_OK: uint32 = 1 }
-    export class FileHandle { constructor(handle: owned<FileHandleHandle>); read(position: int64 | null, length: uint32): Task<uint8[]>; write(data: owned<uint8[]>, position: int64 | null): Task<uint32>; write(data: string, position: int64 | null): Task<uint32>; stat(): Task<Stats>; truncate(length: int64): Task<void>; sync(): Task<void>; close(): Task<void>; readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32; writeSync(data: Slice<uint8>, position: int64 | null): uint32; writeSync(data: string, position: int64 | null): uint32; closeSync(): void; isClosed(): boolean; release(this: mut<FileHandle>): void }
+    export class FileHandle { read(position: int64 | null, length: uint32): Task<uint8[]>; write(data: owned<uint8[]>, position: int64 | null): Task<uint32>; write(data: string, position: int64 | null): Task<uint32>; stat(): Task<Stats>; truncate(length: int64): Task<void>; sync(): Task<void>; close(): Task<void>; readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32; writeSync(data: Slice<uint8>, position: int64 | null): uint32; writeSync(data: string, position: int64 | null): uint32; closeSync(): void; isClosed(): boolean; release(this: mut<FileHandle>): void }
     export function accessSync(path: string): void;
     export function accessSync(path: string, mode: uint32): void;
     export function appendFileSync(path: string, data: string): void;
@@ -72,10 +72,17 @@
     export function writeFileSync(path: string, data: string): void;
     export function writeFileSync(path: string, data: Slice<uint8>): void;
 
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export FSWatcher: constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>);
+    export FileHandle: constructor(handle: owned<FileHandleHandle>);
+
 ## node:crypto
 
-    export class Hash { constructor(handle: owned<HashHandle>); update(this: mut<Hash>, data: string): Hash; update(this: mut<Hash>, data: Slice<uint8>): Hash; update(this: mut<Hash>, data: string, encoding: string): Hash; digest(this: mut<Hash>): uint8[]; digest(this: mut<Hash>, encoding: string): string; copy(): Hash }
-    export class Hmac { constructor(handle: owned<HashHandle>); update(this: mut<Hmac>, data: string): Hmac; update(this: mut<Hmac>, data: Slice<uint8>): Hmac; update(this: mut<Hmac>, data: string, encoding: string): Hmac; digest(this: mut<Hmac>): uint8[]; digest(this: mut<Hmac>, encoding: string): string }
+    export class Hash { update(this: mut<Hash>, data: string): Hash; update(this: mut<Hash>, data: Slice<uint8>): Hash; update(this: mut<Hash>, data: string, encoding: string): Hash; digest(this: mut<Hash>): uint8[]; digest(this: mut<Hash>, encoding: string): string; copy(): Hash }
+    export class Hmac { update(this: mut<Hmac>, data: string): Hmac; update(this: mut<Hmac>, data: Slice<uint8>): Hmac; update(this: mut<Hmac>, data: string, encoding: string): Hmac; digest(this: mut<Hmac>): uint8[]; digest(this: mut<Hmac>, encoding: string): string }
     export function hash(algorithm: string, data: string): string;
     export function hash(algorithm: string, data: Slice<uint8>): string;
     export function createHash(algorithm: string): Hash;
@@ -90,6 +97,13 @@
     export function randomFillSync(buffer: mut<Slice<uint8>>): void;
     export function randomFill(buffer: owned<uint8[]>): Task<uint8[]>;
     export function getHashes(): string[];
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export Hash: constructor(handle: owned<HashHandle>);
+    export Hmac: constructor(handle: owned<HashHandle>);
 
 ## node:fs/promises
 
@@ -142,9 +156,15 @@ These are the functions of `node:fs` with `Sync`, with the result as a `Task`. T
 ## node:readline
 
     export class ReadLineOptions { input: ReadableSource; output: WritableSink | null; prompt: string | null; terminal: boolean | null; historySize: uint32 | null; removeHistoryDuplicates: boolean | null; crlfDelay: uint32 | null; tabSize: uint32 | null; constructor(input: owned<ReadableSource>) }
-    export class Interface { constructor(handle: owned<InterfaceHandle>); lines(): AsyncSequence<string>; question(query: string): Task<string>; prompt(preserveCursor: boolean): void; prompt(): void; setPrompt(prompt: string): void; getPrompt(): string; write(data: string): void; pause(): void; resume(): void; close(): void; isClosed(): boolean }
+    export class Interface { lines(): AsyncSequence<string>; question(query: string): Task<string>; prompt(preserveCursor: boolean): void; prompt(): void; setPrompt(prompt: string): void; getPrompt(): string; write(data: string): void; pause(): void; resume(): void; close(): void; isClosed(): boolean }
     export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
     export function createInterface(options: owned<ReadLineOptions>): Interface;
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export Interface: constructor(handle: owned<InterfaceHandle>);
 
 ## node:tty
 

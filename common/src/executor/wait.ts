@@ -200,11 +200,3 @@ export class WaitSet implements Copyable {
         release(this.state.value.reader, this.state.value.writer);
     }
 }
-
-export function open(): WaitSet { return new WaitSet(); }
-export function change(set: WaitSet, fd: int32, read: uint64, write: uint64): void {
-    set.change(fd, read, write);
-}
-export function sleep(set: WaitSet, milliseconds: int32): uint64[] { return set.sleep(milliseconds); }
-export function wake(set: WaitSet): void { set.wake(); }
-export function close(set: WaitSet): void { set.close(); }

@@ -36,7 +36,6 @@ export class ClientSessionRequestOptions {
 }
 
 export class Server {
-    constructor(handle: owned<ServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;

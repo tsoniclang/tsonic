@@ -12,10 +12,6 @@ export class NativeSession implements Copyable {
     }
 }
 
-export function nativeSession(server: boolean, maximum: uint32, limit: uint32): NativeSession {
-    return new NativeSession(server, maximum, limit);
-}
-
 export function nativeSubmit(session: NativeSession, settings: Slice<uint32>): void {
     using guard = session.state.value.lock();
     guard.value.submit(settings);

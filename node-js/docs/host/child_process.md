@@ -105,7 +105,6 @@ export class ChildExit {
 }
 
 export class ChildProcess {
-    constructor(handle: owned<ChildProcessHandle>);
     readonly stdin: Writable | null;
     readonly stdout: Readable | null;
     readonly stderr: Readable | null;

@@ -60,7 +60,6 @@ export class RequestOptions {
 }
 
 export class IncomingMessage implements ReadableSource, StreamCompletion {
-    constructor(handle: owned<IncomingMessageHandle>);
     readonly method: string | null;
     readonly url: string | null;
     readonly statusCode: uint32 | null;
@@ -83,7 +82,6 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
 }
 
 export class ServerResponse implements WritableSink, StreamCompletion {
-    constructor(handle: owned<ServerResponseHandle>);
     setStatusCode(code: uint32): void;
     statusCode(): uint32;
     setHeader(name: string, value: string): void;
@@ -115,7 +113,6 @@ export class ServerResponse implements WritableSink, StreamCompletion {
 }
 
 export class ClientRequest implements WritableSink, StreamCompletion {
-    constructor(handle: owned<ClientRequestHandle>);
     setHeader(name: string, value: string): void;
     setHeaderValues(name: string, values: string[]): void;
     appendHeader(name: string, value: string): void;
@@ -146,7 +143,6 @@ export class ClientRequest implements WritableSink, StreamCompletion {
 }
 
 export class Server {
-    constructor(handle: owned<ServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
     address(): AddressInfo | null;

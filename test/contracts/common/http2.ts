@@ -1,5 +1,5 @@
 import {
-    nativeSession, nativeSubmit, nativeFeed, nativeNext, nativeOutput, nativeSettings, nativeHeaders,
+    nativeSubmit, nativeFeed, nativeNext, nativeOutput, nativeSettings, nativeHeaders,
     nativeConsume, nativeData, nativeGoaway, nativePing, nativeReset, eventBytes, eventFields,
     eventStream, eventCode, eventKind, NativeSession, NativeEvent
 } from "./http2/engine";
@@ -33,8 +33,8 @@ function hpack(): void {
 }
 
 function session(): void {
-    const client = nativeSession(false, 100, 40000);
-    const server = nativeSession(true, 100, 40000);
+    const client = new NativeSession(false, 100, 40000);
+    const server = new NativeSession(true, 100, 40000);
     const settings: uint32[] = [3, 1, 4, 2];
     const empty: uint32[] = [];
     nativeSubmit(server, settings);
@@ -92,7 +92,7 @@ function session(): void {
 export function main(): void {
     hpack();
     session();
-    const peer = nativeSession(false, 100, 4096);
+    const peer = new NativeSession(false, 100, 4096);
     const empty: uint32[] = [];
     nativeSubmit(peer, empty);
     const bad: uint8[] = [0, 0, 0, 4, 1, 0, 0, 0, 0];

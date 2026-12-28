@@ -58,7 +58,6 @@ export class Worker {
 }
 
 export class MessagePort {
-    constructor(handle: owned<MessagePortHandle>);
     postMessage(worker: WorkerHandle, data: string | uint8[]): void;
     postMessage(data: string | uint8[]): void;
     postMessage(data: string | uint8[], port: MessagePort): void;

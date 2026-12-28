@@ -14,7 +14,6 @@ export class ReadLineOptions {
 }
 
 export class Interface {
-    constructor(handle: owned<InterfaceHandle>);
     lines(): AsyncSequence<string>;
     question(query: string): Task<string>;
     prompt(preserveCursor: boolean): void;

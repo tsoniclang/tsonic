@@ -107,7 +107,6 @@ export class WriteStreamOptions {
 }
 
 export class FileHandle {
-    constructor(handle: owned<FileHandleHandle>);
     readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32;
     writeSync(data: Slice<uint8>, position: int64 | null): uint32;
     writeSync(data: string, position: int64 | null): uint32;
@@ -124,7 +123,6 @@ export class FileHandle {
 }
 
 export class FSWatcher {
-    constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>);
     onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>;
     onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>;
     close(): void;

@@ -143,10 +143,6 @@ export class NativePort implements Copyable {
     }
 }
 
-export function hostAdopt(stream: NativeStream, owns: boolean): NativePort {
-    return new NativePort(stream, owns);
-}
-
 export function hostTake(port: NativePort): uint8[] | null {
     if (port.state.regular()) {
         const bytes = port.state.takeBytes();

@@ -1,6 +1,6 @@
 import { EventSubscription } from "../events";
 import {
-    nativeSession, NativeSession, nativeSubmit, nativeSettings, nativeHeaders, nativeGoaway, nativePing
+    NativeSession, nativeSubmit, nativeSettings, nativeHeaders, nativeGoaway, nativePing
 } from "./engine";
 import { Block } from "./fields";
 import { SessionPlatform, StreamPlatform, Ping, openStream, Changed, Goaway, Notify, Failure } from "./handles";
@@ -31,7 +31,7 @@ export function startEngine(server: boolean, maximum: uint32, settings: Settings
         setting(fields, 6, settings.maxHeaderListSize);
         limit = settings.maxHeaderListSize ?? limit;
     }
-    const engine = nativeSession(server, maximum, limit);
+    const engine = new NativeSession(server, maximum, limit);
     nativeSubmit(engine, fields);
     return move(engine);
 }

@@ -7,15 +7,11 @@ import { Transform } from "./transform/stage";
 import { ReadableSource, WritableSink } from "./contracts";
 
 import {
-    NativeStream, NativePort, hostAdopt, hostTake, hostWait,
+    NativeStream, NativePort, hostTake, hostWait,
     hostPause, hostWrite, hostEnd
 } from "./native";
 
 export { NativeStream, NativePort };
-
-export function adoptNative(native: NativeStream, owns: boolean): NativePort {
-    return hostAdopt(native, owns);
-}
 
 // The platform reports readiness only. A closed task must never pull the next chunk.
 export class StreamReader implements Copyable {
@@ -61,19 +57,19 @@ export function closeNative(port: NativePort): void {
 }
 
 export function readableFromNative(native: NativeStream): Readable {
-    return new Readable(new NativeReadableSource(adoptNative(native, true)));
+    return new Readable(new NativeReadableSource(new NativePort(native, true)));
 }
 
 export function readableFromBorrowedNative(native: NativeStream): Readable {
-    return new Readable(new NativeReadableSource(adoptNative(native, false)));
+    return new Readable(new NativeReadableSource(new NativePort(native, false)));
 }
 
 export function writableFromNative(native: NativeStream): Writable {
-    return new Writable(new NativeWritableSink(adoptNative(native, true)));
+    return new Writable(new NativeWritableSink(new NativePort(native, true)));
 }
 
 export function duplexFromNative(native: NativeStream): Duplex {
-    const port = adoptNative(native, true);
+    const port = new NativePort(native, true);
     return new Duplex(new NativeReadableSource(copy(port)), new NativeWritableSink(move(port)));
 }
 

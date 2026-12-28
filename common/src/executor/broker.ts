@@ -4,7 +4,7 @@ import { type Endpoint, type Lease, acquire, descriptor, same } from "platform:i
 import { slot } from "platform:loop";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
-import { WaitSet, open, change, sleep, wake as signal, close } from "./wait";
+import { WaitSet } from "./wait";
 
 type Resume = (error: owned<Error | null>) => void;
 
@@ -17,7 +17,7 @@ export class Wake implements Copyable {
 
     signal(): void {
         using gate = this.driver.value.lock();
-        if (gate.value !== null) signal(gate.value);
+        if (gate.value !== null) gate.value.wake();
     }
 }
 
@@ -71,8 +71,8 @@ class Book {
         for (const item of this.tickets) {
             if (item.fd === ticket.fd && item.writing !== ticket.writing) other = item.generation;
         }
-        if (ticket.writing) change(set, ticket.fd, other, ticket.id);
-        else change(set, ticket.fd, ticket.id, other);
+        if (ticket.writing) set.change(ticket.fd, other, ticket.id);
+        else set.change(ticket.fd, ticket.id, other);
         for (let i: uint32 = 0; i < this.tickets.count; i += 1) {
             if (this.tickets[i].fd === ticket.fd && this.tickets[i].writing === ticket.writing) {
                 this.tickets[i].generation = ticket.id;
@@ -117,7 +117,7 @@ class Book {
                 if (writing) output = current;
                 else input = current;
             }
-            change(set, fd, input, output);
+            set.change(fd, input, output);
         }
         for (let i = this.tickets.count; i > 0; i -= 1) {
             if (this.tickets[i - 1].generation === 0) batch.add(this.tickets.remove(i - 1));
@@ -138,7 +138,7 @@ class Broker {
     set(): WaitSet {
         using gate = this.driver.value.lock();
         if (gate.value !== null) return copy(gate.value);
-        const set = open();
+        const set = new WaitSet();
         gate.value = copy(set);
         return move(set);
     }
@@ -150,7 +150,7 @@ class Broker {
             return;
         }
         const old = replace(gate.value, null);
-        if (old !== null) close(old);
+        if (old !== null) old.close();
     }
 }
 
@@ -310,7 +310,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
             }
         }
         const set = owner.value.set();
-        const tokens = sleep(set, timeout);
+        const tokens = set.sleep(timeout);
         using guard = owner.value.book.lock();
         if (armed && timeout !== 0) {
             const delta = set.elapsed();

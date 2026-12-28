@@ -1,5 +1,5 @@
 import { NativeChild, takePipe } from "common:process/launch";
-import { NativeStream, pipeStream, hostAdopt } from "common:stream/port";
+import { NativeStream, pipeStream, NativePort } from "common:stream/port";
 
 export {
     NativeChild, NativePlan, prepare, configure, useEnvironment, startChild, processId, status,
@@ -17,5 +17,5 @@ export function streamFor(child: NativeChild, index: int32): NativeStream {
 }
 
 export function endUnread(stream: NativeStream): void {
-    hostAdopt(stream, true).close();
+    new NativePort(stream, true).close();
 }

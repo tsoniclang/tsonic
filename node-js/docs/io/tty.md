@@ -40,7 +40,6 @@ export class WriteStream implements WritableSink, StreamCompletion {
 }
 
 export class ReadStream implements ReadableSource, StreamCompletion {
-    constructor(handle: owned<ReadStreamHandle>);
     read(): Task<uint8[] | null>;
     readText(): Task<string | null>;
     close(): void;

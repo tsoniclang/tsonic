@@ -7,7 +7,6 @@ import { ReadableSource, WritableSink, StreamCompletion } from "../stream/contra
 import { EventSubscription } from "../events";
 import {
     NativePort,
-    adoptNative,
     closeNative,
     writeNative,
     readableFromBorrowedNative
@@ -43,7 +42,7 @@ class OutputSink implements WritableSink {
 
     constructor(error: boolean) {
         const stream = error ? stderrStream() : stdoutStream();
-        this.port = adoptNative(stream, false);
+        this.port = new NativePort(stream, false);
     }
 
     write(data: owned<uint8[]>): Task<void> { return writeNative(this.port, move(data)); }

@@ -23,7 +23,6 @@ export class SocketOptions {
 }
 
 export class Socket {
-    constructor(handle: owned<SocketHandle>);
     bind(port: uint32, address: string): Task<void>;
     bind(port: uint32): Task<void>;
     connect(port: uint32, address: string): Task<void>;

@@ -1,7 +1,7 @@
 import { NativePort, hostTake as take, writePort } from "common:stream/port";
 import { reportStream } from "../events/registry";
 
-export { fileRequest, fileRange, NativeStream, NativePort, hostAdopt, hostWait, hostPause, hostEnd } from "common:stream/port";
+export { fileRequest, fileRange, NativeStream, NativePort, hostWait, hostPause, hostEnd } from "common:stream/port";
 
 function notify(port: NativePort, drain: boolean, message: string): void {
     const fd = port.state.standardDescriptor();

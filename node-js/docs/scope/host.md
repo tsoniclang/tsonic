@@ -25,13 +25,19 @@
     export class ResourceLimits { constructor(); maxOldGenerationSizeMb: uint32 | null; maxYoungGenerationSizeMb: uint32 | null; codeRangeSizeMb: uint32 | null; stackSizeMb: uint32 | null }
     export class WorkerOptions { constructor(); execArgv: string[] | null; env: Map<string, string> | null; argv: string[] | null; resourceLimits: ResourceLimits | null; stdin: boolean | null; stdout: boolean | null; stderr: boolean | null; workerData: string | uint8[] | null; name: string | null }
     export class Worker { constructor(filename: string); constructor(filename: string, options: WorkerOptions); postMessage(data: string | uint8[]): void; postMessage(data: string | uint8[], port: MessagePort): void; terminate(): Task<int32>; ref(): void; unref(): void; threadId(): int32; resourceLimits(): ResourceLimits; threadName(): string | null; readonly stdin: Writable | null; readonly stdout: Readable; readonly stderr: Readable; onMessage(listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>): origins<EventSubscription, listener>; onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onExit(listener: owned<(code: int32) => void>): origins<EventSubscription, listener>; onOnline(listener: owned<() => void>): origins<EventSubscription, listener> }
-    export class MessagePort { constructor(handle: owned<MessagePortHandle>); postMessage(worker: WorkerHandle, data: string | uint8[]): void; postMessage(data: string | uint8[]): void; postMessage(data: string | uint8[], port: MessagePort): void; close(): void; isClosed(): boolean; start(): void; onMessage(listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>): origins<EventSubscription, listener>; onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onClose(listener: owned<() => void>): origins<EventSubscription, listener> }
+    export class MessagePort { postMessage(worker: WorkerHandle, data: string | uint8[]): void; postMessage(data: string | uint8[]): void; postMessage(data: string | uint8[], port: MessagePort): void; close(): void; isClosed(): boolean; start(): void; onMessage(listener: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>): origins<EventSubscription, listener>; onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onClose(listener: owned<() => void>): origins<EventSubscription, listener> }
     export class MessageChannel { constructor(); readonly port1: MessagePort; readonly port2: MessagePort }
     export class BroadcastChannel { constructor(name: string); name(): string; postMessage(data: string | uint8[]): void; close(): void; isClosed(): boolean; onMessage(listener: owned<(message: owned<string | uint8[]>) => void>): origins<EventSubscription, listener>; onMessageError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> }
     export function isMainThread(): boolean;
     export function threadId(): int32;
     export function parentPort(): MessagePort | null;
     export function workerData(): string | uint8[] | null;
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export MessagePort: constructor(handle: owned<MessagePortHandle>);
 
 ## node:url
 
@@ -53,9 +59,15 @@
     export class EventLoopUtilization { readonly utilization: float64; readonly active: float64; readonly idle: float64; constructor(utilization: float64, active: float64, idle: float64) }
     export function eventLoopUtilization(): EventLoopUtilization;
     export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization;
-    export class IntervalHistogram { constructor(handle: owned<HistogramHandle>); enable(): boolean; disable(): boolean; reset(): void; min(): float64; max(): float64; mean(): float64; stddev(): float64; percentile(percentile: float64): float64 }
+    export class IntervalHistogram { enable(): boolean; disable(): boolean; reset(): void; min(): float64; max(): float64; mean(): float64; stddev(): float64; percentile(percentile: float64): float64 }
     export function monitorEventLoopDelay(): IntervalHistogram;
     export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram;
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export IntervalHistogram: constructor(handle: owned<HistogramHandle>);
 
 ## node:child_process
 
@@ -67,7 +79,7 @@
     export class ExecFileBytesResult { constructor(stdout: owned<uint8[]>, stderr: owned<uint8[]>, exitCode: int32 | null, signal: string | null); readonly stdout: uint8[]; readonly stderr: uint8[]; readonly exitCode: int32 | null; readonly signal: string | null }
     export class SpawnSyncResult { constructor(pid: int32 | null, status: int32 | null, signal: string | null, stdout: owned<uint8[]>, stderr: owned<uint8[]>, errorCode: string | null); readonly pid: int32 | null; readonly status: int32 | null; readonly signal: string | null; readonly stdout: uint8[]; readonly stderr: uint8[]; readonly errorCode: string | null }
     export class ChildExit { constructor(exitCode: int32 | null, signal: string | null); readonly exitCode: int32 | null; readonly signal: string | null }
-    export class ChildProcess { constructor(handle: owned<ChildProcessHandle>); readonly stdin: Writable | null; readonly stdout: Readable | null; readonly stderr: Readable | null; readonly pid: int32 | null; killed(): boolean; exitCode(): int32 | null; signalCode(): string | null; wait(): Task<ChildExit>; kill(signal: string): boolean; ref(): void; unref(): void; onExit(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener>; onClose(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onSpawn(listener: owned<() => void>): origins<EventSubscription, listener> }
+    export class ChildProcess { readonly stdin: Writable | null; readonly stdout: Readable | null; readonly stderr: Readable | null; readonly pid: int32 | null; killed(): boolean; exitCode(): int32 | null; signalCode(): string | null; wait(): Task<ChildExit>; kill(signal: string): boolean; ref(): void; unref(): void; onExit(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener>; onClose(listener: owned<(code: int32 | null, signal: string | null) => void>): origins<EventSubscription, listener>; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onSpawn(listener: owned<() => void>): origins<EventSubscription, listener> }
     export function execFile(file: string): Task<ExecResult>;
     export function execFile(file: string, options: ExecFileOptions): Task<ExecResult>;
     export function execFile(file: string, args: owned<string[]>): Task<ExecResult>;
@@ -96,6 +108,12 @@
     export function spawnSync(file: string, options: SpawnSyncOptions): SpawnSyncResult;
     export function spawnSync(file: string, args: Slice<string>): SpawnSyncResult;
     export function spawnSync(file: string, args: Slice<string>, options: SpawnSyncOptions): SpawnSyncResult;
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export ChildProcess: constructor(handle: owned<ChildProcessHandle>);
 
 ## node:console
 

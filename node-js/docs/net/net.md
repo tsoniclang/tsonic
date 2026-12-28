@@ -58,7 +58,6 @@ export class ServerOptions {
 }
 
 export class Server {
-    constructor(handle: owned<ServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
     listenPath(path: string): Task<void>;
@@ -75,7 +74,6 @@ export class Server {
 }
 
 export class Socket implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
-    constructor(handle: owned<SocketHandle>);
     connect(options: ConnectOptions): Task<void>;
     connect(port: uint32, host: string): Task<void>;
     connectPath(path: string): Task<void>;

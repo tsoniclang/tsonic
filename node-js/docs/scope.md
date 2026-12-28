@@ -258,13 +258,13 @@ These are the implemented declarations. [The design](HLD.md) links the module co
 
 ## node:process
 
-    export class ReadStream implements ReadableSource, StreamCompletion { constructor(handle: owned<ReadStreamHandle>); read(): Task<uint8[] | null>; readText(): Task<string | null>; close(): void; isClosed(): boolean; destroyed(): boolean; isTTY(): boolean; isRaw(): boolean; setRawMode(enabled: boolean): void; readable(): Readable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; values(): AsyncSequence<uint8[]>; finished(): Task<void> }
+    export class ReadStream implements ReadableSource, StreamCompletion { read(): Task<uint8[] | null>; readText(): Task<string | null>; close(): void; isClosed(): boolean; destroyed(): boolean; isTTY(): boolean; isRaw(): boolean; setRawMode(enabled: boolean): void; readable(): Readable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; values(): AsyncSequence<uint8[]>; finished(): Task<void> }
     export class WriteStream implements WritableSink, StreamCompletion { constructor(error: boolean); write(text: string): void; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void; isClosed(): boolean; destroyed(): boolean; writableEnded(): boolean; isTTY(): boolean; columns(): uint32 | null; rows(): uint32 | null; getWindowSize(): WindowSize; getColorDepth(): uint32; hasColors(count: uint32): boolean; hasColors(): boolean; clearLine(direction: int32): boolean; clearScreenDown(): boolean; cursorTo(x: int32, y: int32): boolean; cursorTo(x: int32): boolean; moveCursor(dx: int32, dy: int32): boolean; writable(): Writable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onDrain(listener: owned<() => void>): origins<EventSubscription, listener>; onResize(listener: owned<() => void>): origins<EventSubscription, listener>; finished(): Task<void> }
     export class WarningOptions { type: string | null; code: string | null; detail: string | null; constructor() }
     export class ResourceUsage { readonly userCPUTime: int64; readonly systemCPUTime: int64; readonly maxRSS: int64; readonly sharedMemorySize: int64; readonly unsharedDataSize: int64; readonly unsharedStackSize: int64; readonly minorPageFault: int64; readonly majorPageFault: int64; readonly swappedOut: int64; readonly fsRead: int64; readonly fsWrite: int64; readonly ipcSent: int64; readonly ipcReceived: int64; readonly signalsCount: int64; readonly voluntaryContextSwitches: int64; readonly involuntaryContextSwitches: int64; constructor(userCPUTime: int64, systemCPUTime: int64, maxRSS: int64, sharedMemorySize: int64, unsharedDataSize: int64, unsharedStackSize: int64, minorPageFault: int64, majorPageFault: int64, swappedOut: int64, fsRead: int64, fsWrite: int64, ipcSent: int64, ipcReceived: int64, signalsCount: int64, voluntaryContextSwitches: int64, involuntaryContextSwitches: int64) }
     export class MemoryUsage { readonly rss: int64; readonly heapTotal: int64; readonly heapUsed: int64; readonly external: int64; readonly arrayBuffers: int64; constructor(rss: int64, heapTotal: int64, heapUsed: int64, external: int64, arrayBuffers: int64) }
     export class CpuUsage { readonly user: int64; readonly system: int64; constructor(user: int64, system: int64) }
-    export class ProcessEnv { constructor(handle: owned<ProcessEnvHandle>); get(name: string): string | null; has(name: string): boolean; set(name: string, value: string): void; unset(name: string): void; names(): string[] }
+    export class ProcessEnv { get(name: string): string | null; has(name: string): boolean; set(name: string, value: string): void; unset(name: string): void; names(): string[] }
     export function argv(): string[];
     export function execArgv(): string[];
     export function execPath(): string;
@@ -331,6 +331,13 @@ These are the implemented declarations. [The design](HLD.md) links the module co
     export function onSignal(signal: string, listener: owned<() => void>): origins<EventSubscription, listener>;
     export function umask(): uint32;
     export function umask(mask: uint32): uint32;
+
+### Provider construction
+
+Only the provider holds these handles. Applications use the public operations above.
+
+    export ReadStream: constructor(handle: owned<ReadStreamHandle>);
+    export ProcessEnv: constructor(handle: owned<ProcessEnvHandle>);
 
 ## node:timers/promises
 

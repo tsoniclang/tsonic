@@ -5,7 +5,6 @@ limits are in [common §§1–8](../../../common/LLD-crypto.md).
 
 ```ts
 export class Hash {
-    constructor(handle: owned<HashHandle>);
     update(this: mut<Hash>, data: string): Hash;
     update(this: mut<Hash>, data: Slice<uint8>): Hash;
     update(this: mut<Hash>, data: string, encoding: string): Hash;
@@ -15,7 +14,6 @@ export class Hash {
 }
 
 export class Hmac {
-    constructor(handle: owned<HashHandle>);
     update(this: mut<Hmac>, data: string): Hmac;
     update(this: mut<Hmac>, data: Slice<uint8>): Hmac;
     update(this: mut<Hmac>, data: string, encoding: string): Hmac;
