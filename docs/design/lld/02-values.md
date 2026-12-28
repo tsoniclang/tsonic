@@ -251,6 +251,7 @@ field and set the tag after the field is ready. A move-only arm
 cannot be copied and the scalar path needs no field operations.
 
 ## 7. Text and positions
+Text.Join borrows a ReadOnlySpan<Text> for both passes. The slice conversion and list part need no copy. Retain no input past the call.
 
 There is no special copy or release policy for text or positions.
 Use the plain element policy. A caught Fault directly retains its
