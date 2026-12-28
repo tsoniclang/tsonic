@@ -498,6 +498,16 @@ on every exit including registration failure.
   caller a copy and release all installed values in reverse order on
   executor retirement. Reject recursive initialization of the same key.
   loop.idle reads accumulated dispatcher wait nanoseconds.
+* process.slot has one static cell per checked closed payload type in
+  the generated program. Aliases use the same field even across sites.
+  Distinct types sharing a CLR representation keep distinct fields.
+  Serialize creation with a per-cell reentrant monitor. A recursive
+  entrant sees creation in progress and fails. On failure undo the
+  attempt before leaving the monitor. On success publish the fully
+  formed Shared value, copy it for each caller and keep one strong
+  process owner across executor shutdown. End the caller's factory
+  once even on the fast path. Check contention, retry, recursion,
+  aliases, two types and calls from independent executors.
 * timer.start registers one delay, including a later turn for zero.
   The reference flag controls loop lifetime. Closing revokes the alarm.
   io.ready retains one verified endpoint for one direction until
