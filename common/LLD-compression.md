@@ -153,3 +153,34 @@ out-of-range context runs and missing dictionary transforms.
 Widen each previous byte once to uint32 before computing the context.
 Each lookup addresses one of 256 entries. Use zero for missing history.
 The stored history still consists of bytes.
+
+## Brotli writer
+
+Route brotliCompress through Codec and the existing compression Writer.
+Reject an external dictionary like the reader. Emit the configured window
+once. Collect at most min(65536, 2^windowBits − 16) bytes. Search this
+block with findMatches. Quality sets the depth. Text searches more
+candidates and font mode samples every position even at low quality.
+Use one category and one tree per alphabet. Signal the literal mode for
+generic bytes, text or fonts. No external calls or platform tables.
+
+In brotli/encode.ts convert each Match into an insertion and a copy.
+Use the same length and command ranges as the reader. Use explicit
+distances with no direct or postfix bits. End an unmatched suffix with a
+literal-only command whose copy is never read. In brotli/alphabet.ts
+count occurrences. Assign complete balanced canonical widths and give
+the shorter codes to more frequent symbols. An unused alphabet describes
+one zero symbol. Send up to four symbols in simple form. Otherwise
+encode the width sequence through its own small canonical alphabet.
+Share the reader's code-length order and Writer's reversed code operation.
+
+In brotli/writer.ts drain complete bytes before starting a block.
+Seed a candidate Writer with only the old partial byte. Compare its
+bit count including the header with the aligned stored form. Keep the
+smaller one. Discard the other before accepting another block. A flush
+forces the pending block and byte alignment via empty metadata. Finish
+once with a last empty block and zero fill. Preserve pending output across
+bounded pulls. Use no static word search or cross-block matches. Those
+affect ratio only. Compare Node and common decoding for all qualities,
+modes, windows, stored data, repeated bytes, short writes, flushes, empty
+input and block boundaries. Bytes can differ from Node.
