@@ -4,7 +4,7 @@ import { Error as IoError, pipe } from "std::io";
 import { Command, Stdio, id } from "std::process";
 import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, dup2, setsid } from "libc";
 import { Endpoint } from "../io";
-import { duplicate } from "../descriptor/duplicate";
+import { aboveChannel } from "../descriptor/duplicate";
 
 export type Plan = {
     file: string, args: string[], cwd: string | null, path: string, environment: string[] | null,
@@ -47,13 +47,7 @@ function connect(command: mut<Command>, target: int32, child: owned<File>, paren
 function channelFile(channel: Endpoint | null): File | null {
     if (channel === null) return null;
     const lease = channel.acquire();
-    // Keep any low duplicates occupied until dup2 has a distinct source.
-    let low: File[] = [];
-    while (true) {
-        const file = duplicate(lease.file().as_fd());
-        if (file.as_raw_fd() > 3) return move(file);
-        low.add(move(file));
-    }
+    return aboveChannel(lease.file());
 }
 
 function prepare(command: mut<Command>, plan: Plan, channel: File | null): void {
