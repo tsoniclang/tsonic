@@ -110,13 +110,12 @@ Check the result on the supported x86-64 and AArch64 builds.
 
 The checked `runtime` fact in part 16 §5 chooses the operation for any
 library. Keep the contract's modes, failure times and executor affinity.
-Each declaration has no body. There is no second scheduler.
+Each declaration has no body. Common owns the timer queue and cancellation.
 
 | Module and key | Result and responsibility |
 | --- | --- |
 | loop.slot | One Shared<T> per closed nominal T and executor. Call the owned factory only during first creation. Reject recursive initialization and roll back on failure. Never invoke a callback through the returned state. |
 | loop.idle | Count actual time spent waiting in the same monotonic nanoseconds as the executor. Never add overlapping waits. |
-| timer.start | Start one referenced or unreferenced alarm. Zero still yields. Closing cancels it. |
 | diagnostics.stack | Return the complete native stack display in one string. An empty display is valid. |
 
 Use the processor's own stack. A backtrace of the Rust service would

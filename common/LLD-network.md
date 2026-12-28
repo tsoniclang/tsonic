@@ -125,7 +125,7 @@ Send and receive stream bytes through common:io.write and read with no
 position. Interpret only a null write as a broken pipe. Retry a zero
 write or null read after platform:io.ready with the same endpoint and
 direction. No borrowed buffer crosses that wait. A short write advances the
-offset once. Use platform:io.close for retirement. Use platform:timer.start
+offset once. Use platform:io.close for retirement. Use common:timers/wait.start
 for delays. There is no socket-specific stream, delay, readiness, packet
 accessor or close operation.
 

@@ -347,14 +347,17 @@ export function subscribe(register: owned<Register>, detach: owned<Action>, refe
 
 function nothing(): void {}
 
-export function timer(delay: uint32, referenced: boolean, deliver: owned<Deliver>): uint64 {
+export function timerTicket(): uint64 {
     const owner = slot<Loop>(create);
-    const id = owner.value.ticket();
+    return owner.value.ticket();
+}
+
+export function timer(id: uint64, delay: uint32, referenced: boolean, deliver: owned<Deliver>): void {
+    const owner = slot<Loop>(create);
     const time = now(false);
     const nanos = int64(delay) * 1000000;
     if (time > 9223372036854775807 - nanos) throw new Error("Timer deadline overflow");
     add(owner.value, new Subscription(id, move(deliver), nothing, null, referenced), time + nanos);
-    return id;
 }
 
 export function run(): int32 {

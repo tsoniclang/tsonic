@@ -1,4 +1,4 @@
-import { start } from "platform:timer";
+import { start } from "./timers/wait";
 import { now } from "platform:clock";
 import { background } from "./tasks";
 import { Registration } from "./timers/handles";

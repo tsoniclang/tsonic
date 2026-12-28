@@ -1,6 +1,6 @@
 import { read } from "../system/worker";
-import { inotify_init1, inotify_add_watch, inotify_rm_watch } from "../system/linux";
-import { kqueue, fcntl, kevent_ } from "../system/darwin";
+import { inotify_init1, inotify_add_watch, inotify_rm_watch } from "./linux";
+import { kqueue, fcntl, kevent_ } from "./darwin";
 import { File, OpenOptions } from "std::fs";
 import { Error as IoError } from "std::io";
 import { CString } from "std::ffi";

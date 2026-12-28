@@ -1,0 +1,38 @@
+{
+    "getloadavg": {
+        "foreign": {"module": "libc", "name": "getloadavg"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Supply exclusive storage for the requested three floating point samples."},
+        "inputs": [{"writes": ["contents", "none"], "escapes": "no"}, {}]
+    },
+    "mach_host_self": {
+        "foreign": {"module": "libc", "name": "mach_host_self"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Retain the returned host right once in the process slot for the life of the process."},
+        "inputs": []
+    },
+    "sysconf": {
+        "foreign": {"module": "libc", "name": "sysconf"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Query only a supported page size or clock tick key."},
+        "inputs": [{}]
+    },
+    "host_statistics64": {
+        "foreign": {"module": "libc", "name": "host_statistics64"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Pass the retained host port, a live aligned vm_statistics64 record with exclusive capacity for the stated words and its separate writable count."},
+        "inputs": [{}, {}, {"escapes": "no"}, {"writes": ["contents", "none"], "escapes": "no"}]
+    },
+    "host_processor_info": {
+        "foreign": {"module": "libc", "name": "host_processor_info"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Provide separate processor count, address and word count outputs and take sole responsibility for the returned processor load mapping."},
+        "inputs": [{}, {}, {"writes": ["contents", "none"], "escapes": "no"}, {"writes": ["replace", "none"], "escapes": "no"}, {"writes": ["contents", "none"], "escapes": "no"}]
+    },
+    "munmap": {
+        "foreign": {"module": "libc", "name": "munmap"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Release the original processor mapping once at its page-aligned start with the exact reported byte count after all reads have ended."},
+        "inputs": [{"escapes": "no"}, {}]
+    }
+}

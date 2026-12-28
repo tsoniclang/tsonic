@@ -1,7 +1,7 @@
 import { uname } from "./system/worker";
 import { linux } from "./system/host";
 import { Pointer, address } from "./pointers";
-import { getloadavg, sysconf, mach_host_self, host_statistics64, host_processor_info, munmap } from "./system/darwin";
+import { getloadavg, sysconf, mach_host_self, host_statistics64, host_processor_info, munmap } from "./os/darwin";
 import { Interfaces, snapshot } from "./system/interfaces";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";

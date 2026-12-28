@@ -23,11 +23,7 @@ export class Listeners<F> implements Copyable {
     }
 
     add(handler: owned<F>): origins<EventSubscription, handler> {
-        let id: uint64 = 0;
-        {
-            using guard = this.list.value.lock();
-            id = guard.value.append(move(handler));
-        }
+        const id = List.appendLocked<F>(this.list, move(handler));
         const weak = this.list.weak();
         return new EventSubscription(move((): void => { detach<F>(weak, id); }));
     }

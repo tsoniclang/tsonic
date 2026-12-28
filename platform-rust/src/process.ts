@@ -1,6 +1,6 @@
 import { getuid, geteuid, getgid, getegid, getrusage, getgroups } from "./system/worker";
-import { getrlimit as linuxLimit } from "./system/linux";
-import { getrlimit as darwinLimit, pthread_self, pthread_mach_thread_np, thread_info, proc_pidinfo } from "./system/darwin";
+import { getrlimit as linuxLimit } from "./process/linux";
+import { getrlimit as darwinLimit, pthread_self, pthread_mach_thread_np, thread_info, proc_pidinfo } from "./process/darwin";
 import { address } from "./pointers";
 import { adopt, Endpoint } from "./io";
 import { processSlot } from "./loop";

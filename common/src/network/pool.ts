@@ -1,6 +1,6 @@
 import { now } from "platform:clock";
 import { slot } from "platform:loop";
-import { start } from "platform:timer";
+import { start } from "../timers/wait";
 import { Port, closeSocket, socketIdle } from "./socket";
 import { Connection } from "./connection";
 

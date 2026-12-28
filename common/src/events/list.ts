@@ -19,6 +19,10 @@ export class Entry<F> {
     }
 }
 
+function pending<F>(handler: owned<F>): Shared<Entry<F>> {
+    return new Shared<Entry<F>>(new Entry<F>(0, move(handler), false));
+}
+
 export class List<F> {
     entries: Shared<Entry<F>>[];
     private saved: Shared<Shared<Entry<F>>[]> | null;
@@ -54,7 +58,16 @@ export class List<F> {
     }
 
     append(this: mut<List<F>>, handler: owned<F>): uint64 {
-        const item = new Shared<Entry<F>>(new Entry<F>(0, move(handler), false));
+        return this.admit(pending<F>(move(handler)));
+    }
+
+    static appendLocked<T>(list: Shared<Mutex<List<T>>>, handler: owned<T>): uint64 {
+        const item = pending<T>(move(handler));
+        using guard = list.value.lock();
+        return guard.value.admit(copy(item));
+    }
+
+    private admit(this: mut<List<F>>, item: owned<Shared<Entry<F>>>): uint64 {
         const id = this.allocate();
         item.value.id.store(id);
         this.publish(move(item), false, 0);

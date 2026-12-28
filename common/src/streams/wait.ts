@@ -3,21 +3,16 @@ import { List, Entry } from "../events/list";
 
 type Tickets = Shared<Mutex<List<Wake>>>;
 
-function enter(tickets: Tickets, signal: Wake): uint64 {
-    using guard = tickets.value.lock();
-    return guard.value.append(copy(signal));
-}
-
 function leave(tickets: Tickets, id: uint64): void {
     using guard = tickets.value.lock();
     guard.value.remove(id);
 }
 
 async function waitFor(first: owned<Tickets>, second: owned<Tickets | null>, signal: owned<Wake>): Task<void> {
-    const id = enter(first, signal);
+    const id = List.appendLocked<Wake>(first, copy(signal));
     let other: uint64 = 0;
     try {
-        if (second !== null) other = enter(second, signal);
+        if (second !== null) other = List.appendLocked<Wake>(second, copy(signal));
         await signal.wait();
     } finally {
         leave(first, id);

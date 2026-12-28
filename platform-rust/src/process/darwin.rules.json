@@ -1,0 +1,32 @@
+{
+    "getrlimit": {
+        "foreign": {"module": "libc", "name": "getrlimit"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Use the address space resource and a writable limit record."},
+        "inputs": [{}, {"writes": ["replace", "none"], "escapes": "no"}]
+    },
+    "pthread_self": {
+        "foreign": {"module": "libc", "name": "pthread_self"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Use the returned identifier only while the calling thread is alive."},
+        "inputs": []
+    },
+    "pthread_mach_thread_np": {
+        "foreign": {"module": "libc", "name": "pthread_mach_thread_np"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Pass the live calling thread and borrow its port only for the current query."},
+        "inputs": [{}]
+    },
+    "thread_info": {
+        "foreign": {"module": "libc", "name": "thread_info"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Pass the current thread port, a live aligned thread_basic_info record with exclusive capacity for the stated words and its separate writable count."},
+        "inputs": [{}, {}, {"escapes": "no"}, {"writes": ["contents", "none"], "escapes": "no"}]
+    },
+    "proc_pidinfo": {
+        "foreign": {"module": "libc", "name": "proc_pidinfo"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Limit the query to the current process and one live exclusively writable proc_taskallinfo record of the exact byte size."},
+        "inputs": [{}, {}, {}, {"escapes": "no"}, {}]
+    }
+}
