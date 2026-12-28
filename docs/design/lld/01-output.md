@@ -284,7 +284,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | pattern-text.mjs | `createPattern(text, flags)` | reader, fault |
 | reader.mjs | `readPattern(text)`, `readMistake(flags)`: the reader of the frontend. Each gives a mistake or null. It is made when this repository is built ([part 4](04-functions.md#13-regular-expressions)). | |
 | text.mjs | `compareText`, `countCharacters`, `countBytes`, `trimText`, `splitText`, `replaceText`, `encodeText`, `decodeText`, `textOfCode`, `showDouble`, `showSingle`, `showHalf`, `showBFloat`, `readInteger`, `readWide`, `readDouble`, `readSingle`, `readHalf`, `readBFloat` | fault, round |
-| position.mjs | `startOf`, `endOf`, `placeIn`, `placeAt`, `findText`, `findLast`, `afterText`, `codeAt`, `nextPlace`, `previousPlace`, `sliceText` | fault |
+| position.mjs | `startOf`, `endOf`, `placeIn`, `placeAt`, `byteOffset`, `placeAtByte`, `findText`, `findLast`, `afterText`, `codeAt`, `nextPlace`, `previousPlace`, `sliceText` | fault |
 | library.mjs | `textFrom`, `errorFrom`, `foundUnknown`, `readText`, `readTruth`, `readWhole`, `readWideWhole`, `readFloat`, `keepRelease`, `observed`, `abandon`, `returnIterator` and `background` per [part 5](05-tasks-and-threads.md) | fault |
 | iterable.mjs | `asyncItems` and `itemsOf` convert changed items. `guardInputs` carries the generated unopened end or provider return and the first transfer. | library |
 

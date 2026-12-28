@@ -151,6 +151,8 @@ Use P0 “Steps of built-in calls” and “Results” for every row. [Part 2](0
 | `builtFind` | findText with optional checked position |
 | `builtFindLast` | findLast or presence by [§19](../lowering.md#19-presence) |
 | `builtSlice` | sliceText or proved offsets by [§17](../lowering.md#17-positions) |
+| `builtOffset8` | byteOffset |
+| `builtAt8` | placeAtByte |
 | `builtOffset16` | placeIn |
 | `builtAt16` | placeAt |
 | `builtAfter` | afterText |

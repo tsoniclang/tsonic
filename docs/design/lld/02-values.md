@@ -211,6 +211,7 @@ on either side of the threshold.
 | `start`, `end`, `find`, `findLast` | `startOf(x)`, `endOf(x)`, `findText(x, y, 0)`, `findLast(x, y)` |
 | `find` from `p` | `findText(x, y, placeIn(x, p, …))` |
 | `slice(p)`, `slice(p, q)` | `x.slice(placeIn(x, p, …))`, `sliceText(x, placeIn(x, p, …), placeIn(x, q, …), …)` |
+| `offset8`, `at8` | `byteOffset(x, p, …)`, `placeAtByte(x, n)` |
 | `offset16`, `at16` | `placeIn(x, p, …)`, `placeAt(x, n)` |
 | `after`, `next`, `previous`, `code` of a position | `afterText(p, y)`, `nextPlace(p)`, `previousPlace(p)`, `codeAt(p)` |
 | `parse` | `readInteger(x, low, high)`, `readWide(x, low, high)`, `readDouble`, `readSingle`, `readHalf` or `readBFloat` on x by result type |
@@ -220,6 +221,21 @@ on either side of the threshold.
 `…` stands for `operation, site, start, end`. Apply [§§17–19](../lowering.md#17-positions) for proved offsets and presence. Check both texts of a `slice` before the order of the positions.
 - Implement P0 “Results” for `Join`, `builtJoin` and `Parse`. Select `showDouble`, `showSingle`, `showHalf` or `showBFloat` by source format. Use exact decimal conversion at the requested precision where JS number conversion differs. Preserve negative zero.
 - Measured for the runtime file, 200,000 texts (J7): `String(x)` 100 ns for each, the text of a `float32` 230 ns, reading a `float32` 125 ns and `Number(text)` 45 ns. The order by characters takes 27 ns for a text of 10 characters, and `<` 12 ns.
+
+### UTF-8 positions
+
+Keep the UTF-16 index in a position. For `offset8` apply the same
+text-value and fault-site check as `offset16` before counting. Scan the
+prefix by Unicode scalar. Count 1, 2, 3 or 4 bytes below 0x80, 0x800,
+0x10000 or above, respectively. Advance two code units for a four-byte
+scalar. For `at8` stop at the requested count or the first boundary
+past it. Only an exact count returns a position. Return null inside a
+scalar and past the end. Neither operation copies, re-encodes or indexes
+the text in a table. Evaluate the receiver and argument once in order.
+
+Check zero on empty text, each scalar width, unequal texts and the
+end. In `"a😀b"`, `b` is at byte 5 and the end is 6. Bytes 2, 3, 4 and
+7 give null. Check both runtime functions and an emitted call.
 
 ## 8. Maps and sets
 
