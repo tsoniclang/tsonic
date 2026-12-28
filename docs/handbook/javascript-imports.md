@@ -45,6 +45,25 @@ The JavaScript target reports `JS_PROVIDER` at a reached call to
 `spawn`, `Thread.join` or `pooled`. Importing an unused declaration
 does not request an operation.
 
+A `scope` body runs once on the calling thread. You can create a
+condition and signal it under the lock. A reached `group.spawn` or
+`condition.wait` reports `JS_PROVIDER` on JavaScript.
+
+```ts
+import { condition, scope } from "common:threads";
+import { Mutex } from "lang:threads";
+
+export function notify(): void {
+    const mutex = new Mutex<int32>(0);
+    const changed = condition(mutex);
+    scope(group => {
+        using guard = mutex.lock();
+        guard.value = 1;
+        changed.signalAll();
+    });
+}
+```
+
 ## Incremental hashes
 
 For a complete message, `hash` from `node:crypto` uses Node directly.

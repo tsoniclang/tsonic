@@ -134,6 +134,43 @@ declaration or unselected arm is harmless. Never start a Node worker or
 evaluate the job on the caller as a substitute. Exercise both start
 forms, join and a program containing only an unreached use.
 
+### Scoped bodies and condition notifications
+
+Use the bounded parameter evidence of shared part 14 section 4 and the
+execution rules of part 9 sections 6 and 7. Select an ordinary native
+module and export. Use the checked parameter to determine the calling
+convention. Neither the package name nor the declared spelling confers
+a privilege. There is no compiler operation number for these calls.
+
+For Fresh pass the ordinary synchronous callback without retaining it.
+The provider invokes it once with a new opaque group and propagates
+its failure unchanged after body cleanup. A nested invocation has its
+own group. No outstanding job can survive in a selected JavaScript
+program. Refuse a reached Receiver handoff at the demand site with
+JS_PROVIDER. Never invoke the job inline or extend a captured loan.
+
+For ExclusiveGuard refuse a reached call with JS_PROVIDER before emission.
+There is no synchronous provider capable of parking and recovering the
+same guard. Never grant access to an unlock primitive or synthesize a
+wait. An unused declaration needs no implementation. Preserve every
+shared guard and payload check.
+
+Expose the native functions `scope` and `condition` from the package
+subpath `@tsonic/javascript/threads`. Keep this provider beside the
+mutex, separate from the private lock operations used by generated
+code. The factory consumes one evaluated mutex argument by read and
+returns a distinct condition with `signal` and `signalAll` methods.
+Neither a loan nor an owner is retained. Only a wait could inspect the
+binding and register a waiter. With no admitted wait the association
+and queue are unobservable. Both notifications leave the lock and
+payload alone and return void. Adding a wait provider requires the
+stable identity, registration and reacquisition of shared part 9.
+
+Exercise nested scopes, failure across cleanup, independent conditions
+on one mutex, notification under lock, and both reached and unreached
+uses of the two unavailable operations. Check the native exports and
+the absence of any unlock operation on this interface.
+
 ## 11. An entry that waits
 
 Call the selected main once on the first thread. Await a returned Task even from an Ordinary body. Deliver failure per section 5. Libraries need no launcher.

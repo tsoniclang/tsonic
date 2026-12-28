@@ -150,3 +150,8 @@ The shared frontend checks authored native declarations and reader facts.
 The JavaScript target links the selected external operation by checked id.
 The [command](lld/07-command.md#88-native-declarations-in-source) packages
 the source with its attributes and verifies that same source on installation.
+
+The JavaScript runtime executes scoped bodies synchronously and accepts
+condition notifications. A reached scoped launch or synchronous condition
+wait requires a provider and gives `JS_PROVIDER` on this target. See
+[part 5](lld/05-tasks-and-threads.md#scoped-bodies-and-condition-notifications).
