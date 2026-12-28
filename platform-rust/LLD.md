@@ -60,7 +60,8 @@ an unknown size. Preserve and restore the original input modes.
 
 ## 4. OS observations
 
-In `src/os.ts` map the Rust architecture to the program name. Propagate
+In `src/os.ts` return the Rust architecture spelling. Common normalizes
+the program name once. Propagate
 failure of the available CPU count. Take all five kernel names from one
 uname observation. Read or set scheduling priority as requested.
 
