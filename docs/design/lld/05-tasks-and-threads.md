@@ -556,3 +556,34 @@ Check timer order, zero and maximum delays, early cancellation, worker
 posts racing sleep, both directions, reuse, a full wake pipe and a
 simultaneous deadline. Check files, pipes, watches, children and sockets,
 including preservation of the first byte on retry.
+
+### Realizing the wait
+
+Compile the descriptor part of Events only with io.ready. The writer
+binds the installed provider once per loop, on first use. Its CLR
+boundary opens a wake pair, supplies the reader, signals and drains,
+waits on borrowed numbers with direction bits and a timeout, and
+closes. Interruptions return to the deadline calculation. Other
+reported wait failures go to all affected live tickets. A failed
+wakeup that could leave the executor asleep is fatal. The wake and
+drain operations cannot call user code or block.
+
+Index zero of a poll batch is the wake reader. The executor owns a
+dense list of interests. Cache a snapshot of descriptor, direction
+and ticket per position until membership changes. Moving the last
+entry into a hole changes only the list. A freshly allocated ticket
+is the stable identity and generation together. A snapshot always
+refers to its original tickets. Validate every index and remove
+reported interests before dispatch. A repeated index does nothing.
+Drain queued work before sleeping again. An executor that still has
+ordinary ready work checks readiness without sleeping once per batch.
+The events lock protects the sleep transition and the coalesced wake,
+never the blocking poll. Signals after publication observe that state.
+
+Close and lease admission serialize on the endpoint. A readiness lease
+also installs a revocation callback. On close transfer that collection
+out of the lock, then notify each ticket. The first of readiness,
+revocation or task cancellation wins. The executor detaches the
+interest before releasing the lease through ordinary registration
+retirement. Only that executor mutates the interest list. A stale
+notification can neither post twice nor touch a subsequent lease.
