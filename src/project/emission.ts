@@ -1,3 +1,4 @@
+import { reportSource } from "../printer/reports.js";
 import { processCells } from "../printer/runtime.js";
 import { installedWait } from "../printer/executor.js";
 import { retained } from "../emit/slots/retained.js";
@@ -129,14 +130,10 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
     let symbols = new Symbols(tree, types);
-    if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
-    if (used.readiness) {
-        const wait = options.wait;
-        if (wait === null) return refused(internal("selected executor wait", null));
-        const holder = installedWait(symbols, tree, wait);
-        if (holder === null) return refused(internal("selected wait set type", null));
-        project.files.add(new CSharpFile("generated/InstalledWait.cs", holder));
-    }
+    const report = reportSource(program, symbols, tree.adapters, options.reports);
+    if (!report.isEmpty) project.files.add(new CSharpFile("generated/Report.cs", report));
+    const support = providers(project, symbols, tree, used, options);
+    if (support !== null) return refused(support);
     if (main !== null) project.files.add(startModule(symbols.method(main), selection.waits));
     bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
@@ -146,9 +143,20 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
         publish(project, space, exports, layout.hosted, api);
     }
-    // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
+}
+
+function providers(project: mut<CSharpProject>, symbols: Symbols, tree: Tree, used: Runtime, options: CSharpOptions): Refusal | null {
+    if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
+    if (used.readiness) {
+        const wait = options.wait;
+        if (wait === null) return internal("selected executor wait", null);
+        const holder = installedWait(symbols, tree, wait);
+        if (holder === null) return internal("selected wait set type", null);
+        project.files.add(new CSharpFile("generated/InstalledWait.cs", holder));
+    }
+    return null;
 }
 
 function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): void {

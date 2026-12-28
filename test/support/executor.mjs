@@ -54,7 +54,8 @@ export function retire(set: Handle): void {
 
 export function installExecutor(folder) {
     const compiler = join(folder, "node_modules/@tsonic/csharp");
-    const lib = join(compiler, "node_modules/runtime-support");
+    mkdirSync(compiler, { recursive: true });
+    const lib = join(folder, "node_modules/runtime-support");
     mkdirSync(join(lib, "src"), { recursive: true });
     const runtime = {
         package: "runtime-support",

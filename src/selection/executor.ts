@@ -1,3 +1,4 @@
+import type { Reports } from "./reports.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
@@ -25,12 +26,14 @@ export class WaitEntries implements ImplicitlyCopyable {
     }
 }
 
-export function requests(program: Program, wait: WaitEntries | null): Providers {
+export function requests(program: Program, wait: WaitEntries | null, reports: Reports | null): Providers {
     let providers = new Providers();
-    if (wait === null) return move(providers);
+    if (wait === null && reports === null) return move(providers);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
-        if ((program.external(id).rules.effects.runtime ?? "") !== "io.ready") continue;
+        const role = program.external(id).rules.effects.runtime ?? "";
+        if (role === "failure.host" && reports !== null) providers.adapter(id, reports.factory);
+        if (role !== "io.ready" || wait === null) continue;
         providers.adapter(id, wait.open);
         providers.adapter(id, wait.change);
         providers.adapter(id, wait.sleep);
@@ -40,18 +43,23 @@ export function requests(program: Program, wait: WaitEntries | null): Providers 
     return move(providers);
 }
 
-export function checkRequests(program: Program, selected: Selection, providers: Providers): Refusal | null {
+export function checkRequests(program: Program, selected: Selection, providers: Providers, reports: Reports | null): Refusal | null {
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const row = rowAt(selected.demand, i);
         const id = row.subject;
         if (row.reason !== "External" || !is<Id<ExternalKey>>(id)) continue;
-        if ((program.external(id).rules.effects.runtime ?? "") !== "io.ready") continue;
+        const external = program.external(id);
+        const role = external.rules.effects.runtime ?? "";
+        if (role === "failure.detail" && (reports === null || !external.signature.result.same(reports.detail))) {
+            return new Refusal("CSHARP_LINK", "Missing matching failure detail plan.", siteOf(program, row.origin));
+        }
+        if (role !== "io.ready" && role !== "failure.host") continue;
         let request = providers.atAdapter(id);
-        if (request === null) return new Refusal("CSHARP_LINK", "Missing executor wait plan for io.ready.", siteOf(program, row.origin));
+        if (request === null) return new Refusal("CSHARP_LINK", "Missing installed provider for " + role, siteOf(program, row.origin));
         while (request !== null) {
             const use = selected.providers.get(request);
             if (use === null || use.adapter === null || !use.adapter.same(id)) {
-                return new Refusal("CSHARP_LINK", "Incomplete executor wait selection.", siteOf(program, row.origin));
+                return new Refusal("CSHARP_LINK", "Incomplete provider selection for " + role, siteOf(program, row.origin));
             }
             request = providers.next(request);
         }

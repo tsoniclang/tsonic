@@ -247,3 +247,60 @@ export async function main(): Task<void> {
     assert.match(moduleSource(cwd), /ProcessCells\.S\d+\.Get/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
 });
+
+test("failure detail reads checked ordinal order and preserves zero, empty text and absence after rethrow", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "failure detail "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({private: true, dependencies: {"runtime-support": "1.0.0"}}));
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    const lib = join(cwd, "node_modules/runtime-support/src");
+    writeFileSync(join(lib, "access.ts"), `import type { Detail } from "./problem";
+export declare function inspect(error: Error): Detail | null;`);
+    writeFileSync(join(lib, "access.rules.json"), JSON.stringify({
+        inspect: { ...local, thread: "any", fails: false, runtime: "failure.detail", inputs: [text] }
+    }));
+    writeFileSync(join(cwd, "src/roles.ts"), declarations);
+    writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify(rules));
+    writeFileSync(join(cwd, "src/main.ts"), `
+import { inspect } from "support:access";
+import { Missing, Taken } from "support:problem";
+import { fail } from "./roles";
+function raise(kind: uint32 | null, code: int32 | string | null): void {
+    try { fail(kind, code, "original", "probe"); }
+    catch (error) { throw move(error); }
+}
+function check(kind: uint32 | null, code: int32 | string | null): void {
+    try { raise(kind, code); }
+    catch (error) {
+        const result = inspect(error);
+        if (error.message !== "original") throw new Error("message");
+        if (kind === null) {
+            if (result !== null) throw new Error("unexpected detail");
+            return;
+        }
+        if (result === null || inspect(error) === null) throw new Error("missing detail");
+        if (kind === 0 && !is<Missing>(result.kind)) throw new Error("first");
+        if (kind === 1 && !is<Taken>(result.kind)) throw new Error("second");
+        const native = result.nativeCode;
+        if (code === null) {
+            if (native !== null) throw new Error("unexpected code");
+        } else if (is<int32>(code)) {
+            if (!is<int32>(native) || native !== code) throw new Error("number");
+        } else if (!is<string>(native) || native !== code) throw new Error("text");
+        return;
+    }
+    throw new Error("missing failure");
+}
+export function main(): void {
+    check(0, 0);
+    check(1, "");
+    check(0, null);
+    check(null, null);
+    if (inspect(new Error("ordinary")) !== null) throw new Error("fabricated");
+}`);
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    assert.match(moduleSource(cwd), /Exception\.Detail/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+});

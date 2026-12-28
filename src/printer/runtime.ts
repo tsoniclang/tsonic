@@ -72,6 +72,10 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
 function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name.startsWith("io.")) return printEndpoint(lines, row);
     if (row.name === "failure.host") return hostFailure(lines, row);
+    if (row.name === "failure.detail") {
+        lines.add("        return a0.Exception.Detail;");
+        return;
+    }
     if (row.name === "failure.damaged") {
         lines.add("        global::System.Environment.FailFast(Text.Export(a0));");
         return;

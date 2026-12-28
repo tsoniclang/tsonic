@@ -1,3 +1,5 @@
+import type { FailurePlan } from "@program/targets/selection/failure";
+import { Reports } from "../src/selection/reports";
 import type { WaitPlan } from "@program/targets/selection/wait";
 import { WaitEntries } from "../src/selection/executor";
 import { internalCode } from "../src/selection/diagnostic";
@@ -51,6 +53,8 @@ export class CSharp implements Target {
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
         if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) return;
         let options = createOptions();
+        const failure: borrow<FailurePlan | null> = plan.failure;
+        if (failure !== null) options.reports = new Reports(failure);
         const wait: borrow<WaitPlan | null> = plan.wait;
         if (wait !== null) options.wait = new WaitEntries(wait);
         options.test = plan.test;

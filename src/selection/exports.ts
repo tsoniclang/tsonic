@@ -21,11 +21,11 @@ export function selectName(program: Program, options: mut<CSharpOptions>, module
 }
 
 export function selectExports(program: Program, options: CSharpOptions): Selection | Refusal {
-    const providers = requests(program, options.wait);
+    const providers = requests(program, options.wait, options.reports);
     const result = selectWithProviders(program, options.entries, providers);
     if (is<ProviderIssue>(result)) return providerProblem(program, result);
     if (!is<SelectionIssue>(result)) {
-        const problem = checkRequests(program, result, providers);
+        const problem = checkRequests(program, result, providers, options.reports);
         if (problem !== null) return problem;
         return move(result);
     }
