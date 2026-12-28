@@ -100,7 +100,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const mode = uses.original(i) ? readPassing : slot.content;
         const reference = references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
         const local = uses.localFrame(i);
-        const type = uses.measured(i) ? new Type("u32", null, null, null) :
+        const type = uses.presenceOnly(i) ? new Type("bool", null, null, null) : uses.measured(i) ? new Type("u32", null, null, null) :
             local === 0 ? contentType(tree, forms, slot.type, mode, reference) : new Type("_", null, null, null);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));

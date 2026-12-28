@@ -35,6 +35,11 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
     const path = code.body.place(id);
     if (is<Borrow>(row) && write && absence(program, path.type)) return absentLoan(tree, frame, row);
+    const from = path.root;
+    if (!is<Write>(row) && is<Id<Slot>>(from) && frame.uses.presenceOnly(from.position)) {
+        const to = is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result;
+        return new Assign(frame.name(to), tree.read(frame.name(from)));
+    }
     const loan = is<Borrow>(row) ? row.access : is<Copy>(row) && frame.uses.original(row.result.position) ? readPassing : null;
     const view = loan !== null && loan.read() && program.types.kind(path.type).same(kindInterface);
     const variable = place(tree, frame, program, code, new Access(id, write, view));
