@@ -929,3 +929,30 @@ the corresponding executor shutdown action before its block goes
 away. Never silently discard that end. Check a hit with a different
 factory, independent nominal types, recursive initialization, retry
 after a failure and an owner still present after a wait.
+
+### 33.2. A function returning an element of one input
+
+For a direct call granting a loan across a wait, inspect the support
+of the actual return operand in the called instance. When every
+reachable return grants one element of the same collection input,
+the only runtime choice is the position. Use a form of that function
+returning the saved UInt32 index instead of the element address. Each
+return uses its own checked selector. Calls with other requirements
+retain the ordinary form. Share the form selection, naming and
+ordinary-call accounting of the element routines. Never specialize
+an external or an indirect function by inspecting a sample caller.
+
+At the crossing call, pair the selected input with its actual argument
+by position. Require the grant to supply that same backing. The direct
+case here has one whole frame-owned collection and one initialization
+of the returned loan. Use its field to store the position. The call
+runs once with every original argument. It can still fail. Only a
+successful return installs the position. All uses of the loan address
+the element in the current backing. Keep the one bound in the producer,
+including its original failure path. Neither side needs pointer
+arithmetic. A saved position cannot stand for a choice of owners.
+
+Check a selector with a side effect, several return sites, ordinary
+and suspending users of the same function, a wait that really yields,
+and an out-of-bounds failure. Check the field type and the location
+of the bound in addition to the runtime values.
