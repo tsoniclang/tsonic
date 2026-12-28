@@ -48,12 +48,12 @@
             }
         ],
         "result": "Properties",
-        "fails": true,
+        "fails": false,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
         "reason": "Only the adapter exposes physical limits and driver family.",
-        "behavior": "Supply groupsX/Y/Z, threadsX/Y/Z, threadsPerGroup and sharedBytes as uint32, memoryBytes as uint64, api and architecture as strings and major as uint32.",
+        "behavior": "Read the cached device number and physical attributes from stream creation. Supply groupsX/Y/Z, threadsX/Y/Z, threadsPerGroup and sharedBytes as uint32, memoryBytes as uint64, api and architecture as strings and major as uint32.",
         "demand": "common/src/gpu/memory.ts#properties"
     },
     "canReach": {
@@ -837,5 +837,71 @@
         "reason": "The device must order the reset after the previous read.",
         "behavior": "Reset the transferred slot without discarding any previously recorded snapshot.",
         "demand": "common/src/gpu/schedule.ts#clearFaults"
+    },
+    "viewRange": {
+        "targets": [
+            "mojo"
+        ],
+        "typeParameters": [
+            "T extends Plain"
+        ],
+        "inputs": [
+            {
+                "name": "buffer",
+                "type": "NativeBuffer<T>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "ViewRange",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the projected view holds the actual allocation identity.",
+        "behavior": "Read the immutable home, allocation, absolute start and count without accessing storage.",
+        "demand": "common/src/gpu/buffer.ts#viewRange"
+    },
+    "pointInfo": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "point",
+                "type": "Point",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "PointInfo",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "An opaque event owns its clock capability and device.",
+        "behavior": "Read the timed flag and device number without waiting or claiming snapshots.",
+        "demand": "common/src/gpu/schedule.ts#pointInfo"
+    },
+    "graphHome": {
+        "targets": [
+            "mojo"
+        ],
+        "inputs": [
+            {
+                "name": "graph",
+                "type": "Graph",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "NativeQueue",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "A graph is bound to its original submission context.",
+        "behavior": "Return the original stream identity without executing the graph.",
+        "demand": "common/src/gpu/schedule.ts#graphHome"
     }
 }

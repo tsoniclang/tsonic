@@ -1,5 +1,5 @@
 import type { NativeBuffer, NativeRoom } from "platform:gpu";
-import { subview } from "platform:gpu";
+import { subview, viewRange } from "platform:gpu";
 import { Staging, copyTo, fill, download, downloadInto, writeTo } from "./transfer";
 
 export class Buffer<T extends Plain> implements ImplicitlyCopyable {
@@ -8,7 +8,7 @@ export class Buffer<T extends Plain> implements ImplicitlyCopyable {
 
     constructor(native: NativeBuffer<T>) {
         this.native = native;
-        this.count = native.count;
+        this.count = viewRange<T>(native).count;
     }
 
     part(start: uint32, count: uint32): Buffer<T> {
@@ -17,7 +17,7 @@ export class Buffer<T extends Plain> implements ImplicitlyCopyable {
     }
 
     write(values: Slice<T>): void {
-        writeTo<T>(this.native.home, this.native, values);
+        writeTo<T>(viewRange<T>(this.native).home, this.native, values);
     }
 
     write(values: Staging<T>): void {

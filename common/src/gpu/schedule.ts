@@ -1,6 +1,6 @@
 import {
     type NativeQueue, type Point, type Graph, recording, checkpoint, depend, capture,
-    replayGraph, order, transferFaults, clearFaults
+    replayGraph, order, transferFaults, clearFaults, graphHome, pointInfo, properties
 } from "platform:gpu";
 import { supports } from "./memory";
 import { observe } from "./completion";
@@ -17,13 +17,15 @@ export class Mark implements ImplicitlyCopyable {
     }
 
     async until(next: Mark): Task<uint64> {
-        if (!this.point.timed || !next.point.timed || this.point.device !== next.point.device) {
+        const a = pointInfo(this.point);
+        const b = pointInfo(next.point);
+        if (!a.timed || !b.timed || a.device !== b.device) {
             throw new Error("GPU timing requires two marks on one supported device");
         }
         const first = observe(this.point);
         const last = observe(next.point);
-        const start = await first;
-        const end = await last;
+        const start = await move(first);
+        const end = await move(last);
         if (start === null || end === null) throw new Error("GPU timestamp unavailable");
         if (end < start) throw new Error("The second GPU mark precedes the first");
         return end - start;
@@ -55,8 +57,8 @@ export function record(queue: NativeQueue, commands: () => void): Steps {
 }
 
 export function replay(queue: NativeQueue, steps: Steps): void {
-    const home = steps.graph.home;
-    if (home.device !== queue.device) throw new Error("Cannot replay on a different GPU");
+    const home = graphHome(steps.graph);
+    if (properties(home).device !== properties(queue).device) throw new Error("Cannot replay on a different GPU");
     if (recording(home) || recording(queue)) throw new Error("Cannot replay during GPU recording");
     if (home === queue) {
         replayGraph(steps.graph);

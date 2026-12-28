@@ -33,7 +33,7 @@ export function allQueues(): NativeQueue[] {
     return move(queues);
 }
 
-export function newQueue(queue: NativeQueue): NativeQueue { return openQueue(queue.device); }
+export function newQueue(queue: NativeQueue): NativeQueue { return openQueue(properties(queue).device); }
 
 export function deviceLimits(queue: NativeQueue): Limits {
     return new Limits(properties(queue));
@@ -50,8 +50,9 @@ function bfloat(adapter: Properties): boolean {
 export function supports(queue: NativeQueue, feature: string): boolean {
     if (feature === "reach") {
         const count = deviceCount();
+        const own = properties(queue).device;
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (i !== queue.device && canReach(queue, i)) return true;
+            if (i !== own && canReach(queue, i)) return true;
         }
         return false;
     }
