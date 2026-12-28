@@ -1,0 +1,13 @@
+{
+    "suspend": {
+        "thread": "program",
+        "requires": "nothing",
+        "reenters": true,
+        "fails": true,
+        "failslater": true,
+        "failsclose": true,
+        "inputs": [
+            {"keeps": true, "calls": ["during", "later"], "accepts": "native"}
+        ]
+    }
+}
