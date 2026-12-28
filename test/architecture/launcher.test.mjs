@@ -18,9 +18,9 @@ const npm = (cwd, command, ...args) => execFileSync("npm",
 
 test("native providers are staged once per release and cover all three targets", () => {
     const names = packageNames(hosts);
-    assert.equal(names.length, 27);
+    assert.equal(names.length, 28);
     assert.equal(new Set(names).size, names.length);
-    assert.equal(packageNames([host]).length, 23);
+    assert.equal(packageNames([host]).length, 24);
     assert.deepEqual(libraries(["rust", "mojo", "csharp"]), libraries(["mojo"]));
     for (const family of ["node", "globals"]) {
         const path = "libs/" + family + "-native";
@@ -42,13 +42,31 @@ test("native providers are staged once per release and cover all three targets",
     }
 });
 
+test("the service ships both systems once, and only node-js supplies Node declarations", () => {
+    const files = ["src", "tsonic.json", "lib/linux", "lib/macos"];
+    const service = { name: "@tsonic/service", version, files };
+    const settings = { name: "service:", targets: ["mojo", "csharp"] };
+    const check = (edits = {}, fields = {}) => checkLibrary("libs/service", { ...service, ...edits }, { ...settings, ...fields }, version);
+    check();
+    for (const path of files) assert.throws(() => check({ files: files.filter(item => item !== path) }));
+    assert.throws(() => check({ files: [...files, "selection"] }));
+    assert.throws(() => check({ dependencies: { "@tsonic/common": version } }));
+    assert.throws(() => check({}, { targets: ["mojo"] }));
+    const provider = { name: "@tsonic/node-js", version, dependencies: { "@tsonic/common": version } };
+    const node = list => checkLibrary("libs/node-js", { ...provider, files: list }, { name: "node:", targets: ["js"] }, version);
+    node(["src", "tsonic.json", "node-types"]);
+    assert.throws(() => node(["src", "tsonic.json"]), /node-types/);
+    assert.throws(() => node(["src", "tsonic.json", "node-types", "lib/linux"]));
+});
+
 test("runtime dependencies are private and selected by target", () => {
     const suppliers = [...targets.keys()].map(key => "@tsonic/platform-" + key);
-    assert.deepEqual(runtimePackages, ["@tsonic/common", ...suppliers]);
+    assert.deepEqual(runtimePackages, ["@tsonic/common", ...suppliers, "@tsonic/service"]);
     const dependencies = Object.fromEntries(suppliers.map(name => [name, version]));
-    const manifest = { name: "@tsonic/common", version, dependencies, files: ["src", "tsonic.json"] };
+    const manifest = { name: "@tsonic/common", version, dependencies, files: ["src", "tsonic.json", "RFC7932-NOTICE.txt"] };
     const settings = { name: "common:", targets: [...targets.keys()] };
     checkLibrary("libs/common", manifest, settings, version);
+    assert.throws(() => checkLibrary("libs/common", { ...manifest, files: manifest.files.slice(0, 2) }, settings, version), /NOTICE/);
     for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
         const back = { ...manifest, [field]: { "@tsonic/platform-rust": version } };
         assert.throws(() => checkLibrary("libs/common", back, settings, version));
@@ -57,7 +75,10 @@ test("runtime dependencies are private and selected by target", () => {
     assert.throws(() => checkLibrary("libs/common", manifest, { ...settings, name: "platform:" }, version));
     for (const key of targets.keys()) {
         const path = "libs/platform-" + key;
-        const supplier = { name: "@tsonic/platform-" + key, version, files: manifest.files };
+        const service = key === "csharp" || key === "mojo";
+        const edge = { "@tsonic/service": version };
+        const supplier = { name: "@tsonic/platform-" + key, version, files: ["src", "tsonic.json"], dependencies: service ? edge : {} };
+        assert.throws(() => checkLibrary(path, { ...supplier, dependencies: service ? {} : edge }, { name: "platform:", targets: [key] }, version));
         const check = fields => checkLibrary(path, supplier, { name: "platform:", targets: [key], ...fields }, version);
         check({});
         assert.throws(() => check({ name: "node:" }));
@@ -66,6 +87,8 @@ test("runtime dependencies are private and selected by target", () => {
         assert.throws(() => checkLibrary(path, { ...supplier, dependencies: { "@tsonic/common": version } }, { name: "platform:", targets: [key] }, version));
         for (const target of targets.keys()) {
             const order = libraries([target]);
+            assert.equal(order.filter(p => p === "libs/service").length, 1);
+            if (service) assert.ok(order.indexOf("libs/service") < order.indexOf(path));
             assert.ok(order.includes(path) && order.indexOf(path) < order.indexOf("libs/common"));
         }
     }
@@ -110,9 +133,11 @@ const js = packages("js"), mojo = packages("mojo");
 function runtimeArchive(name) {
     const folder = join(work, name.split("/")[1]);
     mkdirSync(folder);
-    const dependencies = name === "@tsonic/common"
-        ? Object.fromEntries(runtimePackages.slice(1).map(key => [key, version])) : {};
-    if (name !== runtimePackages[0]) {
+    const suppliers = [...targets.keys()].map(key => "@tsonic/platform-" + key);
+    const needsService = ["@tsonic/platform-csharp", "@tsonic/platform-mojo"].includes(name);
+    const dependencies = name === "@tsonic/common" ? Object.fromEntries(suppliers.map(key => [key, version]))
+        : needsService ? { "@tsonic/service": version } : {};
+    if (suppliers.includes(name)) {
         const key = name.slice("@tsonic/platform-".length);
         writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: "platform:", targets: [key] }));
     }
@@ -356,6 +381,22 @@ test("a mismatched supplier or a second physical runtime stops the build before 
     writeFileSync(join(second, "package.json"), read(join(root, "common/package.json")));
     assert.match(run(cwd, ["build"]).stderr, /Two installed instances of @tsonic\/common/);
     assert.equal(existsSync(join(cwd, "js.out")), false);
+    assert.equal(existsSync(join(cwd, "mojo.out")), false);
+});
+
+test("two selected suppliers must resolve a finished library to the same installation", () => {
+    const cwd = project(mojo, js);
+    configure(cwd, ["mojo", "js"]);
+    const root = join(cwd, "node_modules/@tsonic");
+    const owner = join(root, "platform-js");
+    const path = join(owner, "package.json");
+    const manifest = JSON.parse(read(path));
+    manifest.dependencies = { "@tsonic/service": version };
+    writeFileSync(path, JSON.stringify(manifest));
+    const second = join(owner, "node_modules/@tsonic/service");
+    mkdirSync(second, { recursive: true });
+    writeFileSync(join(second, "package.json"), read(join(root, "service/package.json")));
+    assert.match(run(cwd, ["build"]).stderr, /Two installed instances of @tsonic\/service/);
     assert.equal(existsSync(join(cwd, "mojo.out")), false);
 });
 

@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { executable, hosts, installed, machine, runtimeDependency, runtimeFor, suffix, targets } from "./program.mjs";
-import { archiveName, nativeProviders, packageNames, providerSuffix, readInventory, runtimePackages } from "./release.mjs";
+import { archiveName, commonPackage, packageNames, platformPackage, providerSuffix, readInventory, runtimePackages, servicePackage, serviceTargets } from "./release.mjs";
 
 const [directory, target, lock] = process.argv.slice(2);
 const all = target === "all";
@@ -108,14 +108,16 @@ function verifyInstall(folder) {
             assert.ok(!existsSync(join(folder, "node_modules", name)), name);
         } else verifyPackage(folder, name);
     }
-    const common = installed(folder, runtimePackages[0]);
-    for (const name of runtimePackages.slice(1)) runtimeDependency(common, name, installed(folder, name));
+    const common = installed(folder, commonPackage);
+    const service = installed(folder, servicePackage);
+    for (const key of targets.keys()) {
+        const name = platformPackage(key);
+        const supplier = runtimeDependency(common, name, installed(folder, name));
+        if (serviceTargets.includes(key)) runtimeDependency(supplier, servicePackage, service);
+    }
     for (const name of packages) {
         if (optional.has(name)) continue;
         const owner = installed(folder, name);
-        if (nativeProviders.includes(name) && owner.data.dependencies?.[common.data.name] === undefined) {
-            assert.fail(name + " needs a direct runtime dependency");
-        }
         if (owner.data.dependencies?.[common.data.name] !== undefined) runtimeDependency(owner, common.data.name, common);
     }
     for (const key of keys) {

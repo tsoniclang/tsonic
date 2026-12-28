@@ -123,9 +123,16 @@ function stage(key, project, installation) {
 }
 
 function libraryFiles(source, data) {
-    const entries = files(join(source, "src")).map(name => "src/" + name);
-    for (const item of data.files) if (item !== "src" && item !== "types") entries.push(item);
-    for (const name of files(join(source, "types"))) entries.push("types/" + name);
+    const entries = [];
+    for (const item of data.files) {
+        const path = join(source, item);
+        if (statSync(path).isFile()) entries.push(item);
+        else {
+            const names = files(path);
+            assert.ok(names.length, item + " is empty");
+            entries.push(...names.map(name => item + "/" + name));
+        }
+    }
     return ["README.md", ...entries];
 }
 
@@ -138,7 +145,9 @@ function stageLibrary(path) {
     const folder = join(work, "libraries", basename(path));
     mkdirSync(folder, { recursive: true });
     for (const name of ["package.json", "LICENSE", "README.md", ...data.files]) {
-        cpSync(join(source, name), join(folder, name), { recursive: true });
+        const path = join(source, name);
+        const original = name === "LICENSE" && !existsSync(path) ? join(dirname(source), name) : path;
+        cpSync(original, join(folder, name), { recursive: true });
     }
     run(folder, process.execPath, [join(root, "tsonic/scripts/editor.mjs"), folder]);
     const declarations = files(join(folder, "types"));

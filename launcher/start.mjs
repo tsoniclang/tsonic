@@ -53,6 +53,7 @@ async function main(args) {
     }
     if (!["new", "help", "check", "build"].includes(args[0])) usage(help);
     const keys = select(args), host = machine();
+    const shared = new Map();
     let common;
     const paths = keys.map(key => {
         const located = backend(key);
@@ -61,7 +62,7 @@ async function main(args) {
             throw new Error("Target " + key + " requires " + name + ". Run npm install --save-dev " + name + ".");
         }
         const path = executable(located, host);
-        common = runtimeFor(located, key, common);
+        common = runtimeFor(located, key, common, shared);
         return path;
     });
     await run(paths, args);

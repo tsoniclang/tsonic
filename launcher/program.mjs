@@ -68,7 +68,7 @@ export function runtimeDependency(owner, name, previous) {
 }
 
 // The wrapper selects a shared runtime and one of its direct platform suppliers.
-export function runtimeFor(backend, key, previous) {
+export function runtimeFor(backend, key, previous, shared = new Map()) {
     const settings = backend.data.tsonic;
     if (!key || settings?.target !== key || !settings.runtime) {
         throw new Error("Expected " + backend.data.name + " to declare its runtime for target " + key + ".");
@@ -84,6 +84,10 @@ export function runtimeFor(backend, key, previous) {
     const keys = Array.isArray(data.targets) ? data.targets : Object.keys(data.targets ?? {});
     if (keys.length !== 1 || keys[0] !== key || !data.name) {
         throw new Error("Expected " + supplier.data.name + " to be a library for " + key + " alone.");
+    }
+    for (const name of Object.keys(supplier.data.dependencies ?? {})) {
+        const library = runtimeDependency(supplier, name, shared.get(name));
+        shared.set(name, library);
     }
     return common;
 }
