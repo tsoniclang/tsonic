@@ -169,6 +169,32 @@ unchanged, even at zero. No pointer arithmetic, element access, pin,
 allocation or integer conversion is involved. The caller gains no proof
 for a subsequent access. Include this handle only when selected.
 
+### Plain element layout
+
+Use the checked element type, including every fixed extent. The element
+size belongs to that closed type. A CLR buffer, a separately backed record
+and their administrative fields can never be the bytes of the element.
+A numeric leaf has its CLR width and natural alignment. Preserve the bit
+representation of small floats. A fixed array consists of its elements
+at their stride. A record uses the checked field order. Round each field
+offset up to its alignment and the final stride up to the largest alignment,
+including any stronger supported alignment on that record. An empty product
+or zero extent consumes one byte of stride to distinguish successive elements.
+Use checked native-width arithmetic. For zero count do no size calculation.
+A cast and identity comparison do not demand a layout.
+
+Select each layout once per closed element. Read or write the numeric leaves.
+Construct or inspect the existing CLR value using its normal record fields
+and its fixed extent, including the inline and backed cases. A load always
+builds independent storage. No padding contains an object or a release claim.
+Do not copy the managed backing, its length or its live count into a native
+block. Compute a displacement and a prefix byte count from the same stride.
+Keep the source complete before a store. The caller owns the proof of
+disjointness for a raw prefix transfer. An unknown physical representation
+is a selection failure, never a guessed word size or a managed bit copy.
+
+### Managed storage and allocators
+
 For a pointer into managed storage carry its actual backing and index.
 Reproject per access. Never export an untracked interior address.
 The package owns offset, extent, alignment and overlapping copy proofs.
