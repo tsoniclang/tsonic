@@ -1,0 +1,142 @@
+# 11. C# machine operations and selected services
+
+Shared cut SA uses the public writer interface and parts 14, 24 and 26
+at 26f1464ed. The only dispatch key is a typed MachineTarget. Feed it
+the selected closed type, prepared operands in Taken order, source site,
+result destination, and the selected end and clone where applicable.
+Those operands are stable locals or already evaluated places. Changes
+to backing or cleanup must never repeat user expressions. Validate
+validMachineShape and validWord before laying out a call. The order
+matrix comes from shared. An unsupported or missing selected answer
+stops publication at that site.
+
+SA has fixture rows only. Compile the writer against those exact types.
+Keep the existing paths for the existing production rows until the
+corresponding shared producers are delivered. Do not translate an old
+operation to a new one, synthesize a missing selection, or classify a
+package by name.
+
+## 1. Managed storage
+
+The element is the actual closed C# representation, including a record
+with loans, a reference, an empty struct or an element with cleanup.
+Slots hold the representation and independently own its live state.
+Only a checked handoff transfers a duty. Zero bytes of user payload
+do not make a slot a hole.
+
+| Operation | C# form |
+| --- | --- |
+| Block, Allocate | A unique managed block with a fixed T[] and optional test occupancy bits. Check the length before allocation. The CLR array allocator owns the element stride, alignment, size product and lifetime. Reject an unrepresentable allocation through the platform limit. |
+| Capacity | Unsigned array length. Read no element. |
+| Put | Assign into the empty slot, then commit occupancy. |
+| Read, Edit | Return ref readonly or ref to the array element. For kept backing store the block and index once in Loan.Index. |
+| Take | Save the element, clear the slot including all references and remove occupancy, return the saved value. |
+| End | Take first. Call the selected end on the detached value under the checked failure edge. Omit a silent end, never the removal. |
+| Transfer | Check distinct owners and subtraction-based ranges. Validate both intervals before changing either one. Span.CopyTo then clear the source. |
+| Slide | Validate the source and only the uncovered destination. Copy with memmove semantics. Clear just the uncovered source prefix or suffix. Equal offsets and empty ranges make no changes. |
+| Free, implicit end | Retire empty storage. Test builds reject live slots and use after retirement. No walk that invents an element end. |
+| UnsafeCell, Enclose | A managed Cell<T> with one initialized field. It is the stable owner even when T has no fields. |
+| Exclusive, Access, Inspect | Project the cell field by ref, ref or ref readonly respectively. Retain Loan.Of(cell) for a kept grant. Access leaves other fields unchanged and makes no synchronization claim. |
+| Open, implicit cell end | Exchange the field with default to empty it, transferring the value to the result or its selected end. Never run both. |
+| ReplaceValue | Place.Exchange on the prepared ref and transferred value. Preserve the old representation including origins. Project a narrowed result through the checked view only after exchange. |
+
+Normal execution relies on the checked raw author for occupancy.
+Instrument violations in test builds. No user operation, copy hook,
+allocation or potentially failing check separates the first and last
+slot movement. End a wrapper's committed prefix by the ordinary checked
+routes, preserving each successful insertion and continuing after a
+failed end. Never translate a raw operation into completion of a finish
+duty. No ref struct enters a heap field. Use the retained form of a
+loan when the selected backing outlives a call.
+
+## 2. Word
+
+Init creates one managed object with one exactly typed field before
+publication. Boolean and provenance-carrying pointer words synchronize
+all operations on their own private lock and compare logical identity.
+Pointer values retain their representation, without a new lifetime
+grant. Integer words use the matching signed or unsigned CLR width.
+
+| Action | Integer instruction |
+| --- | --- |
+| Load | Volatile.Read for relaxed or acquire, Interlocked.CompareExchange with equal zero comparands for sequential |
+| Store | Volatile.Write for relaxed or release, Interlocked.Exchange for sequential |
+| Exchange | Interlocked.Exchange returns the previous value |
+| CompareExchange | Interlocked.CompareExchange with desired then expected, after preparing expected first |
+| FetchAdd | Interlocked.Add and unchecked subtraction at 32 and 64 bits. At 8 and 16 bits use a width-correct compare-exchange loop with unchecked narrowing. Reuse a failed observation. |
+
+Order arguments have no runtime representation. Stronger ordering is
+permitted. There is no plain access after publication or second load
+to recover an old value. The same indivisible access applies to every
+alias. No integer conversion of a managed pointer or its origin.
+
+## 3. Indexed storage, scalar and error actions
+
+Use the existing selected ListBlock, CLR list, array, fixed value,
+Slice and span representations of parts 1a and 2. The selected group
+must admit every operation required of it. CLR lists admit neither
+observable element ends nor loans of a slot.
+
+| Action | Lowering |
+| --- | --- |
+| Len | Unsigned live count or array/span length. |
+| Push, Insert | Add one owned value, or shift a suffix and install at the Through-checked position. |
+| Append, AppendOwned | Reserve for length plus source plus remaining literal items before extending in order. Copy from a read view or transfer the prepared owned source, ending only its empty storage. |
+| Pop, Remove | Test emptiness before Pop and return the selected absence or present arm. Remove checks the index before mutation. Clear the old tail. |
+| Swap | Check first then second, including equal indices. Exchange representations without ending or cloning. |
+| Reserve | Use wide addition of present length and additional count before asking for capacity once. |
+| Clear, Resize shrink | Detach by publishing the reduced length. Clear and end the detached suffix in reverse order, continuing through failure. Propagate the last failure on FailedEnd. |
+| Resize growth | Reserve first. Append the selected closed clone result once per iteration or representation-copy for null clone. Advance length after every commit. A failed clone owns its partial result cleanup. No fallible operation separates its return and commit. |
+| Part, PartToChange | Use the existing whole or bounded projection. Check explicit order before limit. Preserve owner, offset and rights. Split retains its two destinations. |
+| CharCode, Code8, Code16, FromCode | Use uint scalar identity. Check 7 bits, 16 bits or Unicode scalar membership before converting. Raise ConversionRange at the original site. |
+| Error, NativeError | Construct ErrorValue from text or snapshot the actual exception once. Keep an existing Fault, its cause, site and one shared claim state. |
+
+## 4. Driver and reader
+
+Read exactly selection.driver. Start names the one synchronous wrapper
+instance. Absent start enters the selected main directly. Library entry
+uses the exported signature and caller executor. Resolve suspend,
+uncaught, host and claim by their ExternalIds to the selected adapters.
+A present slot has exactly one link, absent slots cause no discovery.
+Suspend installs the returned stop action on the frame. Uncaught consumes
+the pending failure. Host preserves the payload. Claim takes exclusive
+access and can succeed once. Supply the same hidden executor only when
+the closed effect or selection.needsExecutor(body) says so, including
+zero-input calls and callbacks. A worker gets its own executor. The
+package owns all pumping, shutdown and idle work.
+
+Keep native condition evidence per subject and slot through comparison.
+No fact means Unknown. A proved absence is None. An unsafe declaration
+or RequiresUnsafe with no predicate is Required. Stated retains the
+checked AboveMinimum or exact nonblank Residual. Never manufacture text
+for missing evidence or publish an empty condition. Shared owns checking
+the authored premise before reachability. During SA the old reader
+transport remains for old rows. Only the new typed transport can carry
+Required.
+
+## 5. Removal at producer delivery
+
+Paths below are relative to src unless stated. Retire each old path
+when its producer switches. Keep unrelated operations in mixed files.
+
+| Old file or part | Successor |
+| --- | --- |
+| emit/operations/call.ts built-in dispatch, emit/operations/list.ts list calls | MachineTarget and printer/machine.ts, retaining Bound and Split |
+| emit/operations/map.ts, runtime/collections/Map.cs, Entries.cs, TextKey.cs | Ordinary library lookup, cursor bodies and platform process seed |
+| emit/values/shared.ts, runtime/sharing/Count.cs, Shared.cs | Ordinary ownership bodies, Block and UnsafeCell, package Allocation.cs |
+| runtime/sharing/Mutex.cs, guard half of Bounded.cs, selection/bounded.ts guard handling | Package lock and condition bindings in Threads.cs, ordinary guard ends |
+| printer/atomic.ts, atomic fields in tree/type.ts and tree/expression.ts | Word layout and printer/word.ts |
+| emit/values/unknown.ts, runtime/storage/Managed.cs dynamic operations | Ordinary values and the interop handle |
+| emit/values/pattern.ts, runtime/patterns/Pattern.cs, PatternCreate.cs, PatternData.cs, PatternIterator.cs, PatternMatches.cs, PatternRewrite.cs, PatternSearch.cs, PatternSets.cs, PatternSteps.cs, scripts/pattern-reader.mjs | Constant package data and ordinary pattern code |
+| emit/values/text.ts library actions, runtime/text/Case.cs, Unicode.cs, Search.cs, Position.cs, Parse.cs, Parts.cs, Encoding.cs, runtime/numbers/NumberText.cs library parsing | Ordinary text methods and Text.cs platform unit access. Keep language formatting and scalar actions |
+| selection/runtime/executor.ts, printer/runtime/executor.ts, runtime/async/Slots.cs, Alarm.cs, Events.cs, Loop.cs pump | Selected Driver and ordinary Loop.cs, Timer.cs and package driver calls |
+| selection/runtime/endpoint.ts, printer/runtime/endpoint.ts, runtime/storage/Endpoint.cs | Io.cs and ordinary native bindings |
+| runtime/sharing/Entry.cs job service and Uncaught.cs routing, selection/runtime/operations.ts and printer/runtime/operations.ts retired roles | Package job handoff, Driver.uncaught and ordinary calls |
+| selection/runtime/reports.ts and printer/runtime/reports.ts payload services | Diagnostics.cs, selected host and claim adapters |
+| printer/pointer.ts heap and slice provider operations | Pointers.cs and part 30 grants. Keep actual pointer operations isolated |
+| runtime/catalog.ts and runtime/files.ts obsolete flags and file rows | Reached carrier support and ordinary package links |
+| command/settings.ts broker and offer requests | Project driver roots and one selected driver |
+
+Use the paired costs of package gates §3 before retirement. Each moved
+class needs its own median ratio at most 1.10 or explicit review of
+the regression. Fixture results alone establish no speed claim.
