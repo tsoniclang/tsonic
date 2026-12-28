@@ -1,3 +1,7 @@
+import { List } from "./events/list";
+import { ByteQueue } from "./streams/bytes";
+import { Waiters } from "./streams/wait";
+import { Wake } from "./events/wake";
 import { Owner, Warning } from "./events/registry";
 import { Registration, Ticks } from "./timers/handles";
 
@@ -70,7 +74,35 @@ function timers(): void {
     check(ticks.close() && !ticks.close() && !ticks.push(), "closed");
 }
 
-export function main(): void {
+function queue(): void {
+    let chunks = new ByteQueue();
+    chunks.push([1, 2]);
+    chunks.push([]);
+    check(chunks.count() === 2 && chunks.byteCount() === 2, "units");
+    check(chunks.take()[1] === 2 && !chunks.isEmpty(), "first");
+    chunks.push([3]);
+    check(chunks.take().count === 0 && chunks.wants(0, 2), "pending demand");
+    check(chunks.backpressured(1) && chunks.take()[0] === 3 && chunks.isEmpty(), "pressure");
+    let list = new List<string>();
+    const first = list.append("one");
+    list.append("two");
+    const snapshot = list.snapshot();
+    list.remove(first);
+    check(snapshot.value[0].value.id.load() === 0 && snapshot.value[0].value.handler === "one", "retired");
+    check(list.snapshot().value.count === 1, "live");
+}
+
+export async function main(): Task<void> {
+    queue();
+    const cell = new Wake();
+    cell.wake();
+    await cell.wait();
+    const one = new Waiters();
+    const two = new Waiters();
+    const work = one.either(two);
+    two.wake();
+    await move(work);
+    one.wake();
     privateDelivery();
     warningOrder();
     timers();
