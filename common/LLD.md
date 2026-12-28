@@ -1645,7 +1645,10 @@ spelling and a privileged version of a public operation play no role.
   ownership/allocation.ts holds the two counts. ownership/counts.ts
   owns overflow and the zero transition. Rc uses local counts. Arc
   clones from live owners with a relaxed fetch-add, paying back an
-  excessive claim before reporting overflow. Only weak upgrade uses
+  excessive claim before reporting overflow. Reject an old count at
+  or above 2147483648. Each thread has at most one increase that is
+  not yet taken back, so a wrap needs more than 2147483647 threads
+  at one moment. All four targets exclude that. Only weak upgrade uses
   compare-exchange. Do not read the payload before a successful upgrade.
   A private ticket identifies a counted claim within each family.
   Admit transfer and shared reads for Arc only under both payload proofs.
@@ -1708,7 +1711,9 @@ spelling and a privileged version of a public operation play no role.
   A failed start leaves cleanup with ets. The job publishes its outcome
   in an Arc over an exclusive cell. A join consumes the native handle
   before taking that outcome. Detaching leaves the final owner to end it.
-  Pooled work uses the same result path. Attribute waits and callbacks
+  Pooled work uses the same result path. The void overload stores only
+  failure. The typed overload adds a value slot. Both transfer the
+  one-shot extraction to the joining owner. Attribute waits and callbacks
   to the caller's executor. TimerHandle owns ref, unref and revocation.
   A native service never takes on the destruction of a user value. Use exactly one owner per
   delivery and per registration in tasks.ts, tasks.rust.ts, tasks.mojo.ts,
