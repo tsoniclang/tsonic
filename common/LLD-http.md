@@ -168,3 +168,17 @@ in that order. Keep listener failures separate from frame decoding.
 The joint run covers close before start, close while opening, close in
 onOpen, failed registration, concurrent failures and a clean close
 while writes are queued.
+
+## 6. End the node reader with its source
+
+Start `receive` as a standalone task call under part 9. The reader
+holds the exchange and only a weak request while it waits. The last
+request owner closes an unanswered exchange on release. This wakes
+the initial connection wait or aborts the active wire. An outstanding
+`response()` wait counts as a request owner. Once an input is published,
+its message may outlive the request. Leave the wire with that message.
+A switched protocol already ended its exchange. A read error after
+close must not deliver a second failure. There is no independent reader
+stop function, task slot or timer. Check release before the first
+write, while connecting, during an informational callback, during
+`response()` and while reading the handed-off body.
