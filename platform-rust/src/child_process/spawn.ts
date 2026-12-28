@@ -47,7 +47,9 @@ function channelFile(channel: int32 | null): File | null {
     return aboveChannel(channel);
 }
 
-function configure(command: mut<Command>, plan: Request, channel: File | null): void {
+type Split = (entry: string) => { name: string, value: string };
+
+function configure(command: mut<Command>, plan: Request, channel: File | null, split: Split): void {
     for (const arg of plan.args) command.arg(arg);
     const cwd = plan.cwd;
     if (cwd !== null) command.current_dir(cwd);
@@ -55,9 +57,8 @@ function configure(command: mut<Command>, plan: Request, channel: File | null): 
     if (environment === null) throw new Error("EINVAL: Missing child environment");
     command.env_clear();
     for (const entry of environment) {
-        const split = entry.find("=");
-        if (split === null) throw new Error("EINVAL: Invalid environment entry");
-        command.env(entry.slice(entry.start, split), entry.slice(split.next() ?? entry.end));
+        const { name, value } = split(entry);
+        command.env(name, value);
     }
     if (channel !== null) {
         command.env("TSONIC_PARENT_PID", `${id()}`);
@@ -75,10 +76,10 @@ function spawn(command: mut<Command>, channel: File | null, detached: boolean): 
     return int32(child.id());
 }
 
-export function start(plan: Request): Started {
+export function start(plan: Request, split: Split): Started {
     let command = new Command(plan.file);
     const channel = channelFile(plan.channel);
-    configure(command, plan, channel);
+    configure(command, plan, channel, split);
     const input = stream(command, plan.stdin, 0);
     const output = stream(command, plan.stdout, 1);
     const error = stream(command, plan.stderr, 2);

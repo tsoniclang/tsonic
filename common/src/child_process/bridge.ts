@@ -1,13 +1,12 @@
-import { Mutex } from "lang:threads";
-import { File } from "std::fs";
-import {
-    Handle as Child, Files, Ports, startFiles, endpoints,
-    signalChild as signal, reapChild as reap
-} from "../child_process/system";
-import { Request } from "../child_process/plan";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { type File, intoDescriptor } from "platform:io";
+import { type Request } from "platform:child_process/plan";
+import { type Files, type Ports, endpoints } from "platform:child_process/system";
+import { Handle as Child, startFiles, signalChild as signal, reapChild as reap } from "./system";
 
-export type { Request } from "../child_process/plan";
-export type { Ports } from "../child_process/system";
+export type { Request } from "platform:child_process/plan";
+export type { Ports } from "platform:child_process/system";
 export type Numbers = {
     pid: int32, exit: int32, input: int32 | null, output: int32 | null, error: int32 | null
 };
@@ -22,7 +21,7 @@ export class Handle {
     }
 
     take(): Files {
-        using guard = this.pending.lock();
+        let guard = this.pending.lock();
         const files = replace(guard.value, null);
         if (files === null) throw new Error("EBADF: Child ports already claimed");
         return move(files);
@@ -38,13 +37,13 @@ export function ports(handle: Handle): Ports { return endpoints(handle.take()); 
 
 function transfer(file: owned<File | null>): int32 | null {
     if (file === null) return null;
-    return move(file).into_raw_fd();
+    return intoDescriptor(move(file));
 }
 
 export function numbers(handle: Handle): Numbers {
     const { pid, exit, input, output, error } = handle.take();
     return {
-        pid, exit: move(exit).into_raw_fd(), input: transfer(move(input)),
+        pid, exit: intoDescriptor(move(exit)), input: transfer(move(input)),
         output: transfer(move(output)), error: transfer(move(error))
     };
 }

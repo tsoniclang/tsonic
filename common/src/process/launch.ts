@@ -5,7 +5,7 @@ import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 
 import { uncaught } from "../tasks";
-import { type Plan, type Launch, startChild as launch } from "platform:child_process/system";
+import { type Plan, type Launch, startChild as launch } from "../child_process/system";
 import type { Endpoint } from "platform:io";
 import { Child } from "./child";
 import { ChildIO } from "./operations";
