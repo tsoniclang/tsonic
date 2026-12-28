@@ -81,7 +81,8 @@ Choose the representation from PassingMode and the native type. Read `uses(site)
 | input for reading of a type that owns an `Atomic` or a `Mutex` in place, including the cell itself | a pointer for reading. The call is `f(lend(place))`. |
 | other input for reading of a type of a library or a type that owns a native class in place | a reference that keeps the address. The call is `f(lend(place)[])`. |
 | slot that names a place whose way is fixed | nothing: every use is written as the place itself |
-| any other slot, result of a function, field, capture, item of a list | a pointer |
+| single local binding of a place ([lowering §12](../lowering.md#12-local-references-retain-the-owner-7)) | a native `ref` with its actual origin |
+| any other slot, result of a function, field, capture, item of a list | use the storage or result convention for that location |
 | behind a function value or an interface value | the pointer in the environment or the object |
 | input of a library | what the library declares ([part 6](06-libraries.md#5-forms)) |
 
@@ -98,10 +99,10 @@ Choose the representation from PassingMode and the native type. Read `uses(site)
     export function go(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }
 
     def go(mut a: Int32):
-        var p = lendmut(a)
-        p[] = 5
+        ref p = a
+        p = 5
 
-It never gets a stronger loan than its type has.
+It never gets a stronger loan than its type has. Bind it after the private handler of any previous check. Assign through the reference. The variable plan excludes slots with multiple defining writes and applies the same choice to captured loop names.
 
 **A loan of a loan.** A place that holds a pointer is read through it, so a loan of `p` for the place that it refers to is the same pointer. Only a loan for change of the variable itself, such as `mut<borrow<T>>` inside an environment, is a pointer to a pointer.
 
@@ -153,7 +154,7 @@ The shared compiler checks source loans. Mojo checks the types of the pointers a
 
 | | Rule | Owner | Shown by |
 | --- | --- | --- | --- |
-| G1 | A loan is made only by a `Borrow` of core or by an operation that lends, with the access that it states, through `lend`, `lendmut` and `lendstate` of the runtime. An input is a source only if it was passed by address. The runtime owns the casts of origins and mutability. | `emit/frame/frame`, `emit/slots/operand`, `emit/operations/call`, `emit/values/shared`. `emit/adapters/apply` checks the address argument. No name for a cast stands in `tree/intrinsic`. | structure |
+| G1 | A loan is made only by a `Borrow` of core or by an operation that lends, with the access that it states. A fixed place or a local reference retains its origin. An input may lend its address only when passed by address. No lowering may erase the origin of a local alias. | `emit/frame/frame`, `emit/slots/operand`, `emit/operations/call`, `emit/values/shared`. `emit/adapters/apply` checks the address argument. No name for a cast stands in `tree/intrinsic`. | structure |
 | G2 | Pass on equal or weaker access. Limit `lendstate` by signature to Atomic and Mutex storage. A general cast with two known callers is insufficient. | runtime and shared-value emitter | refuse `lendstate(UInt32(1))` |
 | G3 | Respect shared placement at each cut. Keep native claims on every intervening exit. | checked operations and actions | `a+b` before a later mutation |
 | G4 | Keep each granted right through its required interval. Bind the actual projections at the call. Never form new pairs of potential sources. | ordered operands, support, checked access and nesting | a branch swapping two writers preserves `swap(p[],q[])` for either order |
