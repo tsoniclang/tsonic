@@ -232,3 +232,14 @@ WouldBlock, BrokenPipe and the position of a sequential file cursor.
 Do not replay partial operations. Check closing during a wait,
 duplicate inputs, a standard stream with a file in the same wait set
 and a file renamed before a positioned read.
+
+### 9.1. Poll for the common executor
+
+`platform:descriptor.waitReady` exposes `service:descriptor.waitReady`
+unchanged. The common executor owns the wait table and holds each
+registration, including the wake reader, until removal. Lend the
+parallel descriptor and direction slices for one poll with the given
+signed timeout. Return the ready indices once in service order, or
+propagate the failure. Do not copy a descriptor, start a second poll
+or translate an index to an endpoint here. Check the export against
+the service signature and the common caller.
