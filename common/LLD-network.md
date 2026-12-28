@@ -125,3 +125,22 @@ direction. No borrowed buffer crosses that wait. A short write advances the
 offset once. Use platform:io.close for retirement. Use platform:timer.start
 for delays. There is no socket-specific stream, delay, readiness, packet
 accessor or close operation.
+
+### 6.1. Calls reached by net, dgram and dns
+
+* Request an IP interface index only for a named scope. Pass an owned host
+  to asynchronous system resolution, with port, family, datagram selector
+  and hints. A reverse lookup returns a host and service together. Both are
+  system name-service operations, distinct from explicit DNS queries.
+* Establish a stream by one asynchronous connect. Datagram association is
+  a synchronous peer selection. Clear the peer with null. A stream cannot
+  use datagram disconnect. Borrow addresses only for synchronous calls and
+  transfer the value for pending work.
+* An IP listener opens a stream endpoint, selects address reuse, binds and
+  starts listening before publication. Wait on read readiness after an
+  empty accept. Compare the current handle after each suspension. Remove
+  the old endpoint under the guard before closing it outside the guard.
+  On shutdown discard a late accept. A datagram owner uses the same rule.
+* Resolve the local root of the operation in the consuming provider. Use
+  no earlier forwarding module as evidence. Share all data shapes and
+  rules. The common module must remain independent of its suppliers.
