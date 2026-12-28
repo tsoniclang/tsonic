@@ -274,7 +274,7 @@ export class FunctionLinks {
     mixed: boolean;
     background: TypeId | null;
     subscription: TypeId | null;
-    readonly workers: IdList<TypeRow>;
+    workers: IdList<TypeRow>;
     host: ExternalId | null;
     private rows: List<FunctionLink | RuntimeLink | ArchiveLink>;
     // By external function: the position of its row plus one.

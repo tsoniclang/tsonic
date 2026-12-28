@@ -137,7 +137,6 @@ class Dispatch {
     // program suppliers and may also share it with ordinary native callbacks.
     driver(this: mut<Dispatch>, type: TypeId): void {
         const entry = this.link.names.driver;
-        const plan: borrow<ExecutorPlan | null> = this.link.names.executor;
         const background = this.link.names.functions.background;
         if (background !== null && type.same(background)) {
             const owner = this.loop;
@@ -161,6 +160,7 @@ class Dispatch {
             this.branch(supplier, true, steps);
             return;
         }
+        const plan: borrow<ExecutorPlan | null> = this.link.names.executor;
         if (entry === null || plan === null) return;
         if (!type.same(plan.resumeType) && !type.same(plan.endType)) return;
         const number = driverNumber(this.link, type);
