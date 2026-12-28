@@ -1,34 +1,41 @@
 # Unfilled storage
 
-| Target | Native files in `src` | Build input |
-| --- | --- | --- |
-| JavaScript | `index.mjs` | `package.json` |
-| Mojo | `index.mojo` | `pixi.toml` |
-| C# | `index.cs` | `memory.csproj` |
-| Rust | `native.rs`, `index.rs` | `Cargo.toml` |
+## 1. Package and conditions
 
 [Storage and addresses](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/30-memory.md)
 defines the two constructors, the element bound and the conditions on use.
-## Allocation and initialization
+Keep the public signatures and conditions in src/index.ts and src/index.rules.json.
+Only Plain elements are admitted. The caller must write every element before
+reading, copying, exposing or relocating unwritten storage. An empty list or
+fixed array is valid. A failed fill must release the allocation without
+visiting unwritten elements.
 
-`src/index.ts` selects `listMemory` for a dynamic length and `arrayMemory`
-for a fixed array. Both receive a count and a representation code.
-The fixed operation also receives the static extent. The contracts in
-`src/index.rules.json` require the caller to fill the storage before
-reading or relocating elements, even when a provider supplies zeroes.
-Each call returns fresh storage, may run on any thread and retains no
-input. The adapters invoke no callbacks.
+## 2. Private construction
 
-JavaScript uses `Uint8Array` for bytes (code 1), `Float16Array` for a
-fixed half-precision array (code 2) and `Array` otherwise (code 0).
-The other providers select storage from their type arguments. Mojo
-checks the byte extent before setting an uninitialized list length.
-Its fixed array has the extent in its type. The empty
-`src/__init__.mojo` marks the package.
+The public unfilled<T>(count) calls common:memory.listMemory<T>(count).
+The public unfilledArray<T,N>() calls common:memory.arrayMemory<T,N>().
+Declare only these two bindings in common/src/memory.ts and their facts in
+memory.rules.json beside it. Both execute on the calling thread, retain
+nothing and invoke no callbacks. A list construction can fail. Fixed
+construction has the failure contract of an ordinary fixed array.
+
+Each target selects the private declaration by the resolved package instance,
+module and checked closed signature. Use the writer's existing list and
+fixed-array layouts. Determine the element representation from T and the
+fixed extent from N. Pass no kind code, second copy of N or target layout
+through the package API. Neither operation needs a platform request.
+A missing target binding remains an explicit compiler gap.
+
+### Target layouts
+
+On JavaScript use Uint8Array for bytes, Float16Array for a fixed array
+of half-precision values and the ordinary array otherwise. On Mojo check
+the byte extent before constructing the list at the requested length.
+Use the selected native fixed array with its static extent.
 
 ### C# storage
 
-The compiler passes fixed arrays of at most 4,096 bytes as inline
+The compiler represents fixed arrays of at most 4,096 bytes as inline
 values. Their default value has empty descriptor slots. Lists and
 larger arrays transfer a native address and unsigned count. An empty
 block has address zero. The caller adopts the result and frees it with
@@ -36,23 +43,21 @@ block has address zero. The caller adopts the result and frees it with
 `NativeMemory.AllocZeroed` gives each descriptor an empty claim and lets
 the system supply zero pages without a separate fill loop.
 
-The provider checks the fixed extent before allocation. A failed list
+The writer checks the fixed extent before allocation. A failed list
 allocation becomes an `InvalidOperationException` for the adapter to
 translate into a catchable error. Fixed allocation has no failure
 result. Exhaustion calls `Environment.FailFast`.
 
 ### Rust storage
 
-The binding requires a closed Plain type that accepts zero bits and
-has no release obligation. The provider checks the full array layout,
-allocates zeroed storage with the global allocator and transfers the
-block to `Vec` with its original length and capacity. The vector exposes
-its length only after initialization. Empty lists and zero-sized
-elements require no allocation. Invalid layouts and failed allocations
-produce catchable errors. A fixed array checks its static extent and
-returns a zero-initialized value.
+Use a valid value of the closed element type for each initialized
+slot, including aggregates. Reserve the exact dynamic extent fallibly.
+Build the chosen ordinary list or fixed array without forming a reference
+to an unwritten element. Never assume an arbitrary byte pattern is valid.
+Keep zero-sized elements and empty storage valid. A missing safe form
+returns to core with the particular closed type and required layout.
 
-## Checks
+## 3. Checks
 
 `test/run.mjs` installs this package and the separate pointers package
 in temporary applications and runs the programs under `test/cases`.
@@ -99,10 +104,3 @@ and execute `.temp/probe/memory`. The normal build includes only the provider.
 The probe checks results and prints provider and direct C# ticks for
 15 alternating pairs after warmup. Divide the two minima. The limit is 1.10.
 This measures the native entry, excluding compiler adapters.
-
-## Rust native boundaries
-
-The allocator supplies zeroed bytes for closed Plain elements. For
-empty or zero-sized storage use a non-null aligned dangling pointer.
-Construct the vector once, with the exact length and capacity of the
-allocation. No intermediate reference may point at uninitialized values.
