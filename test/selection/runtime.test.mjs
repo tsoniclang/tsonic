@@ -55,12 +55,14 @@ test("the stack query is independent of the module and declaration names", () =>
 test("a closed renamed pointer method uses the element and the receiver address", () => {
     const edge = unit("raw", `
         export declare class Addr<T extends Plain> implements ImplicitlyCopyable {
+            cast<U extends Plain>(): Addr<U>;
             get(): T;
             put(value: T): void;
         }
         export declare function first<T extends Plain>(x: mut<Slice<T>>): Addr<T>;
     `, {
         Addr: { runtime: "pointer.Pointer", category: "handle", identity: true, sendable: false, shareable: false, types: [{ takes: "any" }] },
+        "Addr.cast": { ...total, runtime: "pointer.cast", receiver: {}, types: [{ takes: "any" }] },
         "Addr.get": { ...total, runtime: "pointer.read", receiver: {}, requires: { text: "Read a live initialized element." } },
         "Addr.put": {
             ...total, runtime: "pointer.write", receiver: {}, inputs: [{ escapes: "no" }],
@@ -74,7 +76,7 @@ test("a closed renamed pointer method uses the element and the receiver address"
     const { program, options } = checked(edge, `import { first } from "./raw";
         export function replace(x: mut<Slice<int32>>): int32 {
             if (x.count === 0) return 0;
-            const p = unsafe(() => first<int32>(x));
+            const p = unsafe(() => first<int32>(x)).cast<uint32>().cast<int32>();
             const value = unsafe(() => p.get());
             unsafe(() => p.put(7));
             return value;
@@ -83,6 +85,8 @@ test("a closed renamed pointer method uses the element and the receiver address"
     assert.equal(result.diagnostic, null);
     const source = result.project.files.map(row => row.text).join("\n");
     assert.match(source, /core::ptr::NonNull<i32>/);
+    assert.match(source, /\.cast::<u32>\(\)/);
+    assert.match(source, /\.cast::<i32>\(\)/);
     assert.match(source, /\.read\(\)/);
     assert.match(source, /\.write\(value\)/);
 });
