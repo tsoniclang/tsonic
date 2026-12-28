@@ -1,10 +1,10 @@
-import { IPAddress, IPEndPoint, SocketAddress } from "System.Net";
+import { SocketAddress } from "System.Net";
 import { SocketFlags, SocketException, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
 import { AddressFamily, ProtocolType, Socket, SocketShutdown, SocketType } from "System.Net.Sockets";
 import { Convert } from "System";
 import { ExceptionDispatchInfo } from "System.Runtime.ExceptionServices";
 import { Address, Option, Packet } from "./types";
-import { addressOf, endpoint } from "./address";
+import { addressOf, endpoint, unpack } from "./address";
 import { applyOption } from "./options";
 import { Endpoint, adopt, socket } from "../io";
 
@@ -98,13 +98,11 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     const lease = port.acquire();
     const value = socket(lease);
     const family = value.AddressFamily();
-    const from = new SocketAddress(family);
-    const host = family === AddressFamily.InterNetworkV6() ? IPAddress.IPv6Any() : IPAddress.Any();
+    const from = new SocketAddress(family, SocketAddress.GetMaximumAddressSize(family));
     const capacity: uint32 = data.count > 65535 ? 65535 : data.count;
     // Only this call writes the bounded receive slice. The lease covers the call.
     const length = unsafe(() => value.ReceiveFrom(data.slice(0, capacity), SocketFlags.None(), from));
-    const sender = new IPEndPoint(host, 0).Create(from);
-    return new Packet(addressOf(sender), uint32(length));
+    return new Packet(unpack(from), uint32(length));
 }
 
 export function send(port: Endpoint, data: Slice<uint8>, destination: Address | null): boolean {

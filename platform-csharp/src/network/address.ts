@@ -1,4 +1,5 @@
-import { Dns, EndPoint, IPAddress, IPEndPoint } from "System.Net";
+import { BitConverter } from "System";
+import { Dns, EndPoint, IPAddress, IPEndPoint, SocketAddress } from "System.Net";
 import { NetworkInterface } from "System.Net.NetworkInformation";
 import { AddressFamily, UnixDomainSocketEndPoint } from "System.Net.Sockets";
 import { Address } from "./types";
@@ -26,8 +27,7 @@ export function endpoint(value: Address): EndPoint {
     return new IPEndPoint(ip(value), int32(value.port)).asBase();
 }
 
-function unixPath(value: EndPoint): string {
-    const address = value.Serialize();
+function unixPath(address: SocketAddress): string {
     let path: uint8[] = [];
     const abstractName = address.Size() > 2 && address.get(2) === 0;
     for (let i: int32 = 2; i < address.Size(); i += 1) {
@@ -40,17 +40,36 @@ function unixPath(value: EndPoint): string {
     return text;
 }
 
-export function addressOf(value: EndPoint): Address {
-    if (is<UnixDomainSocketEndPoint>(value)) return new Address(0, unixPath(value), 0, 0);
-    if (!is<IPEndPoint>(value)) throw new Error("EAFNOSUPPORT: Unsupported endpoint");
-    const address = value.Address();
-    const port = uint16(value.Port());
-    if (address.AddressFamily() === AddressFamily.InterNetwork()) {
-        return new Address(4, address.ToString(), port, 0);
+function numeric(ip: IPAddress, port: uint16): Address {
+    if (ip.AddressFamily() === AddressFamily.InterNetwork()) return new Address(4, ip.ToString(), port, 0);
+    const scope = uint32(ip.ScopeId());
+    return new Address(6, ip.ToString().split("%")[0], port, scope);
+}
+
+function scopeOf(value: SocketAddress): uint32 {
+    const little = BitConverter.IsLittleEndian();
+    let scope: uint32 = 0;
+    for (let i: int32 = 0; i < 4; i += 1) {
+        scope = (scope << 8) | uint32(value.get(little ? 27 - i : 24 + i));
     }
-    const scope = uint32(address.ScopeId());
-    const text = address.ToString().split("%")[0];
-    return new Address(6, text, port, scope);
+    return scope;
+}
+
+export function unpack(value: SocketAddress): Address {
+    const family = value.Family();
+    if (family === AddressFamily.Unix()) return new Address(0, unixPath(value), 0, 0);
+    const v6 = family === AddressFamily.InterNetworkV6();
+    if (!v6 && family !== AddressFamily.InterNetwork()) throw new Error("EAFNOSUPPORT: Unsupported endpoint");
+    if (value.Size() < (v6 ? 28 : 8)) throw new Error("EINVAL: Short socket address");
+    const port = (uint16(value.get(2)) << 8) | uint16(value.get(3));
+    let bytes: uint8[] = [];
+    for (let i: int32 = v6 ? 8 : 4; i < (v6 ? 24 : 8); i += 1) bytes.add(value.get(i));
+    const address = new IPAddress(move(bytes));
+    return new Address(v6 ? 6 : 4, address.ToString(), port, v6 ? scopeOf(value) : 0);
+}
+
+export function addressOf(value: EndPoint): Address {
+    return unpack(value.Serialize());
 }
 
 export { resolveService } from "service:network/address";
@@ -63,7 +82,7 @@ export function resolveHost(host: string, port: uint16, family: int32, datagram:
     let result: Address[] = [];
     result.reserve(uint32(values.length()));
     for (let i: int32 = 0; i < values.length(); i += 1) {
-        result.add(addressOf(new IPEndPoint(values.get(i), int32(port)).asBase()));
+        result.add(numeric(values.get(i), port));
     }
     return move(result);
 }
