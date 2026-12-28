@@ -101,7 +101,7 @@ first directory keyed by `linux` or `macos` to the second build's
 `stageService` method. This places the generated files beside this
 design. Keep both directories separate from the producer.
 
-On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-directory --with-terminal --with-process --with-endpoints --with-network`
+On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-directory --with-terminal --with-process --with-endpoints --with-network --with-watch --with-os --with-children --with-mode --with-worker --with-state`
 from the repository root with the service and independently built
 outside library. A failure in either form blocks release.
 
