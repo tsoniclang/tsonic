@@ -33,7 +33,7 @@ An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, ge
 | Library.Index | `Index.from<3>(i)` | `uint i` | checked static bound | — | project only after successful construction |
 | Library.Shared | `s:Shared<T>` | managed reference | no visible last end | header with strong count | `w.upgrade()` after last strong end must fail immediately |
 | Library.Weak | `w:Weak<T>` | reference to that header | checked weak observer | acquire if count positive | `w.upgrade()` cannot depend on a GC cycle |
-| Library.Atomic | `x:Atomic<int32>` | `Interlocked.Add(ref x,n)` | matching operation and order | typed bits or lock | two concurrent updates of a narrow value cannot use two plain stores |
+| Library.Atomic | `x:Atomic<int32>` | `Interlocked.CompareExchange(ref word,0,0)` | exposed read | signed word with explicit conversions | two concurrent updates of a narrow value cannot use two plain stores |
 | Library.Mutex | `m:Mutex<T>` | managed lock and T | checked exclusion | gate with explicit exit | `m.lock()` can outlive one lexical block |
 | Library.Guard | `g=m.lock()` | `using var g=...` | lexical end | release on checked exit | moving g changes who unlocks |
 | Library.Task | `await later(n)` | `Task<int>` | matching start, consumption and failure | typed job with start, wait and close | a dropped task with a checked close cannot be abandoned to GC |
@@ -134,7 +134,7 @@ Read BuiltInTarget.operation, the selected type and ordered inputs. The checked 
 | member | source | usual C# | when | other form | reason |
 |---|---|---|---|---|---|
 | builtShared | `new Shared(x)` | `var s=x` | identity already a reference and final claim invisible | `new Shared<X>(x)` | wrap a value payload once. Weak observers require a strong count. |
-| builtAtomic | `new Atomic(n)` | `int bits=n` | plain scalar in a shared field, matching width | `new AtomicCell<long>(Pack(n))` | byte and bool need typed numeric conversion, never reinterpret adjacent bytes |
+| builtAtomic | `new Atomic(n)` | `ValueTuple.Create(new StrongBox<int>(n))` | word through 32 bits | single long cell for 64 bits | byte and bool need typed numeric conversion, never reinterpret adjacent bytes |
 | builtMutex | `new Mutex(x)` | `var gate=new System.Threading.Lock()` | private gate paired with payload | `new Protected<X>(x)` | a guard can carry the exit obligation past the lexical lock |
 | builtError | `new Error(s)` | `new Exception(s)` | only an ordinary message is needed | `new ErrorValue(s)` | a source error is also a value. Throwing it must retain its checked site. |
 | builtErrorText | `e.message` | `e.Message` | plain string result | `e.Text` | return the original range when the message is lent |
@@ -142,6 +142,7 @@ Read BuiltInTarget.operation, the selected type and ordered inputs. The checked 
 | builtUpgrade | `w.upgrade()` | `w.TryGetTarget(out var x)` | insufficient for a language weak reference | `w.Header.TryAcquire()` | increment a positive count atomically. Zero before finish cannot be revived. |
 | builtLoad | `a.load()` | `Interlocked.CompareExchange(ref cell,0,0)` | shared int, matching order | `Decode(Interlocked.CompareExchange(ref bits,0L,0L))` | bool and narrow widths use their checked domain. A proved thread-local cell can read directly. |
 | builtStore | `a.store(n)` | `Interlocked.Exchange(ref cell,n)` | shared int, matching order | `Interlocked.Exchange(ref bits,Pack(n))` | convert narrow and bool before a single atomic update. Thread-local store may be direct. |
+| builtCompareExchange | `a.compareExchange(e,d)` | `Interlocked.CompareExchange(ref word,comparand:e,value:d)` | int or long | encode each input and decode the returned word as in part 5 | both arguments run in order even on mismatch, one strong operation returns the old value |
 | builtLock | `using g = gate.lock()` | `lock(gate){Use(x);}` | lexical exit and no reentry | `using var guard=gate.Acquire(site)` | CLR locks permit recursion. Source reentry must fail. Moved guard ends at checked exit. |
 | builtCount | `xs.count` | `xs.Length` | array or span. Use xs.Count for list, map and set. | `checked((uint)xs.Count)` | convert to source count width. Count live entries only, excluding tombstones. |
 | builtAdd | `xs.add(v)` | `xs.Add(v)` | growable list with value access | `items.EnsureOne(); items.Buffer[items.Count++]=v` | a later mutable element alias requires an array backing |

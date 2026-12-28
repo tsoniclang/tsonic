@@ -19,7 +19,7 @@ before acquiring any ref for its result.
 | Folder | Files |
 | --- | --- |
 | `src/runtime/async/` | `Loop.cs` owns the dispatch thread, ready work and error hooks, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Closed.cs` carries interruption, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Imports.cs` converts their answers, `Host.cs` exposes the managed dispatcher scope, `Publication.cs` converts task results on the dispatcher, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
-| `src/runtime/sharing/` | Shared.cs holds shared and weak references. Count.cs handles visible lifetime transitions. Atomic.cs owns loads and stores, Mutex.cs lock and guard, Entry.cs worker lifetime and Uncaught.cs error reporting. |
+| `src/runtime/sharing/` | Shared.cs holds shared and weak references. Count.cs handles visible lifetime transitions. Mutex.cs implements lock and guard, Entry.cs worker lifetime and Uncaught.cs error reporting. |
 
 ## 2. The frame
 
@@ -416,10 +416,29 @@ identity uses the live thread, independent of managed task ids. Never infer
   uses ordinary increments. Across threads use a compare-exchange loop
   for acquisition, interlocked release and safe publication. A transfer
   never increments a count. A GC reference grants no thread right.
-* Local atomic operations use ordinary fields. For exposed integers
-  use Interlocked operations on the corresponding widened signed word
-  with explicit bit-preserving numeric conversions. A Boolean uses zero
-  and one. Never alias T over the word.
+* Each atomic creation allocates one platform StrongBox of int for
+  Boolean and integers through 32 bits, or long for 64 bits. The
+  single-field ValueTuple around that reference is the value passed
+  through struct-constrained storage such as Shared. No second allocation,
+  counter or runtime wrapper. Copies of a handle refer to the same word.
+  Store Boolean as zero or one. Use signed or unsigned widening for
+  narrow integers and unchecked numeric conversion for equal-width
+  unsigned bits. Reverse the conversion on the observed word.
+* Select a typed atomic operation from the built-in before printing.
+  Use SharedOwners.reached for the closed cell type. Only an unexposed
+  load or store may access the field directly. For exposed cells use
+  Interlocked.CompareExchange with zero comparand and zero replacement
+  for a load and Interlocked.Exchange for a store. Use the same word
+  for every access. Never reinterpret a field or split a concurrent update.
+* For compareExchange evaluate the receiver, expected and desired once
+  in that order, on a mismatch too. Call Interlocked.CompareExchange
+  with the word by ref and named arguments comparand then value.
+  The operation returns the old word and writes only on equality.
+  It is strong and sequentially consistent, including for local cells.
+  A failed argument leaves the operation unperformed. No operation
+  suspends, retains an argument or raises a language fault.
+  Test success, mismatch, equal replacement, operand failure, shared
+  identity, Boolean and the top unsigned bit under checked arithmetic.
 * An exposed mutex has a managed Lock and a typed payload in its cell.
   An unexposed one checks the owner locally. Check reentry before
   entering and record ownership only after success. A guard holds the

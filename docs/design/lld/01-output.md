@@ -142,7 +142,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           PatternSearch.cs
           PatternSteps.cs
         sharing/
-          Atomic.cs
           Count.cs
           Entry.cs
           Mutex.cs

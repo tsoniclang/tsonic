@@ -192,7 +192,7 @@ failure and result. Generate one case per constant. No fallback.
 | --- | --- |
 | `builtShared`, `builtAtomic`, `builtMutex` | Strong, atomic and lock cells in part 5. |
 | `builtError`, `builtErrorText` | Error storage in part 3. |
-| `builtWeaken`, `builtUpgrade`, `builtLoad`, `builtStore`, `builtLock` | Counts, access and guard in part 5. |
+| `builtWeaken`, `builtUpgrade`, `builtLoad`, `builtStore`, `builtCompareExchange`, `builtLock` | Counts, access and guard in part 5. |
 | `builtCount`, `builtAdd`, `builtInsert`, `builtAppend`, `builtAppendOwned`, `builtPop`, `builtRemove` | List access and growth in part 2. |
 | `builtExchange`, `builtClear`, `builtReserve`, `builtResize`, `builtPart`, `builtPartToChange` | List and range helpers in part 2. Part 3 handles shortening. |
 | `builtMap`, `builtSet`, `builtGet`, `builtPut`, `builtReplace`, `builtTake`, `builtInclude`, `builtExclude`, `builtFound` | Ordered tables and presence in part 2. |

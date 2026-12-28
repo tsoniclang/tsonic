@@ -64,6 +64,11 @@ Each provider project selects runtime assets by the program RID and copies them 
 
 ## 3. New packages
 
+The command target name is `csharp`. Its providerSuffix() returns
+`native`. The shared command uses that suffix for the editor paths
+to @tsonic/node-native and @tsonic/globals-native. It does not change
+the compiler name, output directory or CLR file extension.
+
 Use a project folder with npm. Install the launcher once and each backend
 separately. Install the .NET 11 SDK and the native compiler, linker and
 development libraries required for NativeAOT on the build machine separately.
