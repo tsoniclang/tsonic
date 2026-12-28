@@ -16,7 +16,10 @@ none of these. Use one shared implementation for node: and js:.
 * Feed raw bytes into common:network/framing. Its Decoder owns incomplete
   input, field counts and limits. Carry the state between chunks. Do not
   consume beyond a complete message. Keep the ASCII run in the decoder
-  module. Reuse common UTF-8 and one hexadecimal digit and escape module
+  module. After a successful head(), Decoder.informational() reports
+  whether the decoder returned to startLine. Keep the distinction between
+  an interim response and a 101 upgrade in this transition alone.
+  Reuse common UTF-8 and one hexadecimal digit and escape module
   from text, network, URI and URL. Do not use a platform parser.
 * net.isIP, address classification, block lists, local binding, destination
   lookup and datagram delivery share common:network/ip. Use strict dotted
@@ -99,7 +102,7 @@ owns one set of defaults. Aliases share a setting, never a global string key.
 
 Use platform:io.Endpoint for both stream and datagram sockets. Opening,
 binding, listening, accepting, connecting (including a null datagram peer
-for disconnect), endpoint query, idle probing, half close, socket options
+for disconnect), endpoint query, half close, socket options
 and single packet operations need socket-specific calls. Keep the request
 for a connection alive until completion. Closing its task must retire its
 own wait. An accept that cannot proceed returns null. A sender that cannot
@@ -157,7 +160,12 @@ net settings. Use the alarm directly for a yield or a timeout.
 
 A connection keeps a single active endpoint. Detach under its lock and
 close after unlocking. Discarding a failed attempt must clear that specific
-endpoint. Never close a replacement. The idle pool keeps one owned entry
+endpoint. Never close a replacement. The guarded take of the endpoint is
+the only transfer to close or to pool storage. On a failed connection
+attempt close the still-local endpoint or the one removed from the
+channel, never a previously retired one. Drop of the last channel closes
+a remaining endpoint. Drain after a prior send shutdown leaves the send
+side closed. Wake the next queued operation after releasing its guard. The idle pool keeps one owned entry
 per detached endpoint and its key, ordered by return time. Checkout takes
 the last matching entry, then checks pending data and errors without a
 lock. Eviction removes the oldest entry first. Destruction drains all
@@ -196,7 +204,9 @@ A zero limit refuses storage. Zero timeout disables expiry.
 Order entries by return time. Before admission and checkout, retire expired
 entries by elapsed monotonic time. Checkout selects the newest or oldest
 matching key as configured. Reject a connection with pending data or
-failure and continue the search. On return remove the oldest matching key
+failure and continue the search. Poll for read readiness with
+platform:io.waitReady([port], [false], 0). Reuse only after a successful
+empty poll. A failed poll cannot prove the socket idle. On return remove the oldest matching key
 if its cap is full and eviction is enabled. If still full remove the oldest
 overall. Reserve room for active connections by removing the oldest idle
 entries until the sum fits. Avoid overflow in the sum.
