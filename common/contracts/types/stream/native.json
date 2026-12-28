@@ -1,0 +1,10 @@
+{
+    "Adoption": {
+        "declaration": "declare class Adoption implements ImplicitlyCopyable {}",
+        "rules": {"Adoption": {"category": "handle", "identity": true}}
+    },
+    "NativeStream": {
+        "declaration": "declare class NativeStream implements ImplicitlyCopyable {}",
+        "rules": {"NativeStream": {"category": "handle", "identity": true}}
+    }
+}

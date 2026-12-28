@@ -1,0 +1,18 @@
+{
+    "hostGetDefaultHighWaterMark": {
+        "inputs": [{"name": "objectMode", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "hostSetDefaultHighWaterMark": {
+        "inputs": [{"name": "objectMode", "type": "boolean", "mode": "read", "escapes": false}, {"name": "value", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

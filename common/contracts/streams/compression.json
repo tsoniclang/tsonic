@@ -1,0 +1,26 @@
+{
+    "nativeCodec": {
+        "inputs": [{"name": "window", "type": "int32", "mode": "read", "escapes": false}, {"name": "decompress", "type": "boolean", "mode": "read", "escapes": false}, {"name": "members", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "NativeCodec",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeNext": {
+        "inputs": [{"name": "codec", "type": "NativeCodec", "mode": "read", "escapes": false}],
+        "result": "uint8[] | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativePut": {
+        "inputs": [{"name": "codec", "type": "NativeCodec", "mode": "read", "escapes": false}, {"name": "data", "type": "uint8[]", "mode": "owned", "escapes": false}, {"name": "finish", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}
