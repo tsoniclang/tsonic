@@ -582,3 +582,24 @@ native assertions. Check signed and unsigned boundaries, both
 directions for negative zero and a NaN payload, and widths 8, 16,
 32 and 64 at all three settings of §6. Refuse a width change and a
 result outside the set of numeric types before writing Mojo.
+
+## 20. Keeping a scalar observable
+
+For pinned Mojo 1.3.0 use the exact defining module
+`std.benchmark.compiler` and the signature
+`def keep[T: AnyType, origin: Origin[mut=origin.mut], //](ref[origin] value: T)`.
+The checked source in `std/benchmark/compiler.mojo` lines 25–51
+takes the address of its input only during the call and passes it
+to an empty inline assembly statement with a memory clobber and
+side effects enabled. No access survives the return. It does not
+modify the argument, call user code, fail or depend on thread state.
+Every initialized scalar is a valid argument.
+
+Offer the ordinary numeric scalar widths and boolean as read inputs,
+with void result, no extra condition and permission on any thread.
+The Mojo compiler infers both parameters from the scalar argument.
+Keep the call as a statement even though it returns no value.
+Apply the same review through a re-export. Do not apply it to
+`black_box` or a different overload, version or defining module.
+Check a reached uint32 comparison in the installed program and
+inspect its release output. A barrier supplies no timing guarantee.
