@@ -3,7 +3,7 @@ import type { ExternalId } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type ObjectShape, replaceable } from "../../layout/model/shape.js";
-import { accessMember, accessObject, type FieldLink, formBase, formMake, formNativeNew, formNew, formRead, formWrite, type FunctionLink } from "../../selection/library.js";
+import { accessMember, accessObject, type FieldLink, formMake, formNativeNew, formNew, formRead, formWrite, type FunctionLink } from "../../selection/library.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Element, type Expression, FieldValue } from "../../tree/expression.js";
@@ -117,7 +117,6 @@ class Operands {
 
 function called(link: mut<Link>, types: Closed, row: FunctionLink, result: Passage, operands: Operands): Block {
     const self = operands.self;
-    if (self !== null && row.form.same(formBase)) return answered(link, types, result, self);
     const target = reached(link, row, self);
     if (row.form.same(formWrite)) return stored(link, target, operands.inputs.at(0));
     if (row.form.same(formRead)) return guarded(link, types, result, target);

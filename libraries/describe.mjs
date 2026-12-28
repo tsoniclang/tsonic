@@ -303,12 +303,6 @@ class Description {
             if (signatures.length > 0 && present === shape) this.#calls(row, own, item.name, signatures, { kind: "method", access, at: place, receiver: type.type });
             else this.#value(row, own, item.name, { symbol: item, type: shape }, { access, at: place, writable: true });
         }
-        const base = this.spelled.has("asBase") ? this.forms.choices.base(type.type) ?? this.forms.promiseIn(type.type) : undefined;
-        if (base !== undefined) {
-            const made = this.forms.take(base, inside(at, "asBase"));
-            if (made.text === null) leave("asBase", made.reason);
-            else this.#operation(row, own, "asBase", { signature: 0, open: [], inputs: [], result: made }, { kind: "base", access });
-        }
     }
 
     // The type parameters of a constructor are those of its class. The program makes the choice for the bounds.

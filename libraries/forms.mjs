@@ -140,9 +140,6 @@ export class Forms {
         return this.checker.getTypeArguments(type)[0];
     }
 
-    // The promise in an object that is one and has members of its own, such as `Promise<T> & { text(): … }`.
-    promiseIn(type) { return type.isIntersection() ? type.types.find(part => this.#settled(part) !== null) : undefined; }
-
     #list(item, input) {
         if (item.text === null) return item;
         if (["void", "never"].includes(item.kind)) return refuse("a list of nothing");

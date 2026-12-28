@@ -81,10 +81,10 @@ test("the bare name is the class for the defaults, else the bounds, else unknown
     export function all(): string { const list = new List(); list.add(Unknown.from("x")).add(Unknown.from(2)); const names = new Names(); names.add("n").add("m");
         return \`\${list.count()} \${size(list)} \${names.joined()} \${names.at(1) ?? "none"} \${Box.text("t").get()}\`; }`, "2 2 n+m m t"));
 
-test("a base class has the types of the choice", () => run(`
-    import { Names, join, sorted } from "sample";
-    export function all(): string { const names = new Names(); names.add("n"); const list = sorted(); const base = list.asBase(); base.add(1);
-        return \`\${join(names.asBase())} \${list.least() ?? 0} \${base.at(0) ?? 0}\`; }`, "n 1 7"));
+test("inherited methods keep the type arguments of the derived class", () => run(`
+    import { Names, sorted } from "sample";
+    export function all(): string { const names = new Names(); names.add("n"); const list = sorted(); list.add(1);
+        return \`\${names.at(0) ?? ""} \${list.least() ?? 0} \${list.at(0) ?? 0}\`; }`, "n 1 7"));
 
 test("a class that contains itself, and one that grows as far as it is described", () => run(`
     import { chain, growing } from "sample";
@@ -120,7 +120,7 @@ test("the names of the choices", () => {
 });
 
 test("a class has the same key in whatever order the choices are described", () => {
-    const one = described({ sample: ["names", "numbers", "List"] }, []), two = described({ sample: ["List", "numbers", "names", "Names"] }, ["asBase"]);
+    const one = described({ sample: ["names", "numbers", "List"] }, []), two = described({ sample: ["List", "numbers", "names", "Names"] }, ["at"]);
     const keys = ({ classes }) => ["List", "List_string", "List_float64"].map(name => classes[name].id);
     assert.deepEqual(keys(one), keys(two));
     assert.equal(new Set(keys(one)).size, 3);

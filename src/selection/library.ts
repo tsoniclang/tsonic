@@ -48,8 +48,6 @@ const formFunction = new LinkForm("function", false);
 export const formNew = new LinkForm("new", false);
 export const formRead = new LinkForm("read", false);
 export const formWrite = new LinkForm("write", false);
-// The object itself, as one of its base class.
-export const formBase = new LinkForm("base", false);
 // The constructor of a class of plain data. The output makes the object.
 export const formMake = new LinkForm("make", false);
 
@@ -65,7 +63,6 @@ export function formOf(text: string): LinkForm {
     if (text === formNew.label) return formNew;
     if (text === formRead.label) return formRead;
     if (text === formWrite.label) return formWrite;
-    if (text === formBase.label) return formBase;
     if (text === formMake.label) return formMake;
     throw unknown("form of a link", text);
 }
@@ -365,7 +362,6 @@ function wanted(program: Program, external: External, link: FunctionLink): uint3
     if (places(program, external) !== 0) return null;
     const inputs = object ? count - 1 : count;
     if (link.form.same(formRead)) return inputs === 0 ? 1 : null;
-    if (link.form.same(formBase)) return object && inputs === 0 ? 1 : null;
     if (link.form.same(formWrite)) return inputs === 1 && (object || access.same(accessMember)) ? 2 : null;
     return inputs + 1;
 }

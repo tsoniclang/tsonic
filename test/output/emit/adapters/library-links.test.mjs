@@ -176,7 +176,7 @@ test("a link must agree with the receiver, input and result it describes", async
         }
     }
     await check("", "", [], [["function", "object"], ["make", "named"]]);
-    await check("x: int32", "x", [lent], [["read", "named"], ["base", "named"], ["write", "named"]]);
+    await check("x: int32", "x", [lent], [["read", "named"], ["write", "named"]]);
     await check("x: mut<int32>", "x", [{ ...lent, writes: ["contents", "none"] }], [["function", "named"]]);
 });
 

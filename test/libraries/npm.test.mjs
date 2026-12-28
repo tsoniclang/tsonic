@@ -157,7 +157,7 @@ test("classes of a package with their members", () => {
         export function area(): float64 { const shape = new Shape("a"); shape.area(4); shape.grow(2).grow(3); return shape.area(); }
         export function same(): boolean { const shape = new Shape("a"); const copy = shape; copy.name("b"); return shape.name() === "b" && shape.parts()[0].name() === "b"; }
         export function owner(square: boolean): boolean { const shape = square ? Shape.square("a") : new Shape("a"); return shape.owner() !== null; }
-        export function base(): float64 { const circle = new Circle(); return circle.round() ? circle.asBase().sides() : 1; }
+        export function base(): float64 { const circle = new Circle(); return circle.round() ? circle.sides() : 1; }
         export function drawn(all: boolean): string {
             let style = new Style("wide", all ? "label" : null);
             if (all) style.width = 2;

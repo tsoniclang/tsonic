@@ -27,14 +27,17 @@ test("a value that is there or comes later is a task", () => run(`
     export declare function done(text: string): void | Promise<void>;
     export interface Reading extends Promise<string> { text(): Later }
     export type Later = Promise<string> & { upper(): Later };
-    export declare function read(): Reading;`, `
+    export declare function read(): Reading;
+    export declare function original(value: Reading): Promise<string>;
+    export declare function result(value: Later): Promise<string>;`, `
     export const parse = text => text === "now" ? "at once" : new Promise(give => setTimeout(() => give("later"), 1));
     export const done = () => undefined;
     const later = text => Object.assign(Promise.resolve(text), { upper: () => later(text.toUpperCase()) });
+    export const original = value => value, result = value => value;
     export const read = () => Object.assign(Promise.resolve("read"), { text: () => later("text") });`, `
-    import { done, parse, read } from "sample";
+    import { done, parse, read, original, result } from "sample";
     export async function all(): Task<string> {
-        await done("x"); const one = await parse("now"); const two = await parse("no"); const three = await read().asBase(); const four = await read().text().upper().asBase();
+        await done("x"); const one = await parse("now"); const two = await parse("no"); const three = await original(read()); const four = await result(read().text().upper());
         return \`\${one} \${two} \${three} \${four}\`; }`,
 `assert.equal(await ${settled}, "at once later read TEXT");`));
 

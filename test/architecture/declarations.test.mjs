@@ -89,7 +89,7 @@ test("the package describes exactly the accepted link rows and current target di
         .matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
     const codes = [...diagnostics.matchAll(/^export const code\w+ = "(JS_\w+)";/gm)].map(match => match[1]);
     assert.deepEqual(names("TargetCode"), codes.sort());
-    const forms = ["native", "native new", "function", "new", "read", "write", "base", "make"];
+    const forms = ["native", "native new", "function", "new", "read", "write", "make"];
     const accesses = ["member", "named", "object"];
     const parts = { same: 0, text: 0, error: 0, bytes: 0, data: 0, unknown: 0, null: 1, undefined: 1,
         list: 1, task: 1, promise: 1, spread: 1, function: 1, rest: 2, union: 2 };

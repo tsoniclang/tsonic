@@ -74,7 +74,7 @@ export class Carrier {
         const row = this.modules.find(row => row.module === module), items = row.items.flatMap(item => [item, ...(item.members ?? []).map(one => ({ ...one, text: item.name + "." + one.text }))]);
         const found = items.find(item => item.text === text);
         if (found === undefined) throw new Error("There is no " + text + " in\n" + items.map(item => item.text).join("\n"));
-        const { kind, access, name, inputs: forms, result } = this.links.get(found.id), member = ["method", "base"].includes(kind) || (access === null);
+        const { kind, access, name, inputs: forms, result } = this.links.get(found.id), member = kind === "method" || access === null;
         const [self, ...given] = member ? inputs : [null, ...inputs], values = given.flatMap((value, index) => forms[index].kind === "spread" ? this.give(forms[index], value, types) : [this.give(forms[index], value, types)]);
         if (given.length !== forms.length) throw new Error("The number of inputs of " + text);
         const [holder, key] = member ? [self, name] : await this.#target(access);

@@ -151,11 +151,4 @@ export class Choices {
         if (type.symbol !== undefined && type.symbol.flags & (S.Class | S.Interface)) return [];
         return [...type.getCallSignatures().flatMap(row => [row.getReturnType(), ...row.parameters.map(own)]), ...checker.getPropertiesOfType(type).map(own)];
     }
-
-    // The base class of a type, with the types of this choice in it.
-    base(type) {
-        const target = type.target ?? type, [base] = target.isClassOrInterface() ? this.checker.getBaseTypes(target) : [];
-        if (base === undefined || target === type || target.typeParameters === undefined) return base;
-        return instantiate(this.checker, base, target.typeParameters, this.#arguments(type));
-    }
 }
