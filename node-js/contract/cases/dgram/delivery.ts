@@ -1,17 +1,19 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { createSocket, RemoteInfo } from "node:dgram";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
 
 function reject(data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> {
-    if (data.count !== 1 || data[0] !== 65 || info.port === 0) throw new Error("payload");
+    if (data.len() !== 1 || data[0] !== 65 || info.port === 0) throw new Error("payload");
     throw new Error("delivery rejected");
 }
 
 export async function main(): Task<void> {
     const target = createSocket("udp4", reject);
     const sender = createSocket("udp4");
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const post = copy(events);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const post = events.clone();
     const task = once(events.value, "failed");
     target.onError(move((error: Error): void => { post.value.emit("failed", error.message); }));
     await target.bind(0, "127.0.0.1");

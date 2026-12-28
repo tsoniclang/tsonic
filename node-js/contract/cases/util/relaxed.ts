@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Map } from "common:collections";
 import { parseArgs, ParseArgsOption, ParseArgsOptionsConfig } from "node:util";
 import { stdout } from "node:process";
 
@@ -18,7 +20,7 @@ function expectOk(strict: boolean, args: string[], key: string, expected: string
     if (value === null || value !== expected) throw new Error("unexpected value for " + key);
     if (result.get("absent") !== null) throw new Error("absent get");
     const absentAll = result.getAll("absent");
-    if (absentAll.count !== 0) throw new Error("absent all");
+    if (absentAll.len() !== 0) throw new Error("absent all");
 }
 
 function expectError(run: () => void, prefix: string): void {

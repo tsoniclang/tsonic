@@ -1,3 +1,4 @@
+import { toLowercase } from "common:text";
 import { readableFromNative, writableFromNative } from "../stream/platform";
 import type { Readable, Writable } from "../stream";
 import { StreamOptions, WriteStreamOptions } from "./options";
@@ -5,7 +6,7 @@ import { openReadStream, openWriteStream } from "./stream-open";
 
 function checkEncoding(encoding: string | null): void {
     if (encoding === null) return;
-    const name = encoding.lower();
+    const name = encoding.toLowercase();
     if (name !== "utf8" && name !== "utf-8") throw new Error("ERR_INVALID_ARG_VALUE: Expected utf8");
 }
 

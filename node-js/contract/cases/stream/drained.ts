@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
@@ -29,7 +30,7 @@ export async function main(): Task<void> {
     await pass.end();
     const drained = pass.finished();
     const item = await pass.read();
-    if (item === null || item.count !== 0) throw new Error("empty chunk");
+    if (item === null || item.len() !== 0) throw new Error("empty chunk");
     await move(drained);
     pass.close();
     if ((await pass.read()) !== null) throw new Error("extra output");

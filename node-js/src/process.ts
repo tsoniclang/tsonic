@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { int32From } from "common:numbers/exact";
 import {
     emitWarningNative,
@@ -318,7 +319,7 @@ export function getgroups(): uint32[] {
     const raw = getGroupIds();
     let result: uint32[] = [];
     for (const value of raw) {
-        result.add(toUint32Value(value, "ERR_OUT_OF_RANGE: A group ID must be between 0 and 4294967295"));
+        result.push(toUint32Value(value, "ERR_OUT_OF_RANGE: A group ID must be between 0 and 4294967295"));
     }
     return move(result);
 }

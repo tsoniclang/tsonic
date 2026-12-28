@@ -6,14 +6,14 @@ import { stdout } from "node:process";
 export async function main(): Task<void> {
     const aOut = new PassThrough();
     const aErr = new PassThrough();
-    const aOutWriter = new Writable(copy(aOut));
-    const aErrWriter = new Writable(copy(aErr));
+    const aOutWriter = new Writable(aOut.clone());
+    const aErrWriter = new Writable(aErr.clone());
     const first = redirected(aOutWriter, aErrWriter);
 
     const bOut = new PassThrough();
     const bErr = new PassThrough();
-    const bOutWriter = new Writable(copy(bOut));
-    const bErrWriter = new Writable(copy(bErr));
+    const bOutWriter = new Writable(bOut.clone());
+    const bErrWriter = new Writable(bErr.clone());
     const second = redirected(bOutWriter, bErrWriter);
 
     await first.log("a0");
@@ -42,10 +42,10 @@ export async function main(): Task<void> {
     await aErrWriter.end();
     await bOutWriter.end();
     await bErrWriter.end();
-    const aText = await text(copy(aOut));
-    const aErrText = await text(copy(aErr));
-    const bText = await text(copy(bOut));
-    const bErrText = await text(copy(bErr));
+    const aText = await text(aOut.clone());
+    const aErrText = await text(aErr.clone());
+    const bText = await text(bOut.clone());
+    const bErrText = await text(bErr.clone());
     aOutWriter.close();
     aErrWriter.close();
     bOutWriter.close();
@@ -60,8 +60,8 @@ export async function main(): Task<void> {
 
 function redirected(out: Writable, err: Writable): Console {
     let options = new ConsoleOptions();
-    options.stdout = copy(out);
-    options.stderr = copy(err);
+    options.stdout = out.clone();
+    options.stderr = err.clone();
     options.colorMode = "never";
     return new Console(options);
 }

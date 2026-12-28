@@ -100,8 +100,8 @@ function sendEnvironmentEntry(item: EnvironmentEntry): HostEnvironmentEntry {
 
 function sendEnvironmentEntryList(items: EnvironmentEntry[]): HostEnvironmentEntry[] {
     let result: HostEnvironmentEntry[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(sendEnvironmentEntry(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(sendEnvironmentEntry(item));
     return move(result);
 }
 

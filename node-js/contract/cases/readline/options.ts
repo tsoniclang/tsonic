@@ -1,12 +1,13 @@
+import { startsWith } from "common:text";
 import { createInterface, ReadLineOptions } from "node:readline";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     const input = new PassThrough();
-    const feed = copy(input);
+    const feed = input.clone();
     const output = new PassThrough();
-    const sink = copy(output);
+    const sink = output.clone();
     let options = new ReadLineOptions(move(input));
     options.output = move(output);
     options.prompt = "first> ";
@@ -23,9 +24,9 @@ export async function main(): Task<void> {
     sink.close();
 
     const badInput = new PassThrough();
-    const badFeed = copy(badInput);
+    const badFeed = badInput.clone();
     const badOutput = new PassThrough();
-    const badSink = copy(badOutput);
+    const badSink = badOutput.clone();
     let bad = new ReadLineOptions(move(badInput));
     bad.output = move(badOutput);
     bad.tabSize = 0;

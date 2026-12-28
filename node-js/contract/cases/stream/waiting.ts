@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { Writable, WritableSink, Transform } from "node:stream";
 import { setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";
@@ -5,7 +6,7 @@ import { stdout } from "node:process";
 class Delayed implements WritableSink {
     async write(data: owned<uint8[]>): Task<void> {
         await turn();
-        if (data.count !== 1) throw new Error("bad chunk");
+        if (data.len() !== 1) throw new Error("bad chunk");
         if (data[0] === 88) throw new Error("sink failed");
         stdout().write("data\n");
     }

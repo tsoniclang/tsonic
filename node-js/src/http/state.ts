@@ -1,4 +1,6 @@
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { Rc, Weak } from "common:rc";
 import type { IncomingMessage } from "../http";
 import type { IncomingMessageHandle } from "./handles";
 import { Wake } from "common:tasks/completion";
@@ -21,7 +23,7 @@ export class ResponseWait {
 
     constructor(id: uint64, wake: Wake) {
         this.id = id;
-        this.wake = copy(wake);
+        this.wake = wake.clone();
     }
 }
 
@@ -30,12 +32,12 @@ export class RequestState {
     failure: string | null;
     delivered: uint32;
     waiters: ResponseWait[];
-    handlers: Shared<ResponseHandlerEntry>[];
+    handlers: Rc<ResponseHandlerEntry>[];
     nextId: uint64;
 
     constructor() {
         let waiters: ResponseWait[] = [];
-        let handlers: Shared<ResponseHandlerEntry>[] = [];
+        let handlers: Rc<ResponseHandlerEntry>[] = [];
         this.response = null;
         this.failure = null;
         this.delivered = 0;
@@ -52,10 +54,10 @@ export function removeResponseHandler(state: Weak<Mutex<RequestState>>, target: 
     const live = state.upgrade();
     if (live === null) return;
     const id = entry.value.id;
-    let removed: Shared<ResponseHandlerEntry> | null = null;
+    let removed: Rc<ResponseHandlerEntry> | null = null;
     {
-        using guard = live.value.lock();
-        for (let i: uint32 = 0; i < guard.value.handlers.count; i += 1) {
+        let guard = live.value.lock();
+        for (let i: uint32 = 0; i < guard.value.handlers.len(); i += 1) {
             if (guard.value.handlers[i].value.id === id) {
                 removed = guard.value.handlers.remove(i);
                 break;
@@ -64,9 +66,9 @@ export function removeResponseHandler(state: Weak<Mutex<RequestState>>, target: 
     }
 }
 
-export function cancelResponseWait(state: Shared<Mutex<RequestState>>, id: uint64): void {
-    using guard = state.value.lock();
-    for (let i: uint32 = 0; i < guard.value.waiters.count; i += 1) {
+export function cancelResponseWait(state: Rc<Mutex<RequestState>>, id: uint64): void {
+    let guard = state.value.lock();
+    for (let i: uint32 = 0; i < guard.value.waiters.len(); i += 1) {
         if (guard.value.waiters[i].id === id) {
             guard.value.waiters.remove(i);
             break;

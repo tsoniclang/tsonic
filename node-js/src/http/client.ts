@@ -1,4 +1,6 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
 import { observeTask } from "../events/transport";
 import type {
     ClientRequest as NodeClientRequest,
@@ -52,23 +54,23 @@ import {
 
 export class ClientRequest implements WritableSink, StreamCompletion {
     private readonly handle: ClientRequestHandle;
-    private readonly state: Shared<Mutex<RequestState>>;
+    private readonly state: Rc<Mutex<RequestState>>;
 
     constructor(handle: owned<ClientRequestHandle>) {
         this.handle = move(handle);
-        this.state = new Shared<Mutex<RequestState>>(new Mutex<RequestState>(new RequestState()));
+        this.state = new Rc<Mutex<RequestState>>(new Mutex<RequestState>(new RequestState()));
         const native = this.handle.native();
-        const arrived = copy(this.state);
+        const arrived = this.state.clone();
         onRequestResponse(native, move((response: NodeIncomingMessage): void => {
-            deliverResponse(native, copy(arrived), response);
+            deliverResponse(native, arrived.clone(), response);
         }));
-        const failed = copy(this.state);
+        const failed = this.state.clone();
         onRequestError(native, move((error: Error): void => {
-            markRequestFailure(copy(failed), copy(error.message), false);
+            markRequestFailure(failed.clone(), error.message.clone(), false);
         }));
-        const ended = copy(this.state);
+        const ended = this.state.clone();
         onRequestClose(native, move((): void => {
-            markRequestFailure(copy(ended), "ERR_STREAM_PREMATURE_CLOSE: Request closed before a response arrived", false);
+            markRequestFailure(ended.clone(), "ERR_STREAM_PREMATURE_CLOSE: Request closed before a response arrived", false);
         }));
     }
 
@@ -95,16 +97,16 @@ export class ClientRequest implements WritableSink, StreamCompletion {
     abort(): void {
         const aborted = abortRequest(this.handle.native());
         const message = aborted ? "ECONNRESET: The request was aborted" : "ERR_STREAM_PREMATURE_CLOSE: Premature close";
-        markRequestFailure(copy(this.state), message, true);
+        markRequestFailure(this.state.clone(), message, true);
     }
     close(): void {
-        markRequestFailure(copy(this.state), "ERR_STREAM_PREMATURE_CLOSE: Premature close", true);
+        markRequestFailure(this.state.clone(), "ERR_STREAM_PREMATURE_CLOSE: Premature close", true);
         destroyRequest(this.handle.native());
     }
     setTimeout(milliseconds: uint32): void { this.handle.native().setTimeout(float64(milliseconds)); }
 
     async response(): Task<IncomingMessage> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let waiting = false;
         while (true) {
             const wake = new Wake();
@@ -112,20 +114,20 @@ export class ClientRequest implements WritableSink, StreamCompletion {
             let found: IncomingMessageHandle | null = null;
             let failure: string | null = null;
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 const storedFailure = guard.value.failure;
                 if (guard.value.response !== null && (waiting || storedFailure === null)) {
-                    found = copy(guard.value.response);
+                    found = guard.value.response.clone();
                     if (waiting) {
                         guard.value.delivered -= 1;
                         if (guard.value.delivered === 0 && storedFailure !== null) guard.value.response = null;
                     }
                 } else if (storedFailure !== null) {
-                    failure = copy(storedFailure);
+                    failure = storedFailure.clone();
                 } else {
                     guard.value.nextId += 1;
                     id = guard.value.nextId;
-                    guard.value.waiters.add(new ResponseWait(id, wake));
+                    guard.value.waiters.push(new ResponseWait(id, wake));
                 }
             }
             if (found !== null) return new IncomingMessage(move(found));
@@ -140,20 +142,20 @@ export class ClientRequest implements WritableSink, StreamCompletion {
     }
 
     onResponse(handler: owned<(response: owned<IncomingMessage>) => Task<void>>): origins<EventSubscription, handler> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         const callback = move(handler);
         let responseHandle: IncomingMessageHandle | null = null;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.response !== null && guard.value.failure === null) {
-                responseHandle = copy(guard.value.response);
+                responseHandle = guard.value.response.clone();
             } else if (guard.value.failure === null) {
                 const id = guard.value.nextId + 1;
                 guard.value.nextId = id;
-                const entry = new Shared<ResponseHandlerEntry>(new ResponseHandlerEntry(id, move(callback)));
-                const target = entry.weak();
-                guard.value.handlers.add(move(entry));
-                const live = state.weak();
+                const entry = new Rc<ResponseHandlerEntry>(new ResponseHandlerEntry(id, move(callback)));
+                const target = entry.downgrade();
+                guard.value.handlers.push(move(entry));
+                const live = state.downgrade();
                 return new EventSubscription(move((): void => { removeResponseHandler(live, target); }));
             }
         }
@@ -205,34 +207,34 @@ export class ClientRequest implements WritableSink, StreamCompletion {
     finished(): Task<void> { return finishedOutgoing(outgoing(this.handle.native())); }
 }
 
-function markRequestFailure(state: Shared<Mutex<RequestState>>, message: string, release: boolean): void {
+function markRequestFailure(state: Rc<Mutex<RequestState>>, message: string, release: boolean): void {
     let waiters: ResponseWait[] = [];
-    let cleared: Shared<ResponseHandlerEntry>[] = [];
+    let cleared: Rc<ResponseHandlerEntry>[] = [];
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         if ((release || guard.value.response === null) && guard.value.failure === null) {
-            guard.value.failure = copy(message);
+            guard.value.failure = message.clone();
             if (guard.value.delivered === 0) guard.value.response = null;
             let emptyWaiters: ResponseWait[] = [];
             waiters = replace(guard.value.waiters, move(emptyWaiters));
-            let emptyHandlers: Shared<ResponseHandlerEntry>[] = [];
+            let emptyHandlers: Rc<ResponseHandlerEntry>[] = [];
             cleared = replace(guard.value.handlers, move(emptyHandlers));
         }
     }
     for (const waiter of waiters) waiter.wake.wake();
 }
 
-function deliverResponse(nativeRequest: NodeClientRequest, state: Shared<Mutex<RequestState>>, nativeResponse: NodeIncomingMessage): void {
-    const shared = copy(state);
+function deliverResponse(nativeRequest: NodeClientRequest, state: Rc<Mutex<RequestState>>, nativeResponse: NodeIncomingMessage): void {
+    const shared = state.clone();
     const messageHandle = new IncomingMessageHandle(nativeResponse);
-    let handlers: Shared<ResponseHandlerEntry>[] = [];
+    let handlers: Rc<ResponseHandlerEntry>[] = [];
     let waiters: ResponseWait[] = [];
     {
-        using guard = shared.value.lock();
+        let guard = shared.value.lock();
         if (guard.value.failure !== null) return;
-        guard.value.response = copy(messageHandle);
-        guard.value.delivered = guard.value.waiters.count;
-        let emptyHandlers: Shared<ResponseHandlerEntry>[] = [];
+        guard.value.response = messageHandle.clone();
+        guard.value.delivered = guard.value.waiters.len();
+        let emptyHandlers: Rc<ResponseHandlerEntry>[] = [];
         handlers = replace(guard.value.handlers, move(emptyHandlers));
         let emptyWaiters: ResponseWait[] = [];
         waiters = replace(guard.value.waiters, move(emptyWaiters));
@@ -240,7 +242,7 @@ function deliverResponse(nativeRequest: NodeClientRequest, state: Shared<Mutex<R
     for (const waiter of waiters) waiter.wake.wake();
     for (const entry of handlers) {
         if (entry.value.closed.load()) continue;
-        startResponseHandler(nativeRequest, copy(messageHandle), entry.value.handler);
+        startResponseHandler(nativeRequest, messageHandle.clone(), entry.value.handler);
     }
 }
 
@@ -276,7 +278,7 @@ function informationSink(handler: owned<(statusCode: uint32, headers: owned<Head
     const callback = move(handler);
     return move((statusCode: uint32, names: string[], values: string[][]) => {
         let headers = new Headers();
-        for (let i: uint32 = 0; i < names.count; i += 1) {
+        for (let i: uint32 = 0; i < names.len(); i += 1) {
             headers.setValues(names[i], values[i]);
         }
         callback(statusCode, move(headers));
@@ -332,7 +334,7 @@ function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest
         names = options.headers.names();
         for (const name of names) {
             const list = options.headers.getValues(name);
-            values.add(move(list));
+            values.push(move(list));
         }
     }
     let method = options.method;

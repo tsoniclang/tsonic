@@ -1,8 +1,9 @@
+import { Rc } from "common:rc";
 import { EventEmitter } from "node:events";
 import { stdout } from "node:process";
 export function main(): void {
-    const emitter = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const link = emitter.weak();
+    const emitter = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const link = emitter.downgrade();
     const first = emitter.value.on("a", move((value: string): void => {
         stdout().write(value + "\n");
         const live = link.upgrade();

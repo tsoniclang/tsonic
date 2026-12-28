@@ -1,3 +1,4 @@
+import { join } from "common:text";
 import { StringDecoder } from "../string_decoder";
 import { ReadableSource } from "./contracts";
 
@@ -11,11 +12,11 @@ export async function bytes(source: owned<ReadableSource>): Task<uint8[]> {
             if (chunk === null) {
                 break;
             }
-            if (chunk.count > maxBytes - total) {
+            if (chunk.len() > maxBytes - total) {
                 throw new Error("ERR_OUT_OF_RANGE: The stream is too large for one byte array");
             }
-            total += chunk.count;
-            chunks.add(move(chunk));
+            total += chunk.len();
+            chunks.push(move(chunk));
         }
     } finally {
         source.close();
@@ -23,8 +24,8 @@ export async function bytes(source: owned<ReadableSource>): Task<uint8[]> {
     let result: uint8[] = [];
     result.resize(total, uint8(0));
     let offset: uint32 = 0;
-    for (let i: uint32 = 0; i < chunks.count; i += 1) {
-        const length = chunks[i].count;
+    for (let i: uint32 = 0; i < chunks.len(); i += 1) {
+        const length = chunks[i].len();
         for (let j: uint32 = 0; j < length; j += 1) {
             result[offset + j] = chunks[i][j];
         }
@@ -51,12 +52,12 @@ export async function text(
             }
             const piece = decoder.write(chunk);
             if (piece !== "") {
-                parts.add(move(piece));
+                parts.push(move(piece));
             }
         }
         const tail = decoder.end();
         if (tail !== "") {
-            parts.add(move(tail));
+            parts.push(move(tail));
         }
     } finally {
         source.close();

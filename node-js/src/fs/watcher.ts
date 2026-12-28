@@ -46,9 +46,9 @@ export function watch(
 }
 
 export function watchAsync(path: string): AsyncSequence<WatchEvent> {
-    return watchEventSequence(copy(path), true, false);
+    return watchEventSequence(path.clone(), true, false);
 }
 
 export function watchAsync(path: string, options: WatchOptions): AsyncSequence<WatchEvent> {
-    return watchEventSequence(copy(path), options.persistent ?? true, options.recursive ?? false);
+    return watchEventSequence(path.clone(), options.persistent ?? true, options.recursive ?? false);
 }

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { stderr, stdin, stdout } from "node:process";
 
 function expectErrorCode(prefix: string, action: () => void): void {

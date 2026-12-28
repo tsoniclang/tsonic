@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { Sequence, AsyncSequence } from "lang:sequences";
 import {
     getDefaultHighWaterMark,
@@ -26,8 +27,8 @@ function checkText(actual: string, expected: string, label: string): void {
 }
 
 function checkBytes(actual: uint8[] | null, expected: uint8[], label: string): void {
-    if (actual === null || actual.count !== expected.count) throw new Error(label);
-    for (let i: uint32 = 0; i < expected.count; i += 1) {
+    if (actual === null || actual.len() !== expected.len()) throw new Error(label);
+    for (let i: uint32 = 0; i < expected.len(); i += 1) {
         if (actual[i] !== expected[i]) throw new Error(label);
     }
 }
@@ -37,7 +38,7 @@ async function keep(data: owned<uint8[]>): Task<uint8[]> {
 }
 
 async function requireP(data: owned<uint8[]>): Task<uint8[]> {
-    if (data.count !== 1 || data[0] !== 80) throw new Error("pipeline input");
+    if (data.len() !== 1 || data[0] !== 80) throw new Error("pipeline input");
     return move(data);
 }
 
@@ -102,11 +103,11 @@ async function sourceAndStage(): Task<void> {
 
 async function sinks(): Task<void> {
     const writableCore = new PassThrough();
-    const writableDrain: ReadableSource = copy(writableCore);
+    const writableDrain: ReadableSource = writableCore.clone();
     const writableDrainWriter: WritableSink = move(writableCore);
     const writable = new Writable(move(writableDrainWriter));
-    const sink: WritableSink = copy(writable);
-    const completion: StreamCompletion = copy(writable);
+    const sink: WritableSink = writable.clone();
+    const completion: StreamCompletion = writable.clone();
     const writableTask = text(move(writableDrain), "utf8");
     check(!writable.writableEnded(), "writable open");
     const directData: uint8[] = [86];
@@ -124,13 +125,13 @@ async function sinks(): Task<void> {
     checkText(await text(move(textSource), "utf8"), "text", "text encoding");
 
     const finBase = Readable.from("fin");
-    const finRead: ReadableSource = copy(finBase);
+    const finRead: ReadableSource = finBase.clone();
     const finDone: StreamCompletion = move(finBase);
     checkText(await text(move(finRead), "utf8"), "fin", "fin text");
     await finished(move(finDone));
 
     const rf = Readable.from("rf");
-    const rfRead: ReadableSource = copy(rf);
+    const rfRead: ReadableSource = rf.clone();
     checkText(await text(move(rfRead), "utf8"), "rf", "readable text");
     rf.close();
     await rf.finished();
@@ -164,7 +165,7 @@ async function values(): Task<void> {
     const dupRead = Readable.from("DU");
     const dupReader: ReadableSource = move(dupRead);
     const dupWriterCore = new PassThrough();
-    const dupWriterProbe: ReadableSource = copy(dupWriterCore);
+    const dupWriterProbe: ReadableSource = dupWriterCore.clone();
     const dupWriter: WritableSink = move(dupWriterCore);
     const duplex = new Duplex(move(dupReader), move(dupWriter));
     check(!duplex.isClosed(), "duplex open");
@@ -185,8 +186,8 @@ async function pipelineChecks(): Task<void> {
     const pipeStage = new Transform(requireP);
     const pipeStageIface: StreamStage = move(pipeStage);
     const pipeDestCore = new PassThrough();
-    const pipeDestDrain: ReadableSource = copy(pipeDestCore);
-    const pipeDestProbe = copy(pipeDestCore);
+    const pipeDestDrain: ReadableSource = pipeDestCore.clone();
+    const pipeDestProbe = pipeDestCore.clone();
     const pipeDest: WritableSink = move(pipeDestCore);
     const pipeDrainTask = text(move(pipeDestDrain), "utf8");
     await pipeline(move(pipeSrc), move(pipeStageIface), move(pipeDest));
@@ -195,8 +196,8 @@ async function pipelineChecks(): Task<void> {
 
     const readablePipe = Readable.from("P");
     const pipeTarget = new Transform(requireP);
-    const pipeTargetDrain: ReadableSource = copy(pipeTarget);
-    const pipeTargetProbe = copy(pipeTarget);
+    const pipeTargetDrain: ReadableSource = pipeTarget.clone();
+    const pipeTargetProbe = pipeTarget.clone();
     const pipeTargetSink: WritableSink = move(pipeTarget);
     const targetDrainTask = text(move(pipeTargetDrain), "utf8");
     await readablePipe.pipe(move(pipeTargetSink));

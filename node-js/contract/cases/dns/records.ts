@@ -1,3 +1,5 @@
+import { Set } from "common:collections";
+import { isEmpty, startsWith } from "common:text";
 import {
     AnyAaaaRecord, AnyARecord, AnyCaaRecord, AnyCnameRecord, AnyMxRecord, AnyNaptrRecord,
     AnyNsRecord, AnyPtrRecord, AnySoaRecord, AnySrvRecord, AnyTlsaRecord, AnyTxtRecord,
@@ -38,24 +40,24 @@ function mixed(records: AnyRecord[]): void {
             check(item.name === "server.test" && item.port === 8080 && item.priority === 3 && item.weight === 7, "SRV");
         } else if (is<AnyTlsaRecord>(item)) {
             check(item.certUsage === 3 && item.selector === 1 && item.match === 0, "TLSA");
-            check(item.data.count === 3 && item.data[0] === 1 && item.data[1] === 2 && item.data[2] === 255, "TLSA data");
+            check(item.data.len() === 3 && item.data[0] === 1 && item.data[1] === 2 && item.data[2] === 255, "TLSA data");
         } else if (is<AnyTxtRecord>(item)) {
-            check(item.entries.count === 2 && item.entries[0] === "one" && item.entries[1] === "two", "TXT");
+            check(item.entries.len() === 2 && item.entries[0] === "one" && item.entries[1] === "two", "TXT");
         } else throw new Error("unexpected record");
-        kinds.add(item.type);
+        kinds.insert(item.type);
     }
-    check(records.count === 11 && kinds.count === 11, "mixed reply");
+    check(records.len() === 11 && kinds.len() === 11, "mixed reply");
 }
 
 async function domainQueries(): Task<void> {
     const ip = await lookup("127.0.0.1");
     check(ip.address === "127.0.0.1" && ip.family === 4, "literal");
     const v4 = await resolve4("record.test");
-    check(v4.count === 1 && v4[0] === "192.0.2.1", "v4");
+    check(v4.len() === 1 && v4[0] === "192.0.2.1", "v4");
     const v6 = await resolve6("record.test");
-    check(v6.count === 1 && v6[0] === "::1", "v6");
+    check(v6.len() === 1 && v6[0] === "::1", "v6");
     const cname = await resolveCname("alias.test");
-    check(cname.count === 1 && cname[0] === "target.test", "CNAME");
+    check(cname.len() === 1 && cname[0] === "target.test", "CNAME");
     const mx = await resolveMx("record.test");
     check(mx[0].exchange === "mail.test" && mx[0].priority === 10, "MX query");
     const ns = await resolveNs("record.test");
@@ -91,7 +93,7 @@ async function resolverQueries(resolver: owned<Resolver>): Task<Resolver> {
     const tlsa = await resolver.resolveTlsa("record.test");
     check(tlsa[0].data[1] === 2, "resolver TLSA");
     const pair = await resolver.resolveTlsa("pair.test");
-    check(pair.count === 2 && pair[0].data[0] === 42 && pair[1].data[0] === 77, "TLSA order");
+    check(pair.len() === 2 && pair[0].data[0] === 42 && pair[1].data[0] === 77, "TLSA order");
     const txt = await resolver.resolveTxt("record.test");
     check(txt[0][0] === "one", "resolver TXT");
     return move(resolver);
@@ -141,7 +143,7 @@ export async function main(): Task<void> {
     await domainQueries();
     check(getServers()[0] === server, "shared servers");
     const caa = await resolveCaa("record.test");
-    check(caa.count === 1 && caa[0].tag === "issue" && caa[0].critical === 128 && caa[0].value === "ca.test", "CAA query");
+    check(caa.len() === 1 && caa[0].tag === "issue" && caa[0].critical === 128 && caa[0].value === "ca.test", "CAA query");
     const custom = await resolveCaa("custom.test");
     check(custom[0].tag === "validation" && custom[0].value === "example", "custom CAA tag");
     const naptr = await resolveNaptr("record.test");
@@ -149,7 +151,7 @@ export async function main(): Task<void> {
     const soa = await resolveSoa("record.test");
     check(soa.serial === 1 && soa.minttl === 5, "SOA query");
     const txt = await resolveTxt("record.test");
-    check(txt.count === 1 && txt[0].count === 2 && txt[0][1] === "two", "TXT grouping");
+    check(txt.len() === 1 && txt[0].len() === 2 && txt[0][1] === "two", "TXT grouping");
     const tlsa = await resolveTlsa("record.test");
     check(tlsa[0].data[2] === 255, "TLSA query");
     const alias = await resolveAny("alias.test");
@@ -167,7 +169,7 @@ export async function main(): Task<void> {
         check(getDefaultResultOrder() === order, "lookup order");
     }
     const service = await lookupService("127.0.0.1", 80);
-    check(!service.hostname.isEmpty && !service.service.isEmpty, "lookup service");
+    check(!service.hostname.isEmpty() && !service.service.isEmpty(), "lookup service");
     await resolverErrors(move(resolver));
     stdout().write("records ok\n");
 }

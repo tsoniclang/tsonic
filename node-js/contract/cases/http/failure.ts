@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, get, request, RequestOptions, IncomingMessage, ServerResponse } from "node:http";
 import { stdout } from "node:process";
 
@@ -53,16 +55,16 @@ export async function main(): Task<void> {
     token.close();
     await server.close();
     const refused = request(options);
-    const observed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const called = copy(observed);
+    const observed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const called = observed.clone();
     const listener = refused.onError(move((error: Error): void => { called.value.store(true); }));
     try { await refused.end(); } catch (error) { stdout().write("write failed\n"); }
     try { await refused.response(); } catch (error) {
         if (observed.value.load()) stdout().write("refused\n");
     }
     await failed(refused.finished(), "ECONNREFUSED:");
-    const received = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const flag = copy(received);
+    const received = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const flag = received.clone();
     const ignored = refused.onResponse(move(async (input: owned<IncomingMessage>): Task<void> => {
         flag.value.store(true);
     }));

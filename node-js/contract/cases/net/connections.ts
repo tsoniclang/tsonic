@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
 import {
@@ -76,9 +78,9 @@ async function exchange(port: uint32): Task<void> {
 
 async function halfClose(port: uint32): Task<void> {
     const closer = await connect(new ConnectOptions("127.0.0.1", port));
-    const closed = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const closed = new Rc<EventEmitter<boolean>>(new EventEmitter<boolean>());
     const done = once(closed.value, "close");
-    const mark = copy(closed);
+    const mark = closed.clone();
     const subscription = closer.onClose(move((hadError: boolean): void => {
         mark.value.emit("close", hadError);
     }));
@@ -111,8 +113,8 @@ async function binary(port: uint32): Task<void> {
 
 async function reset(): Task<void> {
     const server = createServer(new ServerOptions());
-    const accepted = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
-    const mark = copy(accepted);
+    const accepted = new Rc<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const mark = accepted.clone();
     const ready = once(accepted.value, "ready");
     const accept = server.onConnection(move(async (socket: owned<Socket>): Task<void> => {
         try {

@@ -1,16 +1,18 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, Socket } from "node:net";
 import { connect } from "node:http2";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
-    const received = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const seen = copy(received);
+    const received = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const seen = received.clone();
     const server = createServer();
     const listener = server.onConnection(move(async (socket: owned<Socket>): Task<void> => {
-        const signal = copy(seen);
+        const signal = seen.clone();
         const chunk = await socket.read();
-        if (chunk !== null && chunk.count > 0) signal.value.store(true);
+        if (chunk !== null && chunk.len() > 0) signal.value.store(true);
         socket.close();
     }));
     const address = await server.listen(0, "127.0.0.1");

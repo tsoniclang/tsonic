@@ -1,10 +1,12 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { MessageChannel, MessagePort } from "node:worker_threads";
 import { EventEmitter, EventSubscription, once } from "node:events";
 import { stdout } from "node:process";
 
 async function transfer(
     control: owned<MessageChannel>, carrier: owned<MessageChannel>,
-    signal: owned<Shared<EventEmitter<string>>>, handoff: owned<EventSubscription>
+    signal: owned<Rc<EventEmitter<string>>>, handoff: owned<EventSubscription>
 ): Task<void> {
     const readyTask = once(signal.value, "step");
     if (carrier.port1.isClosed()) throw new Error("carrier sender closed before transfer");
@@ -48,21 +50,21 @@ export async function main(): Task<void> {
     carrier.port2.start();
     if (carrier.port1.isClosed() || carrier.port2.isClosed()) throw new Error("new carrier closed");
 
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const readyLink = signal.weak();
-    const state = copy(signal);
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const readyLink = signal.downgrade();
+    const state = signal.clone();
     const handoff = control.port2.onMessage(move((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
         if (!is<string>(message) || message !== "handoff") throw new Error("wrong handoff message");
-        if (ports.count !== 1) throw new Error("wrong transferred port count");
+        if (ports.len() !== 1) throw new Error("wrong transferred port count");
         let incoming = move(ports);
         const received = incoming.remove(0);
-        const holder = new Shared<MessagePort>(move(received));
+        const holder = new Rc<MessagePort>(move(received));
         holder.value.start();
         if (holder.value.isClosed()) throw new Error("received port closed");
-        const captured = copy(holder);
-        const doneLink = state.weak();
+        const captured = holder.clone();
+        const doneLink = state.downgrade();
         holder.value.onMessage(move((innerMessage: owned<string | uint8[]>, innerPorts: owned<MessagePort[]>): void => {
-            if (innerPorts.count !== 0) throw new Error("unexpected inner ports");
+            if (innerPorts.len() !== 0) throw new Error("unexpected inner ports");
             if (!is<string>(innerMessage) || innerMessage !== "through") throw new Error("wrong inner message");
             stdout().write("port " + innerMessage + "\n");
             captured.value.close();

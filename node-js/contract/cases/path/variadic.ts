@@ -1,10 +1,11 @@
+import { join as textJoin } from "common:text";
 import { stdout } from "node:process";
 import { join, resolve, sep } from "node:path";
 import { join as posixJoin, resolve as posixResolve } from "node:path/posix";
 import { join as winJoin, resolve as winResolve } from "node:path/win32";
 
 function paths(...parts: Slice<string>): void {
-    if (join(...parts) !== parts.join(sep())) throw new Error("host");
+    if (join(...parts) !== parts.textJoin(sep())) throw new Error("host");
     if (posixJoin(...parts) !== "a/b/c/d/e/f/g/h/i") throw new Error("posix");
     if (winJoin(...parts) !== "a\\b\\c\\d\\e\\f\\g\\h\\i") throw new Error("win");
     if (resolve(...parts) !== resolve("a/b/c/d/e/f/g/h/i")) throw new Error("host absolute");
@@ -23,6 +24,6 @@ export function main(): void {
     const none = all.slice(2, 2);
     if (join(...none) !== "." || posixResolve(...none) !== posixResolve(".") || winJoin(...none) !== ".") throw new Error("empty slice");
     if (join() !== "." || resolve() !== resolve(".")) throw new Error("empty");
-    if (join("a", "b", "c", "d", "e", "f", "g", "h", "i") !== middle.join(sep())) throw new Error("nine");
+    if (join("a", "b", "c", "d", "e", "f", "g", "h", "i") !== middle.textJoin(sep())) throw new Error("nine");
     stdout().write("variadic paths ok\n");
 }

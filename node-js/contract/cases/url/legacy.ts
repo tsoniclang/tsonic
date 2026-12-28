@@ -10,9 +10,9 @@ export function main(): void {
     if ((parsed.hash ?? "") !== "#frag" || (parsed.search ?? "") !== "?x=1&x=2&q=hello+world") throw new Error("search hash");
     if ((parsed.pathname ?? "") !== "/a/b" || (parsed.path ?? "") !== "/a/b?x=1&x=2&q=hello+world") throw new Error("path");
     if ((parsed.href ?? "") !== original) throw new Error("href");
-    const query = copy(parsed.query);
+    const query = parsed.query.clone();
     if (query === null) throw new Error("query missing");
-    if (query.size() !== 3 || (query.get("x") ?? "") !== "1" || query.getAll("x").count !== 2) throw new Error("duplicate query");
+    if (query.size() !== 3 || (query.get("x") ?? "") !== "1" || query.getAll("x").len() !== 2) throw new Error("duplicate query");
     if ((query.get("q") ?? "") !== "hello world") throw new Error("query space");
     query.append("name", "café");
     if (query.toString() !== "x=1&x=2&q=hello+world&name=caf%C3%A9") throw new Error("query utf8");

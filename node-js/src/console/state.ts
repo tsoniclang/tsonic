@@ -1,9 +1,8 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { int64From, uint32From } from "common:numbers/exact";
 import { ConsoleState as HostConsoleState } from "./state-host.js";
-export class ConsoleState implements ImplicitlyCopyable {
+export class ConsoleState implements Copy {
     private readonly handle: HostConsoleState;
-
 
     constructor() {
         this.handle = new HostConsoleState();

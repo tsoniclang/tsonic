@@ -1,9 +1,10 @@
-import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
+import { Map } from "common:collections";
+import { Clone, Copy } from "lang:capabilities";
 import { HostAgentOptions, createAgent as jsCreateAgent } from "./http/host.js";
 import { NativeAgent, AgentSlot, globalAgentInstance, methodsNative, statusCodesNative } from "./http/handles";
 import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";
 
-export class AgentOptions implements ImplicitlyCopyable {
+export class AgentOptions implements Copy {
     keepAlive: boolean | null;
     keepAliveMsecs: uint32 | null;
     maxSockets: uint32 | null;
@@ -27,7 +28,7 @@ function createAgent(options: AgentOptions): NativeAgent {
     return jsCreateAgent(sendAgentOptions(options));
 }
 
-export class Agent implements Copyable {
+export class Agent implements Clone {
     private readonly nativeAgent: NativeAgent;
 
     constructor() { this.nativeAgent = createAgent(new AgentOptions()); }

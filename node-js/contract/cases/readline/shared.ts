@@ -4,9 +4,9 @@ import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     const input = new PassThrough();
-    const writer = copy(input);
+    const writer = input.clone();
     const output = new PassThrough();
-    const outputHandle = copy(output);
+    const outputHandle = output.clone();
     const iface = createPromised(move(input), move(output));
     const lines = iface.lines();
     const pending = iface.question("name? ");

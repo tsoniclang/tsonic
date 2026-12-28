@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, connect, Socket } from "node:net";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
@@ -14,19 +15,19 @@ async function run(synchronous: boolean): Task<void> {
     const server = createServer(accept);
     const address = await server.listen(0, "127.0.0.1");
     const client = await connect(address.port, "127.0.0.1");
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const closed = copy(events);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const closed = events.clone();
     client.onClose(move((error: boolean): void => { closed.value.emit("closed", "done"); }));
     const first = once(events.value, "closed");
     client.close();
     await move(first);
-    const connected = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const online = copy(connected);
+    const connected = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const online = connected.clone();
     const reconnect = client.onConnect(move(async (): Task<void> => { online.value.store(true); }));
     await client.connect(address.port, "127.0.0.1");
     if (!connected.value.load()) throw new Error("missing connect event");
     reconnect.close();
-    const failed = copy(events);
+    const failed = events.clone();
     const unexpected = client.onError(move((error: Error): void => {
         failed.value.emit("error text", error.message);
     }));

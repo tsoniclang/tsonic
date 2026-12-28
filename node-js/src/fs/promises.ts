@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import { NamesOptions } from "fs";
 import { int64From } from "common:numbers/exact";
@@ -191,7 +192,7 @@ export function open(path: string, options: OpenOptions): Task<FileHandle> {
 }
 
 export function opendir(path: string): AsyncSequence<Dirent> {
-    return opendirSequence(copy(path));
+    return opendirSequence(path.clone());
 }
 
 export async function readFile(path: string): Task<uint8[]> {

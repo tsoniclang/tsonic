@@ -65,7 +65,7 @@ export class Server {
     async closed(): Task<void> {
         if (!this.handle.isOpen()) return;
         const wait = new CloseWait();
-        const signal = copy(wait.ready);
+        const signal = wait.ready.clone();
         await wait.wait(this.onClose(move((): void => { signal.wake(); })));
     }
 

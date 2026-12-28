@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { EventEmitter, once } from "node:events";
 import { createServer, Socket, connect } from "node:net";
 import { stdout } from "node:process";
@@ -16,8 +17,8 @@ export async function main(): Task<void> {
     const connectionSub = server.onConnection(hold);
     const address = await server.listen(0, "127.0.0.1");
     const client = await connect(address.port, "127.0.0.1");
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const signal = copy(events);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const signal = events.clone();
     const done = once(events.value, "close");
     const closeSub = client.onClose(move((hadError: boolean): void => {
         signal.value.emit("close", "closed");
@@ -25,7 +26,7 @@ export async function main(): Task<void> {
 
     let sawFirst = false;
     for await (const chunk of client.values()) {
-        if (chunk.count !== 1 || chunk[0] !== 120) {
+        if (chunk.len() !== 1 || chunk[0] !== 120) {
             throw new Error("unexpected first chunk");
         }
         sawFirst = true;

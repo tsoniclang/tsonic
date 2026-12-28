@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Map } from "common:collections";
 import { parseArgs, ParseArgsOption, ParseArgsOptionsConfig } from "node:util";
 import { stdout } from "node:process";
 

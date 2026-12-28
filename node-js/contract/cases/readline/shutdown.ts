@@ -10,9 +10,9 @@ function expectOptions(options: ReadLineOptions): void {
 
 function shutdownCallback(streamFirst: boolean): void {
     const input2 = new PassThrough();
-    const feeder2 = copy(input2);
+    const feeder2 = input2.clone();
     const output2 = new PassThrough();
-    const queries2 = copy(output2);
+    const queries2 = output2.clone();
     const callbackIface = createReadline(move(input2), move(output2));
     callbackIface.setPrompt("cb> ");
     if (callbackIface.getPrompt() !== "cb> ") throw new Error("callback prompt");
@@ -32,9 +32,9 @@ function shutdownCallback(streamFirst: boolean): void {
 
 function shutdownPromise(streamFirst: boolean): void {
     const input3 = new PassThrough();
-    const feeder3 = copy(input3);
+    const feeder3 = input3.clone();
     const output3 = new PassThrough();
-    const queries3 = copy(output3);
+    const queries3 = output3.clone();
     const promiseIface = createReadline(move(input3), move(output3));
     promiseIface.setPrompt("pr> ");
     if (promiseIface.getPrompt() !== "pr> ") throw new Error("promise prompt");
@@ -54,9 +54,9 @@ function shutdownPromise(streamFirst: boolean): void {
 
 async function shutdown(streamFirst: boolean): Task<void> {
     const input1 = new PassThrough();
-    const feeder1 = copy(input1);
+    const feeder1 = input1.clone();
     const output1 = new PassThrough();
-    const queries1 = copy(output1);
+    const queries1 = output1.clone();
     let options = new ReadLineOptions(move(input1));
     options.output = move(output1);
     options.crlfDelay = 75;

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { compose, PassThrough, StreamStage, Transform } from "node:stream";
 import { stdout } from "node:process";
 

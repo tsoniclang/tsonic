@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { createInterface as createReadline } from "node:readline";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
@@ -5,17 +6,17 @@ import { stdout } from "node:process";
 function expectBytes(data: uint8[] | null, text: string): void {
     if (data === null) throw new Error("missing output");
     const expected = text.toBytes();
-    if (data.count !== expected.count) throw new Error("output length");
-    for (let index: uint32 = 0; index < data.count; index += 1) {
+    if (data.len() !== expected.len()) throw new Error("output length");
+    for (let index: uint32 = 0; index < data.len(); index += 1) {
         if (data[index] !== expected[index]) throw new Error("output bytes");
     }
 }
 
 export async function main(): Task<void> {
     const input = new PassThrough();
-    const writer = copy(input);
+    const writer = input.clone();
     const output = new PassThrough();
-    const queries = copy(output);
+    const queries = output.clone();
     const iface = createReadline(move(input), move(output));
     const answered = iface.question("name? ");
     const firstQuery = await queries.read();
@@ -41,9 +42,9 @@ export async function main(): Task<void> {
     stdout().write("tail consumed\n");
 
     const input2 = new PassThrough();
-    const writer2 = copy(input2);
+    const writer2 = input2.clone();
     const output2 = new PassThrough();
-    const queries2 = copy(output2);
+    const queries2 = output2.clone();
     const iface2 = createReadline(move(input2), move(output2));
     const pending = iface2.question("user? ");
     const secondQuery = await queries2.read();

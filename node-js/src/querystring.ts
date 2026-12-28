@@ -1,5 +1,7 @@
+import { Map } from "common:collections";
+import { Position, contains, end as textEnd, find, fromBytes, isEmpty, join, slice, split, start, toBytes } from "common:text";
 import { URLSearchParamsEntry } from "js:url";
-import { Position } from "lang:text";
+
 import { ParseOptions, StringifyOptions } from "./querystring/options";
 
 export { ParseOptions, StringifyOptions } from "./querystring/options";
@@ -14,12 +16,12 @@ export class QueryString {
         for (const entry of entries) {
             const name = entry.name;
             const value = entry.value;
-            items.add(new URLSearchParamsEntry(name, value));
-            if (grouped.has(name)) {
-                grouped[name].add(value);
+            items.push(new URLSearchParamsEntry(name, value));
+            if (grouped.containsKey(name)) {
+                grouped[name].push(value);
             } else {
                 let values: string[] = [];
-                values.add(value);
+                values.push(value);
                 grouped.set(name, move(values));
             }
         }
@@ -40,20 +42,20 @@ export class QueryString {
         const values = this.grouped.get(name);
         if (values !== null) {
             for (const value of values) {
-                result.add(value);
+                result.push(value);
             }
         }
         return move(result);
     }
 
     has(name: string): boolean {
-        return this.grouped.has(name);
+        return this.grouped.containsKey(name);
     }
 
     names(): string[] {
         let result: string[] = [];
         for (const entry of this.grouped) {
-            result.add(entry.key);
+            result.push(entry.key);
         }
         return move(result);
     }
@@ -61,13 +63,13 @@ export class QueryString {
     entries(): URLSearchParamsEntry[] {
         let result: URLSearchParamsEntry[] = [];
         for (const entry of this.items) {
-            result.add(copy(entry));
+            result.push(entry.clone());
         }
         return move(result);
     }
 
     size(): uint32 {
-        return this.grouped.count;
+        return this.grouped.len();
     }
 
     toString(): string {
@@ -79,14 +81,14 @@ export function escape(text: string): string {
     let result: uint8[] = [];
     for (const byte of text.toBytes()) {
         if (isUnescapedByte(byte)) {
-            result.add(byte);
+            result.push(byte);
         } else {
-            result.add(37);
-            result.add(hexDigit(byte >> 4));
-            result.add(hexDigit(byte & 15));
+            result.push(37);
+            result.push(hexDigit(byte >> 4));
+            result.push(hexDigit(byte & 15));
         }
     }
-    const escaped = string.fromBytes(result);
+    const escaped = fromBytes(result);
     if (escaped === null) throw new Error("Escaped query text must contain only ASCII bytes");
     return escaped;
 }
@@ -100,26 +102,26 @@ export function parse(text: string, options: ParseOptions): QueryString {
     const decodePercent = options.decodeURIComponent ?? true;
     let count: uint32 = 0;
     let entries: URLSearchParamsEntry[] = [];
-    const end = text.end;
-    let pos: Position = text.start;
+    const end = text.textEnd();
+    let pos: Position = text.start();
     while (pos < end) {
         if (maxKeys !== 0 && count >= maxKeys) break;
         count += 1;
         const separator = text.find("&", pos);
         const segment = text.slice(pos, separator ?? end);
         pos = separator === null ? end : nextChar(text, separator);
-        if (segment.isEmpty) continue;
+        if (segment.isEmpty()) continue;
         let keyText = segment;
         let valueText = "";
         const equals = segment.find("=");
         if (equals !== null) {
-            keyText = segment.slice(segment.start, equals);
+            keyText = segment.slice(segment.start(), equals);
             const valueStart = equals.after("=");
-            valueText = segment.slice(valueStart ?? segment.end, segment.end);
+            valueText = segment.slice(valueStart ?? segment.textEnd(), segment.textEnd());
         }
         const name = decodeComponent(keyText, true, decodePercent);
         const value = decodeComponent(valueText, true, decodePercent);
-        entries.add(new URLSearchParamsEntry(name, value));
+        entries.push(new URLSearchParamsEntry(name, value));
     }
     return new QueryString(entries);
 }
@@ -135,7 +137,7 @@ export function stringify(query: QueryString, options: StringifyOptions): string
         const name = encode ? escape(key) : key;
         for (const raw of query.getAll(key)) {
             const value = encode ? escape(raw) : raw;
-            parts.add(name + "=" + value);
+            parts.push(name + "=" + value);
         }
     }
     return parts.join("&");
@@ -155,41 +157,41 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
         return text.split("+").join(" ");
     }
     let parts: string[] = [];
-    const end = text.end;
-    let literalStart: Position = text.start;
-    let pos: Position = text.start;
+    const end = text.textEnd();
+    let literalStart: Position = text.start();
+    let pos: Position = text.start();
     while (pos < end) {
-        const code = pos.code ?? 0;
+        const code = pos.code() ?? 0;
         if (code === 37) {
             const firstByte = percentByteAt(pos);
             if (firstByte >= 0) {
-                if (literalStart < pos) parts.add(text.slice(literalStart, pos));
+                if (literalStart < pos) parts.push(text.slice(literalStart, pos));
                 const length = utf8Length(firstByte);
                 let bytes: uint8[] = [uint8(firstByte)];
                 pos = afterPercentTriplet(text, pos);
                 // Stop before the first byte that cannot extend this prefix.
                 // An incomplete valid prefix produces one replacement character.
-                while (bytes.count < length) {
+                while (bytes.len() < length) {
                     const part = percentByteAt(pos);
                     if (part < 128 || part > 191) break;
-                    if (bytes.count === 1) {
+                    if (bytes.len() === 1) {
                         if (firstByte === 224 && part < 160) break;
                         if (firstByte === 237 && part >= 160) break;
                         if (firstByte === 240 && part < 144) break;
                         if (firstByte === 244 && part >= 144) break;
                     }
-                    bytes.add(uint8(part));
+                    bytes.push(uint8(part));
                     pos = afterPercentTriplet(text, pos);
                 }
-                parts.add(string.fromBytes(bytes) ?? "�");
+                parts.push(fromBytes(bytes) ?? "�");
                 literalStart = pos;
                 continue;
             }
         } else if (plusAsSpace && code === 43) {
             if (literalStart < pos) {
-                parts.add(text.slice(literalStart, pos));
+                parts.push(text.slice(literalStart, pos));
             }
-            parts.add(" ");
+            parts.push(" ");
             pos = nextChar(text, pos);
             literalStart = pos;
             continue;
@@ -197,7 +199,7 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
         pos = nextChar(text, pos);
     }
     if (literalStart < end) {
-        parts.add(text.slice(literalStart, end));
+        parts.push(text.slice(literalStart, end));
     }
     return parts.join("");
 }
@@ -239,7 +241,7 @@ function isUnescapedByte(byte: uint8): boolean {
 }
 
 function nextChar(text: string, at: Position): Position {
-    return at.next() ?? text.end;
+    return at.next() ?? text.textEnd();
 }
 
 function percentByteAt(at: Position): int32 {
@@ -249,11 +251,11 @@ function percentByteAt(at: Position): int32 {
     }
     const second = first.next();
     if (second === null) return -1;
-    const high = hexValue(first.code ?? 0);
+    const high = hexValue(first.code() ?? 0);
     if (high < 0) {
         return -1;
     }
-    const low = hexValue(second.code ?? 0);
+    const low = hexValue(second.code() ?? 0);
     if (low < 0) {
         return -1;
     }

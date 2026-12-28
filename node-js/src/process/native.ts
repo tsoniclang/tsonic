@@ -1,3 +1,4 @@
+import { isEmpty, startsWith } from "common:text";
 import {
     HostMemoryUsageSnapshot_Object,
     HostResourceUsageSnapshot_Object,
@@ -110,7 +111,7 @@ function usageError(error: owned<Error>): Error {
     const detail = hostFailure(error);
     if (detail !== null) {
         const code = detail.nativeCode;
-        if (is<string>(code) && !code.isEmpty && !error.message.startsWith(code + ":")) {
+        if (is<string>(code) && !code.isEmpty() && !error.message.startsWith(code + ":")) {
             return new Error(code + ": " + error.message);
         }
     }
@@ -173,7 +174,7 @@ export function setUserId(kind: int32, isName: boolean, id: uint32, name: string
 
 export function setGroupIds(ids: uint32[]): void {
     let numbers: float64[] = [];
-    for (const id of ids) numbers.add(float64(id));
+    for (const id of ids) numbers.push(float64(id));
     jsSetGroupIds(numbers);
 }
 
@@ -292,8 +293,8 @@ function readVersionPair(item: HostVersionPair_Object): VersionPair {
 
 function readVersionPairList(items: HostVersionPair_Object[]): VersionPair[] {
     let result: VersionPair[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readVersionPair(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readVersionPair(item));
     return move(result);
 }
 

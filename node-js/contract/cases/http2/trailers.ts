@@ -1,11 +1,13 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, connect, ServerHttp2Stream } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
 
 async function respond(stream: owned<ServerHttp2Stream>, headers: owned<Headers>): Task<void> {
-    const owner = new Shared<ServerHttp2Stream>(move(stream));
-    const handle = copy(owner);
+    const owner = new Rc<ServerHttp2Stream>(move(stream));
+    const handle = owner.clone();
     let reply = new Headers();
     reply.set(":status", "200");
     owner.value.respond(reply, false, true);
@@ -23,7 +25,7 @@ async function respond(stream: owned<ServerHttp2Stream>, headers: owned<Headers>
     }
     for (let i: uint32 = 0; i < 40; i += 1) {
         let payload: uint8[] = [];
-        for (let k: uint32 = 0; k < 4096; k += 1) payload.add(0);
+        for (let k: uint32 = 0; k < 4096; k += 1) payload.push(0);
         payload[0] = uint8(i);
         await owner.value.write(move(payload));
     }
@@ -40,8 +42,8 @@ export async function main(): Task<void> {
     let headers = new Headers();
     headers.set(":method", "GET");
     const client = session.request(headers);
-    const sent = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const flag = copy(sent);
+    const sent = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const flag = sent.clone();
     const watch = client.onTrailers(move((tail: owned<Headers>): void => {
         const complete = tail.get("x-complete");
         if (complete !== null && complete === "yes") flag.value.store(true);

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { constants, CopyOptions, GlobOptions, ReadDirectoryOptions, accessSync, chmodSync, chownSync, cpSync, globSync,
     lchownSync, lutimesSync, mkdirSync, readFileSync, readdirEntriesSync, readdirSync, readlinkSync, realpathSync, rmdirSync, statSync, symlinkSync,
     utimesSync, writeFileSync } from "node:fs";
@@ -34,23 +35,23 @@ async function copyAndRemove(path: string): Task<void> {
     catch (error) { if (!error.message.startsWith("ERR_INVALID_ARG_VALUE")) throw move(error); }
     let names = new ReadDirectoryOptions();
     names.recursive = true;
-    if (readdirSync("nested", names).count !== 1 || (await readdir("nested", names)).count !== 1) throw new Error("names");
-    if ((await readdirEntries("nested")).count !== 1) throw new Error("entries");
+    if (readdirSync("nested", names).len() !== 1 || (await readdir("nested", names)).len() !== 1) throw new Error("names");
+    if ((await readdirEntries("nested")).len() !== 1) throw new Error("entries");
     const matches = globSync("original/sub/*.txt");
-    if (matches.count !== 1 || matches[0] !== path) throw new Error("sync glob");
+    if (matches.len() !== 1 || matches[0] !== path) throw new Error("sync glob");
     let seen: int32 = 0;
     for await (const found of glob("original/sub/*.txt")) {
         if (found !== path) throw new Error("async glob");
         seen += 1;
     }
     if (seen !== 1) throw new Error("glob count");
-    if (readdirSync("nested").count !== 1 || readdirEntriesSync("nested").count !== 1) throw new Error("nonrecursive");
+    if (readdirSync("nested").len() !== 1 || readdirEntriesSync("nested").len() !== 1) throw new Error("nonrecursive");
     if (realpathSync("original/link") !== realpathSync(path)) throw new Error("resolved path");
     mkdirSync("nested/box");
-    if (globSync("nested/**").count !== 3 || globSync("nested/*/").count !== 1) throw new Error("directory glob");
+    if (globSync("nested/**").len() !== 3 || globSync("nested/*/").len() !== 1) throw new Error("directory glob");
     let excluded = new GlobOptions();
     excluded.exclude = ["nested"];
-    if (globSync("nested/**/*", excluded).count !== 0) throw new Error("excluded prefix");
+    if (globSync("nested/**/*", excluded).len() !== 0) throw new Error("excluded prefix");
     symlinkSync("missing", "nested/dangling");
     await cp("nested/dangling", "dangling-copy");
     if (readlinkSync("dangling-copy") !== realpathSync("nested") + "/missing") throw new Error("retained link");

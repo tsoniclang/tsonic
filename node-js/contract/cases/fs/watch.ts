@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { watch, WatchEvent, WatchOptions, writeFileSync } from "node:fs";
 import { EventEmitter, once } from "node:events";
 import { platform, stdout } from "node:process";
@@ -5,8 +7,8 @@ import { setInterval } from "js:timers";
 
 export async function main(): Task<void> {
     writeFileSync("events.txt", "begin");
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const link = signal.weak();
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const link = signal.downgrade();
     const watcher = watch("events.txt", move((event: WatchEvent): void => {
         const live = link.upgrade();
         if (live !== null) live.value.emit("received", event.eventType);
@@ -41,8 +43,8 @@ export async function main(): Task<void> {
 async function optionsChange(): Task<void> {
     let options = new WatchOptions();
     options.persistent = false;
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const link = signal.weak();
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const link = signal.downgrade();
     const watcher = watch("events.txt", options, move((event: WatchEvent): void => {
         if ((event.filename ?? "") !== "events.txt") {
             throw new Error("wrong filename");

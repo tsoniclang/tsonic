@@ -1,4 +1,4 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
 import { createInterface as createReadline } from "node:readline";
 import { PassThrough, ReadableSource } from "node:stream";
 import { stdout } from "node:process";
@@ -37,13 +37,13 @@ class SplitChunkedSource implements ReadableSource {
 
 export async function main(): Task<void> {
     const out = new PassThrough();
-    const outHandle = copy(out);
+    const outHandle = out.clone();
     const readline = createReadline(new SplitChunkedSource(), move(out));
     const expected: string[] = ["café", "", "lone", "end🎵"];
     let index: uint32 = 0;
     let lines = readline.lines();
     for await (const line of move(lines)) {
-        if (index >= expected.count) {
+        if (index >= expected.len()) {
             throw new Error("unexpected readline line");
         }
         if (line !== expected[index]) {
@@ -51,7 +51,7 @@ export async function main(): Task<void> {
         }
         index = index + 1;
     }
-    if (index !== expected.count) {
+    if (index !== expected.len()) {
         throw new Error("missing readline line");
     }
     readline.close();

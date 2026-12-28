@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { MakeDirectoryOptions, mkdirSync, writeFileSync, opendirSync, globSync, GlobOptions,
     readdirEntriesSync, ReadDirectoryEntriesOptions, linkSync, statfsSync, StatOptions, statSync, lstatSync } from "node:fs";
 import { glob, opendir, mkdir, readdirEntries, lstat, stat, statfs } from "node:fs/promises";
@@ -14,7 +15,7 @@ async function createTree(): Task<void> {
     let listing = new ReadDirectoryEntriesOptions();
     listing.recursive = true;
     const entries = await readdirEntries("tree", listing);
-    if (entries.count !== 3 || readdirEntriesSync("tree", listing).count !== 3) throw new Error("recursive listing");
+    if (entries.len() !== 3 || readdirEntriesSync("tree", listing).len() !== 3) throw new Error("recursive listing");
 }
 
 export async function main(): Task<void> {
@@ -35,7 +36,7 @@ export async function main(): Task<void> {
     options.cwd = "tree/sub";
     options.exclude = ["b.txt"];
     const found = globSync("*.txt", options);
-    if (found.count !== 1 || found[0] !== "a.txt") throw new Error("glob");
+    if (found.len() !== 1 || found[0] !== "a.txt") throw new Error("glob");
     for await (const name of glob("*.txt", move(options))) {
         if (name !== "a.txt") throw new Error("async glob");
         seen += 1;

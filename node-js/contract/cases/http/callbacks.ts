@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { createServer, request, IncomingMessage, ServerResponse, RequestOptions } from "node:http";
 import { EventEmitter, once } from "node:events";
 import { connect } from "node:net";
@@ -48,8 +49,8 @@ async function clientError(port: uint32, path: string, expected: string, early: 
     let options = new RequestOptions("127.0.0.1", port);
     options.path = path;
     const client = request(options);
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const post = copy(events);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const post = events.clone();
     const observed = once(events.value, "fault");
     const listener = client.onError(move((error: Error): void => {
         post.value.emit("fault", error.message);
@@ -86,8 +87,8 @@ async function check(early: boolean): Task<void> {
     const server = createServer();
     if (early) server.onRequest(requestCall);
     else server.onRequest(respond);
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const failures = copy(events);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const failures = events.clone();
     const reported = server.onError(move((error: Error): void => {
         failures.value.emit("failure", error.message);
     }));
@@ -111,7 +112,7 @@ async function check(early: boolean): Task<void> {
     await clientError(port, "/wait", "client timeout", early);
 
     const expired = once(events.value, "expired");
-    const publish = copy(events);
+    const publish = events.clone();
     server.onTimeout(move((socket: Duplex): void => {
         publish.value.emit("expired", "expired");
     }));

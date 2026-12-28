@@ -20,7 +20,7 @@ export function applyHeaderValue(message: NodeOutgoingMessage, name: string, val
     validateHeaderValueText(name, value);
     checkHeaderWritable(message);
     let values: string[] = [];
-    values.add(copy(value));
+    values.push(value.clone());
     setOutgoingHeader(message, name, move(values));
 }
 
@@ -41,7 +41,7 @@ export function applyAppendHeader(message: NodeOutgoingMessage, name: string, va
 export function readHeaderFirst(message: NodeOutgoingMessage, name: string): string | null {
     validateHeaderNameStrict(name);
     const values = outgoingHeaderValues(message, name);
-    if (values.count === 0) return null;
+    if (values.len() === 0) return null;
     return values[0];
 }
 

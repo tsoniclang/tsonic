@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { BlockList, SocketAddress, isIP } from "node:net";
 import { stdout } from "node:process";
 
@@ -35,7 +36,7 @@ function checkFamilies(): void {
     rules.addSubnet("fe80::1%en0", 64, "IPv6");
     rules.addRange("2001:0DB8::1", "2001:0DB8::2", "IPv6");
     const text = rules.rules();
-    if (text.count !== 3 || text[0] !== "Address: IPv6 2001:db8::1"
+    if (text.len() !== 3 || text[0] !== "Address: IPv6 2001:db8::1"
         || text[1] !== "Subnet: IPv6 fe80::1/64"
         || text[2] !== "Range: IPv6 2001:db8::1-2001:db8::2") throw new Error("rule text");
     const ip = new SocketAddress("2001:db8::1", "IPv6", 0, 0);
@@ -60,7 +61,7 @@ function checkOrder(): void {
     list.addAddress("127.0.0.1");
     const text = list.rules();
     if (list.check("127.0.0.1", "unknown") || !list.check("::ffff:127.0.0.1", "unknown")) throw new Error("lookup family");
-    if (text.count !== 6) throw new Error("duplicate address");
+    if (text.len() !== 6) throw new Error("duplicate address");
     const a = "Address: IPv4 127.0.0.1";
     const b = "Address: IPv6 ::ffff:1.2.3.4";
     if (!((text[0] === a && text[1] === b) || (text[0] === b && text[1] === a))) {
@@ -76,7 +77,7 @@ function checkMapped(): void {
     exact.addAddress("1.2.3.4");
     exact.addAddress("::ffff:1.2.3.4", "ipv6");
     const rules = exact.rules();
-    if (rules.count !== 1 || rules[0] !== "Address: IPv6 ::ffff:1.2.3.4") throw new Error("mapped duplicate");
+    if (rules.len() !== 1 || rules[0] !== "Address: IPv6 ::ffff:1.2.3.4") throw new Error("mapped duplicate");
     let all = new BlockList();
     all.addSubnet("::", 0, "ipv6");
     if (!all.check("1.2.3.4")) throw new Error("lookup under ::/0");

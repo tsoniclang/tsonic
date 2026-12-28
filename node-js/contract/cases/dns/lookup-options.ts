@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { lookup, LookupOptions, Resolver, ResolverOptions } from "node:dns";
 import { lookupAll } from "node:dns";
 import { stdout } from "node:process";
@@ -12,7 +13,7 @@ export async function main(): Task<void> {
         const result = await lookup("127.0.0.1", opts);
         if (result.address !== "127.0.0.1" || result.family !== 4) throw new Error(order);
         const results = await lookupAll("127.0.0.1", opts);
-        if (results.count !== 1 || results[0].address !== result.address || results[0].family !== 4) {
+        if (results.len() !== 1 || results[0].address !== result.address || results[0].family !== 4) {
             throw new Error(order + " lookupAll");
         }
     }
@@ -26,7 +27,7 @@ export async function main(): Task<void> {
             if (!error.message.startsWith("ERR_INVALID_IP_ADDRESS:")) throw move(error);
         }
         const current = resolver.getServers();
-        if (current.count !== 1 || current[0] !== "127.0.0.1:5353") throw new Error("changed servers on failure");
+        if (current.len() !== 1 || current[0] !== "127.0.0.1:5353") throw new Error("changed servers on failure");
     }
     resolver.cancel();
     stdout().write("resolver-options ok\n");

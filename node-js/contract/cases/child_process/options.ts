@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { execFileSync, execFileSyncBytes, ExecFileSyncOptions, spawn, SpawnOptions } from "node:child_process";
 import { environment, stdout } from "node:process";
 
@@ -11,7 +12,7 @@ export async function main(): Task<void> {
     options.env = new Map<string, string>();
     if (execFileSync((environment().get("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "env"], options).stdout !== "empty") throw new Error("empty");
     const bad = execFileSyncBytes((environment().get("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "bad"]);
-    if (bad.stdout.count !== 7 || bad.stdout[6] !== 100 || (bad.exitCode ?? -1) !== 7) throw new Error("exit");
+    if (bad.stdout.len() !== 7 || bad.stdout[6] !== 100 || (bad.exitCode ?? -1) !== 7) throw new Error("exit");
     let quiet = new SpawnOptions();
     quiet.stdin = "ignore";
     quiet.stdout = "ignore";

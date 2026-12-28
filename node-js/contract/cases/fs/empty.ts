@@ -10,7 +10,7 @@ export function main(): void {
         writeFileSync(path, "");
         const bytes = readFileSync(path);
         const info = statSync(path);
-        stdout().write(`${bytes.count}\n${info.size}\n`);
+        stdout().write(`${bytes.len()}\n${info.size}\n`);
     } finally {
         let options = new RmOptions();
         options.recursive = true;

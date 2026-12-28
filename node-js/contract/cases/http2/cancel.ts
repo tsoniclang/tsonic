@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { createServer, connect, ServerHttp2Stream } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
@@ -22,7 +23,7 @@ async function failed(wait: owned<Task<Headers>>): Task<string> {
     } catch (error) {
         if (!error.message.startsWith("ERR_STREAM_PREMATURE_CLOSE:") &&
             !error.message.startsWith("ERR_HTTP2_STREAM_ERROR:")) throw move(error);
-        return copy(error.message);
+        return error.message;
     }
 }
 

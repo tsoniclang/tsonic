@@ -114,39 +114,39 @@ function checkAnySoaRecord(): void {
 
 function checkAnyTxtRecord(): void {
     let entries: string[] = [];
-    entries.add("v=spf1");
-    entries.add("include:example.test");
+    entries.push("v=spf1");
+    entries.push("include:example.test");
     const txt = new AnyTxtRecord(entries);
     check(txt.type === "TXT", "AnyTxtRecord.type");
-    check(txt.entries.count === 2, "AnyTxtRecord.entries.count");
+    check(txt.entries.len() === 2, "AnyTxtRecord.entries.count");
     check(txt.entries[0] === "v=spf1", "AnyTxtRecord.entries[0]");
     check(txt.entries[1] === "include:example.test", "AnyTxtRecord.entries[1]");
 }
 
 function checkTlsaRecords(): void {
     let tlsaData: uint8[] = [];
-    tlsaData.add(1);
-    tlsaData.add(2);
-    tlsaData.add(3);
-    tlsaData.add(4);
+    tlsaData.push(1);
+    tlsaData.push(2);
+    tlsaData.push(3);
+    tlsaData.push(4);
     const tlsa = new TlsaRecord(3, 1, 1, move(tlsaData));
     check(tlsa.certUsage === 3, "TlsaRecord.certUsage");
     check(tlsa.selector === 1, "TlsaRecord.selector");
     check(tlsa.match === 1, "TlsaRecord.match");
-    check(tlsa.data.count === 4, "TlsaRecord.data.count");
+    check(tlsa.data.len() === 4, "TlsaRecord.data.count");
     check(tlsa.data[0] === 1, "TlsaRecord.data[0]");
 
     let anyTlsaData: uint8[] = [];
-    anyTlsaData.add(5);
-    anyTlsaData.add(6);
-    anyTlsaData.add(7);
-    anyTlsaData.add(8);
+    anyTlsaData.push(5);
+    anyTlsaData.push(6);
+    anyTlsaData.push(7);
+    anyTlsaData.push(8);
     const anyTlsa = new AnyTlsaRecord(2, 0, 1, move(anyTlsaData));
     check(anyTlsa.type === "TLSA", "AnyTlsaRecord.type");
     check(anyTlsa.certUsage === 2, "AnyTlsaRecord.certUsage");
     check(anyTlsa.selector === 0, "AnyTlsaRecord.selector");
     check(anyTlsa.match === 1, "AnyTlsaRecord.match");
-    check(anyTlsa.data.count === 4, "AnyTlsaRecord.data.count");
+    check(anyTlsa.data.len() === 4, "AnyTlsaRecord.data.count");
     check(anyTlsa.data[0] === 5, "AnyTlsaRecord.data[0]");
 }
 

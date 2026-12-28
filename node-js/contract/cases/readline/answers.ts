@@ -4,7 +4,7 @@ import { stdout } from "node:process";
 
 async function questions(data: string, both: boolean): Task<void> {
     const stream = new PassThrough();
-    const feed = copy(stream);
+    const feed = stream.clone();
     const reader = createInterface(new ReadLineOptions(move(stream)));
     const pending = reader.question("one? ");
     await feed.write(data);
@@ -23,7 +23,7 @@ async function questions(data: string, both: boolean): Task<void> {
 
 async function order(): Task<void> {
     const stream = new PassThrough();
-    const feed = copy(stream);
+    const feed = stream.clone();
     const reader = createInterface(new ReadLineOptions(move(stream)));
     const one = reader.question("one? ");
     const two = reader.question("two? ");

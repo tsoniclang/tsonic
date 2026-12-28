@@ -1,3 +1,4 @@
+import { join } from "common:text";
 import { parseEnv } from "node:util";
 import { stdout } from "node:process";
 
@@ -50,11 +51,11 @@ export function main(): void {
     if (hash === null || hash !== "hash # kept") throw new Error("QUOTED_HASH");
     stdout().write("QUOTED_HASH=" + hash + "\n");
 
-    if (env.has("NO_VALUE")) throw new Error("NO_VALUE");
+    if (env.containsKey("NO_VALUE")) throw new Error("NO_VALUE");
     stdout().write("NO_VALUE=absent\n");
 
     const fresh = parseEnv("FRESH=yes");
-    if (fresh.has("NAME")) throw new Error("fresh map");
+    if (fresh.containsKey("NAME")) throw new Error("fresh map");
     const freshValue = fresh.get("FRESH");
     if (freshValue === null || freshValue !== "yes") throw new Error("FRESH");
     stdout().write("FRESH=" + freshValue + "\n");

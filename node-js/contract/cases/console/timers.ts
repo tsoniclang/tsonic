@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { endsWith, split, startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { Console, ConsoleOptions } from "node:console";
 import { PassThrough, Writable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -7,13 +9,13 @@ import { stdout, onWarning } from "node:process";
 
 export async function main(): Task<void> {
     const captured = new PassThrough();
-    const out = new Writable(copy(captured));
+    const out = new Writable(captured.clone());
     let options = new ConsoleOptions();
-    options.stdout = copy(out);
+    options.stdout = out.clone();
     options.colorMode = "always";
     const client = new Console(options);
-    const messages = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const observed = copy(messages);
+    const messages = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const observed = messages.clone();
     const subscription = onWarning(move((warning: Error, kind: string, code: string | null, detail: string | null): void => {
         const at = observed.value.load();
         if (kind !== "Warning") throw new Error(kind);
@@ -40,9 +42,9 @@ export async function main(): Task<void> {
     await client.log("one\ntwo");
     await client.groupEnd();
     await out.end();
-    const value = await text(copy(captured));
+    const value = await text(captured.clone());
     const lines = value.split("\n");
-    if (lines.count !== 8) throw new Error("line count " + value);
+    if (lines.len() !== 8) throw new Error("line count " + value);
     if (!lines[0].startsWith("work: ") || !lines[0].endsWith("ms")) throw new Error("bare log");
     if (!lines[1].startsWith("work: ") || !lines[1].endsWith("ms phase two")) throw new Error("log");
     if (!lines[2].startsWith("work: ") || !lines[2].endsWith("ms")) throw new Error("end");

@@ -1,9 +1,10 @@
+import { startsWith } from "common:text";
 import { spawnSync, SpawnSyncOptions } from "node:child_process";
 import { environment, stdout } from "node:process";
 
 function expectBytes(actual: Slice<uint8>, expected: Slice<uint8>, label: string): void {
-    if (actual.count !== expected.count) throw new Error(label + " count");
-    for (let i: uint32 = 0; i < expected.count; i += 1) {
+    if (actual.len() !== expected.len()) throw new Error(label + " count");
+    for (let i: uint32 = 0; i < expected.len(); i += 1) {
         if (actual[i] !== expected[i]) throw new Error(label + " byte");
     }
 }
@@ -26,7 +27,7 @@ export function main(): void {
     const status = result.status;
     if ((status ?? -1) !== 0) throw new Error("status");
     expectBytes(result.stdout, helloBytes, "stdout");
-    if (result.stderr.count !== 0) throw new Error("stderr count");
+    if (result.stderr.len() !== 0) throw new Error("stderr count");
 
     let invalidOptions = new SpawnSyncOptions();
     invalidOptions.stdin = "unsupported";

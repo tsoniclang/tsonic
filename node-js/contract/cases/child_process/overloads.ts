@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import {
     ChildExit, ExecResult, ExecFileBytesResult, SpawnSyncResult,
     ExecFileOptions, ExecFileSyncOptions, SpawnOptions, SpawnSyncOptions,
@@ -13,7 +15,7 @@ function text(result: ExecResult, expected: string): void {
 }
 
 function bytes(result: ExecFileBytesResult, expected: uint32): void {
-    if (result.stdout.count !== expected || result.stderr.count !== 0 ||
+    if (result.stdout.len() !== expected || result.stderr.len() !== 0 ||
         (result.exitCode ?? -1) !== 0 || result.signal !== null) throw new Error("byte result");
     if (expected === 2 && (result.stdout[0] !== 97 || result.stdout[1] !== 10)) throw new Error("echo bytes");
 }
@@ -44,9 +46,9 @@ async function lifecycle(): Task<void> {
     const child = spawn((environment().get("TSONIC_TEST_NODE") ?? ""), new SpawnOptions());
     const opened = child.onSpawn((): void => { stdout().write("spawn\n"); });
     const failed = child.onError((error: Error): void => { throw new Error(error.message); });
-    const events = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const events = new Rc<EventEmitter<boolean>>(new EventEmitter<boolean>());
     const closing = once(events.value, "close");
-    const note = copy(events);
+    const note = events.clone();
     const closed = child.onClose(move((code: int32 | null, signal: string | null): void => {
         if ((code ?? -1) !== 0 || signal !== null) throw new Error("close status");
         stdout().write("close\n");
@@ -60,7 +62,7 @@ async function lifecycle(): Task<void> {
     } catch (error) {
         if (!error.message.startsWith("ERR_UNKNOWN_SIGNAL:")) throw move(error);
     }
-    const input = copy(child.stdin);
+    const input = child.stdin.clone();
     if (input === null) throw new Error("child input");
     await input.end();
     const stopped = await child.wait();

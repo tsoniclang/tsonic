@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, connect, Server, ClientHttp2Session, ServerHttp2Session, ServerHttp2Stream, ServerOptions, ClientSessionOptions, ClientSessionRequestOptions, Settings } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
@@ -59,7 +61,7 @@ async function invalidHeaders(session: ClientHttp2Session): Task<void> {
 
 async function streamRecovery(
     server: owned<Server>, session: owned<ClientHttp2Session>,
-    headers: owned<Headers>, errors: owned<Shared<Atomic<uint32>>>
+    headers: owned<Headers>, errors: owned<Rc<Atomic<uint32>>>
 ): Task<Server> {
     const early = server.onStream(rejectCall);
     const second = session.request(headers);
@@ -98,7 +100,7 @@ async function streamRecovery(
 }
 
 async function sessionFailures(
-    server: owned<Server>, authority: string, errors: owned<Shared<Atomic<uint32>>>
+    server: owned<Server>, authority: string, errors: owned<Rc<Atomic<uint32>>>
 ): Task<Server> {
     const failure = server.onSession(async (session: owned<ServerHttp2Session>): Task<void> => {
         throw new Error("handler failed");
@@ -135,8 +137,8 @@ export async function main(): Task<void> {
     }
     const server = createServer();
     await invalidSettings(server);
-    const errors = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const target = copy(errors);
+    const errors = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const target = errors.clone();
     const monitor = server.onError(move((error: Error): void => {
         if (error.message === "handler failed") target.value.store(target.value.load() + 1);
     }));
@@ -155,7 +157,7 @@ export async function main(): Task<void> {
         stdout().write("closed\n");
     }
     listener.close();
-    const recovered = await streamRecovery(move(server), move(session), move(headers), copy(errors));
+    const recovered = await streamRecovery(move(server), move(session), move(headers), errors.clone());
     const checked = await sessionFailures(move(recovered), authority, move(errors));
     monitor.close();
     await checked.close();

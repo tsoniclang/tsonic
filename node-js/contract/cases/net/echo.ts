@@ -16,7 +16,7 @@ export async function main(): Task<void> {
         try {
             await client.write("ok");
             const reply = await client.read();
-            if (reply === null || reply.count !== 2 || reply[0] !== 111 || reply[1] !== 107) throw new Error("wrong data");
+            if (reply === null || reply.len() !== 2 || reply[0] !== 111 || reply[1] !== 107) throw new Error("wrong data");
             stdout().write("echo\n");
             await client.end();
         } finally {

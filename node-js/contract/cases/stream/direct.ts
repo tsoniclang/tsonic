@@ -1,4 +1,4 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
 import { ReadableSource, WritableSink, pipeline } from "node:stream";
 import { stdout } from "node:process";
 
@@ -26,7 +26,7 @@ class Sink implements WritableSink {
 
     async write(data: owned<uint8[]>): Task<void> {
         if (this.fail) throw new Error("write failed");
-        if (data.count !== 1 || data[0] !== 65) throw new Error("payload");
+        if (data.len() !== 1 || data[0] !== 65) throw new Error("payload");
         stdout().write("write\n");
     }
 

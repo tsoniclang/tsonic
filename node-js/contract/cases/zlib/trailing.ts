@@ -5,7 +5,7 @@ import {
 import { Transform } from "node:stream";
 
 function check(data: Slice<uint8>, length: uint32): void {
-    if (data.count !== length) throw new Error("decoded length");
+    if (data.len() !== length) throw new Error("decoded length");
     for (const byte of data) if (byte !== 65) throw new Error("decoded content");
 }
 
@@ -17,7 +17,7 @@ async function stream(decoder: owned<Transform>, first: owned<uint8[]>, last: ow
     while (true) {
         const chunk = await decoder.read();
         if (chunk === null) break;
-        for (const byte of chunk) result.add(byte);
+        for (const byte of chunk) result.push(byte);
     }
     check(result, length);
 }
@@ -38,9 +38,9 @@ export async function main(): Task<void> {
     for (let split: uint32 = 0; split < 4; split += 1) {
         let first: uint8[] = [...zs];
         let last: uint8[] = [];
-        for (let i: uint32 = 0; i < zs.count; i += 1) {
-            if (i < split) first.add(zs[i]);
-            else last.add(zs[i]);
+        for (let i: uint32 = 0; i < zs.len(); i += 1) {
+            if (i < split) first.push(zs[i]);
+            else last.push(zs[i]);
         }
         await stream(createZstdDecompress(), move(first), move(last), 2);
     }

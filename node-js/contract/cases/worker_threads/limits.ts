@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { Worker, WorkerOptions, ResourceLimits, MessageChannel, MessagePort, BroadcastChannel, isMainThread, parentPort, threadId } from "node:worker_threads";
 import { stdout, argv } from "node:process";
 import { EventEmitter, once } from "node:events";
@@ -7,13 +8,13 @@ async function child(): Task<void> {
     if (threadId() <= 0) throw new Error("child thread");
     const parent = parentPort();
     if (parent === null) throw new Error("child parent");
-    const closing = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
-    const signal = copy(closing);
+    const closing = new Rc<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const signal = closing.clone();
     const untilClosed = once(closing.value, "close");
     const onClose = parent.onClose(move((): void => { signal.value.emit("close", true); }));
     const onMessage = parent.onMessage((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
         if (!is<string>(message)) throw new Error("child message");
-        if (ports.count === 0) {
+        if (ports.len() === 0) {
             if (message !== "ping") throw new Error("direct request");
             stderr().write("seen");
             const sender = parentPort();
@@ -21,7 +22,7 @@ async function child(): Task<void> {
             sender.postMessage("pong");
             return;
         }
-        if (message !== "port" || ports.count !== 1) throw new Error("child request");
+        if (message !== "port" || ports.len() !== 1) throw new Error("child request");
         ports[0].postMessage("returned");
     });
     await move(untilClosed);
@@ -31,7 +32,7 @@ async function child(): Task<void> {
 
 function emptyExecArgv(value: string[] | null): boolean {
     if (value === null) return false;
-    return value.count === 0;
+    return value.len() === 0;
 }
 
 function limitsPresent(limits: ResourceLimits): boolean {
@@ -88,8 +89,8 @@ export async function main(): Task<void> {
 }
 
 async function exchange(worker: owned<Worker>): Task<void> {
-    const onlineSignal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const onlineLink = onlineSignal.weak();
+    const onlineSignal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const onlineLink = onlineSignal.downgrade();
     const onlineSub = worker.onOnline(move((): void => {
         const live = onlineLink.upgrade();
         if (live !== null) live.value.emit("online", "ok");
@@ -102,10 +103,10 @@ async function exchange(worker: owned<Worker>): Task<void> {
     if (online !== "ok") throw new Error("online");
     onlineSub.close();
 
-    const messageSignal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const messageLink = messageSignal.weak();
+    const messageSignal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const messageLink = messageSignal.downgrade();
     const messageSub = worker.onMessage(move((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
-        if (!is<string>(message) || message !== "pong" || ports.count !== 0) throw new Error("pong");
+        if (!is<string>(message) || message !== "pong" || ports.len() !== 0) throw new Error("pong");
         const live = messageLink.upgrade();
         if (live !== null) live.value.emit("message", message);
     }));
@@ -115,7 +116,7 @@ async function exchange(worker: owned<Worker>): Task<void> {
     if (pong !== "pong") throw new Error("direct message");
     messageSub.close();
     const notice = await worker.stderr.read();
-    if (notice === null || notice.count !== 4 || notice[0] !== 115 || notice[1] !== 101 ||
+    if (notice === null || notice.len() !== 4 || notice[0] !== 115 || notice[1] !== 101 ||
         notice[2] !== 101 || notice[3] !== 110) throw new Error("child stderr");
 
     await transfer(worker);
@@ -126,10 +127,10 @@ async function exchange(worker: owned<Worker>): Task<void> {
 
 async function transfer(worker: Worker): Task<void> {
     const channel = new MessageChannel();
-    const portSignal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const portLink = portSignal.weak();
+    const portSignal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const portLink = portSignal.downgrade();
     const portSub = channel.port2.onMessage(move((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
-        if (!is<string>(message) || message !== "returned" || ports.count !== 0) throw new Error("returned");
+        if (!is<string>(message) || message !== "returned" || ports.len() !== 0) throw new Error("returned");
         const live = portLink.upgrade();
         if (live !== null) live.value.emit("port", message);
     }));
@@ -150,8 +151,8 @@ async function transfer(worker: Worker): Task<void> {
 
 async function channelClose(): Task<void> {
     const closePair = new MessageChannel();
-    const closeSignal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const closeLink = closeSignal.weak();
+    const closeSignal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const closeLink = closeSignal.downgrade();
     const closeSub = closePair.port1.onClose(move((): void => {
         const live = closeLink.upgrade();
         if (live !== null) live.value.emit("closed", "ok");

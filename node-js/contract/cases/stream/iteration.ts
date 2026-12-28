@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import { Readable, ReadableSource } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -38,7 +39,7 @@ export async function main(): Task<void> {
     const chunk = await move(next);
     if (chunk === null || chunk[0] !== 65) throw new Error("lost first");
     const empty = await source.read();
-    if (empty === null || empty.count !== 0) throw new Error("empty chunk");
+    if (empty === null || empty.len() !== 0) throw new Error("empty chunk");
     if ((await source.read()) !== null || (await source.read()) !== null) throw new Error("EOF");
     await source.finished();
     source.close();

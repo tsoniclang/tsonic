@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { OpenOptions, existsSync, readFileSync, unlinkSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
@@ -35,23 +36,23 @@ export async function main(): Task<void> {
 
         const reader = await open(path, new OpenOptions("r+"));
         const head = await reader.read(null, 2);
-        if (head.count !== 2 || head[0] !== 0x31 || head[1] !== 0x41) {
+        if (head.len() !== 2 || head[0] !== 0x31 || head[1] !== 0x41) {
             throw new Error("read cursor");
         }
         const absolute = await reader.read(0, 2);
-        if (absolute.count !== 2 || absolute[0] !== 0x31 || absolute[1] !== 0x41) {
+        if (absolute.len() !== 2 || absolute[0] !== 0x31 || absolute[1] !== 0x41) {
             throw new Error("read absolute");
         }
         const rest = await reader.read(null, 2);
-        if (rest.count !== 1 || rest[0] !== 0x43) throw new Error("read rest");
+        if (rest.len() !== 1 || rest[0] !== 0x43) throw new Error("read rest");
         const eof = await reader.read(null, 2);
-        if (eof.count !== 0) throw new Error("read eof");
+        if (eof.len() !== 0) throw new Error("read eof");
         const zero = await reader.read(0, 0);
-        if (zero.count !== 0) throw new Error("read zero");
+        if (zero.len() !== 0) throw new Error("read zero");
         const changed = await reader.write("D", 0);
         if (changed !== 1) throw new Error("write zero position");
         const changedRead = await reader.read(0, 1);
-        if (changedRead.count !== 1 || changedRead[0] !== 0x44) {
+        if (changedRead.len() !== 1 || changedRead[0] !== 0x44) {
             throw new Error("read changed");
         }
 

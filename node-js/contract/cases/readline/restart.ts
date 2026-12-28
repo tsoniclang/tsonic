@@ -1,10 +1,11 @@
+import { startsWith } from "common:text";
 import { ReadLineOptions, createInterface } from "node:readline";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     const input = new PassThrough();
-    const feed = copy(input);
+    const feed = input.clone();
     const reader = createInterface(new ReadLineOptions(move(input)));
     const first = reader.lines();
     try {

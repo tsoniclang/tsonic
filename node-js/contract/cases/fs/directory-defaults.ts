@@ -16,7 +16,7 @@ function checkFile(stats: Stats): void {
 }
 
 function checkWalk(names: Slice<string>): void {
-    if (names.count !== 3) throw new Error("walk count");
+    if (names.len() !== 3) throw new Error("walk count");
     for (const name of names) if (name === "sub/a..b") return;
     throw new Error("walk relative name");
 }
@@ -29,16 +29,16 @@ export async function main(): Task<void> {
     if (madeSub !== null) throw new Error("mkdir expected null");
     writeFileSync(file, "payload");
     const names = readdirSync(path, new ReadDirectoryOptions());
-    if (names.count !== 2) throw new Error("readdirSync count");
+    if (names.len() !== 2) throw new Error("readdirSync count");
     checkPair(names[0], names[1]);
     const entries = readdirEntriesSync(path, new ReadDirectoryEntriesOptions());
-    if (entries.count !== 2) throw new Error("readdirEntriesSync count");
+    if (entries.len() !== 2) throw new Error("readdirEntriesSync count");
     checkPair(entries[0].name, entries[1].name);
     const asyncNames = await readdir(path, new ReadDirectoryOptions());
-    if (asyncNames.count !== 2) throw new Error("readdir count");
+    if (asyncNames.len() !== 2) throw new Error("readdir count");
     checkPair(asyncNames[0], asyncNames[1]);
     const asyncEntries = await readdirEntries(path, new ReadDirectoryEntriesOptions());
-    if (asyncEntries.count !== 2) throw new Error("readdirEntries count");
+    if (asyncEntries.len() !== 2) throw new Error("readdirEntries count");
     checkPair(asyncEntries[0].name, asyncEntries[1].name);
     const statOptions = new StatOptions();
     const statResult = statSync(file, statOptions);

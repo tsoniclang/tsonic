@@ -13,9 +13,9 @@ export function main(): void {
     bus.emit("work", "b");
     bus.onError((error: Error): void => { stdout().write(error.message + "\n"); });
     if (!bus.emitError(new Error("handled"))) throw new Error("error listener");
-    if (bus.eventNames().count !== 2) throw new Error("names");
+    if (bus.eventNames().len() !== 2) throw new Error("names");
     bus.removeAllListeners();
-    if (bus.eventNames().count !== 0) throw new Error("clear");
+    if (bus.eventNames().len() !== 0) throw new Error("clear");
     bus.setMaxListeners(0);
     bus.on("work", (value: string): void => {});
     bus.on("work", (value: string): void => {});

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { OpenOptions, existsSync, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
@@ -61,7 +62,7 @@ export async function main(): Task<void> {
         await move(finishing);
         await move(closing);
         const result = await move(pendingRead);
-        if (result.count !== 4 || result[0] !== 97 || result[3] !== 100) throw new Error("pending read");
+        if (result.len() !== 4 || result[0] !== 97 || result[3] !== 100) throw new Error("pending read");
     } finally {
         if (existsSync(path)) unlinkSync(path);
     }

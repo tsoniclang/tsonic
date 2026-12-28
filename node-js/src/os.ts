@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import {
     HostConstantEntry_Object,
     HostConstantsSnapshot_Object,
@@ -74,7 +75,6 @@ function constantsSnapshot(): ConstantsSnapshot {
 
 export function EOL(): string { return nodeEOL(); }
 
-
 export function availableParallelism(): uint32 {
     return toUint32(
         nodeAvailableParallelism(),
@@ -95,7 +95,7 @@ export function cpus(): CpuInfo[] {
     let result: CpuInfo[] = [];
     for (const info of nodeCpus()) {
         const times = info.times();
-        result.add(new CpuInfo(
+        result.push(new CpuInfo(
             info.model(),
             toUint32(info.speed(), "ERR_OUT_OF_RANGE: The CPU speed in MHz must be between 0 and 4294967295"),
             times.user(),
@@ -154,7 +154,7 @@ export function networkInterfaces(): NetworkInterface[] {
                     "ERR_OUT_OF_RANGE: The network scope ID must be between 0 and 4294967295"
                 );
             }
-            addresses.add(new NetworkAddress(
+            addresses.push(new NetworkAddress(
                 address.address,
                 address.netmask,
                 address.family,
@@ -163,11 +163,10 @@ export function networkInterfaces(): NetworkInterface[] {
                 scopeId
             ));
         }
-        result.add(new NetworkInterface(entry.name, move(addresses)));
+        result.push(new NetworkInterface(entry.name, move(addresses)));
     }
     return move(result);
 }
-
 
 export function release(): string { return nodeRelease(); }
 
@@ -261,8 +260,8 @@ function readNetworkAddressSnapshot(item: HostNetworkAddressSnapshot_Object): Ne
 
 function readNetworkAddressSnapshotList(items: HostNetworkAddressSnapshot_Object[]): NetworkAddressSnapshot[] {
     let result: NetworkAddressSnapshot[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readNetworkAddressSnapshot(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readNetworkAddressSnapshot(item));
     return move(result);
 }
 
@@ -275,8 +274,8 @@ function readNetworkInterfaceSnapshot(item: HostNetworkInterfaceSnapshot_Object)
 
 function readNetworkInterfaceSnapshotList(items: HostNetworkInterfaceSnapshot_Object[]): NetworkInterfaceSnapshot[] {
     let result: NetworkInterfaceSnapshot[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readNetworkInterfaceSnapshot(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readNetworkInterfaceSnapshot(item));
     return move(result);
 }
 
@@ -289,8 +288,8 @@ function readConstantEntry(item: HostConstantEntry_Object): ConstantEntry {
 
 function readConstantEntryList(items: HostConstantEntry_Object[]): ConstantEntry[] {
     let result: ConstantEntry[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readConstantEntry(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readConstantEntry(item));
     return move(result);
 }
 

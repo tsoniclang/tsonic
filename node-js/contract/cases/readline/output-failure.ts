@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { createInterface, ReadLineOptions } from "node:readline";
 import { WritableSink, PassThrough } from "node:stream";
 import { stdout, onUncaughtException } from "node:process";
@@ -10,9 +11,9 @@ class Broken implements WritableSink {
 }
 
 export async function main(): Task<void> {
-    const bus = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const bus = new Rc<EventEmitter<string>>(new EventEmitter<string>());
     const reported = once(bus.value, "reported");
-    const notice = copy(bus);
+    const notice = bus.clone();
     const listener = onUncaughtException(move((message: string, code: string): void => {
         stdout().write(message + "\n");
         notice.value.emit("reported", message);

@@ -1,11 +1,12 @@
+import { Rc } from "common:rc";
 import { MessageChannel, MessagePort } from "node:worker_threads";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     const channel = new MessageChannel();
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const link = signal.weak();
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const link = signal.downgrade();
     const mutate = channel.port2.onMessage((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
         let bytes = move(message);
         if (!is<uint8[]>(bytes)) throw new Error("bytes expected");

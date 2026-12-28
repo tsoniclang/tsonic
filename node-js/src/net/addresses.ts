@@ -1,3 +1,4 @@
+import { toLowercase } from "common:text";
 import { formatIPv6, parseIPv4, parseIPv6 } from "./ip";
 
 export function checkPort(port: uint32): void {
@@ -40,7 +41,7 @@ export class SocketAddress {
     }
 
     constructor(address: string, family: string, port: uint32, flowlabel: uint32) {
-        const kind = family.lower();
+        const kind = family.toLowercase();
         if (kind !== "ipv4" && kind !== "ipv6") {
             throw new Error(`ERR_INVALID_ARG_VALUE: The property 'options.family' is invalid. Received '${family}'`);
         }

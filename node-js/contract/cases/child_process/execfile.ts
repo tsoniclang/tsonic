@@ -2,8 +2,8 @@ import { execFile, execFileBytes } from "node:child_process";
 import { environment, stdout } from "node:process";
 
 function expectBytes(actual: Slice<uint8>, expected: Slice<uint8>, label: string): void {
-    if (actual.count !== expected.count) throw new Error(label + " count");
-    for (let i: uint32 = 0; i < expected.count; i += 1) {
+    if (actual.len() !== expected.len()) throw new Error(label + " count");
+    for (let i: uint32 = 0; i < expected.len(); i += 1) {
         if (actual[i] !== expected[i]) throw new Error(label + " byte");
     }
 }

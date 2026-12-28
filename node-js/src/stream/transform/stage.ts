@@ -1,4 +1,6 @@
-import { Copyable } from "lang:capabilities";
+import { toBytes } from "common:text";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { getDefaultHighWaterMark } from "../../stream";
 import {
@@ -45,8 +47,8 @@ class DuplexEndpoint implements TransformEndpoint {
     }
 }
 
-export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
-    private readonly box: Shared<TransformEndpoint>;
+export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Clone {
+    private readonly box: Rc<TransformEndpoint>;
 
     constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>) {
         const highWaterMark = getDefaultHighWaterMark(false);
@@ -54,7 +56,7 @@ export class Transform implements ReadableSource, WritableSink, StreamStage, Str
         const definition = new TransformDefinition(move(transform), move(flush));
         const engine = new TransformEngine(move(definition), highWaterMark);
         let endpoint: TransformEndpoint = move(engine);
-        this.box = new Shared<TransformEndpoint>(move(endpoint));
+        this.box = new Rc<TransformEndpoint>(move(endpoint));
     }
 
     constructor(
@@ -66,52 +68,52 @@ export class Transform implements ReadableSource, WritableSink, StreamStage, Str
         const definition = new TransformDefinition(move(transform), move(stored));
         const engine = new TransformEngine(move(definition), highWaterMark);
         let endpoint: TransformEndpoint = move(engine);
-        this.box = new Shared<TransformEndpoint>(move(endpoint));
+        this.box = new Rc<TransformEndpoint>(move(endpoint));
     }
 
     constructor(duplex: owned<Duplex>) {
         const adapter = new DuplexEndpoint(move(duplex));
         let endpoint: TransformEndpoint = move(adapter);
-        this.box = new Shared<TransformEndpoint>(move(endpoint));
+        this.box = new Rc<TransformEndpoint>(move(endpoint));
     }
 
     read(): Task<uint8[] | null> {
-        const box = copy(this.box);
+        const box = this.box.clone();
         return box.value.read();
     }
 
     values(): AsyncSequence<uint8[]> {
-        return valuesOf(copy(this));
+        return valuesOf((this).clone());
     }
 
     write(data: owned<uint8[]>): Task<void> {
-        const box = copy(this.box);
+        const box = this.box.clone();
         return box.value.write(move(data));
     }
 
     write(data: string): Task<void> {
         const bytes = data.toBytes();
-        const box = copy(this.box);
+        const box = this.box.clone();
         return box.value.write(move(bytes));
     }
 
     end(): Task<void> {
-        const box = copy(this.box);
+        const box = this.box.clone();
         return box.value.end();
     }
 
     finished(): Task<void> {
-        const box = copy(this.box);
+        const box = this.box.clone();
         return box.value.finished();
     }
 
     close(): void {
-        const box = copy(this.box);
+        const box = this.box.clone();
         box.value.close();
     }
 
     isClosed(): boolean {
-        const box = copy(this.box);
+        const box = this.box.clone();
         return box.value.isClosed();
     }
 }

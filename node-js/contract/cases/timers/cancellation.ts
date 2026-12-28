@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { setImmediate as scheduleImmediate } from "js:timers";
 import {
     setImmediate as delayImmediate,
@@ -15,11 +16,11 @@ function assert(condition: boolean): void {
 }
 
 async function exerciseImmediate(): Task<void> {
-    let liveCount: Shared<Atomic<uint32>> = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    let cancelledCount: Shared<Atomic<uint32>> = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    let closedCount: Shared<Atomic<uint32>> = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    let liveCount: Rc<Atomic<uint32>> = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    let cancelledCount: Rc<Atomic<uint32>> = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    let closedCount: Rc<Atomic<uint32>> = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
 
-    const liveMark = copy(liveCount);
+    const liveMark = liveCount.clone();
     const live = scheduleImmediate(move((): void => {
         liveMark.value.store(liveMark.value.load() + 1);
     }));
@@ -30,7 +31,7 @@ async function exerciseImmediate(): Task<void> {
     live.ref();
     assert(live.hasRef() === true);
 
-    const cancelledMark = copy(cancelledCount);
+    const cancelledMark = cancelledCount.clone();
     const cancelled = scheduleImmediate(move((): void => {
         cancelledMark.value.store(cancelledMark.value.load() + 1);
     }));
@@ -40,7 +41,7 @@ async function exerciseImmediate(): Task<void> {
     assert(cancelled.isClosed() === true);
     assert(cancelled.hasRef() === false);
 
-    const closedMark = copy(closedCount);
+    const closedMark = closedCount.clone();
     const closed = scheduleImmediate(move((): void => {
         closedMark.value.store(closedMark.value.load() + 1);
     }));

@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { endsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { Agent, AgentOptions, get, RequestOptions } from "node:http";
 import { createServer, Socket } from "node:net";
 import { text } from "node:stream/consumers";
@@ -17,10 +19,10 @@ async function one(port: uint32): Task<void> {
 
 export async function main(): Task<void> {
     const server = createServer();
-    const eof = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const seen = copy(eof);
+    const eof = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const seen = eof.clone();
     const token = server.onConnection(move(async (peer: owned<Socket>): Task<void> => {
-        const flag = copy(seen);
+        const flag = seen.clone();
         let head = "";
         while (!head.endsWith("\r\n\r\n")) {
             const part = await peer.readText();

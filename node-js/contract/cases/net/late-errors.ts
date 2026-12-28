@@ -1,23 +1,24 @@
+import { Rc } from "common:rc";
 import { createServer, connect, Socket } from "node:net";
 import { EventEmitter, once } from "node:events";
 import { setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";
 
-async function start(events: owned<Shared<EventEmitter<string>>>, watch: boolean): Task<void> {
+async function start(events: owned<Rc<EventEmitter<string>>>, watch: boolean): Task<void> {
     const server = createServer();
     if (watch) {
-        const notify = copy(events);
+        const notify = events.clone();
         server.onError(move((error: Error): void => {
             notify.value.emit("observed", error.message);
         }));
     }
     for (const name of ["first", "second"]) {
-        const label = copy(name);
-        const pending = copy(events);
+        const label = name.clone();
+        const pending = events.clone();
         server.onConnection(move(async (input: owned<Socket>): Task<void> => {
             input.close();
-            const task = copy(pending);
-            const id = copy(label);
+            const task = pending.clone();
+            const id = label.clone();
             const release = once(task.value, id);
             task.value.emit("ready-" + id, id);
             await move(release);
@@ -36,8 +37,8 @@ async function start(events: owned<Shared<EventEmitter<string>>>, watch: boolean
 }
 
 async function run(watch: boolean): Task<void> {
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    await start(copy(events), watch);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    await start(events.clone(), watch);
     for (const label of ["first", "second"]) {
         const observed = watch ? once(events.value, "observed") : null;
         const finished = once(events.value, "finished");

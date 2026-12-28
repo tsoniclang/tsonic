@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { drop } from "lang:classes";
 import { Sequence } from "lang:sequences";
 import { NamesOptions } from "fs";
@@ -253,7 +254,7 @@ export function openSync(path: string, options: OpenOptions): FileHandle {
 }
 
 export function opendirSync(path: string): Sequence<Dirent> {
-    return direntSequence(copy(path));
+    return direntSequence(path.clone());
 }
 
 export function readFileSync(path: string): uint8[] { return nodeReadFileSync(path); }

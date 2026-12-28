@@ -1,4 +1,5 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { Buffer } from "./buffer";
 import {
     createSocketNative, bindNative, setTTLNative, setFlagNative,
@@ -22,12 +23,12 @@ export { RemoteInfo, SocketOptions } from "./dgram/state";
 
 export class Socket {
     private readonly handle: SocketHandle;
-    private readonly state: Shared<Mutex<SocketStatus>>;
+    private readonly state: Rc<Mutex<SocketStatus>>;
     private readonly sendWake: Wake;
 
     constructor(handle: owned<SocketHandle>) {
         this.handle = move(handle);
-        this.state = new Shared<Mutex<SocketStatus>>(new Mutex<SocketStatus>(new SocketStatus()));
+        this.state = new Rc<Mutex<SocketStatus>>(new Mutex<SocketStatus>(new SocketStatus()));
         this.sendWake = new Wake();
     }
 
@@ -44,10 +45,10 @@ export class Socket {
         return this.connectTask(port, null);
     }
     disconnect(): void {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let connected = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             connected = guard.value.connected;
         }
         if (!connected) {
@@ -55,7 +56,7 @@ export class Socket {
         }
         disconnectNative(this.handle.socket);
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             guard.value.connected = false;
         }
     }
@@ -65,10 +66,10 @@ export class Socket {
         return new AddressInfo(fields.address, fields.family, fields.port);
     }
     remoteAddress(): AddressInfo | null {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let connected = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             connected = guard.value.connected;
         }
         if (!connected) {
@@ -99,10 +100,10 @@ export class Socket {
         return this.closeTask();
     }
     isClosed(): boolean {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let closed = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             closed = guard.value.closed;
         }
         return closed;
@@ -196,12 +197,12 @@ export class Socket {
     }
     private async connectTask(port: uint32, address: string | null): Task<void> {
         checkPort(port);
-        const state = copy(this.state);
-        const native = copy(this.handle.socket);
+        const state = this.state.clone();
+        const native = this.handle.socket.clone();
         let closed = false;
         let busy = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             closed = guard.value.closed;
             busy = guard.value.connected || guard.value.connecting;
             if (!closed && !busy) {
@@ -217,13 +218,13 @@ export class Socket {
         try {
             await connectNative(native, port, address);
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 guard.value.connecting = false;
                 guard.value.connected = true;
             }
         } catch (error) {
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 guard.value.connecting = false;
             }
             throw move(error);
@@ -235,13 +236,13 @@ export class Socket {
         address: string | null
     ): Task<uint32> {
         if (port !== null) checkPort(port);
-        const state = copy(this.state);
-        const native = copy(this.handle.socket);
-        const sendWake = copy(this.sendWake);
+        const state = this.state.clone();
+        const native = this.handle.socket.clone();
+        const sendWake = this.sendWake.clone();
         let closed = false;
         let connected = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             closed = guard.value.closed;
             connected = guard.value.connected;
             if (!closed && (port === null) === connected) {
@@ -261,19 +262,19 @@ export class Socket {
             return await sendNative(native, move(message), port, address);
         } finally {
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 guard.value.pendingSends -= 1;
             }
             sendWake.wake();
         }
     }
     private async closeTask(): Task<void> {
-        const state = copy(this.state);
-        const native = copy(this.handle.socket);
-        const sendWake = copy(this.sendWake);
+        const state = this.state.clone();
+        const native = this.handle.socket.clone();
+        const sendWake = this.sendWake.clone();
         let already = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.closed) {
                 already = true;
             } else {
@@ -287,7 +288,7 @@ export class Socket {
         while (true) {
             let pending: uint32 = 0;
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 pending = guard.value.pendingSends;
             }
             if (pending === 0) {

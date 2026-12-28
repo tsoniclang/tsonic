@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { validateEnvironmentName, validateEnvironmentValue } from "./values";
 
 export type EnvironmentEntry = { name: string, value: string };
@@ -6,11 +7,11 @@ export type EnvironmentEntry = { name: string, value: string };
 export function environmentSnapshot(env: Map<string, string> | null): EnvironmentEntry[] | null {
     if (env === null) return null;
     let entries: EnvironmentEntry[] = [];
-    entries.reserve(env.count);
+    entries.reserve(env.len());
     for (const entry of env) {
         validateEnvironmentName(entry.key);
         validateEnvironmentValue(entry.value);
-        entries.add({ name: entry.key, value: entry.value });
+        entries.push({ name: entry.key, value: entry.value });
     }
     return move(entries);
 }

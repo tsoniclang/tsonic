@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { TextDecodeOptions } from "js:text";
 import { TextDecoderOptions } from "js:text";
 import { TextDecoder } from "js:text";
@@ -8,7 +9,7 @@ function checkSplit(label: string, canonical: string, input: Slice<uint8>, expec
     if (probe.encoding !== canonical) {
         throw new Error("canonical encoding for " + label);
     }
-    const count = input.count;
+    const count = input.len();
     for (let index: uint32 = 0; index <= count; index += 1) {
         let decoder = new TextDecoder(label);
         let actual = decoder.decode(input.slice(0, index), chunkOptions());

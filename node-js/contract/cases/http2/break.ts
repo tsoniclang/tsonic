@@ -28,7 +28,7 @@ export async function main(): Task<void> {
 
     let sawFirst = false;
     for await (const chunk of client.values()) {
-        if (chunk.count !== 1) throw new Error("chunk size");
+        if (chunk.len() !== 1) throw new Error("chunk size");
         if (chunk[0] !== 120) throw new Error("chunk byte");
         sawFirst = true;
         break;

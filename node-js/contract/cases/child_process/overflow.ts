@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { execFile, execFileSync, spawnSync, ExecFileOptions, ExecFileSyncOptions, SpawnSyncOptions } from "node:child_process";
 import { environment, stdout } from "node:process";
 

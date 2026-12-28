@@ -1,3 +1,4 @@
+import { contains, startsWith } from "common:text";
 import { FormatOptions, inspect, styleText } from "node:util";
 import { stdout } from "node:process";
 

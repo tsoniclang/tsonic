@@ -23,14 +23,14 @@ export const processCases = new Map([
         source: `import { abort, argv, exit, onExit, stdin } from "node:process";
 export function main(): void {
     const args = argv();
-    if (args.count === 3 && args[2] === "abort") abort();
-    if (args.count === 3 && args[2] === "raw") {
+    if (args.len() === 3 && args[2] === "abort") abort();
+    if (args.len() === 3 && args[2] === "raw") {
         const input = stdin();
         input.setRawMode(true);
         if (!input.isRaw()) throw new Error("stdin mode");
         exit(0);
     }
-    if (args.count === 3 && args[2] === "nested") {
+    if (args.len() === 3 && args[2] === "nested") {
         onExit((code: int32): void => {
             const input = stdin();
             input.setRawMode(true);
@@ -44,7 +44,7 @@ export function main(): void {
         expected: "", code: 4
     }],
     ["process/status-wait.ts", status(`const data = await readFile("src/main.ts");
-    if (data.count === 0 || (exitCode() ?? 0) !== 3) throw new Error("after wait");`, { wait: true })],
+    if (data.len() === 0 || (exitCode() ?? 0) !== 3) throw new Error("after wait");`, { wait: true })],
     ["process/status-throw.ts", status('throw new Error("uncaught after 3");',
         { code: 1, error: "uncaught after 3" })],
     ["process/status-clear.ts", status(`setExitCode(null);
@@ -53,17 +53,18 @@ export function main(): void {
     for (let n: int32 = 0; n < ${count}; n++) out.write(${JSON.stringify(line)});`,
         { expected: line.repeat(count) })],
     ["process/host.ts", {
-        source: `import { argv, execArgv, execPath, cwd, chdir, environment, pid, ppid, platform, arch,
+        source: `import { isEmpty, startsWith } from "common:text";
+import { argv, execArgv, execPath, cwd, chdir, environment, pid, ppid, platform, arch,
     title, setTitle, uptime, hrtime, cpuUsage, threadCpuUsage, memoryUsage, resourceUsage,
     constrainedMemory, availableMemory, getuid, geteuid, getgid, getegid, getgroups, umask,
     kill, setuid, setgid } from "node:process";
 export function main(): void {
-    if (argv().count < 2 || execArgv().count !== 0 || execPath().isEmpty) throw new Error("arguments");
+    if (argv().len() < 2 || execArgv().len() !== 0 || execPath().isEmpty()) throw new Error("arguments");
     if (pid() <= 0 || ppid() <= 0 || platform() !== "${process.platform}" || arch() !== "${process.arch}") throw new Error("system");
     if (getuid() !== ${process.getuid()} || geteuid() !== ${process.geteuid()} ||
         getgid() !== ${process.getgid()} || getegid() !== ${process.getegid()}) throw new Error("account");
     const groups = getgroups();
-    if (groups.count !== ${process.getgroups().length}) throw new Error("groups");
+    if (groups.len() !== ${process.getgroups().length}) throw new Error("groups");
     ${process.getgroups().map((id, i) => `if (groups[${i}] !== ${id}) throw new Error("group ${i}");`).join("\n    ")}
     const mask = umask();
     if (umask(63) !== mask || umask() !== 63 || umask(mask) !== 63) throw new Error("mask");

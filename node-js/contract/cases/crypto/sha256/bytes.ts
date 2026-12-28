@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { hash } from "node:crypto";
 import { stdout } from "node:process";
 

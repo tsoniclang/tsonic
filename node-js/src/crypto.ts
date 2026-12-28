@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { normalizeEncoding } from "./buffer/encoding";
 import { encodeText, decodeBytes } from "common:buffer";
 import { Engine } from "common:hash/engine";
@@ -22,7 +23,7 @@ export class Hash {
 
     update(this: mut<Hash>, data: Slice<uint8>): Hash {
         this.handle.update(data);
-        return new Hash(copy(this.handle));
+        return new Hash(this.handle.clone());
     }
 
     update(this: mut<Hash>, data: string, encoding: string): Hash {
@@ -52,7 +53,7 @@ export class Hmac {
 
     update(this: mut<Hmac>, data: Slice<uint8>): Hmac {
         this.handle.update(data);
-        return new Hmac(copy(this.handle));
+        return new Hmac(this.handle.clone());
     }
 
     update(this: mut<Hmac>, data: string, encoding: string): Hmac {
@@ -109,7 +110,7 @@ export function randomBytes(count: uint32): uint8[] {
 }
 
 export function randomFillSync(buffer: mut<Slice<uint8>>): void {
-    checkSize(buffer.count);
+    checkSize(buffer.len());
     fillRandom(buffer);
 }
 

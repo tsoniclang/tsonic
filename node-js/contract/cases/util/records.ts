@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { TextDecodeOptions } from "js:text";
 import { Buffer } from "node:buffer";
 import { FormatOptions, inspect, ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult } from "node:util";
@@ -9,7 +10,7 @@ function check(condition: boolean, label: string): void {
 }
 
 function expectAt(items: Slice<string>, index: uint32, expected: string, label: string): void {
-    check(index < items.count, label + ".count");
+    check(index < items.len(), label + ".count");
     check(items[index] === expected, label + ".value");
 }
 
@@ -57,7 +58,7 @@ function parseChecks(): void {
     let options = new Map<string, ParseArgsOption>();
     options.set("verbose", option);
     const config = new ParseArgsOptionsConfig(options);
-    check(config.options.has("verbose"), "ParseArgsOptionsConfig.options.has");
+    check(config.options.containsKey("verbose"), "ParseArgsOptionsConfig.options.has");
     const stored = config.options.get("verbose");
     check(stored !== null, "ParseArgsOptionsConfig.options.null");
     if (stored !== null) {
@@ -68,15 +69,15 @@ function parseChecks(): void {
     values.set("mode", move(modes));
     let positionals: string[] = ["file.txt", "--literal"];
     const result = new ParseArgsResult(move(values), move(positionals));
-    check(result.values.has("mode"), "ParseArgsResult.values.has");
+    check(result.values.containsKey("mode"), "ParseArgsResult.values.has");
     const modeItems = result.values.get("mode");
     check(modeItems !== null, "ParseArgsResult.values.null");
     if (modeItems !== null) {
-        check(modeItems.count === 2, "ParseArgsResult.values.count");
+        check(modeItems.len() === 2, "ParseArgsResult.values.count");
         expectAt(modeItems, 0, "fast", "ParseArgsResult.values[0]");
         expectAt(modeItems, 1, "slow", "ParseArgsResult.values[1]");
     }
-    check(result.positionals.count === 2, "ParseArgsResult.positionals.count");
+    check(result.positionals.len() === 2, "ParseArgsResult.positionals.count");
     expectAt(result.positionals, 0, "file.txt", "ParseArgsResult.positionals[0]");
     expectAt(result.positionals, 1, "--literal", "ParseArgsResult.positionals[1]");
 }

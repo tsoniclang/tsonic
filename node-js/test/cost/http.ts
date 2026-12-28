@@ -1,15 +1,16 @@
+import { Rc } from "common:rc";
 import { Buffer } from "node:buffer";
 import { EventEmitter, once } from "node:events";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const stop = copy(signal);
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const stop = signal.clone();
     const server = createServer(move(async (input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> => {
         const path = input.url ?? "";
         if (path === "/stop") {
-            const publish = copy(stop);
+            const publish = stop.clone();
             await output.end("ok");
             publish.value.emit("stop", "ok");
         } else if (path === "/small") await output.end(Buffer.alloc(32, 65));

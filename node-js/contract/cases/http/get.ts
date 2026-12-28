@@ -14,7 +14,7 @@ export async function main(): Task<void> {
     pool.keepAlive = true;
     const agent = new Agent(pool);
     let options = new RequestOptions("127.0.0.1", address.port);
-    options.agent = copy(agent);
+    options.agent = agent.clone();
     const client = get(options);
     const next = get(options);
     const response = await client.response();

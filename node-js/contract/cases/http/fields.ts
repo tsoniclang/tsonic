@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { stdout } from "node:process";
 import { Headers, validateHeaderName } from "node:http";
 
@@ -19,7 +20,7 @@ export function main(): void {
     if (headers.has("absent")) throw new Error("absent header present");
     if ((headers.get("x-a") ?? "") !== "a\tbé") throw new Error("header text");
     const values = headers.getValues("x-b");
-    if (values.count !== 2 || values[0] !== "b1" || values[1] !== "b2") throw new Error("order");
+    if (values.len() !== 2 || values[0] !== "b1" || values[1] !== "b2") throw new Error("order");
     headers.remove("x-b");
     if (headers.has("x-b")) throw new Error("x-b not removed");
     if ((headers.get("x-a") ?? "") !== "a\tbé") throw new Error("lost adjacent field");
@@ -28,7 +29,7 @@ export function main(): void {
     if (!headers.has("empty")) throw new Error("empty header missing");
     if (headers.get("empty") !== null) throw new Error("empty header get");
     let emptyResult = headers.getValues("empty");
-    if (emptyResult.count !== 0) throw new Error("empty header values");
+    if (emptyResult.len() !== 0) throw new Error("empty header values");
 
     stdout().write("header-fields ok\n");
 }

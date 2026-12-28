@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { ExecFileOptions, ExecFileSyncOptions, SpawnOptions, SpawnSyncOptions } from "node:child_process";
 import { stdout } from "node:process";
 
@@ -140,7 +141,7 @@ function checkSpawnSyncDefaults(): void {
 }
 
 function checkInput(value: uint8[] | null): void {
-    if (value === null || value.count !== 4 || value[0] !== 1 || value[3] !== 4) throw new Error("SpawnSyncOptions.input");
+    if (value === null || value.len() !== 4 || value[0] !== 1 || value[3] !== 4) throw new Error("SpawnSyncOptions.input");
 }
 
 function checkSpawnSyncChanged(): void {

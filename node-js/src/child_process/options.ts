@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { environmentSnapshot } from "../process/environment";
 import { validateSignal } from "../process/events";
 import type { NativeOptions } from "./native";
@@ -129,7 +130,7 @@ function streamChoice(choice: string | null): string {
         return "pipe";
     }
     if (choice === "pipe" || choice === "ignore" || choice === "inherit") {
-        return copy(choice);
+        return choice.clone();
     }
     throw new Error("ERR_INVALID_ARG_VALUE: The stdio choice must be pipe, ignore or inherit");
 }

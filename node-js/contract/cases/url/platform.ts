@@ -31,7 +31,7 @@ export function main(): void {
     if (domainToASCII("💡.com") !== "xn--ds8h.com" || domainToUnicode("xn--ds8h.com") !== "💡.com") throw new Error("emoji");
     if (domainToASCII("127.1") !== "127.0.0.1" || domainToASCII("Example.COM/path") !== "example.com") throw new Error("host end");
     const hostless = new URL("non-spec:/.//p?#");
-    const alias = copy(hostless);
+    const alias = hostless.clone();
     const live = alias.searchParams();
     alias.setHref("data:text/plain,abc?a=1#f");
     if (hostless.href() !== "data:text/plain,abc?a=1#f" || !live.has("a")) throw new Error("opaque alias");

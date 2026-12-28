@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { EventEmitter, once } from "node:events";
 import { PassThrough, Transform, getDefaultHighWaterMark, setDefaultHighWaterMark } from "node:stream";
 import { setImmediate as turn } from "node:timers/promises";
@@ -12,7 +14,7 @@ async function premature(task: owned<Task<void>>): Task<void> {
     throw new Error("pending operation succeeded");
 }
 
-async function delayed(gate: owned<Shared<EventEmitter<string>>>, data: owned<uint8[]>): Task<uint8[]> {
+async function delayed(gate: owned<Rc<EventEmitter<string>>>, data: owned<uint8[]>): Task<uint8[]> {
     const release = once(gate.value, "release");
     gate.value.emit("entered", "");
     await move(release);
@@ -62,9 +64,9 @@ async function closeWaiting(): Task<void> {
     await premature(move(end));
     await premature(move(again));
 
-    const gate = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const held = copy(gate);
-    const stage = new Transform(move((data: owned<uint8[]>): Task<uint8[]> => delayed(copy(held), move(data))));
+    const gate = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const held = gate.clone();
+    const stage = new Transform(move((data: owned<uint8[]>): Task<uint8[]> => delayed(held.clone(), move(data))));
     const entered = once(gate.value, "entered");
     const current = stage.write("Z");
     await move(entered);
@@ -80,7 +82,7 @@ export async function main(): Task<void> {
     await buffered.end();
     for (let i: uint32 = 0; i < 8; i += 1) {
         const item = await buffered.read();
-        if (item === null || item.count !== 3 || item[1] !== 49) throw new Error("buffered chunks");
+        if (item === null || item.len() !== 3 || item[1] !== 49) throw new Error("buffered chunks");
     }
     if ((await buffered.read()) !== null) throw new Error("buffer EOF");
     buffered.close();

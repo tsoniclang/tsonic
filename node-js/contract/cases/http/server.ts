@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { contains, startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, Headers, IncomingMessage, request, Server, RequestOptions, ServerOptions, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import { connect } from "node:net";
@@ -20,8 +22,8 @@ async function bytesRoute(input: owned<IncomingMessage>, output: owned<ServerRes
     if (input.statusMessage !== null) throw new Error("status message");
     if (input.aborted()) throw new Error("aborted");
     input.setTimeout(30000);
-    const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const markClosed = copy(closed);
+    const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const markClosed = closed.clone();
     const inputClose = input.onClose(move((): void => { markClosed.value.store(true); }));
     const abort = input.onAborted((): void => { throw new Error("unexpected abort"); });
     const error = input.onError((e: Error): void => { throw new Error(e.message); });
@@ -41,8 +43,8 @@ async function bytesRoute(input: owned<IncomingMessage>, output: owned<ServerRes
     responseHeaders(output);
     const writeFailure = output.onError((e: Error): void => { throw new Error(e.message); });
     const writeTimer = output.onTimeout((): void => { throw new Error("unexpected write timeout"); });
-    const finished = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const markFinished = copy(finished);
+    const finished = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const markFinished = finished.clone();
     const onFinish = output.onFinish(move((): void => { markFinished.value.store(true); }));
     const onClose = output.onClose(move((): void => {
         if (!finished.value.load()) throw new Error("closed before finish");
@@ -94,8 +96,8 @@ async function valuesRoute(input: owned<IncomingMessage>, output: owned<ServerRe
     if ((input.method ?? "") !== "POST") throw new Error("method");
     let total: uint32 = 0;
     for await (const chunk of input.values()) {
-        if (chunk.count === 0) throw new Error("empty chunk");
-        total += chunk.count;
+        if (chunk.len() === 0) throw new Error("empty chunk");
+        total += chunk.len();
     }
     if (total !== 3) throw new Error("values size");
     if (!input.complete()) throw new Error("complete");
@@ -120,7 +122,7 @@ async function checkExpectation(input: owned<IncomingMessage>, output: owned<Ser
 
 async function upgrade(input: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>): Task<void> {
     if ((input.method ?? "") !== "GET" || (input.url ?? "") !== "/up") throw new Error("upgrade");
-    if (head.count !== 0) throw new Error("head");
+    if (head.len() !== 0) throw new Error("head");
     await socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n");
     await socket.end();
 }
@@ -128,7 +130,7 @@ async function upgrade(input: owned<IncomingMessage>, socket: owned<Duplex>, hea
 async function connectRoute(input: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>): Task<void> {
     if ((input.method ?? "") !== "CONNECT") throw new Error("method");
     if ((input.url ?? "") !== "127.0.0.1:80") throw new Error("target");
-    if (head.count !== 0) throw new Error("head");
+    if (head.len() !== 0) throw new Error("head");
     await socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
     await socket.end();
 }
@@ -161,9 +163,9 @@ function responseHeaders(output: ServerResponse): void {
     output.setHeader("x-one", "yes");
     if ((output.getHeader("x-one") ?? "") !== "yes") throw new Error("header");
     output.setHeaderValues("x-list", ["a", "b"]);
-    if (output.getHeaderValues("x-list").count !== 2) throw new Error("values");
+    if (output.getHeaderValues("x-list").len() !== 2) throw new Error("values");
     output.appendHeader("x-list", "c");
-    if (output.getHeaderValues("x-list").count !== 3) throw new Error("append");
+    if (output.getHeaderValues("x-list").len() !== 3) throw new Error("append");
     output.removeHeader("x-one");
     if (output.getHeader("x-one") !== null) throw new Error("remove");
     output.setTimeout(30000);
@@ -198,10 +200,10 @@ async function requests(port: uint32): Task<void> {
 
 export async function main(): Task<void> {
     const server = createServer(new ServerOptions(), handle);
-    const started = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const stopped = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const start = copy(started);
-    const stop = copy(stopped);
+    const started = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const stopped = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const start = started.clone();
+    const stop = stopped.clone();
     const listening = server.onListening(move((): void => { start.value.store(true); }));
     const serverClose = server.onClose(move((): void => { stop.value.store(true); }));
     const fault = server.onError((e: Error): void => { throw new Error(e.message); });

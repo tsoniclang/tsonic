@@ -7,7 +7,7 @@ export function main(): void {
     const first = emitter.on("example", (value: string): void => { stdout().write("on " + value + "\n"); });
     const second = emitter.once("example", (value: string): void => { stdout().write("once " + value + "\n"); });
     const names = emitter.eventNames();
-    if (names.count !== 1 || names[0] !== "example") throw new Error("names");
+    if (names.len() !== 1 || names[0] !== "example") throw new Error("names");
     if (emitter.listenerCount("example") !== 2) throw new Error("count");
     const closing = new EventSubscription((): void => { stdout().write("detached\n"); });
     if (closing.isClosed()) throw new Error("early removal");

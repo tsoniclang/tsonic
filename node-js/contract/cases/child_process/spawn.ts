@@ -1,10 +1,11 @@
+import { startsWith } from "common:text";
 import { spawn, execFile, ExecFileOptions } from "node:child_process";
 import { environment, stdout } from "node:process";
 import { bytes as readBytes } from "node:stream/consumers";
 
 function expectBytes(actual: Slice<uint8>, expected: Slice<uint8>, label: string): void {
-    if (actual.count !== expected.count) throw new Error(label + " count");
-    for (let i: uint32 = 0; i < expected.count; i += 1) {
+    if (actual.len() !== expected.len()) throw new Error(label + " count");
+    for (let i: uint32 = 0; i < expected.len(); i += 1) {
         if (actual[i] !== expected[i]) throw new Error(label + " byte");
     }
 }
@@ -38,13 +39,13 @@ export async function main(): Task<void> {
         const child = spawn((environment().get("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "hello"]);
         const pid = child.pid;
         if (pid === null || pid <= 0) throw new Error("ok pid");
-        const input = copy(child.stdin);
-        const output = copy(child.stdout);
-        const errors = copy(child.stderr);
+        const input = child.stdin.clone();
+        const output = child.stdout.clone();
+        const errors = child.stderr.clone();
         if (input === null || output === null || errors === null) throw new Error("ok pipes");
         input.close();
-        const bytes = readBytes(copy(output));
-        const errorBytes = readBytes(copy(errors));
+        const bytes = readBytes(output.clone());
+        const errorBytes = readBytes(errors.clone());
         const data = await move(bytes);
         const errorData = await move(errorBytes);
         output.close();
@@ -62,13 +63,13 @@ export async function main(): Task<void> {
         const child = spawn((environment().get("TSONIC_TEST_NODE") ?? ""), ["./echo.mjs", "bad"]);
         const pid = child.pid;
         if (pid === null || pid <= 0) throw new Error("bad pid");
-        const input = copy(child.stdin);
-        const output = copy(child.stdout);
-        const errors = copy(child.stderr);
+        const input = child.stdin.clone();
+        const output = child.stdout.clone();
+        const errors = child.stderr.clone();
         if (input === null || output === null || errors === null) throw new Error("bad pipes");
         input.close();
-        const bytes = readBytes(copy(output));
-        const errorBytes = readBytes(copy(errors));
+        const bytes = readBytes(output.clone());
+        const errorBytes = readBytes(errors.clone());
         const data = await move(bytes);
         const errorData = await move(errorBytes);
         output.close();

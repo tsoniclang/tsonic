@@ -1,14 +1,15 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createInterface, ReadLineOptions } from "node:readline";
 import { ReadableSource } from "node:stream";
 import { setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";
 
 class PressureSource implements ReadableSource {
-    private readonly reads: Shared<Atomic<uint32>>;
+    private readonly reads: Rc<Atomic<uint32>>;
 
-    constructor(reads: Shared<Atomic<uint32>>) {
-        this.reads = copy(reads);
+    constructor(reads: Rc<Atomic<uint32>>) {
+        this.reads = reads.clone();
     }
 
     async read(): Task<uint8[] | null> {
@@ -28,7 +29,7 @@ class PressureSource implements ReadableSource {
 }
 
 async function check(stop: boolean): Task<void> {
-    const reads = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const reads = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
     const reader = createInterface(new ReadLineOptions(new PressureSource(reads)));
     const expected: string[] = ["alpha", "beta", "gamma", "delta"];
     let count: uint32 = 0;

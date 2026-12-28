@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { Writable, WritableSink } from "node:stream";
 import { stdout } from "node:process";
 

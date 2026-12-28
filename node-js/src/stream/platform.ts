@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { Readable } from "./readable";
 import { Writable } from "./writable";
 import { Duplex } from "./duplex";
@@ -18,18 +20,18 @@ export function adoptNative(native: NativeStream, owns: boolean): NativePort {
 }
 
 // The platform reports readiness only. A closed task must never pull the next chunk.
-export class StreamReader implements Copyable {
+export class StreamReader implements Clone {
     private readonly port: NativePort;
-    private readonly busy: Shared<Atomic<boolean>>;
+    private readonly busy: Rc<Atomic<boolean>>;
 
     constructor(port: NativePort) {
-        this.port = copy(port);
-        this.busy = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.port = port.clone();
+        this.busy = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
     }
 
     async read(): Task<uint8[] | null> {
-        const port = copy(this.port);
-        const busy = copy(this.busy);
+        const port = this.port.clone();
+        const busy = this.busy.clone();
         if (busy.value.load()) throw new Error("ERR_STREAM_BUSY: A read is already pending");
         busy.value.store(true);
         try {
@@ -75,7 +77,7 @@ export function writableFromNative(native: NativeStream): Writable {
 
 export function duplexFromNative(native: NativeStream): Duplex {
     const port = adoptNative(native, true);
-    return new Duplex(new NativeReadableSource(copy(port)), new NativeWritableSink(move(port)));
+    return new Duplex(new NativeReadableSource(port.clone()), new NativeWritableSink(move(port)));
 }
 
 export function transformFromNative(native: NativeStream): Transform {

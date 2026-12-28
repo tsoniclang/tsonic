@@ -1,4 +1,5 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { isEmpty } from "common:text";
+import { Copy } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { Readable } from "../stream/readable";
 import { Writable } from "../stream/writable";
@@ -68,7 +69,7 @@ function nullableUint32(value: float64 | null): uint32 | null {
     return converted;
 }
 
-export class WindowSize implements ImplicitlyCopyable {
+export class WindowSize implements Copy {
     readonly columns: uint32;
     readonly rows: uint32;
 
@@ -171,7 +172,7 @@ export class WriteStream implements WritableSink, StreamCompletion {
     }
 
     writable(): Writable {
-        return copy(this.output);
+        return this.output.clone();
     }
 
     onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {
@@ -208,7 +209,7 @@ export class ReadStream implements ReadableSource, StreamCompletion {
         const chunk = await this.source.read();
         if (chunk === null) {
             const tail = handle.decodeEnd();
-            if (tail.isEmpty) {
+            if (tail.isEmpty()) {
                 return null;
             }
             return tail;
@@ -247,7 +248,7 @@ export class ReadStream implements ReadableSource, StreamCompletion {
     }
 
     readable(): Readable {
-        return copy(this.source);
+        return this.source.clone();
     }
 
     onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {

@@ -1,3 +1,4 @@
+import { join, split } from "common:text";
 import {
     FormatOptions,
     formatParts,
@@ -26,7 +27,7 @@ export function indentConsoleText(text: string, indent: uint32): string {
     }
     let pieces: string[] = [];
     for (let i: uint32 = 0; i < indent; i += 1) {
-        pieces.add("  ");
+        pieces.push("  ");
     }
     const prefix = pieces.join("");
     return prefix + text.split("\n").join("\n" + prefix);

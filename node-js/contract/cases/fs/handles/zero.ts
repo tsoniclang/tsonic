@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import {
     OpenOptions,
     readFileSync,
@@ -48,9 +49,9 @@ export async function main(): Task<void> {
         if (await file.write("", null) !== 0) throw new Error("empty async string");
         if (await file.write(move(empty), null) !== 0) throw new Error("empty async bytes");
         const none = await file.read(null, 0);
-        if (none.count !== 0) throw new Error("zero async read");
+        if (none.len() !== 0) throw new Error("zero async read");
         const first = await file.read(null, 1);
-        if (first.count !== 1 || first[0] !== 65) throw new Error("cursor changed");
+        if (first.len() !== 1 || first[0] !== 65) throw new Error("cursor changed");
     } finally {
         file.closeSync();
     }

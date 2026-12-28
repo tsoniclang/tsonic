@@ -12,7 +12,7 @@ class FailingSource implements ReadableSource {
 
 export async function main(): Task<void> {
     const questionOutput = new PassThrough();
-    const questionSink = copy(questionOutput);
+    const questionSink = questionOutput.clone();
     let questionOptions = new ReadLineOptions(new FailingSource());
     questionOptions.output = move(questionOutput);
     const asker = createPromiseInterface(move(questionOptions));
@@ -27,7 +27,7 @@ export async function main(): Task<void> {
     questionSink.close();
 
     const linesOutput = new PassThrough();
-    const linesSink = copy(linesOutput);
+    const linesSink = linesOutput.clone();
     let linesOptions = new ReadLineOptions(new FailingSource());
     linesOptions.output = move(linesOutput);
     const reader = createInterface(move(linesOptions));

@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { startsWith, toBytes } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, connect, ClientHttp2Stream, ServerHttp2Stream, ClientSessionRequestOptions } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";
@@ -14,8 +16,8 @@ async function respond(stream: owned<ServerHttp2Stream>, request: owned<Headers>
     const timer = stream.onTimeout(timeout);
     const fault = stream.onError(failure);
     stream.onClose((): void => { stdout().write("server stream closed\n"); });
-    const received = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const mark = copy(received);
+    const received = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const mark = received.clone();
     const trailer = stream.onTrailers(move((fields: owned<Headers>): void => {
         mark.value.store((fields.get("x-done") ?? "") === "finished");
     }));
@@ -52,7 +54,7 @@ async function respond(stream: owned<ServerHttp2Stream>, request: owned<Headers>
     fault.close();
 }
 
-async function consume(stream: owned<Shared<ClientHttp2Stream>>): Task<void> {
+async function consume(stream: owned<Rc<ClientHttp2Stream>>): Task<void> {
     const headers = await stream.value.responseHeaders();
     if ((headers.get(":status") ?? "") !== "200") throw new Error("status");
     if ((headers.get("x-id") ?? "") !== `${stream.value.id()}`) throw new Error("stream id");
@@ -71,25 +73,25 @@ export async function main(): Task<void> {
     const listener = server.onStream(respond);
     const address = await server.listen(0, "127.0.0.1");
     const session = await connect(`http://127.0.0.1:${address.port}`);
-    const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
     {
         let headers = new Headers();
         headers.set(":method", "POST");
         headers.set(":path", "/bytes");
         const first = session.request(headers);
         await first.end("abcd".toBytes());
-        await consume(new Shared<ClientHttp2Stream>(move(first)));
+        await consume(new Rc<ClientHttp2Stream>(move(first)));
 
         headers.set(":path", "/values");
         let options = new ClientSessionRequestOptions();
         options.waitForTrailers = true;
         options.endStream = false;
-        const stream = new Shared<ClientHttp2Stream>(session.request(headers, options));
-        const mark = copy(closed);
+        const stream = new Rc<ClientHttp2Stream>(session.request(headers, options));
+        const mark = closed.clone();
         stream.value.onClose(move((): void => { mark.value.store(true); }));
         stream.value.onError(failure);
         stream.value.onTimeout(timeout);
-        const link = stream.weak();
+        const link = stream.downgrade();
         const send = stream.value.onWantTrailers(move((): void => {
             const live = link.upgrade();
             if (live === null) throw new Error("lost client");
@@ -104,7 +106,7 @@ export async function main(): Task<void> {
         await stream.value.write("ab");
         await stream.value.write("cd".toBytes());
         await stream.value.end();
-        await consume(copy(stream));
+        await consume(stream.clone());
         send.close();
     }
     await session.close();

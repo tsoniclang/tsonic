@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { Editor as HostEditor, HostEditorOptions } from "./platform-host.js";
 export { reportUncaught } from "./platform-host.js";
 export { observeTask } from "../events/transport";
@@ -12,7 +12,7 @@ export type EditorOptions = {
     tabSize: uint32 | null
 };
 
-export class Editor implements ImplicitlyCopyable {
+export class Editor implements Copy {
     private readonly handle: HostEditor;
 
     constructor(options: EditorOptions) {

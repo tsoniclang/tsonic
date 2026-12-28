@@ -22,7 +22,7 @@ class Stage implements StreamStage {
 
 export async function main(): Task<void> {
     const stream = compose(new Stage("a"), new Stage("b"), new Stage("c"));
-    const other = copy(stream);
+    const other = stream.clone();
     const wait = stream.read();
     try { other.close(); }
     catch (error) { stdout().write(" " + error.message + "\n"); }

@@ -1,4 +1,8 @@
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
+import { isEmpty, toBytes } from "common:text";
 import type { WritableSink } from "../stream/contracts";
 import { isPrematureClose, destroyedMessage } from "../stream/state";
 import { observeTask, reportUncaught } from "./platform";
@@ -20,7 +24,7 @@ export class Lines {
         this.error = null;
     }
 
-    count(): uint32 { return this.items.count - this.first; }
+    count(): uint32 { return this.items.len() - this.first; }
 
     take(this: mut<Lines>): string | null {
         if (this.count() === 0) return null;
@@ -43,28 +47,28 @@ class OutputQueue {
 // Rendering is synchronous. A sink may still be writing the previous prompt.
 export class Writer {
     readonly sink: origins<WritableSink, sink>;
-    readonly queue: Shared<Mutex<OutputQueue>>;
+    readonly queue: Rc<Mutex<OutputQueue>>;
 
     constructor(sink: owned<WritableSink>) {
         this.sink = move(sink);
-        this.queue = new Shared<Mutex<OutputQueue>>(new Mutex<OutputQueue>(new OutputQueue()));
+        this.queue = new Rc<Mutex<OutputQueue>>(new Mutex<OutputQueue>(new OutputQueue()));
     }
 }
 
-export function send(writer: owned<Shared<Writer>>, text: owned<string>, ended: Shared<Atomic<boolean>>): void {
-    if (text.isEmpty) return;
-    const queue = copy(writer.value.queue);
+export function send(writer: owned<Rc<Writer>>, text: owned<string>, ended: Rc<Atomic<boolean>>): void {
+    if (text.isEmpty()) return;
+    const queue = writer.value.queue.clone();
     {
-        using guard = queue.value.lock();
-        guard.value.entries.add(move(text));
+        let guard = queue.value.lock();
+        guard.value.entries.push(move(text));
         if (guard.value.active) return;
         guard.value.active = true;
     }
-    const finished = copy(ended);
+    const finished = ended.clone();
     const task = flush(move(writer));
     observeTask(move(task), move((error: Error): void => {
         {
-            using guard = queue.value.lock();
+            let guard = queue.value.lock();
             guard.value.entries.clear();
             guard.value.active = false;
         }
@@ -73,12 +77,12 @@ export function send(writer: owned<Shared<Writer>>, text: owned<string>, ended: 
     }));
 }
 
-async function flush(writer: owned<Shared<Writer>>): Task<void> {
+async function flush(writer: owned<Rc<Writer>>): Task<void> {
     while (true) {
         let text = "";
         {
-            using guard = writer.value.queue.value.lock();
-            if (guard.value.entries.count === 0) {
+            let guard = writer.value.queue.value.lock();
+            if (guard.value.entries.len() === 0) {
                 guard.value.active = false;
                 return;
             }

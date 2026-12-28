@@ -15,12 +15,12 @@ async function* fragments(): AsyncSequence<uint8[]> {
 export async function main(): Task<void> {
     const reader = Readable.from(fragments());
     if (reader.isDisturbed()) throw new Error("new reader");
-    const value = await text(copy(reader));
+    const value = await text(reader.clone());
     if (!reader.isDisturbed()) throw new Error("disturbed");
     stdout().write(value + "\n");
     const all = await bytes(Readable.from("𝄞"));
-    if (all.count !== 4 || all[0] !== 0xf0) throw new Error("encoding");
+    if (all.len() !== 4 || all[0] !== 0xf0) throw new Error("encoding");
     const empty = await bytes(Readable.from(""));
-    if (empty.count !== 0) throw new Error("empty data");
+    if (empty.len() !== 0) throw new Error("empty data");
     stdout().write("bytes\n");
 }

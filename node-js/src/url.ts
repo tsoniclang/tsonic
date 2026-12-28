@@ -1,3 +1,4 @@
+import { end, isEmpty, slice, start } from "common:text";
 import { URL, URLSearchParams, URLSearchParamsEntry } from "js:url";
 import {
     HostFormatFields,
@@ -47,7 +48,7 @@ export function format(url: LegacyUrl): string {
     let query: QueryRecord[] = [];
     if (url.query !== null) {
         for (const entry of url.query.entries()) {
-            query.add({ name: entry.name, value: entry.value });
+            query.push({ name: entry.name, value: entry.value });
         }
     }
     return formatLegacyNative({
@@ -66,7 +67,7 @@ export function parse(input: string, parseQueryString: boolean): LegacyUrl {
     let query: URLSearchParams | null = null;
     if (parseQueryString) {
         let pairs: URLSearchParamsEntry[] = [];
-        for (const row of parsed.query) pairs.add(new URLSearchParamsEntry(row.name, row.value));
+        for (const row of parsed.query) pairs.push(new URLSearchParamsEntry(row.name, row.value));
         query = new URLSearchParams(pairs);
     }
     return new LegacyUrl(
@@ -98,7 +99,7 @@ export function urlToHttpOptions(url: URL): HttpUrlOptions {
     const username = url.username();
     const password = url.password();
     let auth: string | null = null;
-    if (!username.isEmpty || !password.isEmpty) {
+    if (!username.isEmpty() || !password.isEmpty()) {
         auth = decodeAuthComponentNative(username) + ":" + decodeAuthComponentNative(password);
     }
     return new HttpUrlOptions(
@@ -111,9 +112,9 @@ export function urlToHttpOptions(url: URL): HttpUrlOptions {
 }
 
 function stripHostnameBrackets(hostname: string): string {
-    const from = hostname.start.after("[");
+    const from = hostname.start().after("[");
     if (from === null) return hostname;
-    return hostname.slice(from, hostname.end.previous() ?? hostname.end);
+    return hostname.slice(from, hostname.end().previous() ?? hostname.end());
 }
 
 function readQueryRecord(item: ReceivedQuery_Object): QueryRecord {
@@ -125,8 +126,8 @@ function readQueryRecord(item: ReceivedQuery_Object): QueryRecord {
 
 function readQueryRecordList(items: ReceivedQuery_Object[]): QueryRecord[] {
     let result: QueryRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readQueryRecord(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readQueryRecord(item));
     return move(result);
 }
 
@@ -156,8 +157,8 @@ function sendQueryRecord(item: QueryRecord): HostQueryRecord {
 
 function sendQueryRecordList(items: QueryRecord[]): HostQueryRecord[] {
     let result: HostQueryRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(sendQueryRecord(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(sendQueryRecord(item));
     return move(result);
 }
 

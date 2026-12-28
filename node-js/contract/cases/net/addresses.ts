@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { BlockList, SocketAddress, isIPv4, isIPv6 } from "node:net";
 import { stdout } from "node:process";
 
@@ -18,7 +19,7 @@ export function main(): void {
     if (!rules.check(address) || !isIPv4(address.address)) throw new Error("address");
     let names = rules.rules();
     names.clear();
-    if (rules.rules().count !== 3) throw new Error("alias");
+    if (rules.rules().len() !== 3) throw new Error("alias");
     if (!isIPv6("::ffff:192.0.2.1") || !rules.check("::ffff:192.0.2.1", "ipv6")) throw new Error("mapped");
     let networks = new BlockList();
     networks.addSubnet("::ffff:192.0.2.0", 120, "ipv6");

@@ -1,3 +1,4 @@
+import { isEmpty, startsWith } from "common:text";
 import { execFile, execFileSync } from "node:child_process";
 import { GlobOptions, globSync, utimesSync, createReadStream, createWriteStream, StreamOptions, WriteStreamOptions, writeFileSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -35,8 +36,8 @@ async function openFailure(): Task<void> {
     // A native read can finish before close. A pending read must fail.
     try {
         const bytes = await move(item);
-        if (bytes === null || bytes.count !== expected.count) throw new Error("incomplete read");
-        for (let i: uint32 = 0; i < expected.count; i += 1) {
+        if (bytes === null || bytes.len() !== expected.len()) throw new Error("incomplete read");
+        for (let i: uint32 = 0; i < expected.len(); i += 1) {
             if (bytes[i] !== expected[i]) throw new Error("wrong bytes");
         }
     }
@@ -99,14 +100,14 @@ async function pipeRanges(): Task<void> {
     catch (error) { if (!error.message.startsWith("ESPIPE:")) throw move(error); }
     finally { sink.close(); }
     const received = await move(reader);
-    if ((received.exitCode ?? -1) !== 0 || !received.stdout.isEmpty) throw new Error("pipe received bytes");
+    if ((received.exitCode ?? -1) !== 0 || !received.stdout.isEmpty()) throw new Error("pipe received bytes");
 }
 
 export async function main(): Task<void> {
     await encodingsAndDefaults();
     let input = new StreamOptions();
     const found = globSync("*.txt", new GlobOptions());
-    if (found.count !== 2) throw new Error("glob count");
+    if (found.len() !== 2) throw new Error("glob count");
     if (!((found[0] === "fresh.txt" && found[1] === "data.txt") ||
         (found[0] === "data.txt" && found[1] === "fresh.txt"))) throw new Error("glob defaults");
     try {
@@ -116,7 +117,7 @@ export async function main(): Task<void> {
         if (!error.message.startsWith("ERR_INVALID_ARG_VALUE:")) throw move(error);
     }
     try {
-        const zero = float64(found.count - 2);
+        const zero = float64(found.len() - 2);
         utimesSync("data.txt", zero / zero, 0.0);
         throw new Error("accepted nonfinite time");
     } catch (error) {

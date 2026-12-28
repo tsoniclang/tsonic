@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import {
     OpenOptions,
     appendFileSync,
@@ -13,7 +14,7 @@ import { stdout } from "node:process";
 
 function fileContents(path: string): void {
     const bytes = readFileSync(path);
-    if (bytes.count !== 3 || bytes[0] !== 0x5A || bytes[1] !== 0x42 || bytes[2] !== 0x78) throw new Error("file bytes");
+    if (bytes.len() !== 3 || bytes[0] !== 0x5A || bytes[1] !== 0x42 || bytes[2] !== 0x78) throw new Error("file bytes");
     const text = readFileSync(path, "utf8");
     if (text !== "ZBx") throw new Error("file text");
     stdout().write("bytes " + text + "\n");

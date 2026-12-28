@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
 import { Readable, ReadableSource, Writable, WritableSink, Duplex, Transform, PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
@@ -24,23 +25,23 @@ class Sink implements WritableSink {
 
 function takeReader(): Readable {
     const initial = new Readable(new Source());
-    return copy(initial);
+    return initial.clone();
 }
 
 function takeWriter(): Writable {
     const initial = new Writable(new Sink());
-    return copy(initial);
+    return initial.clone();
 }
 
 function takeDuplex(): Duplex {
     const initial = new Duplex(new Source(), new Sink());
-    return copy(initial);
+    return initial.clone();
 }
 
 export async function main(): Task<void> {
     {
         const read = takeReader();
-        const other = copy(read);
+        const other = read.clone();
         const data = await read.read();
         if (data === null || data[0] !== 65 || !other.isDisturbed()) throw new Error("read");
         const eof = await other.read();
@@ -49,7 +50,7 @@ export async function main(): Task<void> {
     }
     {
         const write = takeWriter();
-        const other = copy(write);
+        const other = write.clone();
         await write.write("A");
         await other.end();
         await write.end();
@@ -64,7 +65,7 @@ export async function main(): Task<void> {
     }
     {
         const duplex = takeDuplex();
-        const other = copy(duplex);
+        const other = duplex.clone();
         const a = await duplex.read();
         const b = await other.read();
         if (a === null || b !== null) throw new Error("duplex");
@@ -74,7 +75,7 @@ export async function main(): Task<void> {
     }
     {
         const transform = new Transform(takeDuplex());
-        const other = copy(transform);
+        const other = transform.clone();
         if (transform.isClosed()) throw new Error("duplex adapter closed");
         const a = await transform.read();
         const b = await other.read();
@@ -85,7 +86,7 @@ export async function main(): Task<void> {
     }
     {
         const pass = new PassThrough();
-        const other = copy(pass);
+        const other = pass.clone();
         const pending = pass.write("A");
         const data = await other.read();
         if (data === null || data[0] !== 65) throw new Error("buffer");

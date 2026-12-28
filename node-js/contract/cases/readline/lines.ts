@@ -1,4 +1,4 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
 import { createInterface as createReadline } from "node:readline";
 import { PassThrough, ReadableSource } from "node:stream";
 import { stdout } from "node:process";
@@ -41,7 +41,7 @@ class ChunkedSource implements ReadableSource {
 
 export async function main(): Task<void> {
     const readlineOut = new PassThrough();
-    const readlineOutHandle = copy(readlineOut);
+    const readlineOutHandle = readlineOut.clone();
     const readline = createReadline(new ChunkedSource(), move(readlineOut));
     stdout().write("readline\n");
     let readlineLines = readline.lines();
@@ -52,7 +52,7 @@ export async function main(): Task<void> {
     readlineOutHandle.close();
 
     const promisedOut = new PassThrough();
-    const promisedOutHandle = copy(promisedOut);
+    const promisedOutHandle = promisedOut.clone();
     const promised = createReadline(new ChunkedSource(), move(promisedOut));
     stdout().write("promises\n");
     let promisedLines = promised.lines();

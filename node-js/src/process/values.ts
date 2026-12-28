@@ -1,3 +1,4 @@
+import { contains } from "common:text";
 export class WarningOptions {
     type: string | null;
     code: string | null;

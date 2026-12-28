@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, connect, Socket } from "node:net";
 import { EventEmitter, once } from "node:events";
 import { text } from "node:stream/consumers";
@@ -6,7 +8,7 @@ import { createServer as httpServer, IncomingMessage, ServerResponse, RequestOpt
 import { setImmediate as turn, setTimeout as wait } from "node:timers/promises";
 import { stdout } from "node:process";
 
-async function observe(task: owned<Task<void>>, done: owned<Shared<Atomic<boolean>>>): Task<void> {
+async function observe(task: owned<Task<void>>, done: owned<Rc<Atomic<boolean>>>): Task<void> {
     await move(task);
     done.value.store(true);
 }
@@ -22,8 +24,8 @@ async function drainTcp(): Task<void> {
     const client = await connect(address.port, "127.0.0.1");
     if (((await client.readText()) ?? "") !== "a") throw new Error("first byte");
     const closing = server.close();
-    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const waiting = observe(server.closed(), copy(done));
+    const done = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const waiting = observe(server.closed(), done.clone());
     await wait(5);
     const early = done.value.load();
     await client.write("resume");
@@ -35,8 +37,8 @@ async function drainTcp(): Task<void> {
 }
 
 async function drainHttp(): Task<void> {
-    const gate = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const resume = copy(gate);
+    const gate = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const resume = gate.clone();
     const server = httpServer(move(async (input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> => {
         const paused = once(resume.value, "resume");
         await output.write("first");
@@ -47,8 +49,8 @@ async function drainHttp(): Task<void> {
     const client = get(new RequestOptions("127.0.0.1", address.port));
     const response = await client.response();
     const closing = server.close();
-    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const waiting = observe(server.closed(), copy(done));
+    const done = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const waiting = observe(server.closed(), done.clone());
     await wait(5);
     const early = done.value.load();
     gate.value.emit("resume", "finish");
@@ -82,8 +84,8 @@ async function reopen(named: boolean): Task<void> {
 
 async function checkBusyPort(port: uint32): Task<void> {
     const other = createServer();
-    const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const seen = copy(count);
+    const count = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const seen = count.clone();
     const listener = other.onError(move((error: Error): void => {
         if (error.message.startsWith("EADDRINUSE:")) seen.value.store(seen.value.load() + 1);
     }));
@@ -106,8 +108,8 @@ export async function main(): Task<void> {
     await server.closed();
     const address = await server.listen(0, "127.0.0.1");
     await checkBusyPort(address.port);
-    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const first = observe(server.closed(), copy(done));
+    const done = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const first = observe(server.closed(), done.clone());
     const second = server.closed();
     await wait(5);
     if (done.value.load() || server.address() === null) throw new Error("wait ended early");

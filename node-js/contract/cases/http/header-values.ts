@@ -12,8 +12,8 @@ function expectText(actual: string | null, expected: string | null, label: strin
 }
 
 function expectList(actual: string[], expected: string[]): void {
-    if (actual.count !== expected.count) throw new Error("header count");
-    for (let i: uint32 = 0; i < actual.count; i += 1) {
+    if (actual.len() !== expected.len()) throw new Error("header count");
+    for (let i: uint32 = 0; i < actual.len(); i += 1) {
         if (actual[i] !== expected[i]) throw new Error("header value");
     }
 }
@@ -28,17 +28,17 @@ async function respond(input: owned<IncomingMessage>, output: owned<ServerRespon
 function copiedHeaderValues(): void {
     let headers = new Headers();
     let dup: string[] = [];
-    dup.add("d");
-    dup.add("d");
+    dup.push("d");
+    dup.push("d");
     headers.setValues("X-Dup", dup);
-    dup.add("ignored");
+    dup.push("ignored");
     let dupExpected: string[] = [];
-    dupExpected.add("d");
-    dupExpected.add("d");
+    dupExpected.push("d");
+    dupExpected.push("d");
     expectList(headers.getValues("x-DUP"), dupExpected);
     let leakedHeaders = headers.getValues("X-dup");
     expectList(leakedHeaders, dupExpected);
-    leakedHeaders.add("bad");
+    leakedHeaders.push("bad");
     expectList(headers.getValues("x-dup"), dupExpected);
 }
 
@@ -52,32 +52,32 @@ export async function main(): Task<void> {
     let req = request(options);
 
     let mixed: string[] = [];
-    mixed.add("first");
-    mixed.add("second");
+    mixed.push("first");
+    mixed.push("second");
     req.setHeaderValues("X-Mixed", mixed);
-    mixed.add("ignored");
+    mixed.push("ignored");
     req.appendHeader("x-mixed", "third");
     let expectedMixed: string[] = [];
-    expectedMixed.add("first");
-    expectedMixed.add("second");
-    expectedMixed.add("third");
+    expectedMixed.push("first");
+    expectedMixed.push("second");
+    expectedMixed.push("third");
     expectList(req.getHeaderValues("x-MIXED"), expectedMixed);
     expectText(req.getHeader("x-mIxEd"), "first", "getHeader mixed");
 
     let exposed = req.getHeaderValues("X-Mixed");
     expectList(exposed, expectedMixed);
-    exposed.add("bad");
+    exposed.push("bad");
     expectList(req.getHeaderValues("x-mixed"), expectedMixed);
 
     req.setHeader("X-Single", "alpha");
     expectText(req.getHeader("x-single"), "alpha", "setHeader");
     let single: string[] = [];
-    single.add("alpha");
+    single.push("alpha");
     expectList(req.getHeaderValues("X-SINGLE"), single);
 
     let keep: string[] = [];
-    keep.add("k1");
-    keep.add("k2");
+    keep.push("k1");
+    keep.push("k2");
     req.setHeaderValues("X-Keep", keep);
     req.setHeader("X-Remove", "drop");
     expectText(req.getHeader("x-remove"), "drop", "before remove");

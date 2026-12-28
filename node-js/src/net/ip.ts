@@ -1,6 +1,7 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { characterCount, contains, fromCode, isEmpty, split, startsWith } from "common:text";
+import { Copy } from "lang:capabilities";
 
-export class IPv6Address implements ImplicitlyCopyable {
+export class IPv6Address implements Copy {
     readonly w0: uint32;
     readonly w1: uint32;
     readonly w2: uint32;
@@ -34,18 +35,18 @@ export function isIP(input: string): int32 {
 
 export function parseIPv4(text: string): uint32 | null {
     const parts = text.split(".");
-    if (parts.count !== 4) {
+    if (parts.len() !== 4) {
         return null;
     }
     let value: uint32 = 0;
     for (const part of parts) {
-        if (part.isEmpty) {
+        if (part.isEmpty()) {
             return null;
         }
-        if (part.characterCount > 3) {
+        if (part.characterCount() > 3) {
             return null;
         }
-        if (part.characterCount > 1 && part.startsWith("0")) {
+        if (part.characterCount() > 1 && part.startsWith("0")) {
             return null;
         }
         for (const character of part) {
@@ -64,7 +65,7 @@ export function parseIPv4(text: string): uint32 | null {
 }
 
 function parseHexGroup(part: string): uint32 | null {
-    if (part.isEmpty || part.characterCount > 4) {
+    if (part.isEmpty() || part.characterCount() > 4) {
         return null;
     }
     let value: uint32 = 0;
@@ -87,32 +88,32 @@ function parseHexGroup(part: string): uint32 | null {
 
 function parseIPv6Groups(text: string, allowIPv4: boolean): uint32[] | null {
     let groups: uint32[] = [];
-    if (text.isEmpty) {
+    if (text.isEmpty()) {
         return move(groups);
     }
     const parts = text.split(":");
     let index: uint32 = 0;
-    while (index < parts.count) {
+    while (index < parts.len()) {
         const part = parts[index];
-        if (part.isEmpty) {
+        if (part.isEmpty()) {
             return null;
         }
         if (part.contains(".")) {
-            if (!allowIPv4 || index !== parts.count - 1) {
+            if (!allowIPv4 || index !== parts.len() - 1) {
                 return null;
             }
             const v4 = parseIPv4(part);
             if (v4 === null) {
                 return null;
             }
-            groups.add(v4 >> 16);
-            groups.add(v4 & 65535);
+            groups.push(v4 >> 16);
+            groups.push(v4 & 65535);
         } else {
             const group = parseHexGroup(part);
             if (group === null) {
                 return null;
             }
-            groups.add(group);
+            groups.push(group);
         }
         index += 1;
     }
@@ -130,9 +131,9 @@ function packIPv6(groups: uint32[]): IPv6Address {
 export function parseIPv6(text: string): IPv6Address | null {
     let body = text;
     const zoneParts = body.split("%");
-    if (zoneParts.count === 2) {
+    if (zoneParts.len() === 2) {
         const zone = zoneParts[1];
-        if (zone.isEmpty) return null;
+        if (zone.isEmpty()) return null;
         for (const character of zone) {
             const code = character.code;
             if (code === 45 || code === 46 || code === 58) continue;
@@ -142,19 +143,19 @@ export function parseIPv6(text: string): IPv6Address | null {
             return null;
         }
         body = zoneParts[0];
-    } else if (zoneParts.count > 2) {
+    } else if (zoneParts.len() > 2) {
         return null;
     }
-    if (body.isEmpty) {
+    if (body.isEmpty()) {
         return null;
     }
     const halves = body.split("::");
-    if (halves.count > 2) {
+    if (halves.len() > 2) {
         return null;
     }
-    if (halves.count === 1) {
+    if (halves.len() === 1) {
         const only = parseIPv6Groups(halves[0], true);
-        if (only === null || only.count !== 8) {
+        if (only === null || only.len() !== 8) {
             return null;
         }
         return packIPv6(only);
@@ -167,21 +168,21 @@ export function parseIPv6(text: string): IPv6Address | null {
     if (right === null) {
         return null;
     }
-    const explicit = left.count + right.count;
+    const explicit = left.len() + right.len();
     if (explicit > 7) {
         return null;
     }
     let all: uint32[] = [];
     for (const group of left) {
-        all.add(group);
+        all.push(group);
     }
     let zeros: uint32 = 8 - explicit;
     while (zeros > 0) {
-        all.add(0);
+        all.push(0);
         zeros -= 1;
     }
     for (const group of right) {
-        all.add(group);
+        all.push(group);
     }
     return packIPv6(all);
 }
@@ -192,7 +193,7 @@ function hexGroup(group: uint32): string {
     let text = "";
     while (value !== 0) {
         const digit = value & 15;
-        const character = string.fromCode(digit < 10 ? 48 + digit : 87 + digit);
+        const character = fromCode(digit < 10 ? 48 + digit : 87 + digit);
         if (character === null) throw new Error("An IPv6 digit must be ASCII");
         text = character + text;
         value = value >> 4;

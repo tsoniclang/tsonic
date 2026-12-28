@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { OpenOptions, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { stdout } from "node:process";
@@ -39,7 +40,7 @@ export async function main(): Task<void> {
         const wrote = await rw.write("Z", 1);
         if (wrote !== 1) throw new Error("r+ write");
         const bytes = await rw.read(0, 4);
-        if (bytes.count !== 4 || bytes[0] !== 0x4C || bytes[1] !== 0x5A || bytes[2] !== 0x4E || bytes[3] !== 0x47) throw new Error("r+ read");
+        if (bytes.len() !== 4 || bytes[0] !== 0x4C || bytes[1] !== 0x5A || bytes[2] !== 0x4E || bytes[3] !== 0x47) throw new Error("r+ read");
         await rw.close();
         if (readFileSync(path, "utf8") !== "LZNG") throw new Error("r+ text");
         stdout().write("r+ positioning\n");
@@ -67,7 +68,7 @@ export async function main(): Task<void> {
 
         const readOnly = await open(path);
         const one = await readOnly.read(0, 1);
-        if (one.count !== 1 || one[0] !== 0x4D) throw new Error("default open read");
+        if (one.len() !== 1 || one[0] !== 0x4D) throw new Error("default open read");
         await readOnly.close();
         stdout().write("default open\n");
         const text = readFileSync(path, "utf8");

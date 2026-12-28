@@ -1,4 +1,7 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Map } from "common:collections";
+import { Rc } from "common:rc";
 import { execFile, execFileBytes, spawn, spawnSync, SpawnSyncOptions } from "node:child_process";
 import { stdout } from "node:process";
 
@@ -39,20 +42,20 @@ export async function main(): Task<void> {
     }
     const sync = spawnSync("./absent");
     if (sync.pid !== null || sync.status !== null || sync.signal !== null) throw new Error("spawnSync missing status");
-    if (sync.stdout.count !== 0 || sync.stderr.count !== 0) throw new Error("spawnSync missing bytes");
+    if (sync.stdout.len() !== 0 || sync.stderr.len() !== 0) throw new Error("spawnSync missing bytes");
     if ((sync.errorCode ?? "") !== "ENOENT") throw new Error("spawnSync missing code");
     stdout().write("spawnSync missing\n");
     const child = spawn("./absent");
-    const notified = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const mark = copy(notified);
+    const notified = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const mark = notified.clone();
     const token = child.onError(move((error: Error): void => {
         mark.value.store(error.message.startsWith("ENOENT:"));
     }));
-    const input = copy(child.stdin);
+    const input = child.stdin.clone();
     if (input !== null) input.close();
-    const output = copy(child.stdout);
+    const output = child.stdout.clone();
     if (output !== null) output.close();
-    const errors = copy(child.stderr);
+    const errors = child.stderr.clone();
     if (errors !== null) errors.close();
     try {
         await child.wait();

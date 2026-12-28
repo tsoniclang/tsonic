@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { Worker, WorkerOptions, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { argv, stdout, stdin, exit as exitProcess, abort, setuid, setgid, seteuid, setegid, setgroups, initgroups } from "node:process";
 import { EventEmitter, once } from "node:events";
@@ -62,8 +64,8 @@ async function workerInput(): Task<void> {
 }
 
 async function parent(): Task<void> {
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const exitLink = signal.weak();
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const exitLink = signal.downgrade();
     let options = new WorkerOptions();
     options.workerData = "stdout from worker";
     options.stdout = true;
@@ -78,7 +80,7 @@ async function parent(): Task<void> {
     const bytes: uint8[] = [102, 114, 111, 109, 32, 112, 97, 114, 101, 110, 116, 226];
     await worker.stdin.write(move(bytes));
     await worker.stdin.end();
-    const output = await text(copy(worker.stdout));
+    const output = await text(worker.stdout.clone());
     const code = await move(done);
     if (code !== "ok" || output !== "stdout from worker") throw new Error("exit");
     exit.close();
@@ -106,7 +108,7 @@ async function parent(): Task<void> {
         if (!error.message.startsWith("ERR_WORKER_ALREADY_TERMINATED")) throw move(error);
     }
     stdout().write(output + "\n");
-    const errorLink = signal.weak();
+    const errorLink = signal.downgrade();
     const missing = new Worker("./absent.mjs");
     const fail = missing.onError(move((error: Error): void => {
         const live = errorLink.upgrade();

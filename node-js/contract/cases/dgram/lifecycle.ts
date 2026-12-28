@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { createSocket } from "node:dgram";
 import { stdout } from "node:process";
 

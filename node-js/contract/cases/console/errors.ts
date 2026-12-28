@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { Console, ConsoleOptions } from "node:console";
 import { PassThrough, Writable } from "node:stream";
 import { stdout } from "node:process";
@@ -14,10 +15,10 @@ export async function main(): Task<void> {
     }
 
     const closedOut = new PassThrough();
-    const closedWriter = new Writable(copy(closedOut));
+    const closedWriter = new Writable(closedOut.clone());
     let closedOptions = new ConsoleOptions();
-    closedOptions.stdout = copy(closedWriter);
-    closedOptions.stderr = copy(closedWriter);
+    closedOptions.stdout = closedWriter.clone();
+    closedOptions.stderr = closedWriter.clone();
     closedOptions.colorMode = "never";
     closedOptions.ignoreErrors = false;
     const closedConsole = new Console(closedOptions);
@@ -33,10 +34,10 @@ export async function main(): Task<void> {
     closedOut.close();
 
     const ignoredOut = new PassThrough();
-    const ignoredWriter = new Writable(copy(ignoredOut));
+    const ignoredWriter = new Writable(ignoredOut.clone());
     let ignoredOptions = new ConsoleOptions();
-    ignoredOptions.stdout = copy(ignoredWriter);
-    ignoredOptions.stderr = copy(ignoredWriter);
+    ignoredOptions.stdout = ignoredWriter.clone();
+    ignoredOptions.stderr = ignoredWriter.clone();
     ignoredOptions.colorMode = "never";
     ignoredOptions.ignoreErrors = true;
     const ignoredConsole = new Console(ignoredOptions);

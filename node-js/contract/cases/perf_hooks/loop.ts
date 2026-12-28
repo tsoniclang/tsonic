@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { eventLoopUtilization } from "node:perf_hooks";
 import { IntervalHistogram, EventLoopUtilization, monitorEventLoopDelay } from "node:perf_hooks";
 import { performance } from "js:performance";

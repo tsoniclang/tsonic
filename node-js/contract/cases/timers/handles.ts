@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { setTimeout, setImmediate, setInterval } from "js:timers";
 import { setTimeout as delay, setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";
@@ -30,8 +31,8 @@ export async function main(): Task<void> {
     next.ref();
     next.unref();
     if (next.hasRef()) throw new Error("late ref");
-    const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const observed = copy(count);
+    const count = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const observed = count.clone();
     const live = setInterval(move((): void => { observed.value.store(observed.value.load() + 1); }), 1);
     while (count.value.load() < 2) await delay(2);
     if (live.isClosed()) throw new Error("interval stopped");

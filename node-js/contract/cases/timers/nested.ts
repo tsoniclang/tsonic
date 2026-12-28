@@ -1,20 +1,22 @@
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { EventEmitter, once } from "node:events";
 import { setInterval, setTimeout, Timer } from "js:timers";
 import { stdout } from "node:process";
 
 class Finisher {
-    private readonly emitter: Shared<EventEmitter<string>>;
+    private readonly emitter: Rc<EventEmitter<string>>;
 
-    constructor(emitter: Shared<EventEmitter<string>>) {
-        this.emitter = copy(emitter);
+    constructor(emitter: Rc<EventEmitter<string>>) {
+        this.emitter = emitter.clone();
     }
 
     @drop
     release(this: mut<Finisher>): void {
         try {
-            const target = copy(this.emitter);
+            const target = this.emitter.clone();
             setTimeout(move((): void => {
                 stdout().write("drop\n");
                 target.value.emit("done", "done");
@@ -28,13 +30,13 @@ class IntervalState {
     constructor() { this.timer = null; }
 }
 
-function interval(done: Shared<EventEmitter<string>>, last: boolean): void {
-    const current = new Shared<Mutex<IntervalState>>(new Mutex<IntervalState>(new IntervalState()));
-    const self = copy(current);
-    const finish = copy(done);
+function interval(done: Rc<EventEmitter<string>>, last: boolean): void {
+    const current = new Rc<Mutex<IntervalState>>(new Mutex<IntervalState>(new IntervalState()));
+    const self = current.clone();
+    const finish = done.clone();
     const timer = setInterval(move((): void => {
         {
-            using lock = self.value.lock();
+            let lock = self.value.lock();
             if (lock.value.timer === null) throw new Error("missing interval");
             lock.value.timer.cancel();
         }
@@ -46,12 +48,12 @@ function interval(done: Shared<EventEmitter<string>>, last: boolean): void {
             interval(finish, true);
         }
     }), 1);
-    using lock = current.value.lock();
+    let lock = current.value.lock();
     lock.value.timer = move(timer);
 }
 
-function rearm(done: Shared<EventEmitter<string>>, remaining: uint32): void {
-    const next = copy(done);
+function rearm(done: Rc<EventEmitter<string>>, remaining: uint32): void {
+    const next = done.clone();
     setTimeout(move((): void => {
         stdout().write("rearm\n");
         if (remaining > 0) rearm(next, remaining - 1);
@@ -59,10 +61,10 @@ function rearm(done: Shared<EventEmitter<string>>, remaining: uint32): void {
     }), 1);
 }
 
-function nested(done: Shared<EventEmitter<string>>): void {
-    const next = copy(done);
+function nested(done: Rc<EventEmitter<string>>): void {
+    const next = done.clone();
     setTimeout(move((): void => {
-        const finish = copy(next);
+        const finish = next.clone();
         setTimeout(move((): void => {
             stdout().write("inner timeout\n");
             rearm(finish, 2);
@@ -71,7 +73,7 @@ function nested(done: Shared<EventEmitter<string>>): void {
 }
 
 export async function main(): Task<void> {
-    const emitter = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const emitter = new Rc<EventEmitter<string>>(new EventEmitter<string>());
     const done = once(emitter.value, "done");
 
     nested(emitter);

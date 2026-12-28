@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { watch } from "node:fs/promises";
 import { writeFileSync, WatchOptions } from "node:fs";
 import { platform, stdout } from "node:process";

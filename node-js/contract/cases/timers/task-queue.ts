@@ -19,22 +19,22 @@ class Runner {
     private readonly limit: uint32;
     constructor(limit: uint32) { this.waiting = []; this.limit = limit; }
 
-    add(this: mut<Runner>, job: owned<Job>): void { this.waiting.add(move(job)); }
+    add(this: mut<Runner>, job: owned<Job>): void { this.waiting.push(move(job)); }
 
     // Runs all jobs, at most `limit` at a time, and gives the results in the order of the jobs.
     async finish(this: owned<Runner>): Task<string[]> {
         let results: string[] = [];
         let running: Task<string>[] = [];
-        while (this.waiting.count > 0 || running.count > 0) {
-            while (running.count < this.limit && this.waiting.count > 0) {
-                running.add(this.waiting.remove(0).run());
+        while (this.waiting.len() > 0 || running.len() > 0) {
+            while (running.len() < this.limit && this.waiting.len() > 0) {
+                running.push(this.waiting.remove(0).run());
             }
             const first = running.remove(0);
             try {
                 const result = await move(first);
-                results.add(result);
+                results.push(result);
             } catch (error) {
-                results.add(error.message);
+                results.push(error.message);
             }
         }
         return move(results);

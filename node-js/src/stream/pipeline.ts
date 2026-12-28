@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { ReadableSource, WritableSink, StreamStage, StreamCompletion } from "./contracts";
 import { chooseError } from "./state";
 
@@ -31,7 +32,7 @@ class Chain implements Transfers {
     }
 
     links(): uint32 {
-        return this.stages.count + 1;
+        return this.stages.len() + 1;
     }
 
     read(link: uint32): Task<uint8[] | null> {
@@ -40,12 +41,12 @@ class Chain implements Transfers {
     }
 
     write(link: uint32, data: owned<uint8[]>): Task<void> {
-        if (link === this.stages.count) return this.destination.write(move(data));
+        if (link === this.stages.len()) return this.destination.write(move(data));
         return this.stages[link].write(move(data));
     }
 
     end(link: uint32): Task<void> {
-        if (link === this.stages.count) return this.destination.end();
+        if (link === this.stages.len()) return this.destination.end();
         return this.stages[link].end();
     }
 
@@ -56,15 +57,15 @@ class Chain implements Transfers {
         try {
             this.destination.close();
         } catch (error) {
-            failure = copy(error.message);
+            failure = error.message;
         }
-        let next = this.stages.count;
+        let next = this.stages.len();
         while (next > 0) {
             next -= 1;
             try {
                 this.stages[next].close();
             } catch (error) {
-                failure = copy(error.message);
+                failure = error.message;
             }
         }
         this.source.close();
@@ -72,7 +73,7 @@ class Chain implements Transfers {
     }
 }
 
-async function forward<T extends Transfers>(chain: owned<Shared<T>>, link: uint32): Task<void> {
+async function forward<T extends Transfers>(chain: owned<Rc<T>>, link: uint32): Task<void> {
     try {
         while (true) {
             const chunk = await chain.value.read(link);
@@ -89,17 +90,17 @@ async function forward<T extends Transfers>(chain: owned<Shared<T>>, link: uint3
     }
 }
 
-export async function transfer<T extends Transfers>(chain: owned<Shared<T>>): Task<void> {
+export async function transfer<T extends Transfers>(chain: owned<Rc<T>>): Task<void> {
     let tasks: Task<void>[] = [];
     try {
         let link = chain.value.links();
         while (link > 0) {
             link -= 1;
-            tasks.add(forward(copy(chain), link));
+            tasks.push(forward(chain.clone(), link));
         }
         let failure: string | null = null;
-        while (tasks.count > 0) {
-            const task = tasks.remove(tasks.count - 1);
+        while (tasks.len() > 0) {
+            const task = tasks.remove(tasks.len() - 1);
             try {
                 await move(task);
             } catch (error) {
@@ -112,9 +113,9 @@ export async function transfer<T extends Transfers>(chain: owned<Shared<T>>): Ta
     }
 }
 
-async function runPipeline(chain: owned<Shared<Chain>>): Task<void> {
+async function runPipeline(chain: owned<Rc<Chain>>): Task<void> {
     try {
-        await transfer(copy(chain));
+        await transfer(chain.clone());
     } finally {
         chain.value.close();
     }
@@ -139,7 +140,7 @@ export function pipeline(
     stages: owned<StreamStage[]>,
     destination: owned<WritableSink>
 ): Task<void> {
-    return runPipeline(new Shared<Chain>(new Chain(move(source), move(stages), move(destination))));
+    return runPipeline(new Rc<Chain>(new Chain(move(source), move(stages), move(destination))));
 }
 
 export async function finished(stream: owned<StreamCompletion>): Task<void> {

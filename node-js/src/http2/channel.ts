@@ -1,5 +1,8 @@
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { isEmpty, toBytes } from "common:text";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex } from "lang:threads";
+
 import { uint32From } from "common:numbers/exact";
 import {
     HostHeaderSnapshot_Object,
@@ -72,36 +75,36 @@ export class Http2StreamCore {
     private readonly native: StreamPlatform;
     private readonly port: NativePort;
     private readonly reader: StreamReader;
-    private readonly decoder: Shared<Mutex<StringDecoder>>;
+    private readonly decoder: Rc<Mutex<StringDecoder>>;
 
     constructor(native: StreamPlatform) {
         this.native = native;
         const port = adoptNative(http2Stream(native), true);
-        this.port = copy(port);
+        this.port = port.clone();
         this.reader = new StreamReader(move(port));
-        this.decoder = new Shared<Mutex<StringDecoder>>(new Mutex<StringDecoder>(new StringDecoder()));
+        this.decoder = new Rc<Mutex<StringDecoder>>(new Mutex<StringDecoder>(new StringDecoder()));
     }
 
     read(): Task<uint8[] | null> { return this.reader.read(); }
 
     async readText(): Task<string | null> {
-        const reader = copy(this.reader);
-        const decoder = copy(this.decoder);
+        const reader = this.reader.clone();
+        const decoder = this.decoder.clone();
         const chunk = await reader.read();
         if (chunk === null) {
             let tail = "";
             {
-                using guard = decoder.value.lock();
+                let guard = decoder.value.lock();
                 tail = guard.value.end();
             }
-            if (tail.isEmpty) {
+            if (tail.isEmpty()) {
                 return null;
             }
             return tail;
         }
         let text = "";
         {
-            using guard = decoder.value.lock();
+            let guard = decoder.value.lock();
             text = guard.value.write(chunk);
         }
         return text;
@@ -117,14 +120,14 @@ export class Http2StreamCore {
     end(): Task<void> { return endNative(this.port); }
 
     async endText(data: string): Task<void> {
-        const port = copy(this.port);
+        const port = this.port.clone();
         const bytes = data.toBytes();
         await writeNative(port, move(bytes));
         await endNative(port);
     }
 
     async endBytes(data: owned<uint8[]>): Task<void> {
-        const port = copy(this.port);
+        const port = this.port.clone();
         await writeNative(port, move(data));
         await endNative(port);
     }
@@ -145,7 +148,7 @@ export class Http2StreamCore {
     setTimeout(milliseconds: uint32): void { setStreamTimeout(this.native, milliseconds); }
 
     values(): AsyncSequence<uint8[]> {
-        return streamValues(copy(this.port), copy(this.reader));
+        return streamValues(this.port.clone(), this.reader.clone());
     }
 
     finished(): Task<void> { return finishedStream(this.native); }

@@ -1,7 +1,8 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
-import { Position } from "lang:text";
+import { Map } from "common:collections";
+import { Position, end, find, offset16, slice, start as textStart, startsWith } from "common:text";
+import { Copy } from "lang:capabilities";
 
-export class ParseArgsOption implements ImplicitlyCopyable {
+export class ParseArgsOption implements Copy {
     type: string;
     short: string | null;
     multiple: boolean | null;
@@ -42,7 +43,7 @@ export class ParseArgsResult {
 
     get(name: string): string | null {
         const items = this.values.get(name);
-        if (items === null || items.count === 0) {
+        if (items === null || items.len() === 0) {
             return null;
         }
         return items[0];
@@ -53,7 +54,7 @@ export class ParseArgsResult {
         const items = this.values.get(name);
         if (items !== null) {
             for (const item of items) {
-                result.add(item);
+                result.push(item);
             }
         }
         return move(result);
@@ -67,7 +68,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
     let positionals: string[] = [];
     let optionsEnded = false;
     let i: uint32 = 0;
-    while (i < args.count) {
+    while (i < args.len()) {
         const arg = args[i];
         if (optionsEnded || arg === "-" || !arg.startsWith("-")) {
             addPositional(positionals, arg, allowPositionals);
@@ -83,7 +84,7 @@ export function parseArgs(config: ParseArgsOptionsConfig, args: Slice<string>): 
     }
     for (const entry of config.options) {
         const fallback = entry.value.default;
-        if (fallback !== null && !values.has(entry.key)) {
+        if (fallback !== null && !values.containsKey(entry.key)) {
             recordValue(values, entry.key, fallback, false);
         }
     }
@@ -101,10 +102,10 @@ function shortNames(config: ParseArgsOptionsConfig): Map<string, string> {
         const name = entry.key;
         const short = option.short;
         if (short !== null) {
-            if (short.offset16(short.end) !== 1) {
+            if (short.offset16(short.end()) !== 1) {
                 throw new Error("ERR_INVALID_ARG_VALUE: A short option name must be one character");
             }
-            if (!byShort.has(short)) byShort.set(short, name);
+            if (!byShort.containsKey(short)) byShort.set(short, name);
         }
     }
     return move(byShort);
@@ -118,9 +119,9 @@ function longOption(
 ): uint32 {
     const strict = config.strict ?? true;
     const arg = args[index];
-    const start = nextPosition(arg, nextPosition(arg, arg.start));
+    const start = nextPosition(arg, nextPosition(arg, arg.textStart()));
     const equal = arg.find("=", start);
-    const name = arg.slice(start, equal ?? arg.end);
+    const name = arg.slice(start, equal ?? arg.end());
     const option = config.options.get(name);
     if (option === null && strict) {
         throw new Error("ERR_PARSE_ARGS_UNKNOWN_OPTION: Unknown option '--" + name + "'");
@@ -131,11 +132,11 @@ function longOption(
         if (!needsValue && strict) {
             throw new Error("ERR_PARSE_ARGS_INVALID_OPTION_VALUE: Option '--" + name + "' does not take an argument");
         }
-        const value = arg.slice(nextPosition(arg, equal), arg.end);
+        const value = arg.slice(nextPosition(arg, equal), arg.end());
         recordValue(values, name, value, multiple);
     } else if (needsValue) {
         recordValue(values, name, followingValue(args, index, strict, "--" + name), multiple);
-        if (index + 1 < args.count) return index + 2;
+        if (index + 1 < args.len()) return index + 2;
     } else {
         recordValue(values, name, "true", multiple);
     }
@@ -151,7 +152,7 @@ function shortOptions(
 ): uint32 {
     const strict = config.strict ?? true;
     const arg = args[index];
-    let pos = nextPosition(arg, arg.start);
+    let pos = nextPosition(arg, arg.textStart());
     while (true) {
         const after = pos.next();
         if (after === null) break;
@@ -164,11 +165,11 @@ function shortOptions(
             const option = config.options[name];
             const multiple = option.multiple ?? false;
             if (option.type === "string") {
-                if (after < arg.end) {
-                    recordValue(values, name, arg.slice(after, arg.end), multiple);
+                if (after < arg.end()) {
+                    recordValue(values, name, arg.slice(after, arg.end()), multiple);
                 } else {
                     recordValue(values, name, followingValue(args, index, strict, "-" + ch), multiple);
-                    if (index + 1 < args.count) return index + 2;
+                    if (index + 1 < args.len()) return index + 2;
                 }
                 break;
             }
@@ -180,7 +181,7 @@ function shortOptions(
 }
 
 function followingValue(args: Slice<string>, index: uint32, strict: boolean, flag: string): string {
-    if (index + 1 >= args.count) {
+    if (index + 1 >= args.len()) {
         if (!strict) return "true";
         throw new Error("ERR_PARSE_ARGS_INVALID_OPTION_VALUE: Missing argument for " + flag);
     }
@@ -195,11 +196,11 @@ function addPositional(positionals: mut<string[]>, arg: string, allowPositionals
     if (!allowPositionals) {
         throw new Error("ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL: Unexpected argument '" + arg + "' found");
     }
-    positionals.add(arg);
+    positionals.push(arg);
 }
 
 function nextPosition(text: string, at: Position): Position {
-    return at.next() ?? text.end;
+    return at.next() ?? text.end();
 }
 
 function recordValue(
@@ -208,8 +209,8 @@ function recordValue(
     text: string,
     multiple: boolean
 ): void {
-    if (multiple && values.has(name)) {
-        values[name].add(text);
+    if (multiple && values.containsKey(name)) {
+        values[name].push(text);
     } else {
         const items: string[] = [text];
         values.set(name, move(items));

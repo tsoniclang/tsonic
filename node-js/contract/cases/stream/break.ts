@@ -1,3 +1,5 @@
+import { startsWith, toBytes } from "common:text";
+import { Rc } from "common:rc";
 import { AsyncSequence } from "lang:sequences";
 import { EventEmitter, once } from "node:events";
 import { Readable } from "node:stream";
@@ -11,7 +13,7 @@ async function* source(): AsyncSequence<uint8[]> {
     } finally { stdout().write("closed\n"); }
 }
 
-async function* held(events: owned<Shared<EventEmitter<string>>>): AsyncSequence<uint8[]> {
+async function* held(events: owned<Rc<EventEmitter<string>>>): AsyncSequence<uint8[]> {
     try {
         const pending = once(events.value, "continue");
         events.value.emit("next", "ready");
@@ -24,10 +26,10 @@ async function* held(events: owned<Shared<EventEmitter<string>>>): AsyncSequence
 }
 
 async function closeDuringNext(): Task<void> {
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
     const entered = once(events.value, "next");
     const finished = once(events.value, "finish");
-    const reader = Readable.from(held(copy(events)));
+    const reader = Readable.from(held(events.clone()));
     const pending = reader.read();
     if (await move(entered) !== "ready") throw new Error("missing pull");
     reader.close();

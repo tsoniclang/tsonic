@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, performance } from "js:performance";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";
@@ -31,10 +32,10 @@ function testTimeline(): void {
     performance.measure("hx-history-measure-detail", measureOptions);
     const snapshot = performance.getEntries();
     clearOwnEntries();
-    if (performance.getEntriesByName("hx-history-mark-detail", "mark").count !== 0 ||
-        performance.getEntriesByName("hx-history-tie-a", "measure").count !== 0 ||
-        performance.getEntriesByName("hx-history-tie-b", "measure").count !== 0 ||
-        performance.getEntriesByName("hx-history-measure-detail", "measure").count !== 0) {
+    if (performance.getEntriesByName("hx-history-mark-detail", "mark").len() !== 0 ||
+        performance.getEntriesByName("hx-history-tie-a", "measure").len() !== 0 ||
+        performance.getEntriesByName("hx-history-tie-b", "measure").len() !== 0 ||
+        performance.getEntriesByName("hx-history-measure-detail", "measure").len() !== 0) {
         throw new Error("own entries clear");
     }
     let previous = -1.0;
@@ -67,7 +68,7 @@ function testTakeRecords(): void {
     clearOwnEntries();
     let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         const entries = list.getEntries();
-        if (entries.count === 0) throw new Error("empty takeRecords callback");
+        if (entries.len() === 0) throw new Error("empty takeRecords callback");
         throw new Error("unexpected takeRecords callback");
     }));
     observer.observe(observation(["mark", "measure"]));
@@ -80,9 +81,9 @@ function testTakeRecords(): void {
     measureOptions.detail = "records-measure-detail";
     performance.measure("hx-history-rec-measure", measureOptions);
     const records = observer.takeRecords();
-    if (observer.takeRecords().count !== 0) throw new Error("takeRecords once");
+    if (observer.takeRecords().len() !== 0) throw new Error("takeRecords once");
     observer.disconnect();
-    if (records.count !== 2) throw new Error("takeRecords count");
+    if (records.len() !== 2) throw new Error("takeRecords count");
     let seenMark = false;
     let seenMeasure = false;
     for (const entry of records) {
@@ -100,8 +101,8 @@ function testTakeRecords(): void {
 
 async function testDisconnectSuppresses(): Task<void> {
     clearOwnEntries();
-    const countBox = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const count = copy(countBox);
+    const countBox = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const count = countBox.clone();
     let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         count.value.store(count.value.load() + 1);
     }));

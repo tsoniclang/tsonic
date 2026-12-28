@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { TextEncoder } from "node:util";
 import { Buffer } from "node:buffer";
 import { chmodSync, OpenOptions, openSync, unlinkSync, writeFileSync } from "node:fs";

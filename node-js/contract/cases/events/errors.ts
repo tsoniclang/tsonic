@@ -1,11 +1,13 @@
-import { Atomic } from "lang:threads";
+import { contains } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { EventEmitter } from "node:events";
 import { stdout, onWarning } from "node:process";
 import { setImmediate } from "node:timers/promises";
 
 export async function main(): Task<void> {
-    const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const seen = copy(count);
+    const count = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const seen = count.clone();
     const token = onWarning(move((error: Error, kind: string, code: string | null, detail: string | null): void => {
         if (kind !== "MaxListenersExceededWarning" || !error.message.contains("error")) {
             throw new Error("wrong warning");
@@ -27,7 +29,7 @@ export async function main(): Task<void> {
         throw new Error("error listener count");
     }
     const names = emitter.eventNames();
-    if (names.count !== 1 || names[0] !== "error") {
+    if (names.len() !== 1 || names[0] !== "error") {
         throw new Error("event names");
     }
 

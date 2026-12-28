@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
 import {
     createBrotliCompress,
     createBrotliDecompress,
@@ -38,14 +39,14 @@ class Sink implements WritableSink {
 
 async function closeDuringWrite(): Task<void> {
     let data: uint8[] = [];
-    for (let i: uint32 = 0; i < 524288; i += 1) data.add(65);
+    for (let i: uint32 = 0; i < 524288; i += 1) data.push(65);
     const compressed = gzipSync(data);
     let options = new ZlibOptions();
     options.chunkSize = 1024;
     const decoder = createGunzip(options);
     const pending = decoder.write(move(compressed));
     const first = await decoder.read();
-    if (first === null || first.count === 0 || first.count >= data.count || first[0] !== 65) {
+    if (first === null || first.len() === 0 || first.len() >= data.len() || first[0] !== 65) {
         throw new Error("missing partial decompression");
     }
     decoder.close();

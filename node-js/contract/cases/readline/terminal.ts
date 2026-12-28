@@ -5,9 +5,9 @@ import { stdout } from "node:process";
 
 export async function main(): Task<void> {
     const input = new PassThrough();
-    const feed = copy(input);
+    const feed = input.clone();
     const output = new PassThrough();
-    const sink = copy(output);
+    const sink = output.clone();
     let options = new ReadLineOptions(move(input));
     options.output = move(output);
     options.prompt = "edit> ";

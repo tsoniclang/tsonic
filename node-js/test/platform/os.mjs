@@ -15,7 +15,7 @@ export function main(): void {
     write(tables.errno);
     write(tables.priority);
     for (const item of networkInterfaces()) {
-        stdout().write(\`\${item.name} \${item.addresses.count}\\n\`);
+        stdout().write(\`\${item.name} \${item.addresses.len()}\\n\`);
         for (const entry of item.addresses) {
             const scope = entry.scopeId;
             const id = scope === null ? "-" : \`\${scope}\`;

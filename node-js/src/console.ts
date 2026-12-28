@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import { ConsoleState } from "./console/state";
 import { Writable } from "./stream";
 import {
@@ -44,8 +45,8 @@ export class Console {
         if (options !== null) {
             mode = validateColorMode(options.colorMode ?? "auto");
             ignore = options.ignoreErrors ?? true;
-            out = copy(options.stdout);
-            err = copy(options.stderr);
+            out = options.stdout.clone();
+            err = options.stderr.clone();
         }
         let terminal = false;
         let errorTerminal = false;
@@ -97,7 +98,7 @@ export class Console {
     async trace(message: string, ...parts: Slice<string>): Task<void> {
         const formatted = formatConsoleParts(message, parts, this.errColors);
         let content = "Trace";
-        if (!formatted.isEmpty) {
+        if (!formatted.isEmpty()) {
             content = "Trace: " + formatted;
         }
         const text = indentConsoleText(content, this.state.depth()) + "\n";
@@ -123,7 +124,7 @@ export class Console {
     async count(label: string): Task<void> {
         const value = (this.state.count(label) ?? int64(0)) + int64(1);
         this.state.setCount(label, value);
-        await this.deliver(false, indentConsoleText(copy(label) + ": " + `${value}`, this.state.depth()) + "\n");
+        await this.deliver(false, indentConsoleText(label.clone() + ": " + `${value}`, this.state.depth()) + "\n");
     }
 
     countReset(label: string): void {
@@ -160,14 +161,14 @@ export class Console {
         }
         const elapsed = processHrtime() - start;
         if (finish) this.state.setStart(label, null);
-        return copy(label) + ": " + formatConsoleMilliseconds(float64(elapsed) / 1000000.0);
+        return label.clone() + ": " + formatConsoleMilliseconds(float64(elapsed) / 1000000.0);
     }
 
     async timeLog(label: string, ...parts: Slice<string>): Task<void> {
         const value = this.elapsed(label, false);
         if (value === null) return;
-        let content = copy(value);
-        if (parts.count > 0) {
+        let content = value.clone();
+        if (parts.len() > 0) {
             content += " " + formatConsoleParts(parts[0], parts.slice(1), this.outColors);
         }
         await this.deliver(false, indentConsoleText(content, this.state.depth()) + "\n");
@@ -186,9 +187,9 @@ export class Console {
     private async deliver(isError: boolean, text: string): Task<void> {
         let writer: Writable;
         if (isError) {
-            writer = copy(this.err);
+            writer = this.err.clone();
         } else {
-            writer = copy(this.out);
+            writer = this.out.clone();
         }
         const ignore = this.ignore;
         if (ignore) {

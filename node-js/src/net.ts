@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import {
     closeServer, connectSocketPathNode, listenPath, emitServerError,
@@ -65,7 +66,7 @@ export class Server {
     async closed(): Task<void> {
         if (!this.handle.isOpen()) return;
         const wait = new CloseWait();
-        const signal = copy(wait.ready);
+        const signal = wait.ready.clone();
         await wait.wait(this.onClose(move((): void => { signal.wake(); })));
     }
 
@@ -182,7 +183,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
         const chunk = await this.reader.read();
         if (chunk === null) {
             const tail = handle.decodeEnd();
-            if (tail.isEmpty) {
+            if (tail.isEmpty()) {
                 return null;
             }
             return tail;
@@ -294,7 +295,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
 
     values(): AsyncSequence<uint8[]> {
         const handle = this.handle;
-        return socketValues(move(handle), copy(this.reader));
+        return socketValues(move(handle), this.reader.clone());
     }
 
     async finished(): Task<void> {
@@ -405,7 +406,7 @@ function taskSink(native: NodeSocket, handler: owned<() => Task<void>>): origins
 }
 
 function checkPath(path: string): void {
-    if (path.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");
+    if (path.isEmpty()) throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");
 }
 
 function validateConnect(options: ConnectOptions): void {

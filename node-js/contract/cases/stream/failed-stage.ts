@@ -2,25 +2,25 @@ import { finished, PassThrough, pipeline, Readable, ReadableSource, StreamComple
 import { stdout } from "node:process";
 
 async function explode(data: owned<uint8[]>): Task<uint8[]> {
-    if (data.count !== 1 || data[0] !== 65) throw new Error("unexpected chunk");
+    if (data.len() !== 1 || data[0] !== 65) throw new Error("unexpected chunk");
     throw new Error("stage failed");
 }
 
 export async function main(): Task<void> {
     const source = Readable.from("A");
-    let src: ReadableSource = copy(source);
+    let src: ReadableSource = source.clone();
     const stage = new Transform(explode);
-    let st: StreamStage = copy(stage);
-    let completion: StreamCompletion = copy(stage);
+    let st: StreamStage = stage.clone();
+    let completion: StreamCompletion = stage.clone();
     const sink = new PassThrough();
-    let dst: WritableSink = copy(sink);
+    let dst: WritableSink = sink.clone();
 
     let reason = "";
     try {
         await pipeline(move(src), move(st), move(dst));
         throw new Error("pipeline succeeded");
     } catch (error) {
-        reason = copy(error.message);
+        reason = error.message;
     }
     if (reason !== "stage failed") throw new Error("wrong pipeline failure");
 
@@ -29,7 +29,7 @@ export async function main(): Task<void> {
         await finished(move(completion));
         throw new Error("finished succeeded");
     } catch (error) {
-        completionReason = copy(error.message);
+        completionReason = error.message;
     }
     if (completionReason !== "stage failed") throw new Error("wrong completion failure");
 
@@ -44,7 +44,7 @@ export async function main(): Task<void> {
         const out = await sink.read();
         if (out !== null) throw new Error("output delivered");
     } catch (error) {
-        readFailure = copy(error.message);
+        readFailure = error.message;
     }
     if (readFailure !== "ERR_STREAM_DESTROYED: The stream is destroyed") {
         throw new Error("output not blocked");

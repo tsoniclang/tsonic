@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { createServer, Socket, connect, connectPath, ConnectOptions, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
@@ -21,13 +23,13 @@ async function fails(task: owned<Task<void>>, code: string): Task<void> {
 
 export async function main(): Task<void> {
     const server = createServer(reject);
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const post = copy(events);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const post = events.clone();
     const failed = once(events.value, "error text");
     server.onError(move((error: Error): void => { post.value.emit("error text", error.message); }));
     const location = await server.listen(0, "127.0.0.1");
     const client = await connect(location.port, "127.0.0.1");
-    const wake = copy(events);
+    const wake = events.clone();
     client.onClose(move((error: boolean): void => { wake.value.emit("closed", "ready"); }));
     const closed = once(events.value, "closed");
     if ((await move(failed)) !== "accept failed") throw new Error("missing failure");

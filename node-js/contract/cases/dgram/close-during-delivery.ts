@@ -1,19 +1,20 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createSocket, RemoteInfo, Socket } from "node:dgram";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";
 
 export async function main(): Task<void> {
-    const receiver = new Shared<Socket>(createSocket("udp4"));
-    const link = receiver.weak();
-    const stage = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const first = copy(stage);
-    const second = copy(stage);
-    const closed = copy(stage);
+    const receiver = new Rc<Socket>(createSocket("udp4"));
+    const link = receiver.downgrade();
+    const stage = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const first = stage.clone();
+    const second = stage.clone();
+    const closed = stage.clone();
 
     const firstSub = receiver.value.onMessage(move(async (data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> => {
         const current = link.upgrade();
-        if (current === null || data.count !== 1 || data[0] !== 120 || first.value.load() !== 0) {
+        if (current === null || data.len() !== 1 || data[0] !== 120 || first.value.load() !== 0) {
             first.value.store(99);
             return;
         }
@@ -21,7 +22,7 @@ export async function main(): Task<void> {
         await current.value.close();
     }));
     const secondSub = receiver.value.onMessage(move(async (data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> => {
-        const valid = data.count === 1 && data[0] === 120 && second.value.load() === 1;
+        const valid = data.len() === 1 && data[0] === 120 && second.value.load() === 1;
         second.value.store(valid ? 2 : 99);
     }));
     const closeSub = receiver.value.onClose(move((): void => {

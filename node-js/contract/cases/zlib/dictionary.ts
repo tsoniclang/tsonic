@@ -1,3 +1,4 @@
+import { startsWith, toBytes } from "common:text";
 import { ZlibOptions, deflate, inflateSync, gzipSync, gunzipSync, crc32 } from "node:zlib";
 import { stdout } from "node:process";
 
@@ -10,7 +11,7 @@ export async function main(): Task<void> {
     const result = await move(pending);
     options.dictionary = [65, 66, 67];
     const plain = inflateSync(result, options);
-    if (plain.count !== 6 || plain[5] !== 67) throw new Error("dictionary not retained");
+    if (plain.len() !== 6 || plain[5] !== 67) throw new Error("dictionary not retained");
     const input = "123456789".toBytes();
     if (crc32(input) !== 0xcbf43926) throw new Error("checksum");
     const compressed = gzipSync(input);

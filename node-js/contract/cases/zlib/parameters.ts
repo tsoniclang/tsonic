@@ -2,13 +2,13 @@ import { BrotliOptions, ZlibOptions, ZstdOptions, brotliCompressSync, brotliDeco
 import { stdout } from "node:process";
 
 function check(data: Slice<uint8>, message: string): void {
-    if (data.count !== 4 || data[0] !== 0 || data[1] !== 127 || data[2] !== 128 || data[3] !== 255) {
+    if (data.len() !== 4 || data[0] !== 0 || data[1] !== 127 || data[2] !== 128 || data[3] !== 255) {
         throw new Error(message);
     }
 }
 
 function checkCompressed(data: Slice<uint8>, message: string): void {
-    if (data.count === 0) {
+    if (data.len() === 0) {
         throw new Error(message);
     }
 }

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { mkdtempSync, rmSync, RmOptions } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

@@ -20,7 +20,7 @@ export async function main(): Task<void> {
         const listedFile = join(listing, "entry.txt");
         await writeFile(listedFile, "entry");
         const entries = await readdir(listing);
-        stdout().write(`${entries.count}\n`);
+        stdout().write(`${entries.len()}\n`);
         stdout().write(`${entries[0]}\n`);
 
         const original = join(folder, "original.txt");

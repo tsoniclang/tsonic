@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { Agent, AgentOptions, METHODS, STATUS_CODES, globalAgent, Headers, validateHeaderName, validateHeaderValue } from "node:http";
 import { stdout } from "node:process";
 
@@ -27,11 +28,11 @@ export function main(): void {
     const defaults = globalAgent();
     const methods = METHODS();
     const codes = STATUS_CODES();
-    if (methods.count < 10 || !codes.has(200)) throw new Error("tables");
+    if (methods.len() < 10 || !codes.containsKey(200)) throw new Error("tables");
     let headers = new Headers();
     headers.set("X", "a");
     headers.append("x", "b");
-    if (headers.names().count !== 1 || headers.getValues("x").count !== 2) throw new Error("values");
+    if (headers.names().len() !== 1 || headers.getValues("x").len() !== 2) throw new Error("values");
     headers.remove("x");
     if (headers.has("X")) throw new Error("remove");
     try { validateHeaderName("a b"); } catch (e) { stdout().write("name\n"); }

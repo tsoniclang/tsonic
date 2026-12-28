@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { URL } from "js:url";
 import { urlToHttpOptions } from "node:url";
 import { stdout } from "node:process";
@@ -23,17 +24,17 @@ function partsAndSetters(): void {
     stdout().write("utf8\n");
     const live = new URL("https://example.test/p?x=1&x=2", null);
     const params = live.searchParams();
-    if ((params.get("x") ?? "") !== "1" || params.getAll("x").count !== 2) throw new Error("search init");
-    const sharedParams = copy(params);
-    const sharedURL = copy(live);
+    if ((params.get("x") ?? "") !== "1" || params.getAll("x").len() !== 2) throw new Error("search init");
+    const sharedParams = params.clone();
+    const sharedURL = live.clone();
     sharedParams.append("x", "3");
     if (live.search() !== "?x=1&x=2&x=3" || live.href() !== "https://example.test/p?x=1&x=2&x=3") throw new Error("linked append");
     sharedURL.setSearch("?a=1&a=2");
-    if ((params.get("a") ?? "") !== "1" || params.getAll("a").count !== 2 || params.has("x")) throw new Error("setSearch live");
+    if ((params.get("a") ?? "") !== "1" || params.getAll("a").len() !== 2 || params.has("x")) throw new Error("setSearch live");
     params.set("a", "9");
     if (live.search() !== "?a=9") throw new Error("set via params");
     live.setHref("https://example.test/new?k=v&k=w#h");
-    if ((params.get("k") ?? "") !== "v" || params.getAll("k").count !== 2 || live.pathname() !== "/new" || live.hash() !== "#h") throw new Error("setHref live");
+    if ((params.get("k") ?? "") !== "v" || params.getAll("k").len() !== 2 || live.pathname() !== "/new" || live.hash() !== "#h") throw new Error("setHref live");
     stdout().write("live\n");
     const mutable = new URL("http://example.test/old", null);
     mutable.setProtocol("https:"); mutable.setUsername("alice"); mutable.setPassword("secret");

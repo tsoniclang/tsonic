@@ -1,3 +1,4 @@
+import { startsWith, toBytes } from "common:text";
 import { createInterface as createReadline } from "node:readline";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
@@ -5,15 +6,15 @@ import { stdout } from "node:process";
 function expectBytes(data: uint8[] | null, text: string): void {
     if (data === null) throw new Error("missing output");
     const expected = text.toBytes();
-    if (data.count !== expected.count) throw new Error("output length");
-    for (let index: uint32 = 0; index < data.count; index += 1) {
+    if (data.len() !== expected.len()) throw new Error("output length");
+    for (let index: uint32 = 0; index < data.len(); index += 1) {
         if (data[index] !== expected[index]) throw new Error("output bytes");
     }
 }
 
 async function finishClosedChecks(): Task<void> {
     const eofInput = new PassThrough();
-    const finishInput = copy(eofInput);
+    const finishInput = eofInput.clone();
     const eofOutput = new PassThrough();
     const eof = createReadline(move(eofInput), move(eofOutput));
     const unanswered = eof.question("?");
@@ -29,9 +30,9 @@ async function finishClosedChecks(): Task<void> {
     stdout().write("lines closed\n");
 
     const closedInput = new PassThrough();
-    const closedInputHandle = copy(closedInput);
+    const closedInputHandle = closedInput.clone();
     const closedOutput = new PassThrough();
-    const closedOutputHandle = copy(closedOutput);
+    const closedOutputHandle = closedOutput.clone();
     const closed = createReadline(move(closedInput), move(closedOutput));
     closed.close();
     closed.prompt();
@@ -48,9 +49,9 @@ async function finishClosedChecks(): Task<void> {
     stdout().write("question closed\n");
 
     const input2 = new PassThrough();
-    const writer2 = copy(input2);
+    const writer2 = input2.clone();
     const output2 = new PassThrough();
-    const queries2 = copy(output2);
+    const queries2 = output2.clone();
     const promised = createReadline(move(input2), move(output2));
     const pending = promised.question("pending? ");
     const query = await queries2.read();
@@ -74,7 +75,7 @@ async function finishClosedChecks(): Task<void> {
 
 export async function main(): Task<void> {
     const input = new PassThrough();
-    const writer = copy(input);
+    const writer = input.clone();
     const output = new PassThrough();
     const iface = createReadline(move(input), move(output));
     let lines = iface.lines();

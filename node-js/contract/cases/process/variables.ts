@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { environment, stdout } from "node:process";
 
 function isInvalidValue(error: Error): boolean {

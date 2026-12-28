@@ -1,11 +1,16 @@
-import { Copyable } from "lang:capabilities";
+import { Atomic } from "common:atomic";
+import { Map } from "common:collections";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex, Atomic } from "lang:threads";
+
 import { emitWarning } from "./events/warning";
 import { Wake } from "common:tasks/completion";
 
-class QueueState<T extends Copyable> {
+class QueueState<T extends Clone> {
     private incoming: T[];
     private ready: T[];
 
@@ -15,47 +20,47 @@ class QueueState<T extends Copyable> {
     }
 
     push(this: mut<QueueState<T>>, value: owned<T>): void {
-        this.incoming.add(move(value));
+        this.incoming.push(move(value));
     }
 
     hasValue(): boolean {
-        return this.incoming.count !== 0 || this.ready.count !== 0;
+        return this.incoming.len() !== 0 || this.ready.len() !== 0;
     }
 
     take(this: mut<QueueState<T>>): T {
-        if (this.ready.count === 0) {
-            while (this.incoming.count !== 0) {
-                this.ready.add(this.incoming.remove(this.incoming.count - 1));
+        if (this.ready.len() === 0) {
+            while (this.incoming.len() !== 0) {
+                this.ready.push(this.incoming.remove(this.incoming.len() - 1));
             }
         }
-        return this.ready.remove(this.ready.count - 1);
+        return this.ready.remove(this.ready.len() - 1);
     }
 }
 
-class EventChannel<T extends Copyable> implements Copyable {
-    private readonly values: Shared<Mutex<QueueState<T>>>;
+class EventChannel<T extends Clone> implements Clone {
+    private readonly values: Rc<Mutex<QueueState<T>>>;
     private readonly wake: Wake;
 
     constructor() {
-        this.values = new Shared<Mutex<QueueState<T>>>(new Mutex<QueueState<T>>(new QueueState<T>()));
+        this.values = new Rc<Mutex<QueueState<T>>>(new Mutex<QueueState<T>>(new QueueState<T>()));
         this.wake = new Wake();
     }
 
     push(value: T): void {
         {
-            using guard = this.values.value.lock();
-            guard.value.push(copy(value));
+            let guard = this.values.value.lock();
+            guard.value.push(value.clone());
         }
         this.wake.wake();
     }
 
     hasValue(): boolean {
-        using guard = this.values.value.lock();
+        let guard = this.values.value.lock();
         return guard.value.hasValue();
     }
 
     take(): T {
-        using guard = this.values.value.lock();
+        let guard = this.values.value.lock();
         return guard.value.take();
     }
 
@@ -87,8 +92,8 @@ class Registration<A> {
 }
 
 class Listeners<A> {
-    entries: Shared<Registration<A>>[];
-    saved: Shared<Shared<Registration<A>>[]> | null;
+    entries: Rc<Registration<A>>[];
+    saved: Rc<Rc<Registration<A>>[]> | null;
     private warned: boolean;
 
     constructor() {
@@ -97,27 +102,27 @@ class Listeners<A> {
         this.warned = false;
     }
 
-    add(this: mut<Listeners<A>>, item: owned<Shared<Registration<A>>>, first: boolean, maximum: uint32): boolean {
+    add(this: mut<Listeners<A>>, item: owned<Rc<Registration<A>>>, first: boolean, maximum: uint32): boolean {
         this.saved = null;
         if (first) this.entries.insert(0, move(item));
-        else this.entries.add(move(item));
-        if (maximum === 0 || this.warned || this.entries.count <= maximum) return false;
+        else this.entries.push(move(item));
+        if (maximum === 0 || this.warned || this.entries.len() <= maximum) return false;
         this.warned = true;
         return true;
     }
 
-    snapshot(this: mut<Listeners<A>>): Shared<Shared<Registration<A>>[]> {
-        if (this.saved !== null) return copy(this.saved);
-        const entries = new Shared<Shared<Registration<A>>[]>(copyRegistrations<A>(this.entries));
-        this.saved = copy(entries);
+    snapshot(this: mut<Listeners<A>>): Rc<Rc<Registration<A>>[]> {
+        if (this.saved !== null) return this.saved.clone();
+        const entries = new Rc<Rc<Registration<A>>[]>(copyRegistrations<A>(this.entries));
+        this.saved = entries.clone();
         return move(entries);
     }
 
-    remove(this: mut<Listeners<A>>, id: uint64): Shared<Registration<A>> | null {
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+    remove(this: mut<Listeners<A>>, id: uint64): Rc<Registration<A>> | null {
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].value.id === id) {
                 this.saved = null;
-                if (this.entries.count === 1) this.warned = false;
+                if (this.entries.len() === 1) this.warned = false;
                 return this.entries.remove(i);
             }
         }
@@ -129,7 +134,7 @@ function warn(event: string): void {
     emitWarning("Possible EventEmitter memory leak detected for " + event, "MaxListenersExceededWarning");
 }
 
-class EmitterState<T extends Copyable> {
+class EmitterState<T extends Clone> {
     private nextId: uint64;
     events: Map<string, Listeners<T>>;
     errors: Listeners<Error>;
@@ -184,12 +189,12 @@ export class EventSubscription {
     }
 }
 
-export class EventEmitter<T extends Copyable> {
-    private readonly state: Shared<Mutex<EmitterState<T>>>;
+export class EventEmitter<T extends Clone> {
+    private readonly state: Rc<Mutex<EmitterState<T>>>;
     private readonly max: Atomic<uint32>;
 
     constructor() {
-        this.state = new Shared<Mutex<EmitterState<T>>>(new Mutex<EmitterState<T>>(new EmitterState<T>()));
+        this.state = new Rc<Mutex<EmitterState<T>>>(new Mutex<EmitterState<T>>(new EmitterState<T>()));
         this.max = new Atomic<uint32>(defaultMaxListeners());
     }
 
@@ -210,17 +215,17 @@ export class EventEmitter<T extends Copyable> {
     }
 
     onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let id: uint64 = 0;
         let exceeded = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             id = guard.value.allocateId();
             const registration = makeRegistration<Error>(id, false, move(listener));
             exceeded = guard.value.errors.add(move(registration), false, this.max.load());
         }
         if (exceeded) warn("error");
-        return makeSubscription<T>(state.weak(), null, move(id));
+        return makeSubscription<T>(state.downgrade(), null, move(id));
     }
 
     emit(event: string, value: T): boolean {
@@ -232,14 +237,14 @@ export class EventEmitter<T extends Copyable> {
                 if (!registration.claim()) continue;
                 removeOrdinary<T>(this.state, event, registration.id);
             }
-            registration.callback(copy(value));
+            registration.callback(value.clone());
         }
         return true;
     }
 
     emitError(error: Error): boolean {
         const snapshot = errorSnapshot<T>(this.state);
-        if (snapshot.value.count === 0) throw new Error(error.message);
+        if (snapshot.value.len() === 0) throw new Error(error.message);
         for (const entry of snapshot.value) entry.value.callback(error);
         return true;
     }
@@ -249,13 +254,13 @@ export class EventEmitter<T extends Copyable> {
     }
 
     removeAllListeners(event: string | null): void {
-        const state = copy(this.state);
+        const state = this.state.clone();
         // Release callbacks after unlock. A captured owner may call this emitter on drop.
         let removed: Listeners<T> | null = null;
         let errors: Listeners<Error> | null = null;
         let all: Map<string, Listeners<T>> | null = null;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (event === null) {
                 all = replace(guard.value.events, new Map<string, Listeners<T>>());
                 errors = replace(guard.value.errors, new Listeners<Error>());
@@ -267,26 +272,26 @@ export class EventEmitter<T extends Copyable> {
     }
 
     listenerCount(event: string): uint32 {
-        const state = copy(this.state);
-        using guard = state.value.lock();
+        const state = this.state.clone();
+        let guard = state.value.lock();
         let total: uint32 = 0;
-        if (guard.value.events.has(event)) {
-            total += guard.value.events[event].entries.count;
+        if (guard.value.events.containsKey(event)) {
+            total += guard.value.events[event].entries.len();
         }
         if (event === "error") {
-            total += guard.value.errors.entries.count;
+            total += guard.value.errors.entries.len();
         }
         return total;
     }
 
     eventNames(): string[] {
-        const state = copy(this.state);
-        using guard = state.value.lock();
+        const state = this.state.clone();
+        let guard = state.value.lock();
         let names: string[] = [];
         for (const entry of guard.value.events) {
-            names.add(copy(entry.key));
+            names.push(entry.key.clone());
         }
-        if (guard.value.errors.entries.count > 0 && !guard.value.events.has("error")) names.add("error");
+        if (guard.value.errors.entries.len() > 0 && !guard.value.events.containsKey("error")) names.push("error");
         return move(names);
     }
 
@@ -304,47 +309,47 @@ export class EventEmitter<T extends Copyable> {
         once: boolean,
         first: boolean
     ): origins<EventSubscription, listener> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let id: uint64 = 0;
         let exceeded = false;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             id = guard.value.allocateId();
             const registration = makeRegistration<T>(id, once, move(listener));
-            if (!guard.value.events.has(event)) {
+            if (!guard.value.events.containsKey(event)) {
                 guard.value.events.set(event, new Listeners<T>());
             }
             exceeded = guard.value.events[event].add(move(registration), first, this.max.load());
         }
         if (exceeded) warn(event);
-        const name = copy(event);
-        return makeSubscription<T>(state.weak(), move(name), move(id));
+        const name = event.clone();
+        return makeSubscription<T>(state.downgrade(), move(name), move(id));
     }
 }
 
-function copyRegistrations<A>(items: Shared<Registration<A>>[]): Shared<Registration<A>>[] {
-    let snapshot: Shared<Registration<A>>[] = [];
-    snapshot.reserve(items.count);
-    for (let i: uint32 = 0; i < items.count; i += 1) {
-        snapshot.add(copy(items[i]));
+function copyRegistrations<A>(items: Rc<Registration<A>>[]): Rc<Registration<A>>[] {
+    let snapshot: Rc<Registration<A>>[] = [];
+    snapshot.reserve(items.len());
+    for (let i: uint32 = 0; i < items.len(); i += 1) {
+        snapshot.push((items[i]).clone());
     }
     return move(snapshot);
 }
 
-function ordinarySnapshot<T extends Copyable>(
-    state: Shared<Mutex<EmitterState<T>>>, event: string
-): Shared<Shared<Registration<T>>[]> | null {
-    using guard = state.value.lock();
+function ordinarySnapshot<T extends Clone>(
+    state: Rc<Mutex<EmitterState<T>>>, event: string
+): Rc<Rc<Registration<T>>[]> | null {
+    let guard = state.value.lock();
     {
         const list = guard.value.events.get(event);
         if (list === null) return null;
-        if (list.saved !== null) return copy(list.saved);
+        if (list.saved !== null) return list.saved.clone();
     }
     return guard.value.events[event].snapshot();
 }
 
-function errorSnapshot<T extends Copyable>(state: Shared<Mutex<EmitterState<T>>>): Shared<Shared<Registration<Error>>[]> {
-    using guard = state.value.lock();
+function errorSnapshot<T extends Clone>(state: Rc<Mutex<EmitterState<T>>>): Rc<Rc<Registration<Error>>[]> {
+    let guard = state.value.lock();
     return guard.value.errors.snapshot();
 }
 
@@ -352,11 +357,11 @@ function makeRegistration<A>(
     id: uint64,
     once: boolean,
     listener: owned<(value: A) => void>
-): Shared<Registration<A>> {
-    return new Shared<Registration<A>>(new Registration<A>(id, once, move(listener)));
+): Rc<Registration<A>> {
+    return new Rc<Registration<A>>(new Registration<A>(id, once, move(listener)));
 }
 
-function makeSubscription<T extends Copyable>(
+function makeSubscription<T extends Clone>(
     state: owned<Weak<Mutex<EmitterState<T>>>>,
     event: owned<string | null>,
     id: owned<uint64>
@@ -374,31 +379,31 @@ function makeSubscription<T extends Copyable>(
     }));
 }
 
-function removeError<T extends Copyable>(state: Shared<Mutex<EmitterState<T>>>, id: uint64): void {
-    let removed: Shared<Registration<Error>> | null = null;
+function removeError<T extends Clone>(state: Rc<Mutex<EmitterState<T>>>, id: uint64): void {
+    let removed: Rc<Registration<Error>> | null = null;
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         removed = guard.value.errors.remove(id);
     }
 }
 
-function removeOrdinary<T extends Copyable>(
-    state: Shared<Mutex<EmitterState<T>>>,
+function removeOrdinary<T extends Clone>(
+    state: Rc<Mutex<EmitterState<T>>>,
     event: string,
     id: uint64
 ): void {
-    let removed: Shared<Registration<T>> | null = null;
+    let removed: Rc<Registration<T>> | null = null;
     {
-        using guard = state.value.lock();
-        if (!guard.value.events.has(event)) return;
+        let guard = state.value.lock();
+        if (!guard.value.events.containsKey(event)) return;
         removed = guard.value.events[event].remove(id);
-        if (guard.value.events[event].entries.count === 0) guard.value.events.remove(event);
+        if (guard.value.events[event].entries.len() === 0) guard.value.events.remove(event);
     }
 }
 
-export async function once<T extends Copyable>(emitter: EventEmitter<T>, event: string): Task<T> {
+export async function once<T extends Clone>(emitter: EventEmitter<T>, event: string): Task<T> {
     const channel = new EventChannel<T>();
-    const callbackChannel = copy(channel);
+    const callbackChannel = channel.clone();
     const subscription = emitter.once(event, move((value: T): void => {
         callbackChannel.push(value);
     }));
@@ -411,9 +416,9 @@ export async function once<T extends Copyable>(emitter: EventEmitter<T>, event: 
     }
 }
 
-export function on<T extends Copyable>(emitter: EventEmitter<T>, event: string): AsyncSequence<T> {
+export function on<T extends Clone>(emitter: EventEmitter<T>, event: string): AsyncSequence<T> {
     const channel = new EventChannel<T>();
-    const callbackChannel = copy(channel);
+    const callbackChannel = channel.clone();
     const subscription = emitter.on(event, move((value: T): void => {
         callbackChannel.push(value);
     }));
@@ -421,7 +426,7 @@ export function on<T extends Copyable>(emitter: EventEmitter<T>, event: string):
     return consume(move(channel), move(cleanup));
 }
 
-async function* consume<T extends Copyable>(
+async function* consume<T extends Clone>(
     channel: owned<EventChannel<T>>,
     cleanup: owned<SubscriptionGuard>
 ): AsyncSequence<T> {

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { PerformanceMeasureOptions, performance } from "js:performance";
 import { stdout } from "node:process";
 
@@ -55,15 +56,15 @@ function checkClear(): void {
     sharedOptions.end = 2.0;
     sharedOptions.detail = "shared";
     performance.measure("shared", sharedOptions);
-    if (performance.getEntriesByName("shared").count !== 2 || performance.getEntriesByName("shared", "mark").count !== 1 || performance.getEntriesByName("shared", "measure").count !== 1) {
+    if (performance.getEntriesByName("shared").len() !== 2 || performance.getEntriesByName("shared", "mark").len() !== 1 || performance.getEntriesByName("shared", "measure").len() !== 1) {
         throw new Error("mixed name query");
     }
     performance.clearMeasures("shared");
-    if (performance.getEntriesByName("shared").count !== 1 || performance.getEntriesByName("shared", "mark").count !== 1) {
+    if (performance.getEntriesByName("shared").len() !== 1 || performance.getEntriesByName("shared", "mark").len() !== 1) {
         throw new Error("clear measure by name");
     }
     performance.clearMeasures();
-    if (performance.getEntriesByType("measure").count !== 0) throw new Error("clear measures");
+    if (performance.getEntriesByType("measure").len() !== 0) throw new Error("clear measures");
     stdout().write("clear\n");
 }
 

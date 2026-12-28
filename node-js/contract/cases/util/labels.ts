@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { TextDecodeOptions } from "js:text";
 import { TextDecoderOptions } from "js:text";
 import { Buffer } from "node:buffer";

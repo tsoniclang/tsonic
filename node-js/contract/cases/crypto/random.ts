@@ -1,3 +1,4 @@
+import { byteCount, toBytes } from "common:text";
 import { randomBytes, randomFillSync, randomUUID } from "node:crypto";
 import { stdout } from "node:process";
 
@@ -9,9 +10,9 @@ function isHexDigit(value: uint8): boolean {
 
 function checkUuid(text: string): void {
     const bytes = text.toBytes();
-    if (bytes.count !== 36) throw new Error("uuid length");
+    if (bytes.len() !== 36) throw new Error("uuid length");
     let i: uint32 = 0;
-    while (i < bytes.count) {
+    while (i < bytes.len()) {
         if (i === 8 || i === 13 || i === 18 || i === 23) {
             if (bytes[i] !== 0x2D) throw new Error("uuid hyphen");
         } else if (!isHexDigit(bytes[i])) {
@@ -28,14 +29,14 @@ function checkUuid(text: string): void {
 
 export function main(): void {
     const bytes = randomBytes(16);
-    stdout().write(`${bytes.count === 16}\n`);
+    stdout().write(`${bytes.len() === 16}\n`);
     let region: uint8[] = [];
-    for (let i: uint32 = 0; i < 32; i += 1) region.add(0xA5);
+    for (let i: uint32 = 0; i < 32; i += 1) region.push(0xA5);
     randomFillSync(region.slice(1, 31));
     if (region[0] !== 0xA5 || region[31] !== 0xA5) throw new Error("random slice");
-    if (region.count !== 32) throw new Error("random count");
+    if (region.len() !== 32) throw new Error("random count");
     const id = randomUUID();
     checkUuid(id);
-    stdout().write(`${id.byteCount === 36}\n`);
+    stdout().write(`${id.byteCount() === 36}\n`);
     stdout().write(`${id.toBytes()[14] === 0x34}\n`);
 }

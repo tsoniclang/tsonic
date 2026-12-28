@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { hkdfSync, pbkdf2Sync } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { stdout } from "node:process";

@@ -1,3 +1,4 @@
+import { startsWith, toBytes } from "common:text";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { stdout } from "node:process";
 
@@ -17,7 +18,7 @@ function digests(): void {
     let hmacB = createHmac("sha256", macKey);
     hmacB.update("fixed payload");
     const macBHex = hmacB.digest("hex");
-    if (macAHex.toBytes().count !== 64 || macAHex !== macBHex) throw new Error("hmac");
+    if (macAHex.toBytes().len() !== 64 || macAHex !== macBHex) throw new Error("hmac");
 }
 
 export function main(): void {

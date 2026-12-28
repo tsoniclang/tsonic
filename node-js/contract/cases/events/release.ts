@@ -1,3 +1,4 @@
+import { Rc, Weak } from "common:rc";
 import { drop } from "lang:classes";
 import { EventEmitter } from "node:events";
 import { stdout } from "node:process";
@@ -5,8 +6,8 @@ import { stdout } from "node:process";
 class OnDrop {
     private readonly ref: Weak<EventEmitter<string>>;
 
-    constructor(emitter: Shared<EventEmitter<string>>) {
-        this.ref = emitter.weak();
+    constructor(emitter: Rc<EventEmitter<string>>) {
+        this.ref = emitter.downgrade();
     }
 
     touch(): void {}
@@ -20,13 +21,13 @@ class OnDrop {
     }
 }
 
-function install(emitter: Shared<EventEmitter<string>>): void {
+function install(emitter: Rc<EventEmitter<string>>): void {
     const token = new OnDrop(emitter);
     emitter.value.on("work", move((value: string): void => { token.touch(); }));
 }
 
 export function main(): void {
-    const emitter = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const emitter = new Rc<EventEmitter<string>>(new EventEmitter<string>());
     install(emitter);
     emitter.value.removeAllListeners("work");
     install(emitter);

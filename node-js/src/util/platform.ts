@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { stripVTControlCharacters as stripVTText } from "util";
 import { applyStyle, environmentEntries } from "./codec.js";
 

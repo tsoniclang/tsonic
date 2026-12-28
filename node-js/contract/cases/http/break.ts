@@ -15,7 +15,7 @@ export async function main(): Task<void> {
 
     let sawFirst = false;
     for await (const chunk of reply.values()) {
-        if (chunk.count !== 1 || chunk[0] !== 120) throw new Error("chunk");
+        if (chunk.len() !== 1 || chunk[0] !== 120) throw new Error("chunk");
         sawFirst = true;
         break;
     }

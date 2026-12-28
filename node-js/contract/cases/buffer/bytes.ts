@@ -1,3 +1,4 @@
+import { startsWith, toUppercase } from "common:text";
 import { Buffer, transcode, isAscii, isUtf8, maxLength, stringMaxLength } from "node:buffer";
 import { stdout } from "node:process";
 import { StringDecoder } from "node:string_decoder";
@@ -15,8 +16,8 @@ function expectTranscodeError(input: Slice<uint8>, from: string, to: string, pre
 
 function encoding(name: string, text: string, bytes: Slice<uint8>): void {
     if (!Buffer.equals(Buffer.from(text, name), bytes)) throw new Error("bytes " + name);
-    if (Buffer.byteLength(text, name) !== bytes.count) throw new Error("length " + name);
-    let decoder = new StringDecoder(name.upper());
+    if (Buffer.byteLength(text, name) !== bytes.len()) throw new Error("length " + name);
+    let decoder = new StringDecoder(name.toUppercase());
     if (decoder.end(bytes) !== text) throw new Error("decoder " + name);
 }
 
@@ -51,13 +52,13 @@ function checkOrderAndConversion(): void {
 
     const latin = Buffer.from("ÿ", "latin1");
     const binary = Buffer.from("ÿ", "binary");
-    if (latin.count !== 1 || latin[0] !== 255) throw new Error("latin1");
-    if (binary.count !== 1 || binary[0] !== 255) throw new Error("binary");
+    if (latin.len() !== 1 || latin[0] !== 255) throw new Error("latin1");
+    if (binary.len() !== 1 || binary[0] !== 255) throw new Error("binary");
 
     if (Buffer.byteLength("é", "unlisted") !== 2) throw new Error("length fallback");
     if (!Buffer.equals(Buffer.from("é", ""), Buffer.from("é"))) throw new Error("default from");
     const empty: uint8[] = [];
-    if (transcode(empty, "unlisted", "hex").count !== 0) throw new Error("empty transcode");
+    if (transcode(empty, "unlisted", "hex").len() !== 0) throw new Error("empty transcode");
     expectTranscodeError(a, "unlisted", "utf8", "U_ILLEGAL_ARGUMENT_ERROR:");
 
     const invalidU16: uint8[] = [255];
@@ -85,7 +86,7 @@ export function main(): void {
     parts[1][0] = 90;
     if (!Buffer.equals(result, Buffer.from("ABB"))) throw new Error("concat");
     const blank: uint8[][] = [];
-    if (Buffer.concat(blank).count !== 0) throw new Error("empty");
+    if (Buffer.concat(blank).len() !== 0) throw new Error("empty");
     if (Buffer.byteLength("€", "utf-8") !== 3 || Buffer.byteLength("𝄞", "UCS-2") !== 4) throw new Error("length");
     if (!Buffer.equals(transcode(copyBytes, "utf8", "ucs2"), Buffer.from("AB", "utf16le"))) throw new Error("transcode");
     if (!Buffer.equals(Buffer.from("QUI=", "base64"), copyBytes)) throw new Error("base64");

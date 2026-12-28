@@ -51,9 +51,9 @@ export function toStatFs(found: StatFsRecord): StatFs {
 
 export function toDirents(records: NodeDirent[]): Dirent[] {
     let result: Dirent[] = [];
-    result.reserve(records.count);
+    result.reserve(records.len());
     for (const entry of records) {
-        result.add(toDirent(entry));
+        result.push(toDirent(entry));
     }
     return move(result);
 }

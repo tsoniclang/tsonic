@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import type { IncomingMessage as NodeIncomingMessage } from "http";
 import { EventSubscription } from "../events";
@@ -56,7 +57,7 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
     constructor(handle: owned<IncomingMessageHandle>) {
         this.handle = move(handle);
         const native = this.handle.native();
-        this.reader = copy(this.handle.reader);
+        this.reader = this.handle.reader.clone();
         const fields = readIncomingFields(native);
         this.method = fields.method;
         this.url = fields.url;
@@ -75,12 +76,12 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
     }
 
     async readText(): Task<string | null> {
-        const handle = copy(this.handle);
-        const reader = copy(this.reader);
+        const handle = this.handle.clone();
+        const reader = this.reader.clone();
         const chunk = await reader.read();
         if (chunk === null) {
             const tail = handle.decodeEnd();
-            if (tail.isEmpty) return null;
+            if (tail.isEmpty()) return null;
             return tail;
         }
         return handle.decodeWrite(chunk);
@@ -114,12 +115,12 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
     }
 
     values(): AsyncSequence<uint8[]> {
-        const handle = copy(this.handle);
-        return messageValues(move(handle), copy(this.reader));
+        const handle = this.handle.clone();
+        return messageValues(move(handle), this.reader.clone());
     }
 
     async finished(): Task<void> {
-        const handle = copy(this.handle);
+        const handle = this.handle.clone();
         await finishedMessage(handle.native());
     }
 }

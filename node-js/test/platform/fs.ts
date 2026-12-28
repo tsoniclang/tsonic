@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { FileHandle, existsSync, OpenOptions, readdirSync, readlinkSync, realpathSync, StatOptions, cpSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { stdout } from "node:process";
 import { open } from "node:fs/promises";
@@ -15,7 +17,7 @@ function isOpen(path: string): boolean {
     return false;
 }
 
-async function acquire(path: string, events: owned<Shared<EventEmitter<string>>>): Task<FileHandle> {
+async function acquire(path: string, events: owned<Rc<EventEmitter<string>>>): Task<FileHandle> {
     const file = await open(path, new OpenOptions("r"));
     if (!isOpen(path)) throw new Error("missing open descriptor");
     events.value.emit("open", "opened");
@@ -24,7 +26,7 @@ async function acquire(path: string, events: owned<Shared<EventEmitter<string>>>
 
 function fail(): void { throw new Error("original failure"); }
 
-async function lose(path: string, events: owned<Shared<EventEmitter<string>>>, settled: boolean): Task<void> {
+async function lose(path: string, events: owned<Rc<EventEmitter<string>>>, settled: boolean): Task<void> {
     const ready = settled ? once(events.value, "open") : null;
     const pending = acquire(path, move(events));
     if (ready !== null) {
@@ -38,9 +40,9 @@ async function lose(path: string, events: owned<Shared<EventEmitter<string>>>, s
 }
 
 async function release(path: string, settled: boolean): Task<void> {
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
     const done = once(events.value, "open");
-    try { await lose(path, copy(events), settled); }
+    try { await lose(path, events.clone(), settled); }
     catch (error) {
         if (error.message !== "original failure") throw move(error);
     }

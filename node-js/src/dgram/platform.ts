@@ -59,9 +59,9 @@ function messageSink(
     const callback = move(handler);
     return move((message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32): void => {
         let payload: uint8[] = [];
-        payload.reserve(message.count);
-        for (let i: uint32 = 0; i < message.count; i += 1) {
-            payload.add(message[i]);
+        payload.reserve(message.len());
+        for (let i: uint32 = 0; i < message.len(); i += 1) {
+            payload.push(message[i]);
         }
         const info = new RemoteInfo(address, family, port, size);
         try {

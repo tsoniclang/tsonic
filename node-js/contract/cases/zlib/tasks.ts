@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import {
     brotliCompress,
     brotliDecompress,
@@ -18,7 +19,7 @@ import {
 import { stdout } from "node:process";
 
 function check(data: owned<uint8[]>, label: string): void {
-    if (data.count !== 4 || data[0] !== 0 || data[1] !== 127 || data[2] !== 128 || data[3] !== 255) {
+    if (data.len() !== 4 || data[0] !== 0 || data[1] !== 127 || data[2] !== 128 || data[3] !== 255) {
         throw new Error(label);
     }
 }

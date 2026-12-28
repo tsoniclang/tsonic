@@ -1,9 +1,10 @@
+import { startsWith } from "common:text";
 import { PassThrough } from "node:stream";
 import { stdout } from "node:process";
 
 function pending(): Task<uint8[] | null> {
     const pass = new PassThrough();
-    const other = copy(pass);
+    const other = pass.clone();
     return other.read();
 }
 

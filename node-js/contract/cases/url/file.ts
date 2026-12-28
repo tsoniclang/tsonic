@@ -1,3 +1,4 @@
+import { endsWith, startsWith } from "common:text";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cwd, stdout } from "node:process";
 

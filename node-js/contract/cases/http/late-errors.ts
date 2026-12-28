@@ -1,9 +1,10 @@
+import { Rc } from "common:rc";
 import { createServer, request, RequestOptions, IncomingMessage, ServerResponse } from "node:http";
 import { EventEmitter, once } from "node:events";
 import { setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";
 
-async function start(events: owned<Shared<EventEmitter<string>>>, watch: boolean): Task<void> {
+async function start(events: owned<Rc<EventEmitter<string>>>, watch: boolean): Task<void> {
     const server = createServer();
     server.onRequest(async (request: owned<IncomingMessage>, response: owned<ServerResponse>): Task<void> => {
         await response.end("ok");
@@ -13,20 +14,20 @@ async function start(events: owned<Shared<EventEmitter<string>>>, watch: boolean
     const client = request(options);
     client.setHeader("Connection", "close");
     const closed = once(events.value, "closed");
-    const close = copy(events);
+    const close = events.clone();
     client.onClose(move((): void => { close.value.emit("closed", "ok"); }));
     if (watch) {
-        const notify = copy(events);
+        const notify = events.clone();
         client.onError(move((error: Error): void => {
             notify.value.emit("observed", error.message);
         }));
     }
     for (const name of ["first", "second"]) {
-        const label = copy(name);
-        const pending = copy(events);
+        const label = name.clone();
+        const pending = events.clone();
         client.onResponse(move(async (input: owned<IncomingMessage>): Task<void> => {
-            const task = copy(pending);
-            const id = copy(label);
+            const task = pending.clone();
+            const id = label.clone();
             await once(task.value, id);
             task.value.emit("finished", id);
             throw new Error(id);
@@ -40,8 +41,8 @@ async function start(events: owned<Shared<EventEmitter<string>>>, watch: boolean
 }
 
 async function run(watch: boolean): Task<void> {
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    await start(copy(events), watch);
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    await start(events.clone(), watch);
     for (const label of ["first", "second"]) {
         const observed = watch ? once(events.value, "observed") : null;
         const finished = once(events.value, "finished");

@@ -11,8 +11,8 @@ export async function main(): Task<void> {
         let bytes: uint8[] = [0, 1, 2, 127, 128, 254, 255];
         await writeFile(path, move(bytes));
         const data = await readFile(path);
-        stdout().write(`${data.count}\n`);
-        for (let i: uint32 = 0; i < data.count; i += 1) {
+        stdout().write(`${data.len()}\n`);
+        for (let i: uint32 = 0; i < data.len(); i += 1) {
             stdout().write(`${data[i]}\n`);
         }
     } finally {

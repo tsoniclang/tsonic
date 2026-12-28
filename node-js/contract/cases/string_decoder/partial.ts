@@ -1,14 +1,15 @@
+import { startsWith, toBytes } from "common:text";
 import { StringDecoder } from "node:string_decoder";
 import { stdout } from "node:process";
 
 function split(text: string): void {
     const data = text.toBytes();
     const empty: uint8[] = [];
-    for (let i: uint32 = 1; i < data.count; i += 1) {
+    for (let i: uint32 = 1; i < data.len(); i += 1) {
         let decoder = new StringDecoder();
         if (decoder.write(data.slice(0, i)) !== "") throw new Error("unfinished scalar");
         if (decoder.write(empty) !== "") throw new Error("empty chunk");
-        if (decoder.end(data.slice(i, data.count)) !== text) throw new Error("scalar tail");
+        if (decoder.end(data.slice(i, data.len())) !== text) throw new Error("scalar tail");
         if (decoder.write(data) !== text || decoder.end() !== "") throw new Error("reuse");
     }
 }

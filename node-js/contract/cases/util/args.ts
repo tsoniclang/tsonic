@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Map } from "common:collections";
 import { parseArgs, ParseArgsOption, ParseArgsOptionsConfig } from "node:util";
 import { stdout } from "node:process";
 
@@ -39,12 +41,12 @@ export function main(): void {
     ];
     const result = parseArgs(makeConfig(), argv);
     const modes = result.getAll("mode");
-    if (modes.count !== 2 || modes[0] !== "fast" || modes[1] !== "slow") throw new Error("modes");
+    if (modes.len() !== 2 || modes[0] !== "fast" || modes[1] !== "slow") throw new Error("modes");
     const verbose = result.get("verbose");
     if (verbose === null || verbose !== "true") throw new Error("verbose");
     const name = result.get("name");
     if (name === null || name !== "Ada") throw new Error("name");
-    if (result.positionals.count !== 3 || result.positionals[0] !== "file.txt"
+    if (result.positionals.len() !== 3 || result.positionals[0] !== "file.txt"
         || result.positionals[1] !== "--literal" || result.positionals[2] !== "-v") {
         throw new Error("positionals");
     }
@@ -57,7 +59,7 @@ export function main(): void {
     const fallbackArgv: string[] = ["only"];
     const fallback = parseArgs(makeConfig(), fallbackArgv);
     const fallbackName = fallback.get("name");
-    if (fallbackName === null || fallbackName !== "anon" || fallback.positionals.count !== 1
+    if (fallbackName === null || fallbackName !== "anon" || fallback.positionals.len() !== 1
         || fallback.positionals[0] !== "only") {
         throw new Error("default");
     }

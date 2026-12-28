@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { Engine } from "common:hash/engine";
 import { Mac } from "common:hash/mac";
 
@@ -20,27 +22,27 @@ class Message {
 }
 
 // Each wrapper returned by update shares the original message. Only Hash.copy forks it.
-export class HashHandle implements Copyable {
-    private readonly message: Shared<Mutex<Message>>;
+export class HashHandle implements Clone {
+    private readonly message: Rc<Mutex<Message>>;
 
     constructor(engine: owned<Engine>, mac: owned<Mac | null>) {
-        this.message = new Shared<Mutex<Message>>(new Mutex<Message>(new Message(move(engine), move(mac))));
+        this.message = new Rc<Mutex<Message>>(new Mutex<Message>(new Message(move(engine), move(mac))));
     }
 
     update(data: Slice<uint8>): void {
-        using guard = this.message.value.lock();
+        let guard = this.message.value.lock();
         guard.value.checkOpen();
         guard.value.engine.update(data);
     }
 
     snapshot(): HashHandle {
-        using guard = this.message.value.lock();
+        let guard = this.message.value.lock();
         guard.value.checkOpen();
         return new HashHandle(guard.value.engine.copy(), null);
     }
 
     digest(): uint8[] {
-        using guard = this.message.value.lock();
+        let guard = this.message.value.lock();
         if (guard.value.finished && guard.value.mac !== null) return [];
         guard.value.checkOpen();
         guard.value.finished = true;

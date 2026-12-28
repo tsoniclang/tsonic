@@ -302,34 +302,34 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
         const kind = anyRecordType(item);
         if (kind === "A") {
             const fields = readAnyARecord(item);
-            result.add(new AnyARecord(fields.address, uint32(fields.ttl)));
+            result.push(new AnyARecord(fields.address, uint32(fields.ttl)));
         } else if (kind === "AAAA") {
             const fields = readAnyAaaaRecord(item);
-            result.add(new AnyAaaaRecord(fields.address, uint32(fields.ttl)));
+            result.push(new AnyAaaaRecord(fields.address, uint32(fields.ttl)));
         } else if (kind === "CAA") {
             const fields = readAnyCaaRecord(item);
-            result.add(
+            result.push(
                 new AnyCaaRecord(uint32(fields.critical), fields.tag, fields.value)
             );
         } else if (kind === "CNAME") {
             const fields = readAnyCnameRecord(item);
-            result.add(new AnyCnameRecord(fields.value));
+            result.push(new AnyCnameRecord(fields.value));
         } else if (kind === "MX") {
             const fields = readAnyMxRecord(item);
-            result.add(new AnyMxRecord(fields.exchange, int32(fields.priority)));
+            result.push(new AnyMxRecord(fields.exchange, int32(fields.priority)));
         } else if (kind === "NAPTR") {
-            result.add(toAnyNaptrRecord(item));
+            result.push(toAnyNaptrRecord(item));
         } else if (kind === "NS") {
             const fields = readAnyNsRecord(item);
-            result.add(new AnyNsRecord(fields.value));
+            result.push(new AnyNsRecord(fields.value));
         } else if (kind === "PTR") {
             const fields = readAnyPtrRecord(item);
-            result.add(new AnyPtrRecord(fields.value));
+            result.push(new AnyPtrRecord(fields.value));
         } else if (kind === "SOA") {
-            result.add(toAnySoaRecord(item));
+            result.push(toAnySoaRecord(item));
         } else if (kind === "SRV") {
             const fields = readAnySrvRecord(item);
-            result.add(
+            result.push(
                 new AnySrvRecord(
                     fields.name,
                     uint32(fields.port),
@@ -338,10 +338,10 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
                 )
             );
         } else if (kind === "TLSA") {
-            result.add(toAnyTlsaRecord(item));
+            result.push(toAnyTlsaRecord(item));
         } else {
             const fields = readAnyTxtRecord(item);
-            result.add(new AnyTxtRecord(fields.entries));
+            result.push(new AnyTxtRecord(fields.entries));
         }
     }
     return move(result);
@@ -350,7 +350,7 @@ function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
 function toCaaRecords(found: CaaFields[]): CaaRecord[] {
     let result: CaaRecord[] = [];
     for (const fields of found) {
-        result.add(new CaaRecord(uint32(fields.critical), fields.tag, fields.value));
+        result.push(new CaaRecord(uint32(fields.critical), fields.tag, fields.value));
     }
     return move(result);
 }
@@ -362,7 +362,7 @@ function toLookupAddress(found: NodeLookupAddress): LookupAddress {
 function toLookupAddresses(found: NodeLookupAddress[]): LookupAddress[] {
     let result: LookupAddress[] = [];
     for (const item of found) {
-        result.add(toLookupAddress(item));
+        result.push(toLookupAddress(item));
     }
     return move(result);
 }
@@ -370,7 +370,7 @@ function toLookupAddresses(found: NodeLookupAddress[]): LookupAddress[] {
 function toMxRecords(found: NodeMxRecord[]): MxRecord[] {
     let result: MxRecord[] = [];
     for (const item of found) {
-        result.add(new MxRecord(int32(item.priority()), item.exchange()));
+        result.push(new MxRecord(int32(item.priority()), item.exchange()));
     }
     return move(result);
 }
@@ -378,7 +378,7 @@ function toMxRecords(found: NodeMxRecord[]): MxRecord[] {
 function toNaptrRecords(found: NodeNaptrRecord[]): NaptrRecord[] {
     let result: NaptrRecord[] = [];
     for (const item of found) {
-        result.add(
+        result.push(
             new NaptrRecord(
                 item.flags(),
                 item.service(),
@@ -407,7 +407,7 @@ function toSoaRecord(item: NodeSoaRecord): SoaRecord {
 function toSrvRecords(found: NodeSrvRecord[]): SrvRecord[] {
     let result: SrvRecord[] = [];
     for (const item of found) {
-        result.add(
+        result.push(
             new SrvRecord(item.name(), uint32(item.port()), int32(item.priority()), int32(item.weight()))
         );
     }
@@ -422,15 +422,15 @@ function toTlsaRecords(found: owned<TlsaFields[]>): TlsaRecord[] {
             break;
         }
         const { certUsage, selector, match, data } = move(item);
-        result.add(
+        result.push(
             new TlsaRecord(uint32(certUsage), uint32(selector), uint32(match), move(data))
         );
     }
     let first: uint32 = 0;
-    if (result.count > 1) {
-        let last: uint32 = result.count - 1;
+    if (result.len() > 1) {
+        let last: uint32 = result.len() - 1;
         while (first < last) {
-            result.exchange(first, last);
+            result.swap(first, last);
             first += 1;
             last -= 1;
         }
@@ -460,8 +460,8 @@ function readCaaFields(item: HostCaaFields_Object): CaaFields {
 
 function readCaaFieldsList(items: HostCaaFields_Object[]): CaaFields[] {
     let result: CaaFields[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readCaaFields(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readCaaFields(item));
     return move(result);
 }
 
@@ -476,8 +476,8 @@ function readTlsaFields(item: HostTlsaFields_Object): TlsaFields {
 
 function readTlsaFieldsList(items: HostTlsaFields_Object[]): TlsaFields[] {
     let result: TlsaFields[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readTlsaFields(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readTlsaFields(item));
     return move(result);
 }
 

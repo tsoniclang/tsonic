@@ -1,9 +1,11 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createSocket, Socket, RemoteInfo, SocketOptions } from "node:dgram";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";
 
-async function waitFor(counter: owned<Shared<Atomic<uint32>>>, target: uint32): Task<void> {
+async function waitFor(counter: owned<Rc<Atomic<uint32>>>, target: uint32): Task<void> {
     let attempts: uint32 = 0;
     while (counter.value.load() < target && attempts < 200) {
         await setTimeout(10);
@@ -57,21 +59,21 @@ export async function main(): Task<void> {
 
     remoteInfo();
 
-    const received = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const receivedDone = copy(received);
+    const received = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const receivedDone = received.clone();
     const listener = move(async (data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> => {
         if (info.address !== "127.0.0.1" || info.family !== "IPv4" || info.port === 0 || info.size !== 2) throw new Error("info");
-        if (data.count !== 2 || data[0] !== 111 || data[1] !== 107) throw new Error("payload");
+        if (data.len() !== 2 || data[0] !== 111 || data[1] !== 107) throw new Error("payload");
         receivedDone.value.store(receivedDone.value.load() + 1);
     });
     const receiver = createSocket(options, move(listener));
-    const listening = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const listeningHit = copy(listening);
+    const listening = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const listeningHit = listening.clone();
     const listenerToken = receiver.onListening(move((): void => {
         listeningHit.value.store(listeningHit.value.load() + 1);
     }));
     await receiver.bind(0, "127.0.0.1");
-    await waitFor(copy(listening), 1);
+    await waitFor(listening.clone(), 1);
     if (listening.value.load() !== 1) throw new Error("listening");
     const receiverPort = receiver.address().port;
 
@@ -93,7 +95,7 @@ export async function main(): Task<void> {
     const payload: uint8[] = [111, 107];
     const sent = await sender.send(move(payload), receiverPort, "127.0.0.1");
     if (sent !== 2) throw new Error("send");
-    await waitFor(copy(received), 1);
+    await waitFor(received.clone(), 1);
 
     await checkFailure(move(sender));
     await checkPeer(receiverPort);
@@ -104,17 +106,17 @@ export async function main(): Task<void> {
 
 async function checkFailure(sender: owned<Socket>): Task<void> {
     const probe = createSocket("udp4");
-    const errors = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const errorHit = copy(errors);
+    const errors = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const errorHit = errors.clone();
     const errorToken = probe.onError(move((error: Error): void => {
         if (error.message !== "probe") throw new Error("error");
         errorHit.value.store(errorHit.value.load() + 1);
     }));
-    const direct = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const directHit = copy(direct);
+    const direct = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const directHit = direct.clone();
     const messageToken = probe.onMessage(move(async (data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> => {
         if (info.family !== "IPv4" || info.address !== "127.0.0.1" || info.size !== 1) throw new Error("probe info");
-        if (data.count !== 1 || data[0] !== 7) throw new Error("probe data");
+        if (data.len() !== 1 || data[0] !== 7) throw new Error("probe data");
         directHit.value.store(directHit.value.load() + 1);
         throw new Error("probe");
     }));
@@ -123,8 +125,8 @@ async function checkFailure(sender: owned<Socket>): Task<void> {
     const probePayload: uint8[] = [7];
     const probeSent = await sender.send(move(probePayload), probePort, "127.0.0.1");
     if (probeSent !== 1) throw new Error("probe send");
-    await waitFor(copy(direct), 1);
-    await waitFor(copy(errors), 1);
+    await waitFor(direct.clone(), 1);
+    await waitFor(errors.clone(), 1);
     if (direct.value.load() !== 1 || errors.value.load() !== 1) throw new Error("probe result");
     errorToken.close();
     messageToken.close();
@@ -135,13 +137,13 @@ async function checkFailure(sender: owned<Socket>): Task<void> {
 async function checkPeer(receiverPort: uint32): Task<void> {
 
     const connector = createSocket("udp4");
-    const connected = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const connectedHit = copy(connected);
+    const connected = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const connectedHit = connected.clone();
     const connectToken = connector.onConnect(move((): void => {
         connectedHit.value.store(connectedHit.value.load() + 1);
     }));
     await connector.connect(receiverPort);
-    await waitFor(copy(connected), 1);
+    await waitFor(connected.clone(), 1);
     const peer = connector.remoteAddress();
     if (peer === null || peer.address !== "127.0.0.1" || peer.family !== "IPv4" || peer.port !== receiverPort) throw new Error("peer");
     connectToken.close();

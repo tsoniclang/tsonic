@@ -1,15 +1,16 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { EventEmitter, once } from "node:events";
 import { PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, performance } from "js:performance";
 import { stdout } from "node:process";
 
 function consumeObserverEntries(
     list: PerformanceObserverEntryList,
-    score: Shared<Atomic<uint32>>,
-    total: Shared<Atomic<uint32>>
+    score: Rc<Atomic<uint32>>,
+    total: Rc<Atomic<uint32>>
 ): uint32 {
     const entries = list.getEntries();
-    if (entries.count === 0) throw new Error("empty observer list");
+    if (entries.len() === 0) throw new Error("empty observer list");
     for (const entry of entries) {
         if (entry.entryType === "mark") {
             if (entry.name === "obs-a" && (entry.detail ?? "") === "one" && entry.duration === 0.0) {
@@ -29,12 +30,12 @@ function consumeObserverEntries(
             throw new Error("observer entry type");
         }
     }
-    if (list.getEntriesByType("mark").count + list.getEntriesByType("measure").count !== entries.count ||
-        list.getEntriesByName("obs-span", "measure").count !== list.getEntriesByName("obs-span").count ||
-        list.getEntriesByName("absent").count !== 0) {
+    if (list.getEntriesByType("mark").len() + list.getEntriesByType("measure").len() !== entries.len() ||
+        list.getEntriesByName("obs-span", "measure").len() !== list.getEntriesByName("obs-span").len() ||
+        list.getEntriesByName("absent").len() !== 0) {
         throw new Error("observer queries");
     }
-    const count = total.value.load() + entries.count;
+    const count = total.value.load() + entries.len();
     total.value.store(count);
     return count;
 }
@@ -57,14 +58,14 @@ function verifySilentFilters(): void {
     }));
     silent.observe(observation([]));
     performance.mark("ignored");
-    if (silent.takeRecords().count !== 0) throw new Error("empty types");
+    if (silent.takeRecords().len() !== 0) throw new Error("empty types");
     silent.observe(observation(["unavailable"]));
     performance.mark("still ignored");
-    if (silent.takeRecords().count !== 0) throw new Error("unknown type");
+    if (silent.takeRecords().len() !== 0) throw new Error("unknown type");
     silent.observe(observation(["unavailable", "mark"]));
     performance.mark("selected");
     const selected = silent.takeRecords();
-    if (selected.count !== 1 || selected[0].name !== "selected") throw new Error("mixed types");
+    if (selected.len() !== 1 || selected[0].name !== "selected") throw new Error("mixed types");
     stdout().write("filters\n");
     silent.disconnect();
 }
@@ -73,13 +74,13 @@ export async function main(): Task<void> {
     performance.clearMarks();
     performance.clearMeasures();
 
-    const bus = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const observerLink = bus.weak();
-    const sentinelLink = bus.weak();
-    const scoreBox = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const totalBox = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const score = copy(scoreBox);
-    const total = copy(totalBox);
+    const bus = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const observerLink = bus.downgrade();
+    const sentinelLink = bus.downgrade();
+    const scoreBox = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const totalBox = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const score = scoreBox.clone();
+    const total = totalBox.clone();
 
     let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         const count = consumeObserverEntries(list, score, total);
@@ -98,10 +99,10 @@ export async function main(): Task<void> {
     if (ready !== "ready" || totalBox.value.load() !== 3) throw new Error("observer delivery");
     stdout().write("delivery\n");
     observer.disconnect();
-    if (observer.takeRecords().count !== 0) throw new Error("disconnect records");
+    if (observer.takeRecords().len() !== 0) throw new Error("disconnect records");
     let sentinel = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         const entries = list.getEntriesByType("mark");
-        if (entries.count !== 1 || entries[0].name !== "after" || entries[0].detail !== null) {
+        if (entries.len() !== 1 || entries[0].name !== "after" || entries[0].detail !== null) {
             throw new Error("sentinel entries");
         }
         const live = sentinelLink.upgrade();
@@ -112,7 +113,7 @@ export async function main(): Task<void> {
     sentinel.observe(observation(["mark"]));
     performance.mark("after");
     const after = await move(sentinelSignal);
-    if (after !== "after" || totalBox.value.load() !== 3 || observer.takeRecords().count !== 0) {
+    if (after !== "after" || totalBox.value.load() !== 3 || observer.takeRecords().len() !== 0) {
         throw new Error("disconnect suppression");
     }
     sentinel.disconnect();

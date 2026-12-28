@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { CpuInfo, NetworkAddress, NetworkInterface, OsConstants, UserInfo, getPriority } from "node:os";
 import { stdout } from "node:process";
 
@@ -32,7 +33,7 @@ export function main(): void {
     const addresses: NetworkAddress[] = [move(first), move(second)];
     const net = new NetworkInterface("test0", move(addresses));
     if (net.name !== "test0") throw new Error("NetworkInterface.name mismatch");
-    if (net.addresses.count !== 2) throw new Error("NetworkInterface.addresses count mismatch");
+    if (net.addresses.len() !== 2) throw new Error("NetworkInterface.addresses count mismatch");
     if (net.addresses[0].address !== "192.0.2.10") throw new Error("NetworkInterface first address mismatch");
     if (net.addresses[1].address !== "2001:db8::1") throw new Error("NetworkInterface second address mismatch");
 

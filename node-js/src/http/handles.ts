@@ -1,5 +1,7 @@
-import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone, Copy } from "lang:capabilities";
+
 import { uint32From } from "common:numbers/exact";
 import {
     HostAddressFields_Object,
@@ -126,37 +128,37 @@ export type HttpServerFields = {
     maxRequestsPerSocket: uint32
 };
 
-export class IncomingMessageHandle implements Copyable {
+export class IncomingMessageHandle implements Clone {
     readonly reader: StreamReader;
     private readonly message: NodeIncomingMessage;
-    private readonly decoder: Shared<Mutex<StringDecoder>>;
+    private readonly decoder: Rc<Mutex<StringDecoder>>;
 
     constructor(message: NodeIncomingMessage) {
         this.message = message;
         this.reader = new StreamReader(adoptNative(messageStream(message), false));
-        this.decoder = new Shared<Mutex<StringDecoder>>(new Mutex<StringDecoder>(new StringDecoder()));
+        this.decoder = new Rc<Mutex<StringDecoder>>(new Mutex<StringDecoder>(new StringDecoder()));
     }
 
     native(): NodeIncomingMessage { return this.message; }
 
     decodeWrite(data: Slice<uint8>): string {
-        using guard = this.decoder.value.lock();
+        let guard = this.decoder.value.lock();
         return guard.value.write(data);
     }
 
     decodeEnd(): string {
-        using guard = this.decoder.value.lock();
+        let guard = this.decoder.value.lock();
         return guard.value.end();
     }
 }
 
-export class ServerResponseHandle implements ImplicitlyCopyable {
+export class ServerResponseHandle implements Copy {
     private readonly response: NodeServerResponse;
     constructor(response: NodeServerResponse) { this.response = response; }
     native(): NodeServerResponse { return this.response; }
 }
 
-export class ClientRequestHandle implements ImplicitlyCopyable {
+export class ClientRequestHandle implements Copy {
     private readonly request: NodeClientRequest;
     constructor(request: NodeClientRequest) { this.request = request; }
     native(): NodeClientRequest { return this.request; }
@@ -248,8 +250,8 @@ function readHttpStatusCodeEntry(item: HostHttpStatusCodeEntry_Object): HttpStat
 
 function readHttpStatusCodeEntryList(items: HostHttpStatusCodeEntry_Object[]): HttpStatusCodeEntry[] {
     let result: HttpStatusCodeEntry[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readHttpStatusCodeEntry(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readHttpStatusCodeEntry(item));
     return move(result);
 }
 

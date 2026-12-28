@@ -7,7 +7,7 @@ function check(ok: boolean, message: string): void {
 }
 
 function hasBothTypes(values: string[]): void {
-    check(values.count === 2, "entry type count");
+    check(values.len() === 2, "entry type count");
     let mark = false;
     let measure = false;
     for (const value of values) {
@@ -18,7 +18,7 @@ function hasBothTypes(values: string[]): void {
 }
 
 function requireTwoEntries(values: PerformanceEntry[]): void {
-    check(values.count === 2, "entry list count");
+    check(values.len() === 2, "entry list count");
 }
 
 export function main(): void {
@@ -38,14 +38,14 @@ export function main(): void {
     check(measureRecord.detail === null, "entry null");
 
     let records: PerformanceEntry[] = [];
-    records.add(move(markRecord));
-    records.add(move(measureRecord));
+    records.push(move(markRecord));
+    records.push(move(measureRecord));
     const list = new PerformanceObserverEntryList(move(records));
     requireTwoEntries(list.getEntries());
-    check(list.getEntriesByType("mark").count === 1, "list type");
-    check(list.getEntriesByName("beta", "measure").count === 1, "list name type");
-    check(list.getEntriesByName("beta").count === 1, "list name null");
-    check(list.getEntriesByName("alpha", "measure").count === 0, "list miss");
+    check(list.getEntriesByType("mark").len() === 1, "list type");
+    check(list.getEntriesByName("beta", "measure").len() === 1, "list name type");
+    check(list.getEntriesByName("beta").len() === 1, "list name null");
+    check(list.getEntriesByName("alpha", "measure").len() === 0, "list miss");
 
     let options = observation(["mark", "measure"]);
     check(options.buffered === null, "buffered default");

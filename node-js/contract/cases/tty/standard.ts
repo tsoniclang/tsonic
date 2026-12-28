@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { Console } from "node:console";
 import { isatty, WindowSize } from "node:tty";
 import { stdin, stdout, stderr, ReadStream, WriteStream } from "node:process";

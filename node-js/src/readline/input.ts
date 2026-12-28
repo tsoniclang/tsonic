@@ -1,12 +1,13 @@
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
 import { Reader, pump } from "./engine";
 import { observeTask, reportUncaught } from "./platform";
 
 export class Input {
-    readonly reader: Shared<Reader>;
+    readonly reader: Rc<Reader>;
 
     constructor(reader: owned<Reader>) {
-        this.reader = new Shared<Reader>(move(reader));
+        this.reader = new Rc<Reader>(move(reader));
     }
 
     pause(): void {
@@ -22,7 +23,7 @@ export class Input {
             return;
         }
         this.reader.value.reading.store(true);
-        observeTask(pump(copy(this.reader)), move((error: Error): void => {
+        observeTask(pump(this.reader.clone()), move((error: Error): void => {
             reportUncaught(error.message);
         }));
     }

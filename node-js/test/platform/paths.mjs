@@ -42,7 +42,7 @@ export function main(): void {
     const pairs: string[] = ${JSON.stringify(twos)};
     const targets: string[] = ${JSON.stringify(globs.map(([path]) => path))};
     const patterns: string[] = ${JSON.stringify(globs.map(([,pattern]) => pattern))};
-    for (let i: uint32 = 0; i < targets.count; i += 1) show(matchesGlob(targets[i], patterns[i]) ? "true" : "false");
+    for (let i: uint32 = 0; i < targets.len(); i += 1) show(matchesGlob(targets[i], patterns[i]) ? "true" : "false");
     for (const path of paths) {
         show(basename(path));
         show(dirname(path));

@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { createServer, connect, ServerHttp2Session, ClientSessionOptions, ServerOptions, Settings } from "node:http2";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
@@ -10,8 +12,8 @@ function listening(): void { stdout().write("listening\n"); }
 function closed(): void { stdout().write("closed\n"); }
 
 async function serve(session: owned<ServerHttp2Session>): Task<void> {
-    const changed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const received = copy(changed);
+    const changed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const received = changed.clone();
     session.onSettings(move((settings: owned<Settings>): void => {
         if ((settings.maxConcurrentStreams ?? 0) !== 9) throw new Error("settings event");
         received.value.store(true);
@@ -19,8 +21,8 @@ async function serve(session: owned<ServerHttp2Session>): Task<void> {
     session.setTimeout(0);
     session.onError(fault);
     session.onTimeout(timeout);
-    const gone = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const mark = copy(gone);
+    const gone = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const mark = gone.clone();
     session.onClose(move((): void => { mark.value.store(true); }));
     const removed = session.onGoaway((code: uint32, last: uint32, data: owned<uint8[]>): void => {
         throw new Error("removed goaway");
@@ -42,16 +44,16 @@ async function exchange(authority: string): Task<void> {
     settings.maxConcurrentStreams = 9;
     options.settings = move(settings);
     const client = await connect(authority, options);
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const link = signal.weak();
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const link = signal.downgrade();
     client.setTimeout(0);
     client.onError(fault);
     client.onTimeout(timeout);
     client.onSettings((update: owned<Settings>): void => { throw new Error("second settings"); });
-    const goaway = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const seen = copy(goaway);
+    const goaway = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const seen = goaway.clone();
     client.onGoaway(move((code: uint32, last: uint32, bytes: owned<uint8[]>): void => {
-        if (code !== 0 || last !== 0 || bytes.count !== 0) throw new Error("goaway");
+        if (code !== 0 || last !== 0 || bytes.len() !== 0) throw new Error("goaway");
         seen.value.store(true);
     }));
     client.onClose(move((): void => {
@@ -98,11 +100,11 @@ export async function main(): Task<void> {
     try { await move(invalid); throw new Error("malformed authority"); }
     catch (error) { if (!error.message.startsWith("ERR_INVALID_URL:")) throw move(error); }
     await plain();
-    const signal = new Shared<EventEmitter<boolean>>(new EventEmitter<boolean>());
+    const signal = new Rc<EventEmitter<boolean>>(new EventEmitter<boolean>());
     const done = once(signal.value, "destroyed");
-    const post = copy(signal);
+    const post = signal.clone();
     const server = createServer(move(async (session: owned<ServerHttp2Session>): Task<void> => {
-        const complete = copy(post);
+        const complete = post.clone();
         await session.ping();
         stdout().write("destroy\n");
         session.destroy();

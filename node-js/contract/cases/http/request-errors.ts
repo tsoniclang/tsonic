@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { createServer, RequestOptions, ServerOptions, request } from "node:http";
 import { stdout } from "node:process";
 

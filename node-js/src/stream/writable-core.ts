@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { Wake } from "common:tasks/completion";
 import { Completion } from "./completion";
 import { StreamCompletion, WritableSink } from "./contracts";
@@ -30,56 +32,56 @@ class WriteState {
     }
 }
 
-function reserve(state: Shared<Mutex<WriteState>>, ending: boolean): WaitTicket | null {
-    using guard = state.value.lock();
+function reserve(state: Rc<Mutex<WriteState>>, ending: boolean): WaitTicket | null {
+    let guard = state.value.lock();
     const closed = guard.value.closed;
-    const failure = copy(guard.value.errorText);
+    const failure = guard.value.errorText.clone();
     return guard.value.queue.reserve(ending, closed, failure);
 }
 
-async function waitForTurn(state: Shared<Mutex<WriteState>>, ticket: WaitTicket): Task<void> {
-    const live = copy(state);
+async function waitForTurn(state: Rc<Mutex<WriteState>>, ticket: WaitTicket): Task<void> {
+    const live = state.clone();
     const id = ticket.id;
-    const wake = copy(ticket.wake);
+    const wake = ticket.wake.clone();
     while (true) {
         {
-            using guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+            let guard = live.value.lock();
+            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
             if (guard.value.queue.tickets.isFirst(id)) return;
         }
         await wake.wait();
     }
 }
 
-async function waitWriteEnded(state: Shared<Mutex<WriteState>>): Task<void> {
-    const live = copy(state);
+async function waitWriteEnded(state: Rc<Mutex<WriteState>>): Task<void> {
+    const live = state.clone();
     while (true) {
         let ticket: WaitTicket | null = null;
         {
-            using guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+            let guard = live.value.lock();
+            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
             if (!guard.value.writeEnded) ticket = guard.value.writeWaiters.add();
         }
         if (ticket === null) return;
-        const pending = copy(ticket);
+        const pending = ticket.clone();
         try {
             await pending.wake.wait();
         } finally {
-            using guard = live.value.lock();
+            let guard = live.value.lock();
             guard.value.writeWaiters.remove(pending.id);
         }
     }
 }
 
-export class WritableCore implements WritableSink, StreamCompletion, Copyable {
-    private readonly state: Shared<Mutex<WriteState>>;
-    private readonly endpoint: Shared<WritableEndpoint>;
+export class WritableCore implements WritableSink, StreamCompletion, Clone {
+    private readonly state: Rc<Mutex<WriteState>>;
+    private readonly endpoint: Rc<WritableEndpoint>;
     private readonly completion: Completion;
 
     constructor(sink: owned<WritableSink>, completion: Completion) {
-        this.state = new Shared<Mutex<WriteState>>(new Mutex<WriteState>(new WriteState()));
-        this.endpoint = new Shared<WritableEndpoint>(new WritableEndpoint(move(sink)));
-        this.completion = copy(completion);
+        this.state = new Rc<Mutex<WriteState>>(new Mutex<WriteState>(new WriteState()));
+        this.endpoint = new Rc<WritableEndpoint>(new WritableEndpoint(move(sink)));
+        this.completion = completion.clone();
     }
 
     write(data: owned<uint8[]>): Task<void> {
@@ -91,16 +93,16 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
     }
 
     private async submit(data: owned<uint8[] | null>): Task<void> {
-        const state = copy(this.state);
-        const endpoint = copy(this.endpoint);
-        const completion = copy(this.completion);
+        const state = this.state.clone();
+        const endpoint = this.endpoint.clone();
+        const completion = this.completion.clone();
         const ending = data === null;
         const ticket = reserve(state, ending);
         if (ticket === null) {
             await waitWriteEnded(state);
             return;
         }
-        const pending = copy(ticket);
+        const pending = ticket.clone();
         // Only a queued data write can leave without affecting the stream.
         let responsible = ending;
         let settled = false;
@@ -111,24 +113,24 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
             if (data === null) await endpoint.value.end();
             else await endpoint.value.write(move(data));
             {
-                using guard = state.value.lock();
-                if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+                let guard = state.value.lock();
+                if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
                 if (ending) guard.value.writeEnded = true;
             }
             settled = true;
         } catch (error) {
-            failure = copy(error.message);
+            failure = error.message;
         } finally {
             let wakes: Wake[] = [];
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 if (failure !== null) {
                     guard.value.errorText = chooseError(guard.value.errorText, failure);
                 } else if (responsible && !settled && guard.value.errorText === null) {
                     guard.value.errorText = prematureCloseMessage();
                 }
                 if (guard.value.errorText !== null) {
-                    failure = copy(guard.value.errorText);
+                    failure = guard.value.errorText.clone();
                     wakes = guard.value.queue.tickets.drain();
                 } else {
                     wakes = guard.value.queue.tickets.leave(pending.id);
@@ -146,13 +148,13 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
     }
 
     close(): void {
-        const state = copy(this.state);
-        const endpoint = copy(this.endpoint);
-        const completion = copy(this.completion);
+        const state = this.state.clone();
+        const endpoint = this.endpoint.clone();
+        const completion = this.completion.clone();
         let errorText: string | null = null;
         let wakes: Wake[] = [];
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.closed) {
                 return;
             }
@@ -161,7 +163,7 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
                 guard.value.errorText = prematureCloseMessage();
             }
             if (guard.value.errorText !== null) {
-                errorText = copy(guard.value.errorText);
+                errorText = guard.value.errorText.clone();
             }
             const gateWakes = guard.value.queue.tickets.drain();
             appendWakes(wakes, move(gateWakes));
@@ -175,12 +177,12 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
         try {
             endpoint.value.close();
         } catch (error) {
-            const message = copy(error.message);
+            const message = error.message;
             let chosen = message;
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 chosen = chooseError(guard.value.errorText, message);
-                guard.value.errorText = copy(chosen);
+                guard.value.errorText = chosen.clone();
             }
             completion.fail(chosen);
             throw new Error(move(chosen));
@@ -188,18 +190,18 @@ export class WritableCore implements WritableSink, StreamCompletion, Copyable {
     }
 
     finished(): Task<void> {
-        const completion = copy(this.completion);
+        const completion = this.completion.clone();
         return completion.finished();
     }
 
     writableEnded(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.queue.requested;
     }
 
     isClosed(): boolean {
-        const state = copy(this.state);
-        using guard = state.value.lock();
+        const state = this.state.clone();
+        let guard = state.value.lock();
         return guard.value.closed;
     }
 }

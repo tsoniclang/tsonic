@@ -1,3 +1,4 @@
+import { join } from "common:text";
 import { hash, createHash, getHashes } from "node:crypto";
 import { stdout } from "node:process";
 

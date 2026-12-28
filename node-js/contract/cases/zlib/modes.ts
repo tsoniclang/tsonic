@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { stdout } from "node:process";
 import {
     BrotliOptions,
@@ -11,7 +12,7 @@ import {
 } from "node:zlib";
 
 function checkRoundtrip(data: Slice<uint8>, label: string): void {
-    if (data.count !== 3) throw new Error(label);
+    if (data.len() !== 3) throw new Error(label);
     if (data[0] !== 1 || data[1] !== 2 || data[2] !== 3) throw new Error(label);
 }
 

@@ -1,3 +1,4 @@
+import { trim } from "common:text";
 import { Console, ConsoleOptions } from "node:console";
 import { PassThrough, Writable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -6,11 +7,11 @@ import { stdout } from "node:process";
 export async function main(): Task<void> {
     const outPass = new PassThrough();
     const errPass = new PassThrough();
-    const outWriter = new Writable(copy(outPass));
-    const errWriter = new Writable(copy(errPass));
+    const outWriter = new Writable(outPass.clone());
+    const errWriter = new Writable(errPass.clone());
     let options = new ConsoleOptions();
-    options.stdout = copy(outWriter);
-    options.stderr = copy(errWriter);
+    options.stdout = outWriter.clone();
+    options.stderr = errWriter.clone();
     const client = new Console(options);
 
     await client.groupEnd();
@@ -28,8 +29,8 @@ export async function main(): Task<void> {
     await client.assert(false, "");
     await outWriter.end();
     await errWriter.end();
-    const outText = await text(copy(outPass));
-    const errText = await text(copy(errPass));
+    const outText = await text(outPass.clone());
+    const errText = await text(errPass.clone());
     outWriter.close();
     errWriter.close();
     outPass.close();

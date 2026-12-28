@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { lookup } from "node:dns";
 import { lookupAll } from "node:dns";
 import { connect } from "node:net";

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { cpSync, existsSync, lstatSync, mkdirSync, statSync, symlinkSync, writeFileSync, CopyOptions, Stats } from "node:fs";
 import { symlink } from "node:fs/promises";
 import { stdout } from "node:process";

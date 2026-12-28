@@ -1,8 +1,10 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { MessageChannel, MessagePort } from "node:worker_threads";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
 
-async function binaryMessages(channel: owned<MessageChannel>, signal: owned<Shared<EventEmitter<string>>>): Task<MessageChannel> {
+async function binaryMessages(channel: owned<MessageChannel>, signal: owned<Rc<EventEmitter<string>>>): Task<MessageChannel> {
     const bytesTask = once(signal.value, "step");
     let payload: uint8[] = [0, 127, 255];
     channel.port1.postMessage(move(payload));
@@ -46,20 +48,20 @@ export async function main(): Task<void> {
     channel.port1.start();
     channel.port2.start();
 
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const link = signal.weak();
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const link = signal.downgrade();
     const active = channel.port2.onMessage(move((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
-        if (ports.count !== 0) throw new Error("unexpected ports");
+        if (ports.len() !== 0) throw new Error("unexpected ports");
         let token = "";
         if (is<string>(message)) {
             if (message !== "alpha") throw new Error("wrong text");
             stdout().write("text " + message + "\n");
             token = "text";
         } else if (is<uint8[]>(message)) {
-            if (message.count === 3 && message[0] === 0 && message[1] === 127 && message[2] === 255) {
+            if (message.len() === 3 && message[0] === 0 && message[1] === 127 && message[2] === 255) {
                 stdout().write("bytes 0,127,255\n");
                 token = "bytes";
-            } else if (message.count === 0) {
+            } else if (message.len() === 0) {
                 stdout().write("bytes empty\n");
                 token = "empty";
             } else {
@@ -73,7 +75,7 @@ export async function main(): Task<void> {
         live.value.emit("step", token);
     }));
     const removable = channel.port2.onMessage((message: owned<string | uint8[]>, ports: owned<MessagePort[]>): void => {
-        if (ports.count !== 0) throw new Error("unexpected ports");
+        if (ports.len() !== 0) throw new Error("unexpected ports");
         if (!is<string>(message) || message !== "alpha") throw new Error("removed listener ran");
         stdout().write("listener first\n");
     });

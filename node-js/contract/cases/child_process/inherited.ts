@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { execFile, execFileSync, spawnSync, ExecFileOptions, ExecFileSyncOptions, SpawnSyncOptions } from "node:child_process";
 import { hrtime, stdout } from "node:process";
 
@@ -14,7 +15,7 @@ async function timeouts(): Task<void> {
     const a = spawnSync("sh", ["-c", script], spawn);
     prompt(first, "spawnSync timeout");
     if (a.errorCode !== null || (a.signal ?? "") !== "SIGTERM" ||
-        a.stdout.count !== 1 || a.stdout[0] !== 120 || a.stderr.count !== 1 || a.stderr[0] !== 121) {
+        a.stdout.len() !== 1 || a.stdout[0] !== 120 || a.stderr.len() !== 1 || a.stderr[0] !== 121) {
         throw new Error("spawnSync lost signal or output");
     }
     let sync = new ExecFileSyncOptions();
@@ -38,7 +39,7 @@ async function overflow(): Task<void> {
     const first = hrtime();
     const result = spawnSync("sh", ["-c", script], spawn);
     prompt(first, "spawnSync overflow");
-    if ((result.errorCode ?? "") !== "ENOBUFS" || result.stdout.count === 0 || result.stdout[0] !== 116) {
+    if ((result.errorCode ?? "") !== "ENOBUFS" || result.stdout.len() === 0 || result.stdout[0] !== 116) {
         throw new Error("spawnSync lost error or output");
     }
     let sync = new ExecFileSyncOptions();

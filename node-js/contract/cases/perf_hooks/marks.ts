@@ -11,7 +11,7 @@ export function main(): void {
 
     const first = performance.mark("alpha");
     const runtimeType = first.entryType;
-    if (performance.getEntriesByType(runtimeType).count !== 1) throw new Error("runtime entry type");
+    if (performance.getEntriesByType(runtimeType).len() !== 1) throw new Error("runtime entry type");
     if (first.name !== "alpha" || first.entryType !== "mark" || first.duration !== 0.0 || first.detail !== null || !finite(first.startTime)) {
         throw new Error("mark basics");
     }
@@ -30,15 +30,15 @@ export function main(): void {
     stdout().write("marks\n");
 
     const alpha = performance.getEntriesByName("alpha", "mark");
-    if (alpha.count !== 2 || alpha[0].startTime !== first.startTime || alpha[1].startTime !== detailed.startTime || alpha[0].detail !== null || (alpha[1].detail ?? "") !== "alpha detail") {
+    if (alpha.len() !== 2 || alpha[0].startTime !== first.startTime || alpha[1].startTime !== detailed.startTime || alpha[0].detail !== null || (alpha[1].detail ?? "") !== "alpha detail") {
         throw new Error("name query");
     }
     const beta = performance.getEntriesByName("beta");
-    if (beta.count !== 1 || beta[0].startTime !== second.startTime || beta[0].detail !== null) {
+    if (beta.len() !== 1 || beta[0].startTime !== second.startTime || beta[0].detail !== null) {
         throw new Error("null type query");
     }
     const allMarks = performance.getEntriesByType("mark");
-    if (allMarks.count !== 3 || performance.getEntriesByType("measure").count !== 0 || performance.getEntries().count !== 3) {
+    if (allMarks.len() !== 3 || performance.getEntriesByType("measure").len() !== 0 || performance.getEntries().len() !== 3) {
         throw new Error("type query");
     }
     stdout().write("query\n");
@@ -49,10 +49,10 @@ export function main(): void {
     }
     performance.mark("keep");
     performance.clearMarks("drop");
-    if (performance.getEntriesByName("drop").count !== 0 || performance.getEntriesByName("keep", "mark").count !== 1) {
+    if (performance.getEntriesByName("drop").len() !== 0 || performance.getEntriesByName("keep", "mark").len() !== 1) {
         throw new Error("clear by name");
     }
     performance.clearMarks();
-    if (performance.getEntriesByType("mark").count !== 0) throw new Error("clear marks");
+    if (performance.getEntriesByType("mark").len() !== 0) throw new Error("clear marks");
     stdout().write("clear\n");
 }

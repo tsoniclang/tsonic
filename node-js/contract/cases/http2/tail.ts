@@ -1,4 +1,6 @@
-import { Mutex } from "lang:threads";
+import { startsWith } from "common:text";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { createServer, connect, ClientHttp2Session, ClientHttp2Stream, ServerHttp2Stream } from "node:http2";
 import { once, EventEmitter } from "node:events";
 import { Headers } from "node:http";
@@ -13,7 +15,7 @@ async function respond(stream: owned<ServerHttp2Stream>, headers: owned<Headers>
     stream.respond(reply);
     if (path === "/large") {
         let payload: uint8[] = [];
-        for (let i: uint32 = 0; i < 200000; i += 1) payload.add(0x61);
+        for (let i: uint32 = 0; i < 200000; i += 1) payload.push(0x61);
         await stream.end(move(payload));
         return;
     }
@@ -21,22 +23,22 @@ async function respond(stream: owned<ServerHttp2Stream>, headers: owned<Headers>
     await stream.end(move(bytes));
 }
 
-async function recovered(session: owned<Shared<ClientHttp2Session>>): Task<ClientHttp2Stream> {
+async function recovered(session: owned<Rc<ClientHttp2Session>>): Task<ClientHttp2Stream> {
     let bad = new Headers();
     bad.set(":path", "");
     const refused = session.value.request(bad);
-    const events = new Shared<EventEmitter<string>>(new EventEmitter<string>());
+    const events = new Rc<EventEmitter<string>>(new EventEmitter<string>());
     const wait = once(events.value, "ready");
-    const next = new Shared<Mutex<ClientHttp2Stream[]>>(new Mutex<ClientHttp2Stream[]>([]));
-    const target = copy(next);
-    const notify = copy(events);
+    const next = new Rc<Mutex<ClientHttp2Stream[]>>(new Mutex<ClientHttp2Stream[]>([]));
+    const target = next.clone();
+    const notify = events.clone();
     const watch = refused.onClose(move((): void => {
         let headers = new Headers();
         headers.set(":path", "/large");
         const opened = session.value.request(headers);
         {
-            using guard = target.value.lock();
-            guard.value.add(move(opened));
+            let guard = target.value.lock();
+            guard.value.push(move(opened));
         }
         notify.value.emit("ready", "ok");
     }));
@@ -45,7 +47,7 @@ async function recovered(session: owned<Shared<ClientHttp2Session>>): Task<Clien
     const ready = await move(wait);
     if (ready !== "ok") throw new Error("close handler");
     watch.close();
-    using guard = next.value.lock();
+    let guard = next.value.lock();
     return guard.value.remove(0);
 }
 
@@ -54,8 +56,8 @@ export async function main(): Task<void> {
     server.setTimeout(5000);
     const listener = server.onStream(respond);
     const address = await server.listen(0, "127.0.0.1");
-    const session = new Shared<ClientHttp2Session>(await connect(`http://127.0.0.1:${address.port}`));
-    const large = await recovered(copy(session));
+    const session = new Rc<ClientHttp2Session>(await connect(`http://127.0.0.1:${address.port}`));
+    const large = await recovered(session.clone());
     const first = await large.responseHeaders();
     if ((first.get(":status") ?? "") !== "200") throw new Error("large response");
     let headers = new Headers();

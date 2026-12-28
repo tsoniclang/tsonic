@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import {
     hash, createHash, createHmac, randomBytes, randomFill,
     randomFillSync, randomInt, timingSafeEqual, getHashes
@@ -21,13 +22,13 @@ export async function main(): Task<void> {
     const key = randomBytes(32);
     let mac = createHmac("sha256", key);
     mac.update("fixture");
-    if (mac.digest().count !== 32 || mac.digest().count !== 0) throw new Error("mac reuse");
+    if (mac.digest().len() !== 32 || mac.digest().len() !== 0) throw new Error("mac reuse");
     let bytes: uint8[] = [17, 0, 0, 0, 19];
     randomFillSync(bytes.slice(1, 4));
     if (bytes[0] !== 17 || bytes[4] !== 19) throw new Error("slice boundary");
     const filled = await randomFill(move(bytes));
-    if (filled.count !== 5 || !timingSafeEqual(filled, filled)) throw new Error("fill");
+    if (filled.len() !== 5 || !timingSafeEqual(filled, filled)) throw new Error("fill");
     if (randomInt(4, 5) !== 4 || randomInt(1) !== 0) throw new Error("random range");
-    if (getHashes().count === 0) throw new Error("catalog");
+    if (getHashes().len() === 0) throw new Error("catalog");
     stdout().write("provider operations\n");
 }

@@ -1,3 +1,5 @@
+import { Rc } from "common:rc";
+import { isEmpty, startsWith } from "common:text";
 import { CpuUsage, threadCpuUsage, stdout, versions, resourceUsage, cpuUsage, memoryUsage, pid, kill, hrtime, platform, cwd, onExit, onSignal } from "node:process";
 
 import { EventEmitter, once } from "node:events";
@@ -39,8 +41,8 @@ export async function main(): Task<void> {
         } catch (error) {
             if (!error.message.startsWith("ERR_UNKNOWN_SIGNAL:")) throw move(error);
         }
-        const seen = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-        const post = copy(seen);
+        const seen = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+        const post = seen.clone();
         const received = once(seen.value, "signal");
         const delivered = onSignal("SIGWINCH", move((): void => { post.value.emit("signal", "resize"); }));
         if (!kill(pid(), "SIGWINCH")) throw new Error("signal not sent");
@@ -63,8 +65,8 @@ export async function main(): Task<void> {
     const resources = resourceUsage();
     const delta = cpuUsage(usage);
     if (memory.rss <= 0 || resources.maxRSS <= 0 || delta.user < 0 || delta.system < 0) throw new Error("usage");
-    if (pid() <= 0 || platform().isEmpty || cwd().isEmpty || hrtime() < start) throw new Error("platform");
+    if (pid() <= 0 || platform().isEmpty() || cwd().isEmpty() || hrtime() < start) throw new Error("platform");
     const snapshot = versions();
-    if (!snapshot.has("node")) throw new Error("versions");
+    if (!snapshot.containsKey("node")) throw new Error("versions");
     stdout().write("snapshots\n");
 }

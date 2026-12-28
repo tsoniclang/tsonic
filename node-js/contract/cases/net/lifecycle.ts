@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { createServer } from "node:net";
 import { stdout } from "node:process";
 

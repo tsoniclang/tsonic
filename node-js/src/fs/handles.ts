@@ -1,9 +1,9 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { uint32From } from "common:numbers/exact";
 import { FileHandleHandle as HostFileHandleHandle } from "./handles-host.js";
 import type { Stats as NodeStats } from "fs";
 
-export class FileHandleHandle implements ImplicitlyCopyable {
+export class FileHandleHandle implements Copy {
     private readonly handle: HostFileHandleHandle;
 
     private constructor(handle: HostFileHandleHandle) { this.handle = handle; }
@@ -22,10 +22,10 @@ export class FileHandleHandle implements ImplicitlyCopyable {
     }
 
     read(position: int64 | null, buffer: mut<Slice<uint8>>): uint32 {
-        const bytes = this.handle.read(sendInt64OrNull(position), float64(buffer.count));
-        if (bytes.count > buffer.count) throw new Error("EIO: Invalid byte count");
-        for (let i: uint32 = 0; i < bytes.count; i += 1) buffer[i] = bytes[i];
-        return bytes.count;
+        const bytes = this.handle.read(sendInt64OrNull(position), float64(buffer.len()));
+        if (bytes.len() > buffer.len()) throw new Error("EIO: Invalid byte count");
+        for (let i: uint32 = 0; i < bytes.len(); i += 1) buffer[i] = bytes[i];
+        return bytes.len();
     }
 
     readAsync(position: int64 | null, length: uint32): Task<uint8[]> {

@@ -36,7 +36,7 @@ export class LegacyUrl {
         this.hostname = hostname;
         this.hash = hash;
         this.search = search;
-        this.query = copy(query);
+        this.query = query.clone();
         this.pathname = pathname;
         this.path = path;
         this.href = href;

@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { BroadcastChannel } from "node:worker_threads";
 import { EventEmitter, EventSubscription, once } from "node:events";
 import { stdout } from "node:process";
@@ -11,7 +13,7 @@ function checkNames(sender: BroadcastChannel, peer: BroadcastChannel, other: Bro
 }
 
 async function deliver(
-    sender: owned<BroadcastChannel>, signal: owned<Shared<EventEmitter<string>>>, removed: owned<EventSubscription>
+    sender: owned<BroadcastChannel>, signal: owned<Rc<EventEmitter<string>>>, removed: owned<EventSubscription>
 ): Task<BroadcastChannel> {
     const textTask = once(signal.value, "step");
     sender.postMessage("hello");
@@ -54,8 +56,8 @@ export async function main(): Task<void> {
     const other = new BroadcastChannel("other");
     checkNames(sender, peer, other);
 
-    const signal = new Shared<EventEmitter<string>>(new EventEmitter<string>());
-    const activeLink = signal.weak();
+    const signal = new Rc<EventEmitter<string>>(new EventEmitter<string>());
+    const activeLink = signal.downgrade();
     const active = peer.onMessage(move((message: owned<string | uint8[]>): void => {
         let token = "";
         if (is<string>(message)) {
@@ -63,7 +65,7 @@ export async function main(): Task<void> {
             stdout().write("text " + message + "\n");
             token = "text";
         } else if (is<uint8[]>(message)) {
-            if (message.count !== 2 || message[0] !== 9 || message[1] !== 8) {
+            if (message.len() !== 2 || message[0] !== 9 || message[1] !== 8) {
                 throw new Error("wrong broadcast bytes");
             }
             stdout().write("bytes 9,8\n");

@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { uint32From } from "common:numbers/exact";
 import type { AddressFields } from "./addresses";
 import {
@@ -12,7 +12,7 @@ export { ServerHandle, SocketHandle } from "./handles-host.js";
 import type { ListenerGroup } from "../events/transport";
 import type { Server as NodeServer, Socket as NodeSocket } from "net";
 
-export class BlockListHandle implements ImplicitlyCopyable {
+export class BlockListHandle implements Copy {
     private readonly handle: HostBlockListHandle;
 
     value(): HostBlockListHandle { return this.handle; }

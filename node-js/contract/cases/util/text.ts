@@ -1,3 +1,4 @@
+import { startsWith, toBytes } from "common:text";
 import { TextDecodeOptions } from "js:text";
 import { TextDecoderOptions } from "js:text";
 import { TextDecoder } from "js:text";
@@ -46,19 +47,18 @@ export function main(): void {
     stdout().write(c + "\n");
 
     const encoded = "A€".toBytes();
-    if (encoded.count !== 4 || encoded[0] !== 0x41 || encoded[1] !== 0xe2
+    if (encoded.len() !== 4 || encoded[0] !== 0x41 || encoded[1] !== 0xe2
         || encoded[2] !== 0x82 || encoded[3] !== 0xac) {
         throw new Error("encode");
     }
     stdout().write("encoded\n");
 
     const replacement = "\uFFFD".toBytes();
-    if (replacement.count !== 3 || replacement[0] !== 0xef
+    if (replacement.len() !== 3 || replacement[0] !== 0xef
         || replacement[1] !== 0xbf || replacement[2] !== 0xbd) {
         throw new Error("replacement encode");
     }
     stdout().write("replacement\n");
-
 
     expectCode(() => {
         let bad = new TextDecoder("bogus");
