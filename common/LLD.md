@@ -1686,7 +1686,10 @@ spelling and a privileged version of a public operation play no role.
   when the displaced value fails to end. On clear or final end visit all
   live values then their respective keys, newest entry first. Keep the
   last failure. collections/cursor.ts advances a read loan of the source,
-  lending its fields independently of cursor state. The JavaScript
+  lending its fields independently of cursor state. Name the stored
+  loan field alone in the result origin, as in
+  `borrow<K | null, source>`. A same-named method input makes that
+  origin ambiguous. The JavaScript
   file collections/buckets.js.ts uses platform:buckets for key lookup.
   collections/seed.ts supplies the evaluation seed. The three native
   target files select the process seed from platform:hash. Each index
@@ -1696,8 +1699,11 @@ spelling and a privileged version of a public operation play no role.
   operation and destination. numbers/checked.ts owns input limits and
   range proofs. Use subtraction and division before a possible overflow.
   A checked shift compares against shifted bounds. A power squares
-  only if further bits remain. index.ts checks the extent on construction
-  and lends a single element of an array with that extent.
+  only if further bits remain. In index.ts the factory
+  `Index.from<M>(at)` takes the extent as its own compile-time uint32
+  argument. It throws on `at >= M` and otherwise returns an `Index<M>`.
+  The value lends one element of an array of that extent through
+  `of` or `ofMut` without a second range check.
 * atomic.ts exposes the five nominal orders, Atomic and fence. In
   sync/orders.ts each tag has a private constructor and one named
   constant with its own type alias. Each overload fixes the public instruction's order
