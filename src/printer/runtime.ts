@@ -187,7 +187,7 @@ function startThread(out: mut<Writer>, tree: Tree, row: RuntimeOperation, worker
     out.text(")) }) { Ok(handle) => tsonic_runtime::Native(handle), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
     out.text("tsonic_runtime::TryRelease::try_release(job)?; ");
-    out.text("return Err(tsonic_runtime::Failure::new(error.to_string(), ");
+    out.text("return Err(tsonic_runtime::Failure::new(error.to_string().into(), ");
     quote(out, row.site);
     out.text(")) } } }");
 }

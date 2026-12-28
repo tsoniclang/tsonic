@@ -394,13 +394,15 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propaga
     if (is<Indirect>(row)) callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
-    out.text("(");
-    expression(out, tree, tree.expressions.item(row.inputs, 0));
-    out.text(").call_");
+    const owner = row.owner;
+    const first: uint32 = owner === null ? 1 : 0;
+    out.text(owner === null ? "(" : concat(owner, "::call_"));
+    if (owner === null) expression(out, tree, tree.expressions.item(row.inputs, 0));
+    if (owner === null) out.text(").call_");
     out.text(decimal(row.position));
     out.text("(");
-    for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
-        if (i !== 1) out.text(", ");
+    for (let i: uint32 = first; i < row.inputs.count; i += 1) {
+        if (i !== first) out.text(", ");
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(")");

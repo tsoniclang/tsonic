@@ -31,6 +31,7 @@ export class Tree {
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
     fields: Rows<string>;
+    parents: Rows<string>;
     attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
@@ -432,6 +433,7 @@ export class Tree {
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
         this.fields = new Rows<string>();
+        this.parents = new Rows<string>();
         this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();

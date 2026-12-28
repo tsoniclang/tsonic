@@ -9,7 +9,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Selection } from "@program/targets/selection/selection";
 import { CapturePart, type TypeContents } from "@program/types/type-contents";
-import { kindChar, kindBoolean, kindCallable, kindTask, steps } from "@types/domains/domains";
+import { kindChar, kindBoolean, kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
 import { type TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
@@ -74,10 +74,33 @@ export class Environments {
     private shared: Uint32Vector;
     private transfers: PairIndex;
     suppliers: PairIndex;
+    views: PairIndex;
+
+    inherited(type: TypeId): boolean {
+        for (let i: uint32 = 0; i < this.views.count(); i += 1) {
+            if (this.views.rightAt(i) === type.position) return true;
+        }
+        return false;
+    }
+
+    // Each direct upcast adds a supertrait. A concrete supplier must also
+    // implement the parents inherited through intervening contracts.
+    private inherit(this: mut<Environments>): void {
+        for (let i: uint32 = 0; i < this.views.count(); i += 1) {
+            const parent = this.views.leftAt(i);
+            const child = this.views.rightAt(i);
+            for (let j: uint32 = 0; j < this.views.count(); j += 1) {
+                if (this.views.leftAt(j) !== child) continue;
+                const source = this.views.rightAt(j);
+                this.views.insert(parent, source, 0);
+            }
+        }
+    }
 
     constructor(program: Program, selected: Selection, releasing: Releasing) {
         this.transfers = new PairIndex();
         this.suppliers = new PairIndex();
+        this.views = new PairIndex();
         this.stored = zeros(program.types.count());
         this.shared = zeros(selected.bodies.count);
         for (let i: uint32 = 0; i < program.values(); i += 1) {
@@ -93,9 +116,11 @@ export class Environments {
             const code = selected.bodies.code(program, i);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.row(id).operation;
-                if (is<Widen>(op) && program.types.kind(op.to).same(kindCallable) &&
-                    program.types.kind(op.from).same(kindCallable) && !op.from.same(op.to)) {
-                    this.suppliers.insert(op.to.position, op.from.position, 1);
+                if (is<Widen>(op) && !op.from.same(op.to)) {
+                    const to = program.types.kind(op.to);
+                    const from = program.types.kind(op.from);
+                    if (to.same(kindCallable) && from.same(kindCallable)) this.suppliers.insert(op.to.position, op.from.position, 1);
+                    if (to.same(kindInterface) && from.same(kindInterface)) this.views.insert(op.to.position, op.from.position, 1);
                 }
                 if (is<ClosureBuild>(op) && op.exclusive) {
                     const type = program.closure(op.body).type;
@@ -103,6 +128,7 @@ export class Environments {
                 }
             }
         }
+        this.inherit();
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const row = rowAt(selected.demand, i);
             const type = row.subject;

@@ -1,3 +1,4 @@
+import { viewPath } from "../../layout/view.js";
 import { roleAcknowledged } from "@core/storage/origin";
 import { releasedElement } from "@program/types/type-contents";
 import { callableType, plainTable } from "../../layout/deliveries.js";
@@ -79,8 +80,10 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         if (row.inputs.count === 0) return null;
         const run = tree.expressions.run(args);
         const receiver = code.body.taken(code.body.at(row.inputs, 0));
-        const view = is<Id<Slot>>(receiver) && frame.layout.sliced(code.body.slot(receiver).type);
-        const dispatch = new Dispatch(target.position, run, fails);
+        const type = is<Id<Slot>>(receiver) ? code.body.slot(receiver).type : null;
+        const view = type !== null && frame.layout.sliced(type);
+        const owner = type !== null && !view && frame.layout.environments.inherited(type) ? viewPath(type) : null;
+        const dispatch = new Dispatch(target.position, run, fails, owner);
         const result = view ? tree.verified(dispatch) : tree.expressions.add(dispatch);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);

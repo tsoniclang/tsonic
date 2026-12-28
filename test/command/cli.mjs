@@ -41,7 +41,7 @@ export function supplyRuntime(dir) {
     cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
     cpSync(join(libs, "platform-rust"), join(packages, "platform-rust"), { recursive: true });
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "probe", dependencies: {
-        "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
+        "@tsonic/common": "0.3.0", "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
     } }));
     const wrapper = {
         name: "@tsonic/rust", version: "0.3.0",

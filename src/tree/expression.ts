@@ -504,8 +504,9 @@ export class Dispatch implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly inputs: Run<Expression>;
     readonly fails: boolean | null;
-
-    constructor(position: uint32, inputs: Run<Expression>, fails: boolean | null) {
+    readonly owner: string | null;
+    constructor(position: uint32, inputs: Run<Expression>, fails: boolean | null, owner: string | null) {
+        this.owner = owner;
         this.position = position;
         this.inputs = inputs;
         this.fails = fails;

@@ -165,7 +165,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     if (!item.plain) openCall(out, call.effect);
     if (call.contract) out.text("unsafe { ");
     out.text(call.path);
-    out.text(item.receiver === "owned" ? "(*self" : "(self");
+    out.text(item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
     for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
@@ -190,6 +190,11 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     out.text(row.name);
     if (row.send) out.text(": Send");
     if (row.sync) out.text(row.send ? " + Sync" : ": Sync");
+    const parents = row.parents;
+    if (parents !== null) for (let i: uint32 = 0; i < parents.count; i += 1) {
+        out.text(row.send || row.sync || i !== 0 ? " + " : ": ");
+        out.text(tree.parents.at(tree.parents.item(parents, i)));
+    }
     if (type !== null) {
         out.text(" for ");
         printType(out, tree, type);
@@ -210,7 +215,8 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     out.text("}");
     if (type === null && row.end.walk) {
         header(out, concat("Box<dyn ", concat(row.name, ">")), row.end.fails);
-        out.text("unsafe { at.read() }.end(steps)");
+        out.text(row.name);
+        out.text("::end(unsafe { at.read() }, steps)");
         out.depth -= 1;
         out.line();
         out.text("} }");
@@ -218,8 +224,11 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
         out.line();
         out.text(row.end.fails ? "impl tsonic_runtime::TryRelease for Box<dyn " : "impl tsonic_runtime::Release for Box<dyn ");
         out.text(row.name);
-        if (row.end.fails) out.text("> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { self.end() } }");
-        else out.text("> { fn release(self) { self.end().expect(\"infallible interface release\") } }");
+        out.text(row.end.fails ? "> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { " : "> { fn release(self) { ");
+        out.text(row.name);
+        out.text("::end(self)");
+        if (!row.end.fails) out.text(".expect(\"infallible interface release\")");
+        out.text(" } }");
     }
 }
 

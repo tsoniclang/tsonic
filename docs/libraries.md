@@ -1,6 +1,6 @@
 # Libraries
 
-npm supplies `@tsonic/node-rust` and `@tsonic/globals-rust` for `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
+The installed packages `@tsonic/node-native` and `@tsonic/globals-native` provide `node:` and `js:`. Section 8 covers the common JSON package. This is the implementation plan. The common contract is [part 16](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/16-our-libraries.md) of the specification and the scope of [node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) and [globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md).
 
 The comparison below records the candidate crates. The providers’ Cargo manifests and the feature table in section 2 identify the selected dependencies.
 
@@ -9,8 +9,8 @@ The comparison below records the candidate crates. The providers’ Cargo manife
 The following numbers are planning measurements of the Mojo sources.
 Refresh the inventory from a pinned revision before each port. The
 scope, exported signatures and common clients determine completeness.
-`js:globals` re-exports the operations of their owning subjects. There
-is no `globals:` prefix. Ambient modules use the shared name resolver.
+The shared resolver finds `js:globals` in `@tsonic/globals-native/src/globals.ts`.
+That module re-exports operations from the modules that define them.
 Keep the exclusions of each reference scope, including engine-specific
 APIs and internals. A missing provider gives LINK07. A missing export
 has the ordinary import diagnostic. Record each real platform restriction

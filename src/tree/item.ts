@@ -303,7 +303,9 @@ export class TraitCall implements ImplicitlyCopyable {
     readonly effect: boolean | TaskStart;
     readonly contract: boolean;
 
-    constructor(path: string, effect: boolean | TaskStart, contract: boolean) {
+    readonly forwarded: boolean;
+    constructor(path: string, effect: boolean | TaskStart, contract: boolean, forwarded: boolean) {
+        this.forwarded = forwarded;
         this.path = path;
         this.effect = effect;
         this.contract = contract;
@@ -345,11 +347,13 @@ export class Trait implements ImplicitlyCopyable {
     readonly concrete: Type | null;
     readonly methods: Run<TraitMethod>;
     readonly end: TraitEnd;
+    parents: Run<string> | null;
 
     readonly trusted: boolean;
     send: boolean;
     sync: boolean;
     constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd, trusted: boolean) {
+        this.parents = null;
         this.send = false;
         this.sync = false;
         this.trusted = trusted;

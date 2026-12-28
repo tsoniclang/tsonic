@@ -262,3 +262,19 @@ export function main(): void {
     assert.doesNotMatch(code, /select\(match &/);
     run(project);
 });
+
+test("an interface can drop its thread guarantee in the same box", () => {
+    const { project, types } = checked(`
+interface Shape { area(): int32; }
+class Box implements Shape { area(): int32 { return 5; } }
+type Mobile = Shape & Sendable;
+function erase(x: owned<Mobile>): Shape { return move(x); }
+export function main(): void {
+    const shape: Mobile = new Box();
+    const local = erase(move(shape));
+    if (local.area() !== 5) throw new Error("shape");
+}`);
+    assert.match(types, /trait View_\d+: Send \+ View_\d+/);
+    assert.match(types, /Ok\(View_\d+::call_0\(self\)\)/);
+    run(project);
+});

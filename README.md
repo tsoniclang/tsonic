@@ -55,6 +55,7 @@ identity without exporting that name from the native module.
 
 ## Threads
 
+Declare `@tsonic/common` as a direct dependency in `package.json`.
 Import `spawn` and `pooled` from `common:threads`. Each accepts one
 consuming job with transferable captures and result. A dedicated
 thread returns its result or failure through one join. Leaving the
