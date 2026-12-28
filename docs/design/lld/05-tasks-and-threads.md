@@ -230,6 +230,13 @@ Do not infer a close bit by scanning loops or catching every exception.
 
 ## 7. Sequences
 
+The cursor owns a managed registration whose source is present until
+transfer or close. Projecting a cursor embedded in a value can copy the
+descriptor. All such copies see the same registration. Build the public
+enumerator before detaching the source. If construction fails the
+original cursor still owns close. Otherwise only the public enumerator
+closes it. Detach before a possibly failing close.
+
 Before first request use the `Start.closed` route, including on failure.
 `it.Dispose()` ends pending inputs exactly once without starting the body.
 Use the actual cursor state for progress as in part 24 §3, State.
@@ -387,6 +394,12 @@ propagate join results only where their type and contract allow. Thread
 identity uses the live thread, independent of managed task ids. Never infer
 `Sendable` or `Shareable` from reference layout.
 
+* Use the selected program's `hasDuty` for the shared or mutex type,
+  including weak visibility and selected hidden deliveries. Include
+  platform disposal and outstanding guards via the published owned
+  edges. Only those forms require a logical count. A plain value payload
+  uses one object for stable identity. A copied weak descriptor just
+  copies its managed header reference. An atomic cell needs no count.
 * Represent a plain shared payload by a managed reference. A reachable
   weak observer, finish, disposal or other observable last-owner duty
   requires a logical strong count. Select that form for every flow of
