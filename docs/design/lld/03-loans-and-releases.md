@@ -279,6 +279,14 @@ For a detached range the helper completes EndRemaining and returns its
 last error. Match that result at Shorten before entering Completed.
 Native destruction never invokes either trait implicitly.
 
+A ByFlag on a plain whole slot does not itself require manual storage.
+When neither the step nor the owning root needs Release work or finish,
+retain the ordinary Rust binding. Rust already tracks whether it was
+moved. Keep independent storage requirements for construction, saved
+returns and resumed control. Supply only actual storage needs to shared
+project. Its work and flag answers still decide every explicit action.
+This rule grants no wholeEnd permission on a guarded action.
+
 For an infallible class hook, Layout can select Rust Drop when the
 class has no finish duty, recursive group or stored loan, cannot be
 copied itself and all its fields are bitwise copies with no end work.
