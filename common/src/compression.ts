@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "./mutex";
+import { Rc } from "./rc";
+import { Clone } from "lang:capabilities";
+
 import { Codec } from "./compression/codec";
 import { defaults } from "./compression/options";
 
@@ -18,21 +20,21 @@ function method(format: Format, decompress: boolean): string {
     return decompress ? "zstdDecompress" : "zstdCompress";
 }
 
-export class Compression implements Copyable {
-    private readonly owner: Shared<Mutex<Codec>>;
+export class Compression implements Clone {
+    private readonly owner: Rc<Mutex<Codec>>;
 
     constructor(format: Format, decompress: boolean, members: boolean) {
         const codec = new Codec(method(format, decompress), defaults(), null, members, !members);
-        this.owner = new Shared<Mutex<Codec>>(new Mutex<Codec>(move(codec)));
+        this.owner = new Rc<Mutex<Codec>>(new Mutex<Codec>(move(codec)));
     }
 
     put(bytes: owned<uint8[]>, finish: boolean): void {
-        using guard = this.owner.value.lock();
+        let guard = this.owner.value.lock();
         guard.value.put(move(bytes), finish);
     }
 
     next(): uint8[] | null {
-        using guard = this.owner.value.lock();
+        let guard = this.owner.value.lock();
         return guard.value.next();
     }
 }

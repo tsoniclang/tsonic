@@ -22,7 +22,7 @@ export function shaSmall(state: mut<uint32[8]>, bytes: Slice<uint8>): void {
         0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
     ];
     let words = new uint32[16]();
-    for (let start: uint32 = 0; start < bytes.count; start += 64) {
+    for (let start: uint32 = 0; start < bytes.len(); start += 64) {
         for (let i: uint32 = 0; i < 16; i += 1) words[i] = bigWord(bytes, start + i * 4);
         compress<uint32>(state, words, constants);
     }

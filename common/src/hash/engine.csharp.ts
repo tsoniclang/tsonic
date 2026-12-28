@@ -1,15 +1,17 @@
+import { Mutex } from "../mutex";
+import { toUppercase } from "../text";
 // LLD-crypto §6. A handle is created or cloned here and never lent out.
 import { Console } from "System";
 import { HashAlgorithmName, IncrementalHash } from "System.Security.Cryptography";
-import { Sendable } from "lang:capabilities";
+import { Send } from "lang:capabilities";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { Unsafe } from "lang:unsafe";
 import { blockSize } from "./names";
 
 // Only the owning mutex transfers State. All operations on a live handle
 // run under that mutex. A clone owns a distinct handle and lifetime.
-class State implements Unsafe<Sendable> {
+class State implements Unsafe<Send> {
     private readonly hash: IncrementalHash;
     private readonly limit: uint64;
     private length: uint64;
@@ -17,7 +19,7 @@ class State implements Unsafe<Sendable> {
     constructor(algorithm: string) {
         this.limit = blockSize(algorithm) === 64 ? 0x1fff_ffff_ffff_ffff : 0xffff_ffff_ffff_ffff;
         this.length = 0;
-        this.hash = IncrementalHash.CreateHash(new HashAlgorithmName(algorithm.upper()));
+        this.hash = IncrementalHash.CreateHash(new HashAlgorithmName(algorithm.toUppercase()));
     }
 
     private constructor(hash: owned<IncrementalHash>, limit: uint64, length: uint64) {
@@ -27,7 +29,7 @@ class State implements Unsafe<Sendable> {
     }
 
     update(this: mut<State>, data: Slice<uint8>): void {
-        const count = uint64(data.count);
+        const count = uint64(data.len());
         if (count > this.limit - this.length) throw new Error("Hash input is too long");
         this.hash.AppendData(data);
         this.length += count;
@@ -60,17 +62,17 @@ export class Engine {
     }
 
     copy(): Engine {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         return new Engine(guard.value.copy());
     }
 
     update(this: mut<Engine>, data: Slice<uint8>): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         guard.value.update(data);
     }
 
     digest(): uint8[] {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         return guard.value.digest();
     }
 }

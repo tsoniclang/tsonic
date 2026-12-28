@@ -9,10 +9,10 @@ function change(bytes: mut<uint8[]>, at: uint32): uint32 {
         return 1;
     }
     if (first < 224) {
-        if (at + 1 < bytes.count) bytes[at + 1] ^= 32;
+        if (at + 1 < bytes.len()) bytes[at + 1] ^= 32;
         return 2;
     }
-    if (at + 2 < bytes.count) bytes[at + 2] ^= 5;
+    if (at + 2 < bytes.len()) bytes[at + 2] ^= 5;
     return 3;
 }
 
@@ -29,15 +29,15 @@ export function word(dictionary: Slice<uint8>, length: uint32, id: uint32): uint
     const dropFirst: uint32 = action >= 3 && action <= 11 ? action - 2 : 0;
     const dropLast: uint32 = action >= 12 ? action - 11 : 0;
     let bytes: uint8[] = [];
-    for (const byte of operation.before) bytes.add(byte);
-    for (let i = dropFirst; i + dropLast < length; i += 1) bytes.add(dictionary[base + i]);
+    for (const byte of operation.before) bytes.push(byte);
+    for (let i = dropFirst; i + dropLast < length; i += 1) bytes.push(dictionary[base + i]);
     if (action === 1 || action === 2) {
-        let at = operation.before.count;
-        while (at < bytes.count) {
+        let at = operation.before.len();
+        while (at < bytes.len()) {
             at += change(bytes, at);
             if (action === 1) break;
         }
     }
-    for (const byte of operation.after) bytes.add(byte);
+    for (const byte of operation.after) bytes.push(byte);
     return move(bytes);
 }

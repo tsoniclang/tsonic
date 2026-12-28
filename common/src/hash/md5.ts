@@ -14,7 +14,7 @@ export function md5(state: mut<uint32[8]>, data: Slice<uint8>): void {
         0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391
     ];
     let words = new uint32[16]();
-    for (let start: uint32 = 0; start < data.count; start += 64) {
+    for (let start: uint32 = 0; start < data.len(); start += 64) {
         for (let i: uint32 = 0; i < 16; i += 1) words[i] = littleWord(data, start + i * 4);
         let a = state[0];
         let b = state[1];

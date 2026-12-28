@@ -272,6 +272,6 @@ function part8(): string {
 export function dictionary(): uint8[] {
     const pieces: string[] = [part0(), part1(), part2(), part3(), part4(), part5(), part6(), part7(), part8()];
     const bytes = decodeText(pieces.join(""), false);
-    if (bytes === null || bytes.count !== 122784) throw new Error("Corrupt Brotli dictionary table");
+    if (bytes === null || bytes.len() !== 122784) throw new Error("Corrupt Brotli dictionary table");
     return move(bytes);
 }

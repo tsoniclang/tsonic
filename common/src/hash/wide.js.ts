@@ -100,7 +100,7 @@ export function largeBlocks(state: mut<uint64[8]>, bytes: Slice<uint8>, constant
         table[2 * i] = uint32(constants[i] >> 32);
         table[2 * i + 1] = uint32(constants[i] & 0xffffffff);
     }
-    for (let start: uint32 = 0; start < bytes.count; start += 128) {
+    for (let start: uint32 = 0; start < bytes.len(); start += 128) {
         for (let i: uint32 = 0; i < 16; i += 1) {
             const at = start + i * 8;
             wh[i] = bigWord(bytes, at);

@@ -14,14 +14,14 @@ function header(writer: mut<Writer>, settings: Coding, dictionary: uint8[] | nul
         return;
     }
     const method = (uint32(settings.windowBits - 8) << 4) | 8;
-    const preset = dictionary !== null && dictionary.count > 0;
+    const preset = dictionary !== null && dictionary.len() > 0;
     const level = settings.level === -1 ? 6 : settings.level;
     const hint: uint32 = level <= 1 ? 0 : level <= 5 ? 1 : level === 6 ? 2 : 3;
     const marker: uint32 = preset ? 32 : 0;
     const flags = (hint << 6) | marker;
     writer.put(method, 8);
     writer.put(flags + (31 - ((method << 8) | flags) % 31) % 31, 8);
-    if (dictionary !== null && dictionary.count > 0) writer.word(adler32(dictionary), false);
+    if (dictionary !== null && dictionary.len() > 0) writer.word(adler32(dictionary), false);
 }
 
 export class Deflate {
@@ -102,7 +102,7 @@ export class Deflate {
 
     pull(this: mut<Deflate>, input: mut<Input>, limit: uint32, flush: int32): uint8[] {
         let output: uint8[] = [];
-        while (this.writer.drain(output, limit) && output.count < limit) {
+        while (this.writer.drain(output, limit) && output.len() < limit) {
             if (this.state === "block") this.begin(input, flush === 4);
             else if (this.state === "data") this.encode(input);
             else if (this.state === "flush") this.flush(flush);

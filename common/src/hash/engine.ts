@@ -46,7 +46,7 @@ export class Engine {
             result.large[i] = this.large[i];
         }
         result.tail.reserve(this.block);
-        for (const byte of this.tail) result.tail.add(byte);
+        for (const byte of this.tail) result.tail.push(byte);
         return move(result);
     }
 
@@ -57,23 +57,23 @@ export class Engine {
 
     update(this: mut<Engine>, data: Slice<uint8>): void {
         const limit: uint64 = this.block === 64 ? 0x1fff_ffff_ffff_ffff : 0xffff_ffff_ffff_ffff;
-        if (uint64(data.count) > limit - this.length) throw new Error("Hash input is too long");
-        this.length += uint64(data.count);
+        if (uint64(data.len()) > limit - this.length) throw new Error("Hash input is too long");
+        this.length += uint64(data.len());
         let at: uint32 = 0;
-        if (this.tail.count !== 0) {
-            while (at < data.count && this.tail.count < this.block) {
-                this.tail.add(data[at]);
+        if (this.tail.len() !== 0) {
+            while (at < data.len() && this.tail.len() < this.block) {
+                this.tail.push(data[at]);
                 at += 1;
             }
-            if (this.tail.count === this.block) this.drain();
+            if (this.tail.len() === this.block) this.drain();
         }
-        const end = data.count - (data.count - at) % this.block;
+        const end = data.len() - (data.len() - at) % this.block;
         if (at < end) {
             processBlocks(this.algorithm, this.small, this.large, data.slice(at, end));
             at = end;
         }
-        while (at < data.count) {
-            this.tail.add(data[at]);
+        while (at < data.len()) {
+            this.tail.push(data[at]);
             at += 1;
         }
     }
@@ -82,12 +82,12 @@ export class Engine {
         const little = this.algorithm === "md5";
         const wide = this.block === 128;
         const suffix: uint32 = wide ? 112 : 56;
-        this.tail.add(128);
-        if (this.tail.count > suffix) {
-            while (this.tail.count < this.block) this.tail.add(0);
+        this.tail.push(128);
+        if (this.tail.len() > suffix) {
+            while (this.tail.len() < this.block) this.tail.push(0);
             this.drain();
         }
-        while (this.tail.count < suffix) this.tail.add(0);
+        while (this.tail.len() < suffix) this.tail.push(0);
         if (wide) append(this.tail, this.length >> 61, 8, false);
         append(this.tail, this.length << 3, 8, little);
         this.drain();

@@ -34,7 +34,7 @@ export class Blocks {
     private put(this: mut<Blocks>, output: mut<uint8[]>, byte: uint8): void {
         this.window.put(byte);
         this.digest.update(byte);
-        output.add(byte);
+        output.push(byte);
     }
 
     private complete(this: mut<Blocks>, input: mut<Input>): void {
@@ -139,7 +139,7 @@ export class Blocks {
     }
 
     pull(this: mut<Blocks>, input: mut<Input>, output: mut<uint8[]>, limit: uint32): void {
-        while (output.count < limit && !this.ended()) {
+        while (output.len() < limit && !this.ended()) {
             if (this.state === "block") {
                 if (!this.header(input)) return;
             } else if (this.state === "counts" || this.state === "tables") {

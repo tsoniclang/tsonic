@@ -1,3 +1,4 @@
+import { replace } from "../ownership";
 import { pooled } from "../threads";
 import { coding, Coding, Options, Delivery } from "./options";
 import { Input } from "./input";
@@ -60,7 +61,7 @@ export class Codec {
         if (!this.input.ready()) return null;
         try {
             const bytes = this.pull();
-            if (bytes.count !== 0) return move(bytes);
+            if (bytes.len() !== 0) return move(bytes);
             if (this.input.ready()) throw new Error("Compression made no progress");
             return null;
         } catch (error) {
@@ -75,11 +76,11 @@ export class Codec {
         while (true) {
             const output = this.next();
             if (output === null) return move(result);
-            if (output.count > this.delivery.maximum - result.count) {
+            if (output.len() > this.delivery.maximum - result.len()) {
                 throw new Error("ERR_BUFFER_TOO_LARGE: The buffer exceeds maxOutputLength");
             }
-            if (result.count === 0) result = move(output);
-            else for (const byte of output) result.add(byte);
+            if (result.len() === 0) result = move(output);
+            else for (const byte of output) result.push(byte);
         }
     }
 

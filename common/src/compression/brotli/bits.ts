@@ -20,13 +20,13 @@ export class Bits {
         let done: uint32 = 0;
         while (done < width) {
             const index = this.at >> 3;
-            if (index === this.bytes.count) {
+            if (index === this.bytes.len()) {
                 if (input.left() === 0) {
                     if (input.final()) return corrupt("Incomplete Brotli stream");
                     this.short = true;
                     throw new Error("Brotli field needs input");
                 }
-                this.bytes.add(input.byte());
+                this.bytes.push(input.byte());
             }
             const offset = this.at & 7;
             const count = width - done < 8 - offset ? width - done : 8 - offset;
@@ -47,9 +47,9 @@ export class Bits {
         this.start = this.at & 7;
         if (this.start === 0) this.bytes.clear();
         else {
-            const last = this.bytes[this.bytes.count - 1];
+            const last = this.bytes[this.bytes.len() - 1];
             this.bytes.clear();
-            this.bytes.add(last);
+            this.bytes.push(last);
         }
         this.at = this.start;
     }

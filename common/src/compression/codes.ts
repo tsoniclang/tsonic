@@ -22,8 +22,8 @@ export class Codes {
             available *= 2;
             if (counts[width] > available) corrupt("oversubscribed code set");
             available -= counts[width];
-            for (let symbol: uint32 = 0; symbol < lengths.count; symbol += 1) {
-                if (lengths[symbol] === width) symbols.add(symbol);
+            for (let symbol: uint32 = 0; symbol < lengths.len(); symbol += 1) {
+                if (lengths[symbol] === width) symbols.push(symbol);
             }
         }
         if (available !== 0 && (alphabet || maximum > 1)) corrupt("incomplete code set");
@@ -129,7 +129,7 @@ export class Dynamic {
         const kind = this.repeat;
         const extra = input.read(kind === 16 ? 2 : kind === 17 ? 3 : 7);
         if (extra === null) return false;
-        const count = this.lengths.count;
+        const count = this.lengths.len();
         if (kind === 16 && count === 0) corrupt("repeat without previous length");
         const base: uint32 = kind === 18 ? 11 : 3;
         const end = count + extra + base;
@@ -142,12 +142,12 @@ export class Dynamic {
 
     read(this: mut<Dynamic>, input: mut<Input>): Tables | null {
         if (this.codes === null && !this.alphabet(input)) return null;
-        while (this.lengths.count < this.total) {
+        while (this.lengths.len() < this.total) {
             if (this.repeat === 0) {
                 if (this.codes === null) corrupt("missing code alphabet");
                 const symbol = this.reader.read(input, this.codes);
                 if (symbol === null) return null;
-                if (symbol < 16) this.lengths.add(symbol);
+                if (symbol < 16) this.lengths.push(symbol);
                 else this.repeat = symbol;
             }
             if (this.repeat !== 0 && !this.expand(input)) return null;

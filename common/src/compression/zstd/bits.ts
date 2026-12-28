@@ -14,7 +14,7 @@ export function high(value: uint32): uint32 {
 export function power(width: uint32): uint32 { return uint32(1) << width; }
 
 export function little(bytes: Slice<uint8>, start: uint32, count: uint32): uint32 {
-    if (start > bytes.count || count > bytes.count - start) return corrupt("Short Zstandard field");
+    if (start > bytes.len() || count > bytes.len() - start) return corrupt("Short Zstandard field");
     let result: uint32 = 0;
     for (let i: uint32 = 0; i < count; i += 1) result |= uint32(bytes[start + i]) << (8 * i);
     return result;
@@ -42,7 +42,7 @@ export class Forward {
     used(): uint32 { return (this.at + 7) >> 3; }
 
     read(this: mut<Forward>, source: Slice<uint8>, width: uint32): uint32 {
-        if (this.at + width > source.count * 8) return corrupt("Short FSE distribution");
+        if (this.at + width > source.len() * 8) return corrupt("Short FSE distribution");
         const result = field(source, this.at, width);
         this.at += width;
         return result;
@@ -53,8 +53,8 @@ export class Reverse {
     private remaining: uint32;
 
     constructor(source: Slice<uint8>) {
-        if (source.count === 0) corrupt("Missing Zstandard entropy stream");
-        const end = source.count - 1;
+        if (source.len() === 0) corrupt("Missing Zstandard entropy stream");
+        const end = source.len() - 1;
         this.remaining = end * 8 + high(uint32(source[end]));
     }
 

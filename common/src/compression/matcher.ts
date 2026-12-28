@@ -44,10 +44,10 @@ export class Matcher {
 
     seed(this: mut<Matcher>, dictionary: Slice<uint8>): void {
         const size = uint32(1) << this.bits;
-        let at: uint32 = dictionary.count > size ? dictionary.count - size : 0;
-        while (at < dictionary.count) {
+        let at: uint32 = dictionary.len() > size ? dictionary.len() - size : 0;
+        while (at < dictionary.len()) {
             let index: uint32 | null = null;
-            if (dictionary.count - at >= 3) index = this.key(dictionary[at], dictionary[at + 1], dictionary[at + 2]);
+            if (dictionary.len() - at >= 3) index = this.key(dictionary[at], dictionary[at + 1], dictionary[at + 2]);
             this.remember(dictionary[at], index);
             at += 1;
         }

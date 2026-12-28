@@ -33,7 +33,7 @@ export class BrotliWriter {
     }
 
     private block(this: mut<BrotliWriter>): void {
-        const count = this.raw.count;
+        const count = this.raw.len();
         let candidate = this.out.partial();
         const stored = ((candidate.bitCount() + 20 + 7) >> 3) * 8 + count * 8;
         candidate.put(0, 3);
@@ -60,14 +60,14 @@ export class BrotliWriter {
                 input.drain(this.ended);
                 break;
             }
-            while (this.raw.count < this.size && input.left() > 0) this.raw.add(input.byte());
+            while (this.raw.len() < this.size && input.left() > 0) this.raw.push(input.byte());
             const complete = input.left() === 0;
             const final = complete && input.final();
-            if (this.raw.count < this.size && !final && flush === 0) {
+            if (this.raw.len() < this.size && !final && flush === 0) {
                 input.drain(false);
                 break;
             }
-            if (this.raw.count > 0) this.block();
+            if (this.raw.len() > 0) this.block();
             if (final) {
                 this.out.put(3, 2);
                 this.out.align();

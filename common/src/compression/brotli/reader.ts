@@ -136,11 +136,11 @@ export class BrotliReader {
         const available = this.history.available();
         const limit = available < this.maximum ? available : this.maximum;
         if (distance > limit) {
-            if (this.words.count === 0) this.words = dictionary();
+            if (this.words.len() === 0) this.words = dictionary();
             this.pending = word(this.words, this.length, distance - limit - 1);
-            if (this.pending.count > this.remaining) corrupt("Brotli word exceeds block");
+            if (this.pending.len() > this.remaining) corrupt("Brotli word exceeds block");
             this.index = 0;
-            this.phase = this.pending.count === 0 ? command : transformed;
+            this.phase = this.pending.len() === 0 ? command : transformed;
         } else {
             if (this.length > this.remaining) corrupt("Brotli copy exceeds block");
             if (code !== 0) this.distances.remember(distance);
@@ -152,7 +152,7 @@ export class BrotliReader {
     private emit(this: mut<BrotliReader>, result: mut<uint8[]>, value: uint8): void {
         this.history.put(value);
         this.remaining -= 1;
-        result.add(value);
+        result.push(value);
     }
 
     private step(this: mut<BrotliReader>, input: mut<Input>, result: mut<uint8[]>): void {
@@ -194,13 +194,13 @@ export class BrotliReader {
             const byte = this.pending[this.index];
             this.emit(result, byte);
             this.index += 1;
-            if (this.index === this.pending.count) this.phase = command;
+            if (this.index === this.pending.len()) this.phase = command;
         }
     }
 
     pull(this: mut<BrotliReader>, input: mut<Input>, limit: uint32, flush: int32): uint8[] {
         let result: uint8[] = [];
-        while (result.count < limit) {
+        while (result.len() < limit) {
             try {
                 if (this.phase === end) {
                     this.bits.align(input);

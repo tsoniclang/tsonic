@@ -14,18 +14,18 @@ export class Window {
         this.head = 0;
     }
 
-    available(): uint32 { return this.bytes.count; }
+    available(): uint32 { return this.bytes.len(); }
 
     put(this: mut<Window>, value: uint8): void {
-        if (this.head === this.bytes.count) this.bytes.add(value);
+        if (this.head === this.bytes.len()) this.bytes.push(value);
         else this.bytes[this.head] = value;
         this.head = (this.head + 1) & this.mask;
     }
 
     load(this: mut<Window>, dictionary: Slice<uint8>): void {
         const size = this.mask + 1;
-        let start: uint32 = dictionary.count > size ? dictionary.count - size : 0;
-        while (start < dictionary.count) {
+        let start: uint32 = dictionary.len() > size ? dictionary.len() - size : 0;
+        while (start < dictionary.len()) {
             this.put(dictionary[start]);
             start += 1;
         }

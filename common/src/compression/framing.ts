@@ -1,3 +1,4 @@
+import { replace } from "../ownership";
 import { Input, corrupt } from "./input";
 import { Blocks } from "./inflate";
 import { crcByte, adler32 } from "./checksum";
@@ -194,7 +195,7 @@ export class Inflate {
 
     pull(this: mut<Inflate>, input: mut<Input>, limit: uint32, flush: int32): uint8[] {
         let output: uint8[] = [];
-        while (output.count < limit) {
+        while (output.len() < limit) {
             if (this.state === "blocks") {
                 this.blocks.pull(input, output, limit);
                 if (!this.blocks.ended()) break;
@@ -205,7 +206,7 @@ export class Inflate {
                 if (!this.after(input)) return move(output);
             } else if (!this.start(input)) break;
         }
-        if (output.count < limit) {
+        if (output.len() < limit) {
             if (input.final() && flush === 4) throw new Error("Z_BUF_ERROR: unexpected end of file");
             input.drain(input.final());
         }

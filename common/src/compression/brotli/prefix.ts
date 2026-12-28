@@ -7,11 +7,11 @@ export class Prefix {
 
     constructor(lengths: Slice<uint32>) {
         this.codes = new Codes(lengths, false);
-        if (this.codes.symbols.count === 0) corrupt("Empty Brotli alphabet");
+        if (this.codes.symbols.len() === 0) corrupt("Empty Brotli alphabet");
     }
 
     read(bits: mut<Bits>, input: mut<Input>): uint32 {
-        if (this.codes.symbols.count === 1) return this.codes.symbols[0];
+        if (this.codes.symbols.len() === 1) return this.codes.symbols[0];
         let relative: uint32 = 0;
         let first: uint32 = 0;
         for (let width: uint32 = 1; width <= this.codes.longest; width += 1) {
@@ -35,7 +35,7 @@ function simple(bits: mut<Bits>, input: mut<Input>, alphabet: uint32): Prefix {
     for (let i: uint32 = 0; i < count; i += 1) {
         const symbol = bits.read(input, width);
         if (symbol >= alphabet || lengths[symbol] !== 0) return corrupt("Invalid simple Brotli symbol");
-        order.add(symbol);
+        order.push(symbol);
         lengths[symbol] = 1;
     }
     if (count === 3) {
@@ -107,13 +107,13 @@ export function prefix(bits: mut<Bits>, input: mut<Input>, alphabet: uint32): Pr
             if (prior !== 0) repeat += (prior - 2) << extra;
             count = repeat - prior;
         } else if (symbol !== 0) previous = symbol;
-        if (count > alphabet - lengths.count) return corrupt("Brotli code lengths exceed alphabet");
+        if (count > alphabet - lengths.len()) return corrupt("Brotli code lengths exceed alphabet");
         if (width !== 0) {
             const amount = count * power(15 - width);
             if (amount > space) return corrupt("Oversubscribed Brotli alphabet");
             space -= amount;
         }
-        for (let i: uint32 = 0; i < count; i += 1) lengths.add(width);
+        for (let i: uint32 = 0; i < count; i += 1) lengths.push(width);
         last = symbol;
     }
     return new Prefix(lengths);

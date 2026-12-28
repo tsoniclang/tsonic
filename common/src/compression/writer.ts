@@ -14,9 +14,9 @@ export class Writer {
     }
 
     drain(this: mut<Writer>, output: mut<uint8[]>, limit: uint32): boolean {
-        while (this.offset < this.pending.count) {
-            if (output.count === limit) return false;
-            output.add(this.pending[this.offset]);
+        while (this.offset < this.pending.len()) {
+            if (output.len() === limit) return false;
+            output.push(this.pending[this.offset]);
             this.offset += 1;
         }
         this.pending.clear();
@@ -28,7 +28,7 @@ export class Writer {
         this.bits |= value << this.width;
         this.width += width;
         while (this.width >= 8) {
-            this.pending.add(uint8(this.bits & 255));
+            this.pending.push(uint8(this.bits & 255));
             this.bits = this.bits >> 8;
             this.width -= 8;
         }
@@ -52,7 +52,7 @@ export class Writer {
         return move(next);
     }
 
-    bitCount(): uint32 { return (this.pending.count - this.offset) * 8 + this.width; }
+    bitCount(): uint32 { return (this.pending.len() - this.offset) * 8 + this.width; }
 
     code(this: mut<Writer>, value: uint32, width: uint32): void {
         let reversed: uint32 = 0;

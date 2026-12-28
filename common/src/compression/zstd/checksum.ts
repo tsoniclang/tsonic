@@ -40,8 +40,8 @@ export class Checksum {
 
     update(this: mut<Checksum>, bytes: Slice<uint8>): void {
         for (const byte of bytes) {
-            this.tail.add(byte);
-            if (this.tail.count !== 32) continue;
+            this.tail.push(byte);
+            if (this.tail.len() !== 32) continue;
             this.a = step(this.a, word(this.tail, 0));
             this.b = step(this.b, word(this.tail, 8));
             this.c = step(this.c, word(this.tail, 16));
@@ -58,15 +58,15 @@ export class Checksum {
         }
         value += size;
         let at: uint32 = 0;
-        while (at + 8 <= this.tail.count) {
+        while (at + 8 <= this.tail.len()) {
             value = rotate(value ^ step(0, word(this.tail, at)), 27) * p1 + p4;
             at += 8;
         }
-        if (at + 4 <= this.tail.count) {
+        if (at + 4 <= this.tail.len()) {
             value = rotate(value ^ (uint64(little(this.tail, at, 4)) * p1), 23) * p2 + p3;
             at += 4;
         }
-        while (at < this.tail.count) {
+        while (at < this.tail.len()) {
             value = rotate(value ^ (uint64(this.tail[at]) * p5), 11) * p1;
             at += 1;
         }

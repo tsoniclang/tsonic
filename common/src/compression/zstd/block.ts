@@ -1,3 +1,4 @@
+import { replace } from "../../ownership";
 import { corrupt } from "../input";
 import { power, little, Reverse } from "./bits";
 import { Table, distribution, single, literalTable, matchTable, offsetTable } from "./fse";
@@ -53,7 +54,7 @@ class History {
     }
 
     add(this: mut<History>, value: uint8): void {
-        if (this.bytes.count < this.limit) this.bytes.add(value);
+        if (this.bytes.len() < this.limit) this.bytes.push(value);
         else {
             this.bytes[this.oldest] = value;
             this.oldest += 1;
@@ -79,13 +80,13 @@ class History {
 
     match(this: mut<History>, output: mut<uint8[]>, value: uint32, empty: boolean, count: uint32): void {
         const distance = this.distance(value, empty);
-        if (distance === 0 || distance > this.bytes.count) corrupt("Invalid Zstandard match offset");
+        if (distance === 0 || distance > this.bytes.len()) corrupt("Invalid Zstandard match offset");
         for (let i: uint32 = 0; i < count; i += 1) {
-            const end = this.bytes.count < this.limit ? this.bytes.count : this.oldest;
-            const index = distance <= end ? end - distance : this.bytes.count - (distance - end);
+            const end = this.bytes.len() < this.limit ? this.bytes.len() : this.oldest;
+            const index = distance <= end ? end - distance : this.bytes.len() - (distance - end);
             const byte = this.bytes[index];
             this.add(byte);
-            output.add(byte);
+            output.push(byte);
         }
     }
 }
@@ -129,7 +130,7 @@ class Alphabet {
 function literals(history: mut<History>, output: mut<uint8[]>, bytes: Slice<uint8>): void {
     for (const byte of bytes) {
         history.add(byte);
-        output.add(byte);
+        output.push(byte);
     }
 }
 
@@ -150,7 +151,7 @@ function execute(
         const value = power(of.symbol) + bits.read(source, of.symbol);
         const length = matchBase(ml.symbol) + bits.read(source, matchWidth(ml.symbol));
         const run = literalBase(ll.symbol) + bits.read(source, literalWidth(ll.symbol));
-        if (run > data.count - next || run + length > maximum - output.count) {
+        if (run > data.len() - next || run + length > maximum - output.len()) {
             return corrupt("Zstandard sequence exceeds block");
         }
         literals(history, output, data.slice(next, next + run));
@@ -163,7 +164,7 @@ function execute(
         }
     }
     bits.finish();
-    if (data.count - next > maximum - output.count) return corrupt("Excess Zstandard literals");
+    if (data.len() - next > maximum - output.len()) return corrupt("Excess Zstandard literals");
     literals(history, output, data.slice(next));
     return move(output);
 }
@@ -194,7 +195,7 @@ export class Blocks {
         const bytes = block.slice(decoded.used);
         const head = little(bytes, 0, 1);
         if (head === 0) {
-            if (bytes.count !== 1) return corrupt("Trailing bytes after literals");
+            if (bytes.len() !== 1) return corrupt("Trailing bytes after literals");
             this.plain(decoded.bytes);
             return replace(decoded.bytes, []);
         }

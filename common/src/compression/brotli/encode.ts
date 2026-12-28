@@ -54,9 +54,9 @@ export function encode(out: mut<Writer>, raw: Slice<uint8>, quality: uint32, mod
         for (let i = at; i < next.at; i += 1) bytes[uint32(raw[i])] += 1;
         at = next.at + next.length;
     }
-    if (at < raw.count) {
-        pairs[command(raw.count - at, 2)] += 1;
-        for (let i = at; i < raw.count; i += 1) bytes[uint32(raw[i])] += 1;
+    if (at < raw.len()) {
+        pairs[command(raw.len() - at, 2)] += 1;
+        for (let i = at; i < raw.len(); i += 1) bytes[uint32(raw[i])] += 1;
     }
     const literals = new Alphabet(bytes);
     const commands = new Alphabet(pairs);
@@ -77,5 +77,5 @@ export function encode(out: mut<Writer>, raw: Slice<uint8>, quality: uint32, mod
         out.put((next.distance + 3) & (power(bits) - 1), bits);
         at = next.at + next.length;
     }
-    if (at < raw.count) emit(out, raw, literals, commands, at, raw.count, 2);
+    if (at < raw.len()) emit(out, raw, literals, commands, at, raw.len(), 2);
 }

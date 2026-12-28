@@ -4,16 +4,16 @@ import { append, compressed, repeated } from "./encode";
 function begin(target: mut<uint8[]>, known: boolean, size: uint32): void {
     append(target, 0xfd2fb528, 4);
     if (!known) {
-        target.add(0);
-        target.add(56);
+        target.push(0);
+        target.push(56);
     } else if (size < 256) {
-        target.add(32);
-        target.add(uint8(size));
+        target.push(32);
+        target.push(uint8(size));
     } else if (size < 65792) {
-        target.add(96);
+        target.push(96);
         append(target, size - 256, 2);
     } else {
-        target.add(160);
+        target.push(160);
         append(target, size, 4);
     }
 }
@@ -21,17 +21,17 @@ function begin(target: mut<uint8[]>, known: boolean, size: uint32): void {
 function block(target: mut<uint8[]>, raw: Slice<uint8>, level: int32, last: boolean): void {
     const end: uint32 = last ? 1 : 0;
     if (repeated(raw)) {
-        append(target, (raw.count << 3) | 2 | end, 3);
-        target.add(raw[0]);
+        append(target, (raw.len() << 3) | 2 | end, 3);
+        target.push(raw[0]);
         return;
     }
     const encoded = compressed(raw, level);
-    if (encoded.count !== 0 && encoded.count < raw.count) {
-        append(target, (encoded.count << 3) | 4 | end, 3);
-        for (const byte of encoded) target.add(byte);
+    if (encoded.len() !== 0 && encoded.len() < raw.len()) {
+        append(target, (encoded.len() << 3) | 4 | end, 3);
+        for (const byte of encoded) target.push(byte);
     } else {
-        append(target, (raw.count << 3) | end, 3);
-        for (const byte of raw) target.add(byte);
+        append(target, (raw.len() << 3) | end, 3);
+        for (const byte of raw) target.push(byte);
     }
 }
 
@@ -58,21 +58,21 @@ export class ZstdWriter {
             begin(this.pending, input.final(), input.left());
             this.started = true;
         }
-        while (result.count < limit) {
-            while (this.cursor < this.pending.count && result.count < limit) {
-                result.add(this.pending[this.cursor]);
+        while (result.len() < limit) {
+            while (this.cursor < this.pending.len() && result.len() < limit) {
+                result.push(this.pending[this.cursor]);
                 this.cursor += 1;
             }
-            if (this.cursor < this.pending.count) break;
+            if (this.cursor < this.pending.len()) break;
             this.pending.clear();
             this.cursor = 0;
             if (this.ended) {
                 input.drain(true);
                 break;
             }
-            while (this.input.count < 131072 && input.left() > 0) this.input.add(input.byte());
+            while (this.input.len() < 131072 && input.left() > 0) this.input.push(input.byte());
             const last = input.final() && input.left() === 0;
-            if (!last && this.input.count < 131072 && (flush === 0 || this.input.count === 0)) {
+            if (!last && this.input.len() < 131072 && (flush === 0 || this.input.len() === 0)) {
                 input.drain(false);
                 break;
             }

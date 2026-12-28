@@ -7,8 +7,8 @@ function prefix(name: string, key: Slice<uint8>, mask: uint8): Engine {
     const block = blockSize(name);
     let pad: uint8[] = [];
     pad.reserve(block);
-    for (const byte of key) pad.add(byte ^ mask);
-    while (pad.count < block) pad.add(mask);
+    for (const byte of key) pad.push(byte ^ mask);
+    while (pad.len() < block) pad.push(mask);
     let state = new Engine(name);
     state.update(pad);
     return move(state);
@@ -19,7 +19,7 @@ export class Mac {
     private readonly outer: Engine;
 
     constructor(name: string, key: Slice<uint8>) {
-        if (key.count > blockSize(name)) {
+        if (key.len() > blockSize(name)) {
             const short = digest(name, key);
             this.inner = prefix(name, short, 0x36);
             this.outer = prefix(name, short, 0x5c);

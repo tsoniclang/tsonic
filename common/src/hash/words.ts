@@ -11,6 +11,6 @@ export function littleWord(data: Slice<uint8>, at: uint32): uint32 {
 export function append(bytes: mut<uint8[]>, value: uint64, count: uint32, little: boolean): void {
     for (let i: uint32 = 0; i < count; i += 1) {
         const position = little ? i : count - i - 1;
-        bytes.add(uint8((value >> (position * 8)) & 255));
+        bytes.push(uint8((value >> (position * 8)) & 255));
     }
 }

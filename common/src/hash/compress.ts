@@ -6,7 +6,7 @@ function rotate<T extends Word>(x: T, n: uint32, width: uint32): T {
 
 // RFC 6234 sections 5 and 6. Each word has the width of the selected digest.
 export function compress<T extends Word>(state: mut<T[8]>, words: mut<T[16]>, constants: Slice<T>): void {
-    const small = constants.count === 64;
+    const small = constants.len() === 64;
     const width: uint32 = small ? 32 : 64;
     let a = state[0];
     let b = state[1];
@@ -16,7 +16,7 @@ export function compress<T extends Word>(state: mut<T[8]>, words: mut<T[16]>, co
     let f = state[5];
     let g = state[6];
     let h = state[7];
-    for (let i: uint32 = 0; i < constants.count; i += 1) {
+    for (let i: uint32 = 0; i < constants.len(); i += 1) {
         const index = i & 15;
         if (i >= 16) {
             const x = words[(i - 15) & 15];

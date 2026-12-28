@@ -70,8 +70,8 @@ class Indices {
         let seen: boolean[] = [];
         seen.resize(this.count, false);
         let order: uint32[] = [];
-        for (let i: uint32 = 0; i < this.count; i += 1) order.add(i);
-        for (let i: uint32 = 0; i < this.values.count; i += 1) {
+        for (let i: uint32 = 0; i < this.count; i += 1) order.push(i);
+        for (let i: uint32 = 0; i < this.values.len(); i += 1) {
             const index = this.values[i];
             if (inverse) {
                 const value = order[index];
@@ -99,19 +99,19 @@ class Indices {
             this.values.reserve(size);
             return false;
         }
-        if (this.values.count === size) {
+        if (this.values.len() === size) {
             const inverse = bits.read(input, 1) !== 0;
             this.finish(inverse);
             return true;
         }
         if (this.code === null) return corrupt("Missing Brotli context alphabet");
         const symbol = this.code.read(bits, input);
-        if (symbol === 0) this.values.add(0);
-        else if (symbol > this.rle) this.values.add(symbol - this.rle);
+        if (symbol === 0) this.values.push(0);
+        else if (symbol > this.rle) this.values.push(symbol - this.rle);
         else {
             const run = power(symbol) + bits.read(input, symbol);
-            if (run > size - this.values.count) return corrupt("Brotli context map overrun");
-            for (let i: uint32 = 0; i < run; i += 1) this.values.add(0);
+            if (run > size - this.values.len()) return corrupt("Brotli context map overrun");
+            for (let i: uint32 = 0; i < run; i += 1) this.values.push(0);
         }
         return false;
     }
@@ -145,14 +145,14 @@ export class Layout {
     }
 
     prepare(this: mut<Layout>, bits: mut<Bits>, input: mut<Input>): boolean {
-        if (this.groups.count < 3) {
+        if (this.groups.len() < 3) {
             const group = new Category(bits, input);
-            this.groups.add(move(group));
-        } else if (this.modes.count === 0) {
+            this.groups.push(move(group));
+        } else if (this.modes.len() === 0) {
             const postfix = bits.read(input, 2);
             const direct = bits.read(input, 4) << postfix;
             let modes: uint32[] = [];
-            for (let i: uint32 = 0; i < this.groups[0].count; i += 1) modes.add(bits.read(input, 2));
+            for (let i: uint32 = 0; i < this.groups[0].count; i += 1) modes.push(bits.read(input, 2));
             this.postfix = postfix;
             this.direct = direct;
             this.modes = move(modes);
@@ -160,12 +160,12 @@ export class Layout {
             if (this.literalMap.read(bits, input, 64 * this.groups[0].count)) this.maps = 1;
         } else if (this.maps === 1) {
             if (this.distanceMap.read(bits, input, 4 * this.groups[2].count)) this.maps = 2;
-        } else if (this.literals.count < this.literalMap.count) {
-            this.literals.add(prefix(bits, input, 256));
-        } else if (this.commands.count < this.groups[1].count) {
-            this.commands.add(prefix(bits, input, 704));
-        } else if (this.distances.count < this.distanceMap.count) {
-            this.distances.add(prefix(bits, input, 16 + this.direct + (uint32(48) << this.postfix)));
+        } else if (this.literals.len() < this.literalMap.count) {
+            this.literals.push(prefix(bits, input, 256));
+        } else if (this.commands.len() < this.groups[1].count) {
+            this.commands.push(prefix(bits, input, 704));
+        } else if (this.distances.len() < this.distanceMap.count) {
+            this.distances.push(prefix(bits, input, 16 + this.direct + (uint32(48) << this.postfix)));
         } else return true;
         return false;
     }

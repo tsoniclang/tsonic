@@ -1,6 +1,6 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 
-export class Match implements ImplicitlyCopyable {
+export class Match implements Copy {
     readonly at: uint32;
     readonly length: uint32;
     readonly distance: uint32;
@@ -20,15 +20,15 @@ function hash(bytes: Slice<uint8>, at: uint32, mask: uint32): uint32 {
 
 export function findMatches(bytes: Slice<uint8>, depth: uint32, stride: uint32): Match[] {
     let result: Match[] = [];
-    if (bytes.count < 5) return move(result);
+    if (bytes.len() < 5) return move(result);
     let size: uint32 = 16;
-    while (size < bytes.count && size < 65536) size <<= 1;
+    while (size < bytes.len() && size < 65536) size <<= 1;
     let heads: uint32[] = [];
     heads.resize(size, 0);
     let links: uint32[] = [];
-    links.resize(bytes.count, 0);
+    links.resize(bytes.len(), 0);
     let at: uint32 = 0;
-    while (at + 4 <= bytes.count) {
+    while (at + 4 <= bytes.len()) {
         const code = hash(bytes, at, size - 1);
         let next = heads[code];
         let length: uint32 = 3;
@@ -40,16 +40,16 @@ export function findMatches(bytes: Slice<uint8>, depth: uint32, stride: uint32):
             tries += 1;
             if (bytes[pos + length] !== bytes[at + length]) continue;
             let n: uint32 = 0;
-            while (at + n < bytes.count && bytes[pos + n] === bytes[at + n]) n += 1;
+            while (at + n < bytes.len() && bytes[pos + n] === bytes[at + n]) n += 1;
             if (n > length) {
                 length = n;
                 distance = at - pos;
-                if (at + n === bytes.count) break;
+                if (at + n === bytes.len()) break;
             }
         }
-        if (distance !== 0) result.add(new Match(at, length, distance));
+        if (distance !== 0) result.push(new Match(at, length, distance));
         const end = at + (distance === 0 ? stride : length);
-        while (at < end && at + 4 <= bytes.count) {
+        while (at < end && at + 4 <= bytes.len()) {
             const slot = hash(bytes, at, size - 1);
             links[at] = heads[slot];
             heads[slot] = at + 1;

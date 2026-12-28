@@ -18,13 +18,13 @@ export class Input {
     }
 
     begin(this: mut<Input>, data: owned<uint8[]>, final: boolean): void {
-        this.cursor.begin(data.count, final);
+        this.cursor.begin(data.len(), final);
         this.data = move(data);
     }
 
     ready(): boolean { return this.cursor.ready(); }
     final(): boolean { return this.cursor.final; }
-    left(): uint32 { return this.data.count - this.cursor.offset; }
+    left(): uint32 { return this.data.len() - this.cursor.offset; }
     peek(): uint8 { return this.data[this.cursor.offset]; }
     at(ahead: uint32): uint8 { return this.data[this.cursor.offset + ahead]; }
 

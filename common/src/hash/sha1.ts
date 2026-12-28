@@ -7,7 +7,7 @@ function rotate(word: uint32, bits: uint32): uint32 {
 // RFC 3174 §6.2.
 export function sha1(state: mut<uint32[8]>, data: Slice<uint8>): void {
     let words = new uint32[16]();
-    for (let start: uint32 = 0; start < data.count; start += 64) {
+    for (let start: uint32 = 0; start < data.len(); start += 64) {
         let a = state[0];
         let b = state[1];
         let c = state[2];

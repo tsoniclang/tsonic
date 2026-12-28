@@ -1,3 +1,4 @@
+import { replace } from "../../ownership";
 import { Input, corrupt } from "../input";
 import { little, power } from "./bits";
 import { Blocks } from "./block";
@@ -102,7 +103,7 @@ export class ZstdReader {
             else this.output.resize(this.tag >> 3, this.field[0]);
             this.blocks.plain(this.output);
         }
-        const size = this.size + uint64(this.output.count);
+        const size = this.size + uint64(this.output.len());
         const expected = this.expected;
         if (size < this.size || (expected !== null && size > expected)) corrupt("Zstandard content size exceeded");
         this.size = size;
@@ -149,18 +150,18 @@ export class ZstdReader {
 
     pull(this: mut<ZstdReader>, input: mut<Input>, limit: uint32, flush: int32): uint8[] {
         let result: uint8[] = [];
-        while (result.count < limit) {
-            while (this.cursor < this.output.count && result.count < limit) {
-                result.add(this.output[this.cursor]);
+        while (result.len() < limit) {
+            while (this.cursor < this.output.len() && result.len() < limit) {
+                result.push(this.output[this.cursor]);
                 this.cursor += 1;
             }
-            if (this.cursor < this.output.count) break;
+            if (this.cursor < this.output.len()) break;
             this.output.clear();
             this.cursor = 0;
-            if (result.count === limit) break;
+            if (result.len() === limit) break;
             while (this.need !== 0 && input.left() !== 0) {
                 const value = input.byte();
-                if (this.phase !== skipBody) this.field.add(value);
+                if (this.phase !== skipBody) this.field.push(value);
                 this.need -= 1;
             }
             if (this.need !== 0) {

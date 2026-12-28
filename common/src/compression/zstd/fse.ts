@@ -1,8 +1,8 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { corrupt } from "../input";
 import { high, power, Forward } from "./bits";
 
-export class Cell implements ImplicitlyCopyable {
+export class Cell implements Copy {
     readonly symbol: uint32;
     readonly width: uint32;
     readonly base: uint32;
@@ -27,24 +27,24 @@ export class Table {
         let limit = size;
         let mass: uint32 = 0;
         let active: uint32 = 0;
-        for (let i: uint32 = 0; i < counts.count; i += 1) {
+        for (let i: uint32 = 0; i < counts.len(); i += 1) {
             const count = counts[i];
             if (count !== 0) active += 1;
             if (count === -1) {
                 if (limit === 0) corrupt("Too many FSE symbols");
                 limit -= 1;
                 symbols[limit] = i;
-                next.add(1);
+                next.push(1);
                 mass += 1;
             } else {
-                next.add(uint32(count));
+                next.push(uint32(count));
                 mass += uint32(count);
             }
         }
         if (mass !== size || (log !== 0 && active < 2)) corrupt("Invalid FSE distribution");
         const step = (size >> 1) + (size >> 3) + 3;
         let position: uint32 = 0;
-        for (let i: uint32 = 0; i < counts.count; i += 1) {
+        for (let i: uint32 = 0; i < counts.len(); i += 1) {
             for (let j: int32 = 0; j < counts[i]; j += 1) {
                 symbols[position] = i;
                 position = (position + step) & (size - 1);
@@ -58,7 +58,7 @@ export class Table {
             const state = next[symbol];
             next[symbol] += 1;
             const width = log - high(state);
-            rows.add(new Cell(symbol, width, (state << width) - size));
+            rows.push(new Cell(symbol, width, (state << width) - size));
         }
         this.log = log;
         this.rows = move(rows);
@@ -73,21 +73,21 @@ export function distribution(bytes: Slice<uint8>, maximum: uint32, logLimit: uin
     let left = power(log);
     let counts: int32[] = [];
     while (left !== 0) {
-        if (counts.count > maximum) return corrupt("FSE symbol exceeds limit");
+        if (counts.len() > maximum) return corrupt("FSE symbol exceeds limit");
         const width = high(left + 1);
         const small = power(width + 1) - (left + 2);
         let value = bits.read(bytes, width);
         if (value >= small && bits.read(bytes, 1) !== 0) value += power(width) - small;
         const count = int32(value) - 1;
-        counts.add(count);
+        counts.push(count);
         const mass: uint32 = count === -1 ? 1 : uint32(count);
         if (mass > left) return corrupt("Invalid FSE mass");
         left -= mass;
         if (count === 0) {
             while (true) {
                 const skip = bits.read(bytes, 2);
-                if (counts.count + skip > maximum + 1) return corrupt("FSE zero run exceeds limit");
-                for (let i: uint32 = 0; i < skip; i += 1) counts.add(0);
+                if (counts.len() + skip > maximum + 1) return corrupt("FSE zero run exceeds limit");
+                for (let i: uint32 = 0; i < skip; i += 1) counts.push(0);
                 if (skip !== 3) break;
             }
         }
@@ -99,7 +99,7 @@ export function single(symbol: uint32, maximum: uint32): Table {
     if (symbol > maximum) return corrupt("Invalid FSE run symbol");
     let counts: int32[] = [];
     counts.resize(symbol, 0);
-    counts.add(1);
+    counts.push(1);
     return new Table(0, counts, 1);
 }
 
