@@ -498,3 +498,15 @@ same route in io.ts. The common executor owns the persistent poll
 table, wake channel pair, token batch and wake drain on each platform.
 No second table in this package. The C# target owns the leases and
 maps live read and write generations to waiting tasks under part 9 §6.
+
+## 15. Platform hash
+
+Use ordinary .NET imports in platform:hash. Each Engine owns one
+IncrementalHash. Select the name once, append a borrowed byte span
+synchronously, clone the state for an independent copy and return
+fresh bytes from GetCurrentHash without resetting the original. Release
+each owned state once. Never retain message history. Use
+CryptographicOperations.FixedTimeEquals for the two byte ranges.
+Common owns input validation and the choice of a shared implementation
+for any missing name. Never substitute a different digest. See
+[the common operations](../common/LLD-crypto.md).
