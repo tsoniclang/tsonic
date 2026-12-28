@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { commandSources, onMojo } from "../../scripts/command-package.mjs";
 import { entryTests } from "./entry.mjs";
 import { limited, limitedAsync, memoryCheck } from "../support/build.mjs";
 import { environment } from "../support/environment.mjs";
@@ -1053,18 +1054,27 @@ export function main(): void { listen(run); }
     assert.match(denied.errors, /SEND01/);
 });
 
-test("the compiler uses ordinary text positions and equal-width casts in Mojo", () => {
-    const at = placed("compiler-operations", "test/command/hello", []);
+async function compilerSources(at) {
+    const sources = await commandSources();
+    await onMojo(sources);
     const src = join(at, "src");
-    for (const file of ["strings", "ieee", "backend/format"]) {
-        cpSync("platform/" + file + ".ts", join(src, file.split("/").at(-1) + ".ts"));
+    const files = ["strings", "units", "ieee", "bitcast", "core", "bits", "wide"].map(name => "frontend/platform/" + name + ".ts");
+    for (const path of [...files, "backend/src/platform/format.ts"]) {
+        const { text, rules } = sources.get(path);
+        assert.equal(rules, null, path);
+        mkdirSync(dirname(join(src, path)), { recursive: true });
+        writeFileSync(join(src, path), text);
     }
-    const bits = new URL("../src/platform/bits.ts", import.meta.resolve("@tsonic/host/build"));
-    writeFileSync(join(src, "bits.ts"), readFileSync(bits, "utf8").replace(/^import type .*;$/m, ""));
+    return src;
+}
+
+test("the compiler uses ordinary text positions and equal-width casts in Mojo", async () => {
+    const at = placed("compiler-operations", "test/command/hello", []);
+    const src = await compilerSources(at);
     writeFileSync(join(src, "main.ts"), `
-import { validLabel, unitLength, scalarAt, sliceUnits, findUnits, lastUnits, startsAt } from "./strings";
-import { packFloat, unpackFloat, createFloatCodec } from "./ieee";
-import { concat, decimal, binaryDigits, integerDigits } from "./format";
+import { validLabel, unitLength, scalarAt, sliceUnits, findUnits, lastUnits, startsAt } from "./frontend/platform/strings";
+import { packFloat, unpackFloat, createFloatCodec } from "./frontend/platform/ieee";
+import { concat, decimal, binaryDigits, integerDigits } from "./backend/src/platform/format";
 export function main(): void {
     const s = "a😀b😀";
     if (!validLabel(s) || validLabel("") || unitLength(s) !== 10) throw new Error("units");
@@ -1092,12 +1102,9 @@ export function main(): void {
     assert.equal(result.code, 0, result.errors);
 });
 
-test("compiler Wide arithmetic preserves signed results across complete words", () => {
+test("compiler Wide arithmetic preserves signed results across complete words", async () => {
     const at = placed("compiler-wide", "test/command/hello", []);
-    const src = join(at, "src");
-    for (const name of ["wide", "ieee"]) cpSync("platform/" + name + ".ts", join(src, name + ".ts"));
-    const bits = new URL("../src/platform/bits.ts", import.meta.resolve("@tsonic/host/build"));
-    writeFileSync(join(src, "bits.ts"), readFileSync(bits, "utf8").replace(/^import type .*;$/m, ""));
+    const src = await compilerSources(at);
     const cases = [];
     const base = 1n << 32n;
     const divisor = (1n << 95n) + 1n;
@@ -1116,9 +1123,9 @@ test("compiler Wide arithmetic preserves signed results across complete words", 
     writeFileSync(join(src, "main.ts"), `
 import { type Wide, wideWord, wideInteger, wideBits, wideLength, compareWide, appendDigit, addWide, subtractWide,
     multiplyWide, quotientWide, remainderWide, andWide, orWide, xorWide, invertWide, negateWide,
-    shiftLeftWide, shiftRightWide, signedWide, unsignedWide, lowWord, truncateWide } from "./wide";
-import { unpackFloat, createFloatCodec } from "./ieee";
-import { NumericBits } from "./bits";
+    shiftLeftWide, shiftRightWide, signedWide, unsignedWide, lowWord, truncateWide } from "./frontend/platform/wide";
+import { unpackFloat, createFloatCodec } from "./frontend/platform/ieee";
+import { NumericBits } from "./frontend/platform/bits";
 
 function num(text: string): Wide {
     let value = wideWord(0);

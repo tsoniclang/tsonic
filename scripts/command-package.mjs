@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { portable, targetSources } from "@tsonic/host/build";
+import { portable, selfBuildSources, targetSources } from "@tsonic/host/build";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 // The functions on text and bytes of the compiler that is built.
@@ -50,17 +50,20 @@ async function forNode(write, output, sources) {
 }
 
 // The module of the package in whose place a file of `platform` stands.
-const replaced = new Map([["bytes", "backend/libraries/bytes"], ["format", "backend/src/platform/format"]]);
+const replaced = new Map([["bytes", "backend/libraries/bytes"]]);
 
 // Puts the files of `platform` in the place of the declarations, and gives the native files by their path in the package.
 export async function onMojo(sources) {
     const native = new Map();
+    for (const [path, text] of await selfBuildSources("utf8")) {
+        sources.set(path, { text: placed(path, text), rules: null });
+    }
     for (const file of (await readdir(join(root, "platform"), { recursive: true })).map(slashed)) {
         const [name, ending] = posix.basename(file).split(/\.(.*)/s), path = replaced.get(name) ?? "frontend/platform/" + name;
         if (ending === "mojo") native.set(path + ".mojo", join(root, "platform", file));
         if (ending !== "ts") continue;
         const rules = join(root, "platform", file.replace(/\.ts$/, ".rules.json"));
-        if (!sources.has(path + ".ts")) throw new Error("Nothing declares platform/" + file);
+        if (path !== "frontend/platform/bitcast" && !sources.has(path + ".ts")) throw new Error("Nothing declares platform/" + file);
         sources.set(path + ".ts", { text: placed(path + ".ts", await readFile(join(root, "platform", file), "utf8")), rules: existsSync(rules) ? JSON.parse(await readFile(rules, "utf8")) : null });
     }
     return native;
