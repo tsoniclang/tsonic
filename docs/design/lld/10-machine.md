@@ -55,7 +55,10 @@ each success before the next call. No fallback clone for a selected id.
 Part and PartToChange lend a range of the original slice. Default start
 to zero and limit to length. Compare explicit endpoints before testing
 the upper bound. Keep the existing two-output split for Halves.
-CharCode widens a scalar. Code8 and Code16 require one encoded unit,
+Read the checked input type on CharCode, Code8, Code16 and FromCode,
+and the result type on ErrorAction. Use the ordinary MachineTarget call
+path for source and fixture calls. CharCode widens a scalar. Code8 and
+Code16 require one encoded unit,
 bounded by 127 and 65535. FromCode rejects non-scalars. Use the checked
 conversion edge. Error constructs a language failure and NativeError
 keeps the original host cause. ReplaceValue uses mem::replace on the
@@ -73,7 +76,8 @@ Supply the hidden executor according to selection.needsExecutor on the
 body index, needsExecutorValue on a callable type, needsExecutorRequirement
 on a requirement id, needsExecutorRelease on a closed end type and the
 closed external effect, including zero arguments. Use driver.executor
-for the described executor type.
+for the described executor type. Read effects.needsExecutor for either
+suspension overload. The external id does not select the hidden input.
 
 The requirement chooses the final input of the trait method and slot call.
 The concrete body chooses whether its adapter forwards that input. For an
