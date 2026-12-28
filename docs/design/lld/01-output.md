@@ -240,6 +240,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
     scripts/                  building with the released compiler
       binaries.mjs            stage the native command and npm platform packages from the launcher table
       build.mjs               builds dist
+      build-host.mjs          stage a requested Rust service, its provider and its static archive
       command-package.mjs     the command, libraries, src and the shared compiler as one package of Tsonic
       native-command.mjs      the finished command as a crate
       notices.mjs             collect terms for the standard library and the command's locked crates

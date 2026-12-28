@@ -263,3 +263,21 @@ in the archive. Missing or malformed output fails packaging. TypeScript
 is a packaging dependency. Do not load a target or execute a library.
 Verify archive contents and editor resolution separately from source
 checking. Rust package archive checks await the installed packages.
+
+## 8. The private file service
+
+Build only on an explicit request. `node scripts/build-host.mjs <libs-root> <fresh-output-directory>` stages the private host package, platform-rust and common at one release. Require the Rust provider and the service entry from the pinned manifests, the checked service contract and an ordinary library build with one selected export. Use a locked offline Cargo build, staticlib and unwind. Keep all generated inputs and Cargo output under that directory. The link file is `libtsonic_host.a`. No other build links the service.
+
+For the approved host:fs.rename request use the fixed symbol `tsonic_host_fs_rename_v1`. The service takes two UTF-8 ranges, source then target. Each is a read address and a u64 byte count. The caller owns the initialized allocation, readable and unchanged through return. Empty needs no read. Reject a nonempty null range, an unrepresentable extent or invalid UTF-8 before calling the service. Keep byte lengths including zeros. Neither input is retained. Isolate the export attribute and approved slice construction in the service boundary alone. Catch panic before crossing back. Emit no address operation without specific core approval.
+
+Return u64 zero on success. Otherwise the high word contains the kind below and its bit 31 marks an absent code. The low word has the exact bits of the signed i32 code or zero for absence. Invalid input has InvalidInput and no code. Panic or a failure with no host detail has Other and no code. Return neither a Rust enum ordinal nor a Rust allocation. Use the common message function at the receiving site.
+
+| Kind | Code | Kind | Code |
+| --- | --- | --- | --- |
+| NotFound | 1 | ReadOnlyFilesystem | 8 |
+| NotDirectory | 2 | CrossesDevices | 9 |
+| PermissionDenied | 3 | TooManyLinks | 10 |
+| AlreadyExists | 4 | Busy | 11 |
+| IsDirectory | 5 | NameTooLong | 12 |
+| DirectoryNotEmpty | 6 | NoSpace | 13 |
+| InvalidInput | 7 | Other | 14 |

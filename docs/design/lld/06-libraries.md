@@ -207,7 +207,7 @@ This table describes Rust provider discovery before checking. It is not input to
 | `accepts` | `passes` for a checked promise to return the callback failure unchanged. A native handling policy needs its own evidence. Otherwise `no`. |
 | `reenters` | `yes` unless a stronger contract rules out reentry |
 
-The standard library contract for `std::fs::rename` with both arguments supplied as `&str` rules out reentry. The selected Rust implementations of both path conversions and the file operation invoke no user code. Require this standard-library identity, two converted read inputs, a safe synchronous call and a fallible unit result. Keep the conservative fact for other bindings, including a user function with that spelling.
+Use the standard library contract for safe synchronous file operations with only concrete borrowed paths or byte slices and no callback or remaining type parameter. Their closed conversions and the operations themselves invoke no user code. Check the standard crate identity and the closed signature at the provider boundary. Keep the conservative fact for arbitrary crates, open arguments and unknown effects.
 
 Neither a missing `'static` bound nor a plain result proves timing. Require evidence for retention, reentry, thread and failure propagation. Use conservative shared effects otherwise. Missing Send cannot prove same-thread invocation.
 
@@ -227,13 +227,15 @@ Use part 24 Supply over selected external applications. At each used position re
 | condition, allowedValues | preserve AboveMinimum or Residual and the supplied Text, Number (decimal spelling) or Truth constraints. Do not filter the program a second time. |
 | calls and numbered places | Honor checked timing, overlap, positions, failure, thread and kernel role. Validate retained closures as below. |
 
+Give both `std::io::Result<T>` and `Result<T, std::io::Error>` the same io conversion. Distinguish entry failure from completion failure. On Err capture kind() and raw_os_error() before rendering the error once. Preserve the signed code including zero. Map ErrorKind to the common nominal kind, with Other for unrecognized kinds. Keep a missing code as null. Construct the selected report of part 3 §8 with the failure site. Use the original checked failure route. A successful result performs no error conversion.
+
 For example, a file reader with a direct error exit can use this form.
 
     const text = readText(path);      // fn read_to_string<P: AsRef<Path>>(path: P) -> io::Result<String>
 
     let text = match native(|| std::fs::read_to_string(path.as_str())) {
         Ok(value) => Text::from(value),
-        Err(error) => return Err(from_native(&error, "main.ts:3:14")),
+        Err(error) => return Err(from_io(error, "main.ts:3:14")),
     };
 
 - **A function of a trait** is written with its trait, `<File as std::io::Read>::read(&mut *file, …)`. So no `use` can change which one is called.

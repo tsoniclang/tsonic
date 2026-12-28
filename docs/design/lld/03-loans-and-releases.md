@@ -203,6 +203,12 @@ For `m.clear()` detach all live entries before any end. Iterate detached storage
 
 The helper consumes one detached entry per step. A handler observes an empty map even after failure. For a builtPut hit install the held new value once inside EndRemaining on both paths. There is no subsequent Write.
 
+### The common report
+
+For each origin request the checked common factory through part 24 §2. A generated call uses its operation, a provider conversion uses its external adapter. Retain the request number through selection. Only the selected source instance supplies the factory and its result type. Read that type's class layout and require the same checked record for all origins. A missing request, conflicting identity, wrong field type or failed provision stops emission. Never identify a report by spelling.
+
+Use the one selected record for the Error carrier in every generated module. Its text, source place and optional host detail are immutable. The offered flag starts false for each delivery. A language failure has absent detail. A native error with no known kind has a present detail with Other. Read the message or copy the detail from a borrow. Preserve the report through catch, rethrow, a pending exit, suspension and task delivery. A replacing failure has its own report. Mark offered at the uncaught boundary only. Never round trip a report through a display string, the old private report or a last-error variable.
+
 ## 9. Deep structures
 
 Use a loop that takes the next owned link before the current allocation ends. For branching or heterogeneous recursion, represent pending work by a closed enum for the recursive group. Store owners by value and schedule child jobs in reverse execution order. A range job owns its unvisited remainder and advances before each end. Keep failure handling in the same loop. Carry forward the last end failure and visit all remaining jobs.
