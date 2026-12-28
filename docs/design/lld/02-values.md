@@ -554,16 +554,23 @@ Keep evaluation of receiver and operands in the existing preparation
 order. Shared admission refuses 128-bit atomic payloads at compile
 time and suggests an explicit Mutex for a wide value.
 
-In selection/once a local supplying a named function keeps its normal
-representation through preparation. End the prepared handle before
-sending the named item with its empty environment. For jobs forwarded
-through calls or captures, use the shared selection of the participating
-places. A callable type alone does not select the job representation.
-The checked supplier determines the body and its capture environment.
-A synchronous invocation borrows that environment and can repeat.
-Only handoff or disposal consumes it. Keep those two operations separate
-in the bounded carrier. A forwarded loan must have the backing lifetime
-required by the receiving group.
+In selection/once use one shared Suppliers table. carriesJob selects
+the carrier at each slot, including a forwarded argument or a capture.
+Resolve every supplier of a receiving call. For a closure, mark the
+body from its own supplier row. For a named function, use the exact
+operation and input position where it enters that flow. A different
+use of the same function keeps its ordinary convention. A missing
+proof prevents emission at the call.
+
+Construct the typed capture record once at its supplier. Store real
+Rust references for loans that cross the worker boundary. The job
+erases the record type behind a Send interface with separate invocation
+and consuming end operations. Invoke through a shared reference for
+ordinary calls. A record with exclusive loans needs exclusive access
+during each call. Only that case needs a RefCell. Handoff consumes the
+job and runs its end after the worker call, including failure. Refusal
+runs just the end. Bind job inputs and the receiving group to the same
+scope lifetime. A containing capture record must carry that lifetime.
 
 ### 14.1. Packed value classes
 

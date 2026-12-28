@@ -385,8 +385,8 @@ parameters to void. The Rust lifetime bounds its storage. The worker
 and the refusal path take the same environment in mutually exclusive
 ways. Erase only the type of that environment at the native boundary.
 Build the job at the checked supplier, using real loans for the
-transfer. Construct the closure's record where the job is consumed
-and perform its checked end even after failure. Keep the lifetime on
+transfer. Retain the closure's record through borrowed calls and
+perform its checked end even after failure. Keep the lifetime on
 the receiving group and job identical. A fresh callback receives the
 borrowed group of that invocation. It ends before the join, while its
 environment remains in the caller until after the join.
@@ -395,8 +395,8 @@ The reader describes the ABI. The checked native contract supplies
 the region or guard right at the call position, including the receiver.
 Neither a Rust identifier nor a conversion grants a right. Match the
 bounded job conversion to the receiver bound before emission. Follow
-the shared functionSource relation across whole values. A forwarded
-supplier needs its checked invocation link. Section 14 of part 2 owns
+the shared Suppliers relation across parameters and captures. A
+forwarded supplier needs its checked invocation link. Section 14 of part 2 owns
 the carrier and the failure order. Cover the three public types through
 a native file outside the installed libraries.
 
