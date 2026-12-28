@@ -51,3 +51,11 @@ Use an ordinary arrow for an environment with no physical end. Elide a probe onl
 ## 10. Protected work
 
 Use the projected actions from part 3. If no end remains, emit the body. If there is no body, emit the selected end once. With a single normal fallthrough and no possible failure, suspension, early exit or replacement, the same end can follow the body directly if bindings keep their scope. Retain the protected region on every other path that needs it. Evaluate the returned value before cleanup. Preserve loss, installation, close before delivery, last failure and the exact handler of a failed end.
+
+## Dependencies and library calls
+
+Use Node built-ins and our own code for the compiler, runtime, generated projects and libraries. No third-party npm package may enter directly or through another dependency. A user can choose packages for their own program. Those choices add no dependencies to the target.
+
+Use a native Node operation first. Write a missing pure calculation once in ets and compile it for each target. If the target cannot perform the operation, use a single common library written in ets, compiled to Rust by Tsonic and delivered for Linux x64 and Apple silicon. Each fixed entry name and its boundary conditions need individual review by core, including any Node addon. Report any required handwritten Rust as a gap in ets. No C.
+
+Check the manifest and every package and dependency edge in the lock, including local links and transitive packages. List every name. Refuse unknown packages, aliases to outside packages and missing dependency information. Count only Node built-ins and explicitly identified project packages as internal.
