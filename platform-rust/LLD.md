@@ -1002,3 +1002,16 @@ once in order. Read each delivered int32 into an owner before reporting
 truncation. Reserve enough owners even for a full trailing alignment word.
 Enforce the 253 cap separately from aligned capacity. Test counts 0, 1,
 253 and overflow, short control, and datagram suffix preservation.
+
+### S2.10. IPv6 conversion and sends with no rights
+
+Pass the sixteen octets of an IPv6 address by explicit value to
+Ipv6Addr.from. Read the port and scope from the same checked record.
+Test a scoped address with nonzero last octet.
+
+Keep the existing ordinary write for channel frames without rights,
+including every short send suffix. Only the first write carrying rights
+needs sendmsg. Network send uses send or sendto with a read slice.
+Both retain the original length and permit no kernel write. A worker
+operation with an empty list can use send with the same retry and
+SIGPIPE handling and no control buffer.
