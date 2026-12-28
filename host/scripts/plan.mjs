@@ -48,7 +48,10 @@ export function checkedGraph(program) {
 function index(rows, source) {
     const found = new Map();
     for (const row of rows) {
-        const key = row.module + "." + row.name;
+        // A root registered by file retains its relative source name. A named root
+        // already carries the public dotted module. Both denote the same contract.
+        const module = row.module.endsWith(".ts") ? row.module.slice(0, -3).replaceAll("/", ".") : row.module;
+        const key = module + "." + row.name;
         if (found.has(key)) throw Error("Duplicate " + source + " for " + key);
         found.set(key, row);
     }

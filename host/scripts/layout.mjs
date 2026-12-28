@@ -36,7 +36,7 @@ function value(arg, name) {
 function rustArgument(arg) {
     const name = arg.id;
     const expr = value(arg, name);
-    const t = arg.rust;
+    const t = arg.rust.replace(/^& +/, "&");
     if (arg.kind === "string") {
         if (t === "&str") return expr;
         if (t === "tsonic_runtime::Text" || t === "&tsonic_runtime::Text") {

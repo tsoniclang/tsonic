@@ -1,0 +1,157 @@
+import { File } from "std::fs";
+import { Error as IoError, pipe } from "std::io";
+import { zeroed } from "std::mem";
+import { Builder } from "std::thread";
+import {
+    waitpid, kill, EINTR, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
+    syscall, SYS_pidfd_open, kqueue, kevent, fcntl, F_SETFD, FD_CLOEXEC,
+    EVFILT_PROC, EV_ADD, EV_ONESHOT, NOTE_EXIT
+} from "libc";
+import { linux } from "../system/host";
+import { Endpoint } from "../io";
+import { Plan, duplicate, start } from "./spawn";
+
+export { Plan } from "./spawn";
+
+export type Launch = {
+    handle: Handle | null, pid: int32 | null, exit: Endpoint | null,
+    input: Endpoint | null, output: Endpoint | null, error: Endpoint | null, problem: string | null
+};
+
+function collect(pid: int32, blocking: boolean): int32 | null {
+    const flags = blocking ? 0 : WNOHANG;
+    let status: int32 = 0;
+    while (true) {
+        const result = unsafe(() => waitpid(pid, status, flags));
+        if (result === 0) return null;
+        if (result < 0) {
+            const error = IoError.last_os_error();
+            if (error.raw_os_error() === EINTR) continue;
+            throw move(error);
+        }
+        if (WIFEXITED(status)) return WEXITSTATUS(status);
+        if (WIFSIGNALED(status)) return -WTERMSIG(status);
+    }
+}
+
+class Child {
+    private readonly pid: int32;
+    private status: int32 | null;
+    private taken: boolean;
+
+    constructor(pid: int32) {
+        this.pid = pid;
+        this.status = null;
+        this.taken = false;
+    }
+
+    finished(this: mut<Child>): boolean {
+        if (this.status === null) this.status = collect(this.pid, false);
+        return this.status !== null;
+    }
+
+    signal(this: mut<Child>, number: int32): boolean {
+        if (this.finished()) return false;
+        const pid = this.pid;
+        if (unsafe(() => kill(pid, number)) === 0) return true;
+        const error = IoError.last_os_error();
+        if (error.raw_os_error() === ESRCH) return false;
+        throw move(error);
+    }
+
+    take(this: mut<Child>): int32 {
+        if (this.taken) throw new Error("ECHILD: Already collected");
+        if (!this.finished()) throw new Error("EAGAIN: Child is still running");
+        const result = this.status;
+        if (result === null) throw new Error("ECHILD: Missing child status");
+        this.taken = true;
+        return result;
+    }
+
+    @drop
+    release(this: mut<Child>): void {
+        if (this.status !== null) return;
+        const pid = this.pid;
+        try {
+            new Builder().spawn(() => { collect(pid, true); });
+        } catch (error) {
+            collect(pid, true);
+        }
+    }
+}
+
+export class Handle implements Copyable {
+    private readonly child: Shared<Mutex<Child>>;
+
+    constructor(child: owned<Child>) {
+        this.child = new Shared<Mutex<Child>>(new Mutex<Child>(move(child)));
+    }
+
+    signal(number: int32): boolean {
+        using guard = this.child.value.lock();
+        return guard.value.signal(number);
+    }
+
+    reap(): int32 {
+        using guard = this.child.value.lock();
+        return guard.value.take();
+    }
+}
+
+function exited(): File {
+    const pair = pipe();
+    // Drop the only writer on return. EOF is permanently readable.
+    return duplicate(pair.first.as_raw_fd());
+}
+
+function monitor(pid: int32, child: mut<Child>): File {
+    if (linux()) {
+        const result = unsafe(() => syscall(SYS_pidfd_open, pid, 0));
+        if (result < 0) {
+            const error = IoError.last_os_error();
+            if (error.raw_os_error() === ESRCH && child.finished()) return exited();
+            throw move(error);
+        }
+        return unsafe(() => File.from_raw_fd(int32(result)));
+    } else {
+        const fd = unsafe(() => kqueue());
+        if (fd < 0) throw IoError.last_os_error();
+        const file = unsafe(() => File.from_raw_fd(fd));
+        if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+        let event = unsafe(() => zeroed<kevent>());
+        event.ident = uint64(pid);
+        event.filter = EVFILT_PROC;
+        event.flags = EV_ADD | EV_ONESHOT;
+        event.fflags = NOTE_EXIT;
+        if (unsafe(() => kevent(fd, event, 1, null, 0, null)) < 0) {
+            const error = IoError.last_os_error();
+            if (error.raw_os_error() === ESRCH && child.finished()) return exited();
+            throw move(error);
+        }
+        if (child.finished()) return exited();
+        return move(file);
+    }
+}
+
+function adopt(file: owned<File | null>): Endpoint | null {
+    if (file === null) return null;
+    return new Endpoint(move(file));
+}
+
+export function startChild(plan: owned<Plan>): Launch {
+    let result = start(plan);
+    if (is<string>(result)) {
+        return { handle: null, pid: null, exit: null, input: null, output: null, error: null, problem: result };
+    }
+    const pid = result.pid;
+    let child = new Child(pid);
+    const exit = new Endpoint(monitor(pid, child));
+    const input = adopt(replace(result.input, null));
+    const output = adopt(replace(result.output, null));
+    const error = adopt(replace(result.error, null));
+    return { handle: new Handle(move(child)), pid, exit, input, output, error, problem: null };
+}
+
+export function signalChild(handle: Handle, number: int32): boolean { return handle.signal(number); }
+
+export function reapChild(handle: Handle): int32 { return handle.reap(); }

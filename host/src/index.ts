@@ -56,7 +56,7 @@ class Part {
     }
 }
 
-class Shape {
+export class Shape {
     readonly id: uint32;
     readonly family: string;
     readonly label: string;
@@ -102,7 +102,7 @@ export function checkedShape(program: Program, index: uint32): Shape {
     return new Shape(program, type, move(parts), extent);
 }
 
-class Operation {
+export class Operation {
     readonly module: string;
     readonly instance: string;
     readonly name: string;
