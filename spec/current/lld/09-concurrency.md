@@ -208,15 +208,18 @@ Test an empty immediate poll at depth one, the next 31 turns and the first eligi
 
 Test a timer alone, a worker posting between the final check and sleep, removal of the last interest before a worker post, and shutdown with only the wake pair armed. Require progress without a periodic timeout, one close of the pair and the unchanged .NET answer for an empty set.
 
-**Wait operations.** The broker alone imports the five synchronous operations of the wait set. All inputs are read for the call. All results are owned. Use one closed nominal handle or reference type S for the set.
+**Wait operations.** The broker alone imports `WaitSet` from `common:executor/wait`. Its constructor acquires the set. Each copy names the same state. The synchronous methods read the receiver. Inputs are read for the call. Results are owned.
 
 | Operation | Contract |
 | --- | --- |
-| `open(): S` | Acquire one empty set with its own wake pair. Unwind partial acquisition on failure. |
-| `change(set: S, fd: int32, read: uint64, write: uint64): void` | Replace the pair of interests atomically. Each nonzero token names a distinct generation of a direction. Zero disables that direction. Both zero removes the descriptor. Keep the original pair on failure or retire the whole set before releasing affected leases. |
-| `sleep(set: S, milliseconds: int32): uint64[]` | Minus one permits an unbounded wait. Zero checks immediately. A positive timeout bounds this sleep. Return each ready token once, including directions needing a retry after hangup or error. Zero reports a drained wake. An empty batch reports timeout. |
-| `wake(set: S): void` | May run concurrently with the wait. Never block on the waiter. A full pair already signals a wake. |
-| `close(set: S): void` | Close the set and wake pair once after quiescence. Leave borrowed descriptors with their owners. |
+| `new WaitSet()` | Acquire one empty set with its own wake pair. Unwind partial acquisition on failure. |
+| `change(fd: int32, input: uint64, output: uint64): void` | Replace the pair of interests atomically. Each nonzero token names a distinct generation of a direction. Zero disables that direction. Both zero removes the descriptor. Keep the original pair on failure or retire the whole set before releasing affected leases. |
+| `discard(): void` | Clear all descriptor interests, preserving the wake registration. |
+| `arm(): void` | Enable elapsed time sampling for subsequent blocking waits. |
+| `elapsed(): int64` | Return the elapsed nanoseconds of the last completed wait, zero for an unmeasured wait. |
+| `sleep(milliseconds: int32): uint64[]` | Minus one permits an unbounded wait. Zero checks immediately. A positive timeout bounds this sleep. Return each ready token once, including directions needing a retry after hangup or error. Zero reports a drained wake. An empty batch reports timeout. |
+| `wake(): void` | May run concurrently with the wait. Never block on the waiter. A full pair already signals a wake. |
+| `close(): void` | Close the set and wake pair once after quiescence. Leave borrowed descriptors with their owners. |
 
 Only wake may run on another thread. No token reuse while an earlier notification can survive. Include the whole generation in each lookup. On token exhaustion retire the set before starting a new token space. For a regular file unsupported by the kernel set, report immediate readiness through the same batch. Never lose a concurrent wake when delivering an immediate batch. Keep the absolute deadline across waits, clamping and rounding up the remaining milliseconds and rechecking the clock after return.
 
