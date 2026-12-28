@@ -137,7 +137,7 @@ export class Collecting {
     }
 
     private found<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, target: T): boolean {
-        const file = locate(this.libraries.packages[owner], module, target.name(), this.findings);
+        const file = locate(this.libraries.packages[owner], module, target.name());
         if (file === null) return false;
         this.add(owner, module, file, target);
         return true;

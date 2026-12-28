@@ -75,8 +75,8 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `LINK05` | Select a type for a type-only import. |
 | `LINK06` | Remove `type` on the import of a value the program uses. |
 | `LINK07` | Install the package and check its name and target. |
-| `LINK08` | Match the common exports of the [target file](../modules/targets.md), including constants. |
-| `LINK09` | Import a target-only module from a file for that target. |
+| `LINK08` | Match the common exports of the [target file](../modules/targets.md), including constants, in applications and libraries. |
+| `LINK09` | Import a target-only module from a file for that target, including in an installed library. |
 | `LINK10` | Choose a supported library operation and signature. |
 | `LINK11` | Re-export the selected names of the target module explicitly. |
 | `ENTRY01` | Export `main` from the file selected in the [program settings](../modules/programs.md). |

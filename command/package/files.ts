@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
 import { between, forward, joined, replaced } from "../settings/paths";
 import { Settings } from "../settings/package";
-import { isFile, isFolder, shown } from "./sources";
+import { isFile, isFolder } from "./sources";
 
 const ending = ".ts";
 
@@ -25,8 +25,6 @@ export class Package {
         this.settings = move(settings);
     }
 
-    // A library for several targets is written in Tsonic alone.
-    isCommon(): boolean { return this.library && this.settings.targets.names.count > 1; }
     sources(): string { return join(this.folder, this.settings.layout.source); }
 
     physical(path: string): string { return forward(relative(this.sources(), path)); }
@@ -79,14 +77,13 @@ export class Located {
     }
 }
 
-export function locate(owner: Package, module: string, target: string, findings: mut<Findings>): Located | null {
+export function locate(owner: Package, module: string, target: string): Located | null {
     if (!module.endsWith(ending) || original(owner.settings, module) !== null) return null;
     const folder = owner.sources();
     const common = join(folder, module);
     const own = join(folder, patterned(owner.settings.layout.patterns.files, target, withoutEnding(module)) + ending);
     const present = isFile(common);
     if (!isFile(own)) return present ? new Located(common, false, null) : null;
-    if (owner.isCommon()) findings.add(shown(own), "FILE02", "The library is made for several targets and has a file for one of them.");
     return new Located(own, true, present ? common : null);
 }
 

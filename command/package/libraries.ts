@@ -94,7 +94,7 @@ export class Libraries {
         const library: borrow<Package> = this.packages[owner];
         const reason = refusal(library, specifier, module);
         if (reason !== null) return new NoMeaning(reason, false);
-        const file = locate(library, module, target.name(), findings);
+        const file = locate(library, module, target.name());
         if (file === null) return new NoMeaning(`The library ${library.instance} has no module ${module}.`, false);
         return new Meant(owner, module, move(file));
     }

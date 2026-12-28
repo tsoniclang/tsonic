@@ -14,7 +14,7 @@ import { isFile, shown } from "../package/sources";
 import { Collecting } from "../project/collect";
 import { RulesFile } from "../project/rules";
 import { joined } from "../settings/paths";
-import { Finding, Findings } from "./finding";
+import { Finding } from "./finding";
 import { sentenceOf } from "./messages";
 import { Place, placeIn } from "./place";
 
@@ -149,8 +149,7 @@ function lineOf(file: TrailFile, start: uint32 | null): string {
 function trailFile(instance: string, module: string, libraries: Libraries, target: string): TrailFile {
     const owner = libraries.position(instance);
     if (owner === null) return new TrailFile(module, null);
-    let findings = new Findings();
-    const file = locate(libraries.packages[owner], module, target, findings);
+    const file = locate(libraries.packages[owner], module, target);
     return file === null ? new TrailFile(module, null) : new TrailFile(shown(file.path), string.fromBytes(readFileSync(file.path)));
 }
 

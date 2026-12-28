@@ -61,7 +61,6 @@ The [command](../command-line/limits.md#find-which-limit-applies) lists the budg
 | `SET02` | Remove an unknown or repeated field. |
 | `SET03` | Supply a required field or correct its value. |
 | `FILE01` | Include the selected target in the package settings. |
-| `FILE02` | Put a target-only file in an application or a library for that one target. |
 | `FILE03` | Reduce the combined source size to 64 MiB or less. |
 | `FILE04` | Choose a separate [output folder](../command-line/build.md) that the command can write. |
 

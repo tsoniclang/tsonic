@@ -235,4 +235,4 @@ import { mode } from "./display.ts";
 export function show(): string { return mode(); }
 ```
 
-A [project setting](settings.md) can put target files in folders with `"files": "{target}/{path}"`. Relative paths still start at the file containing the import. Only an application can combine several targets with files specific to each. Publish a separate source library for each target when the library also needs these files.
+A [project setting](settings.md) can put target files in folders with `"files": "{target}/{path}"`. Relative paths still start at the file containing the import. Applications and libraries follow the same rules. For example, a library can ship `index.ts` and `index.rust.ts` together. The Rust file must provide the same exports. If only `index.rust.ts` exists, import it from another Rust-specific file.
