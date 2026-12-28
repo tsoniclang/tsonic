@@ -843,12 +843,15 @@ The program gives `next` to the library when it calls the result, and at that ca
 - **An alias is opened at each use,** also one with type arguments. With `type H = (next: owned<() => void>) => void` the result `H | H` has the places 0 and 1, although the union has one part. The count comes before unions are made simple and before a type is put in for a type parameter, and is never made again from a closed type. Each use of an alias is counted as work, so the limit of the project ends a declaration that grows without end.
 - **What is inside of an input has no number of its own.** For `next: (done: () => void) => void` one statement holds for `next` and for everything that the library gets through it. It is the rule for the inputs of the operation itself (rule 4 above).
 - **What is stated.** `calls` and `accepts`, with the same values and the same rules: `later` needs an input that is `owned`, an input `mut<F>` cannot be called overlapping, and a statement at an input that can hold no function, or with a number that no place has, is EXTERNAL02. The access in the text says already whether the library keeps the input, and `during` is the time of the call of that function.
-- **Thread storage.** Check [`thread.slot`](16-our-libraries.md#thread-storage)
-  like `loop.slot` with one change. The provider must work on any caller
-  thread. The synchronous factory remains on that caller. Require neither
-  transfer bound for its payload. Keep `callsThroughResult: "none"`,
-  possible failure, reentry and a consumed, nonretained factory.
-- **Process storage.** Check [`process.slot`](16-our-libraries.md#process-storage) with the same owned, synchronous, non-retained factory as `loop.slot`. Require the two bounds on its sole type parameter and availability on any thread. Preserve factory failure and re-entry. Require the same no-call guarantee on the result.
+- **Storage factories.** The platform package declares [process](16-our-libraries.md#process-storage),
+  [thread](16-our-libraries.md#thread-storage) and executor storage as
+  ordinary external operations. The declaration carries the payload bounds
+  and result type. State failure, reentry, thread, owned factory, synchronous
+  calls, nonretention and the no-call guarantee on the result independently.
+  For a directly callable owned input that the operation may call only
+  during entry and does not keep, follow the supplied function and its
+  release. Apply this rule to any such input. No storage runtime role or
+  compiler restriction on the library's owner type is involved.
 - **No calls through the result.** An operation may state `"callsThroughResult": "none"` in its `native` marker, or equivalently `stateFact(project, id, "whole", 0, "callsThroughResult", "none")`. This promises that the supplier neither invokes nor hands on for invocation any callback it can obtain through the result, now or later. Apply it also to parts without numbers and after substitution. It cannot coexist with a statement permitting a call through that result. It supplies no fact about the operation's own inputs, origins, retention, writes, sharing or thread safety. A program receiving the value can still invoke its own callbacks.
 - For example, storing and returning a shared owner whose mutex contains a weak listener does not require the supplier to invoke a listener. The supplier can state the promise. A factory input invoked on entry still needs its own `calls` and `accepts`. Check the same declaration with unrelated names, with the fact omitted, with a conflicting result statement and with an input that lacks its own facts. The following rules for missing evidence apply in the absence of this promise.
 - **Without a statement** the use of the operation is LINK10, if the library can get a function there. The use of `cors` is the place, before the value is assigned, returned or converted, because nobody can tell later where a function value came from.

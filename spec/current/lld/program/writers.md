@@ -138,7 +138,7 @@ existing numeric, layout, effect and device rules of the cited chapters.
 | `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under part 9. |
 | `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under part 8. |
 | `target.linux` | Part 13 system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
-| `process.slot`, `thread.slot`, `loop.slot`, `thread.handle`, `thread.spawn`, `thread.join` | Ordinary storage or job APIs. The external contract carries ownership, including pending results. |
+| `thread.handle`, `thread.spawn`, `thread.join` | Ordinary job APIs. The external contract carries ownership, including pending results. |
 | `io.endpoint`, `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor`, `io.standard`, `io.close` | Ordinary registration, owner and native calls. No descriptor lifetime logic in selection. |
 | `task.spawn`, `task.background`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
 | `pointer.view`, `pointer.edit`, `pointer.heapAllocate`, `pointer.freeBlock` | Ordinary contracted slice projections with pointer-rooted grants and ordinary allocator calls. |
