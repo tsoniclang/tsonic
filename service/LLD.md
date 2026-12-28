@@ -357,6 +357,13 @@ missing executable, channel inheritance and a second attempt to claim
 the ports or collect an exit. Exercise abandonment and a signal while
 the child is alive. Check invalid reply sizes before dispatch.
 
+For abandonment, make the child wait on its inherited channel with a
+bounded timeout. The program retires the owner without taking the pipes
+and only then sends one byte. The child must echo that byte. Give a
+timeout a different reply. This checks that the normal detached waiter
+allows the program to keep running without a scheduling time threshold.
+Keep the synchronous fallback for a failure to start that waiter.
+
 ### Watch and parent readers
 
 Select one watch open and one poll on the same WatchState table.
