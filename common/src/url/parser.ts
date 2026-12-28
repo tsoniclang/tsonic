@@ -1,11 +1,11 @@
 // Owns the states of the URL Standard before the path: scheme, relative URLs and file.
 import { cleaned, parseAuthority, schemeLength, schemeText, skipSlashes } from "./authority";
-import { parseHost } from "./host";
+import { parseHost } from "./address";
 import {
     hasDrive, parseFragment, parseOpaquePath, parsePath, parsePathStart, parseQuery, parseSuffix,
     shortenPath, startsWithDriveLetter
 } from "./path";
-import { isSpecial, UrlRecord } from "./record";
+import { isSpecial, UrlRecord, originText, pathText } from "./record";
 
 function at(input: Slice<uint32>, i: uint32): uint32 {
     return i < input.count ? input[i] : 0;
@@ -143,4 +143,24 @@ export function parseUrl(text: string, base: UrlRecord | null): UrlRecord | null
     let url = new UrlRecord(schemeText(input, length));
     if (!parseAbsolute(url, base, input, length + 1)) return null;
     return move(url);
+}
+
+
+export function required(input: string, base: UrlRecord | null): UrlRecord {
+    const parsed = parseUrl(input, base);
+    if (parsed === null) throw new Error("ERR_INVALID_URL: Invalid URL");
+    return move(parsed);
+}
+
+export function relative(input: string, base: string): boolean {
+    const parsed = parseUrl(base, null);
+    return parsed !== null && parseUrl(input, parsed) !== null;
+}
+
+export function origin(url: UrlRecord): string {
+    if (url.scheme === "blob") {
+        const inner = parseUrl(pathText(url), null);
+        if (inner !== null && (inner.scheme === "http" || inner.scheme === "https")) return originText(inner);
+    }
+    return originText(url);
 }

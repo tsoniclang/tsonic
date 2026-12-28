@@ -1,6 +1,6 @@
 // Owns the changes of a parsed URL, as the setters of the URL Standard make them.
 import { cleaned, portColon, portNumber, schemeLength, schemeText } from "./authority";
-import { parseHost } from "./host";
+import { parseHost } from "./address";
 import { encodeText, querySet, specialQuerySet, userinfoSet } from "./percent";
 import { parseFragment, parsePath } from "./path";
 import { defaultPort, includesCredentials, isSpecial, UrlRecord } from "./record";

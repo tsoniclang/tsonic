@@ -2,7 +2,7 @@
 import { LegacyUrl } from "./parts";
 import { URLSearchParams, domainToASCII } from "../url";
 import { addEscape, escapedByte } from "common:text/hex";
-import { textOfBytes } from "./percent";
+import { textOfBytes } from "common:url/percent";
 
 export function decodeComponent(text: string): string {
     if (!text.contains("%")) return text;

@@ -1,4 +1,4 @@
-import { nativeDomainToAscii, nativeDomainToUnicode } from "common:url/host";
+import { nativeDomainToAscii, nativeDomainToUnicode } from "./host";
 // Owns the host parser of the URL Standard.
 import { endsInNumber, parseIpv4 } from "./ipv4";
 import { parseIpv6 } from "./ipv6";

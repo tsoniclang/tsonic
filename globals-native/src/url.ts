@@ -1,18 +1,13 @@
-import { parseUrl } from "./url/parser";
-import { URLSearchParamsEntry, parseForm, writeForm } from "./url/query";
-import { removeName, setName, sortByName } from "./url/list";
-import { UrlRecord, hostText, originText, pathText, serialize } from "./url/record";
+import { parseUrl, required, relative, origin } from "common:url/parser";
+import { URLSearchParamsEntry, parseForm } from "common:url/query";
+import { Parameters, standalone } from "common:url/params";
+import { UrlRecord, hostText, pathText, serialize } from "common:url/record";
+import type { Address } from "common:url/endpoint";
 import {
     setHash, setHost, setPassword, setPathname, setPort, setProtocol, setSearch, setUsername
-} from "./url/setters";
+} from "common:url/setters";
 
-export { URLSearchParamsEntry } from "./url/query";
-
-function required(input: string, base: UrlRecord | null): UrlRecord {
-    const parsed = parseUrl(input, base);
-    if (parsed === null) throw new Error("ERR_INVALID_URL: Invalid URL");
-    return move(parsed);
-}
+export { URLSearchParamsEntry } from "common:url/query";
 
 // The URL and its live list share only the change bit.
 class NativeURLSearchParams {
@@ -25,7 +20,7 @@ class NativeURLSearchParams {
     }
 }
 
-export class URL {
+export class URL implements Address {
     private record: UrlRecord;
     private parameters: URLSearchParams;
     private changed: Shared<Atomic<boolean>>;
@@ -51,8 +46,7 @@ export class URL {
     }
 
     static canParse(input: string, base: string): boolean {
-        const parsed = parseUrl(base, null);
-        return parsed !== null && parseUrl(input, parsed) !== null;
+        return relative(input, base);
     }
 
     static parse(input: string): URL | null {
@@ -89,13 +83,7 @@ export class URL {
         this.refresh();
     }
 
-    origin(): string {
-        if (this.record.scheme === "blob") {
-            const inner = parseUrl(pathText(this.record), null);
-            if (inner !== null && (inner.scheme === "http" || inner.scheme === "https")) return originText(inner);
-        }
-        return originText(this.record);
-    }
+    origin(): string { return origin(this.record); }
 
     protocol(): string { return this.record.scheme + ":"; }
     setProtocol(this: mut<URL>, value: string): void { setProtocol(this.record, value); }
@@ -140,88 +128,31 @@ export class URL {
 }
 
 export class URLSearchParams {
-    private list: URLSearchParamsEntry[];
-    private readonly changed: Shared<Atomic<boolean>> | null;
+    private entriesState: Parameters;
 
-    constructor() {
-        this.list = [];
-        this.changed = null;
-    }
-
-    constructor(init: string) {
-        const start = init.start.after("?") ?? init.start;
-        this.list = parseForm(init.slice(start));
-        this.changed = null;
-    }
-
-    constructor(init: Slice<URLSearchParamsEntry>) {
-        this.list = [...init];
-        this.changed = null;
-    }
+    constructor() { this.entriesState = new Parameters([], null); }
+    constructor(init: string) { this.entriesState = new Parameters(standalone(init), null); }
+    constructor(init: Slice<URLSearchParamsEntry>) { this.entriesState = new Parameters([...init], null); }
 
     constructor(handle: NativeURLSearchParams) {
-        this.list = parseForm(handle.query ?? "");
-        this.changed = copy(handle.changed);
+        this.entriesState = new Parameters(parseForm(handle.query ?? ""), handle.changed);
     }
 
-    private edited(): void {
-        const flag: borrow<Shared<Atomic<boolean>> | null> = this.changed;
-        if (flag !== null) flag.value.store(true);
-    }
+    append(this: mut<URLSearchParams>, name: string, value: string): void { this.entriesState.append(name, value); }
+    delete(this: mut<URLSearchParams>, name: string): void { this.entriesState.remove(name, null); }
+    get(name: string): string | null { return this.entriesState.get(name); }
+    getAll(name: string): string[] { return this.entriesState.getAll(name); }
+    has(name: string): boolean { return this.entriesState.has(name, null); }
+    set(this: mut<URLSearchParams>, name: string, value: string): void { this.entriesState.set(name, value); }
+    sort(this: mut<URLSearchParams>): void { this.entriesState.sort(); }
+    size(): uint32 { return this.entriesState.size(); }
+    keys(): string[] { return this.entriesState.keys(); }
+    values(): string[] { return this.entriesState.values(); }
+    toString(): string { return this.entriesState.toString(); }
 
-    append(this: mut<URLSearchParams>, name: string, value: string): void {
-        this.list.add(new URLSearchParamsEntry(name, value));
-        this.edited();
-    }
-
-    delete(this: mut<URLSearchParams>, name: string): void {
-        removeName(this.list, name);
-        this.edited();
-    }
-
-    get(name: string): string | null {
-        for (const entry of this.list) if (entry.name === name) return entry.value;
-        return null;
-    }
-
-    getAll(name: string): string[] {
-        let values: string[] = [];
-        for (const entry of this.list) if (entry.name === name) values.add(entry.value);
-        return move(values);
-    }
-
-    has(name: string): boolean { return this.get(name) !== null; }
-
-    set(this: mut<URLSearchParams>, name: string, value: string): void {
-        setName(this.list, name, value);
-        this.edited();
-    }
-
-    sort(this: mut<URLSearchParams>): void {
-        sortByName(this.list);
-        this.edited();
-    }
-
-    size(): uint32 { return this.list.count; }
-    entries(): URLSearchParamsEntry[] {
-        return [...this.list];
-    }
-
-    keys(): string[] {
-        let keys: string[] = [];
-        for (const entry of this.list) keys.add(entry.name);
-        return move(keys);
-    }
-
-    values(): string[] {
-        let values: string[] = [];
-        for (const entry of this.list) values.add(entry.value);
-        return move(values);
-    }
-
-    toString(): string { return writeForm(this.list); }
+    entries(): URLSearchParamsEntry[] { return [...this.entriesState.list]; }
 
     forEach(callback: (entry: URLSearchParamsEntry) => void): void {
-        for (const entry of this.list) callback(entry);
+        for (const entry of this.entriesState.list) callback(entry);
     }
 }
