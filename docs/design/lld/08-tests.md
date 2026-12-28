@@ -558,3 +558,14 @@ are permitted until an individual decision. Compare both sets with the
 checkout, including content and file type. Never derive expectations in
 the test. Generated compiler output outside the repository is excluded.
 Do not publish with any remaining native input in the shipped package.
+
+### Unix descriptor access
+
+Reserve SafeHandle.DangerousAddRef, DangerousGetHandle and
+DangerousRelease to the exact four lease operations of part 6. Check
+their order and multiplicity in storage/Endpoint.cs. For emitted output
+admit only the unchanged runtime file at its own path. Check altered
+copies and extra calls even in that file. All other templates, providers
+and emitted files are subject to the full name check. The name check
+does not prove lifetime. Check that acquisition fails after close and
+that both file and socket survive through the last admitted lease.
