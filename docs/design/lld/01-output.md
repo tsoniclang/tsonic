@@ -278,6 +278,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       output/
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
+        pending.tsv           outstanding unchecked operations (not written yet)
         output.test.mjs       the text of small bodies
         client.ts
         generate.mjs

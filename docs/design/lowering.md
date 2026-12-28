@@ -58,3 +58,9 @@ Only rows 21, 22, 27 and 28 authorize unchecked native operations. Each exact us
 `test/output/safety.mjs` reads Mojo source from the shipped runtime and supplied generated modules. Report every unchecked name by module, line, column, spelling, governing row and admission. Ignore comments and quoted text. Include imports. Distinguish numeric bit conversion from pointer reinterpretation. An unsupported spelling fails closed. An ordinary occurrence is a violation even if a different use of the same spelling has approval.
 
 `test/output/safety.test.mjs` checks the inventory and its refusal of unexpected forms. The inventory command reports all remaining violations together and exits unsuccessfully if any exist. The tests and the command share one reader. No count, allowlist of existing violations or issue number can grant approval. Test fixtures cover comments, strings, repeated names, module paths and wrong boundary signatures.
+
+### Inventory inputs and transition
+
+The exception set in §1 applies equally to generated modules, runtime, packages and helpers. The only exception rows are 21, 22, 27 and 28. The test reads the corresponding four Mojo entries of the supplied core table and rejects differences. A row number alone never authorizes a new operation.
+
+`test/output/pending.tsv` records outstanding occurrences separately by area, module, rule, spelling, normalized source line and multiplicity. It grants no permission to ship. The focused comparison rejects additions and requires removal of obsolete entries in each area inspected. Ordinary test runs inspect the runtime and native helpers plus a generated example. Supplying the package root also inspects every native source of globals, node and the standard packages. The release check requires all areas and an empty pending list. The inventory of a separate generated project always reports each violation, including a site absent from the example.
