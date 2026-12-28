@@ -15,7 +15,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { late, nesting, Site, type Original, type Nesting } from "@program/reads/nesting";
 import type { Action } from "@core/bodies/release";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
-import { Arithmetic, Compare, Unary, Not, Convert, Test } from "@core/operations/compute";
+import { Bound, below, Arithmetic, Compare, Unary, Not, Convert, Test } from "@core/operations/compute";
 import { Advance, Await, Choose, Produce } from "@core/operations/control";
 import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
@@ -27,7 +27,7 @@ import type { Program } from "@program/rows/program";
 import { Callee, usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, isLocal, isTemporary, type Slot } from "@core/storage/slot";
-import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
+import { ElementStep, FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
 import { Error, is, move, type borrow, type origins, type mut, type uint32 } from "@platform/core";
@@ -355,12 +355,30 @@ export class Uses {
             const form = program.instance(call.target).form;
             if (form.waits || form.yields) return null;
         } else return null;
-        const root = this.plainRoot(code, is<Borrow>(row) ? row.place : row.place);
+        const root = this.plainRoot(code, is<Borrow>(row) ? row.place : row.place, is<Borrow>(row));
         if (root !== null && is<InputSlot>(code.body.slot(root).role) && !this.fillers.original(root)) return null;
         return root;
     }
 
-    private plainRoot(code: Verified, id: PlaceId): Id<Slot> | null {
+    // Reuse the checked position, never the computation that filled it.
+    private savedIndex(code: Verified, step: ElementStep): boolean {
+        const index = step.index;
+        const bound = step.bound;
+        if (!is<Id<Slot>>(index) || bound === null) return false;
+        const check = code.body.row(new Id<OperationRow>(bound)).operation;
+        if (!is<Bound>(check) || check.acknowledged || !check.comparison.same(below)) return false;
+        const position = check.index;
+        if (!is<Id<Place>>(position)) return false;
+        const path = code.body.place(position);
+        const root = path.root;
+        if (path.steps.count !== 0 || !is<Id<Slot>>(root) || !root.same(index)) return false;
+        const slot = code.body.slot(index);
+        if (is<InputSlot>(slot.role)) return this.fillers.original(index);
+        const source = this.fillers.source(index);
+        return isTemporary(slot) && source !== null && !this.nested(source);
+    }
+
+    private plainRoot(code: Verified, id: PlaceId, saved: boolean): Id<Slot> | null {
         const path = code.body.place(id);
         const root = path.root;
         if (!is<Id<Slot>>(root)) return null;
@@ -374,7 +392,9 @@ export class Uses {
             first = 1;
         }
         for (let i = first; i < path.steps.count; i += 1) {
-            if (!is<FieldStep>(code.body.step(code.body.at(path.steps, i)))) return null;
+            const step = code.body.step(code.body.at(path.steps, i));
+            if (is<FieldStep>(step)) continue;
+            if (!saved || i + 1 !== path.steps.count || !is<ElementStep>(step) || !this.savedIndex(code, step)) return null;
         }
         return root;
     }
@@ -408,7 +428,7 @@ export class Uses {
             const loan = this.fillers.lent(slot);
             const id = origin !== 0 ? new Id<Place>(origin - 1) : loan === null ? null : loan.place;
             if (id === null) continue;
-            const root = this.plainRoot(code, id);
+            const root = this.plainRoot(code, id, loan !== null && isLocal(target));
             if (root === null || manual.at(root.position) !== 0) continue;
             const parent = code.body.slot(root);
             const role = parent.role;

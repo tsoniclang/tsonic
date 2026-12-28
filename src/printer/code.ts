@@ -18,13 +18,12 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 }
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
-    if (readReference(out, tree, id)) return;
     const source = forwarded(tree, id);
     if (source !== null) return plain(out, tree, source, propagate);
     const guard = !out.access && scope(tree, id);
     if (guard) out.openGroup();
     if (guard) out.text("(unsafe { ");
-    plain(out, tree, id, propagate);
+    if (!readReference(out, tree, id)) plain(out, tree, id, propagate);
     if (guard) out.text(" })");
     if (guard) out.access = false;
 }

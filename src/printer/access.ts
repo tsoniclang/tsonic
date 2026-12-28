@@ -65,7 +65,7 @@ export function readReference(out: mut<Writer>, tree: Tree, id: Id<Expression>):
     const row = tree.expressions.at(id);
     if (!is<Load>(row) || row.boxed) return false;
     const base = tree.expressions.at(row.pointer);
-    if (!is<Variable>(base) || !tree.reference(base.name)) return false;
+    if (!is<Variable>(base) || (!out.access && !tree.reference(base.name))) return false;
     out.text("*");
     out.text(binding(tree, base.name));
     return true;

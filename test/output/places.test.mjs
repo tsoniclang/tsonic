@@ -97,7 +97,10 @@ test("a saved index is checked before entering the right side", () => {
             return calls + xs[1];
         }`);
     assert.match(body, /slice::check[\s\S]*\[\w+ as usize\]/);
-    assert.doesNotMatch(body, /get_unchecked|\.as_(?:mut_)?ptr\(\)\.add/);
+    assert.doesNotMatch(body, /get_unchecked|\.as_(?:mut_)?ptr\(\)\.add|&raw mut|\*mut i32/);
+    const saved = body.match(/(\w+)\[(\w+) as usize\]/);
+    assert.ok(saved);
+    assert.equal(body.split(saved[0]).length - 1, 2);
     checkClient(project, "assert_eq!(library::count(2)?, 0); assert_eq!(library::count(1)?, 6);");
 });
 
@@ -541,4 +544,17 @@ test("fixed mutable arguments share one checked split per array in source order"
     assert.match(body, /get_disjoint_mut\(\[2usize, 0usize\]\)/);
     assert.match(body, /get_disjoint_mut\(\[1usize, 2usize\]\)/);
     assert.doesNotMatch(body, /&raw|\.get_unchecked|unsafe \{/);
+});
+
+test("a checked local loan retains its chosen element when the index changes", () => {
+    const { body } = example(`
+        export function change(xs: mut<int32[]>, i: uint32): void {
+            let at: uint32 = i;
+            let a: mut<int32> = xs[at];
+            at = 0;
+            a += 4;
+        }`);
+    assert.equal(body.match(/slice::check/g)?.length, 1);
+    assert.match(body, /= &mut .+\[\w+ as usize\]/);
+    assert.doesNotMatch(body, /&raw|\*mut i32|unsafe \{/);
 });
