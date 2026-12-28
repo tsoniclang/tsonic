@@ -1,142 +1,80 @@
 # Processor and device vectors
 
-| Target | Native files in `src` | Build input |
-| --- | --- | --- |
-| JavaScript | `vector.mjs`, `whole.mjs` | `package.json` |
-| Mojo | `vector.mojo`, `whole.mojo` | Mojo toolchain |
-| C# | `vector.cs`, `whole.cs` | `simd.csproj` |
-| Rust | `native.rs`, `vector.rs`, `whole.rs` | `Cargo.toml` |
-
 [Part 29](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
-defines the shared vector contract. The ordinary package `@tsonic/simd`
-exports `Vector`, `Mask` and the nine whole-number functions of part 29. The `gpu:core` re-export resolves to these
-same identities. Both packages import `numeric_type` from
-`tsonic_runtime.number` to select a Mojo DType. CPU programs require
-neither a device nor a second Tsonic package.
+owns the public contract. The ordinary package `@tsonic/simd` exports
+Vector, Mask and nine whole-number functions from `src/index.ts`.
+`gpu:core` re-exports the same two types. CPU use requires no GPU or
+MAX library. Both classes are Plain and ImplicitlyCopyable.
 
-| Files | Owner | Imports within the package |
+## 1. Operations over lane snapshots
+
+| Operation | Owner | Representation needed |
 | --- | --- | --- |
-| `index.ts` | Public names | vector, whole |
-| `whole.ts`, `whole.rules.json`, `whole.mojo`, `whole.mjs`, `whole.cs`, `whole.rs` | Whole-number bitwise operations, shifts and saturation | vector |
-| `vector.ts`, `vector.rules.json`, `vector.mojo`, `vector.mjs`, `vector.cs`, `vector.rs` | Vector, Mask, lane storage and arithmetic | none |
+| Count, get, mask queries and byte reads | vector.ts | Fixed array snapshots and checked subscripts |
+| Binary arithmetic, multiply-add, comparisons, selection | vector.ts | Scalar operators on corresponding lanes |
+| Sum, dot, min and max | vector.ts | Ordered scalar fold |
+| Range and position validation, shuffles | vector.ts | Checked indexing and ordinary loops |
+| Checked masked load | vector.ts | Active lane check, then the existing masked load with an acknowledged caller |
+| Whole-number bit operations, shifts and saturation | whole.ts | Scalar whole-number operators |
+| Stored vector and mask, conversion to another lane type and access under caller obligations | §2 | Keep the published obligations while selecting the representation |
 
-`src/__init__.mojo` makes this a Mojo package. `tsonic.json` and
-`package.json` list the modules, four targets and shipped files.
-The ordinary library limits apply. Keep every file at most 600 lines,
-functions at most 60 lines, up to five inputs excluding the receiver
-and 20 names per folder after grouping companions.
+The first six rows need no platform operation, compiler binding or
+handwritten target code. Preserve both constructors and the source
+snapshot. A numeric input uses its closed type throughout. Read the
+lanes of each input once. An output owns independent elements.
+Part 17 forbids copying an ordinary fixed array. Mutate the new lane
+snapshot or initialize a new fixed array and give the finished values
+to the result constructor.
 
-## Storage and operations
+Apply each numeric operation at the declared width. Keep division
+faults and ordinary rounding including bfloat16. Use a product followed
+by an addition for multiply-add. A comparison writes zero or one.
+A nonzero mask selects the receiver. Fold sum in increasing order from
+zero. Multiply before the dot fold. Start extrema with lane zero, so
+an empty vector takes the ordinary array fault. Replace a candidate
+only on strict improvement or a NaN. A mask of length zero has count
+zero, any false and all true.
 
-The private `Packed<T, N>` stores a snapshot of N numeric values. The
-count is a static uint32 and the alignment is that of T. In Mojo an
-array of N adjacent elements supports vector operations on blocks whose
-length is a power of two. For an odd tail the scalar operations reach
-only the remaining elements. A comparison produces zero or one in each
-byte of the mask. Any nonzero input byte selects the receiver. Mask
-storage has the same shape as the other byte vectors. For both types,
-`get` checks the index in Tsonic. It reads one valid element with
-`Packed.lane`, reserving an ordinary array access for the failure path.
+Check one-vector positions before the first indexed access. For two
+vectors test the first extent before subtracting it. Never construct
+twice the extent. Check start against count before subtracting it.
+Check the entire affected range before a write. Only an active lane
+needs an in-range source or destination. An all-false mask takes no
+address even when the starting position exceeds the end. On repeated
+scatter positions write in lane order. A checked masked load can use
+the same acknowledged operation as other checked wrappers.
 
-The JavaScript side receives a numeric code for the lane type. Typed
-arrays keep the widths. Use `Math.imul` for 32-bit integer products.
-For bfloat16 the input to a typed array already has its exact value
-and the Tsonic scalar operations perform each rounding. For multiply-add,
-Mojo may fuse the two operations. JavaScript first rounds at the lane
-width for multiplication, then again for addition.
+Require whole-number inputs for the nine whole operations. Validate
+each shift distance at the lane width even if N is zero. A bitwise
+complement of zero yields all ones. For signed lanes shift that word
+logically by one for the maximum. For unsigned lanes all ones is the
+maximum. Its complement is the minimum in either case. Add or subtract
+with wrapping. Compare the result to the original left operand. A
+positive change that decreased the value overflowed upward. A negative
+change that increased it overflowed downward. Compare the right
+operand directly to zero, never negate a signed minimum.
 
-The shared source owns integer division, conversions and the order of
-the reductions. `Packed.ordered` accumulates a short vector in lane
-order in registers on Mojo. Larger vectors use the same left fold.
-JavaScript rounds after every addition with one element of the typed
-array. The bfloat16 fold remains in the shared source.
-Each conversion follows a closed branch for the destination type, then
-`typedLane` returns the converted scalar unchanged. Dot multiplies the
-lanes before adding in increasing order, starting at zero. Min and max
-start at the first value, keeping the earliest equal value and a NaN
-once encountered. Empty input fails at the read of lane zero.
+## 2. Storage and caller obligations
 
-`lanes()` takes an independent snapshot of the vector. Use one snapshot
-per input to each whole-number operation. Saturation compares the wrapped
-result with the first input. Adding a positive value or subtracting a
-negative value cannot make a result smaller unless it has wrapped. The
-opposite applies for a negative change. Clamp at the affected endpoint.
-An unsigned lane has zero for its minimum. For addition, Mojo uses
-the signed or unsigned saturating addition intrinsic. Its packed operations
-also implement AND and the left shift. JavaScript uses the same lane width
-and clamps the exact sum, using BigInt for 64-bit lanes. The mask queries count nonzero
-bytes. For a shuffle read the constant positions in order, checking the
-array subscript in the selected vector.
+A vector owns N consecutive numeric lanes with scalar alignment. The
+private Packed value supplies the snapshot constructor and an independent
+array read. No second vector identity exists for device use. The choice
+of storage must satisfy both part 17 and part 29. Keep exact scalar
+conversion checks. Do not infer the type from a floating projection
+or an unchecked assertion.
 
-## Rust lanes
+For loadAt and storeAt the caller proves that the full extent fits.
+For gatherAt and scatterAt it proves all indices in range. For
+maskedLoadAt and maskedStoreAt it proves only the active sums in
+range without wrap. All six need acknowledgement in every build.
+Part 29 distinguishes the three uninstrumented operations loadAt,
+storeAt and gatherAt from the other three that use the part 28 test
+mode. Preserve that distinction until the shared rule changes. Native
+admission, generic conversion, uninstrumented access and the device
+representation remain open. No package-specific compiler operation
+is introduced here.
 
-The Rust crate root links `vector.rs` and `whole.rs`. The constructor
-borrows its fixed array and copies its numeric lanes. `Packed` is a transparent
-array with scalar alignment. Complete blocks use std::arch SSE2 on
-x86-64 or NEON on AArch64 for float32 and float64. Scalar tails use
-the same operators. Multiply-add rounds each operation separately.
-The reduction folds from zero in index order, wrapping at integer
-lane width. Short floats use the runtime scalar types. The whole
-operations use integer AND, wrapping shift and saturating addition.
-Inactive mask lanes never form an address into the source.
-
-## Access
-
-`load` and `store` check the complete range before entering the two
-native primitives. Reject a start past the end before subtracting.
-The width must fit in the difference. A rejected write leaves every
-element intact. An empty range at the end takes no address.
-`loadAt` and `storeAt` require the caller to prove the range at the
-call, including in test mode. Both pairs address an element relative
-to the start of the slice. The mutable slice changes in place. Storage
-never escapes or crosses a thread boundary. These four host operations
-take no device position. Kernel programs use buffers of vectors.
-
-Before a gather or scatter check every index against the slice count.
-The private `within` uses a block maximum where possible. The empty
-list of positions fits any count. Use the same test for a permutation.
-The checked `maskedLoad` calls `masked` only after validation. Mojo
-uses the mask to load each block with its fallback and skips blocks
-without active lanes before forming an address.
-Before a masked load or store check only the active offsets. An inactive
-lane takes its fallback or leaves the destination unchanged. The At forms
-acknowledge the caller's obligation to prove all active positions in range
-and access each selected element with a single unsafe subscript, except for
-the native gather. The native gather reads the supplied
-positions without another check. For a single-vector shuffle, check positions
-in Tsonic and unroll small permutations on Mojo so that constant positions
-are visible when choosing the instruction. Repeated
-scatter indices observe the last write in lane order.
-
-## C# CPU vectors
-
-The provider in `simd.csproj` uses the fixed-array convention of C# design
-part 10. Every fixed input and result has its own storage type argument,
-in order, after the ordinary type arguments. An array of at most 4096
-physical bytes crosses by value. Zero lanes use the empty marker.
-A larger array crosses as an address and count. Inputs are borrowed and
-the caller owns returned blocks. The limit applies separately to values,
-indices and masks. Slices always pass an address and count.
-
-Packed stores the inline value directly. A wider Packed copies a borrowed
-block into immutable storage with an eight-byte claim count before the
-elements. Copy adds a claim, Take transfers it, Set replaces it and End
-releases it. Only the last claim frees the block.
-
-Supported 16-, 32- and 64-byte arithmetic uses the corresponding .NET vector.
-Comparisons return one byte per lane, either zero or one. Selection accepts
-any nonzero byte. For four, eight and sixteen 32-bit lanes and four 64-bit
-lanes the provider packs and expands these masks with vector instructions.
-For other widths and supported types, Vector128 handles complete blocks.
-Scalar operations handle the tail without reading beyond the input.
-Multiply-add performs two operations. Ordered addition starts at typed zero and visits each element
-in index order, wrapping at the integer width or rounding at each floating
-step. Half uses System.Half. The shared source performs bfloat16 arithmetic.
-Comparisons widen its bits exactly. A masked load computes a source address
-only for a selected position. The shared code checks the active range.
-Whole-number saturation uses AddSaturate and a widened Int128 scalar tail.
-
-## Checks
+## 3. Checks
 
 `test/values.ts` checks all twelve kinds, widths across native blocks,
 slice offsets and boundaries, an unchanged output after a failed store,
@@ -171,6 +109,11 @@ and uses scalar operations for portability. Keep the same checks of the
 results on JavaScript and Mojo.
 The kernel program of the GPU package tests both import paths and uses
 a vector as a buffer element.
+
+## Evidence from the previous native implementations
+
+These measurements describe only the previous sources. The joint run
+will check the selected operations against the same requirements.
 
 ### C# native probe
 
