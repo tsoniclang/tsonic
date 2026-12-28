@@ -196,7 +196,7 @@ precondition when present.
 
 **Who states that a call needs nothing.** There are two sources, and no setting in `tsonic.json` that trusts a package.
 
-1. The shared command reads the written rules of external declarations from their native file’s `.rules.json`. The Mojo package reader does not consult such a file for imports.
+1. The author states the contract in `attr(native(…))` on the declaration. Shared LLD 14 §4 checks that evidence before a writer can use it.
 2. **The list of this target for Mojo's own library**, `libraries/standard`. It says what is allowed. It holds only for the pinned version, and with another version of Mojo it states nothing. A function gets a row if both are true:
    - Each row names the defining module, the exact signature and the sentence in the documentation that states the checked condition or result. The rows cover `atol`, `atof`, `b16decode`, `b64decode` and the equal-width scalar form of `bitcast` (§19).
    - A test calls it at its limits, with `-O0`, with `-O3`, and with `-O3 -D ASSERT=none`. All three give the documented result.
@@ -269,7 +269,32 @@ Use shared part 24, Supply over selected closed applications in first provider-u
 - Run `mojo doc` once per demanded native package with the runtime search path. Check selected signatures only. Apply §7 diagnostics also to missing files and missing `__init__.mojo`. Match repeated type parameters consistently across all inputs.
 - **Bounds of a function.** Link the implementation once per declaration. Match its native signature at each closed use. Where a native type parameter first occurs, record the input and the path through its type arguments. For example, `List[T]` binds `T` at element zero of that type, regardless of the order of the parameters in the two declarations. For a parameter that Mojo requires on the call, keep the same path and its position among the explicit parameters. Use the closed type there even when the first occurrence is in the result. A callback parameter follows the callback rule below. Before emission check the documented bounds against the chosen representation with the same trait table as for classes. A loan uses the type of its place. A value with a planned release can pass through a `Movable` parameter, but a destructor cannot perform its plan. Reject a missing trait with MOJO_LINK at the use, naming the argument and trait. Read the terminal of each binding path from shared TypeContents. Refuse an invalid path at the demanding use.
 - **One implementation.** Compare all overloads of the name, accounting for the optional loop and state after the receiver. Two matches give MOJO_LINK in either order, even when one raises and the other does not. Skip asynchronous Mojo implementations. Accept `ref` for a read input and `deinit` for a consumed one. For a single match, `raises` is allowed only if the declaration can fail.
-- The provider supplies the declaration rules in `render.rules.json` at description time.
+- The provider states the behavior on the declaration in `render.ts`.
+  The shared reader binds each marker to the following declaration,
+  including each overload. It binds input facts by parameter name.
+  Keep receiver facts on the operation. Use member selectors on a
+  class and express trusted type capabilities with `implements`.
+
+  ```ts
+  import { attr, native } from "lang:attributes";
+  attr(native({ fails: false, thread: "program", requires: "nothing" }),
+      { pixels: native({ escapes: "no" }) });
+  export declare function draw(pixels: uint8[]): void;
+  ```
+
+  When packaging either compiler or the pattern reader, pass the
+  complete selected source to shared. The implementation table maps
+  host modules to native files only. No build helper reads the marker,
+  synthesizes facts from it or adds a default permission. The Mojo
+  reader may describe modules supplied by Mojo. A described declaration
+  and an authored declaration each have one supplier of evidence.
+
+  Read `external(id)` for the admitted contract, receiver, signature
+  and closed arguments. The shared command checks archive declarations
+  against the package, even on unused operations. Resolve a machine
+  library and symbol only for reached requests on the selected system.
+  Exercise native calls, changes of contract, callbacks and the compiler
+  build through this same source path.
 - The file uses ordinary types of Mojo, those of [section 5](#5-forms), and structs of its own. For a result that comes later, a wait and a state between two calls it imports `tsonic_runtime.loop` and `tsonic_runtime.task` ([part 5](05-tasks-and-threads.md#9-results-from-other-threads)). A `Handler` can use `Failure`. A library that delivers program events uses the [two hooks](05-tasks-and-threads.md#11-an-entry-that-waits) in `tsonic_runtime.events` and the owning `Called` in `tsonic_runtime.callback`. A file handle can use `Lock` from `tsonic_runtime.inbox` to guard the waiters for concurrent `close` calls, because dropping the first closer must leave the others able to receive the result.
 - A native result `Sequence<T>` is `NativeSequence[T](source^)` from `tsonic_runtime.producer`. The source implements `Producer` with `comptime Item = T`, `next(mut self) raises Failure -> Optional[Self.Item]` and `close(deinit self, started: Bool) raises Failure`. Before the first request, close receives false. A native class with a checked hook runs that hook before native destruction, also on failure. Pass the owned native value and its checked hook to a typed runtime function in `runtime/async/frame`. It lends the value to the hook with the loop if needed. Mojo destroys the value after that call.
 - **Inputs beside the declaration.** The function has the inputs of its declaration in their order. Before them it can have `mut loop: Loop`, then one `mut` state of a `Defaultable` struct in the module. A caller in Tsonic does not see them. Only the inputs that are more than those of the declaration are taken for them: a declared input can be `Defaultable` too.
@@ -351,7 +376,7 @@ Use the runtime tagged value for `builtUnknown`. Store numeric bits inline and b
 | `fact` | `fails` on the function and `keeps` and `escapes` on each input |
 | `writes` | each `mut` input |
 | `omitCall`, `omit` | when an input cannot be represented, give the input count with empty alternatives translated to `never`. Otherwise report the omitted name. Both forms include the reason. |
-| `nameItems`, `nameItem` | the shared command handles the external declarations of native files in `command/project/rules` |
+| Authored declarations | shared binds the marker in the source before signature checking |
 
 **Example.** For `import { atol, exp } from "app.numbers"`, these two native functions yield six signatures below.
 
