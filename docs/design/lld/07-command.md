@@ -378,3 +378,14 @@ ordinary links and the public export set retain their own identities.
 In `test/command/host-graph.test.mjs` exercise an installed wrapper
 with both provider modules. Check private reachability, unchanged
 public exports, and the implicit bit on both a scalar and an owner.
+
+### Demand for a driver
+
+A library export request has no program main. Request the normal
+runtime provider for this output and leave the caller in control of
+running any returned task. Do not import the private executor and
+broker to emit ordinary exports. For a program use shared selection
+facts to establish the need for the loop. Keep owner registration and
+the tests of the emitted main in the application case. Check a scalar
+library against a wrapper without an executor and check that the
+generated library has no private driver.
