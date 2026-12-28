@@ -382,7 +382,7 @@ function probeManifest(folder, pkg, base) {
     return stringify(probe);
 }
 
-// Pairs of generated module identifiers and paths returned by plan.native.
+// Each generated module identifier is paired with its explicit Rust source path.
 export function application(folder, modules) {
     try {
         folder = realpathSync(folder);

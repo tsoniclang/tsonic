@@ -275,8 +275,7 @@ For example, a file reader with a direct error exit can use this form.
 
 The shared resolver passes the exact path of each explicit Rust source
 import to the reader. A declaration in a source module by itself gives
-no Rust path. Never derive one from a file stem or look for a package
-native layout. Inspect the application module or installed crate with
+no Rust path. Inspect the application module or installed crate with
 its selected Cargo features. Resolve paths, types and operations through
 the same published identities as crate imports. Retain native modules
 needed by the resulting links. Validate every selected closed layout
