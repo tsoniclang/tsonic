@@ -3,9 +3,9 @@
 ## Hash state
 
 The common engine owns the streaming digest state. A Node Hash cannot
-fulfil the common thread contract. This package has no hash state,
-constructor or copy operation. Keep only `timingSafeEqual` in
-`node-types/crypto.d.ts` and ship the declaration with the source.
+fulfil the common thread contract. This package exports no state,
+constructor or copy operation. Ship the declarations in node-types
+for the comparison and complete messages with the source.
 Test the platform comparison in `test/hash.ts` and the state in
 `test/contracts/common/hash.ts` of the libraries checkout.
 
@@ -22,3 +22,21 @@ exactly the bytes of the two slices. Preserve the host comparison
 and propagate errors. Do not examine a prefix or compare bytes
 again in Tsonic. Verify empty and guarded ranges and changes at
 both ends. Inspect the emitted call. No random source belongs here.
+
+## Complete messages
+
+Follow common/LLD-crypto.md §9. The three js target files validate
+the name or limits before calling platform:hash. Keep the public Mac
+export bound to the common keyed class. In digest and mac use
+createHash and createHmac respectively. Update with the selected slice
+and finish within one call. No handle crosses an executor boundary.
+
+Use hkdfSync and pbkdf2Sync for positive output lengths. Convert the
+ArrayBuffer from hkdfSync to a Buffer view through Buffer.from.
+Describe the buffer as an opaque result in node-types/crypto.d.ts
+and name that same type in node-types/buffer.d.ts. PBKDF2 already
+returns bytes. Node receives exact integer counts. Zero length returns
+a fresh empty list without invoking either host function. Preserve
+the comparison operation separately. Measure SHA-256 over the same
+64,000,000 input bytes with common Engine and selected digest. Include
+the slice conversion and compare the outputs outside the measured calls.
