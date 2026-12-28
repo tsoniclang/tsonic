@@ -1,0 +1,57 @@
+{
+    "watchOpen": {
+        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "basename", "type": "string", "mode": "read", "escapes": false}, {"name": "recursive", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "NativeWatch",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "behavior": "Register a program-local watch. Use basename for a file watch. Undo any partial registration on failure."
+    },
+    "watchNext": {
+        "inputs": [{"name": "source", "type": "NativeWatch", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "behavior": "Return change or rename and store its paired name. Return null if nothing is queued. Report overflow and terminal failures."
+    },
+    "watchName": {
+        "inputs": [{"name": "source", "type": "NativeWatch", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "behavior": "Return the name paired with the most recent event. Never advance the queue."
+    },
+    "watchReady": {
+        "inputs": [{"name": "source", "type": "NativeWatch", "mode": "read", "escapes": false}],
+        "result": "Task<void>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "behavior": "Resolve on pending work or close without losing an intervening event. Keep a pending failure observable.",
+        "completionFails": true
+    },
+    "watchClose": {
+        "inputs": [{"name": "source", "type": "NativeWatch", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "behavior": "Retire registrations once, wake waiters and prevent new callbacks. Repeated close has no effect."
+    },
+    "watchClosed": {
+        "inputs": [{"name": "source", "type": "NativeWatch", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "behavior": "Return whether the watch has been retired without taking an event."
+    }
+}

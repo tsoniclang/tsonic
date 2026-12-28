@@ -1,0 +1,21 @@
+{
+    "name": "@tsonic/common",
+    "version": "0.3.0",
+    "private": true,
+    "license": "MIT",
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/tsoniclang/libs.git",
+        "directory": "common"
+    },
+    "files": [
+        "src",
+        "contracts",
+        "tsonic.json"
+    ],
+    "scripts": {
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
+    }
+}

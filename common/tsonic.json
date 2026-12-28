@@ -1,0 +1,4 @@
+{
+    "name": "common:",
+    "targets": ["csharp", "rust", "mojo", "js"]
+}

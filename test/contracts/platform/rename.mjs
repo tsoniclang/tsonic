@@ -52,7 +52,8 @@ export function supply(project, target, owner) {
     assert.equal(pkg.private, true);
     assert.equal(json("node-native/package.json").dependencies[pkg.name], pkg.version);
     const source = readFileSync(resolve(root, directory, "src/fs.ts"), "utf8");
-    const { inputs, result, ...effects } = rename;
+    const { inputs, result, behavior, ...effects } = rename;
+    assert(behavior.length);
     const parameters = inputs.map(({ name, type, mode, escapes }) => {
         assert.equal(mode, "read");
         assert.equal(escapes, false);
