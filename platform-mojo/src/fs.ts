@@ -5,7 +5,18 @@ import { dirname, exists, isdir, realpath } from "std.os.path";
 import { random_ui64 } from "std.random";
 import { AlreadyExists, NotFound } from "common:failure";
 import { hostFailure } from "common:host-failure";
-import { rename as renamePath } from "host:fs";
+import type { DirectoryPage } from "common:fs/types";
+import {
+    rename as renamePath,
+    statNumbers as hostStatNumbers,
+    directoryPage as hostDirectoryPage,
+    readLink as hostReadLink,
+    removeEntry as hostRemoveEntry,
+    truncateFile as hostTruncateFile,
+    changeMode as hostChangeMode,
+    changeOwner as hostChangeOwner,
+    changeTimes as hostChangeTimes
+} from "host:fs";
 
 export function rename(source: string, target: string): void {
     renamePath(source, target);
@@ -46,7 +57,7 @@ function sameFile(source: string, target: string): boolean {
     } catch (e) {
         const detail = hostFailure(e);
         if (detail !== null && is<NotFound>(detail.kind)) return false;
-        throw e;
+        throw move(e);
     }
 }
 
@@ -63,7 +74,7 @@ function createFolder(path: string): boolean {
     } catch (e) {
         const detail = hostFailure(e);
         if (detail !== null && is<AlreadyExists>(detail.kind) && isdir(path)) return false;
-        throw e;
+        throw move(e);
     }
 }
 
@@ -111,9 +122,9 @@ export function makeTemporary(prefix: string): string {
             return candidate;
         } catch (e) {
             const detail = hostFailure(e);
-            if (detail === null || !is<AlreadyExists>(detail.kind)) throw e;
+            if (detail === null || !is<AlreadyExists>(detail.kind)) throw move(e);
             next = (next + 1) % space;
-            if (next === start) throw e;
+            if (next === start) throw move(e);
         }
     }
 }
@@ -136,3 +147,47 @@ export function makeHardLink(path: string, destination: string): void { link(pat
 export function removeFile(path: string): void { unlink(path); }
 
 export function removeFolder(path: string): void { rmdir(path); }
+
+export function statNumbers(path: string, follow: boolean): int64[4] {
+    return hostStatNumbers(path, follow);
+}
+
+export function statOptional(path: string, follow: boolean, required: boolean): int64[4] | null {
+    try {
+        return statNumbers(path, follow);
+    } catch (error) {
+        if (!required) {
+            const detail = hostFailure(error);
+            if (detail !== null && is<NotFound>(detail.kind)) return null;
+        }
+        throw move(error);
+    }
+}
+
+export function directoryPage(path: string): DirectoryPage {
+    return hostDirectoryPage(path);
+}
+
+export function readLink(path: string): string {
+    return hostReadLink(path);
+}
+
+export function removeEntry(path: string, force: boolean, recursive: boolean): void {
+    hostRemoveEntry(path, force, recursive);
+}
+
+export function truncateFile(path: string, length: int64): void {
+    hostTruncateFile(path, length);
+}
+
+export function changeMode(path: string, mode: uint32): void {
+    hostChangeMode(path, mode);
+}
+
+export function changeOwner(path: string, uid: int32, gid: int32, follow: boolean): void {
+    hostChangeOwner(path, uid, gid, follow);
+}
+
+export function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void {
+    hostChangeTimes(path, atime, mtime, follow);
+}
