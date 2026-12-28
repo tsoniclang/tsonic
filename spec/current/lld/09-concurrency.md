@@ -310,6 +310,16 @@ In the C# design, runtime async starts on the owning thread. A private exception
 | `s.weak()`, `w.upgrade()` | `Call`, the receiver is read. The result of `upgrade` is `Shared<T> \| null`. | no |
 | `m.lock()` | `Call`, the receiver is read and the loan stays in the guard | yes, if this thread holds it already |
 | `a.load()`, `a.store(v)` | `Call`, the receiver is read | no |
+| `a.compareExchange(expected, desired)` | `Call`, read the receiver, take two scalars and return the scalar observed | no |
+
+For `Atomic<T>` both inputs and the result of `compareExchange` have type `T`, with the same domain and conversions as `store`. Evaluate receiver, expected and desired once in that order, even on mismatch. If preparation fails do not perform the operation. In one sequentially consistent step read the old value and store desired exactly when old equals expected. Return old on both paths. Another writer cannot intervene between the comparison and the write. There is no spurious failure. The result gives no fact about a later read.
+
+    const winner = new Atomic<int32>(0);
+    const first = winner.compareExchange(0, 7);   // 0, stores 7
+    const later = winner.compareExchange(0, 9);   // 7, leaves 7
+
+A separate load and store would let two threads claim the same value. Only the [single-thread proof](24-native-targets.md#4-structure) permits ordinary storage. Check matching and mismatching operands, equal replacements, all atomic types, wrong arity and type, failure during preparation and contention for one claim.
+
 
 - A payload must not depend on anything: `keeps` is true for the input of all three constructors, so `verify/releases/retention` gives ORIGIN02. A store through `g.value` goes to a persistent place, by the same rule as a store into a `@reference` object.
 - A payload that has to be finished is FINISH02 at the `new` ([open ownership](05-generics.md#open-ownership)).

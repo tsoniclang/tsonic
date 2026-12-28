@@ -562,6 +562,8 @@ For [prefix permission](program/checked-program.md#prefix-links) check the publi
 
 For a true answer measure work across doubled lengths with unique storage and one initially shared buffer. Check at most one detachment for that sharing, an unchanged alias, geometric capacity where controlled and linear total growth work. For false check ordinary native behavior without imposing a growth bound.
 
+**Providers.** Stage the shared compiler from `tsonic` and a target compiler from its own repository. Stage every library from `libs` at the same revision for a comparison, including the JavaScript and native pairs in [part 21](21-command.md#release-archives). Compare installed package identities and inputs independently of repository names.
+
 **Test declarations.** Type-check test clients strictly with the declarations in `test/fixtures/node.d.ts` for the Node operations they use. Load no ambient packages. Check every npm dependency of the compiler, bootstrap, build tools and launcher against its exact expected inventory.
 
 **Native source.** Each compiler and library checks its own repository with `checkNativeFiles(root, approved, remaining)` from `test/architecture/native-files.mjs`. The two lists in `test/architecture/native-files.test.mjs` for the shared compiler are empty. A row names a relative path, physical line count and SHA-256 of the bytes. Approved rows also identify the joint decision of the project owner and both core reviewers. No C file can be approved. Remaining rows freeze existing unapproved files, including tests. Remove a row with its file or move it to approved after a decision. Never add to the remaining list. No unapproved source may ship.
