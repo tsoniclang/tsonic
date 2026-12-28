@@ -13,7 +13,7 @@
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "inputs": [{"escapes": "no"}]
+        "inputs": [{"escapes": "no", "writes": ["contents", "none"]}]
     },
     "damaged": {
         "runtime": "failure.damaged",

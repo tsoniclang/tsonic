@@ -1,6 +1,5 @@
 import { slot } from "platform:loop";
 import { now } from "platform:clock";
-import { claim } from "../host-failure";
 import { eventOwner } from "../events/program";
 import { notifyEnding } from "../process/status";
 import { arm, wait, shutdown } from "./broker";
@@ -25,25 +24,17 @@ class Loop {
         return guard.value.issue();
     }
 
-    private fail(error: owned<Error>): void {
-        using guard = this.state.lock();
-        guard.value.failure = move(error);
-    }
-
     failed(): boolean {
         using guard = this.state.lock();
         return guard.value.failure !== null;
     }
 
-    offer(report: owned<Error>, task: boolean): void {
-        try { eventOwner().offer(move(report), task); }
-        catch (error) { this.fail(move(error)); }
-    }
-
     private report(error: owned<Error>, task: boolean): void {
-        const report = claim(error);
-        if (report === null) this.fail(move(error));
-        else this.offer(move(report), task);
+        try { eventOwner().offer(move(error), task); }
+        catch (failure) {
+            using guard = this.state.lock();
+            guard.value.failure = move(failure);
+        }
     }
 
     take(id: uint64): Subscription | null {
@@ -288,13 +279,6 @@ export function worker(): void {
 export function stop(ticket: uint64): void {
     const owner = slot<Loop>(create);
     owner.value.stop(ticket);
-}
-
-export function uncaught(error: Error): void {
-    const report = claim(error);
-    if (report === null) return;
-    const owner = slot<Loop>(create);
-    owner.value.offer(move(report), false);
 }
 
 export function microtask(action: owned<Action>): void {

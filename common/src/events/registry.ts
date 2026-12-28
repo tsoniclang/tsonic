@@ -178,24 +178,22 @@ export class Owner implements Copyable {
         return this.deliver("failure", 0, value, false);
     }
 
-    // The caller has already claimed the report for this delivery.
-    offer(report: owned<Error>, task: boolean): void {
+    offer(error: owned<Error>, task: boolean): void {
+        let report = move(error);
+        if (!claim(report)) throw move(report);
         try {
             if (this.uncaught(report.message, task)) return;
         } catch (failure) {
-            claim(failure);
-            throw move(failure);
+            let replacement = move(failure);
+            claim(replacement);
+            throw move(replacement);
         }
         throw move(report);
     }
 
     private guarded(channel: string, number: int32, notice: Warning | null): void {
         try { this.deliver(channel, number, notice, false); }
-        catch (error) {
-            const report = claim(error);
-            if (report === null) throw move(error);
-            this.offer(move(report), false);
-        }
+        catch (error) { this.offer(move(error), false); }
     }
 
     reportStream(fd: int32, drain: boolean, message: string): void {
