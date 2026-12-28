@@ -1,7 +1,11 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Arc, Weak } from "../arc";
+import { replace } from "../ownership";
+import { Map, Set } from "../collections";
+import { operators } from "lang:arithmetic";
+import { Clone } from "lang:capabilities";
+import { Mutex } from "../mutex";
 import { type Endpoint, type Lease, acquire, descriptor, same } from "platform:io";
-import { slot, executor } from "platform:loop";
+import { slot, executor } from "../threads";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet } from "./wait";
@@ -11,14 +15,18 @@ type Resume = (error: owned<Error | null>) => void;
 
 // The queue may retain this right on another thread. A writer and
 // retirement exclude one another, independently of the sleeping owner.
-export class Wake implements Copyable {
-    private readonly driver: Shared<Mutex<WaitSet | null>>;
+export class Wake implements Clone {
+    private readonly driver: Arc<Mutex<WaitSet | null>>;
 
-    constructor(driver: Shared<Mutex<WaitSet | null>>) { this.driver = copy(driver); }
+    [operators.clone](this: Wake): Wake {
+        return new Wake(this.driver);
+    }
+
+    constructor(driver: Arc<Mutex<WaitSet | null>>) { this.driver = driver.clone(); }
 
     signal(): void {
         try {
-            using gate = this.driver.value.lock();
+            let gate = this.driver.value.lock();
             if (gate.value !== null) gate.value.wake();
         } catch { damaged("Executor wake failed. The owner may be asleep with work pending."); }
     }
@@ -61,7 +69,7 @@ class Book {
         this.serial = 0;
     }
 
-    listening(): boolean { return this.armed || this.tickets.count !== 0 || this.notifications.count !== 0; }
+    listening(): boolean { return this.armed || this.tickets.len() !== 0 || this.notifications.len() !== 0; }
 
     allocate(this: mut<Book>): uint64 {
         if (this.ended) throw new Error("Executor ended");
@@ -72,40 +80,40 @@ class Book {
 
     add(this: mut<Book>, set: WaitSet, ticket: owned<Ticket>): void {
         if (this.ended) throw new Error("Executor ended");
-        if (this.tickets.count === 4294967295) throw new Error("Too many waits");
-        this.tickets.reserve(this.tickets.count + 1);
+        if (this.tickets.len() === 4294967295) throw new Error("Too many waits");
+        this.tickets.reserve(1);
         let other: uint64 = 0;
         for (const item of this.tickets) {
             if (item.fd === ticket.fd && item.writing !== ticket.writing) other = item.generation;
         }
         if (ticket.writing) set.change(ticket.fd, other, ticket.id);
         else set.change(ticket.fd, ticket.id, other);
-        for (let i: uint32 = 0; i < this.tickets.count; i += 1) {
+        for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
             if (this.tickets[i].fd === ticket.fd && this.tickets[i].writing === ticket.writing) {
                 this.tickets[i].generation = ticket.id;
             }
         }
-        this.tickets.add(move(ticket));
+        this.tickets.push(move(ticket));
     }
 
     // Mark selected members with zero. Finish every change before taking
     // the first callback, so failure can still retire the entire book.
     take(this: mut<Book>, set: WaitSet, id: uint64, port: Endpoint | null, tokens: Slice<uint64>,
         batch: mut<Ticket[]>): void {
-        if (this.tickets.count === 0) return;
+        if (this.tickets.len() === 0) return;
         let reported = new Set<uint64>();
         for (const token of tokens) {
-            if (token !== 0) reported.add(token);
+            if (token !== 0) reported.insert(token);
         }
         let removed = new Set<uint64>();
         let changed = new Set<int32>();
         let count: uint32 = 0;
-        for (let i: uint32 = 0; i < this.tickets.count; i += 1) {
+        for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
             const generation = this.tickets[i].generation;
-            if (this.tickets[i].id !== id && !reported.has(generation) &&
+            if (this.tickets[i].id !== id && !reported.contains(generation) &&
                 (port === null || !same(this.tickets[i].port, port))) continue;
-            removed.add(generation);
-            changed.add(this.tickets[i].fd);
+            removed.insert(generation);
+            changed.insert(this.tickets[i].fd);
             this.tickets[i].generation = 0;
             count += 1;
         }
@@ -113,48 +121,48 @@ class Book {
         for (const fd of changed) {
             let input: uint64 = 0;
             let output: uint64 = 0;
-            for (let i: uint32 = 0; i < this.tickets.count; i += 1) {
+            for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
                 if (this.tickets[i].fd !== fd) continue;
                 const old = this.tickets[i].generation;
                 if (old === 0) continue;
                 const writing = this.tickets[i].writing;
                 let current = writing ? output : input;
-                if (current === 0) current = removed.has(old) ? this.allocate() : old;
+                if (current === 0) current = removed.contains(old) ? this.allocate() : old;
                 this.tickets[i].generation = current;
                 if (writing) output = current;
                 else input = current;
             }
             set.change(fd, input, output);
         }
-        for (let i = this.tickets.count; i > 0; i -= 1) {
-            if (this.tickets[i - 1].generation === 0) batch.add(this.tickets.remove(i - 1));
+        for (let i = this.tickets.len(); i > 0; i -= 1) {
+            if (this.tickets[i - 1].generation === 0) batch.push(this.tickets.remove(i - 1));
         }
         if (!this.listening()) this.budget = 0;
     }
 }
 
 class Broker {
-    readonly driver: Shared<Mutex<WaitSet | null>>;
+    readonly driver: Arc<Mutex<WaitSet | null>>;
     readonly book: Mutex<Book>;
     readonly posts: Port;
 
     constructor() {
-        const driver = new Shared<Mutex<WaitSet | null>>(new Mutex<WaitSet | null>(null));
+        const driver = new Arc<Mutex<WaitSet | null>>(new Mutex<WaitSet | null>(null));
         this.posts = new Port(new Wake(driver));
         this.book = new Mutex<Book>(new Book());
         this.driver = move(driver);
     }
 
     set(): WaitSet {
-        using gate = this.driver.value.lock();
-        if (gate.value !== null) return copy(gate.value);
+        let gate = this.driver.value.lock();
+        if (gate.value !== null) return gate.value.clone();
         const set = new WaitSet();
-        gate.value = copy(set);
+        gate.value = set.clone();
         return move(set);
     }
 
     retire(keepPair: boolean): void {
-        using gate = this.driver.value.lock();
+        let gate = this.driver.value.lock();
         if (keepPair && gate.value !== null) {
             gate.value.discard();
             return;
@@ -169,7 +177,7 @@ function create(): Broker { return new Broker(); }
 // Only the common executor arms the pair without endpoint interests.
 export function arm(): Wake {
     const owner = slot<Broker>(executor, create);
-    using guard = owner.value.book.lock();
+    let guard = owner.value.book.lock();
     if (guard.value.ended) throw new Error("Executor ended");
     owner.value.set().arm();
     guard.value.armed = true;
@@ -178,7 +186,7 @@ export function arm(): Wake {
 
 export function idle(): int64 {
     const owner = slot<Broker>(executor, create);
-    using guard = owner.value.book.lock();
+    let guard = owner.value.book.lock();
     return guard.value.idle;
 }
 
@@ -192,10 +200,10 @@ export function wake(handle: Wake): void { handle.signal(); }
 // A batch is in reverse insertion order. The first report keeps its
 // host detail. The report has only one owner, so peers get fresh errors.
 function deliver(batch: Ticket[], failure: owned<Error | null>): void {
-    if (batch.count === 0) return;
+    if (batch.len() === 0) return;
     const message = failure === null ? null : failure.message;
-    batch[batch.count - 1].resume(move(failure));
-    for (let i = batch.count - 1; i > 0; i -= 1) {
+    batch[batch.len() - 1].resume(move(failure));
+    for (let i = batch.len() - 1; i > 0; i -= 1) {
         if (message === null) batch[i - 1].resume(null);
         else batch[i - 1].resume(new Error(message));
     }
@@ -206,7 +214,7 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
     let notifications = new Map<uint64, Resume>();
     let keepPair = false;
     {
-        using guard = broker.book.lock();
+        let guard = broker.book.lock();
         keepPair = guard.value.armed && error !== null;
         if (ending) guard.value.ended = true;
         guard.value.armed = keepPair;
@@ -222,17 +230,17 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
     } finally {
         const message = error === null ? "Executor ended" : error.message;
         for (const entry of notifications) entry.value(new Error(message));
-        if (pending.count > 0) {
+        if (pending.len() > 0) {
             if (error === null) pending[0].resume(new Error(message));
             else pending[0].resume(move(error));
-            for (let i: uint32 = 1; i < pending.count; i += 1) pending[i].resume(new Error(message));
+            for (let i: uint32 = 1; i < pending.len(); i += 1) pending[i].resume(new Error(message));
         }
     }
 }
 
 function reserve(broker: Broker): uint64 {
     try {
-        using guard = broker.book.lock();
+        let guard = broker.book.lock();
         return guard.value.allocate();
     } catch (error) {
         retire(broker, new Error(error.message), true);
@@ -243,7 +251,7 @@ function reserve(broker: Broker): uint64 {
 function register(broker: Broker, ticket: owned<Ticket>): void {
     let armed = false;
     try {
-        using guard = broker.book.lock();
+        let guard = broker.book.lock();
         armed = guard.value.armed;
         guard.value.add(broker.set(), move(ticket));
     } catch (error) {
@@ -254,8 +262,8 @@ function register(broker: Broker, ticket: owned<Ticket>): void {
 
 function withdraw(broker: Broker, id: uint64, port: Endpoint | null, batch: mut<Ticket[]>): void {
     try {
-        using guard = broker.book.lock();
-        if (guard.value.tickets.count === 0) return;
+        let guard = broker.book.lock();
+        if (guard.value.tickets.len() === 0) return;
         const empty: uint64[] = [];
         guard.value.take(broker.set(), id, port, empty.slice(0), batch);
     } catch (error) {
@@ -275,7 +283,7 @@ function detach(owner: Weak<Broker>, id: uint64, lease: Lease): void {
 export type Posted = { port: Port, ticket: uint64, task: Task<void> };
 
 function removePost(broker: Broker, id: uint64): Resume | null {
-    using guard = broker.book.lock();
+    let guard = broker.book.lock();
     const action = guard.value.notifications.remove(id);
     if (!guard.value.listening()) guard.value.budget = 0;
     return move(action);
@@ -289,15 +297,15 @@ function detachPost(weak: Weak<Broker>, id: uint64): void {
 function registerPost(broker: Broker, id: uint64, resume: owned<Resume>): void {
     // Install the wake reader before the notifying thread gets its port.
     broker.set();
-    using guard = broker.book.lock();
+    let guard = broker.book.lock();
     if (guard.value.ended) throw new Error("Executor ended");
     guard.value.notifications.set(id, move(resume));
 }
 
 export function posted(): Posted {
     const owner = slot<Broker>(executor, create);
-    const weak = owner.weak();
-    const port = copy(owner.value.posts);
+    const weak = owner.downgrade();
+    const port = owner.value.posts.clone();
     const ticket = reserve(owner.value);
     const task = suspend(
         move((resume: owned<Resume>): void => { registerPost(owner.value, ticket, move(resume)); }),
@@ -327,7 +335,7 @@ export function ready(port: Endpoint, writing: boolean): Task<void> {
 
 export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<() => boolean>): Task<void> {
     const owner = slot<Broker>(executor, create);
-    const weak = owner.weak();
+    const weak = owner.downgrade();
     const lease = acquire(port);
     const fd = descriptor(lease);
     const id = reserve(owner.value);
@@ -361,7 +369,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
     let armed = false;
     try {
         {
-            using guard = owner.value.book.lock();
+            let guard = owner.value.book.lock();
             armed = guard.value.armed;
             if (!guard.value.listening()) return false;
             if (timeout === 0 && guard.value.budget !== 0) {
@@ -373,7 +381,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
         // A late post can predate replacement of a failed wake pair.
         const delay = owner.value.posts.pending() ? 0 : timeout;
         const tokens = set.sleep(delay);
-        using guard = owner.value.book.lock();
+        let guard = owner.value.book.lock();
         if (armed && delay !== 0) {
             const delta = set.elapsed();
             if (delta > 0) {
@@ -392,10 +400,10 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
     }
     const postedCount = deliverPosts(owner.value);
     {
-        using guard = owner.value.book.lock();
+        let guard = owner.value.book.lock();
         if (guard.value.listening()) {
             const limit: uint32 = 4294967295;
-            const total = batch.count > limit - postedCount ? limit : batch.count + postedCount;
+            const total = batch.len() > limit - postedCount ? limit : batch.len() + postedCount;
             guard.value.budget = remaining(timeout, readyDepth, total);
         }
     }

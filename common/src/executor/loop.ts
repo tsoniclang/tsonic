@@ -1,6 +1,8 @@
-import { Mutex } from "lang:threads";
+import { Rc } from "../rc";
+import { replace } from "../ownership";
+import { Mutex } from "../mutex";
 import { damaged } from "../host-failure";
-import { slot, executor } from "platform:loop";
+import { slot, executor } from "../threads";
 import { now } from "platform:clock";
 import { eventOwner, offer } from "../events/program";
 import { notifyEnding } from "../process/status";
@@ -22,25 +24,25 @@ class Loop {
     }
 
     ticket(): uint64 {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         return guard.value.issue();
     }
 
     failed(): boolean {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         return guard.value.failure !== null;
     }
 
     report(error: owned<Error>, task: boolean): void {
         try { offer(move(error), task); }
         catch (failure) {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             guard.value.failure = move(failure);
         }
     }
 
     take(id: uint64): Subscription | null {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         const item = guard.value.waits.remove(id);
         if (item === null) return null;
         guard.value.retire(item);
@@ -50,7 +52,7 @@ class Loop {
     stop(id: uint64): void {
         let frame: Frame | null = null;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             if (guard.value.running === id) {
                 guard.value.stopping = true;
                 return;
@@ -64,7 +66,7 @@ class Loop {
     private finish(frame: owned<Frame>, complete: boolean): void {
         let ending: Frame | null = null;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             ending = guard.value.finish(move(frame), complete);
         }
         if (ending !== null) ending.end();
@@ -73,7 +75,7 @@ class Loop {
     dispatch(id: uint64): void {
         let frame: Frame | null = null;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             frame = guard.value.frames.remove(id);
             if (frame !== null) guard.value.begin(id);
         }
@@ -87,8 +89,8 @@ class Loop {
         if (item !== null) item.complete();
     }
 
-    micro(): Shared<Job> | null {
-        using guard = this.state.lock();
+    micro(): Rc<Job> | null {
+        let guard = this.state.lock();
         if (!guard.value.microtasks.hasValue()) return null;
         return guard.value.microtasks.take();
     }
@@ -96,7 +98,7 @@ class Loop {
     admit(): uint32 {
         const posts = this.port.take();
         const time = now(false);
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         if (posts !== null) {
             for (const id of posts) guard.value.admit(id);
         }
@@ -105,20 +107,20 @@ class Loop {
     }
 
     next(): uint64 {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         return guard.value.next();
     }
 
     private ask(id: uint64): boolean {
-        let question: Shared<Question> | null = null;
+        let question: Rc<Question> | null = null;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             question = guard.value.question(id);
         }
         if (question === null) return false;
         try {
             const answer = question.value.ask();
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             return answer && guard.value.pending(id);
         } catch (error) {
             signal(id, move(error));
@@ -131,7 +133,7 @@ class Loop {
         let questions: uint64[] | null = null;
         let revision: uint64 = 0;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             questions = guard.value.questions();
             revision = guard.value.revision;
         }
@@ -145,7 +147,7 @@ class Loop {
         const time = now(false);
         let stalled: uint64 = 0;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             if (revision !== guard.value.revision || guard.value.depth() !== 0 || guard.value.microtasks.hasValue()) return 0;
             if (!live && !guard.value.live()) return null;
             if (guard.value.producer()) return guard.value.timeout(time);
@@ -162,7 +164,7 @@ class Loop {
         let pending: uint64 = 0;
         let handler: Action | null = null;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             task = guard.value.firstTask();
             if (task === 0) pending = guard.value.firstWait();
             if (task === 0 && pending === 0) {
@@ -226,13 +228,13 @@ class Loop {
 
     drive(): int32 {
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             if (guard.value.started) throw new Error("Executor already started");
             guard.value.started = true;
         }
         this.drain();
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             guard.value.ended = true;
         }
         try { shutdown(); }
@@ -240,7 +242,7 @@ class Loop {
         const code = notifyEnding(eventOwner(), false, this.failed() ? 1 : 0);
         let finalError: Error | null = null;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             finalError = replace(guard.value.failure, null);
         }
         if (finalError !== null) throw move(finalError);
@@ -252,28 +254,28 @@ function create(): Loop { return new Loop(); }
 
 export function port(): Port {
     const owner = slot<Loop>(executor, create);
-    return copy(owner.value.port);
+    return owner.value.port.clone();
 }
 
 export function enter(resume: owned<Poll>, end: owned<Action>, main: boolean, independent: boolean): uint64 {
     const owner = slot<Loop>(executor, create);
     const id = owner.value.ticket();
     const frame = new Frame(id, move(resume), move(end), main, independent);
-    using guard = owner.value.state.lock();
+    let guard = owner.value.state.lock();
     guard.value.start(move(frame));
     return id;
 }
 
 export function current(): uint64 {
     const owner = slot<Loop>(executor, create);
-    using guard = owner.value.state.lock();
+    let guard = owner.value.state.lock();
     return guard.value.running;
 }
 
 // Before returning pending, the adapter has published its worker cell.
 export function worker(): void {
     const owner = slot<Loop>(executor, create);
-    using guard = owner.value.state.lock();
+    let guard = owner.value.state.lock();
     if (guard.value.running === 0) throw new Error("No current frame");
     guard.value.awaitingPost = true;
 }
@@ -292,14 +294,14 @@ export function uncaught(error: owned<Error>): void {
 
 export function microtask(action: owned<Action>): void {
     const owner = slot<Loop>(executor, create);
-    using guard = owner.value.state.lock();
+    let guard = owner.value.state.lock();
     if (guard.value.ended) throw new Error("Executor ended");
-    guard.value.microtasks.push(new Shared<Job>(new Job(move(action))));
+    guard.value.microtasks.push(new Rc<Job>(new Job(move(action))));
 }
 
 export function handler(end: owned<Action>): uint64 {
     const owner = slot<Loop>(executor, create);
-    using guard = owner.value.state.lock();
+    let guard = owner.value.state.lock();
     const id = guard.value.issue();
     guard.value.handlers.set(id, move(end));
     return id;
@@ -309,7 +311,7 @@ export function removeHandler(id: uint64): void {
     const owner = slot<Loop>(executor, create);
     let close: Action | null = null;
     {
-        using guard = owner.value.state.lock();
+        let guard = owner.value.state.lock();
         close = guard.value.handlers.remove(id);
     }
     if (close !== null) close();
@@ -317,7 +319,7 @@ export function removeHandler(id: uint64): void {
 
 function signal(id: uint64, error: owned<Error | null>): void {
     const owner = slot<Loop>(executor, create);
-    using guard = owner.value.state.lock();
+    let guard = owner.value.state.lock();
     if (guard.value.pending(id)) guard.value.signal(id, move(error));
 }
 
@@ -328,7 +330,7 @@ export function cancel(id: uint64): void {
 }
 
 function add(loop: Loop, item: owned<Subscription>, due: int64 | null): void {
-    using guard = loop.state.lock();
+    let guard = loop.state.lock();
     guard.value.subscribe(move(item), due);
 }
 
@@ -336,8 +338,8 @@ export function subscribe(register: owned<Register>, detach: owned<Action>, refe
     deliver: owned<Deliver>): uint64 {
     const owner = slot<Loop>(executor, create);
     const id = owner.value.ticket();
-    let question: Shared<Question> | null = null;
-    if (referenced !== null) question = new Shared<Question>(new Question(move(referenced)));
+    let question: Rc<Question> | null = null;
+    if (referenced !== null) question = new Rc<Question>(new Question(move(referenced)));
     const live = question === null;
     add(owner.value, new Subscription(id, move(deliver), move(detach), move(question), live), null);
     try {

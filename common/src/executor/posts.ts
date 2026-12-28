@@ -1,16 +1,27 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Arc } from "../arc";
+import { operators } from "lang:arithmetic";
+import { Clone } from "lang:capabilities";
+import { Mutex } from "../mutex";
 import { damaged } from "../host-failure";
 import { Inbox } from "../threads/inbox";
 import type { Wake } from "./broker";
 
 // Numeric posts cannot block the thread which makes the next turn possible.
-export class Port implements Copyable {
-    private readonly inbox: Shared<Mutex<Inbox<uint64>>>;
+export class Port implements Clone {
+    private readonly inbox: Arc<Mutex<Inbox<uint64>>>;
     private readonly writer: Wake;
 
+    private constructor(inbox: owned<Arc<Mutex<Inbox<uint64>>>>, writer: owned<Wake>) {
+        this.inbox = move(inbox);
+        this.writer = move(writer);
+}
+
+    [operators.clone](this: Port): Port {
+        return new Port(this.inbox.clone(), this.writer.clone());
+    }
+
     constructor(writer: owned<Wake>) {
-        this.inbox = new Shared<Mutex<Inbox<uint64>>>(new Mutex<Inbox<uint64>>(new Inbox<uint64>(4294967295)));
+        this.inbox = new Arc<Mutex<Inbox<uint64>>>(new Mutex<Inbox<uint64>>(new Inbox<uint64>(4294967295)));
         this.writer = move(writer);
     }
 
@@ -18,27 +29,28 @@ export class Port implements Copyable {
         try {
             let notify = false;
             {
-                using guard = this.inbox.value.lock();
+                let guard = this.inbox.value.lock();
                 if (guard.value.closed()) return;
-                notify = guard.value.put(ticket);
+                if (guard.value.full()) throw new Error("Channel capacity exceeded");
+                notify = guard.value.admit(ticket);
             }
             if (notify) this.writer.signal();
         } catch { damaged("Cannot post a ticket to the sleeping executor"); }
     }
 
     take(): uint64[] | null {
-        using guard = this.inbox.value.lock();
+        let guard = this.inbox.value.lock();
         return guard.value.batch();
     }
 
     pending(): boolean {
-        using guard = this.inbox.value.lock();
+        let guard = this.inbox.value.lock();
         return guard.value.pending();
     }
 
     retire(force: boolean): boolean {
         {
-            using guard = this.inbox.value.lock();
+            let guard = this.inbox.value.lock();
             if (guard.value.closed()) return true;
             if (!force && guard.value.pending()) return false;
             guard.value.abandon();

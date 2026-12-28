@@ -1,5 +1,5 @@
 import { attr, native } from "lang:attributes";
-type Register = (resume: owned<(error: owned<Error | null>) => void>) => void;
+export type Register = (resume: owned<(error: owned<Error | null>) => void>) => void;
 type Detach = () => void;
 type Referenced = () => boolean;
 

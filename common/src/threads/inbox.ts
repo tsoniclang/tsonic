@@ -1,3 +1,4 @@
+import { replace } from "../ownership";
 import { Queue } from "../collections/queue";
 
 // The surrounding lock also protects the consumer's wait registrations.
@@ -15,12 +16,11 @@ export class Inbox<T> {
 
     closed(): boolean { return !this.accepting; }
     pending(): boolean { return this.items.hasValue(); }
-    full(): boolean { return this.items.count() === this.limit; }
+    full(): boolean { return this.items.len() === this.limit; }
 
     // True only for the transition which must wake an idle owner.
-    put(this: mut<Inbox<T>>, value: owned<T>): boolean {
-        if (!this.accepting) throw new Error("Channel closed");
-        if (this.full()) throw new Error("Channel capacity exceeded");
+    // The caller holds the grant and has checked capacity and closure.
+    admit(this: mut<Inbox<T>>, value: owned<T>): boolean {
         const first = !this.items.hasValue();
         this.items.push(move(value));
         return first;

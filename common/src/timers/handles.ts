@@ -1,14 +1,26 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex, Atomic } from "lang:threads";
+import { Rc } from "../rc";
+import { operators } from "lang:arithmetic";
+import { Clone } from "lang:capabilities";
+import { Mutex } from "../mutex";
+import { Atomic } from "../atomic";
 
 // Only the loop calls the handler. It may cancel or refresh itself.
-export class Registration implements Copyable {
-    private readonly active: Shared<Atomic<boolean>>;
-    private readonly cancelled: Shared<Atomic<boolean>>;
+export class Registration implements Clone {
+    private readonly active: Rc<Atomic<boolean>>;
+    private readonly cancelled: Rc<Atomic<boolean>>;
+
+    private constructor(active: owned<Rc<Atomic<boolean>>>, cancelled: owned<Rc<Atomic<boolean>>>) {
+        this.active = move(active);
+        this.cancelled = move(cancelled);
+}
+
+    [operators.clone](this: Registration): Registration {
+        return new Registration(this.active.clone(), this.cancelled.clone());
+    }
 
     constructor() {
-        this.active = new Shared<Atomic<boolean>>(new Atomic<boolean>(true));
-        this.cancelled = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.active = new Rc<Atomic<boolean>>(new Atomic<boolean>(true));
+        this.cancelled = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
     }
 
     closed(): boolean { return !this.active.value.load(); }
@@ -44,15 +56,23 @@ class Pending {
     }
 }
 
-export class Ticks implements Copyable {
-    private readonly state: Shared<Mutex<Pending>>;
+export class Ticks implements Clone {
+    private readonly state: Rc<Mutex<Pending>>;
+
+    private constructor(state: owned<Rc<Mutex<Pending>>>) {
+        this.state = move(state);
+}
+
+    [operators.clone](this: Ticks): Ticks {
+        return new Ticks(this.state.clone());
+    }
 
     constructor() {
-        this.state = new Shared<Mutex<Pending>>(new Mutex<Pending>(new Pending()));
+        this.state = new Rc<Mutex<Pending>>(new Mutex<Pending>(new Pending()));
     }
 
     push(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed) return false;
         if (guard.value.count === 0xffffffffffffffff) throw new Error("Too many pending ticks");
         guard.value.count += 1;
@@ -60,7 +80,7 @@ export class Ticks implements Copyable {
     }
 
     take(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed) throw new Error("Interval is closed");
         if (guard.value.count === 0) return false;
         guard.value.count -= 1;
@@ -68,7 +88,7 @@ export class Ticks implements Copyable {
     }
 
     close(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed) return false;
         guard.value.closed = true;
         guard.value.count = 0;

@@ -1,5 +1,8 @@
+import { Arc } from "../arc";
+import { replace } from "../ownership";
+import { Map } from "../collections";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+import { Mutex } from "../mutex";
 import { Queue } from "../collections/queue";
 import { damaged } from "../host-failure";
 import { Inbox } from "./inbox";
@@ -87,7 +90,7 @@ class Link<T> {
         let readers: Notices | null = null;
         let writers: Notices | null = null;
         {
-            using g = this.state.lock();
+            let g = this.state.lock();
             if (g.value.inbox.closed() && (!abandon || !g.value.inbox.pending())) return;
             if (abandon) retired = g.value.inbox.abandon();
             else g.value.inbox.close();
@@ -103,31 +106,31 @@ class Link<T> {
 }
 
 export function channel<T>(capacity: uint32): Channel<T> {
-    const link = new Shared<Link<T>>(new Link<T>(capacity));
-    const sender = new Sender<T>(copy(link));
+    const link = new Arc<Link<T>>(new Link<T>(capacity));
+    const sender = new Sender<T>(link.clone());
     return { sender: move(sender), receiver: new Receiver<T>(move(link)) };
 }
 
 export class Sender<T> {
-    private readonly link: Shared<Link<T>>;
+    private readonly link: Arc<Link<T>>;
 
-    constructor(link: owned<Shared<Link<T>>>) { this.link = move(link); }
+    constructor(link: owned<Arc<Link<T>>>) { this.link = move(link); }
 
     send(value: owned<T>): void {
         const space = this.link.value.writable.waitSet(this.link.value.state);
         let readers: Notices | null = null;
         {
-            using g = this.link.value.state.lock();
+            let g = this.link.value.state.lock();
             while (g.value.blocked(true)) space.value.wait(g);
             if (g.value.inbox.closed()) throw new Error("Channel closed");
-            g.value.inbox.put(move(value));
+            g.value.inbox.admit(move(value));
             readers = g.value.readers.drain();
         }
         this.link.value.sent(move(readers));
     }
 
     static start<T>(sender: Sender<T>, value: owned<T>): Task<void> {
-        return writing<T>(copy(sender.link), move(value));
+        return writing<T>(sender.link.clone(), move(value));
     }
 
     close(): void { this.link.value.close(false); }
@@ -140,16 +143,16 @@ export class Sender<T> {
 }
 
 export class Receiver<T> {
-    private readonly link: Shared<Link<T>>;
+    private readonly link: Arc<Link<T>>;
 
-    constructor(link: owned<Shared<Link<T>>>) { this.link = move(link); }
+    constructor(link: owned<Arc<Link<T>>>) { this.link = move(link); }
 
     receive(): Received<T> | null {
         const item = this.link.value.readable.waitSet(this.link.value.state);
         let writers: Notices | null = null;
         let result: Received<T>;
         {
-            using g = this.link.value.state.lock();
+            let g = this.link.value.state.lock();
             while (g.value.blocked(false)) item.value.wait(g);
             if (!g.value.inbox.pending()) return null;
             result = { value: g.value.inbox.take() };
@@ -160,7 +163,7 @@ export class Receiver<T> {
     }
 
     static start<T>(receiver: Receiver<T>): Task<Received<T> | null> {
-        return reading<T>(copy(receiver.link));
+        return reading<T>(receiver.link.clone());
     }
 
     close(): void { this.link.value.close(true); }
@@ -174,46 +177,46 @@ export class Receiver<T> {
 
 // Install the executor callback first. A change during that work is
 // observed on the second check. Closing the task always unlinks its id.
-async function change<T>(link: owned<Shared<Link<T>>>, sending: boolean): Task<void> {
+async function change<T>(link: owned<Arc<Link<T>>>, sending: boolean): Task<void> {
     const { notice, task } = Notice.open();
     let id: uint64 = 0;
     {
-        using g = link.value.state.lock();
+        let g = link.value.state.lock();
         if (!g.value.blocked(sending)) return;
         if (sending) id = g.value.writers.add(move(notice));
         else id = g.value.readers.add(move(notice));
     }
     try { await move(task); }
     finally {
-        using g = link.value.state.lock();
+        let g = link.value.state.lock();
         if (sending) g.value.writers.remove(id);
         else g.value.readers.remove(id);
     }
 }
 
-async function writing<T>(link: owned<Shared<Link<T>>>, value: owned<T>): Task<void> {
+async function writing<T>(link: owned<Arc<Link<T>>>, value: owned<T>): Task<void> {
     let readers: Notices | null = null;
     while (true) {
         {
-            using g = link.value.state.lock();
+            let g = link.value.state.lock();
             if (g.value.inbox.closed()) throw new Error("Channel closed");
             if (!g.value.inbox.full()) {
-                g.value.inbox.put(move(value));
+                g.value.inbox.admit(move(value));
                 readers = g.value.readers.drain();
                 break;
             }
         }
-        await change<T>(copy(link), true);
+        await change<T>(link.clone(), true);
     }
     link.value.sent(move(readers));
 }
 
-async function reading<T>(link: owned<Shared<Link<T>>>): Task<Received<T> | null> {
+async function reading<T>(link: owned<Arc<Link<T>>>): Task<Received<T> | null> {
     let writers: Notices | null = null;
     let result: Received<T>;
     while (true) {
         {
-            using g = link.value.state.lock();
+            let g = link.value.state.lock();
             if (g.value.inbox.pending()) {
                 result = { value: g.value.inbox.take() };
                 writers = g.value.writers.drain();
@@ -221,7 +224,7 @@ async function reading<T>(link: owned<Shared<Link<T>>>): Task<Received<T> | null
             }
             if (g.value.inbox.closed()) return null;
         }
-        await change<T>(copy(link), false);
+        await change<T>(link.clone(), false);
     }
     link.value.received(move(writers));
     return move(result);

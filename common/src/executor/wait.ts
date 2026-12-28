@@ -1,5 +1,8 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Arc } from "../arc";
+import { replace } from "../ownership";
+import { operators } from "lang:arithmetic";
+import { Clone } from "lang:capabilities";
+import { Mutex } from "../mutex";
 import { now } from "platform:clock";
 import { type Endpoint, acquire, descriptor, close as closePort } from "platform:io";
 import { channelPair } from "platform:worker_threads/native";
@@ -61,16 +64,16 @@ class Interests {
     }
 
     private add(this: mut<Interests>, fd: int32, writing: boolean, token: uint64): void {
-        this.fds.add(fd);
-        this.writing.add(writing);
-        this.tokens.add(token);
+        this.fds.push(fd);
+        this.writing.push(writing);
+        this.tokens.push(token);
     }
 
     change(this: mut<Interests>, fd: int32, input: uint64, output: uint64): void {
         if (fd < 0) throw new Error("Invalid wait descriptor");
         if (input !== 0 && input === output) throw new Error("Duplicate wait token");
         let kept: uint32 = 1;
-        for (let i: uint32 = 1; i < this.fds.count; i += 1) {
+        for (let i: uint32 = 1; i < this.fds.len(); i += 1) {
             if (this.fds[i] === fd) continue;
             if (this.tokens[i] === input || this.tokens[i] === output) throw new Error("Wait token in use");
             kept += 1;
@@ -81,13 +84,14 @@ class Interests {
         const limit: uint32 = 4294967295;
         if (kept > limit - extra) throw new Error("Too many wait interests");
         const size = kept + extra;
-        if (size > this.fds.count) {
-            this.fds.reserve(size);
-            this.writing.reserve(size);
-            this.tokens.reserve(size);
+        if (size > this.fds.len()) {
+            const additional = size - this.fds.len();
+            this.fds.reserve(additional);
+            this.writing.reserve(additional);
+            this.tokens.reserve(additional);
         }
         // Removal and insertion below only move scalars within reserved storage.
-        for (let i = this.fds.count; i > 1; i -= 1) {
+        for (let i = this.fds.len(); i > 1; i -= 1) {
             if (this.fds[i - 1] !== fd) continue;
             this.fds.remove(i - 1);
             this.writing.remove(i - 1);
@@ -112,10 +116,10 @@ class Interests {
         const rows = waitReady(this.fds, this.writing, milliseconds);
         this.elapsed = timed ? now(false) - before : 0;
         let ready: uint64[] = [];
-        ready.reserve(rows.count);
+        ready.reserve(rows.len());
         for (const row of rows) {
             if (row === 0) drain(reader);
-            ready.add(this.tokens[row]);
+            ready.push(this.tokens[row]);
         }
         return move(ready);
     }
@@ -138,12 +142,20 @@ class State {
     }
 }
 
-export class WaitSet implements Copyable {
-    private readonly state: Shared<State>;
+export class WaitSet implements Clone {
+    private readonly state: Arc<State>;
+
+    private constructor(state: owned<Arc<State>>) {
+        this.state = move(state);
+}
+
+    [operators.clone](this: WaitSet): WaitSet {
+        return new WaitSet(this.state.clone());
+    }
 
     constructor() {
         const pair = channelPair();
-        try { this.state = new Shared<State>(new State(pair[0], pair[1])); }
+        try { this.state = new Arc<State>(new State(pair[0], pair[1])); }
         catch (error) {
             release(pair[0], pair[1]);
             throw move(error);
@@ -151,25 +163,25 @@ export class WaitSet implements Copyable {
     }
 
     change(fd: int32, input: uint64, output: uint64): void {
-        using guard = this.state.value.table.lock();
+        let guard = this.state.value.table.lock();
         if (guard.value === null) throw new Error("Wait set closed");
         guard.value.change(fd, input, output);
     }
 
     discard(): void {
-        using guard = this.state.value.table.lock();
+        let guard = this.state.value.table.lock();
         if (guard.value === null) throw new Error("Wait set closed");
         guard.value.discard();
     }
 
     arm(): void {
-        using guard = this.state.value.table.lock();
+        let guard = this.state.value.table.lock();
         if (guard.value === null) throw new Error("Wait set closed");
         guard.value.armed = true;
     }
 
     elapsed(): int64 {
-        using guard = this.state.value.table.lock();
+        let guard = this.state.value.table.lock();
         if (guard.value === null) throw new Error("Wait set closed");
         return guard.value.elapsed;
     }
@@ -177,14 +189,14 @@ export class WaitSet implements Copyable {
     sleep(milliseconds: int32): uint64[] {
         let table: Interests | null = null;
         {
-            using guard = this.state.value.table.lock();
+            let guard = this.state.value.table.lock();
             table = replace(guard.value, null);
         }
         if (table === null) throw new Error("Wait set closed");
         try {
             return table.sleep(this.state.value.reader, milliseconds);
         } finally {
-            using guard = this.state.value.table.lock();
+            let guard = this.state.value.table.lock();
             guard.value = move(table);
         }
     }
@@ -193,7 +205,7 @@ export class WaitSet implements Copyable {
 
     close(): void {
         {
-            using guard = this.state.value.table.lock();
+            let guard = this.state.value.table.lock();
             if (guard.value === null) return;
             guard.value = null;
         }

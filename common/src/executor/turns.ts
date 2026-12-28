@@ -1,3 +1,6 @@
+import { Rc } from "../rc";
+import { replace } from "../ownership";
+import { Map, Set } from "../collections";
 import { Queue } from "../collections/queue";
 import { Deadlines } from "./deadlines";
 
@@ -41,12 +44,12 @@ export class Subscription {
     readonly ticket: uint64;
     readonly deliver: origins<Deliver, deliver>;
     readonly detach: origins<Action, detach>;
-    readonly question: Shared<Question> | null;
+    readonly question: Rc<Question> | null;
     readonly live: boolean;
     signalled: boolean;
     error: Error | null;
 
-    constructor(ticket: uint64, deliver: owned<Deliver>, detach: owned<Action>, question: owned<Shared<Question> | null>, live: boolean) {
+    constructor(ticket: uint64, deliver: owned<Deliver>, detach: owned<Action>, question: owned<Rc<Question> | null>, live: boolean) {
         this.ticket = ticket;
         this.deliver = move(deliver);
         this.detach = move(detach);
@@ -72,7 +75,7 @@ export class Turns {
     private pendingQuestions: Set<uint64>;
     private ready: Queue<uint64>;
     private deadlines: Deadlines;
-    microtasks: Queue<Shared<Job>>;
+    microtasks: Queue<Rc<Job>>;
     handlers: Map<uint64, Action>;
     main: uint64;
     running: uint64;
@@ -92,7 +95,7 @@ export class Turns {
         this.pendingQuestions = new Set<uint64>();
         this.ready = new Queue<uint64>();
         this.deadlines = new Deadlines();
-        this.microtasks = new Queue<Shared<Job>>();
+        this.microtasks = new Queue<Rc<Job>>();
         this.handlers = new Map<uint64, Action>();
         this.main = 0;
         this.running = 0;
@@ -121,7 +124,7 @@ export class Turns {
     }
 
     admit(this: mut<Turns>, id: uint64): void {
-        if (!this.frames.has(id) || this.frames[id].queued) return;
+        if (!this.frames.containsKey(id) || this.frames[id].queued) return;
         this.ready.push(id);
         this.frames[id].queued = true;
         if (this.frames[id].worker) {
@@ -160,13 +163,13 @@ export class Turns {
     subscribe(this: mut<Turns>, item: owned<Subscription>, deadline: int64 | null): void {
         const id = item.ticket;
         if (deadline !== null) this.deadlines.add(id, deadline);
-        if (item.question !== null) this.pendingQuestions.add(id);
+        if (item.question !== null) this.pendingQuestions.insert(id);
         if (item.live) this.claims += 1;
         this.waits.set(id, move(item));
         this.revision += 1;
     }
 
-    pending(id: uint64): boolean { return this.waits.has(id) && !this.waits[id].signalled; }
+    pending(id: uint64): boolean { return this.waits.containsKey(id) && !this.waits[id].signalled; }
 
     signal(this: mut<Turns>, id: uint64, error: owned<Error | null>): void {
         if (!this.pending(id)) return;
@@ -193,24 +196,24 @@ export class Turns {
     }
 
     timeout(time: int64): int32 { return this.deadlines.timeout(time); }
-    depth(): uint32 { return this.ready.count(); }
+    depth(): uint32 { return this.ready.len(); }
     next(this: mut<Turns>): uint64 { return this.ready.hasValue() ? this.ready.take() : 0; }
     live(): boolean { return this.claims !== 0; }
-    producer(): boolean { return this.waits.count !== 0 || this.workers !== 0; }
+    producer(): boolean { return this.waits.len() !== 0 || this.workers !== 0; }
 
     questions(): uint64[] | null {
-        if (this.pendingQuestions.count === 0) return null;
+        if (this.pendingQuestions.len() === 0) return null;
         let ids: uint64[] = [];
-        ids.reserve(this.pendingQuestions.count);
-        for (const id of this.pendingQuestions) ids.add(id);
+        ids.reserve(this.pendingQuestions.len());
+        for (const id of this.pendingQuestions) ids.push(id);
         return move(ids);
     }
 
-    question(id: uint64): Shared<Question> | null {
+    question(id: uint64): Rc<Question> | null {
         if (!this.pending(id)) return null;
-        const value: borrow<Shared<Question> | null> = this.waits[id].question;
+        const value: borrow<Rc<Question> | null> = this.waits[id].question;
         if (value === null) return null;
-        return copy(value);
+        return value.clone();
     }
 
     claimant(): uint64 {

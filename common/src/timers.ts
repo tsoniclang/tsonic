@@ -1,5 +1,8 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Rc, Weak } from "./rc";
+import { replace } from "./ownership";
+import { operators } from "lang:arithmetic";
+import { Clone } from "lang:capabilities";
+import { Mutex } from "./mutex";
 import { start } from "./timers/wait";
 import { now } from "platform:clock";
 import { background } from "./tasks";
@@ -36,7 +39,7 @@ class Alarm {
 
     constructor(life: Registration, delay: uint32, repeat: boolean, callback: owned<() => void>) {
         this.plan = new Mutex<Plan>(new Plan());
-        this.life = copy(life);
+        this.life = life.clone();
         this.delay = delay;
         this.repeat = repeat;
         this.callback = move(callback);
@@ -48,12 +51,12 @@ function remaining(delay: uint32, origin: int64, current: int64): uint32 {
     return passed >= int64(delay) ? uint32(0) : delay - uint32(passed);
 }
 
-async function waitForTurn(alarm: owned<Shared<Alarm>>, generation: uint64, delay: uint32, referenced: boolean): Task<void> {
+async function waitForTurn(alarm: owned<Rc<Alarm>>, generation: uint64, delay: uint32, referenced: boolean): Task<void> {
     try {
         await start(delay, referenced);
         let retired: Stop | null = null;
         {
-            using guard = alarm.value.plan.lock();
+            let guard = alarm.value.plan.lock();
             if (guard.value.generation !== generation || alarm.value.life.closed()) return;
             retired = replace(guard.value.stop, null);
             guard.value.firing = true;
@@ -62,7 +65,7 @@ async function waitForTurn(alarm: owned<Shared<Alarm>>, generation: uint64, dela
         alarm.value.life.invoke(alarm.value.repeat, alarm.value.callback);
         if (alarm.value.life.closed()) return;
         {
-            using guard = alarm.value.plan.lock();
+            let guard = alarm.value.plan.lock();
             guard.value.firing = false;
         }
         schedule(alarm, false, null);
@@ -72,12 +75,12 @@ async function waitForTurn(alarm: owned<Shared<Alarm>>, generation: uint64, dela
     }
 }
 
-function current(alarm: Shared<Alarm>, generation: uint64): boolean {
-    using guard = alarm.value.plan.lock();
+function current(alarm: Rc<Alarm>, generation: uint64): boolean {
+    let guard = alarm.value.plan.lock();
     return guard.value.generation === generation;
 }
 
-function schedule(alarm: Shared<Alarm>, refresh: boolean, reference: boolean | null): void {
+function schedule(alarm: Rc<Alarm>, refresh: boolean, reference: boolean | null): void {
     if (alarm.value.life.closed()) return;
     const time = now(false);
     let stop: Stop | null = null;
@@ -85,7 +88,7 @@ function schedule(alarm: Shared<Alarm>, refresh: boolean, reference: boolean | n
     let delay = alarm.value.delay;
     let referenced = true;
     {
-        using guard = alarm.value.plan.lock();
+        let guard = alarm.value.plan.lock();
         if (reference !== null) {
             if (guard.value.referenced === reference) return;
             guard.value.referenced = reference;
@@ -103,8 +106,8 @@ function schedule(alarm: Shared<Alarm>, refresh: boolean, reference: boolean | n
     }
     try {
         if (stop !== null) stop();
-        const cancel = background(waitForTurn(copy(alarm), generation, delay, referenced));
-        using guard = alarm.value.plan.lock();
+        const cancel = background(waitForTurn(alarm.clone(), generation, delay, referenced));
+        let guard = alarm.value.plan.lock();
         guard.value.stop = move(cancel);
     } catch (error) {
         alarm.value.life.retire();
@@ -112,14 +115,23 @@ function schedule(alarm: Shared<Alarm>, refresh: boolean, reference: boolean | n
     }
 }
 
-export class TimerHandle implements Copyable {
+export class TimerHandle implements Clone {
     private readonly alarm: Weak<Alarm>;
     private readonly life: Registration;
 
+    private constructor(alarm: owned<Weak<Alarm>>, life: owned<Registration>) {
+        this.alarm = move(alarm);
+        this.life = move(life);
+}
+
+    [operators.clone](this: TimerHandle): TimerHandle {
+        return new TimerHandle(this.alarm.clone(), this.life.clone());
+    }
+
     constructor(callback: owned<() => void>, delay: uint32, repeat: boolean) {
         const life = new Registration();
-        const alarm = new Shared<Alarm>(new Alarm(life, delay, repeat, move(callback)));
-        this.alarm = alarm.weak();
+        const alarm = new Rc<Alarm>(new Alarm(life, delay, repeat, move(callback)));
+        this.alarm = alarm.downgrade();
         this.life = move(life);
         schedule(alarm, true, null);
     }
@@ -130,7 +142,7 @@ export class TimerHandle implements Copyable {
         if (alarm === null) return;
         let stop: Stop | null = null;
         {
-            using guard = alarm.value.plan.lock();
+            let guard = alarm.value.plan.lock();
             stop = replace(guard.value.stop, null);
         }
         if (stop !== null) stop();
@@ -148,7 +160,7 @@ export class TimerHandle implements Copyable {
     hasRef(): boolean {
         const alarm = this.alarm.upgrade();
         if (alarm === null || this.life.closed()) return false;
-        using guard = alarm.value.plan.lock();
+        let guard = alarm.value.plan.lock();
         return guard.value.referenced;
     }
 
