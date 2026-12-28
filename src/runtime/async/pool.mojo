@@ -333,7 +333,7 @@ struct _ThreadKey(Movable):
     var status: Int32
 
     def __init__(out self):
-        var key = _Key(0)
+        var key: _Key = 0
         # Keep the initialized key for all worker, application and foreign threads.
         var status = external_call["pthread_key_create", Int32](Pointer(to=key), _foreignend)
         self.key = key
