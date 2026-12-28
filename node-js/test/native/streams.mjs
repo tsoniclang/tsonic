@@ -198,9 +198,10 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 {
     const iterator = watchIterableNative(path, true, false);
     const pending = iterator.next();
-    await iterator.return();
-    assert.equal((await pending).done, true);
-    assert.equal((await iterator.next()).done, true);
+    await iterator.close();
+    assert.equal(await pending, null);
+    assert.equal(await iterator.next(), null);
+    await iterator.close();
 }
 
 // No operation allocates a descriptor between close and the second close.

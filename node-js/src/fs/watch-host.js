@@ -49,21 +49,22 @@ export function watchIterableNative(path, persistent, recursive) {
     const controller = new AbortController();
     const events = watchFiles(path, { persistent, recursive, signal: controller.signal });
     return {
-        [Symbol.asyncIterator]() { return this; },
         async next() {
+            if (controller.signal.aborted) return null;
             try {
                 const result = await events.next();
-                if (result.done) return result;
+                if (result.done) return null;
                 const { eventType, filename } = result.value;
-                return { done: false, value: { eventType, filename: filename ?? null } };
+                return { eventType, filename: filename ?? null };
             } catch (error) {
-                if (controller.signal.aborted) return { done: true };
+                if (controller.signal.aborted && error.name === "AbortError") return null;
                 throw coded(error);
             }
         },
-        return() {
+        async close() {
+            if (controller.signal.aborted) return;
             controller.abort();
-            return events.return();
+            await events.return();
         }
     };
 }

@@ -1,4 +1,4 @@
-import { keep } from "../subscriptions/kept.mjs";
+import { keep, reportError } from "../subscriptions/kept.mjs";
 // Owns the thin JavaScript platform bridge for the web stream globals.
 
 function reasonText(reason) {
@@ -79,8 +79,26 @@ export function nativeReadableStreamCreateWithStrategy(start, pull, cancel, high
         [["start", start], ["pull", pull], ["cancel", cancel, true]]);
 }
 
-export function nativeReadableStreamFromSequence(source) {
-    return ReadableStream.from(source);
+export function nativeReadableStreamFromSequence(next) {
+    const call = keep(next, propagate);
+    return ReadableStream.from({
+        [Symbol.asyncIterator]() { return this; },
+        async next() {
+            try {
+                const value = await call();
+                if (value !== null) return { done: false, value };
+                call.end();
+                return { done: true };
+            } catch (error) {
+                call.end();
+                throw error;
+            }
+        },
+        async return() {
+            call.end();
+            return { done: true };
+        }
+    });
 }
 
 export function nativeReadableStreamFromBytes(data) {
@@ -92,8 +110,28 @@ export function nativeReadableStreamFromBytes(data) {
     });
 }
 
+export class ByteCursor {
+    constructor(iterator) { this.iterator = iterator; }
+
+    async next() {
+        if (!this.iterator) return null;
+        const item = await this.iterator.next();
+        if (!item.done) return item.value;
+        this.iterator = null;
+        return null;
+    }
+
+    async close() {
+        const iterator = this.iterator;
+        this.iterator = null;
+        await iterator?.return?.();
+    }
+
+    abandon() { this.close().catch(reportError); }
+}
+
 export function nativeReadableStreamValues(stream) {
-    return stream.values();
+    return new ByteCursor(stream.values());
 }
 
 export function nativeReadableStreamGetReader(stream) {

@@ -1,3 +1,4 @@
+import { sourceStream, valuesOf } from "./streams/sequence";
 import { ownedBytes } from "common:collections/bytes";
 import { int64From } from "common:numbers/exact";
 import {
@@ -21,6 +22,7 @@ import {
     nativeReadableStreamCreateWithStrategy as jsNativeReadableStreamCreateWithStrategy,
     nativeReadableStreamEmpty,
     nativeReadableStreamFromBytes,
+    nativeReadableStreamValues,
     nativeReadableStreamGetReader,
     nativeReadableStreamLocked,
     nativeReadableStreamTee,
@@ -96,9 +98,7 @@ type TransformFlush = (controller: NativeTransformStreamDefaultController) => Ta
 function nativeReadableStreamCreateWithStrategy(start: owned<ReadStart | null>, pull: owned<ReadStart | null>, cancel: owned<ReadCancel | null>, highWaterMark: int64): NativeReadableStream {
     return jsNativeReadableStreamCreateWithStrategy(move(start), move(pull), move(cancel), `${highWaterMark}`);
 }
-declare function nativeReadableStreamFromSequence(source: owned<AsyncSequence<uint8[]>>): NativeReadableStream;
 
-declare function nativeReadableStreamValues(stream: NativeReadableStream): AsyncSequence<uint8[]>;
 
 function nativeReadableControllerDesiredSize(controller: NativeReadableStreamDefaultController): int64 | null {
     return readInt64OrNull(jsNativeReadableControllerDesiredSize(controller));
@@ -247,7 +247,7 @@ export class ReadableStream implements Copyable {
     }
     constructor(handle: NativeReadableStream) { this.handle = handle; this.lease = null; }
     constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>) {
-        this.handle = nativeReadableStreamFromSequence(move(source));
+        this.handle = sourceStream(move(source));
         this.lease = new Shared<StreamLifetime>(move(lifetime));
     }
     constructor(handle: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>) {
@@ -255,14 +255,14 @@ export class ReadableStream implements Copyable {
         this.lease = move(lease);
     }
     static from(source: owned<AsyncSequence<uint8[]>>): ReadableStream {
-        return new ReadableStream(nativeReadableStreamFromSequence(move(source)));
+        return new ReadableStream(sourceStream(move(source)));
     }
     static from(data: owned<uint8[]>): ReadableStream {
         return new ReadableStream(nativeReadableStreamFromBytes(move(data)));
     }
     values(): AsyncSequence<uint8[]> {
         if (this.locked()) throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
-        const source = nativeReadableStreamValues(this.handle);
+        const source = valuesOf(nativeReadableStreamValues(this.handle));
         if (this.lease === null) return move(source);
         return valuesWhileLive(move(source), copy(this.lease));
     }

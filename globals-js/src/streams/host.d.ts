@@ -93,3 +93,12 @@ export declare function nativeDecompressionStreamCreate(format: string): NativeT
 export declare function nativeCreatePipeAbort(): NativePipeAbort;
 export declare function nativePipeAbortAbort(handle: NativePipeAbort, reason: string): void;
 export declare function nativePipeTo(source: NativeReadableStream, destination: NativeWritableStream, flags: HostPipeFlags, abortHandle: NativePipeAbort): Promise<void>;
+
+export declare class ByteCursor {
+    private constructor();
+    next(): Promise<Uint8Array | null>;
+    close(): Promise<void>;
+    abandon(): void;
+}
+export declare function nativeReadableStreamValues(stream: NativeReadableStream): ByteCursor;
+export declare function nativeReadableStreamFromSequence(next: () => Promise<Uint8Array | null>): NativeReadableStream;

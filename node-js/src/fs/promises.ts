@@ -5,6 +5,8 @@ import {
     HostStatFsRecord_Object,
     HostStatRecord_Object,
     appendBytesNative,
+    directoryEntries,
+    globEntries as jsGlobEntries,
     chmodNative as jsChmodNative,
     cpNative as jsCpNative,
     lstatNative as jsLstatNative,
@@ -86,8 +88,20 @@ function chmodNative(path: string, mode: uint32): Task<void> {
 function cpNative(from: string, to: string, settings: CopySettings): Task<void> {
     return jsCpNative(from, to, sendCopySettings(settings));
 }
-declare function directoryEntries(path: string): AsyncSequence<EntryRecord>;
-declare function globEntries(pattern: string, cwd: string | null, exclude: owned<string[] | null>): AsyncSequence<string>;
+async function* globEntries(
+    pattern: owned<string>, cwd: owned<string | null>, exclude: owned<string[] | null>
+): AsyncSequence<string> {
+    const reader = exclude === null ? jsGlobEntries(pattern, cwd) : jsGlobEntries(pattern, cwd, exclude);
+    try {
+        while (true) {
+            const name = await reader.next();
+            if (name === null) return;
+            yield name;
+        }
+    } finally {
+        await reader.close();
+    }
+}
 
 export async function access(path: string): Task<void> {
     await nodeAccess(path);
@@ -314,8 +328,15 @@ export async function writeFile(path: string, data: owned<uint8[]>): Task<void> 
 }
 
 async function* opendirSequence(path: owned<string>): AsyncSequence<Dirent> {
-    for await (const entry of directoryEntries(path)) {
-        yield toDirent(entry);
+    const reader = directoryEntries(path);
+    try {
+        while (true) {
+            const entry = await reader.next();
+            if (entry === null) return;
+            yield toDirent(readEntryRecord(entry));
+        }
+    } finally {
+        await reader.close();
     }
 }
 

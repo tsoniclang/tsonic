@@ -1,3 +1,4 @@
+import type { ByteCursor, NativeReadableStream } from "../streams/host.js";
 import type { NativeFormData, NativeResponse } from "./host.js";
 
 export interface HostHeaderRecord {
@@ -36,3 +37,6 @@ export declare function nativeResponseClone(response: NativeResponse): NativeRes
 export declare function nativeResponseReadAll(response: NativeResponse): Promise<Uint8Array>;
 export declare function nativeResponseReadChunk(response: NativeResponse): Promise<HostChunkResult>;
 export declare function nativeResponseCancel(response: NativeResponse): void;
+
+export declare function nativeResponseCreateStream(stream: NativeReadableStream, blobType: string, status: number, statusText: string, headerPairs?: HostHeaderRecord[]): NativeResponse;
+export declare function nativeResponseTakeSequence(response: NativeResponse): ByteCursor;

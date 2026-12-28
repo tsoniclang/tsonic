@@ -95,11 +95,33 @@ export async function cpNative(from, to, settings) {
     }
 }
 
-export async function* directoryEntries(path) {
+class Cursor {
+    constructor(iterator) { this.iterator = iterator; }
+
+    async next() {
+        if (!this.iterator) return null;
+        const item = await this.iterator.next();
+        if (!item.done) return item.value;
+        this.iterator = null;
+        return null;
+    }
+
+    async close() {
+        const iterator = this.iterator;
+        this.iterator = null;
+        await iterator?.return?.();
+    }
+}
+
+export function directoryEntries(path) {
+    return new Cursor(readDirectory(path));
+}
+
+async function* readDirectory(path) {
     const directory = await nodeOpendir(path);
     for await (const entry of directory) yield entryRecord(entry);
 }
 
 export function globEntries(pattern, cwd, exclude = null) {
-    return nodeGlob(pattern, { cwd: cwd ?? undefined, exclude: exclude ?? undefined });
+    return new Cursor(nodeGlob(pattern, { cwd: cwd ?? undefined, exclude: exclude ?? undefined }));
 }

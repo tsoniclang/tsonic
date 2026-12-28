@@ -49,3 +49,16 @@ export declare function readTextNative(path: string, encoding: string): Promise<
 export declare function chmodNative(path: string, mode: number): Promise<void>;
 export declare function utimesNative(path: string, follow: boolean, atimeSeconds: number, mtimeSeconds: number): Promise<void>;
 export declare function cpNative(from: string, to: string, settings: HostCopySettings): Promise<void>;
+
+export declare class DirectoryCursor {
+    private constructor();
+    next(): Promise<HostEntryRecord | null>;
+    close(): Promise<void>;
+}
+export declare class GlobCursor {
+    private constructor();
+    next(): Promise<string | null>;
+    close(): Promise<void>;
+}
+export declare function directoryEntries(path: string): DirectoryCursor;
+export declare function globEntries(pattern: string, cwd: string | null, exclude?: string[]): GlobCursor;

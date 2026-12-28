@@ -16,8 +16,9 @@ const { value } = await nativeReaderRead(pass.readable.getReader());
 await write;
 assert.equal(value, bytes);
 assert.equal(value.buffer, bytes.buffer);
-for await (const chunk of nativeReadableStreamValues(nativeReadableStreamFromBytes(bytes))) {
-    assert.equal(chunk, bytes);
-}
+const cursor = nativeReadableStreamValues(nativeReadableStreamFromBytes(bytes));
+assert.equal(await cursor.next(), bytes);
+assert.equal(await cursor.next(), null);
+await cursor.close();
 const sink = nativeWritableStreamCreate(chunk => assert.equal(chunk, bytes), null, null);
 await nativeWriterWrite(sink.getWriter(), bytes);

@@ -1,3 +1,4 @@
+import { sourceStream, valuesOf } from "../streams/sequence";
 import { int32From } from "common:numbers/exact";
 import {
     HostChunkResult_Object,
@@ -6,6 +7,8 @@ import {
     HostResponseDetails_Object,
     nativeResponseCancel,
     nativeResponseClone,
+    nativeResponseCreateStream as jsNativeResponseCreateStream,
+    nativeResponseTakeSequence as jsNativeResponseTakeSequence,
     nativeResponseCreate as jsNativeResponseCreate,
     nativeResponseCreateBytes as jsNativeResponseCreateBytes,
     nativeResponseDetails as jsNativeResponseDetails,
@@ -49,10 +52,14 @@ function nativeResponseCreateBytes(body: Slice<uint8>, status: int32, statusText
     if (headerPairs === null) return jsNativeResponseCreateBytes(body, float64(status), statusText);
     return jsNativeResponseCreateBytes(body, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
-declare function nativeResponseCreateStream(
+function nativeResponseCreateStream(
     sequence: owned<AsyncSequence<uint8[]>>, blobType: string,
     status: int32, statusText: string, headerPairs: HeaderRecord[] | null
-): NativeResponse;
+): NativeResponse {
+    const stream = sourceStream(move(sequence));
+    if (headerPairs === null) return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText);
+    return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText, sendHeaderRecordList(headerPairs));
+}
 function nativeResponseRedirect(url: string, status: int32): NativeResponse {
     return jsNativeResponseRedirect(url, float64(status));
 }
@@ -68,7 +75,9 @@ async function nativeResponseReadChunk(response: NativeResponse): Task<ChunkResu
     const result = await jsNativeResponseReadChunk(response);
     return readChunkResult(result);
 }
-declare function nativeResponseTakeSequence(response: NativeResponse): AsyncSequence<uint8[]>;
+function nativeResponseTakeSequence(response: NativeResponse): AsyncSequence<uint8[]> {
+    return valuesOf(jsNativeResponseTakeSequence(response));
+}
 
 function resolveStatus(status: int32 | null): int32 {
     if (status === null) return 200;

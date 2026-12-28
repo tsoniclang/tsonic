@@ -20,6 +20,7 @@
         "fetch/validation",
         "streams/handles",
         "streams/model",
+        "streams/sequence",
         "subscriptions/handle",
         "subscriptions/report",
         "timers/handles",
