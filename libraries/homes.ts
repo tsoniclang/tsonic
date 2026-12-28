@@ -17,6 +17,9 @@ export class Home {
 // Breadth first traversal puts the shortest public path first. Preserve aliases.
 export class Homes {
     entries: Home[];
+    aliases: Map<string, string>;
+    members: Set<string>;
+    partial: boolean;
     names: Map<uint32, string>;
     modules: Set<string>;
     derives: Set<string>;
@@ -27,6 +30,9 @@ export class Homes {
 
     constructor(doc: Document, alias: string) {
         this.entries = [];
+        this.aliases = new Map<string, string>();
+        this.members = new Set<string>();
+        this.partial = false;
         this.derives = new Set<string>();
         this.redirects = new Map<string, string>();
         this.imported = new Map<string, string>();

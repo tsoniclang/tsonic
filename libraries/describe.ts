@@ -36,6 +36,7 @@ function selected(folder: string, module: string, requested: string[], reader: m
         return move(refused);
     }
     const modules: string[] = [module];
+    reader.folder = folder;
     let result = indexed(root, documentation(folder, root), modules, requested, reader);
     return result.remove(0);
 }
@@ -79,7 +80,20 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
     for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
     const doc = new Document(new Json(move(rows), offset));
     if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
-    const homes = new Homes(doc, root);
+    let homes = new Homes(doc, root);
+    homes.partial = reader.partial;
+    for (const name of reader.members) homes.members.add(name);
+    if (root !== "core" && doc.usesCoreAliases() && !reader.folder.isEmpty) {
+        const issue = reader.index(reader.folder, "core");
+        if (!issue.isEmpty) {
+            for (let i: uint32 = 0; i < result.count; i += 1) {
+                result[i].code = "RUST_LINK";
+                result[i].error = issue;
+            }
+            return move(result);
+        }
+        for (const entry of reader.aliases) homes.aliases.set(entry.key, entry.value);
+    }
     for (let i: uint32 = 0; i < result.count; i += 1) {
         inModule(result[i], doc, homes, requested);
         if (result[i].error.isEmpty) wrappers(result[i], reader.wrapperHomes);
@@ -112,6 +126,10 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
 
 export class Reader {
     tools: Tools;
+    folder: string;
+    aliases: Map<string, string>;
+    members: Set<string>;
+    partial: boolean;
     files: Set<string>;
     symbols: Set<string>;
     crates: Crate[];
@@ -131,6 +149,10 @@ export class Reader {
 
     constructor() {
         this.tools = new Tools();
+        this.folder = "";
+        this.aliases = new Map<string, string>();
+        this.members = new Set<string>();
+        this.partial = false;
         this.files = new Set<string>();
         this.symbols = new Set<string>();
         this.crates = [];
@@ -143,7 +165,7 @@ export class Reader {
         this.exposed = new Map<string, string>();
     }
 
-    private index(this: mut<Reader>, folder: string, root: string): string {
+    index(this: mut<Reader>, folder: string, root: string): string {
         if (this.inspected.has(root)) return "";
         let rows = documentation(folder, root);
         let lib = new Library(root);
@@ -154,6 +176,7 @@ export class Reader {
         if (doc.version !== "60") return "Invalid rustdoc version for " + root;
         const homes = new Homes(doc, root);
         homes.definitions(doc, this.definitions);
+        if (root === "core") doc.coreAliases(this.aliases);
         this.inspected.add(root);
         return "";
     }
@@ -301,7 +324,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
 
 function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Set<string>, written: mut<Set<string>>): void {
     for (const home of homes.entries) {
-        if (home.module === lib.module) { continue; }
+        if (home.module === lib.module && home.item !== 0) { continue; }
         const name = spelling(home.name);
         if (!types.has(home.path)) { continue; }
         if (home.item === 0 && homes.redirects.has(home.path) && written.add(name)) {

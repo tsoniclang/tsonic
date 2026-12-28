@@ -155,8 +155,14 @@ export class Forms {
             }
             return move(form);
         }
-        if (name === "Self" && this.owner.isEmpty) return missing("unbound Self");
-        return direct(name === "Self" ? this.owner : spelling(name), false);
+        if (name === "Self") return this.owner.isEmpty ? missing("unbound Self") : direct(this.owner, false);
+        const text = spelling(name);
+        for (const variable of this.bounds.names) if (variable === text) return direct(text, false);
+        const j: borrow<Json> = this.doc.json;
+        for (const param of j.children(j.get(j.get(this.parent, "generics"), "params"))) {
+            if (j.field(param, "name") === name && j.get(j.get(param, "kind"), "type") !== 0) return direct(text, false);
+        }
+        return missing("unbound implementation type " + name);
     }
 
     private reference(row: uint32, side: string): Form {
@@ -229,6 +235,8 @@ export class Forms {
     private path(row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const name = nativePath(this.doc, row);
+        const alias = this.doc.primitive(j.field(row, "id"), this.homes.aliases);
+        if (!alias.isEmpty) return primitive(alias, side);
         const builtin = runtime(name);
         if (!builtin.isEmpty) { return direct(builtin, builtin !== "Unknown" && builtin !== "Error"); }
         if (name === "alloc::string::String") { return new Form("string", "string"); }
@@ -251,6 +259,13 @@ export class Forms {
             if (value.waits) value.immediate = mode;
             else value.failure = mode;
             return move(value);
+        }
+        if (side === "result" && args.count === 0) {
+            const inner = this.doc.inner(this.doc.item(j.field(row, "id")));
+            if (j.key(inner) === "type_alias" && j.first(j.get(j.get(inner, "generics"), "params")) === 0) {
+                const actual = j.get(inner, "type");
+                if (nativePath(this.doc, j.get(actual, "resolved_path")) === "core::result::Result") return this.read(actual, side);
+            }
         }
         if (side === "result" && args.count === 1) {
             const scalarName = j.field(args[0], "primitive");
@@ -325,6 +340,7 @@ export class Forms {
                 continue;
             }
             const part = this.read(arg, "inner");
+            if (part.text === "void") return missing("unit type argument of " + name);
             if (!part.error.isEmpty || part.conversion !== "direct") { return missing("converted argument of " + name); }
             for (const path of part.dependencies) paths.add(path);
             parameters.add(part.text);

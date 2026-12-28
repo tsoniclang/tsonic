@@ -4,6 +4,7 @@ import { Forms, Form, inputText, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
+import { standardMembers } from "./standard";
 import { overload } from "./overloads";
 import { nativePath, spelling } from "./signatures";
 
@@ -37,6 +38,8 @@ function methods(doc: Document, homes: Homes, inner: uint32, traits: mut<Map<uin
             const row = doc.item(j.text(ref));
             if (j.key(doc.inner(row)) !== "function") { continue; }
             if (inherent && j.field(row, "visibility") !== "public") { continue; }
+            const name = j.field(row, "name");
+            if (homes.partial && name !== "new" && !homes.members.has(spelling(name))) continue;
             if (!inherent) {
                 const target = doc.item(j.field(trait, "id"));
                 const path = target === 0 ? nativePath(doc, trait) : homes.paths.get(target) ?? "";
@@ -57,6 +60,7 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
     for (const row of list) {
         if (!seen.add(j.field(row, "name"))) { repeated.add(j.field(row, "name")); }
     }
+    standardMembers(lib, doc, owner, type, seen);
     let groups = new Map<string, uint32>();
     let pending: Item[] = [];
     let direct = new Set<uint32>();
@@ -128,6 +132,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
 function setter(lib: mut<Library>, home: Home, type: string, name: string, form: Form): void {
     const path = home.path + "::" + name;
     let item = new Item(lib.instance, spelling(name), path + "#write", lib.instance + "::" + home.path);
+    item.requiresTypes(form.dependencies);
     const input = inputText(form);
     item.text = item.name + "(this: mut<" + type + ">, value: " + input + "): void;";
     item.link.path = path;
@@ -434,6 +439,7 @@ function iterator(lib: mut<Library>, forms: Forms, home: Home, type: string): vo
             const element = forms.read(j.get(forms.doc.inner(row), "type"), "inner");
             let item = new Item(lib.instance, "sequence", home.path + "#sequence", lib.instance + "::" + home.path);
             item.reason = element.error;
+            item.requiresTypes(element.dependencies);
             item.link.path = home.path;
             item.link.receiver = true;
             item.link.inputs.add("owned<" + type + ">");

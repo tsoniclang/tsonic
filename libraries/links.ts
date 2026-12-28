@@ -94,6 +94,7 @@ export class Item {
     facts: Fact[];
     link: Link;
     reason: string;
+    signature: string[] | null;
 
     constructor(instance: string, name: string, path: string, owner: string) {
         this.id = instance + "::" + path;
@@ -108,6 +109,7 @@ export class Item {
         this.facts = [];
         this.link = new Link(path);
         this.reason = "";
+        this.signature = null;
     }
 
     requiresTypes(this: mut<Item>, paths: string[]): void {
@@ -147,7 +149,15 @@ export class Omission {
     readonly owner: string;
     readonly name: string;
     readonly reason: string;
+    readonly signature: string[] | null;
     constructor(row: Item) {
+        const shape: borrow<string[] | null> = row.signature;
+        if (shape === null) this.signature = null;
+        else {
+            let inputs: string[] = [];
+            for (const text of shape) inputs.add(text);
+            this.signature = move(inputs);
+        }
         this.id = row.id;
         this.owner = row.owner;
         this.name = row.name;

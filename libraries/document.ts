@@ -16,6 +16,42 @@ export class Document {
         this.json = move(json);
     }
 
+    coreAliases(result: mut<Map<string, string>>): void {
+        const j: borrow<Json> = this.json;
+        for (const row of j.children(j.get(j.root, "index"))) {
+            const inner = this.inner(row);
+            if (j.key(inner) !== "type_alias" || j.field(row, "crate_id") !== "0") continue;
+            if (j.first(j.get(j.get(inner, "generics"), "params")) !== 0) continue;
+            const primitive = j.field(j.get(inner, "type"), "primitive");
+            if (!primitive.isEmpty) result.set(this.canonical(j.field(row, "id")), primitive);
+        }
+    }
+
+    usesCoreAliases(): boolean {
+        const j: borrow<Json> = this.json;
+        for (const row of j.children(j.get(j.root, "paths"))) {
+            if (j.field(row, "kind") !== "type_alias") continue;
+            if (j.text(j.first(j.get(row, "path"))) === "core") return true;
+        }
+        return false;
+    }
+
+    primitive(id: string, aliases: Map<string, string>): string {
+        const j: borrow<Json> = this.json;
+        let current = id;
+        let visited = new Set<string>();
+        while (!current.isEmpty && visited.add(current)) {
+            const inner = this.inner(this.item(current));
+            if (inner === 0) return aliases.get(this.canonical(current)) ?? "";
+            if (j.key(inner) !== "type_alias" || j.first(j.get(j.get(inner, "generics"), "params")) !== 0) return "";
+            const target = j.get(inner, "type");
+            const scalar = j.field(target, "primitive");
+            if (!scalar.isEmpty) return scalar;
+            current = j.field(j.get(target, "resolved_path"), "id");
+        }
+        return "";
+    }
+
     item(id: string): uint32 { return this.index.get(id) ?? 0; }
     inner(item: uint32): uint32 { return this.json.first(this.json.get(item, "inner")); }
     kind(id: string): string { return this.json.field(this.paths.get(id) ?? 0, "kind"); }

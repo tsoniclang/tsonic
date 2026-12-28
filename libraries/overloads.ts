@@ -62,11 +62,29 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
     return args.join(", ");
 }
 
+// Retain a conservative call shape even if the return or a bound has no form.
+function signature(forms: Forms, sig: uint32): string[] | null {
+    const j: borrow<Json> = forms.doc.json;
+    if (j.field(sig, "is_c_variadic") === "true") return null;
+    let inputs: string[] = [];
+    for (const pair of j.children(j.get(sig, "inputs"))) {
+        if (j.text(j.first(pair)) === "self") continue;
+        const input = forms.read(parameter(j, pair), "input");
+        const text = input.text;
+        const plain = text === "string" || text === "boolean" || text === "int8" || text === "int16" ||
+            text === "int32" || text === "int64" || text === "uint8" || text === "uint16" || text === "uint32" ||
+            text === "uint64" || text === "float32" || text === "float64";
+        inputs.add(input.error.isEmpty && plain ? text : "");
+    }
+    return move(inputs);
+}
+
 export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
     const j: borrow<Json> = forms.doc.json;
     const fn = forms.doc.inner(row);
     const sig = j.get(fn, "sig");
     const header = j.get(fn, "header");
+    item.signature = signature(forms, sig);
     if (j.field(sig, "is_c_variadic") === "true") { item.reason = "C variadic input"; return; }
     if (!forms.bounds.error.isEmpty) { item.reason = forms.bounds.error; return; }
     if (!forms.loans.error.isEmpty) { item.reason = forms.loans.error; return; }

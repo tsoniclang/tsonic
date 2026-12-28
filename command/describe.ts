@@ -1,8 +1,8 @@
-import { Answer } from "@command/project/answer";
+import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
 import { mismatch } from "../libraries/cargo";
 import { Reader } from "../libraries/describe";
-import { Fact, Item, Library } from "../libraries/links";
+import { Fact, Item, Library, Omission } from "../libraries/links";
 import { handbook } from "./project";
 
 function state(answer: mut<Answer>, id: string, fact: Fact): void {
@@ -21,6 +21,18 @@ function declare(answer: mut<Answer>, item: Item): void {
     else if (!item.owner.isEmpty) answer.member(item.id, item.path, item.text);
     else answer.item(item.id, item.name, item.path, item.text);
     for (const fact of item.facts) state(answer, item.id, fact);
+}
+
+function omit(answer: mut<Answer>, row: Item | Omission, reason: string): void {
+    const owner = row.owner.isEmpty ? null : row.owner;
+    const signature: borrow<string[] | null> = row.signature;
+    if (signature === null) return answer.omit(row.id, owner, row.name, reason);
+    let inputs: OmittedInput[] = [];
+    for (const text of signature) {
+        const types: OmittedType[] = [new OmittedType(text.isEmpty ? null : text, [], [])];
+        inputs.add(new OmittedInput(move(types)));
+    }
+    answer.omitCall(row.id, owner, row.name, inputs, reason);
 }
 
 function reference(answer: mut<Answer>, name: string, id: string, exported: boolean): void {
@@ -185,11 +197,11 @@ class Sources {
                 if (!item.owner.isEmpty && omissions.has(item.owner)) continue;
                 const issue = omissions.get(item.id);
                 if (issue === null) declare(answer, item);
-                else answer.omit(item.id, item.owner.isEmpty ? null : item.owner, item.name, issue);
+                else omit(answer, item, issue);
             }
             for (const omitted of lib.omissions) {
                 if (!omitted.owner.isEmpty && omissions.has(omitted.owner)) continue;
-                answer.omit(omitted.id, omitted.owner.isEmpty ? null : omitted.owner, omitted.name, omitted.reason);
+                omit(answer, omitted, omitted.reason);
             }
             for (const row of lib.references) {
                 if (!omissions.has(row.id)) reference(answer, row.name, row.id, row.exported);
@@ -213,6 +225,8 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     if (question.library && question.uses.count === 0) return;
     const reason = mismatch(question.folder, reader.files);
     if (reason !== null) return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
+    reader.partial = true;
+    for (const name of question.members) reader.members.add(name);
     let sources = new Sources();
     for (const use of question.uses) {
         if (use.names.count === 0) sources.ask(use.folder, use.specifier, "");
