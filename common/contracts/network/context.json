@@ -1,0 +1,10 @@
+{
+    "makeRoom": {
+        "inputs": [{"name": "pool", "type": "NativePool", "mode": "read", "escapes": false}, {"name": "active", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

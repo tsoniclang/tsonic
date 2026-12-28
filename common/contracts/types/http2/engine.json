@@ -1,0 +1,10 @@
+{
+    "NativeEvent": {
+        "declaration": "declare class NativeEvent implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"NativeEvent": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeEvent.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    },
+    "NativeSession": {
+        "declaration": "declare class NativeSession implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"NativeSession": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeSession.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    }
+}

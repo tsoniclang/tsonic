@@ -1,0 +1,10 @@
+{
+    "httpDate": {
+        "inputs": [],
+        "result": "string",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

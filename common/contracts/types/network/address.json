@@ -1,0 +1,6 @@
+{
+    "NativeAddress": {
+        "declaration": "declare class NativeAddress implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"NativeAddress": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeAddress.constructor": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []}}
+    }
+}

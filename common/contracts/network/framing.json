@@ -1,0 +1,10 @@
+{
+    "asciiRun": {
+        "inputs": [{"name": "data", "type": "Slice<uint8>", "mode": "read", "escapes": false}, {"name": "mark", "type": "uint8", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    }
+}
