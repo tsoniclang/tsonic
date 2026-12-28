@@ -1,0 +1,105 @@
+import { size_of, zeroed } from "std::mem";
+import { Ipv4Addr, Ipv6Addr } from "std::net";
+import {
+    AF_INET, AF_INET6, AF_UNIX, AF_UNSPEC, htons, ntohs, htonl, ntohl, memcpy,
+    sockaddr_in, sockaddr_in6, sockaddr_un, sockaddr_storage, sa_family_t, c_char
+} from "libc";
+import { OS } from "std::env::consts";
+import { Address } from "./types";
+
+export function domain(family: int32, lookup: boolean): int32 {
+    if (family === 4) return AF_INET;
+    if (family === 6) return AF_INET6;
+    if (family === 0) return lookup ? AF_UNSPEC : AF_UNIX;
+    throw new Error("EAFNOSUPPORT: Invalid address family");
+}
+
+export type NativeAddress = {
+    value: sockaddr_in | sockaddr_in6 | sockaddr_un,
+    length: uint32
+};
+
+function unixName(text: string): NativeAddress {
+    const bytes = text.toBytes();
+    const abstractName = text.startsWith("\x00");
+    if (bytes.count === 0 || (!abstractName && text.contains("\x00"))) {
+        throw new Error("EINVAL: Invalid Unix socket name");
+    }
+    if (abstractName && OS !== "linux") throw new Error("EAFNOSUPPORT: Abstract socket name");
+    let value = unsafe(() => zeroed<sockaddr_un>());
+    const capacity = value.sun_path.count;
+    if (bytes.count > capacity || (!abstractName && bytes.count === capacity)) {
+        throw new Error("ENAMETOOLONG: Unix socket name");
+    }
+    const header = uint32(size_of<sockaddr_un>()) - capacity;
+    const length = header + bytes.count + (abstractName ? 0 : 1);
+    value.sun_family = sa_family_t(AF_UNIX);
+    if (OS === "macos") value.sun_len = uint8(length);
+    for (let i: uint32 = 0; i < bytes.count; i += 1) value.sun_path[i] = c_char(bytes[i]);
+    return { value: move(value), length };
+}
+
+export function nativeAddress(address: Address): NativeAddress {
+    if (address.family === 0) return unixName(address.text);
+    if (address.family === 4) {
+        let value = unsafe(() => zeroed<sockaddr_in>());
+        const length = uint32(size_of<sockaddr_in>());
+        value.sin_family = sa_family_t(AF_INET);
+        if (OS === "macos") value.sin_len = uint8(length);
+        value.sin_port = htons(address.port);
+        value.sin_addr.s_addr = htonl(Ipv4Addr.from_str(address.text).to_bits());
+        return { value: move(value), length };
+    }
+    if (address.family !== 6) throw new Error("EAFNOSUPPORT: Invalid IP family");
+    let value = unsafe(() => zeroed<sockaddr_in6>());
+    const length = uint32(size_of<sockaddr_in6>());
+    value.sin6_family = sa_family_t(AF_INET6);
+    if (OS === "macos") value.sin6_len = uint8(length);
+    value.sin6_port = htons(address.port);
+    value.sin6_addr.s6_addr = Ipv6Addr.from_str(address.text).octets();
+    value.sin6_scope_id = address.scope;
+    return { value: move(value), length };
+}
+
+export function storageSize(): uint32 { return uint32(size_of<sockaddr_storage>()); }
+
+function badLength(): never { throw new Error("EINVAL: Invalid socket address length"); }
+
+export function addressFrom(storage: sockaddr_storage, length: uint32): Address {
+    if (length < 2 || length > storageSize()) return badLength();
+    const family = int32(storage.ss_family);
+    if (family === AF_INET) {
+        const size = size_of<sockaddr_in>();
+        if (uint64(length) < size) return badLength();
+        let ip = unsafe(() => zeroed<sockaddr_in>());
+        unsafe(() => { memcpy(ip, storage, size); });
+        const text = Ipv4Addr.from_bits(ntohl(ip.sin_addr.s_addr)).to_string();
+        return new Address(4, text, ntohs(ip.sin_port), 0);
+    }
+    if (family === AF_INET6) {
+        const size = size_of<sockaddr_in6>();
+        if (uint64(length) < size) return badLength();
+        let ip = unsafe(() => zeroed<sockaddr_in6>());
+        unsafe(() => { memcpy(ip, storage, size); });
+        const text = Ipv6Addr.from(ip.sin6_addr.s6_addr).to_string();
+        return new Address(6, text, ntohs(ip.sin6_port), ip.sin6_scope_id);
+    }
+    if (family !== AF_UNIX) throw new Error("EAFNOSUPPORT: Unknown socket family");
+    let local = unsafe(() => zeroed<sockaddr_un>());
+    const size = uint32(size_of<sockaddr_un>());
+    const header = size - local.sun_path.count;
+    // Linux may append a zero just past a full pathname on output.
+    if (length < header || length > size + 1) return badLength();
+    const used = length > size ? size : length;
+    unsafe(() => { memcpy(local, storage, uint64(used)); });
+    const abstractName = OS === "linux" && used > header && local.sun_path[0] === 0;
+    let bytes: uint8[] = [];
+    for (let i: uint32 = 0; i < used - header; i += 1) {
+        const byte = uint8(local.sun_path[i]);
+        if (byte === 0 && !abstractName) break;
+        bytes.add(byte);
+    }
+    const text = string.fromBytes(bytes);
+    if (text === null) throw new Error("EINVAL: Unix socket name is not UTF-8");
+    return new Address(0, text, 0, 0);
+}
