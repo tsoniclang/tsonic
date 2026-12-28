@@ -7,7 +7,8 @@ import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { late, nesting, Site, type Original, type Nesting } from "@program/reads/nesting";
-import type { OperationId, Operation } from "@core/operations/operation";
+import type { Action } from "@core/bodies/release";
+import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
 import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compute";
 import { Advance, Choose, Produce } from "@core/operations/control";
 import { Widen } from "@core/operations/build";
@@ -16,9 +17,9 @@ import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
-import { usePut, type Use, type Verified } from "@core/bodies/verified";
+import { Callee, usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
-import { InputSlot, type Slot } from "@core/storage/slot";
+import { InputSlot, isLocal, type Slot } from "@core/storage/slot";
 import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
@@ -88,7 +89,7 @@ class Operands {
     }
 
     // An address operand needs its own storage. A use of the referent
-    // alone can share an unchanged parameter binding.
+    // alone can share the original fixed place.
     visit(this: mut<Operands>, code: Verified, use: Use): void {
         const subject = use.subject;
         if (is<Id<Slot>>(subject) && !use.action.same(usePut)) this.addresses.replace(subject.position, 1);
@@ -102,8 +103,25 @@ class Operands {
     }
 }
 
+// The call may observe the original place. Moving the intermediate
+// address also needs a placement from the Copy to this exact Borrow.
+function forwarding(code: Verified, answers: Nesting, loan: OperationId, source: Original): boolean {
+    if (source.via.count !== 1 || !answers.via(source.via, 0).same(loan) || code.fails(source.copy)) return false;
+    const uses = code.uses(loan);
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = code.use(code.at(uses, i));
+        const at = answers.at(new Site(loan, use.order));
+        if (at !== null && at.here && at.producer.same(source.copy)) return true;
+    }
+    return false;
+}
+
 function inputs(code: Verified, answers: Nesting, layout: Layout, body: uint32, slots: mut<Operands>): Uint32Vector {
     let sites = zeros(code.body.operationCount());
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const uses = code.uses(new Id<Action>(i));
+        for (let j: uint32 = 0; j < uses.count; j += 1) slots.visit(code, code.use(code.at(uses, j)));
+    }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
         if (is<Call>(operation) && is<Id<InstanceKey>>(operation.target)
@@ -137,6 +155,9 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, body: uint32, 
                 continue;
             }
             sites.replace(producer.position, id.position + 1);
+            const source = at.original;
+            if (address && source !== null && is<Callee>(read.recipient) && read.until.count === 0
+                && forwarding(code, answers, producer, source)) sites.replace(source.copy.position, producer.position + 1);
         }
     }
     return move(sites);
@@ -211,15 +232,38 @@ export class Uses {
         return false;
     }
 
-    parameter(code: Verified, row: Borrow): boolean {
-        if (!row.access.mutable() || this.slots.addresses.at(row.result.position) !== 0) return false;
-        if (!this.fillers.waits(row.result)) return false;
-        const place = code.body.place(row.place);
-        const root = place.root;
-        if (!is<Id<Slot>>(root) || !this.fillers.original(root)) return false;
+    // A fixed place is either the complete local or a field path from
+    // that local or a stable input. A stored address is a different use.
+    fixed(program: Program, code: Verified, id: OperationId): Id<Slot> | null {
+        const row = code.body.row(id).operation;
+        if (is<Borrow>(row)) {
+            if (this.slots.addresses.at(row.result.position) !== 0 || !this.fillers.waits(row.result)) return null;
+        } else if (is<Copy>(row)) {
+            if (!this.original(row.result.position) || !this.nested(id)) return null;
+            const borrow = this.consumers.at(id.position) - 1;
+            const index = this.consumers.at(borrow);
+            if (index === 0) return null;
+            const call = code.body.row(new Id<OperationRow>(index - 1)).operation;
+            if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) return null;
+            const form = program.instance(call.target).form;
+            if (form.waits || form.yields) return null;
+        } else return null;
+        const path = code.body.place(is<Borrow>(row) ? row.place : row.place);
+        const root = path.root;
+        if (!is<Id<Slot>>(root)) return null;
         const slot = code.body.slot(root);
-        if (!is<InputSlot>(slot.role) || !slot.content.mutable()) return false;
-        return place.steps.count === 1 && is<TargetStep>(code.body.step(code.body.at(place.steps, 0)));
+        const input = is<InputSlot>(slot.role);
+        if (!input && !isLocal(slot)) return null;
+        if (input && !this.fillers.original(root)) return null;
+        let first: uint32 = 0;
+        if (!slot.content.owned()) {
+            if (!input || path.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(path.steps, 0)))) return null;
+            first = 1;
+        }
+        for (let i = first; i < path.steps.count; i += 1) {
+            if (!is<FieldStep>(code.body.step(code.body.at(path.steps, i)))) return null;
+        }
+        return root;
     }
 
     measured(position: uint32): boolean { return this.slots.measured.at(position) !== 0; }

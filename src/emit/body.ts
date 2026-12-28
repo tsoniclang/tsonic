@@ -24,6 +24,7 @@ import { is, move, type origins, type owned, type borrow, type mut, type uint32 
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { Assign, FilledObject, EmptyObject, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, type Statement } from "../tree/statement.js";
+import { Address } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -150,11 +151,12 @@ export class Writer {
         const errors = is<Call>(op) && this.ending.inputs.at(id.position) === 2 && !code.fails(id)
             ? this.ending.shortened(id) : starts(code, id, wayFailed);
         const failed = this.ending.block(tree, errors, false);
-        const parameter = is<Borrow>(op) && program.types.kind(code.body.place(op.place).type).numeric()
-            && !this.frame.waits && !this.frame.yields && this.frame.uses.parameter(code, op);
-        if (failed === null && is<Assign>(action) && (parameter || this.frame.uses.nested(id)) && !tree.bindings.at(action.target).manual) {
-            tree.substitute(action.target, action.value);
-            return;
+        if (failed === null && is<Assign>(action) && !tree.bindings.at(action.target).manual) {
+            const value = tree.expressions.at(action.value);
+            if (is<Address>(value) && this.fixed(tree, program, code, id) || !is<Copy>(op) && this.frame.uses.nested(id)) {
+                tree.substitute(action.target, action.value);
+                return;
+            }
         }
         const output = tree.addStatement(action);
         if (failed === null) {
@@ -164,6 +166,13 @@ export class Writer {
             const completes = starts(code, id, wayCompleted).count() !== 0;
             out.append(tree.addStatement(new Guarded(output, failed, completes)));
         }
+    }
+
+    private fixed(tree: Tree, program: Program, code: Verified, id: OperationId): boolean {
+        const root = this.frame.uses.fixed(program, code, id);
+        if (root === null || this.frame.building(root)) return false;
+        const binding = tree.bindings.at(this.frame.name(root));
+        return !binding.manual && binding.capture === null;
     }
 
     private operation(tree: mut<Tree>, program: Program, code: Verified, id: OperationId): Statement | Refusal | null {
