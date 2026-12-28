@@ -63,6 +63,7 @@ function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
 
 // How a program is represented in Mojo. It is computed once, before any body is emitted.
 export class Layout {
+    readonly selected: borrow<Selection, selection>;
     readonly demand: borrow<DemandIndex, selection>;
     readonly bodies: borrow<BodyList, selection>;
     readonly contents: borrow<TypeContents, selection>;
@@ -84,6 +85,7 @@ export class Layout {
     readonly native: NativeCalls;
 
     constructor(program: Program, selection: Selection, externals: owned<NativeCalls>) {
+        this.selected = selection;
         const bodies: borrow<BodyList> = selection.bodies;
         let environments = new Environments(program, selection);
         const places = placesOf(program.types.count(), selection.contents);
@@ -129,7 +131,10 @@ export class Layout {
 
     // Whether a body has the loop of its thread as an input: it can start a task, calls code that it does not know, or reads a
     // constant that the loop keeps.
-    looped(body: uint32): boolean { return this.tasks.body(body) || this.kept.body(body); }
+    looped(body: uint32): boolean {
+        // Older providers still carry frame constants and task state on the loop.
+        return this.selected.needsExecutor(body) || this.tasks.body(body) || this.kept.body(body);
+    }
     // The same for a call of a value of this function type, and of a function that an interface asks for.
     valueLooped(type: TypeId): boolean { return this.tasks.value(type) || this.kept.value(type); }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {

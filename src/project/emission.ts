@@ -1,3 +1,5 @@
+import { validDriverIds } from "@program/rows/driver";
+import { applicationEntry } from "../emit/adapters/driver.js";
 import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { FailurePlan } from "@program/targets/selection/failure";
@@ -154,6 +156,9 @@ function checkSubscriptions(order: OutputOrder, names: OutputNames): Refusal | n
 
 export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null, executor: ExecutorPlan | null, idle: InstanceId | null): MojoEmission {
     const selection: borrow<Selection> = order.selection;
+    if (!validDriverIds(selection.driver, program.instances(), program.externals())) {
+        return refused(new Refusal("MOJO_LINK", "Driver id outside the selected program", null));
+    }
     const entries: borrow<List<Entry>> = selection.entries;
     const functions = selectLinks(program, order, options.links);
     if (is<Refusal>(functions)) return refused(functions);
@@ -190,16 +195,26 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (frames !== null) appendRow(files, new MojoFile(filePath(framesModule), frames));
     const exports = describe(program, layout, names, entries);
     if (program.main !== null) {
-        const main = rowAt(exports, 0);
-        const instance = program.instance(rowAt(entries, 0).instance);
-        const looped = layout.looped(layout.bodies.instance(rowAt(entries, 0).instance));
-        const place = placeText(program, instance.origin);
-        const driver = names.driver;
-        const start = driver === null ? main : new MojoExport(new ExportName(main.root, main.name), main.module, driver.start, true, false);
-        appendRow(files, startModule(new Entrance(start, looped, steps, retires, place)));
+        appendRow(files, application(program, layout, names, rowAt(exports, 0), steps, retires));
     }
     let paths = createList<string>();
     for (let position: uint32 = 0; position < rowCount(files); position += 1) appendRow(paths, rowAt(files, position).path);
     const manifest = new MojoManifest(program.main !== null, move(paths), move(exports), definitions(program, layout.contents, names, visible));
     return new MojoEmission(new MojoProject(move(files), move(manifest)), null);
+}
+
+function application(program: Program, layout: Layout, names: OutputNames, main: MojoExport, steps: boolean, retires: boolean): MojoFile {
+    const selection = layout.selected;
+    const entry = applicationEntry(selection.driver, rowAt(selection.entries, 0).instance);
+    const instance = program.instance(entry);
+    const index = layout.bodies.instance(entry);
+    const looped = selection.driver.start !== null ? selection.needsExecutor(index) : layout.looped(index);
+    const place = placeText(program, instance.origin);
+    const driver = names.driver;
+    const name = new ExportName(main.root, main.name);
+    let start = main;
+    if (selection.driver.start !== null) {
+        start = new MojoExport(name, names.modules.path(instance.module), names.instance(entry), raises(instance.code), false);
+    } else if (driver !== null) start = new MojoExport(name, main.module, driver.start, true, false);
+    return startModule(new Entrance(start, looped, steps, retires, place));
 }

@@ -8,7 +8,7 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut } from "@platform/core";
 import { type Carrier, UnsafeCell } from "@types/rows/carrier";
 import { type RuntimeName, runtimeAccesscell, runtimeCheckedscalar, runtimeEditslot, runtimeEndvalue,
-    runtimeExclusivecell, runtimeFromnative, runtimeInspectcell, runtimeMakefailure, runtimeOpencell,
+    runtimeExclusivecell, runtimeExchangeplace, runtimeFromnative, runtimeInspectcell, runtimeMakefailure, runtimeOpencell,
     runtimePutslot, runtimeReadslot, runtimeSlideslots, runtimeSlotcount, runtimeTakeslot, runtimeTransferslots } from "../../runtime/catalog.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { type ExpressionId, invoke1, typeValue } from "../frame/expression.js";
@@ -19,9 +19,14 @@ import { input, plainCall } from "../slots/operand.js";
 import { carrierType } from "../types/carrier.js";
 import { armOut } from "../values/arm.js";
 import { codeUnit } from "../values/text.js";
-import { exchange } from "./call.js";
 import { machineList, part } from "./list.js";
 import { wordCall } from "./word.js";
+
+export function exchange(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+    const place = input(frame, source, operation, 0);
+    const next = input(frame, source, operation, 1);
+    return runtimeCall2(frame.link, runtimeExchangeplace, place, next);
+}
 
 export function storageName(row: Storage): RuntimeName {
     const action = row.action;

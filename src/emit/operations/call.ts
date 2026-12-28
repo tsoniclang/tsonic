@@ -1,3 +1,5 @@
+import { MachineTarget, cloneOf } from "@core/operations/machine";
+import { machineCall, exchange } from "./machine.js";
 import { positionType } from "../values/position.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -7,7 +9,7 @@ import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { builtError, builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
-import { runtimeExchangeplace, runtimeLendmut, runtimeMakefailure } from "../../runtime/catalog.js";
+import { runtimeLendmut, runtimeMakefailure } from "../../runtime/catalog.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign } from "../../tree/statement.js";
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
@@ -130,12 +132,6 @@ function failure(frame: mut<Frame>, source: Source, operation: Call, id: Operati
     return runtimeCall2(frame.link, runtimeMakefailure, text, place);
 }
 
-export function exchange(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
-    const place = input(frame, source, operation, 0);
-    const next = input(frame, source, operation, 1);
-    return runtimeCall2(frame.link, runtimeExchangeplace, place, next);
-}
-
 function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
     const built = target.operation;
     const family = built.family;
@@ -151,6 +147,15 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
 
 export function call(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
     const target = operation.target;
+    if (is<MachineTarget>(target)) {
+        const clone = cloneOf(target.operation);
+        const layout = source.layout;
+        const needs = clone !== null && layout.selected.needsExecutor(layout.bodies.instance(clone));
+        // S1 publishes calls without the S7 carrier query. Only rows with
+        // no carrier can reach this entry in S1. SA passes its explicit row.
+        const value = machineCall(frame, source, id, operation, target, null, needs);
+        return finish(frame, source, variables, id, value);
+    }
     if (is<BuiltInTarget>(target)) {
         const value = builtIn(frame, source, id, operation, target);
         if (value !== null) finish(frame, source, variables, id, value);
