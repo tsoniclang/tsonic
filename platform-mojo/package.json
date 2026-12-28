@@ -13,6 +13,9 @@
         "src",
         "tsonic.json"
     ],
+    "dependencies": {
+        "@tsonic/service": "0.3.0"
+    },
     "scripts": {
         "check:native": "node ../test/architecture/native-files.test.mjs",
         "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
