@@ -70,8 +70,7 @@ export class ListInputs {
         result.viewItem = item;
         result.view = read && is<InputSlot>(slot.role);
         result.block = !read;
-        result.smallElement = type.smallElement;
-        result.textElement = type.textElement;
+        result.include(type);
         return result;
     }
 }

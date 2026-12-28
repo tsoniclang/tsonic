@@ -16,7 +16,13 @@ export class Type implements ImplicitlyCopyable {
     writableView: boolean;
     viewItem: string;
     borrowed: boolean;
-    elementHandle: string;
+    shared: boolean;
+    mutex: boolean;
+    nestedBlock: boolean;
+    nestedTable: boolean;
+    nestedTask: boolean;
+    nestedSequence: boolean;
+    nestedBinding: boolean;
     policy: uint32 | null;
     retainedElement: boolean;
     textElement: boolean;
@@ -35,6 +41,21 @@ export class Type implements ImplicitlyCopyable {
     separate: boolean;
     address: boolean;
     small(): boolean { return this.keyword === "BFloat" || this.keyword === "global::System.Half"; }
+    // Carry the dependencies of the entire argument even when the only
+    // occurrence is in a field of another closed type.
+    include(this: mut<Type>, part: Type): void {
+        this.shared = this.shared || part.shared || (part.handle !== "" && part.handle !== "Atomic");
+        this.mutex = this.mutex || part.mutex || part.handle === "Mutex" || part.handle === "Guard";
+        this.nestedBlock = this.nestedBlock || part.nestedBlock || part.block || part.view;
+        this.nestedTable = this.nestedTable || part.nestedTable || part.table;
+        this.nestedTask = this.nestedTask || part.nestedTask || part.runner !== "";
+        this.nestedSequence = this.nestedSequence || part.nestedSequence || part.item !== "";
+        this.nestedBinding = this.nestedBinding || part.nestedBinding || part.keyword === "Binding";
+        this.textKey = this.textKey || part.textKey;
+        this.textElement = this.textElement || part.textElement || part.keyword === "Text";
+        this.smallElement = this.smallElement || part.smallElement || part.small();
+    }
+
     constructor(keyword: string) {
         this.keyword = keyword;
         this.runner = "";
@@ -60,7 +81,13 @@ export class Type implements ImplicitlyCopyable {
         this.viewItem = "";
         this.borrowed = false;
         this.textElement = false;
-        this.elementHandle = "";
+        this.shared = false;
+        this.mutex = false;
+        this.nestedBlock = false;
+        this.nestedTable = false;
+        this.nestedTask = false;
+        this.nestedSequence = false;
+        this.nestedBinding = false;
         this.retainedElement = false;
         this.smallElement = false;
         this.indirect = false;

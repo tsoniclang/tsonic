@@ -226,6 +226,7 @@ class Nodes {
 function stackView(type: Type): Type {
     const kind = type.writableView ? "Span" : "ReadOnlySpan";
     let result = new Type(`global::System.${kind}<${type.viewItem}>`);
+    result.include(type);
     result.view = true;
     result.viewItem = type.viewItem;
     result.writableView = type.writableView;

@@ -71,3 +71,10 @@ export async function main(): Task<void> {
     assert.doesNotMatch(code, /finally\s*\{\s*\}|\bcase\d+\s*=/);
     assert.match(code, /\bReady\d+\(/);
 });
+
+test("rest text joins accept an empty span and multiple elements", () => {
+    run(`function lines(...items: Slice<string>): string { return items.join("/"); }
+export function main(): void {
+    if (lines() !== "" || lines("a", "b") !== "a/b") throw new Error("join");
+}`);
+});

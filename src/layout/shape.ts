@@ -201,7 +201,7 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const storage = count === null ? "" : wide(shapes, id) ? `, ${item.keyword}[]` : `, V${count}<${item.keyword}>`;
     let result = new Type(`${owner}.${className(row.name)}<${item.keyword}${storage}>`);
     result.retained = wide(shapes, id);
-    result.smallElement = item.small();
+    result.include(item);
     return result;
 }
 
@@ -268,9 +268,7 @@ export function taskType(shapes: Shapes, type: TypeId): Type | null {
     result.policy = part.handle === "" ? part.policy : null;
     result.retained = true;
     result.moveOnly = true;
-    result.textElement = part.keyword === "Text" || part.textElement;
-    result.smallElement = part.small() || part.smallElement;
-    result.elementHandle = part.handle;
+    result.include(part);
     return result;
 }
 
@@ -287,7 +285,6 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
     const part = elementType(shapes, element);
     if (part === null || part.handle === "Guard" || part.keyword === "void") return null;
     const view = kind.same(kindSlice) && !backing;
-    const text = part.keyword === "Text";
     const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
     const storage = count !== null && shapes.table.placement.at(type.position) === 0 &&
         (shapes.table.addressed.inline.has(type.position) || fits(shapes, element, count)) ? `V${count}<${part.keyword}>` : "";
@@ -299,13 +296,11 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
     result.inlineStorage = storage;
     result.emptyArray = count !== null && count === 0;
     result.policy = part.handle === "" ? part.policy : null;
-    result.textElement = text || part.textElement;
-    result.elementHandle = part.handle === "" ? part.elementHandle : part.handle;
+    result.include(part);
     result.retainedElement = part.storage();
     result.block = !view;
     result.view = view;
     result.viewItem = part.keyword;
-    result.smallElement = part.small() || part.smallElement;
     return result;
 }
 
@@ -335,12 +330,10 @@ export function tableType(shapes: Shapes, type: TypeId): Type | null {
     const items = policy(value);
     let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${keys}, ${items}>`);
     result.policy = value.handle === "" ? value.policy : null;
-    result.elementHandle = value.handle;
     result.retainedElement = value.storage();
-    result.textElement = value.keyword === "Text" || value.textElement;
+    result.include(value);
     result.table = true;
-    result.textKey = text;
-    result.smallElement = value.small() || value.smallElement;
+    result.textKey = text || result.textKey;
     return result;
 }
 
@@ -369,7 +362,6 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
         atomic.atomic = part.keyword;
         return atomic;
     }
-    const text = part.keyword === "Text";
     const items = policy(part);
     const retained = nativeBlock(shapes, type);
     const policyArgument = kind.same(kindWeak) || (retained && !kind.same(kindGuard));
@@ -379,8 +371,7 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
     result.retained = retained;
     result.policy = part.policy;
     result.retainedElement = part.storage();
-    result.smallElement = part.small();
-    result.textElement = text || part.textElement;
+    result.include(part);
     return result;
 }
 

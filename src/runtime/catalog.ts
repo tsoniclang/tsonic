@@ -111,19 +111,19 @@ export class Runtime {
             this.addresses = true;
             this.text = true;
         }
-        if (type.runner !== "") this.tasks = true;
-        if (type.item !== "") this.sequences = true;
-        if (type.keyword === "Binding") this.bindings = true;
+        if (type.runner !== "" || type.nestedTask) this.tasks = true;
+        if (type.item !== "" || type.nestedSequence) this.sequences = true;
+        if (type.keyword === "Binding" || type.nestedBinding) this.bindings = true;
         if (type.keyword === "Hit" || type.keyword === "Pattern") this.pattern();
         if (type.keyword === "Position") {
             this.positions = true;
             this.text = true;
         }
         if (type.keyword === "Text") this.text = true;
-        const handle = type.handle !== "" ? type.handle : type.elementHandle;
-        if (handle !== "" && handle !== "Atomic") this.shared = true;
-        if (handle === "Mutex" || handle === "Guard") this.mutex = true;
-        if (type.table) this.tables = true;
+        const handle = type.handle;
+        if (type.shared || (handle !== "" && handle !== "Atomic")) this.shared = true;
+        if (type.mutex || handle === "Mutex" || handle === "Guard") this.mutex = true;
+        if (type.table || type.nestedTable) this.tables = true;
         if (type.textElement) {
             this.textItems = true;
             this.text = true;
@@ -135,7 +135,7 @@ export class Runtime {
         if (type.keyword === "UnionLoan") this.addresses = true;
         if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
-        if (type.block || type.view) this.collections = true;
+        if (type.block || type.view || type.nestedBlock) this.collections = true;
         if (type.smallElement || type.small()) this.small = true;
     }
 
