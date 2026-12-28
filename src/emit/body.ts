@@ -271,7 +271,7 @@ export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Rout
         if (after !== null) return after;
     }
     if (mark.same(rootScope()) && routine.returns.count !== 0) {
-        routine.add(new Unreachable());
+        routine.requireExit();
         for (let slot: uint32 = 0; slot < routine.slots.count; slot += 1) {
             if (!routine.returns.has(slot)) continue;
             routine.add(new Label(slot, giveResult));
@@ -306,7 +306,7 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
         if (failure) routine.leave();
         if (routine.makers.count !== 0) round(routine, id);
         if (!completes) {
-            if (!leaves) routine.add(new Unreachable());
+            if (!leaves) routine.requireExit();
             break;
         }
         edge(frame, id, wayCompleted, routine);

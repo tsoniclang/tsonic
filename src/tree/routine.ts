@@ -1,6 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import { Line, type Round, type Statement, type Condition, If } from "./statement.js";
+import { Line, type Round, type Statement, type Condition, If, Switch, Try, Guard,
+    Storage, Raise, Return, Passage, Goto, Continue, Break, Unreachable } from "./statement.js";
 import type { Type } from "./type.js";
 
 // Blocks alone determine execution order. Node identities remain stable
@@ -9,10 +10,12 @@ export class Block {
     readonly parent: uint32;
     nodes: uint32[];
     work: boolean;
+    terminal: boolean;
     constructor(parent: uint32) {
         this.parent = parent;
         this.nodes = [];
         this.work = false;
+        this.terminal = false;
     }
 }
 
@@ -95,7 +98,39 @@ export class Routine {
 
     leave(this: mut<Routine>): void {
         if (this.current === 0) throw new Error("Cannot leave the method root");
+        const terminal = this.endsHere();
+        this.blocks[this.current].terminal = terminal;
         this.current = this.blocks[this.current].parent;
+    }
+
+    // A closed child has a definite CLR transfer on every emitted path.
+    // Line records carry no execution. A label reopens fallthrough.
+    private endsHere(): boolean {
+        const entries: borrow<uint32[]> = this.blocks[this.current].nodes;
+        for (let i = entries.count; i > 0; i -= 1) {
+            const item: borrow<Statement> = this.nodes[entries[i - 1]];
+            if (is<Line>(item)) continue;
+            if (is<If>(item)) {
+                const no = item.no;
+                return no !== null && this.blocks[item.yes].terminal && this.blocks[no].terminal;
+            }
+            if (is<Switch>(item)) {
+                for (const arm of item.arms) if (!this.blocks[arm.body].terminal) return false;
+                return this.blocks[item.otherwise].terminal;
+            }
+            if (is<Storage>(item)) return this.blocks[item.body].terminal;
+            if (is<Guard>(item)) return this.blocks[item.finalizer].terminal;
+            if (is<Try>(item)) {
+                if (item.handler === null) return this.blocks[item.body].terminal;
+                return this.blocks[item.body].terminal && this.blocks[item.other].terminal;
+            }
+            return is<Return | Raise | Passage | Goto | Break | Continue | Unreachable>(item);
+        }
+        return false;
+    }
+
+    requireExit(this: mut<Routine>): void {
+        if (!this.endsHere()) this.add(new Unreachable());
     }
 
     conditional(this: mut<Routine>, test: Condition): void {

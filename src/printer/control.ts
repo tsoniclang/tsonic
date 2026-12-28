@@ -182,13 +182,13 @@ function cases(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Switc
     for (const arm of item.arms) {
         lines.add(at + `    case ${operand(cx.symbols, arm.key)}: {`);
         block(cx, lines, map, arm.body, at + "        ");
-        lines.add(at + "        break;");
+        if (!cx.row.blocks[arm.body].terminal) lines.add(at + "        break;");
         lines.add(at + "    }");
     }
     if (cx.row.blocks[item.otherwise].work) {
         lines.add(at + "    default: {");
         block(cx, lines, map, item.otherwise, at + "        ");
-        lines.add(at + "        break;");
+        if (!cx.row.blocks[item.otherwise].terminal) lines.add(at + "        break;");
         lines.add(at + "    }");
     }
     lines.add(at + "}");

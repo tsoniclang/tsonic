@@ -537,6 +537,7 @@ export function main():void {
 }
 `);
     assert.match(code, /case 8: \{/);
+    assert.doesNotMatch(code, /UnreachableException|\bbreak;/);
     assert.match(code, /\} while \(.*i < n/);
 });
 
