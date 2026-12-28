@@ -200,8 +200,14 @@ take the owner out before calling its checked release. A later executor
 on this thread starts with an empty slot. Apply the same factory end
 rule as §5 on every path. Do not install an end action on a hit.
 
-Use wait::idle_time on the active executor. Return its cumulative
-nanoseconds as int64, saturating at the upper bound. No second clock.
+With the installed broker use part 7 §10. Carry the selected routine
+path and its failure form on the root in tree/tree.ts. Emit a normal
+zero-input call in emit/adapters/runtime.ts. Propagate its failure and
+return the broker's int64 nanoseconds directly. Only in the in-memory
+runtime without a broker use wait::idle_time on the active executor
+and saturate at the int64 upper bound. No second clock. Exercise the
+installed role under an alias in test/command/host-graph.test.mjs and
+keep test/selection/runtime.test.mjs for the in-memory path.
 Check aliases, distinct closed types, simultaneous process and executor
 owners, recursion, retry, factory release, fresh executors and idle
 observation. Build the stack observation in the same consumer.

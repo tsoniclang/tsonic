@@ -393,3 +393,13 @@ Use the same complete wrapper, including the broker idle entry, for
 a scalar library and an async main. Check absence of the private
 driver in the first output and presence in the second. A library
 never emits main.
+
+### Broker observation
+
+Carry the checked broker idle id from the installed plan in
+`selection/options.ts`. Register an adapter request in
+`selection/report.ts` for each external with role `loop.idle`.
+Read the selected use by request number. Only a selected use gives
+`selection/exports.ts` and `project/emission.ts` a call to emit.
+This request is independent of a failure factory request at the
+same site. No name lookup, additional driver root or second counter.
