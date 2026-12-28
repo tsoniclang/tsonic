@@ -8,3 +8,7 @@ Keep byte conversion, arithmetic, tickets and resource lifetimes in safe code. L
 ## Package authors
 
 The generator is available to any library author. Keep the service identity, version, symbol namespace, archive locations and checked failure projection with the package using the tool. The platform is one caller. Every consumer of a service uses that service's single versioned description. Resolve all entries by checked package, module and declaration identity. Fail on ambiguous bindings.
+
+## Source classes
+
+A data class can be ordinary shared Tsonic source in the installed library. Each target compiles its public constructor. An author who needs the class on both sides converts explicitly between that class and a transferable structural record in ordinary Tsonic. Select the producer's record operation for export and keep its generated reader private when the consumer presents a class interface. The tool knows neither a class layout nor an operation for constructing it. A live resource still has a single owner and requires its own lifetime contract.
