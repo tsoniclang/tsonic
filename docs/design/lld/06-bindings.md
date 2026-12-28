@@ -392,3 +392,24 @@ The checked parameter bound must agree with the signature conversion.
 Use no package or member name to recognize the operation. Exercise
 an unrelated source file and different export names, generic owner
 and guard inputs, a handoff and a returned failure.
+
+### Evidence on source operations
+
+In an explicit SDK source, a method signature establishes types, modes
+and calling convention. A local public runtime definition can additionally
+establish a bounded input. Pass `region` with `fresh` or `receiver` and
+`guard` with `exclusive` through the ordinary reader fact channel.
+
+Publish only established restrictions. A user method's signature alone
+does not prove thread independence, failure, reentry or retention. Leave
+those facts absent. Preserve an explicit unsafe condition and use
+`requires: nothing` only with the existing SDK proof. A source delegate
+parameter alone supplies no retention or invocation schedule. A literal
+field with a proven constant value keeps its established guarantees.
+
+The shared checker owns completeness for direct calls and compares the
+stated evidence with a bound declaration. Use the checked operation's
+effects at the adapter. The declaration keeps its own contract and the
+reader link of the selected static or instance method. SDK ownership
+carriers use their actual type parameter, including in the result of a
+generic factory. Do not turn its payload into an optional CLR handle.
