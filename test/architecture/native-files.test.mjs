@@ -10,8 +10,8 @@ const moduleFile = join(compiler, "test/architecture/native-files.mjs");
 const { checkNativeFiles } = await import(pathToFileURL(moduleFile).href);
 
 const approved = [
-    ["platform-rust/src/native.rs", 47, "13d3296a25843c9f251f396c3a849052071502c97999b7c6e56b0bdd954066de",
-        "Owner approval 2026-12-28, platform-rust LLD §S4.2. One permanent pair per signal, handler, install, opaque Previous and restore."],
+    ["platform-rust/src/native.rs", 61, "6aafb971d51594462df9808158eae47df34665f64fd5a4376c75e63b23b550d5",
+        "Owner approval 2026-12-28, platform-rust LLD §S4.2 and child-service.md. Signal handler, install, Previous, restore and the prepare hook for setsid and dup2."],
 ];
 // Frozen unapproved source. Retire a row with its file. Never add rows here.
 const remaining = [

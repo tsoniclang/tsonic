@@ -1,4 +1,7 @@
 use std::io;
+use std::io::Error;
+use std::os::unix::process::CommandExt;
+use std::process::Command;
 use std::sync::atomic::{AtomicI32, Ordering};
 
 static WRITE: [AtomicI32; 128] = [const { AtomicI32::new(-1) }; 128];
@@ -44,4 +47,15 @@ pub fn restore(n: i32, old: &Previous) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+pub fn prepare(command: &mut Command, source: i32, detached: bool) {
+    // Only simple system calls run between creating and starting the process.
+    unsafe {
+        command.pre_exec(move || {
+            if detached && libc::setsid() < 0 { return Err(Error::last_os_error()); }
+            if source >= 0 && libc::dup2(source, 3) < 0 { return Err(Error::last_os_error()); }
+            Ok(())
+        });
+    }
 }

@@ -27,11 +27,11 @@ function list(values) {
     return Buffer.concat([word(values.length, 8), ...values.map(text)]);
 }
 
-function plan(file, command, channel = null) {
+function plan(file, command, channel = null, detached = false) {
     const choice = field => tags(child, "begin", 0, field);
     const tag = channel === null ? choice("channel").none : choice("channel").some;
     return Buffer.concat([
-        list(["-c", command]), word(tag), word(channel ?? 0), word(choice("cwd").none), Buffer.of(0),
+        list(["-c", command]), word(tag), word(channel ?? 0), word(choice("cwd").none), Buffer.of(Number(detached)),
         word(choice("environment").some), list(["VALUE=first", "VALUE=last"]),
         text(file), text("/bin:/usr/bin"), text("ignore"), text("ignore"), text("pipe")
     ]);
@@ -124,16 +124,30 @@ export function checkChildren(host, names, claim) {
         launch(entry, plan("/bin/sh", "exec /bin/sleep 3"), claim, kind, true);
     }
     launch(entry, plan("/bin/sh", "exit 0"), claim, null, false);
-    inheritance(entry, claim);
+    launch(entry, plan("/usr/bin/python3", detachedChild(false), null, true), claim, "ports", false);
+    inheritance(entry, claim, false);
+    inheritance(entry, claim, true);
 }
 
-function inheritance(entry, claim) {
+function detachedChild(channel) {
+    const lines = [
+        "import os, sys",
+        "if os.getsid(0) != os.getpid(): sys.exit(32)",
+        "if os.getpgrp() != os.getpid(): sys.exit(33)"
+    ];
+    if (channel) lines.push("os.write(3, (os.environ['TSONIC_PARENT_PID'] + ':' + os.environ['TSONIC_PARENT_FD']).encode())");
+    lines.push("sys.stdout.write(os.environ['VALUE'])", "sys.exit(23)");
+    return lines.join("\n");
+}
+
+function inheritance(entry, claim, detached) {
     const pair = Buffer.alloc(24);
     assert.equal(entry("bridge/rights", "channelPair")(pair, 24n), 0);
     const source = pair.readInt32LE(), peer = pair.readInt32LE(4);
     const script = 'printf %s "$TSONIC_PARENT_PID:$TSONIC_PARENT_FD" >&3; printf %s "$VALUE"; exit 23';
     try {
-        launch(entry, plan("/bin/sh", script, source), claim, "numbers", false);
+        const request = detached ? plan("/usr/bin/python3", detachedChild(true), source, true) : plan("/bin/sh", script, source);
+        launch(entry, request, claim, "numbers", false);
         const data = Buffer.alloc(48);
         assert.equal(data.toString("utf8", 0, readSync(peer, data)), String(process.pid) + ":3");
     } finally {

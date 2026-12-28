@@ -2,7 +2,8 @@ import { File } from "std::fs";
 import { OwnedFd } from "std::os::fd";
 import { Error as IoError, pipe } from "std::io";
 import { Command, Stdio, id } from "std::process";
-import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, dup2, setsid } from "libc";
+import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK } from "libc";
+import { prepare } from "../native";
 import { Request } from "./plan";
 import { aboveChannel } from "../descriptor/duplicate";
 
@@ -45,7 +46,7 @@ function channelFile(channel: int32 | null): File | null {
     return aboveChannel(channel);
 }
 
-function prepare(command: mut<Command>, plan: Request, channel: File | null): void {
+function configure(command: mut<Command>, plan: Request, channel: File | null): void {
     for (const arg of plan.args) command.arg(arg);
     const cwd = plan.cwd;
     if (cwd !== null) command.current_dir(cwd);
@@ -61,23 +62,25 @@ function prepare(command: mut<Command>, plan: Request, channel: File | null): vo
         command.env("TSONIC_PARENT_PID", `${id()}`);
         command.env("TSONIC_PARENT_FD", "3");
     }
+}
+
+function spawn(command: mut<Command>, channel: File | null, detached: boolean): int32 {
     const source: int32 = channel === null ? -1 : channel.as_raw_fd();
-    const detached = plan.detached;
-    if (source < 0 && !detached) return;
-    // Only scalar captures. The native callback must return io::Error directly.
-    unsafe(() => command.pre_exec(() => {
-        if (detached && unsafe(() => setsid()) < 0) throw IoError.last_os_error();
-        if (source >= 0 && unsafe(() => dup2(source, 3)) < 0) throw IoError.last_os_error();
-    }));
+    if (source >= 0 || detached) {
+        // The borrowed close-on-exec duplicate stays open above 3 through this command's only spawn.
+        unsafe(() => prepare(command, source, detached));
+    }
+    const child = command.spawn();
+    return int32(child.id());
 }
 
 export function start(plan: Request): Started {
     let command = new Command(plan.file);
     const channel = channelFile(plan.channel);
-    prepare(command, plan, channel);
+    configure(command, plan, channel);
     const input = stream(command, plan.stdin, 0);
     const output = stream(command, plan.stdout, 1);
     const error = stream(command, plan.stderr, 2);
-    const child = command.spawn();
-    return { pid: int32(child.id()), input: move(input), output: move(output), error: move(error) };
+    const pid = spawn(command, channel, plan.detached);
+    return { pid, input: move(input), output: move(output), error: move(error) };
 }
