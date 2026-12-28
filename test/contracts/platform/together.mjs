@@ -9,6 +9,7 @@ import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
 import { fileEntries, directoryEntry, checkFiles, transferEntry, checkOpen } from "./files.mjs";
 import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
 import { checkProcess } from "./process.mjs";
+import { checkReaders } from "./readers.mjs";
 import { settings } from "../../../host/examples/outside/build.mjs";
 
 const mac = process.platform === "darwin";
@@ -173,6 +174,7 @@ if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
     throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
 }
 const platform = library(process.argv[2], "../../../service/producer/package.json");
+if (withEndpoints) checkReaders(process.argv[2]);
 const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
 const linked = link(platform, outside, process.argv[4]);
 const problems = [];

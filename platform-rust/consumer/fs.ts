@@ -5,7 +5,7 @@ export type { Entries } from "./bridge/files";
 export {
     statNumbers, readLink, removeFile, removeFolder, removeTree, rename, createLink,
     createDirectory, changeOwner, accessPath, changeTimes, fileSystemNumbers,
-    open, statFile, truncateOpen, syncFile
+    directoryEntries, open, statFile, truncateOpen, syncFile
 } from "./bridge/files";
 
 export function changeMode(file: string | Endpoint, mode: uint32): void {
