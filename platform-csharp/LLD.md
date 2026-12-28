@@ -369,7 +369,11 @@ the actual system failure. A positioned write uses writeAt because
 RandomAccess.Write returns no partial count. A zero-length request
 returns zero without touching the operating system. One mixed wait
 borrows every number and direction in source order under one deadline.
-A socket-only wait stays with Socket.Select.
+A socket-only wait stays with Socket.Select. The descriptor service
+uses null only for retry. Preserve it on read. For writeSome and
+writeAt translate retry to the platform write count zero. The common
+write result null denotes a broken pipe. Treating a full wake channel
+as a broken one would lose the distinction. Leave all failures intact.
 
 ## 14. Executor wait
 
