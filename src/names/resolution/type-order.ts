@@ -135,7 +135,6 @@ class Dependencies {
 }
 
 function needed(syntax: Syntax, definition: NodeId): boolean {
-    if (syntax.inactive(definition)) return false;
     return is<TypeAlias>(syntax.production(definition)) || typeParameters(syntax, definition) !== null;
 }
 

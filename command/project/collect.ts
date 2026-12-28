@@ -234,7 +234,7 @@ export class Collecting {
                 return null;
             }
         }
-        this.sources.files.add(real);
+        this.sources.files.add(path);
         return real;
     }
 

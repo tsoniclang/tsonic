@@ -402,7 +402,7 @@ $ build
 > Wrote out/x
 > Start it with x.
 = 0
-+ out/x/native/project/native.native
++ out/x/native/project/of-x/native.native
 half
 + out/x/native/words@1/native.native
 whole

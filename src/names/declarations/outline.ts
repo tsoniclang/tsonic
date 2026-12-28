@@ -48,17 +48,15 @@ export class ModuleValues {
 
     // Preorder visits a region before any of its uses. A nested declaration can never
     // outlast an outer one, so keeping the furthest end per word suffices.
-    uses(file: ParsedFile, known: TextIndex | null): Uint32Vector {
+    uses(file: ParsedFile, known: TextIndex): Uint32Vector {
         let result = zeros(file.count());
         let until = zeros(file.rows.words.count());
         for (let at: uint32 = 0; at < file.count(); at += 1) {
             const row = file.rows.production(at);
             if (is<Identifier>(row) && row.role.same(valueNameRole)) {
                 const word = row.name.position;
-                // A system test must be unique. For removed references the ordinary
-                // binding pass will resolve the whole family, including overloads.
-                if (until.at(word) <= at && (known === null || (this.counts.at(word) === 1 &&
-                    known.lookup(file.rows.words.key(word)) !== null))) result.replace(at, 1);
+                if (until.at(word) <= at && this.counts.at(word) === 1 &&
+                    known.lookup(file.rows.words.key(word)) !== null) result.replace(at, 1);
             }
             const end = at + file.rows.width(at);
             for (let slot: uint32 = 0; slot < file.rows.childCount(at); slot += 1) {
@@ -91,11 +89,6 @@ export class Outline {
     constructor(file: ParsedFile) {
         this.used = new TextIndex(0xffff_ffff);
         for (let node: uint32 = 0; node < file.count(); node += 1) {
-            if (file.inactive.lookup(node, 0) !== null) {
-                const width = file.rows.width(node);
-                node += width - 1;
-                continue;
-            }
             const data = file.rows.production(node);
             // A list without a path passes on what the file has, so it uses its names.
             if (is<ModuleList>(data) && data.path === null) this.list(file, node, data);

@@ -106,7 +106,7 @@ function failureProvider(command, folder) {
         }, true);
     });
 
-    test("platform function rules take one complete module pair without an archive", async () => {
+    test("foreign operations accept no module pair in place of an archive", async () => {
         const at = join(folder, "platform-function");
         await write(at, {
             "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["x"] }),
@@ -119,9 +119,7 @@ function failureProvider(command, folder) {
             return command(at, ["check"]);
         };
         const pair = { module: "std.math", name: "sqrt" };
-        const ok = await run(pair);
-        assert.equal(ok.code, 0, ok.errors);
-        for (const bad of [{ module: "std.math" }, { name: "sqrt" }, { ...pair, symbol: "sym", archive: "a" },
+        for (const bad of [pair, { module: "std.math" }, { name: "sqrt" }, { ...pair, symbol: "sym", archive: "a" },
             { ...pair, module: "" }, { ...pair, name: 3 }, { ...pair, extra: "bad" }]) {
             const result = await run(bad);
             assert.notEqual(result.code, 0, JSON.stringify(bad));
@@ -162,6 +160,27 @@ function failureProvider(command, folder) {
             "src/local.d.ts": "export function first(): number;" });
         await check({ "tsonic.json": JSON.stringify({ targets: { x: { suffix: ".js" } } }),
             "src/two/api.ts": "export function value(): int32 { return 1; }" });
+    });
+
+    test("an imported native symlink and its destination are both protected when replacing output", async () => {
+        for (const linkInside of [true, false]) {
+            const at = join(folder, linkInside ? "link-inside" : "file-inside");
+            const inside = "out/x/values.native", outside = "values.native";
+            const [link, file] = linkInside ? [inside, outside] : [outside, inside];
+            await write(at, {
+                "tsonic.json": JSON.stringify({ main: "main.ts", source: ".", targets: ["x"] }),
+                "main.ts": `import { first } from "./${link}"; export function main(): void { first(); }`,
+                "out/x/.tsonic": "x\ntsonic-x 0.9.0\n",
+                [file]: "first",
+            });
+            await symlink(join(at, file), join(at, link));
+            for (const action of ["check", "build"]) {
+                const result = await command(at, [action]);
+                assert.equal(result.code, 1, result.errors);
+                assert.match(result.errors, /FILE04.*out\/x\/values\.native/);
+                assert.equal(await readFile(join(at, link), "utf8"), "first");
+            }
+        }
     });
 
     test("a private failure factory supplies checked kinds from the selected installation", async () => {

@@ -76,7 +76,6 @@ export const sources = [
     "program/templates/sources.ts", "program/targets/supply.ts", "program/types/public-names.ts", "program/applications/targets.ts", "program/templates/templates.ts", "program/applications/translation.ts",
     "program/types/type-contents.ts", "program/types/type-text.ts", "program/evaluation/values.ts", "program/search/waiting.ts", "program/search/walk.ts", "program/search/workers.ts",
     "project/check.ts", "project/collection.ts", "project/descriptions.ts", "project/input-data.ts", "project/input.ts", "project/places.ts",
-    "project/platform.ts",
     "project/project.ts", "project/system.ts", "project/wanted.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts", "public/wanted.ts",
     "signatures/types/annotations.ts", "signatures/contracts/applications.ts", "signatures/headers/applied.ts", "signatures/types/ast-types.ts", "signatures/descriptions/callbacks.ts", "signatures/types/capabilities.ts", "signatures/types/categories.ts",

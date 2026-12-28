@@ -166,11 +166,6 @@ export class Syntax {
     computed(node: NodeId): boolean { return this.unitOf(node) >= this.settled; }
 
     // The file whose names are visible at the node.
-    inactive(node: NodeId): boolean {
-        const file = this.fileOf(node);
-        return file.parsed.inactive.lookup(node.position - file.start, 0) !== null;
-    }
-
     homeOf(node: NodeId): uint32 { return this.fileOf(node).home(); }
 
     // The definition with the pattern that has this new name. Null for every other node.

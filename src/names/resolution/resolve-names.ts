@@ -575,7 +575,6 @@ export class Resolver {
     private nodes(this: mut<Resolver>, start: uint32, end: uint32): boolean {
         const first = this.rows.inputs.required.count();
         let owner: DeclarationId | null = null;
-        let inactiveUntil: uint32 = 0;
         for (let position = start; position < end; position += 1) {
             const site = new Id<Node>(position);
             while (owner !== null && this.syntax.definitionEnd(owner.position) <= position) {
@@ -583,7 +582,6 @@ export class Resolver {
             }
             if (this.next < this.syntax.definitionCount() && this.syntax.definition(this.next).same(site)) {
                 const declaration = new Id<Declaration>(this.next);
-                if (this.syntax.inactive(site)) inactiveUntil = this.syntax.subtreeEnd(site);
                 const list = typeNames(this.syntax, site);
                 if (list !== null && !this.rows.inputs.declare(this.syntax, declaration, list, this.reports)) return false;
                 // What stands in a pattern of a module belongs to the whole.
@@ -594,7 +592,7 @@ export class Resolver {
             this.rows.owners.append(owner);
             this.rows.inputs.types.append(null);
             this.rows.values.append(null);
-            if (position >= inactiveUntil && owner !== null && !this.visit(owner, site)) return false;
+            if (owner !== null && !this.visit(owner, site)) return false;
         }
         this.rows.dependencies(this.syntax, first);
         return true;

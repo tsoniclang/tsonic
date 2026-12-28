@@ -648,70 +648,6 @@ test("a program-thread archive entry cannot be reached by a Sendable method", ()
     }
 });
 
-test("only a fixed system choice can remove the last use of a platform request", () => {
-    const native = `export declare function linux(): boolean;
-        export declare function watch(): int32;
-        export declare function spare(): int32;`;
-    const named = [
-        { name: "linux", id: "os", facts: { ...whole, runtime: "target.linux", reenters: false } },
-        ...["watch", "spare"].map(name => ({ name, id: name, facts: { ...whole, foreign: { module: "libc", name } } }))
-    ];
-    const check = (entry, linux, expected, options = {}) => {
-        const program = compile(entry, { native, named, linux, ...options });
-        assert.deepEqual(range(api.requestCount(program)).map(i => api.moduleRequest(program, i, 0)), expected, entry);
-    };
-    const imports = 'import { linux as os, watch as get, spare } from "./native.ts";';
-    const branch = imports + 'export function run(): void { if (os()) get(); }';
-    const all = ["watch", "spare"];
-    check(branch, null, all);
-    check(branch, true, all);
-    check(branch, false, ["spare"]);
-    check(imports + "export function run(): void {}", false, all);
-    check(branch + "export { get };", false, all);
-    check(branch + "export function read(): int32 { return get(); }", false, all);
-    check(branch + "export function pass(): () => int32 { return get; }", false, all);
-    check(branch, false, all, { publicNative: true });
-    check(imports + "export function run(get: () => int32): void { if (os()) get(); }", false, all);
-    check(imports + "export function run(os: () => boolean): void { if (os()) get(); }", false, all);
-    check(imports + "export function run(): void { if (!os()) return; get(); }", false, ["spare"]);
-    check('import { linux } from "./native.ts"; import * as n from "./native.ts";' +
-        'export function run(): void { if (linux()) n.watch(); }', false, ["spare"]);
-    check(branch + 'import * as n from "./native.ts"; export function keep(): int32 { return n.watch(); }', false, all);
-    check(branch + 'import { other } from "./other.ts";', false, all, {
-        extra: 'import { watch as see } from "./native.ts"; export function other(): int32 { return see(); }'
-    });
-    check(branch + 'import { other } from "./other.ts";', false, all, {
-        extra: 'export { watch as other } from "./native.ts";'
-    });
-    check(imports + 'export function run(): void {}', false, ["spare"], {
-        native: native + 'export function local(): void { if (linux()) watch(); }'
-    });
-    const wrong = named.map(row => row.id === "watch" ? { ...row, facts: { ...row.facts, runtime: "failure.host" } } : row);
-    compile(branch, { native, named: wrong, linux: false, refused: ["EXTERNAL02"] });
-});
-
-test("an inactive platform declaration does not request a system-only native record", () => {
-    const native = `import type { kevent } from "libc";
-        export declare function linux(): boolean;
-        export declare function kevent_(events: Slice<kevent>): int32;`;
-    const entry = `import { linux, kevent_ as poll } from "./native.ts";
-        import type { kevent } from "libc";
-        export function run(): void {
-            if (!linux()) {
-                const rows: kevent[] = [];
-                poll(rows.slice(0));
-            }
-        }`;
-    const named = [
-        { name: "linux", id: "host", facts: { ...whole, runtime: "target.linux", reenters: false } },
-        { name: "kevent_", id: "queue", facts: { ...whole, foreign: { module: "libc", name: "kevent" },
-            inputs: [{ escapes: "no" }] } }
-    ];
-    const program = compile(entry, { native, named, linux: true });
-    assert.equal(api.requestCount(program), 0);
-    assert.equal(api.externalCount(program), 0);
-});
-
 test("an unused module signature retains the declaration ids of closed and open native classes", () => {
     const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {}
         export declare class Calendar implements ImplicitlyCopyable {}
@@ -721,51 +657,22 @@ test("an unused module signature retains the declaration ids of closed and open 
         { name: "Address", id: "reader#ptr", facts: { runtime: "pointer.Pointer", category: "handle", identity: true,
             types: [{ takes: "any" }] } },
         { name: "Calendar", id: "reader#time", facts: { category: "handle", identity: true } },
-        { name: "inspect", id: "reader#inspect", facts: { ...whole, foreign: { module: "clock", name: "inspect" },
+        { name: "inspect", id: "reader#inspect", facts: { ...whole,
             types: [{ takes: "any" }], inputs: [{}, {}, { escapes: "no" }, {}] } }
     ];
     const entry = 'import { inspect } from "./native.ts"; export function run(): void {}';
     const program = compile(entry, { native, named });
     assert.equal(api.externalCount(program), 0);
-    assert.deepEqual(range(4).map(slot => range(3).map(field => api.requestClass(program, 0, slot, field)).join("/")),
-        ["reader#ptr/pointer.Pointer/open", "reader#time//closed", "local//closed", "none/none/none"]);
+    const entries = range(api.typeCount(program)).map(i => range(3).map(field => api.classField(program, i, field)).join("/"));
+    for (const expected of ["reader#ptr/pointer.Pointer/open", "reader#time//closed", "local//closed", "none/none/none"])
+        assert.ok(entries.includes(expected), expected);
 });
 
-test("module links expose checked declarations before demand and preserve identity on each application", () => {
-    const native = `export declare function root(value: float64): float64;
-        export declare function keep<T extends Plain>(value: T): T;`;
+test("a source declaration cannot bind a platform module by rule", () => {
+    const native = "export declare function root(value: float64): float64;";
     const foreign = { module: "std.math", name: "sqrt" };
-    const named = [
-        { name: "root", id: "math#0", facts: { ...whole, foreign, inputs: [{}] } },
-        { name: "keep", id: "math#1", facts: { ...whole, foreign: { ...foreign, name: "identity" },
-            types: [{ takes: "any" }], inputs: [{ escapes: "no" }] } }
-    ];
-    const unused = 'import { root, keep } from "./native.ts"; export function run(): void {}';
-    const calls = 'import { root, keep } from "./native.ts"; export function run(): void { keep<int32>(1); keep<float64>(1); }';
-    for (const entry of [unused, calls]) {
-        const program = compile(entry, { native, named });
-        assert.equal(api.requestCount(program), 2);
-        assert.deepEqual(range(2).map(i => range(5).map(j => api.moduleRequest(program, i, j)).join("/")),
-            ["math#0/std.math/sqrt/root/fixed", "math#1/std.math/identity/keep/plain"]);
-        assert.equal(api.externalCount(program), entry === unused ? 0 : 2);
-        for (let i = 0; i < api.externalCount(program); i++) {
-            assert.equal(api.externalLink(program, i), "math#1");
-            assert.deepEqual(range(2).map(j => api.appliedModule(program, i, j)), ["std.math", "identity"]);
-        }
-    }
-    const wrong = (change, issue) => compile(unused, { native,
-        named: [{ ...named[0], facts: { ...named[0].facts, ...change } }, named[1]], refused: [issue] });
-    for (const link of [{ module: "m" }, { name: "n" }, { ...foreign, name: "" }, { ...foreign, module: "" },
-        { ...foreign, symbol: "f" }, { ...foreign, extra: "x" }]) wrong({ foreign: link }, "IN10");
-    wrong({ foreign: { ...foreign, archive: "a", symbol: "f" } }, "EXTERNAL02");
-    wrong({ runtime: "failure.host" }, "EXTERNAL02");
-    const method = "export declare class A implements ImplicitlyCopyable { root(value: float64): float64; }";
-    for (const link of [undefined, foreign]) {
-        compile('import { A } from "./native.ts"; export function run(): void {}', { native: method, named: [
-            { name: "A", id: "A", facts: { category: "handle", identity: true } },
-            { name: "A.root", id: "f", facts: { ...whole, foreign: link, receiver: { escapes: "no" }, inputs: [{}] } }
-        ], refused: link ? ["EXTERNAL02"] : [] });
-    }
+    const named = [{ name: "root", id: "root", facts: { ...whole, foreign, inputs: [{}] } }];
+    compile('import { root } from "./native"; export function run(): void {}', { native, named, refused: ["IN10"] });
 });
 
 test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {

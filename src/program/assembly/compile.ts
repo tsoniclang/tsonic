@@ -30,8 +30,8 @@ import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
 import { Order } from "../evaluation/prerequisites.js";
-import { publishRequests } from "../types/declarations.js";
 import { Program, ProgramRows } from "../rows/program.js";
+import { publishClassForms } from "../types/declarations.js";
 import { Rounds } from "./rounds.js";
 import { prepareKernels } from "./kernels.js";
 import { lines, sites } from "../applications/sites.js";
@@ -150,7 +150,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return move(bodies);
     if (!demand.contracts(headers, reports)) return move(bodies);
     if (!bodies.finish(0, headers, demand, rows, reports)) return move(bodies);
-    publishRequests(bindings, headers, rows);
+    publishClassForms(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) return move(bodies);
     if (reports.hasErrors() || reports.stopped()) return move(bodies);
     return new Start(main, move(places));

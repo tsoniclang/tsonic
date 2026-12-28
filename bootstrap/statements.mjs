@@ -8,15 +8,9 @@ const wholeFacts = ["fails", "failslater", "failsclose", "ends", "reenters", "de
 
 function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...whole }) {
     if (whole.foreign !== undefined) {
-        const { symbol, archive, module, name, ...other } = whole.foreign;
-        if (module !== undefined || name !== undefined) {
-            yield ["stateFact", id, "whole", 0, "foreignModule", module ?? ""];
-            yield ["stateFact", id, "whole", 0, "foreignName", name ?? ""];
-        }
-        if (symbol !== undefined || archive !== undefined || (module === undefined && name === undefined)) {
-            yield ["stateFact", id, "whole", 0, "foreignSymbol", symbol ?? ""];
-            yield ["stateFact", id, "whole", 0, "foreignArchive", archive ?? ""];
-        }
+        const { symbol, archive, ...other } = whole.foreign;
+        yield ["stateFact", id, "whole", 0, "foreignSymbol", symbol ?? ""];
+        yield ["stateFact", id, "whole", 0, "foreignArchive", archive ?? ""];
         for (const key of Object.keys(other)) yield ["stateFact", id, "whole", 0, "foreign." + key, ""];
     }
     for (const site of whole.markerSite ?? []) yield ["stateFact", id, "whole", 0, "markerSite", site];

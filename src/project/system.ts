@@ -20,7 +20,6 @@ import { Block, Branch, Evaluation, Return } from "../syntax/nodes/statement.js"
 import { moduleImport, ordinaryLink } from "../syntax/tokens/declaration-roles.js";
 import { falseLiteral, type Primitive, primitiveBooleanType, trueLiteral } from "../syntax/tokens/leaves.js";
 import { binaryLogicalAnd, binaryLogicalOr, evaluateThrow, unaryLogicalNot } from "../syntax/tokens/operation-roles.js";
-import { fieldOf, Platform } from "./platform.js";
 import type { Admitted } from "./input.js";
 import type { ProjectInput } from "./input-data.js";
 
@@ -191,35 +190,8 @@ function select(file: mut<ParsedFile>, uses: Uint32Vector, linux: boolean): void
     }
 }
 
-// Only the selector knows which references disappear. Keep the local words
-// until ordinary binding can answer what they denote, including through aliases.
-function referenced(file: ParsedFile, values: ModuleValues): Uint32Vector {
-    let names = new Uint32Vector(0xffff_ffff);
-    const visible = values.uses(file, null);
-    for (let at: uint32 = 1; at < file.count(); at += 1) {
-        if (visible.at(at) === 0) continue;
-        const row = file.rows.production(at);
-        if (!is<Identifier>(row)) continue;
-        names.append(at);
-        names.append(row.name.position);
-        names.append(fieldOf(file, at));
-    }
-    return move(names);
-}
-
-function choose(file: mut<ParsedFile>, uses: Uint32Vector, linux: boolean, names: Uint32Vector | null): void {
-    select(file, uses, linux);
-    if (names === null) return;
-    for (let i: uint32 = 0; i < names.count(); i += 3) {
-        if (is<Identifier>(file.rows.production(names.at(i)))) continue;
-        file.removedNames.append(names.at(i + 1));
-        file.removedNames.append(names.at(i + 2));
-    }
-}
-
 export function selectSystem(discovery: mut<Discovery>, admitted: Admitted, input: ProjectInput, linux: boolean, reports: mut<Reports>): void {
     let queries = new Queries(input, admitted);
-    let platform = new Platform(input, admitted);
     for (let i: uint32 = 0; i < discovery.fileCount(); i += 1) {
         const file = discovery.file(i);
         if (!reports.admitWork(chargeResolution, file.count(), file.rows.span(0))) return;
@@ -231,9 +203,7 @@ export function selectSystem(discovery: mut<Discovery>, admitted: Admitted, inpu
         const file = discovery.file(i);
         const values = new ModuleValues(file);
         const uses = values.uses(file, known);
-        const names = platform.needed() ? referenced(file, values) : null;
-        choose(discovery.selectFile(i), uses, linux, names);
+        select(discovery.selectFile(i), uses, linux);
     }
-    platform.select(discovery, admitted);
     discovery.activeUses(admitted.paths);
 }

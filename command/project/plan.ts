@@ -1,6 +1,5 @@
 // What is built, and where its parts are.
 import type { EventPlan, FailurePlan, BrokerNames, BrokerPlan, ExecutorNames, ExecutorPlan } from "@public/program";
-import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
 import { Span, TextValue } from "../settings/value";
@@ -67,10 +66,12 @@ export class Provider {
 class PackagePaths {
     readonly folder: string;
     readonly pattern: string;
+    readonly source: string;
 
-    constructor(folder: string, pattern: string) {
+    constructor(folder: string, source: string, pattern: string) {
         this.folder = folder;
         this.pattern = pattern;
+        this.source = source;
     }
 }
 
@@ -160,8 +161,8 @@ export class Plan implements Entries {
     }
 
     // `pattern` has `{path}` for the path of a module without its ending.
-    natively(this: mut<Plan>, instance: string, folder: string, pattern: string): void {
-        this.natives.set(instance, new PackagePaths(folder, pattern));
+    natively(this: mut<Plan>, instance: string, folder: string, source: string, pattern: string): void {
+        this.natives.set(instance, new PackagePaths(folder, source, pattern));
     }
 
     packageFolder(instance: string): string {
@@ -169,11 +170,10 @@ export class Plan implements Entries {
         return this.natives[instance].folder;
     }
 
-    // The folder that contains all native files of a package.
+    // The source root of this installation, including files in different subfolders.
     nativeFolder(instance: string): string {
-        if (!this.natives.has(instance)) throw new Error(`The package ${instance} has no native files`);
-        const before = this.natives[instance].pattern.split("{path}")[0];
-        return dirname(`${before}x`);
+        if (!this.natives.has(instance)) throw new Error(`Unknown package instance ${instance}`);
+        return this.natives[instance].source;
     }
 
     // The native file of a module, or `null` for a package without Tsonic sources.

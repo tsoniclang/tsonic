@@ -38,10 +38,8 @@ export function foreignLink(program: Program, field: uint32): string {
     if (link === null) return "";
     return field === 0 ? link.symbol : link.archive;
 }
-export function requestCount(program: Program): uint32 { return program.moduleRequests(); }
-export function requestClass(program: Program, index: uint32, input: uint32, field: uint32): string {
-    const request = program.moduleRequest(index);
-    const type = program.types.parameterType(request.signature, input);
+export function classField(program: Program, index: uint32, field: uint32): string {
+    const type = new Id<TypeRow>(index);
     const form = program.classForm(type);
     if (form === null) return "none";
     const layout = program.classLayout(type);
@@ -52,23 +50,7 @@ export function requestClass(program: Program, index: uint32, input: uint32, fie
     return field === 0 ? id : field === 1 ? role : mode;
 }
 
-export function moduleRequest(program: Program, index: uint32, field: uint32): string {
-    const row = program.moduleRequest(index);
-    const link = row.rules.effects.foreignModule;
-    if (link === null || row.rules.effects.foreign !== null) return "";
-    if (field === 0) return row.rules.id;
-    const input = program.types.parameterType(row.signature, 0);
-    const position = row.parameter(program.types, input);
-    const kind = position === null ? "fixed" : row.plain(program.types, position) ? "plain" : "type";
-    if (field === 1) return link.module;
-    if (field === 2) return link.name;
-    return field === 3 ? row.name : kind;
-}
-export function appliedModule(program: Program, index: uint32, field: uint32): string {
-    const link = at(program, index).rules.effects.foreignModule;
-    if (link === null) return "";
-    return field === 0 ? link.module : link.name;
-}
+export function typeCount(program: Program): uint32 { return program.types.count(); }
 export function countInput(program: Program, slot: uint32): uint32 | null {
     return at(program, 0).rules.parameter(slot).byteCount;
 }

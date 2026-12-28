@@ -169,7 +169,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     selectProviders(check.program, plan, findings);
     if (!findings.none()) return report(findings);
     for (const row of collecting.libraries.packages) {
-        plan.natively(row.instance, row.folder, nativePath(row, "{path}", target.name(), target.ending()));
+        plan.natively(row.instance, row.folder, row.sources(), nativePath(row, "{path}", target.name(), target.ending()));
     }
     if (writes) return finish(target, check.program, plan, collecting, build);
     say(`Checked ${collecting.modules()} modules`);
