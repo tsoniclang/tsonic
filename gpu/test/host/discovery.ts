@@ -9,6 +9,6 @@ export async function main(): Task<void> {
     }
     const first = await Gpu.first();
     const all = await Gpu.all();
-    if ((first === null) !== (all.count === 0)) throw new Error("Device discovery disagrees");
+    if ((first === null) !== (all.len() === 0)) throw new Error("Device discovery disagrees");
     if (first !== null && first.limits.threadsPerGroup === 0) throw new Error("Invalid thread limit");
 }

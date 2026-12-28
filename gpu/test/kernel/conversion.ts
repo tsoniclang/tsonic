@@ -1,19 +1,19 @@
-import { checked } from "lang:arithmetic";
+import { add, multiply, negate, power, shiftLeft, subtract, toInt32, toInt64, toInt8, toUint32 } from "common:checked";
 import { Gpu } from "gpu:core";
 
 function calculate(which: uint32, x: int32): int32 {
     if (which === 0) return int32(int8(float32(x) + 0.75));
-    if (which === 1) return int32(checked(int8(x)));
-    if (which === 2) return checked(x + 1);
-    if (which === 3) return checked(x - 1);
-    if (which === 4) return checked(x * 2);
-    if (which === 5) return checked(-x);
-    if (which === 6) return checked(int32(2) ** uint32(x));
-    if (which === 7) return checked(int32(1) << uint32(x));
+    if (which === 1) return int32(toInt8(x));
+    if (which === 2) return add(x, 1);
+    if (which === 3) return subtract(x, 1);
+    if (which === 4) return multiply(x, 2);
+    if (which === 5) return negate(x);
+    if (which === 6) return power(toInt32(2), toUint32(x));
+    if (which === 7) return shiftLeft(toInt32(1), toUint32(x));
     if (which === 8) return int32(1) << uint32(x);
     if (which === 9) return int32(-8) >> uint32(x);
     if (which === 10) return int32(-8) >>> uint32(x);
-    if (which === 11) return int32(checked(int64(x) * 4294967297));
+    if (which === 11) return int32(multiply(toInt64(x), 4294967297));
     return int32(float32(x) / float32(x));
 }
 
@@ -35,11 +35,11 @@ function cpu(which: uint32, bad: int32, expected: int32): void {
 export async function main(): Task<void> {
     const bad: int32[] = [128, 128, 2147483647, -2147483648, 2147483647, -2147483648, 31, 31, 32, 32, 32, -2147483648, 0];
     const expected: int32[] = [2, 2, 3, 1, 4, -2, 4, 4, 4, -2, 1073741822, 2, 1];
-    for (let i: uint32 = 0; i < bad.count; i += 1) cpu(i, bad[i], expected[i]);
+    for (let i: uint32 = 0; i < bad.len(); i += 1) cpu(i, bad[i], expected[i]);
     const gpu = await Gpu.first();
     if (gpu === null) return;
     const output = gpu.empty<int32>(2);
-    for (let i: uint32 = 0; i < bad.count; i += 1) {
+    for (let i: uint32 = 0; i < bad.len(); i += 1) {
         const which = i;
         const invalid = bad[i];
         gpu.each(2, at => at.set(output, calculate(which, at.index === 0 ? invalid : 2) + int32(which) + 1));

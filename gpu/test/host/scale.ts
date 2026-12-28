@@ -10,6 +10,6 @@ export async function main(): Task<void> {
         cells.store(at.index, cells.load(at.index) * factor);
     });
     const result = await values.read();
-    if (result.count !== 4 || result[0] !== 3 || result[1] !== 6 ||
+    if (result.len() !== 4 || result[0] !== 3 || result[1] !== 6 ||
         result[2] !== 9 || result[3] !== 12) throw new Error("GPU scale");
 }

@@ -58,7 +58,7 @@ export async function main(): Task<void> {
     };
     const positive = await clip(gpu, tokens).values.read();
     const result = await forward(gpu, layer, tokens).values.read();
-    if (positive.count !== 4 || result.count !== 4) throw new Error("Output shape");
+    if (positive.len() !== 4 || result.len() !== 4) throw new Error("Output shape");
     check(positive[0], 1);
     check(positive[1], 2);
     check(positive[2], 0);

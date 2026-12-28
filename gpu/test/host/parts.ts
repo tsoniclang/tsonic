@@ -18,7 +18,7 @@ export async function main(): Task<void> {
         if (again[i] !== int32(i)) throw new Error("Overlapping left");
     }
     const end = a.part(8, 0);
-    if ((await end.read()).count !== 0) throw new Error("Empty end");
+    if ((await end.read()).len() !== 0) throw new Error("Empty end");
     let errors: int32 = 0;
     try { a.part(8, 1); } catch (error) { errors += 1; }
     try { a.part(1, 4294967295); } catch (error) { errors += 1; }

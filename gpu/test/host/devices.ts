@@ -2,7 +2,7 @@ import { Gpu } from "gpu:core";
 
 export async function main(): Task<void> {
     const devices = await Gpu.all();
-    if (devices.count === 0) throw new Error("No device");
+    if (devices.len() === 0) throw new Error("No device");
     const source = devices[0].buffer<uint32>([1, 2, 3, 4]);
     for (const gpu of devices) {
         const other = gpu.empty<uint32>(4);
@@ -10,7 +10,7 @@ export async function main(): Task<void> {
         const values = await other.read();
         if (values[0] !== 1 || values[3] !== 4) throw new Error("Device copy");
     }
-    if (devices.count > 1) {
+    if (devices.len() > 1) {
         const remote = devices[1];
         const local = remote.empty<uint32>(4);
         remote.each(4, at => {

@@ -13,12 +13,12 @@ export async function main(): Task<void> {
     }
     const chosen = await filter(gpu, source, x => x % 10 === 2);
     const selected = await chosen.read();
-    if (selected.count !== 3 || selected[0] !== 12 || selected[1] !== 32 || selected[2] !== 22) {
+    if (selected.len() !== 3 || selected[0] !== 12 || selected[1] !== 32 || selected[2] !== 22) {
         throw new Error("Stable filter");
     }
     const none = await filter(gpu, source, x => x === 0);
     const empty = sort(gpu, none, (a, b) => a < b);
-    if (none.count !== 0 || empty.count !== 0) throw new Error("Empty selection");
+    if (none.len() !== 0 || empty.count !== 0) throw new Error("Empty selection");
     const original = await source.read();
     if (original[0] !== 31 || original[6] !== 13) throw new Error("Input changed");
 }

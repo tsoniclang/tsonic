@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { Copy, Plain } from "lang:capabilities";
 import { type Buffer, type Gpu, plane } from "../core";
 import type { Numeric } from "./linear";
 
@@ -7,7 +7,7 @@ function area(width: uint32, height: uint32): uint32 {
     return width * height;
 }
 
-export class Grid2<T extends Plain> implements ImplicitlyCopyable {
+export class Grid2<T extends Plain> implements Copy {
     readonly values: Buffer<T>;
     readonly width: uint32;
     readonly height: uint32;
@@ -25,7 +25,7 @@ export class Grid2<T extends Plain> implements ImplicitlyCopyable {
     }
 }
 
-export class Grid3<T extends Plain> implements ImplicitlyCopyable {
+export class Grid3<T extends Plain> implements Copy {
     readonly values: Buffer<T>;
     readonly width: uint32;
     readonly height: uint32;

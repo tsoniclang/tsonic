@@ -12,7 +12,7 @@ export async function main(): Task<void> {
     if (later[0] !== 9 || first[0] !== 7) throw new Error("Overlapping reads");
     const zeros = gpu.empty<int32>(3);
     let list = await zeros.read();
-    if (list.count !== 3 || list[0] !== 0 || list[2] !== 0) throw new Error("Initial contents");
+    if (list.len() !== 3 || list[0] !== 0 || list[2] !== 0) throw new Error("Initial contents");
     let input: int32[] = [1, 2, 3, 4];
     zeros.write(input.slice(1));
     input[1] = 8;

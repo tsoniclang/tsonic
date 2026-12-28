@@ -19,7 +19,7 @@ export async function main(): Task<void> {
     wide.fill(2);
     const tall = new Grid2<int32>(wide, 9, 10);
     const cells = await multiply(gpu, tall, transpose(gpu, tall)).values.read();
-    if (cells.count !== 100 || cells[0] !== 36 || cells[99] !== 36) throw new Error("Partial tiles");
+    if (cells.len() !== 100 || cells[0] !== 36 || cells[99] !== 36) throw new Error("Partial tiles");
     const volume = new Grid3<int32>(wide, 5, 6, 3);
     if (volume.index(4, 5, 2) !== 89) throw new Error("Volume index");
     let errors: uint32 = 0;
