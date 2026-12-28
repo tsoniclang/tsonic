@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf } from "./document";
 import { find, Installation } from "./find";
 import { Omission, wholeNumbers } from "./forms";
-import { freeName, functionId, modulePath } from "./homes";
+import { freeName, functionId, has, modulePath } from "./homes";
 import { Before, CallbackLink, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./overloads";
 import { typeText } from "./signatures";
