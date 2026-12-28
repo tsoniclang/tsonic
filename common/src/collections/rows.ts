@@ -47,6 +47,11 @@ export class Rows<K extends Key, V> {
         return unsafe(() => edit(this.data, at)).value;
     }
 
+    assign(this: mut<Rows<K, V>>, link: uint32, value: owned<V>): void {
+        const at = this.position(link);
+        unsafe(() => edit(this.data, at)).value = move(value);
+    }
+
     reserve(this: mut<Rows<K, V>>, needed: uint32): void {
         const old = capacity(this.data);
         if (needed <= old) return;

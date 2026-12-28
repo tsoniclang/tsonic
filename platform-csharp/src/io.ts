@@ -8,30 +8,30 @@ import { RandomAccess } from "System.IO";
 import { Socket, SocketFlags } from "System.Net.Sockets";
 import { readSome, writeSome, readAt, writeAt, waitReady as hostWait } from "./descriptor";
 
-attr(native({ runtime: "io.standard", fails: true, reenters: false, thread: "any", requires: "nothing" }));
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function standard(fd: int32): Endpoint;
 
 export type File = Socket | SafeFileHandle;
 
-attr(native({ runtime: "io.endpoint", category: "handle", identity: true }), {
-    acquire: native({ runtime: "io.acquire", fails: true, reenters: false, thread: "any", requires: "nothing" })
+attr(native({ category: "handle", identity: true }), {
+    acquire: native({ fails: true, reenters: false, thread: "any", requires: "nothing" })
 });
 export declare class Endpoint implements Copy, Unsafe<Send>, Unsafe<Sync> {
     acquire(): Lease;
 }
 
-attr(native({ runtime: "io.lease", category: "owner", release: "platform" }), {
-    descriptor: native({ runtime: "io.descriptor", fails: false, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+attr(native({ category: "owner", release: "platform" }), {
+    descriptor: native({ fails: false, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
 });
 export declare class Lease implements Unsafe<Send>, Unsafe<Sync> {
     descriptor(): int32;
 }
 
-attr(native({ runtime: "io.adopt", fails: false, reenters: false, thread: "any", requires: "nothing" }));
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function adopt(resource: owned<File>): Endpoint;
-attr(native({ runtime: "io.file", fails: true, reenters: false, thread: "any", requires: "nothing" }), { lease: native({ escapes: "result" }) });
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }), { lease: native({ escapes: "result" }) });
 export declare function file(lease: Lease): borrow<File, lease>;
-attr(native({ runtime: "io.close", fails: true, reenters: false, thread: "any", requires: "nothing" }));
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function close(port: Endpoint): void;
 
 export function acquire(port: Endpoint): Lease { return port.acquire(); }

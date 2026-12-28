@@ -198,6 +198,8 @@ export class Turns {
     timeout(time: int64): int32 { return this.deadlines.timeout(time); }
     depth(): uint32 { return this.ready.len(); }
     next(this: mut<Turns>): uint64 { return this.ready.hasValue() ? this.ready.take() : 0; }
+    holdMain(this: mut<Turns>): void { this.claims += 1; }
+    releaseMain(this: mut<Turns>): void { this.claims -= 1; }
     live(): boolean { return this.claims !== 0; }
     producer(): boolean { return this.waits.len() !== 0 || this.workers !== 0; }
 

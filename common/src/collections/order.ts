@@ -48,8 +48,7 @@ export class Order<K extends Key, V> {
         if (link === null) this.append(key, move(value));
         else {
             // Assignment installs the saved RHS even on a failing end.
-            const place: mut<V> = this.data.change(link);
-            place = move(value);
+            this.data.assign(link, move(value));
         }
     }
 

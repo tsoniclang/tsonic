@@ -37,7 +37,7 @@ class Loop {
         try { offer(move(error), task); }
         catch (failure) {
             let guard = this.state.lock();
-            guard.value.failure = move(failure);
+            if (guard.value.failure === null) guard.value.failure = move(failure);
         }
     }
 
@@ -239,7 +239,9 @@ class Loop {
         }
         try { shutdown(); }
         catch (error) { this.report(move(error), true); }
-        const code = notifyEnding(eventOwner(), false, this.failed() ? 1 : 0);
+        let code: int32 = 1;
+        try { code = notifyEnding(eventOwner(), false, this.failed() ? 1 : 0); }
+        catch (error) { if (!this.failed()) throw move(error); }
         let finalError: Error | null = null;
         {
             let guard = this.state.lock();
@@ -364,6 +366,21 @@ export function timer(id: uint64, delay: uint32, referenced: boolean, deliver: o
     const nanos = int64(delay) * 1000000;
     if (time > 9223372036854775807 - nanos) throw new Error("Timer deadline overflow");
     add(owner.value, new Subscription(id, move(deliver), nothing, null, referenced), time + nanos);
+}
+
+// The async entry has one claim of its own, even when it awaits an
+// unreferenced timer. Accounting shares the same board as ordinary jobs.
+export function beginMain(): void {
+    const owner = slot<Loop>(executor, create);
+    let guard = owner.value.state.lock();
+    guard.value.holdMain();
+}
+
+export function endMain(failure: owned<Error | null>): void {
+    const owner = slot<Loop>(executor, create);
+    let guard = owner.value.state.lock();
+    guard.value.releaseMain();
+    if (guard.value.failure === null) guard.value.failure = move(failure);
 }
 
 export function run(): int32 {

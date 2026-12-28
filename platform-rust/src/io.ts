@@ -6,23 +6,23 @@ import { File } from "std::fs";
 export type { File } from "std::fs";
 import { receive, send, wait } from "./descriptor/calls";
 
-attr(native({ runtime: "io.endpoint", category: "handle", identity: true }), {
-    acquire: native({ runtime: "io.acquire", fails: true, reenters: false, thread: "any", requires: "nothing" })
+attr(native({ category: "handle", identity: true }), {
+    acquire: native({ fails: true, reenters: false, thread: "any", requires: "nothing" })
 });
 export declare class Endpoint implements Copy, Unsafe<Send>, Unsafe<Sync> {
     acquire(): Lease;
 }
 
-attr(native({ runtime: "io.lease", category: "owner", release: "platform" }), {
-    descriptor: native({ runtime: "io.descriptor", fails: false, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+attr(native({ category: "owner", release: "platform" }), {
+    descriptor: native({ fails: false, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
 });
 export declare class Lease implements Unsafe<Send>, Unsafe<Sync> {
     descriptor(): int32;
 }
 
-attr(native({ runtime: "io.adopt", fails: false, reenters: false, thread: "any", requires: "nothing" }));
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function adopt(file: owned<File>): Endpoint;
-attr(native({ runtime: "io.file", fails: true, reenters: false, thread: "any", requires: "nothing" }), { lease: native({ escapes: "result" }) });
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }), { lease: native({ escapes: "result" }) });
 export declare function file(lease: Lease): borrow<File, lease>;
 
 export function acquire(port: Endpoint): Lease { return port.acquire(); }
@@ -31,9 +31,9 @@ export function descriptor(lease: Lease): int32 { return lease.descriptor(); }
 
 export function same(left: Endpoint, right: Endpoint): boolean { return left === right; }
 
-attr(native({ runtime: "io.standard", fails: true, reenters: false, thread: "any", requires: "nothing" }));
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function standard(fd: int32): Endpoint;
-attr(native({ runtime: "io.close", fails: true, reenters: false, thread: "any", requires: "nothing" }));
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function close(port: Endpoint): void;
 
 // The caller owns the temporary lease through the entire transfer.
