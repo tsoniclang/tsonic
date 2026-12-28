@@ -24,7 +24,7 @@ const remaining = [
     ["runtime/async/pool.rs", 242, "478621e731d08c427f5530d736a7cbca1c963fb8933cf8135b0e055b6a1a4bb9"],
     ["runtime/async/sequence.rs", 416, "b1699c67dbd81770e5b09189a8b7f7400ea5154c68a4aab28f0581398fe08fb3"],
     ["runtime/async/start.rs", 268, "2648a251164e6a7091fc249347e8e578a81aba3be7304568076450c7d764dcbd"],
-    ["runtime/async/task.rs", 440, "57406b3e77172ac008c9af48d200240ed5ab153a2f227ddfa41ca3f2109c0665"],
+    ["runtime/async/task.rs", 440, "76b364d616ec9eecc7a0dbe66c68f40b229c5deb53b034d1bc959711770a9733"],
     ["runtime/async/times.rs", 248, "0fcf491bd1846b4a9586da31df923113792567895695e5c0342ee29f421f8ba3"],
     ["runtime/async/traversal.rs", 295, "8da833457f122188c44909ba8b60b80c60475e95ee3d088214bc33accfa3e424"],
     ["runtime/async/turns.rs", 384, "1886b5e2d42fad25be8a911aa965cebb983e00493703effd210f7cfd9aa90cae"],
