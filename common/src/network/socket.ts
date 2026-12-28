@@ -1,5 +1,6 @@
 import { slot } from "platform:loop";
-import { Endpoint, ready, close, waitReady } from "platform:io";
+import { Endpoint, close, waitReady } from "platform:io";
+import { ready } from "../executor/broker";
 import { read, write, wouldBlock } from "../io";
 import {
     open, bind, listen, connect, finishConnect, accept, name, halfClose, datagramPeer,

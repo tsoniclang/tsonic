@@ -1,4 +1,5 @@
-import { Endpoint, close, ready, waitReady } from "platform:io";
+import { Endpoint, close, waitReady } from "platform:io";
+import { ready } from "../executor/broker";
 import { channelPair } from "platform:worker_threads/native";
 import { Delivery, Envelope, Wire, encode, payloadCopy } from "./frames";
 import { inheritChannel, NativePlan } from "./launch";

@@ -223,7 +223,13 @@ function detach(owner: Weak<Broker>, id: uint64, lease: Lease): void {
     if (live !== null) withdraw(live.value, id, null, retired);
 }
 
+function active(): boolean { return true; }
+
 export function ready(port: Endpoint, writing: boolean): Task<void> {
+    return readyWhile(port, writing, active);
+}
+
+export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<() => boolean>): Task<void> {
     const owner = slot<Broker>(create);
     const weak = owner.weak();
     const lease = port.acquire();
@@ -233,7 +239,8 @@ export function ready(port: Endpoint, writing: boolean): Task<void> {
         move((resume: owned<Resume>): void => {
             register(owner.value, new Ticket(id, port, fd, writing, move(resume)));
         }),
-        move((): void => { detach(weak, id, lease); })
+        move((): void => { detach(weak, id, lease); }),
+        move(referenced)
     );
 }
 

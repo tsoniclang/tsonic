@@ -1,4 +1,5 @@
-import { close, ready, reference, type Endpoint } from "platform:io";
+import { close, type Endpoint } from "platform:io";
+import { readyWhile } from "../executor/broker";
 import { uncaught } from "../tasks";
 import { Watch as Source, watchOpen, watchNext } from "platform:fs/watch";
 import { checkPath } from "./validate";
@@ -50,15 +51,12 @@ class Registration {
 
 export class Watch implements Copyable {
     private readonly registration: Shared<Registration>;
+    private readonly persistent: boolean;
 
     constructor(path: string, name: string, recursive: boolean, persistent: boolean) {
         checkPath(path);
         const source = watchOpen(path, name, recursive);
-        try { reference(source.port, persistent); }
-        catch (error) {
-            close(source.port);
-            throw move(error);
-        }
+        this.persistent = persistent;
         this.registration = new Shared<Registration>(new Registration(move(source)));
     }
 
@@ -67,13 +65,14 @@ export class Watch implements Copyable {
 
     async next(): Task<Observation | null> {
         const live = copy(this.registration);
+        const persistent = this.persistent;
         while (true) {
             try {
                 const result = live.value.poll();
                 if (result === null || live.value.closed()) return null;
                 const event = result.event;
                 if (event !== null) return { kind: event.kind, name: event.name };
-                await ready(result.port, false);
+                await readyWhile(result.port, false, move((): boolean => persistent));
             } catch (error) {
                 if (live.value.closed()) return null;
                 throw move(error);

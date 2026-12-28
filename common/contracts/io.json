@@ -59,32 +59,6 @@
         "reason": "Write to a descriptor or explicit file position. Return progress, zero or WouldBlock on retry, and null or BrokenPipe for a broken pipe.",
         "demand": "common/src/io.ts#writePort"
     },
-    "ready": {
-        "owner": "executor",
-        "inputs": [
-            {
-                "name": "port",
-                "type": "Endpoint",
-                "mode": "read",
-                "escapes": false
-            },
-            {
-                "name": "writing",
-                "type": "boolean",
-                "mode": "read",
-                "escapes": false
-            }
-        ],
-        "result": "Task<void>",
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Only the executor can wait on OS readiness and revoke the registration when the task closes.",
-        "demand": "common/src/stream/port.ts#ready",
-        "failslater": true,
-        "failsclose": true
-    },
     "close": {
         "inputs": [
             {
@@ -148,29 +122,5 @@
         "reason": "Only the OS can synchronously await any requested endpoint direction, including child exit, under a single deadline.",
         "behavior": "Equal nonempty lists. Report ready indices including errors and hangups. Negative waits indefinitely. Retry interruption with the remaining deadline, even on a zero poll. Return empty only after observing the full set without readiness.",
         "demand": "common/src/process/terminal.ts#waitReady"
-    },
-    "reference": {
-        "owner": "executor",
-        "inputs": [
-            {
-                "name": "port",
-                "type": "Endpoint",
-                "mode": "read",
-                "escapes": false
-            },
-            {
-                "name": "enabled",
-                "type": "boolean",
-                "mode": "read",
-                "escapes": false
-            }
-        ],
-        "result": "void",
-        "fails": false,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Only the executor can change whether present and future waits on an endpoint keep the program alive.",
-        "demand": "common/src/process/operations.ts#reference"
     }
 }
