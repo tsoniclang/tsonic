@@ -9,7 +9,7 @@ import { Binding } from "../../tree/binding.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
-import { inputForm, loopParameter } from "../types/typing.js";
+import { inputForm, loopParameter, wildcard } from "../types/typing.js";
 
 // Mojo reads the names of its conventions as such in front of an input, also in backticks.
 export function inputName(wanted: string | null): string | null {
@@ -37,11 +37,12 @@ export class Incoming {
         for (let position: uint32 = 0; position < source.code.body.inputs.count; position += 1) {
             const id = inputSlot(source, position);
             const slot = source.slot(id);
-            let name = new Binding(inputName(source.wanted(id)));
-            name.capture = source.visits && slot.content.read();
-            const binding: Id<Binding> = link.tree.bindings.add(name);
             const fixed = fixedSlot(link, id);
             const form = fixed === null ? inputForm(link, slot.type, slot.content) : new SignatureInput(conventionRead, fixed);
+            let name = new Binding(inputName(source.wanted(id)));
+            // An explicit imm captures even an unused input. A loop that needs a wildcard already uses requests.
+            name.capture = source.visits && slot.content.read() && !wildcard(link, form.type);
+            const binding: Id<Binding> = link.tree.bindings.add(name);
             this.bindings.append(binding);
             this.parameters.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
         }

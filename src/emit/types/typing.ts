@@ -12,7 +12,7 @@ import { onlyArm } from "../../layout/union.js";
 import { runtimeAsyncSequence, runtimeBox, runtimeGuard, runtimeKeep, runtimeLoop, runtimeLocalAtomic, runtimeMutex, RuntimeName, runtimeOrderedMap, runtimePresent,
     runtimeShared, runtimeSpace, runtimeTask, runtimeUnionLoan, runtimeWeak, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicRead, intrinsicSpan,
+import { Intrinsic, intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicRead, intrinsicSpan,
     intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { Parameter, type Convention, conventionChange, conventionOwn, conventionPlace, conventionRead, CountName, originChange, originRead, SignatureInput,
     TruthName, Type, type TypeName } from "../../tree/type.js";
@@ -58,6 +58,17 @@ export function storeType(link: mut<Link>, inside: Id<Type>, keeps: boolean): Id
 export function origin(link: mut<Link>, change: boolean): Id<Type> {
     if (link.inside) return link.plain(change ? originChange : originRead);
     return link.plain(change ? intrinsicChange : intrinsicRead);
+}
+
+// Check the native type, including the arguments of a container or loan.
+export function wildcard(link: Link, type: Id<Type>): boolean {
+    const row = link.tree.types.at(type);
+    const name = row.name;
+    if (is<Intrinsic>(name) && (name.name === intrinsicRead.name || name.name === intrinsicChange.name)) return true;
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (wildcard(link, link.tree.types.item(row.inputs, i))) return true;
+    }
+    return false;
 }
 
 export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): Id<Type> {

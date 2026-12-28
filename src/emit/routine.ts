@@ -59,7 +59,7 @@ export function bindInputs(frame: mut<Frame>, source: Source, incoming: Incoming
         const row = source.slot(slot);
         const held = inputHeld(frame.link, row.type, row.content);
         const name = incoming.bindings.at(position);
-        if (row.content.read()) frame.reads.append(name);
+        if (frame.link.tree.bindings.at(name).capture) frame.reads.append(name);
         frame.bind(slot, name, held);
     }
 }

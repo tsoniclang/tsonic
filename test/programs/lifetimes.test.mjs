@@ -335,6 +335,28 @@ export async function run(count: int32): Task<int32> {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
 });
 
+test("only the loop that calls an outer function input needs requests", async () => {
+    const cases = [{
+        name: "function input before and inside a visit",
+        source: `function* items(n: owned<int32>): Sequence<int32> { yield n; }
+function fold(make: () => int32): int32 {
+    let sum: int32 = 0;
+    for (const item of items(make())) sum += item;
+    for (const item of items(1)) sum += item + make();
+    return sum;
+}
+export function run(): int32 { return fold((): int32 => 3); }`,
+        calls: [{ call: "run", gives: 7 }],
+    }];
+    await runSet(engine(), cases, { runAll(rows) {
+        const entry = rows[0].output.files.find(file => file.path.endsWith("/entry.mojo"));
+        const visitors = entry.text.match(/def body_\d+\(.*\) raises Failure \{.*\} -> Bool:/g) ?? [];
+        assert.equal(visitors.length, 1);
+        assert.doesNotMatch(visitors[0], /imm make\b/);
+        return runAll(rows);
+    } });
+});
+
 test("a passed sequence dispatches once and transfers each owned item through a relay", async () => {
     const cases = [{
         name: "selected producer with a delivered owner",

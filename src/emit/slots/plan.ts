@@ -9,10 +9,8 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/c
 import { Outline } from "@program/rows/outline";
 import { frameBody } from "@program/targets/control/frames";
 import { project, type Projection } from "@program/targets/control/releases";
-import { Intrinsic, intrinsicChange, intrinsicRead } from "../../tree/intrinsic.js";
-import type { Type } from "../../tree/type.js";
 import type { Link } from "../frame/link.js";
-import { contentType, inputForm } from "../types/typing.js";
+import { contentType, inputForm, wildcard } from "../types/typing.js";
 import { Appends } from "./append.js";
 import { Homes } from "./home.js";
 import { Levels } from "./level.js";
@@ -50,17 +48,6 @@ function wildcardCell(source: Source, id: OperationId, call: Call): boolean {
     if (source.suspends() || !(source.holdsInputs(id) || source.layout.frames.inside(source.body, id))) return false;
     const body = frameBody(source.program, source.layout.bodies, call);
     return body !== null && (source.layout.frameReads(body) || source.layout.frameChanges(body));
-}
-
-// Check the native type, including the arguments of a container or loan.
-function wildcard(link: Link, type: Id<Type>): boolean {
-    const row = link.tree.types.at(type);
-    const name = row.name;
-    if (is<Intrinsic>(name) && (name.name === intrinsicRead.name || name.name === intrinsicChange.name)) return true;
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (wildcard(link, link.tree.types.item(row.inputs, i))) return true;
-    }
-    return false;
 }
 
 function outerLoops(source: mut<Source>, outline: Outline, id: OperationId, first: OperationId | null): void {
