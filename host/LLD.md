@@ -124,7 +124,7 @@ malformed fact on a selected resource is an error. Native storage and
 language copy permission are independent.
 
 For an implicitly copyable class generate a token implementing
-ImplicitlyCopyable and keep its explicit retirement operation. Otherwise
+Copy and keep its explicit retirement operation. Otherwise
 generate an owned class with one @drop method. Move the selected
 retirement reader into the internal handles module as a private function
 and call it from @drop with the live token. Generate the same argument
