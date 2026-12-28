@@ -1,17 +1,6 @@
+import { Packed, pack, lanes as snapshot, load as loadPacked, store as storePacked, gather as gatherPacked } from "platform:simd";
+
 type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;
-
-declare class Packed<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {
-    constructor(values: T[N], kind: uint8);
-    lanes(): T[N];
-    store(values: mut<Slice<T>>, start: uint32): void;
-}
-
-declare function loaded<T extends Numeric, N extends comptime<uint32>>(
-    values: Slice<T>, start: uint32, count: uint32, kind: uint8
-): T[N];
-declare function gathered<T extends Numeric, N extends comptime<uint32>>(
-    values: Slice<T>, positions: uint32[N], kind: uint8
-): T[N];
 
 function range(total: uint32, start: uint32, count: uint32): void {
     if (start > total || count > total - start) throw new Error("The vector exceeds the slice");
@@ -33,45 +22,16 @@ function activeTail(total: uint32, start: uint32, bits: Slice<uint8>): void {
     }
 }
 
-export function storage<T extends Numeric>(zero: T): uint8 {
-    if (is<int8>(zero)) return 0;
-    if (is<int16>(zero)) return 1;
-    if (is<int32>(zero)) return 2;
-    if (is<int64>(zero)) return 3;
-    if (is<uint8>(zero)) return 4;
-    if (is<uint16>(zero)) return 5;
-    if (is<uint32>(zero)) return 6;
-    if (is<uint64>(zero)) return 7;
-    if (is<float16>(zero)) return 8;
-    if (is<bfloat16>(zero)) return 9;
-    if (is<float32>(zero)) return 10;
-    return 11;
-}
-
-// Each conversion runs in Tsonic. At the call the two types are the same.
-declare function typedLane<T extends Numeric, U extends Numeric>(value: T, destination: U): U;
-
-function converted<T extends Numeric, U extends Numeric>(value: T): U {
-    const zero: U = 0;
-    if (is<int8>(zero)) return typedLane(int8(value), zero);
-    if (is<int16>(zero)) return typedLane(int16(value), zero);
-    if (is<int32>(zero)) return typedLane(int32(value), zero);
-    if (is<int64>(zero)) return typedLane(int64(value), zero);
-    if (is<uint8>(zero)) return typedLane(uint8(value), zero);
-    if (is<uint16>(zero)) return typedLane(uint16(value), zero);
-    if (is<uint32>(zero)) return typedLane(uint32(value), zero);
-    if (is<uint64>(zero)) return typedLane(uint64(value), zero);
-    if (is<float16>(zero)) return typedLane(float16(value), zero);
-    if (is<bfloat16>(zero)) return typedLane(bfloat16(value), zero);
-    if (is<float32>(zero)) return typedLane(float32(value), zero);
-    return typedLane(float64(value), zero);
+function conversion(t: TypeAst): { text: string, types: TypeReference[] } {
+    if (!is<BasicType>(t)) throw new Error("Expected a numeric lane type");
+    return { text: "x => " + t.name + "(x)", types: [] };
 }
 
 export class Mask<N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {
     private readonly packed: Packed<uint8, N>;
 
     constructor(values: uint8[N]) {
-        this.packed = new Packed<uint8, N>(values, storage<uint8>(0));
+        this.packed = pack<uint8, N>(values);
     }
 
     get(index: uint32): boolean {
@@ -89,7 +49,7 @@ export class Mask<N extends comptime<uint32>> implements Plain, ImplicitlyCopyab
     }
 
     bytes(): uint8[N] {
-        return this.packed.lanes();
+        return snapshot<uint8, N>(this.packed);
     }
 }
 
@@ -97,13 +57,13 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     private readonly packed: Packed<T, N>;
 
     constructor(values: T[N]) {
-        this.packed = new Packed<T, N>(values, storage<T>(0));
+        this.packed = pack<T, N>(values);
     }
 
     constructor(value: T) {
         let values = new T[N]();
         for (let i: uint32 = 0; i < N; i += 1) values[i] = value;
-        this.packed = new Packed<T, N>(values, storage<T>(0));
+        this.packed = pack<T, N>(values);
     }
 
     static load<U extends Numeric, M extends comptime<uint32>>(values: Slice<U>, start: uint32): Vector<U, M> {
@@ -112,7 +72,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     static loadAt<U extends Numeric, M extends comptime<uint32>>(values: Slice<U>, start: uint32): Vector<U, M> {
-        const lanes = unsafe(() => loaded<U, M>(values, start, M, storage<U>(0)));
+        const lanes = unsafe(() => loadPacked<U, M>(values, start));
         return new Vector<U, M>(lanes);
     }
 
@@ -122,7 +82,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     storeAt(values: mut<Slice<T>>, start: uint32): void {
-        unsafe(() => this.packed.store(values, start));
+        unsafe(() => storePacked<T, N>(this.packed, values, start));
     }
 
     static gather<U extends Numeric, M extends comptime<uint32>>(
@@ -135,7 +95,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     static gatherAt<U extends Numeric, M extends comptime<uint32>>(
         source: Slice<U>, positions: Vector<uint32, M>
     ): Vector<U, M> {
-        const values = unsafe(() => gathered<U, M>(source, positions.lanes(), storage<U>(0)));
+        const values = unsafe(() => gatherPacked<U, M>(source, positions.lanes()));
         return new Vector<U, M>(values);
     }
 
@@ -208,7 +168,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     lanes(): T[N] {
-        return this.packed.lanes();
+        return snapshot<T, N>(this.packed);
     }
 
     static [operators.add]<U extends Numeric, M extends comptime<uint32>>(
@@ -308,8 +268,9 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
 
     cast<U extends Numeric>(): Vector<U, N> {
         const values = this.lanes();
+        const convert = code<(x: T) => U>(conversion(ast<U>()));
         let result = new U[N]();
-        for (let i: uint32 = 0; i < N; i += 1) result[i] = converted<T, U>(values[i]);
+        for (let i: uint32 = 0; i < N; i += 1) result[i] = convert(values[i]);
         return new Vector<U, N>(result);
     }
 }

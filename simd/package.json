@@ -10,7 +10,8 @@
     },
     "publishConfig": { "access": "public" },
     "type": "module",
-    "files": ["src", "Cargo.toml", "tsonic.json", "simd.csproj"],
+    "files": ["src", "tsonic.json"],
+    "dependencies": { "@tsonic/common": "0.3.0" },
     "scripts": {
         "check:native": "node ../test/architecture/native-files.test.mjs",
         "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish",

@@ -1,0 +1,137 @@
+{
+    "pack": {
+        "typeParameters": [
+            "T extends Numeric",
+            "N extends comptime<uint32>"
+        ],
+        "inputs": [
+            {
+                "name": "values",
+                "type": "T[N]",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Packed<T, N>",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the writer can snapshot a fixed array into its closed implicitly copyable lane layout.",
+        "demand": "common/src/simd.ts#pack"
+    },
+    "lanes": {
+        "typeParameters": [
+            "T extends Numeric",
+            "N extends comptime<uint32>"
+        ],
+        "inputs": [
+            {
+                "name": "value",
+                "type": "Packed<T, N>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "T[N]",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the writer can expose the packed lanes as an independent fixed array.",
+        "demand": "common/src/simd.ts#snapshot"
+    },
+    "load": {
+        "typeParameters": [
+            "T extends Numeric",
+            "N extends comptime<uint32>"
+        ],
+        "inputs": [
+            {
+                "name": "values",
+                "type": "Slice<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "start",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "T[N]",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."
+        },
+        "reason": "Read a caller-proved range without test instrumentation as required by part 29 §3.",
+        "demand": "common/src/simd.ts#loadPacked"
+    },
+    "store": {
+        "typeParameters": [
+            "T extends Numeric",
+            "N extends comptime<uint32>"
+        ],
+        "inputs": [
+            {
+                "name": "value",
+                "type": "Packed<T, N>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "values",
+                "type": "Slice<T>",
+                "mode": "mut",
+                "escapes": false
+            },
+            {
+                "name": "start",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."
+        },
+        "reason": "Store packed lanes into a caller-proved range without test instrumentation under part 29 §3.",
+        "demand": "common/src/simd.ts#storePacked"
+    },
+    "gather": {
+        "typeParameters": [
+            "T extends Numeric",
+            "N extends comptime<uint32>"
+        ],
+        "inputs": [
+            {
+                "name": "values",
+                "type": "Slice<T>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "positions",
+                "type": "uint32[N]",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "T[N]",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": {
+            "text": "Each position is within the slice."
+        },
+        "reason": "Read caller-proved positions without test instrumentation as required by part 29 §3.",
+        "demand": "common/src/simd.ts#gatherPacked"
+    }
+}
