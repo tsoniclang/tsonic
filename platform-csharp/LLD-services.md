@@ -1,8 +1,9 @@
 # 16. Platform files under the public contracts
 
 Part 16 §8 and the writer contract govern these bindings. Each public
-declaration selects its native implementation by an explicit import.
-No compiler recognition by source name. Use ordinary references and
+declaration selects its native implementation by an explicit relative
+import from src/native. Keep all eleven C# provider files together
+there. Import their actual CLR names without a compiler naming rule. Use ordinary references and
 typed fields. Keep policy and user ends in ets. No platform finalizer
 or GC reachability test decides a language end.
 
@@ -132,7 +133,7 @@ rawMode policy, including reservation, cleanup and retry.
 | system | Enumerate one snapshot and adopt the verified parent channel | Environment and Directory supply process state. The service verifies inherited descriptors. The selected target supplies target.linux. |
 | worker_threads | Guard each send with leases, bound received rights and install or unwind every endpoint | The service creates the channel pair and transports OS descriptor rights. Managed jobs can transfer a claim within one process only. |
 
-The seven directories contain one C# file, network/SocketCalls.cs.
+The seven modules use one C# provider, src/native/SocketCalls.cs.
 Keep its five approved bodies unchanged. Service imports refer to
 separately owned OS implementations. No additional native file belongs
 to these modules.

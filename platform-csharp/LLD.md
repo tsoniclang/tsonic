@@ -96,7 +96,7 @@ Convert a validated numeric Address to IPAddress and IPEndPoint with
 its scope or to UnixDomainSocketEndPoint with the exact path.
 Return the resulting EndPoint from a typed CLR function. Keep the
 original instance and perform any reference widening inside .NET.
-Use the five approved methods in src/network/SocketCalls.cs through
+Use the five approved methods in src/native/SocketCalls.cs through
 explicit file imports. UnixAddress and InternetAddress perform those
 two constructions. SetIPv4Membership and SetIPv6Membership pass the
 exact option object to Socket.SetSocketOption at its matching level.
