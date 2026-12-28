@@ -1,7 +1,8 @@
-import { EndPoint, IPAddress, IPEndPoint } from "System.Net";
+import { Dns, EndPoint, IPAddress, IPEndPoint } from "System.Net";
 import { NetworkInterface } from "System.Net.NetworkInformation";
 import { AddressFamily, UnixDomainSocketEndPoint } from "System.Net.Sockets";
 import { Address } from "./types";
+import { resolveHost as hostLookup } from "../host/network/address";
 
 export function scopeIndex(zone: string): uint32 {
     const interfaces = NetworkInterface.GetAllNetworkInterfaces();
@@ -52,4 +53,17 @@ export function addressOf(value: EndPoint): Address {
     return new Address(6, text, port, scope);
 }
 
-export { resolveHost, resolveService } from "../host/network/address";
+export { resolveService } from "../host/network/address";
+
+export function resolveHost(host: string, port: uint16, family: int32, datagram: boolean, flags: int32): Address[] {
+    if (flags !== 0 || host.isEmpty) return hostLookup(host, port, family, datagram, flags);
+    const kind = family === 4 ? AddressFamily.InterNetwork() :
+        (family === 6 ? AddressFamily.InterNetworkV6() : AddressFamily.Unspecified());
+    const values = Dns.GetHostAddresses(host, kind);
+    let result: Address[] = [];
+    result.reserve(uint32(values.length()));
+    for (let i: int32 = 0; i < values.length(); i += 1) {
+        result.add(addressOf(new IPEndPoint(values.get(i), int32(port))));
+    }
+    return move(result);
+}
