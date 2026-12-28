@@ -20,10 +20,19 @@ const refusals = library === "memory" ? {
     borrow: ["LOAN02"], contact: ["UNSAFE01"], readonly: ["ACCESS01"], threads: ["BOUND01", "BOUND01"]
 };
 
-function javascript(cwd) {
-    const target = join(cwd, "node_modules", pkg.name);
+function install(cwd, directory) {
+    const source = resolve(root, "..", directory);
+    const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
+    const target = join(cwd, "node_modules", manifest.name);
     mkdirSync(target, { recursive: true });
-    for (const name of ["package.json", ...pkg.files]) cpSync(join(root, name), join(target, name), { recursive: true });
+    for (const name of ["package.json", ...manifest.files]) {
+        cpSync(join(source, name), join(target, name), { recursive: true });
+    }
+}
+
+function javascript(cwd) {
+    install(cwd, library);
+    install(cwd, "common");
     const data = { private: true, type: "module", dependencies: { [pkg.name]: pkg.version } };
     writeFileSync(join(cwd, "package.json"), JSON.stringify(data));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
