@@ -66,7 +66,7 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const type = callableType(program, code, target.callee);
         if (type === null) return null;
         let indirect = new Indirect(fn, run, fails);
-        indirect.typed = frame.layout.environments.typed(type);
+        indirect.form = frame.layout.arrow(program, type);
         const result = tree.expressions.add(indirect);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);

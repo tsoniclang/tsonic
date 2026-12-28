@@ -131,9 +131,14 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     typeSpelling(out, row.name);
-    if (row.form.typed) return storedArrow(out, tree, row);
+    if (row.form.typed && !row.form.pointer) return storedArrow(out, tree, row);
     out.text("pub type ");
     out.text(row.name);
+    if (row.form.pointer) {
+        out.text(" = fn(");
+        signature(out, tree, row);
+        return out.text(";");
+    }
     out.text(" = tsonic_runtime::function::Function<unsafe fn(*mut ()");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         out.text(", ");
@@ -141,6 +146,17 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     }
     result(out, tree, row);
     out.text(">;");
+}
+
+export function functionItem(out: mut<Writer>, row: FunctionValue): void {
+    const effect = row.effect;
+    if (row.form.plain || (is<boolean>(effect) && effect)) return out.text(row.path);
+    adapterInputs(out, row, false);
+    out.text("Ok(");
+    out.text(row.path);
+    out.text("(");
+    adapterArguments(out, row, false);
+    out.text(")");
 }
 
 export function adapterInputs(out: mut<Writer>, row: FunctionValue, environment: boolean): void {
@@ -154,12 +170,9 @@ export function adapterInputs(out: mut<Writer>, row: FunctionValue, environment:
     out.text("| ");
 }
 
-export function adapterBody(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
-    out.text(row.path);
-    out.text("(");
-    if (capture !== null) out.text(row.form.typed ? "&environment" : "_env.cast()");
+export function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean): void {
     for (let i: uint32 = 0; i < row.count; i += 1) {
-        if (i !== 0 || capture !== null) out.text(", ");
+        if (i !== 0 || capture) out.text(", ");
         out.text("a");
         out.text(decimal(i));
     }

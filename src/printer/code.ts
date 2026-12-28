@@ -1,4 +1,4 @@
-import { adapterInputs, adapterBody, adapterEnd, openCall, closeCall, taskResult } from "./types.js";
+import { functionItem, adapterInputs, adapterArguments, adapterEnd, openCall, closeCall, taskResult } from "./types.js";
 import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -336,6 +336,7 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     out.text("}");
 }
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
+    if (row.form.pointer) return functionItem(out, row);
     const typed = row.form.typed;
     if (!typed) {
         out.text("unsafe { ");
@@ -356,7 +357,10 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
     }
     adapterInputs(out, row, capture !== null);
     if (!row.form.plain) openCall(out, row.effect);
-    adapterBody(out, row, capture);
+    out.text(row.path);
+    out.text("(");
+    if (capture !== null) out.text(typed ? "&environment" : "_env.cast()");
+    adapterArguments(out, row, capture !== null);
     if (!row.form.plain) closeCall(out, row.effect);
     adapterEnd(out, row, capture);
 }
@@ -366,7 +370,8 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
     else if (propagate) out.text("?");
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propagate: boolean): void {
-    const typed = is<Rewrite>(row) ? row.form.typed : row.typed;
+    const form = is<Rewrite>(row) ? row.form : row.form;
+    const typed = form !== null && form.typed;
     if (is<Rewrite>(row)) out.text("{ let function = by");
     else {
         const raw = rawPlace(tree, row.callee);
@@ -374,7 +379,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propaga
         plain(out, tree, row.callee, true);
         if (raw) out.text(" }");
     }
-    if (typed) out.text("; function.call(");
+    if (typed) out.text(form !== null && form.pointer ? "; function(" : "; function.call(");
     else {
         out.text("; unsafe { (function.call())(function.environment()");
     }

@@ -5,7 +5,9 @@ import type { Id } from "@base/identity/id";
 export class ArrowForm implements ImplicitlyCopyable {
     readonly plain: boolean;
     readonly typed: boolean;
-    constructor(plain: boolean, typed: boolean) {
+    readonly pointer: boolean;
+    constructor(plain: boolean, typed: boolean, pointer: boolean) {
+        this.pointer = pointer;
         this.plain = plain;
         this.typed = typed;
     }

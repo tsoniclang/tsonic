@@ -47,6 +47,17 @@ function typed(program: Program, selected: Selection, type: TypeId, releasing: R
     return true;
 }
 
+function ordinary(program: Program, type: TypeId): boolean {
+    const result = program.types.kind(program.types.resultType(type));
+    return !result.same(kindTask) && !steps(result) && program.types.resultBinding(type).count() === 0;
+}
+
+// Only the private synchronous convention is a Rust function pointer.
+// The checked supplier set and the reachable ownership graph are shared.
+export function functionStorage(program: Program, selected: Selection, type: TypeId): boolean {
+    return !selected.environmentFree(type) || selected.outside.crosses(type) || !ordinary(program, type);
+}
+
 const storedForm: uint32 = 1;
 const nativeForm: uint32 = 2;
 
@@ -89,8 +100,7 @@ export class Environments {
 
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId): void {
         if (this.stored.at(type.position) !== 0) return;
-    const result = program.types.kind(program.types.resultType(type));
-    if (result.same(kindTask) || steps(result) || program.types.resultBinding(type).count() !== 0) return;
+        if (!ordinary(program, type)) return;
         this.stored.replace(type.position, storedForm);
         const parts: borrow<TypeContents> = selected.contents;
         for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {

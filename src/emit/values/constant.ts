@@ -134,7 +134,8 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): St
     for (let j = start; j < tree.expressions.count(); j += 1) {
         const expression = tree.expressions.row(j);
         if (is<Builtin>(expression) && expression.path === "tsonic_runtime::Block::new") lazy = true;
-        if (is<PatternValue | FunctionValue>(expression) || (is<Vector>(expression) && !expression.fixed)) lazy = true;
+        if (is<FunctionValue>(expression) && !expression.form.pointer) lazy = true;
+        if (is<PatternValue>(expression) || (is<Vector>(expression) && !expression.fixed)) lazy = true;
     }
     const item = new StaticValue(slot.index, slot.type, value, lazy, slot.fixed);
     tree.items.add(item);

@@ -473,9 +473,9 @@ export class Indirect implements ImplicitlyCopyable {
     readonly inputs: Run<Expression>;
     readonly fails: boolean | null;
 
-    typed: boolean;
+    form: ArrowForm | null;
     constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean | null) {
-        this.typed = false;
+        this.form = null;
         this.callee = callee;
         this.inputs = inputs;
         this.fails = fails;

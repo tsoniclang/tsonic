@@ -136,7 +136,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
     const keep = keptStorage(instance.code, frame, tree);
-    const planForBody = project(program, layout.selection.bodies, bodyId, keep);
+    const planForBody = project(program, layout.selection, bodyId, keep);
     const ending = new Ending(tree, instance.code, frame, program, move(planForBody));
     const closures = new Closures(tree, frame, instance.code, program, statements);
     const writer = new Writer(frame, move(ending), move(closures), new Outline(body), new Prefixes(instance.code, tree, statements, program, uses.stays.outline));

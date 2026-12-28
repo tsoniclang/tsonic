@@ -10,7 +10,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
-import { Environments } from "./environment.js";
+import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
 import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
@@ -94,7 +94,12 @@ export class Layout {
         return true;
     }
 
+    private functionPointer(type: TypeId): boolean {
+        return this.environments.typed(type) && !this.releasing.has(type);
+    }
+
     fixed(type: TypeId): boolean {
+        if (this.functionPointer(type)) return false;
         return this.selection.contents.functions(type) || this.selection.contents.interfaces(type) || this.carriesLoan(type);
     }
     private readonly starts: Reached;
@@ -123,7 +128,7 @@ export class Layout {
     readonly owners: SharedOwners;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        return new ArrowForm(this.plainArrow(program, type), this.environments.typed(type));
+        return new ArrowForm(this.plainArrow(program, type), this.environments.typed(type), this.functionPointer(type));
     }
     readonly releasing: origins<Releasing, selection>;
 
@@ -171,7 +176,8 @@ export class Layout {
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.
             const resource = nativeOwner(program, type);
-            if (resource || contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
+            const callable = kind.same(kindCallable) && functionStorage(program, selection, type);
+            if (resource || contents.group(type) !== null || kind.same(kindTask) || steps(kind) || kind.same(kindInterface) || callable || kind.same(kindShared) || kind.same(kindGuard)) native.replace(i, 1);
         }
         contents.named().spread(local);
         this.local = move(local);

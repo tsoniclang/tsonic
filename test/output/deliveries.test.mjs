@@ -53,7 +53,7 @@ function plain(): int32 { return 6; }
 function fails(): int32 { throw new Error("failed"); }
 function both(x: () => int32, y: () => int32): void { x(); y(); }
 export function main(): void { both(` + order + `); }`);
-        assert.match(types, /Plain\(fn\(\) -> Result<i32,/);
+        assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
     });
 }
 
@@ -95,7 +95,7 @@ export function main(): void {
     try { read((): int32 => 4); } catch (error) { return; }
     throw new Error("missed release");
 }`);
-    assert.match(types, /Plain\(fn\(\) -> i32\), Stored\(Box<dyn Fn\(\) -> i32>\)/);
+    assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
     run(project);
 });
 
@@ -199,5 +199,42 @@ export function main(): void {
 }`);
     assert.match(code, /\|found\| Ok\(\{ let function = by; function\.call\(found\)/);
     assert.doesNotMatch(code, /by\.environment\(\)/);
+    run(project);
+});
+
+test("a private function item and an empty arrow need no environment or owner end", () => {
+    const { project, types } = checked(`
+function one(): int32 { return 1; }
+class Holder {
+    f: () => int32;
+    constructor(f: owned<() => int32>) { this.f = move(f); }
+}
+function apply(f: owned<() => int32>): int32 { return f(); }
+export function main(): void {
+    const holder = new Holder(one);
+    if (holder.f() !== 1 || apply((): int32 => 4) !== 4) throw new Error("value");
+}`);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
+    assert.doesNotMatch(types, /Stored\(|impl tsonic_runtime::(?:Try)?Release/);
+    assert.doesNotMatch(body, /\.call\(|::Plain|try_release\(|\.environment\(/);
+    assert.match(body, /function\(\)/);
+    run(project);
+});
+
+test("a plain item adapts to the selected fallible pointer once", () => {
+    const { project, types } = checked(`
+function one(): int32 { return 1; }
+function fail(): int32 { throw new Error("failed"); }
+function call(f: () => int32): int32 { return f(); }
+export function main(): void {
+    if (call(one) !== 1) throw new Error("plain");
+    try { call(fail); } catch (error) { return; }
+    throw new Error("lost");
+}`);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
+    assert.match(body, /\|\| Ok\(crate::/);
+    assert.doesNotMatch(body, /::Plain|\.call\(|LazyLock|::Fixed/);
     run(project);
 });
