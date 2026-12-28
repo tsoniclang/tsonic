@@ -256,6 +256,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       target.ts               the class that implements Target
     test/                     part 8, section 1
       architecture/
+        native.test.mjs       exact approvals and remaining handwritten source files
         dependencies.test.mjs resolved Rust and npm graphs and runtime file inventory
         safety.test.mjs       precise sites, approved cases, emitted examples and forbidden trees
         approved.tsv          isolated sites and their exact decisions

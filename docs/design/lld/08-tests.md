@@ -382,3 +382,7 @@ In `output/places.test.mjs` check part 4 §10 with two fixed values and a record
 ## Subscript boundary
 
 Check the approved row 25 printer instructions individually. Check that only the place emitter constructs Element. Inspect a checked list read, fixed and empty arrays, a mutable subscript, a field of a selected element and adjacent acknowledged and ordinary reads. In output and places, compile and run the applicable normal and test clients. Count the exact access and its source premise. Verify failures and side effects at the original sites, including a bad index in the test build. Never run an out-of-range access without the check.
+
+## Handwritten sources
+
+Every handwritten native file, including tests, requires a recorded decision from Jeswin, Claude and Ada. C is forbidden. Keep generated output outside the repository. The shared architecture check `checkNativeFiles` in `architecture/native.test.mjs` uses an independent literal list of approved paths with lines, SHA-256 and decision, and an initially frozen list of files awaiting replacement. Include the test files in this inventory. The latter list can only lose entries. Neither list is learned from the inspected checkout. A pending file has no approval to ship. Approval of a single unsafe instruction does not approve its file. Compare against the previous register when history is present. An archive without history must still match every listed byte.
