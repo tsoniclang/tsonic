@@ -1,2 +1,2 @@
-export { channelPair, sendHandles, receiveHandles } from "../host/worker_threads/native";
-export type { Packet } from "../host/worker_threads/native";
+export { channelPair, sendHandles, receiveHandles } from "service:worker_threads/native";
+export type { Packet } from "service:worker_threads/native";

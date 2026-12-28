@@ -1,15 +1,12 @@
 import { File, FileInfo, FileAccess, FileMode, FileOptions, FileShare, RandomAccess, UnixFileMode } from "System.IO";
-import { file as handle, service, Endpoint } from "./io";
-import {
-    changeMode as hostMode, open as hostOpen,
-    truncateOpen as hostTruncate, syncFile as hostSync
-} from "./host/fs";
+import { file as handle, Endpoint } from "./io";
+import { open as hostOpen, statFile as hostStatFile } from "service:fs";
 
 export {
     statNumbers, removeFile, removeFolder, accessPath, changeOwner, changeTimes,
-    fileSystemNumbers, directoryEntries, createDirectory, rename, removeTree, statFile
-} from "./host/fs";
-export type { Entries } from "./host/fs";
+    fileSystemNumbers, directoryEntries, createDirectory, rename, removeTree
+} from "service:fs";
+export type { Entries } from "service:fs";
 
 export function createLink(target: string, path: string, symbolic: boolean): void {
     if (symbolic) File.CreateSymbolicLink(path, target);
@@ -27,21 +24,23 @@ export function changeMode(file: string | Endpoint, mode: uint32): void {
     if (is<string>(file)) File.SetUnixFileMode(file, permissions);
     else {
         const lease = file.acquire();
-        if (service(lease)) hostMode(file, mode);
-        else File.SetUnixFileMode(handle(lease), permissions);
+        File.SetUnixFileMode(handle(lease), permissions);
     }
 }
 
 export function truncateOpen(port: Endpoint, length: int64): void {
     const lease = port.acquire();
-    if (service(lease)) hostTruncate(port, length);
-    else RandomAccess.SetLength(handle(lease), length);
+    RandomAccess.SetLength(handle(lease), length);
 }
 
 export function syncFile(port: Endpoint): void {
     const lease = port.acquire();
-    if (service(lease)) hostSync(port);
-    else RandomAccess.FlushToDisk(handle(lease));
+    RandomAccess.FlushToDisk(handle(lease));
+}
+
+export function statFile(port: Endpoint): int64[8] {
+    const lease = port.acquire();
+    return hostStatFile(lease.descriptor());
 }
 
 function openMode(flags: uint32): FileMode {

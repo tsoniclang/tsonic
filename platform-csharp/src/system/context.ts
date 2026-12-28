@@ -3,7 +3,7 @@ import { Directory } from "System.IO";
 
 export function workingFolder(): string { return Directory.GetCurrentDirectory(); }
 
-export { adoptParent } from "../host/system/context";
+export { adoptParent } from "service:system/context";
 
 export function environment(): string[] {
     const table = Environment.GetEnvironmentVariables();
