@@ -478,3 +478,23 @@ has this shape, with generated names shortened
 ### Two mutable elements
 
 For [lowering §14](../lowering.md#14-two-distinct-elements-at-a-known-call-8), `selection/elements` owns the selected shapes and uses. A private shape lives in the callee module and has a distinct local name when the ordinary shape also has users. `emit/operations/call` passes the common owner and indices. `emit/slots/incoming` and `emit/routine` give the two places to the ordinary body. The writer never rechecks or relaxes a loan.
+
+### Common fault construction
+
+For [lowering §20](../lowering.md#20-a-selected-failure-report-and-the-private-rust-service-21),
+register the closed checked factory at each origin and the checked
+decoder at the corresponding external adapter. Handle provider issues
+before ordinary entry selection issues. The source instance returned
+for each reached request supplies its function identity and signature.
+Require one class identity for all report results. No absent request can
+justify emitting an operation. Keep the checked constructors total.
+
+In the generated fault module alias `Failure` to that class. Give the
+factory owned text, the place at the origin and an optional detail.
+The standard fault strings and errors constructed by users carry no
+detail. A typed host call constructs its own report at the origin. A
+private `hostFailure` projection takes a loan and returns an independent
+optional copy of the detail. Carry that report through handlers and
+pending storage without extracting its fields for transfer. End a
+displaced report once. Keep the initial offered flag false, even for
+a repeated literal. Reading the public message observes text alone.

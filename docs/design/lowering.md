@@ -235,3 +235,11 @@ Use section 15 for every tagged union of scalars. Mojo selects a `Variant` alter
 Select this representation from the full set of alternatives in each union. Reserve source names before naming these structs. Share each required struct across modules and unions. Construct it at insertion and read its field after selection. Widening reads with the source type and constructs with the destination type, including when only one side needs the distinction. Never select by numeric value. Ordinary device captures of scalars keep the same typed payload after unpacking.
 
 Check equal values in distinct alternatives, both directions of conversion after narrowing, absence, reuse of one index in two unions and a spelling already used by a public type.
+
+## 20. A selected failure report and the private Rust service (21)
+
+Use the shared failure report of part 16 §5 throughout a program. Request its factory at the sites in part 24 §2. Close these requests with the other roots. Take the factory and the status decoder from the selected instances. Their common result identifies the report. Verify identity before writing any file. No search by class spelling, assumed type position or path suffix can establish it. Keep private support out of the list of application exports.
+
+Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
+
+Only a reached and checked host operation can require its Rust archive. For the individually approved `host:fs.rename`, the call borrows two text values and returns an unsigned status. Supply the source place of the original call to the selected decoder only on failure. Follow [part 6 §13](lld/06-libraries.md#13-private-rust-services) for the facts, lifetime and link. Supply no other system call through this approval.

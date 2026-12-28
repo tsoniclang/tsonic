@@ -314,3 +314,50 @@ Use the runtime tagged value for `builtUnknown`. Store numeric bits inline and b
 | native files: a failure, a result that comes later, a state between two calls, a class with a constructor and methods, `fs.ts` beside `fs/promises.ts` | command |
 | a native Deque retaining a numbered owner with a hook after a pop, or a sequence whose close can fail. Require MOJO_LINK at the use and no output in both cases. | lifetimes |
 | an installed npm package of Tsonic with its own native files, missing and incompatible native versions together, and only the reached dependencies | command |
+
+## 13. Private Rust services
+
+Keep the package and version in the checked export description. The
+Rust service is written in ets and compiled for the calling target's
+architecture. It shares its implementation with the Rust platform
+provider. A native symbol alone supplies no evidence of a typed call.
+
+1. The command checks the supplied operation, parameter order, result,
+   effect, lifetime, thread and precondition facts against the actual
+   export. Preserve the identity of the private package. Never satisfy a
+   host import from an unrelated installed module. Reject a missing or
+   inconsistent description at the use. Require the service only for a
+   selected call. Keep an ordinary program independent of the archive.
+2. The shared selection owns the dependency from the external to its
+   checked ets adapter. Pass the request number to the writer. Resolve
+   it in the returned selection. Never choose the first function whose
+   name matches. The operation and all helper bodies participate in
+   ordinary reachability, dependency and cycle checks.
+3. For a reached call to `host:fs.rename` from `@tsonic/platform-host`
+   0.3.0, link the absolute path to `libtsonic_host.a` returned by the
+   Rust service build. Require the platform calling convention and the
+   fixed symbol `tsonic_host_fs_rename_v1`. There is no direct C library
+   call, dynamic search by filename or fallback to a different service.
+4. In the generated adapter take the two input strings by read loan.
+   Evaluate the operands once in source order. Use their UTF-8 byte
+   addresses and unsigned 64-bit byte counts in source, target order.
+   A string owns one contiguous initialized range. The two loans keep
+   their owners alive and unchanged until return. The ranges may coincide
+   because neither can be written. An empty range requires no dereference.
+   Do not append a zero or interpret an embedded zero as a terminator.
+   The Rust export reads only within the ranges. It retains no address,
+   transfers no ownership, calls no user code and catches panic on its
+   own side. This justifies exactly the isolated foreign invocation.
+5. Return `UInt64`. Zero completes the void operation. Otherwise call
+   the selected private decoder in `platform:host-status` with the
+   status and the call's source place. That ordinary ets body owns the
+   stable number mapping. It supplies the failure kind and optional
+   original signed code to common text creation and report construction.
+   No compiler parses display text, copies an error across threads by
+   address or treats a numeric zero as absence. The Rust call exposes
+   no uninitialized output and needs no cleanup of returned storage.
+
+Check successful replacement, identical names, embedded zero, a missing
+entry, unequal filesystems, existing directories, links and Unicode in
+the common cases. Inspect builds without a service for absent imports
+and link inputs. Exercise unknown status kinds and both signed limits.

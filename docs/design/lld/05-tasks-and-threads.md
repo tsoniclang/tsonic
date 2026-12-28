@@ -449,3 +449,13 @@ Include a specialized waiter with a different target frame, ready and delayed fa
 | idle time off until requested, unchanged on repeated requests, excluding zero-time polls and active work, including a 20 ms wait | runtime: `poller` |
 | interruption before the first wait, invalid descriptors, a reader still waiting after a writer completes or is cancelled, and a private kqueue on Darwin | runtime: `poller` |
 | items, five nested awaits, delegation, recursion, passing, storage, restart after break, ready and suspended iteration | part 8 §6, cost |
+
+### Failed delivery
+
+When the common report is selected, use its identity from
+[lowering §20](../lowering.md#20-a-selected-failure-report-and-the-private-rust-service-21)
+in every answer, failed resumption and close. Keep the detail and original
+place through suspension. The winning delivery takes the whole report.
+End a losing delivery once. A listener sees the offered flag set before
+entry. An error escaping that listener also has the flag set. An ordinary
+catch does not set it. Rethrow preserves the flag and the detail.
