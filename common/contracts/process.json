@@ -1,0 +1,259 @@
+{
+    "abortProgram": {
+        "inputs": [],
+        "result": "never",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "ends": false
+    },
+    "accountName": {
+        "inputs": [{"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "accountNumber": {
+        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}, {"name": "user", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "availableBytes": {
+        "inputs": [],
+        "result": "int64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "changeDirectory": {
+        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "cpuNumbers": {
+        "inputs": [{"name": "thread", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "int64[2]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "currentTitle": {
+        "inputs": [],
+        "result": "string",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "environmentNames": {
+        "inputs": [],
+        "result": "string[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "executablePath": {
+        "inputs": [],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "groupNumber": {
+        "inputs": [{"name": "effective", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "groupNumbers": {
+        "inputs": [],
+        "result": "uint32[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "initializeGroups": {
+        "inputs": [{"name": "user", "type": "string", "mode": "read", "escapes": false}, {"name": "group", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "memoryLimit": {
+        "inputs": [],
+        "result": "int64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "memoryNumbers": {
+        "inputs": [],
+        "result": "int64[5]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "monotonicTime": {
+        "inputs": [],
+        "result": "int64",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "onFirstThread": {
+        "inputs": [],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "parentNumber": {
+        "inputs": [],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "processAge": {
+        "inputs": [],
+        "result": "float64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "processNumber": {
+        "inputs": [],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "programArguments": {
+        "inputs": [],
+        "result": "string[]",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "programStatus": {
+        "inputs": [],
+        "result": "int32 | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "readMask": {
+        "inputs": [],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "resourceNumbers": {
+        "inputs": [],
+        "result": "int64[16]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "setNumber": {
+        "inputs": [{"name": "user", "type": "boolean", "mode": "read", "escapes": false}, {"name": "effective", "type": "boolean", "mode": "read", "escapes": false}, {"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "setProgramStatus": {
+        "inputs": [{"name": "code", "type": "int32 | null", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "setSupplementary": {
+        "inputs": [{"name": "groups", "type": "uint32[]", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "setVariable": {
+        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}, {"name": "value", "type": "string", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "signalProcess": {
+        "inputs": [{"name": "pid", "type": "int32", "mode": "read", "escapes": false}, {"name": "number", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "unsetVariable": {
+        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "updateTitle": {
+        "inputs": [{"name": "text", "type": "string", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "userNumber": {
+        "inputs": [{"name": "effective", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "writeMask": {
+        "inputs": [{"name": "mask", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

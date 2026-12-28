@@ -1,0 +1,154 @@
+{
+    "childPipe": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}, {"name": "index", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "NativeStream | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "childReady": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "Task<void>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "closeInput": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "collect": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}, {"name": "index", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "uint8[]",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "collectSync": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}, {"name": "input", "type": "Slice<uint8>", "mode": "read", "escapes": false}, {"name": "timeout", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "configure": {
+        "inputs": [{"name": "plan", "type": "NativePlan", "mode": "read", "escapes": false}, {"name": "input", "type": "string", "mode": "read", "escapes": false}, {"name": "output", "type": "string", "mode": "read", "escapes": false}, {"name": "errors", "type": "string", "mode": "read", "escapes": false}, {"name": "detached", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "endUnread": {
+        "inputs": [{"name": "stream", "type": "NativeStream", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "expired": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "killed": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "outputReady": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}, {"name": "index", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Task<void>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "prepare": {
+        "inputs": [{"name": "file", "type": "string", "mode": "read", "escapes": false}, {"name": "args", "type": "Slice<string>", "mode": "read", "escapes": false}, {"name": "cwd", "type": "string | null", "mode": "read", "escapes": false}],
+        "result": "NativePlan",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "problem": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "processId": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "int32 | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "readOutput": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}, {"name": "index", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "sendSignal": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}, {"name": "number", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "startChild": {
+        "inputs": [{"name": "plan", "type": "NativePlan", "mode": "read", "escapes": false}, {"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "limit", "type": "uint32", "mode": "read", "escapes": false}, {"name": "signal", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "NativeChild",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "status": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "int32 | null",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "useEnvironment": {
+        "inputs": [{"name": "plan", "type": "NativePlan", "mode": "read", "escapes": false}, {"name": "entries", "type": "Slice<string>", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "waitStatus": {
+        "inputs": [{"name": "handle", "type": "NativeChild", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}
