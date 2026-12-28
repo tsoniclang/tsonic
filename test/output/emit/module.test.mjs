@@ -311,3 +311,29 @@ test("constant alternatives leave no pure comparisons behind", async () => {
     assert.equal(api.known(), 2);
     assert.doesNotMatch(text, /if \(false\)|x === \d+;/);
 });
+
+test("a known arrow with no owned ends needs no release probe", async () => {
+    const { api, text } = await run(`
+        export function closed(n:int32):int32 {
+            const f = (x:int32):int32 => x+n
+            return f(3)
+        }
+    `);
+    assert.equal(api.closed(4), 7);
+    assert.doesNotMatch(text, /release|finally|let route/);
+});
+
+test("an empty owner body still runs its end exactly once", async () => {
+    const { api, text } = await run(`
+        class Log {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            @drop end(this:mut<Log>):void { this.n+=1 }
+        }
+        export function dispose(it:owned<Log>):void {}
+    `);
+    const it = { n: 4 };
+    api.dispose(it);
+    assert.equal(it.n, 5);
+    assert.doesNotMatch(text, /try \{\}|finally/);
+});

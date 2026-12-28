@@ -95,6 +95,22 @@ function guarded(frame: mut<Frame>, routes: Routes, id: ActionId, work: Statemen
     return new Protect(body, new Caught(binding, frame.link.tree.block(handler), null));
 }
 
+// JS owns the physical ends of known suppliers and iterator deliveries.
+export function material(source: Source, projection: Projection, id: ActionId): boolean {
+    if (projection.changes(id).count() !== 0) return true;
+    if (!projection.work(id)) return false;
+    const work = source.code.action(id).work;
+    if (is<RunEnd>(work)) {
+        const step = source.code.release(work.step);
+        return !is<IfReady>(step.when) && !source.iterator(step.place) && source.ends(step.type, step.place);
+    }
+    if (is<Lose>(work)) {
+        const result = work.result;
+        return is<Value>(result) && source.ends(result.type, result.slot);
+    }
+    return true;
+}
+
 function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reason | Installation): void {
     const source: borrow<Source> = flags.source;
     const work = source.code.action(id).work;
@@ -103,7 +119,7 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reaso
     if (is<RunEnd>(work)) {
         const step = source.code.release(work.step);
         // Native yield delivers and claims its value in one step.
-        if (source.layout.releasing.has(step.type) && !is<IfReady>(step.when) && !source.iterator(step.place)) {
+        if (source.ends(step.type, step.place) && !is<IfReady>(step.when) && !source.iterator(step.place)) {
             const end = release(frame, source, step, flags.projection.fails(id), is<ClosingBody>(context));
             frame.statement(end);
         }
@@ -117,7 +133,7 @@ function statement(frame: mut<Frame>, flags: Flags, id: ActionId, context: Reaso
     } else if (is<EndRemaining>(work)) remaining(frame, source, source.code.remaining(work.parts));
     else if (is<Lose>(work)) {
         const result = work.result;
-        if (is<Value>(result) && source.layout.releasing.has(result.type)) {
+        if (is<Value>(result) && source.ends(result.type, result.slot)) {
             const value = slotValue(frame, source, result.slot);
             const end = released(frame.link, source.program, source.layout, result.type, value);
             frame.statement(new Evaluate(end));
@@ -136,7 +152,7 @@ export function actions(frame: mut<Frame>, routes: Routes, first: ActionId | nul
         if (after !== null && id.same(after)) break;
         const row = source.code.action(id);
         const work = row.work;
-        if (!projection.work(id) && projection.changes(id).count() === 0) continue;
+        if (!material(source, projection, id)) continue;
         if (is<Select>(work)) {
             const test = routes.flags.value(frame.link.tree, work.flag);
             const yes = actions(frame, routes, work.yes, row.then, context);

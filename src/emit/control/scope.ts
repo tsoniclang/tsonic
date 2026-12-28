@@ -38,7 +38,7 @@ export class Scopes {
         const region: borrow<Region | null> = this.projection.region(scope);
         if (region === null) throw new Error("Missing projected region");
         let state: Id<Binding> | null = null;
-        if (needsCase(this.source.code, scope, region)) {
+        if (needsCase(this.routes, scope, region)) {
             const binding = frame.link.tree.bindings.add(new Binding("route"));
             frame.statement(new Variable(binding, null));
             state = binding;

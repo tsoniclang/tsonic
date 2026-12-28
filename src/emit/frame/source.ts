@@ -41,6 +41,21 @@ function explicitRequest(code: Verified, operation: OperationId): boolean {
 }
 
 export class Source {
+    // Use the checked supplier, never the spelling or the callable signature.
+    ends(type: TypeId, place: PlaceId | SlotId): boolean {
+        if (!this.layout.releasing.has(type) || this.layout.classes.delivery(type) !== null) return false;
+        const supplier = this.code.end(place);
+        if (supplier === null) return true;
+        const id = supplier.closure;
+        if (id === null) return false;
+        const body: borrow<Body> = this.program.closure(id).code.body;
+        for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+            const slot = body.slot(body.at(body.captures, i));
+            if (slot.content.owned() && this.layout.releasing.has(slot.type)) return true;
+        }
+        return false;
+    }
+
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly code: borrow<Verified, code>;
