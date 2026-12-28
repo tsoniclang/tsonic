@@ -1264,3 +1264,32 @@ Check each order, neither index last, a mutation followed by a
 throw, a failed second bound and a returned value. A live loan
 of element two at a call with zero and one in a three-element
 list excludes this form even when the two arguments are disjoint.
+
+### 34.5. An entry that waits for a common subscription
+
+Use §34.2 for an immediate main. When the selected program reaches
+`task.suspend`, bind the waiting entry to the same checked executor.
+Use its private resume and end suppliers. Give their shared routine
+one extra Boolean indicating close. Admission still precedes the
+first step. Ending an unstarted entry does nothing.
+
+There is one entry per executor. In §22.3 storage reserve one
+optional `OwnedPointer` of the concrete entry frame at a private
+position. Create the owner on first resume. Move the owner out
+before calling the body and put it back only on suspension. Moving
+the owner preserves the locations of the fields. No reference into
+executor storage crosses a call. In particular a nested slot
+initialization may grow the executor's storage. Recover the slot
+again for the write.
+
+On a normal end or a throw there is no parked owner. Close of a
+parked owner first consumes the outstanding subscription, then sets
+the frame's closing flag and steps its checked close continuation.
+Pass a failed cancellation through the frame's pending failure.
+The continuation owns the remaining ends and their replacement
+errors. Neither a failed step nor a second end can run the frame
+again. The common loop alone decides when to invoke the suppliers.
+
+Check two waits in one entry, a local across both, normal and
+throwing completion, and disposal of an unreferenced pending wait.
+Keep the ordinary one-turn entry free of this storage.
