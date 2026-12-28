@@ -1,28 +1,28 @@
 // One table determines all foreign parameter widths and fixed success lengths.
 const scalars = new Map([
-    ["boolean", [1, "u8", "byte", "UInt8"]],
-    ["int8", [1, "i8", "sbyte", "Int8"]],
-    ["uint8", [1, "u8", "byte", "UInt8"]],
-    ["int16", [2, "i16", "short", "Int16"]],
-    ["uint16", [2, "u16", "ushort", "UInt16"]],
-    ["int32", [4, "i32", "int", "Int32"]],
-    ["uint32", [4, "u32", "uint", "UInt32"]],
-    ["int64", [8, "i64", "long", "Int64"]],
-    ["uint64", [8, "u64", "ulong", "UInt64"]],
-    ["float32", [4, "f32", "float", "Float32"]],
-    ["float64", [8, "f64", "double", "Float64"]]
+    ["boolean", [1, "u8"]],
+    ["int8", [1, "i8"]],
+    ["uint8", [1, "u8"]],
+    ["int16", [2, "i16"]],
+    ["uint16", [2, "u16"]],
+    ["int32", [4, "i32"]],
+    ["uint32", [4, "u32"]],
+    ["int64", [8, "i64"]],
+    ["uint64", [8, "u64"]],
+    ["float32", [4, "f32"]],
+    ["float64", [8, "f64"]]
 ]);
 
 function layout(shape, path) {
     const kind = shape.family;
     if (scalars.has(kind)) {
-        const [width, rs, cs, mojo] = scalars.get(kind);
-        return { kind, width, rs, cs, mojo, span: false };
+        const [width, rs] = scalars.get(kind);
+        return { kind, width, rs, span: false };
     }
-    if (kind === "void") return { kind, width: 0, cs: "void", mojo: "NoneType" };
-    if (kind === "string") return { kind, span: true, width: null, cs: "string", mojo: "String" };
-    if (kind === "list" && shape.parts[0].shape.family === "uint8") {
-        return { kind: "bytes", span: true, width: null, cs: "byte[]", mojo: "List[UInt8]" };
+    if (kind === "void") return { kind, width: 0 };
+    if (kind === "string") return { kind, span: true, width: null };
+    if ((kind === "list" || kind === "slice") && shape.parts[0].shape.family === "uint8") {
+        return { kind: "bytes", span: true, width: null };
     }
     throw Error(path + " missing transfer for " + shape.label);
 }
@@ -54,6 +54,6 @@ export function lower(row) {
         const arg = { ...part, ...layout(part.shape, part.name), id: "a" + i };
         return { ...arg, expression: rustArgument(arg) };
     });
-    const result = layout(row.result, "result");
+    const result = { ...layout(row.result, "result"), label: row.result.label };
     return { ...row, inputs, result, capacity: Math.max(24, result.width ?? 0) };
 }
