@@ -1,3 +1,4 @@
+import { ownedBytes } from "common:collections/bytes";
 import { CloseWait } from "../net/closed";
 import { ListenerHold } from "../events/transport";
 import type {
@@ -208,14 +209,14 @@ function serverRequestSink(server: NodeServer, handler: owned<(request: owned<In
     });
 }
 
-function serverUpgradeSink(server: NodeServer, handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<(request: NodeIncomingMessage, socket: NodeDuplex, head: owned<uint8[]>) => void, handler> {
+function serverUpgradeSink(server: NodeServer, handler: owned<(request: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<(request: NodeIncomingMessage, socket: NodeDuplex, head: uint8[]) => void, handler> {
     const callback = move(handler);
-    return move((rawRequest: NodeIncomingMessage, rawSocket: NodeDuplex, head: owned<uint8[]>) => {
+    return move((rawRequest: NodeIncomingMessage, rawSocket: NodeDuplex, head: uint8[]) => {
         const request = new IncomingMessage(new IncomingMessageHandle(rawRequest));
         const socket = duplexFromNative(rawSocket);
         const failureSocket = rawSocket;
         try {
-            const task = callback(move(request), move(socket), move(head));
+            const task = callback(move(request), move(socket), ownedBytes(head));
             observeServer(server, move(task), move((error: Error) => reportServerSocketFailure(server, failureSocket, error)));
         } catch (error) {
             reportServerSocketFailure(server, rawSocket, error);

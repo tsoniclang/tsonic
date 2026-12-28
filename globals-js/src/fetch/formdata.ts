@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import {
     HostFormMeta_Object,
     nativeFormDataAppendBlob,

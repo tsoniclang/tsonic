@@ -35,8 +35,8 @@ encoded results. Web digest owns its bytes until its task returns.
 `common:hash/engine` supplies `Engine`. Construct it with a canonical
 name. `update(data: Slice<uint8>)` consumes the bytes in order and
 retains no loan. `copy()` owns independent state. `digest()` returns
-fresh bytes from a snapshot. Node uses its host engine. C#, Rust
-and Mojo compile the same ets engine. Mojo may use the existing Rust
+fresh bytes from a snapshot. JavaScript, C#, Rust and Mojo compile
+the same ets engine. Mojo may use the existing Rust
 service for a missing or measurably slower operation. Select once
 for the target. Propagate errors from the selected operation. Do not
 add native source.
@@ -65,7 +65,7 @@ storage bounded independently of the input length.
 
 ## 3. Keyed operations
 
-In `common:hash` implement each construction once over Engine.
+The portable implementations in `common:hash` use Engine.
 A Node update returns a wrapper for the same mutable state. A public
 digest ends it once for all aliases. Only `Hash.copy` makes an
 independent context, before finalization. Keep the public state
@@ -125,27 +125,22 @@ shape separately. Never use a source of random bytes as a test oracle.
 
 ## 6. Selecting the engine
 
-Use the common `engine.ts` on C#, Rust and Mojo. The state owns its
-fields and can cross threads under the shared class rules. A .NET
-IncrementalHash handle has aliases without such a guarantee. Keep
-that handle out of the state. Keep the public form and thread checks
-unchanged. Only `engine.js.ts` re-exports `Engine` from `platform:hash`.
-Keep incremental hash and keyed prefixes in common code on C#.
-For complete inputs select `digest.csharp.ts`, `mac.csharp.ts` and
-`derive.csharp.ts`. Call HashData on the selected digest or HMAC.
-Re-export the reusable Mac from keyed.ts. Use HKDF.DeriveKey
-and Rfc2898DeriveBytes.Pbkdf2 for their supported algorithms and
-the common derivation for MD5 where unsupported. For a zero-byte input
-key use common HKDF because .NET 11 HKDF.DeriveKey can reject a default
-empty span on Linux. Apply the common
-range checks before conversion, including for zero-length results.
-Return empty output directly for a valid length of zero. Span inputs
-live only for the call. Convert returned arrays to fresh lists.
-No CLR state crosses a call, a snapshot or a thread.
+Use the common `engine.ts` on all four targets. Its state can cross
+threads and is shareable. Neither Node's live Hash nor the .NET
+IncrementalHash has those guarantees in its declarations. Keep these
+handles out of the state. Preserve the public form and thread checks.
+JavaScript has no engine override. Keep the comparison and complete
+message operations independent of the reusable state. Remove the engine
+entries from the platform contract and target file list. Keep the five
+independent suffix, empty update, repeated digest and invalid algorithm
+tests in the common hash client.
+Select complete messages as described in §9.
+For a zero-byte input key use common HKDF because .NET 11
+HKDF.DeriveKey can reject a default empty span on Linux.
 Exercise state copy, chunked updates and finalization with the same
 byte vectors through each selection.
 
-Measure the C# one-shot digest against SHA256.HashData on one
+Measure the common engine on C# against SHA256.HashData on one
 64,000,000-byte input in the same Release program. Prepare the bytes
 before timing and compare the digests afterwards. A measured cost
 alone cannot justify weaker transfer rules.

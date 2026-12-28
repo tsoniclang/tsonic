@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createServer, Headers, IncomingMessage, ServerResponse, request, RequestOptions, ServerOptions } from "node:http";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";

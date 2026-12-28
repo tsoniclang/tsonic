@@ -1,14 +1,8 @@
-import { watchChanges, watchErrors } from "./watch-host.js";
-export { closeWatchNative, closedWatchNative, startWatchNative } from "./watch-host.js";
+import { AsyncSequence } from "lang:sequences";
+import { FSWatcherHandle, watchChanges, watchErrors, watchIterableNative } from "./watch-host.js";
+export { closeWatchNative, startWatchNative } from "./watch-host.js";
 import { EventSubscription } from "../events";
-import { FSWatcherHandle } from "./watch-handles";
 import { WatchEvent } from "./stats";
-
-type WatchRecord = { eventType: string, filename: string | null };
-
-declare function watchIterableNative(
-    path: string, persistent: boolean, recursive: boolean
-): AsyncSequence<WatchRecord>;
 
 function changeSink(
     listener: owned<(event: WatchEvent) => void>
@@ -36,7 +30,14 @@ export function listenErrors(
 export async function* watchEventSequence(
     path: owned<string>, persistent: owned<boolean>, recursive: owned<boolean>
 ): AsyncSequence<WatchEvent> {
-    for await (const record of watchIterableNative(path, persistent, recursive)) {
-        yield new WatchEvent(record.eventType, record.filename);
+    const reader = watchIterableNative(path, persistent, recursive);
+    try {
+        while (true) {
+            const record = await reader.next();
+            if (record === null) return;
+            yield new WatchEvent(record.eventType(), record.filename());
+        }
+    } finally {
+        reader.close();
     }
 }

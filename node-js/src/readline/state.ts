@@ -1,3 +1,4 @@
+import { Mutex, Atomic } from "lang:threads";
 import type { WritableSink } from "../stream/contracts";
 import { isPrematureClose, destroyedMessage } from "../stream/state";
 import { observeTask, reportUncaught } from "./platform";

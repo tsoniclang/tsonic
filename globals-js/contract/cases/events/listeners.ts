@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { Event, EventInit, EventTarget, AddEventListenerOptions, AbortController, AbortSignal, console } from "js:globals";
 
 function assert(condition: boolean, message: string): void {

@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { ReadableSource, WritableSink, pipeline } from "node:stream";
 import { pipeline as viaPromises } from "node:stream/promises";
 import { stdout } from "node:process";

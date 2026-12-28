@@ -1,3 +1,4 @@
+export { setDefaultResultOrder as setOrder } from "dns/promises";
 import {
     HostAnyAddressFields_Object,
     HostAnyMxFields_Object,
@@ -46,15 +47,14 @@ export {
     getServersNative,
     resolverSetLocalAddressNative,
     resolverSetServersNative,
-    setOrder,
     setServersNative
 } from "./platform-host.js";
 import type {
     LookupAddress_Object as NodeLookupAddress,
-    MxRecord as NodeMxRecord,
-    NaptrRecord as NodeNaptrRecord,
-    SoaRecord as NodeSoaRecord,
-    SrvRecord as NodeSrvRecord
+    MxRecord_Object as NodeMxRecord,
+    NaptrRecord_Object as NodeNaptrRecord,
+    SoaRecord_Object as NodeSoaRecord,
+    SrvRecord_Object as NodeSrvRecord
 } from "dns";
 import type { Resolver as NodeResolver } from "dns/promises";
 import {
@@ -370,7 +370,7 @@ function toLookupAddresses(found: NodeLookupAddress[]): LookupAddress[] {
 function toMxRecords(found: NodeMxRecord[]): MxRecord[] {
     let result: MxRecord[] = [];
     for (const item of found) {
-        result.add(new MxRecord(int32(item.priority), item.exchange));
+        result.add(new MxRecord(int32(item.priority()), item.exchange()));
     }
     return move(result);
 }
@@ -380,12 +380,12 @@ function toNaptrRecords(found: NodeNaptrRecord[]): NaptrRecord[] {
     for (const item of found) {
         result.add(
             new NaptrRecord(
-                item.flags,
-                item.service,
-                item.regexp,
-                item.replacement,
-                uint32(item.order),
-                uint32(item.preference)
+                item.flags(),
+                item.service(),
+                item.regexp(),
+                item.replacement(),
+                uint32(item.order()),
+                uint32(item.preference())
             )
         );
     }
@@ -394,13 +394,13 @@ function toNaptrRecords(found: NodeNaptrRecord[]): NaptrRecord[] {
 
 function toSoaRecord(item: NodeSoaRecord): SoaRecord {
     return new SoaRecord(
-        item.nsname,
-        item.hostmaster,
-        uint32(item.serial),
-        uint32(item.refresh),
-        uint32(item.retry),
-        uint32(item.expire),
-        uint32(item.minttl)
+        item.nsname(),
+        item.hostmaster(),
+        uint32(item.serial()),
+        uint32(item.refresh()),
+        uint32(item.retry()),
+        uint32(item.expire()),
+        uint32(item.minttl())
     );
 }
 
@@ -408,7 +408,7 @@ function toSrvRecords(found: NodeSrvRecord[]): SrvRecord[] {
     let result: SrvRecord[] = [];
     for (const item of found) {
         result.add(
-            new SrvRecord(item.name, uint32(item.port), int32(item.priority), int32(item.weight))
+            new SrvRecord(item.name(), uint32(item.port()), int32(item.priority()), int32(item.weight()))
         );
     }
     return move(result);

@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { AbortController, AbortSignal, console } from "js:globals";
 
 class Note {

@@ -1,3 +1,4 @@
+import { Mutex, Atomic } from "lang:threads";
 import type { IncomingMessage } from "../http";
 import type { IncomingMessageHandle } from "./handles";
 import { Wake } from "../events/wake";

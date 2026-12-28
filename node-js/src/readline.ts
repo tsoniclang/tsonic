@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import type { ReadableSource, WritableSink } from "./stream/contracts";
 import { InterfaceHandle, ReadLineOptions, createReadlineHandle } from "./readline/handles";
 

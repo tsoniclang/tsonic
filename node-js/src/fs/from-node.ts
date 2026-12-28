@@ -1,26 +1,6 @@
 // What the host reports, converted to the portable value classes.
-import { Stats as NodeStats } from "fs";
+import { Stats as NodeStats, Dirent as NodeDirent } from "fs";
 import { Dirent, StatFs, Stats } from "./stats";
-
-export type StatRecord = {
-    size: float64,
-    mtimeMs: float64,
-    file: boolean,
-    folder: boolean,
-    link: boolean
-};
-
-export type EntryRecord = {
-    name: string,
-    parentPath: string,
-    file: boolean,
-    folder: boolean,
-    link: boolean,
-    fifo: boolean,
-    socket: boolean,
-    blockDevice: boolean,
-    characterDevice: boolean
-};
 
 export type StatFsRecord = {
     type: int64,
@@ -47,30 +27,13 @@ export function toStats(found: NodeStats): Stats {
     );
 }
 
-export function toStatsRecord(found: StatRecord): Stats {
-    if (found.size > 9007199254740991) {
-        throw new Error("ERR_OUT_OF_RANGE: The size of the file must be at most 9007199254740991");
-    }
-    return new Stats(
-        int64(found.size),
-        found.mtimeMs,
-        found.file,
-        found.folder,
-        found.link
-    );
-}
-
-export function toDirent(found: EntryRecord): Dirent {
+export function toDirent(entry: NodeDirent): Dirent {
+    const name = entry.name();
+    if (!is<string>(name)) throw new Error("ERR_INVALID_ARG_TYPE: A UTF-8 directory entry must have a text name");
     return new Dirent(
-        found.name,
-        found.parentPath,
-        found.file,
-        found.folder,
-        found.link,
-        found.fifo,
-        found.socket,
-        found.blockDevice,
-        found.characterDevice
+        name, entry.parentPath(), entry.isFile(), entry.isDirectory(),
+        entry.isSymbolicLink(), entry.isFIFO(), entry.isSocket(),
+        entry.isBlockDevice(), entry.isCharacterDevice()
     );
 }
 
@@ -86,8 +49,9 @@ export function toStatFs(found: StatFsRecord): StatFs {
     );
 }
 
-export function toDirents(records: EntryRecord[]): Dirent[] {
+export function toDirents(records: NodeDirent[]): Dirent[] {
     let result: Dirent[] = [];
+    result.reserve(records.count);
     for (const entry of records) {
         result.add(toDirent(entry));
     }

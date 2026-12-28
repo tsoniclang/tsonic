@@ -1,59 +1,30 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { uint32From } from "common:numbers/exact";
 import {
     HostParameter_Object,
-    nativeCreateURL,
-    nativeCreateURLSearchParamsEmpty,
-    nativeCreateURLSearchParamsText,
-    nativeCreateURLWithBase,
-    nativeSearchParamsAppend,
-    nativeSearchParamsDelete,
     nativeSearchParamsEntries as jsNativeSearchParamsEntries,
-    nativeSearchParamsGet,
-    nativeSearchParamsGetAll,
-    nativeSearchParamsHas,
     nativeSearchParamsKeys,
-    nativeSearchParamsSet,
-    nativeSearchParamsSize as jsNativeSearchParamsSize,
-    nativeSearchParamsSort,
-    nativeSearchParamsToString,
-    nativeSearchParamsValues,
-    nativeURLCanParse,
-    nativeURLCanParseWithBase,
-    nativeURLHash,
-    nativeURLHost,
-    nativeURLHostname,
-    nativeURLHref,
-    nativeURLOrigin,
-    nativeURLPassword,
-    nativeURLPathname,
-    nativeURLPort,
-    nativeURLProtocol,
-    nativeURLSearch,
-    nativeURLSearchParams,
-    nativeURLSetHash,
-    nativeURLSetHost,
-    nativeURLSetHostname,
-    nativeURLSetHref,
-    nativeURLSetPassword,
-    nativeURLSetPathname,
-    nativeURLSetPort,
-    nativeURLSetProtocol,
-    nativeURLSetSearch,
-    nativeURLSetUsername,
-    nativeURLToJSON,
-    nativeURLToString,
-    nativeURLUsername
+    nativeSearchParamsValues
 } from "./url/host.js";
 import type { Address } from "common:url/endpoint";
 // Owns URL, URLSearchParams and URLSearchParamsEntry over the platform globals.
-import type { NativeURL, NativeURLSearchParams } from "./url/handles";
+import { NativeURL, NativeURLSearchParams } from "./url/handles";
 
 function nativeSearchParamsSize(params: NativeURLSearchParams): uint32 {
-    return uint32From(jsNativeSearchParamsSize(params));
+    return uint32From(params.size());
 }
 type Parameter = { name: string, value: string };
 function nativeSearchParamsEntries(params: NativeURLSearchParams): Parameter[] {
     return readParameterList(jsNativeSearchParamsEntries(params));
+}
+
+function parseUrl(input: string, base: string | null): NativeURL {
+    try {
+        if (base === null) return new NativeURL(input);
+        return new NativeURL(input, base);
+    } catch {
+        throw new Error("ERR_INVALID_URL: Invalid URL");
+    }
 }
 
 export class URL implements Address {
@@ -61,25 +32,25 @@ export class URL implements Address {
     private parameters: URLSearchParams;
 
     constructor(input: string) {
-        const handle = nativeCreateURL(input);
-        const parameters = nativeURLSearchParams(handle);
+        const handle = parseUrl(input, null);
+        const parameters = handle.searchParams();
         this.handle = handle;
         this.parameters = new URLSearchParams(parameters);
     }
 
     constructor(input: string, base: string) {
-        const handle = nativeCreateURLWithBase(input, base);
-        const parameters = nativeURLSearchParams(handle);
+        const handle = parseUrl(input, base);
+        const parameters = handle.searchParams();
         this.handle = handle;
         this.parameters = new URLSearchParams(parameters);
     }
 
     static canParse(input: string): boolean {
-        return nativeURLCanParse(input);
+        return NativeURL.canParse(input);
     }
 
     static canParse(input: string, base: string): boolean {
-        return nativeURLCanParseWithBase(input, base);
+        return NativeURL.canParse(input, base);
     }
 
     static parse(input: string): URL | null {
@@ -99,79 +70,80 @@ export class URL implements Address {
     }
 
     href(): string {
-        return nativeURLHref(this.handle);
+        return this.handle.href();
     }
 
     setHref(this: mut<URL>, value: string): void {
-        nativeURLSetHref(this.handle, value);
+        try { this.handle.href(value); }
+        catch { throw new Error("ERR_INVALID_URL: Invalid URL"); }
     }
 
     origin(): string {
-        return nativeURLOrigin(this.handle);
+        return this.handle.origin();
     }
 
     protocol(): string {
-        return nativeURLProtocol(this.handle);
+        return this.handle.protocol();
     }
 
     setProtocol(this: mut<URL>, value: string): void {
-        nativeURLSetProtocol(this.handle, value);
+        this.handle.protocol(value);
     }
 
     username(): string {
-        return nativeURLUsername(this.handle);
+        return this.handle.username();
     }
 
     setUsername(this: mut<URL>, value: string): void {
-        nativeURLSetUsername(this.handle, value);
+        this.handle.username(value);
     }
 
     password(): string {
-        return nativeURLPassword(this.handle);
+        return this.handle.password();
     }
 
     setPassword(this: mut<URL>, value: string): void {
-        nativeURLSetPassword(this.handle, value);
+        this.handle.password(value);
     }
 
     host(): string {
-        return nativeURLHost(this.handle);
+        return this.handle.host();
     }
 
     setHost(this: mut<URL>, value: string): void {
-        nativeURLSetHost(this.handle, value);
+        this.handle.host(value);
     }
 
     hostname(): string {
-        return nativeURLHostname(this.handle);
+        return this.handle.hostname();
     }
 
     setHostname(this: mut<URL>, value: string): void {
-        nativeURLSetHostname(this.handle, value);
+        this.handle.hostname(value);
     }
 
     port(): string {
-        return nativeURLPort(this.handle);
+        return this.handle.port();
     }
 
     setPort(this: mut<URL>, value: string): void {
-        nativeURLSetPort(this.handle, value);
+        this.handle.port(value);
     }
 
     pathname(): string {
-        return nativeURLPathname(this.handle);
+        return this.handle.pathname();
     }
 
     setPathname(this: mut<URL>, value: string): void {
-        nativeURLSetPathname(this.handle, value);
+        this.handle.pathname(value);
     }
 
     search(): string {
-        return nativeURLSearch(this.handle);
+        return this.handle.search();
     }
 
     setSearch(this: mut<URL>, value: string): void {
-        nativeURLSetSearch(this.handle, value);
+        this.handle.search(value);
     }
 
     searchParams(this: mut<URL>): mut<URLSearchParams, this> {
@@ -179,19 +151,19 @@ export class URL implements Address {
     }
 
     hash(): string {
-        return nativeURLHash(this.handle);
+        return this.handle.hash();
     }
 
     setHash(this: mut<URL>, value: string): void {
-        nativeURLSetHash(this.handle, value);
+        this.handle.hash(value);
     }
 
     toString(): string {
-        return nativeURLToString(this.handle);
+        return this.handle.toString();
     }
 
     toJSON(): string {
-        return nativeURLToJSON(this.handle);
+        return this.handle.toJSON();
     }
 }
 
@@ -209,17 +181,17 @@ export class URLSearchParams {
     private readonly handle: NativeURLSearchParams;
 
     constructor() {
-        this.handle = nativeCreateURLSearchParamsEmpty();
+        this.handle = new NativeURLSearchParams();
     }
 
     constructor(init: string) {
-        this.handle = nativeCreateURLSearchParamsText(init);
+        this.handle = new NativeURLSearchParams(init);
     }
 
     constructor(init: Slice<URLSearchParamsEntry>) {
-        const handle = nativeCreateURLSearchParamsEmpty();
+        const handle = new NativeURLSearchParams();
         for (const entry of init) {
-            nativeSearchParamsAppend(handle, entry.name, entry.value);
+            handle.append(entry.name, entry.value);
         }
         this.handle = handle;
     }
@@ -229,31 +201,31 @@ export class URLSearchParams {
     }
 
     append(this: mut<URLSearchParams>, name: string, value: string): void {
-        nativeSearchParamsAppend(this.handle, name, value);
+        this.handle.append(name, value);
     }
 
     delete(this: mut<URLSearchParams>, name: string): void {
-        nativeSearchParamsDelete(this.handle, name);
+        this.handle.delete(name);
     }
 
     get(name: string): string | null {
-        return nativeSearchParamsGet(this.handle, name);
+        return this.handle.get(name);
     }
 
     getAll(name: string): string[] {
-        return nativeSearchParamsGetAll(this.handle, name);
+        return this.handle.getAll(name);
     }
 
     has(name: string): boolean {
-        return nativeSearchParamsHas(this.handle, name);
+        return this.handle.has(name);
     }
 
     set(this: mut<URLSearchParams>, name: string, value: string): void {
-        nativeSearchParamsSet(this.handle, name, value);
+        this.handle.set(name, value);
     }
 
     sort(this: mut<URLSearchParams>): void {
-        nativeSearchParamsSort(this.handle);
+        this.handle.sort();
     }
 
     size(): uint32 {
@@ -277,7 +249,7 @@ export class URLSearchParams {
     }
 
     toString(): string {
-        return nativeSearchParamsToString(this.handle);
+        return this.handle.toString();
     }
 
     forEach(callback: (entry: URLSearchParamsEntry) => void): void {

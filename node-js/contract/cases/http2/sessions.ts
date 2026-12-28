@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createServer, connect, ServerHttp2Session, ClientSessionOptions, ServerOptions, Settings } from "node:http2";
 import { EventEmitter, once } from "node:events";
 import { stdout } from "node:process";
@@ -37,7 +38,6 @@ async function serve(session: owned<ServerHttp2Session>): Task<void> {
 
 async function exchange(authority: string): Task<void> {
     let options = new ClientSessionOptions();
-    options.rejectUnauthorized = true;
     let settings = new Settings();
     settings.maxConcurrentStreams = 9;
     options.settings = move(settings);

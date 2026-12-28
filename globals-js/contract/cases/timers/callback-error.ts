@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { setImmediate, ReadableStream, console } from "js:globals";
 
 class Note {

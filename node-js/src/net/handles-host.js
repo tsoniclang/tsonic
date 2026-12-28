@@ -71,7 +71,3 @@ export class BlockListHandle extends BlockList {
         catch (error) { throw coded(error); }
     }
 }
-
-export function blockRules(handle) {
-    return handle.rules;
-}

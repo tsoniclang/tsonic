@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createServer, connect, Socket } from "node:net";
 import { EventEmitter, once } from "node:events";
 import { text } from "node:stream/consumers";

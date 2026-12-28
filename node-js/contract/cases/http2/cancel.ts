@@ -41,6 +41,7 @@ export async function main(): Task<void> {
         const reason = await failed(move(a));
         if (await failed(move(b)) !== reason) throw new Error("different failures");
         if (!first.closed() && !first.destroyed()) throw new Error("still active");
+        first.closeWithCode(0);
 
         headers.set(":path", "/client");
         const second = session.request(headers);

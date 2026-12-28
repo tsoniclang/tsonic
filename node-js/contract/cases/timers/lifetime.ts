@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { clearImmediate, setImmediate, setInterval, setTimeout } from "node:timers";
 import { setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";

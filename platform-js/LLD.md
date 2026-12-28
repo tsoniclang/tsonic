@@ -1,27 +1,13 @@
 # JavaScript platform operations
 
-## Hash engine
+## Hash state
 
-The shared owner selects a canonical algorithm and supplies its name to
-`platform:hash.Engine`. The supported names are md5, sha1, sha256,
-sha384 and sha512. Import createHash directly from the Node module
-`crypto`. Include only that factory and the three required Hash methods
-in `node-types/crypto.d.ts`. Ship the declaration with the source.
-Use the ordinary JavaScript reader, including failure and reentry.
-
-Each engine privately holds one host hash. The public constructor starts
-a new hash. A private constructor takes an independent hash from copy.
-Only update needs a mutable engine. Send exactly the selected byte range.
-The reader copies that range. Ignore the host's chaining result.
-Copy duplicates the accumulated prefix once. Digest finalizes a copy
-and returns owned bytes. It leaves the source open for further updates
-and repeated reads. Propagate host errors. No retained inputs, key
-policy or hash implementation belongs here. No dependency on common.
-
-Check all five outputs for abc, a guarded subrange, an empty update,
-two independent suffixes, repeated digests, and update after digest.
-Check that a rejected algorithm reports failure. Exercise the package
-as installed with its declaration.
+The common engine owns the streaming digest state. A Node Hash cannot
+fulfil the common thread contract. This package exports no state,
+constructor or copy operation. Ship the declarations in node-types
+for the comparison and complete messages with the source.
+Test the platform comparison in `test/hash.ts` and the state in
+`test/contracts/common/hash.ts` of the libraries checkout.
 
 ## GPU discovery
 
@@ -36,3 +22,21 @@ exactly the bytes of the two slices. Preserve the host comparison
 and propagate errors. Do not examine a prefix or compare bytes
 again in Tsonic. Verify empty and guarded ranges and changes at
 both ends. Inspect the emitted call. No random source belongs here.
+
+## Complete messages
+
+Follow common/LLD-crypto.md §9. The three js target files validate
+the name or limits before calling platform:hash. Keep the public Mac
+export bound to the common keyed class. In digest and mac use
+createHash and createHmac respectively. Update with the selected slice
+and finish within one call. No handle crosses an executor boundary.
+
+Use hkdfSync and pbkdf2Sync for positive output lengths. Convert the
+ArrayBuffer from hkdfSync to a Buffer view through Buffer.from.
+Describe the buffer as an opaque result in node-types/crypto.d.ts
+and name that same type in node-types/buffer.d.ts. PBKDF2 already
+returns bytes. Node receives exact integer counts. Zero length returns
+a fresh empty list without invoking either host function. Preserve
+the comparison operation separately. Measure SHA-256 over the same
+64,000,000 input bytes with common Engine and selected digest. Include
+the slice conversion and compare the outputs outside the measured calls.

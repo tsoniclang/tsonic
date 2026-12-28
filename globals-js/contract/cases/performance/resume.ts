@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { console, performance, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:globals";
 
 function watch(done: ReadableStreamDefaultController): PerformanceObserver {

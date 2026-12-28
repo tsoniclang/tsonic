@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { setTimeout, setImmediate, setInterval, clearInterval, clearTimeout } from "node:timers";
 import { setTimeout as delay, setImmediate as turn } from "node:timers/promises";
 import { stdout } from "node:process";

@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { console, PipeToOptions, ReadableStream, ReadableStreamDefaultController, ReadableStreamDefaultReader, ReadableStreamReadResult, ReadableStreamSource, StreamStrategy, TransformStream, TransformStreamDefaultController, TransformStreamTransformer, WritableStream, WritableStreamDefaultController, WritableStreamDefaultWriter, WritableStreamSink } from "js:globals";
 
 function assertChunk(result: ReadableStreamReadResult, size: uint32, first: uint8): void {

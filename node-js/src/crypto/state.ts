@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { Engine } from "common:hash/engine";
 import { Mac } from "common:hash/mac";
 

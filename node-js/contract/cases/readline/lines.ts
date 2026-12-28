@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createInterface as createReadline } from "node:readline";
 import { createInterface as createPromised } from "node:readline/promises";
 import { PassThrough, ReadableSource } from "node:stream";

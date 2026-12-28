@@ -1,3 +1,4 @@
+import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
 import { HostAgentOptions, createAgent as jsCreateAgent } from "./http/host.js";
 import { NativeAgent, AgentSlot, globalAgentInstance, methodsNative, statusCodesNative } from "./http/handles";
 import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";

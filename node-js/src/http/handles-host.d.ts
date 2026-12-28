@@ -67,7 +67,7 @@ export declare class NativeAgent {
 }
 export declare function observeRequest(source: NodeClientRequest, task: Promise<void>, onFailure: (error: Error) => void): void;
 export declare function observeServer(source: NodeServer, task: Promise<void>, onFailure: (error: Error) => void): void;
-export declare function globalAgentInstance(): NativeAgent;
+export declare const globalAgentInstance: NativeAgent;
 export declare function methodsNative(): string[];
 export declare function statusCodesNative(): HostHttpStatusCodeEntry[];
 export declare function createServerNative(keepAliveTimeout: number | null, headersTimeout: number | null, requestTimeout: number | null): NodeServer;
@@ -96,8 +96,8 @@ export declare function onServerClose(server: NodeServer, sink: () => void): () 
 export declare function readIncomingFields(message: NodeIncomingMessage): HostHttpIncomingFields;
 export declare function headerNames(message: NodeIncomingMessage, trailers: boolean): string[];
 export declare function headerValues(message: NodeIncomingMessage, trailers: boolean, name: string): string[];
-export declare function outgoing(message: NodeClientRequest): NodeOutgoingMessage;
-export declare function outgoing(message: NodeServerResponse): NodeOutgoingMessage;
+export declare function outgoingRequest(message: NodeClientRequest): NodeOutgoingMessage;
+export declare function outgoingResponse(message: NodeServerResponse): NodeOutgoingMessage;
 export declare function setOutgoingHeader(message: NodeOutgoingMessage, name: string, values: string[]): void;
 export declare function appendOutgoingHeader(message: NodeOutgoingMessage, name: string, value: string): void;
 export declare function removeOutgoingHeader(message: NodeOutgoingMessage, name: string): void;

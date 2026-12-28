@@ -1,6 +1,5 @@
+import { Copyable } from "lang:capabilities";
 import {
-    nativeCancel,
-    nativeCancelled,
     nativeHasRef,
     nativeQueueMicrotask,
     nativeRef,
@@ -28,7 +27,7 @@ export class Timer implements Copyable {
     }
 
     cancel(): void {
-        nativeCancel(this.handle);
+        this.handle.cancel();
     }
 
     refresh(): void {
@@ -48,7 +47,7 @@ export class Timer implements Copyable {
     }
 
     cancelled(): boolean {
-        return nativeCancelled(this.handle);
+        return this.handle.cancelled();
     }
 }
 

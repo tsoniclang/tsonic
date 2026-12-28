@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { Readable, ReadableSource } from "node:stream";
 import { text } from "node:stream/consumers";
 import { setImmediate as turn } from "node:timers/promises";

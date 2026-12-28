@@ -43,10 +43,6 @@ export function connectNode(fields) {
     }
 }
 
-export function connectPathNode(path) {
-    return nodeConnect({ path });
-}
-
 export function connectSocketNode(socket, fields) {
     try {
         socket.connect(connectOptions(fields));
@@ -146,14 +142,6 @@ export function getConnectionsNative(server) {
     });
 }
 
-export function serverMaxConnections(server) {
-    return server.maxConnections ?? 0;
-}
-
-export function setServerMaxConnections(server, value) {
-    server.maxConnections = value;
-}
-
 export function serverAddressFields(server) {
     const address = server.address();
     return typeof address === "string" ? { address, family: "", port: 0 } : address;
@@ -174,9 +162,6 @@ export function socketLocalFields(socket) {
 export function socketIsConnected(socket) {
     return !socket.destroyed && !socket.connecting && socket.readyState !== "opening" && socket.readyState !== "closed";
 }
-export function socketIsDestroyed(socket) { return socket.destroyed === true; }
-export function socketBytesRead(socket) { return socket.bytesRead; }
-export function socketBytesWritten(socket) { return socket.bytesWritten; }
 
 export function socketStream(socket) {
     trackCompletion(socket);
@@ -308,10 +293,9 @@ export function guardConnections(server) {
 
 export function emitServerError(server, error) { server.emit("error", coded(error)); }
 export function emitSocketError(socket, error) { socket.emit("error", coded(error)); }
-export function destroySocket(socket) {
-    if (!socket.destroyed) socket.destroy();
-}
 export function resetSocket(socket) {
     try { socket.resetAndDestroy(); }
     catch (error) { throw coded(error); }
 }
+
+export function listenPath(server, path) { server.listen(path); }

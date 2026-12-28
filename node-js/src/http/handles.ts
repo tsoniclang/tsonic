@@ -1,3 +1,5 @@
+import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { uint32From } from "common:numbers/exact";
 import {
     HostAddressFields_Object,
@@ -14,7 +16,8 @@ import {
     listenServer as jsListenServer,
     messageStream,
     onRequestInformation as jsOnRequestInformation,
-    outgoing,
+    outgoingRequest,
+    outgoingResponse,
     readIncomingFields as jsReadIncomingFields,
     readOutgoingFields as jsReadOutgoingFields,
     readServerFields as jsReadServerFields,
@@ -80,7 +83,8 @@ export {
     onServerError,
     onServerTimeout,
     onUpgrade,
-    outgoing,
+    outgoingRequest,
+    outgoingResponse,
     outgoingHeaderValues,
     removeOutgoingHeader,
     requestUrlNative,
@@ -231,7 +235,8 @@ export function createRequestNative(fields: RequestFields, headerNames: string[]
 }
 
 export function onRequestInformation(request: NodeClientRequest, sink: owned<(statusCode: uint32, names: string[], values: string[][]) => void>): origins<() => void, sink> {
-    return jsOnRequestInformation(request, (statusCode, names, values) => sink(uint32From(statusCode), names, values));
+    const stored = move(sink);
+    return jsOnRequestInformation(request, move((statusCode, names, values) => stored(uint32From(statusCode), names, values)));
 }
 
 function readHttpStatusCodeEntry(item: HostHttpStatusCodeEntry_Object): HttpStatusCodeEntry {

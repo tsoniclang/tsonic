@@ -69,79 +69,8 @@ export function onInputError(listener) {
     return subscribe(process.stdin, "error", listener, report);
 }
 
-export function processReleaseName() {
-    return process.release.name;
-}
-
 export function hrtimeNanoseconds() {
     return String(process.hrtime.bigint());
-}
-
-export function memoryUsageSnapshot() {
-    const usage = process.memoryUsage();
-    return {
-        rss: usage.rss,
-        heapTotal: usage.heapTotal,
-        heapUsed: usage.heapUsed,
-        external: usage.external,
-        arrayBuffers: usage.arrayBuffers
-    };
-}
-
-export function cpuUsageSnapshot() {
-    const usage = process.cpuUsage();
-    return { user: usage.user, system: usage.system };
-}
-
-function cpuUsage(query, previous) {
-    try {
-        const usage = query(previous);
-        return { user: usage.user, system: usage.system };
-    } catch (error) {
-        throw coded(error);
-    }
-}
-
-export function cpuUsageDiffSnapshot(user, system) {
-    return cpuUsage(process.cpuUsage, { user: Number(user), system: Number(system) });
-}
-
-export function threadCpuUsageSnapshot() {
-    return cpuUsage(process.threadCpuUsage);
-}
-
-export function threadCpuUsageDiffSnapshot(user, system) {
-    return cpuUsage(process.threadCpuUsage, { user: Number(user), system: Number(system) });
-}
-
-export function resourceUsageSnapshot() {
-    const usage = process.resourceUsage();
-    return {
-        userCPUTime: usage.userCPUTime,
-        systemCPUTime: usage.systemCPUTime,
-        maxRSS: usage.maxRSS,
-        sharedMemorySize: usage.sharedMemorySize,
-        unsharedDataSize: usage.unsharedDataSize,
-        unsharedStackSize: usage.unsharedStackSize,
-        minorPageFault: usage.minorPageFault,
-        majorPageFault: usage.majorPageFault,
-        swappedOut: usage.swappedOut,
-        fsRead: usage.fsRead,
-        fsWrite: usage.fsWrite,
-        ipcSent: usage.ipcSent,
-        ipcReceived: usage.ipcReceived,
-        signalsCount: usage.signalsCount,
-        voluntaryContextSwitches: usage.voluntaryContextSwitches,
-        involuntaryContextSwitches: usage.involuntaryContextSwitches
-    };
-}
-
-export function availableMemoryBytes() {
-    return process.availableMemory();
-}
-
-export function constrainedMemoryBytes() {
-    return process.constrainedMemory();
 }
 
 export function versionsSnapshot() {
@@ -172,10 +101,6 @@ export function writeTitle(title) {
     } catch (error) {
         throw coded(error);
     }
-}
-
-export function readUmask() {
-    return process.umask();
 }
 
 export function writeUmask(mask) {
@@ -250,9 +175,9 @@ export function setGroupNames(names) {
     }
 }
 
-export function initGroups(user, group) {
+export function initGroups(user, uid, group, gid) {
     try {
-        credentialOperation(process.initgroups, "initgroups").call(process, user, group);
+        credentialOperation(process.initgroups, "initgroups").call(process, user ?? uid, group ?? gid);
     } catch (error) {
         throw coded(error);
     }

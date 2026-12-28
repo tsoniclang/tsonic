@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
+
 // Owns Event and EventTarget in pure Tsonic.
 import { reportError } from "./subscriptions/report";
 import { performance } from "./performance";

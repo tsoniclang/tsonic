@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { clearImmediate, setImmediate as scheduleImmediate } from "node:timers";
 import {
     setImmediate as delayImmediate,

@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createServer, Headers, IncomingMessage, request, Server, RequestOptions, ServerOptions, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import { connect } from "node:net";

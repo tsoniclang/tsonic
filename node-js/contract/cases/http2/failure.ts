@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createServer, connect, Server, ClientHttp2Session, ServerHttp2Session, ServerHttp2Stream, ServerOptions, ClientSessionOptions, ClientSessionRequestOptions, Settings } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";

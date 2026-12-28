@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { EventTarget, Event, AddEventListenerOptions, console } from "js:globals";
 
 class Note {

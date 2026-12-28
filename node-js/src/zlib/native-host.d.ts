@@ -16,4 +16,3 @@ export interface HostNativeOptions {
 export declare function compress(method: string, data: Uint8Array, options: HostNativeOptions, hasDictionary: boolean, dictionary: Uint8Array): Promise<Uint8Array>;
 export declare function compressSync(method: string, data: Uint8Array, options: HostNativeOptions, hasDictionary: boolean, dictionary: Uint8Array): Uint8Array;
 export declare function createStream(method: string, options: HostNativeOptions, hasDictionary: boolean, dictionary: Uint8Array): NativeStream;
-export declare function crc32Native(data: Uint8Array, value: number): number;

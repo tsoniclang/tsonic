@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createSocket, RemoteInfo } from "node:dgram";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";

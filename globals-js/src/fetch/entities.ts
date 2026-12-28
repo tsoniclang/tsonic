@@ -1,29 +1,21 @@
+import { Copyable } from "lang:capabilities";
 import { int64From } from "common:numbers/exact";
 import {
     HostHeaderRecord,
-    HostHeaderRecord_Object,
+    ReceivedHeader_Object,
     nativeBlobCreateBytes,
     nativeBlobReadBytes,
     nativeBlobSize as jsNativeBlobSize,
     nativeBlobSlice as jsNativeBlobSlice,
     nativeBlobStream,
-    nativeBlobType,
-    nativeHeadersAppend,
-    nativeHeadersClone,
-    nativeHeadersDelete,
-    nativeHeadersEmpty,
     nativeHeadersEntries as jsNativeHeadersEntries,
-    nativeHeadersFromPairs as jsNativeHeadersFromPairs,
-    nativeHeadersGet,
-    nativeHeadersGetSetCookie,
-    nativeHeadersHas,
-    nativeHeadersSet
+    nativeHeadersFromPairs as jsNativeHeadersFromPairs
 } from "./entities-host.js";
 // Owns Headers, Blob and File over their minimal native operations.
 import type { NativeReadableStream } from "../streams/handles";
 import { FetchInput } from "./handles";
 import { ReadableStream } from "../streams";
-import type { NativeBlob, NativeHeaders } from "./handles";
+import { NativeBlob, NativeHeaders } from "./handles";
 import { HeaderEntry, HeaderPair } from "./model";
 import { decodeUtf8, encodeUtf8, normalizeMediaType, sliceBounds } from "./validation";
 
@@ -62,11 +54,15 @@ export function headersFromRecords(records: HeaderRecord[]): Headers {
     return new Headers(pairs);
 }
 
+function invalidHeader(message: string): Error {
+    return new Error("ERR_INVALID_ARG_VALUE: " + (message.isEmpty ? "Invalid header" : message));
+}
+
 export class Headers implements Copyable {
     private readonly handle: NativeHeaders;
 
     constructor() {
-        this.handle = nativeHeadersEmpty();
+        this.handle = new NativeHeaders();
     }
 
     constructor(pairs: Slice<HeaderPair>) {
@@ -76,31 +72,36 @@ export class Headers implements Copyable {
     }
 
     constructor(init: Headers) {
-        this.handle = nativeHeadersClone(init.handle);
+        this.handle = new NativeHeaders(init.handle);
     }
 
     append(this: mut<Headers>, name: string, value: string): void {
-        nativeHeadersAppend(this.handle, name, value);
+        try { this.handle.append(name, value); }
+        catch (error) { throw invalidHeader(error.message); }
     }
 
     set(this: mut<Headers>, name: string, value: string): void {
-        nativeHeadersSet(this.handle, name, value);
+        try { this.handle.set(name, value); }
+        catch (error) { throw invalidHeader(error.message); }
     }
 
     get(name: string): string | null {
-        return nativeHeadersGet(this.handle, name);
+        try { return this.handle.get(name); }
+        catch (error) { throw invalidHeader(error.message); }
     }
 
     getSetCookie(): string[] {
-        return nativeHeadersGetSetCookie(this.handle);
+        return this.handle.getSetCookie();
     }
 
     has(name: string): boolean {
-        return nativeHeadersHas(this.handle, name);
+        try { return this.handle.has(name); }
+        catch (error) { throw invalidHeader(error.message); }
     }
 
     delete(this: mut<Headers>, name: string): void {
-        nativeHeadersDelete(this.handle, name);
+        try { this.handle.delete(name); }
+        catch (error) { throw invalidHeader(error.message); }
     }
 
     entries(): HeaderEntry[] {
@@ -145,7 +146,7 @@ export class Blob implements Copyable {
         const handle = nativeBlobCreateBytes(data, type);
         this.handle = handle;
         this.size = nativeBlobSize(handle);
-        this.type = nativeBlobType(handle);
+        this.type = handle.type();
     }
 
     constructor(text: string, mediaType: string) {
@@ -154,13 +155,13 @@ export class Blob implements Copyable {
         const handle = nativeBlobCreateBytes(bytes, type);
         this.handle = handle;
         this.size = nativeBlobSize(handle);
-        this.type = nativeBlobType(handle);
+        this.type = handle.type();
     }
 
     constructor(handle: NativeBlob) {
         this.handle = handle;
         this.size = nativeBlobSize(handle);
-        this.type = nativeBlobType(handle);
+        this.type = handle.type();
     }
 
     async bytes(): Task<uint8[]> {
@@ -210,7 +211,7 @@ export class File implements Copyable {
         this.name = name;
         this.lastModified = lastModified;
         this.size = nativeBlobSize(handle);
-        this.type = nativeBlobType(handle);
+        this.type = handle.type();
     }
 
     async bytes(): Task<uint8[]> {
@@ -264,14 +265,14 @@ function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     return move(result);
 }
 
-function readHeaderRecord(item: HostHeaderRecord_Object): HeaderRecord {
+function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
     return {
         name: item.name(),
         value: item.value()
     };
 }
 
-function readHeaderRecordList(items: HostHeaderRecord_Object[]): HeaderRecord[] {
+function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.count);
     for (const item of items) result.add(readHeaderRecord(item));

@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import type { IncomingMessage as NodeIncomingMessage } from "http";
 import { EventSubscription } from "../events";
 import type { ReadableSource, StreamCompletion } from "../stream/contracts";

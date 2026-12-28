@@ -4,3 +4,4 @@ export class Resolver {
     cancel(): void;
 }
 export function getDefaultResultOrder(): string;
+export function setDefaultResultOrder(order: string): void;

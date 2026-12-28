@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit, console } from "js:globals";
 
 class Note {

@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { WebSocket, WebSocketMessage, WebSocketCloseEvent, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, console } from "js:globals";
 
 class Note {

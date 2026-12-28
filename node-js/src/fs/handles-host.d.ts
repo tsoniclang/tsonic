@@ -1,10 +1,4 @@
-export interface HostStatRecord {
-    size: number;
-    mtimeMs: number;
-    file: boolean;
-    folder: boolean;
-    link: boolean;
-}
+import type { Stats } from "../../node-types/fs.js";
 
 export declare class FileHandleHandle {
     private constructor();
@@ -17,7 +11,7 @@ export declare class FileHandleHandle {
     writeAsync(data: Uint8Array, position: string | null): Promise<number>;
     writeText(data: string, position: string | null): number;
     writeTextAsync(data: string, position: string | null): Promise<number>;
-    statAsync(): Promise<HostStatRecord>;
+    statAsync(): Promise<Stats>;
     truncateAsync(length: string): Promise<void>;
     syncAsync(): Promise<void>;
     closeSync(): void;

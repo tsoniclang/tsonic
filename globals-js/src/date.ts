@@ -1,5 +1,5 @@
 import { utcText } from "common:date";
-import { localInstant, localOffset, now, dateText, timeText, localText } from "./date/clock.js";
+import { Clock, localInstant } from "./date/clock.js";
 import { inRange } from "./date/range";
 import { daysFrom, Moment, momentOf, millisecondsOf, weekday } from "./date/calendar";
 import { localMoment, wallMilliseconds } from "./date/local";
@@ -15,7 +15,12 @@ function instant(value: float64): int64 {
 }
 
 function nativeLocalOffset(milliseconds: int64): int32 {
-    const value = localOffset(float64(milliseconds));
+    const date = new Clock(float64(milliseconds));
+    const difference = date.getDate() - date.getUTCDate();
+    const day = difference > 1.0 ? -1.0 : difference < -1.0 ? 1.0 : difference;
+    const hour = date.getHours() - date.getUTCHours();
+    const minute = date.getMinutes() - date.getUTCMinutes();
+    const value = ((day * 24.0 + hour) * 60.0 + minute) * 60.0 + date.getSeconds() - date.getUTCSeconds();
     if (!(value >= -2147483648.0 && value <= 2147483647.0)) throw new Error("ERR_OUT_OF_RANGE: Invalid offset");
     const seconds = int32(value);
     if (float64(seconds) !== value) throw new Error("ERR_OUT_OF_RANGE: Invalid offset");
@@ -39,7 +44,7 @@ export class Date {
     private milliseconds: int64;
 
     constructor() {
-        this.milliseconds = instant(now());
+        this.milliseconds = instant(Clock.now());
     }
 
     constructor(milliseconds: int64) {
@@ -80,7 +85,7 @@ export class Date {
     }
 
     static now(): int64 {
-        return instant(now());
+        return instant(Clock.now());
     }
 
     static parse(text: string): int64 | null {
@@ -182,14 +187,14 @@ export class Date {
     }
 
     toString(): string {
-        return localText(float64(this.milliseconds));
+        return new Clock(float64(this.milliseconds)).toString();
     }
 
     toDateString(): string {
-        return dateText(float64(this.milliseconds));
+        return new Clock(float64(this.milliseconds)).toDateString();
     }
 
     toTimeString(): string {
-        return timeText(float64(this.milliseconds));
+        return new Clock(float64(this.milliseconds)).toTimeString();
     }
 }

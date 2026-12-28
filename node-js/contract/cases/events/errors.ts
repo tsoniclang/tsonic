@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { EventEmitter, eventNames, listenerCount } from "node:events";
 import { stdout, onWarning } from "node:process";
 import { setImmediate } from "node:timers/promises";

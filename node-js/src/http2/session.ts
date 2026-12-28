@@ -1,3 +1,4 @@
+import { ownedBytes } from "common:collections/bytes";
 import { uint32From } from "common:numbers/exact";
 import {
     HostRequestFlags,
@@ -37,10 +38,12 @@ export function requestStream(session: SessionPlatform, names: string[], values:
     return jsRequestStream(session, names, values, sendRequestFlags(fields));
 }
 function onSessionSettings(session: SessionPlatform, sink: owned<(settings: SettingsSnapshot) => void>): origins<() => void, sink> {
-    return jsOnSessionSettings(session, (settings) => sink(readSettingsSnapshot(settings)));
+    const stored = move(sink);
+    return jsOnSessionSettings(session, move((settings) => stored(readSettingsSnapshot(settings))));
 }
 function onSessionGoaway(session: SessionPlatform, sink: owned<(errorCode: uint32, lastStreamID: uint32, opaqueData: owned<uint8[]>) => void>): origins<() => void, sink> {
-    return jsOnSessionGoaway(session, (errorCode, lastStreamID, opaqueData) => sink(uint32From(errorCode), uint32From(lastStreamID), move(opaqueData)));
+    const stored = move(sink);
+    return jsOnSessionGoaway(session, move((errorCode, lastStreamID, opaqueData) => stored(uint32From(errorCode), uint32From(lastStreamID), ownedBytes(opaqueData))));
 }
 
 export function subscribeSessionSettings(

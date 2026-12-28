@@ -1,4 +1,5 @@
 export class URLSearchParams {
+    toString(): string;
     constructor(init?: string);
     append(name: string, value: string): void;
     delete(name: string, value?: string): void;

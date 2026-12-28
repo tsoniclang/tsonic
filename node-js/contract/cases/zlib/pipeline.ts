@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import {
     createBrotliCompress,
     createBrotliDecompress,

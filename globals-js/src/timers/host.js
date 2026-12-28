@@ -26,9 +26,7 @@ export function nativeQueueMicrotask(callback) {
         finally { call.end(); }
     });
 }
-export function nativeCancel(handle) { handle.cancel(); }
 export function nativeRefresh(handle) { handle.timer?.refresh?.(); }
 export function nativeHasRef(handle) { return handle.timer?.hasRef() ?? false; }
 export function nativeRef(handle) { handle.timer?.ref(); }
 export function nativeUnref(handle) { handle.timer?.unref(); }
-export function nativeCancelled(handle) { return handle.cancelled; }

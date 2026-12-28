@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { MarkOptions, MeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverOptions, performance } from "node:perf_hooks";
 import { setTimeout } from "node:timers/promises";
 import { stdout } from "node:process";

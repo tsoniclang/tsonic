@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 export class IPv6Address implements ImplicitlyCopyable {
     readonly w0: uint32;
     readonly w1: uint32;
@@ -46,7 +48,8 @@ export function parseIPv4(text: string): uint32 | null {
         if (part.characterCount > 1 && part.startsWith("0")) {
             return null;
         }
-        for (const code of part) {
+        for (const character of part) {
+            const code = character.code;
             if (code < 48 || code > 57) {
                 return null;
             }
@@ -65,7 +68,8 @@ function parseHexGroup(part: string): uint32 | null {
         return null;
     }
     let value: uint32 = 0;
-    for (const code of part) {
+    for (const character of part) {
+        const code = character.code;
         let digit: uint32 = 0;
         if (code >= 48 && code <= 57) {
             digit = code - 48;
@@ -129,7 +133,8 @@ export function parseIPv6(text: string): IPv6Address | null {
     if (zoneParts.count === 2) {
         const zone = zoneParts[1];
         if (zone.isEmpty) return null;
-        for (const code of zone) {
+        for (const character of zone) {
+            const code = character.code;
             if (code === 45 || code === 46 || code === 58) continue;
             if (code >= 48 && code <= 57) continue;
             if (code >= 65 && code <= 90) continue;

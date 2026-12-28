@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { timeoutWait, immediateWait, startInterval, intervalWait, clearInterval } from "./wait";
 
 export class TimerOptions {

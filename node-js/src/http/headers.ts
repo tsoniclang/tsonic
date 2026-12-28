@@ -14,7 +14,8 @@ export function validateHeaderNameStrict(name: string): void {
     if (name.isEmpty) {
         throw new Error("ERR_INVALID_HTTP_TOKEN: Header name must be a valid HTTP token");
     }
-    for (const code of name) {
+    for (const character of name) {
+        const code = character.code;
         if (!token(code)) {
             throw new Error("ERR_INVALID_HTTP_TOKEN: Header name must be a valid HTTP token");
         }
@@ -28,7 +29,8 @@ function validateHeaderNamePseudo(name: string): void {
     let first = true;
     let pseudo = false;
     let tokenCount: uint32 = 0;
-    for (const code of name) {
+    for (const character of name) {
+        const code = character.code;
         if (first && code === 58) {
             first = false;
             pseudo = true;
@@ -46,7 +48,8 @@ function validateHeaderNamePseudo(name: string): void {
 }
 
 export function validateHeaderValueText(name: string, value: string): void {
-    for (const code of value) {
+    for (const character of value) {
+        const code = character.code;
         if (code === 9) {
             continue;
         }

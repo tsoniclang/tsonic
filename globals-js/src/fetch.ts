@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { nativeFetch } from "./fetch/host.js";
 // Owns fetch and passes on the fetch family public declarations.
 import { FetchInput } from "./fetch/handles";

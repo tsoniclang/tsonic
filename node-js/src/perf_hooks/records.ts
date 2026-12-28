@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+
 export class PerformanceEntry implements Copyable {
     readonly name: string;
     readonly entryType: string;

@@ -1,20 +1,16 @@
+import { Mutex, Atomic } from "lang:threads";
+import { ownedBytes } from "common:collections/bytes";
 import { int32From, int64From, uint8From } from "common:numbers/exact";
 import {
     nativeWebSocketBufferedAmount as jsNativeWebSocketBufferedAmount,
-    nativeWebSocketClose,
-    nativeWebSocketCloseWithCode as jsNativeWebSocketCloseWithCode,
     nativeWebSocketCreate,
-    nativeWebSocketExtensions,
     nativeWebSocketOnClose as jsNativeWebSocketOnClose,
     nativeWebSocketOnError,
     nativeWebSocketOnMessage,
     nativeWebSocketOnOpen,
-    nativeWebSocketProtocol,
-    nativeWebSocketReadyState as jsNativeWebSocketReadyState,
     nativeWebSocketRemove,
     nativeWebSocketSendBytes,
-    nativeWebSocketSendText,
-    nativeWebSocketUrl
+    nativeWebSocketSendText
 } from "./websocket/host.js";
 // Owns WebSocket and its typed connection snapshots over the platform global.
 import { reportError } from "./subscriptions/report";
@@ -25,18 +21,19 @@ import type {
 } from "./websocket/handles";
 
 function nativeWebSocketReadyState(socket: NativeWebSocket): uint8 {
-    return uint8From(jsNativeWebSocketReadyState(socket));
+    return uint8From(socket.readyState());
 }
 function nativeWebSocketBufferedAmount(socket: NativeWebSocket): int64 {
     return int64From(jsNativeWebSocketBufferedAmount(socket));
 }
 
 function nativeWebSocketCloseWithCode(socket: NativeWebSocket, code: int32, reason: string): void {
-    jsNativeWebSocketCloseWithCode(socket, float64(code), reason);
+    socket.close(float64(code), reason);
 }
 
 function nativeWebSocketOnClose(socket: NativeWebSocket, listener: owned<(code: int32, reason: string, wasClean: boolean) => void>): NativeWebSocketListener {
-    return jsNativeWebSocketOnClose(socket, (code, reason, wasClean) => listener(int32From(code), reason, wasClean));
+    const stored = move(listener);
+    return jsNativeWebSocketOnClose(socket, move((code, reason, wasClean) => stored(int32From(code), reason, wasClean)));
 }
 
 export class WebSocketMessage {
@@ -47,11 +44,7 @@ export class WebSocketMessage {
     }
 
     constructor(data: Slice<uint8>) {
-        let copied: uint8[] = [];
-        for (const byte of data) {
-            copied.add(byte);
-        }
-        this.data = move(copied);
+        this.data = ownedBytes(data);
     }
 }
 
@@ -183,7 +176,7 @@ export class WebSocket {
         let protocols: string[] = [];
         const handle = nativeWebSocketCreate(url, protocols);
         this.handle = handle;
-        this.url = nativeWebSocketUrl(handle);
+        this.url = handle.url();
         this.state = createSubscriptionState();
         attachCloseCleanup(handle, this.state);
     }
@@ -195,17 +188,17 @@ export class WebSocket {
         }
         const handle = nativeWebSocketCreate(url, copied);
         this.handle = handle;
-        this.url = nativeWebSocketUrl(handle);
+        this.url = handle.url();
         this.state = createSubscriptionState();
         attachCloseCleanup(handle, this.state);
     }
 
     protocol(): string {
-        return nativeWebSocketProtocol(this.handle);
+        return this.handle.protocol();
     }
 
     extensions(): string {
-        return nativeWebSocketExtensions(this.handle);
+        return this.handle.extensions();
     }
 
     readyState(): uint8 {
@@ -233,7 +226,7 @@ export class WebSocket {
     close(): void {
         const state = this.readyState();
         if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) return;
-        nativeWebSocketClose(this.handle);
+        this.handle.close();
     }
 
     close(code: int32, reason: string): void {
@@ -268,7 +261,7 @@ export class WebSocket {
         const callback = move(listener);
         const token = nativeWebSocketOnMessage(
             this.handle,
-            move((isText: boolean, text: string, bytes: Slice<uint8>): void => {
+            move((isText: boolean, text: string, bytes: uint8[]): void => {
                 try {
                     if (isText) {
                         callback(new WebSocketMessage(text));

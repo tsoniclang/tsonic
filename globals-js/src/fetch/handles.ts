@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 export {
     NativeBlob,
     NativeFetchGuard,

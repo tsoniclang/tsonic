@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { MessageChannel, MessagePort } from "node:worker_threads";
 import { EventEmitter, once } from "node:events";
 import { setImmediate } from "node:timers/promises";

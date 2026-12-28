@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createInterface, ReadLineOptions } from "node:readline";
 import { ReadableSource } from "node:stream";
 import { setImmediate as turn } from "node:timers/promises";

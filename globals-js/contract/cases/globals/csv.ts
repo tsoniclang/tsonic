@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 // A table from a text: lists of lists that are filled step by step, and groups in a map with a function that joins.
 import { console } from "js:globals";
 

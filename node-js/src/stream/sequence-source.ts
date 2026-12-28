@@ -1,3 +1,5 @@
+import { AsyncSequence } from "lang:sequences";
+import { Mutex } from "lang:threads";
 import { Wake } from "../events/wake";
 import { ReadableSource } from "./contracts";
 import { prematureCloseMessage } from "./state";

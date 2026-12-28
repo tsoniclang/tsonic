@@ -1,7 +1,7 @@
 import { watch } from "fs";
 import { watch as watchFiles } from "fs/promises";
 import { errorMonitor } from "events";
-import { keep } from "../events/kept.mjs";
+import { keep, reportError } from "../events/kept.mjs";
 import { coded, subscribe } from "../events/transport.mjs";
 
 export function startWatchNative(path, persistent, recursive) {
@@ -41,29 +41,26 @@ export function closeWatchNative(handle) {
     handle.watcher.close();
 }
 
-export function closedWatchNative(handle) {
-    return handle.closed;
-}
-
 export function watchIterableNative(path, persistent, recursive) {
     const controller = new AbortController();
     const events = watchFiles(path, { persistent, recursive, signal: controller.signal });
     return {
-        [Symbol.asyncIterator]() { return this; },
         async next() {
+            if (controller.signal.aborted) return null;
             try {
                 const result = await events.next();
-                if (result.done) return result;
+                if (result.done) return null;
                 const { eventType, filename } = result.value;
-                return { done: false, value: { eventType, filename: filename ?? null } };
+                return { eventType, filename: filename ?? null };
             } catch (error) {
-                if (controller.signal.aborted) return { done: true };
+                if (controller.signal.aborted && error.name === "AbortError") return null;
                 throw coded(error);
             }
         },
-        return() {
+        close() {
+            if (controller.signal.aborted) return;
             controller.abort();
-            return events.return();
+            events.return().catch(reportError);
         }
     };
 }

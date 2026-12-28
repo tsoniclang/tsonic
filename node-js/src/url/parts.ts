@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import type { URLSearchParams } from "../url";
 
 export class QueryEntry implements Copyable {

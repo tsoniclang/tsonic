@@ -13,7 +13,8 @@ export function atob(data: string): string {
 
 export function btoa(data: string): string {
     let bytes: uint8[] = [];
-    for (const code of data) {
+    for (const character of data) {
+        const code = character.code;
         if (code > 255) throw new Error("ERR_INVALID_CHARACTER: The text contains a character above 0xFF");
         bytes.add(uint8(code));
     }

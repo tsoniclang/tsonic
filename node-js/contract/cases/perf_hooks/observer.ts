@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { EventEmitter, once } from "node:events";
 import { MarkOptions, MeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverOptions, performance } from "node:perf_hooks";
 import { stdout } from "node:process";

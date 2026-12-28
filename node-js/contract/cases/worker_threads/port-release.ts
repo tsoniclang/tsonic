@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { MessageChannel, MessagePort } from "node:worker_threads";
 import { stdout } from "node:process";
 

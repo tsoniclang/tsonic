@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { MessageChannel, MessagePort, Worker, WorkerOptions, parentPort, isMainThread } from "node:worker_threads";
 import { argv, stdout, hrtime } from "node:process";
 import { EventEmitter, once } from "node:events";

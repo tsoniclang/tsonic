@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import {
     ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, ReadableStreamReadResult, StreamStrategy, setImmediate,
     WritableStream, WritableStreamSink, TransformStream, TransformStreamTransformer, console

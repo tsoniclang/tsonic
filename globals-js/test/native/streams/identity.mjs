@@ -1,7 +1,7 @@
 // Buffer identity is deliberately unobservable once Tsonic moves the input.
 import assert from "node:assert/strict";
 import {
-    nativeTransformStreamCreate, nativeWriterWrite, nativeReaderRead,
+    nativeTransformStreamCreate, nativeReaderRead,
     nativeReadableStreamFromBytes, nativeReadableStreamValues,
     nativeWritableStreamCreate
 } from "../../../src/streams/host.js";
@@ -11,13 +11,14 @@ const pass = nativeTransformStreamCreate(null, (chunk, controller) => {
     assert.equal(chunk, bytes);
     controller.enqueue(chunk);
 }, null);
-const write = nativeWriterWrite(pass.writable.getWriter(), bytes);
+const write = pass.writable.getWriter().write(bytes);
 const { value } = await nativeReaderRead(pass.readable.getReader());
 await write;
 assert.equal(value, bytes);
 assert.equal(value.buffer, bytes.buffer);
-for await (const chunk of nativeReadableStreamValues(nativeReadableStreamFromBytes(bytes))) {
-    assert.equal(chunk, bytes);
-}
+const cursor = nativeReadableStreamValues(nativeReadableStreamFromBytes(bytes));
+assert.equal(await cursor.next(), bytes);
+assert.equal(await cursor.next(), null);
+cursor.close();
 const sink = nativeWritableStreamCreate(chunk => assert.equal(chunk, bytes), null, null);
-await nativeWriterWrite(sink.getWriter(), bytes);
+await sink.getWriter().write(bytes);

@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { setTimeout, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, console } from "js:globals";
 
 class Note {

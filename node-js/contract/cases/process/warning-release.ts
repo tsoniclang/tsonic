@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { onWarning, onUncaughtException, onUnhandledRejection } from "node:process";
 import { stdout } from "node:process";
 

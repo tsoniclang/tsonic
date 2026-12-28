@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { console, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, TransformStream, StreamStrategy } from "js:globals";
 
 export async function main(): Task<void> {

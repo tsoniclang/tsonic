@@ -1,26 +1,33 @@
-import { int64From, uint32From } from "common:numbers/exact";
 import {
-    HostCpuSnapshot_Object,
     HostMemoryUsageSnapshot_Object,
     HostResourceUsageSnapshot_Object,
+    HostCpuSnapshot_Object,
+    HostCpuSnapshot,
+    cpuUsage,
+    threadCpuUsage,
+    memoryUsage,
+    resourceUsage,
+    release as nodeRelease
+} from "process";
+export { availableMemory as availableMemoryBytes, constrainedMemory as constrainedMemoryBytes, umask as readUmask } from "process";
+
+export function processReleaseName(): string { return nodeRelease().name(); }
+
+import { hostFailure } from "common:host-failure";
+import { int64From, uint32From } from "common:numbers/exact";
+import {
     HostVersionPair_Object,
     clearLine as jsClearLine,
     colorDepth as jsColorDepth,
-    cpuUsageDiffSnapshot as jsCpuUsageDiffSnapshot,
-    cpuUsageSnapshot as jsCpuUsageSnapshot,
     cursorTo as jsCursorTo,
     getUserId as jsGetUserId,
     hasColors as jsHasColors,
     hrtimeNanoseconds as jsHrtimeNanoseconds,
     initGroups as jsInitGroups,
     killProcess as jsKillProcess,
-    memoryUsageSnapshot as jsMemoryUsageSnapshot,
     moveCursor as jsMoveCursor,
-    resourceUsageSnapshot as jsResourceUsageSnapshot,
     setGroupIds as jsSetGroupIds,
     setUserId as jsSetUserId,
-    threadCpuUsageDiffSnapshot as jsThreadCpuUsageDiffSnapshot,
-    threadCpuUsageSnapshot as jsThreadCpuUsageSnapshot,
     versionsSnapshot as jsVersionsSnapshot,
     writeExitCode as jsWriteExitCode,
     writeUmask as jsWriteUmask
@@ -28,18 +35,14 @@ import {
 export {
     ProcessEnvHandle,
     ReadStreamHandle,
-    availableMemoryBytes,
     clearScreenDown,
-    constrainedMemoryBytes,
     getGroupIds,
     onInputError,
     onOutputDrain,
     onOutputError,
     onOutputResize,
-    processReleaseName,
     readExitCode,
     readTitle,
-    readUmask,
     setGroupNames,
     setStdinRawMode,
     signalSupported,
@@ -100,22 +103,50 @@ export function hrtimeNanoseconds(): int64 {
     return int64From(jsHrtimeNanoseconds());
 }
 export function memoryUsageSnapshot(): MemoryUsageSnapshot {
-    return readMemoryUsageSnapshot(jsMemoryUsageSnapshot());
+    return readMemoryUsageSnapshot(memoryUsage());
 }
+
+function usageError(error: owned<Error>): Error {
+    const detail = hostFailure(error);
+    if (detail !== null) {
+        const code = detail.nativeCode;
+        if (is<string>(code) && !code.isEmpty && !error.message.startsWith(code + ":")) {
+            return new Error(code + ": " + error.message);
+        }
+    }
+    return move(error);
+}
+
 export function cpuUsageSnapshot(): CpuSnapshot {
-    return readCpuSnapshot(jsCpuUsageSnapshot());
+    try {
+        return readCpuSnapshot(cpuUsage());
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function cpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot {
-    return readCpuSnapshot(jsCpuUsageDiffSnapshot(`${user}`, `${system}`));
+    try {
+        return readCpuSnapshot(cpuUsage(new HostCpuSnapshot(float64(user), float64(system))));
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function threadCpuUsageSnapshot(): CpuSnapshot {
-    return readCpuSnapshot(jsThreadCpuUsageSnapshot());
+    try {
+        return readCpuSnapshot(threadCpuUsage());
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function threadCpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot {
-    return readCpuSnapshot(jsThreadCpuUsageDiffSnapshot(`${user}`, `${system}`));
+    try {
+        return readCpuSnapshot(threadCpuUsage(new HostCpuSnapshot(float64(user), float64(system))));
+    } catch (error) {
+        throw usageError(move(error));
+    }
 }
 export function resourceUsageSnapshot(): ResourceUsageSnapshot {
-    return readResourceUsageSnapshot(jsResourceUsageSnapshot());
+    return readResourceUsageSnapshot(resourceUsage());
 }
 
 export function versionsSnapshot(): VersionPair[] {
@@ -147,11 +178,10 @@ export function setGroupIds(ids: uint32[]): void {
 }
 
 export function initGroups(user: string | uint32, group: string | uint32): void {
-    if (is<string>(user)) {
-        if (is<string>(group)) jsInitGroups(user, group);
-        else jsInitGroups(user, float64(group));
-    } else if (is<string>(group)) jsInitGroups(float64(user), group);
-    else jsInitGroups(float64(user), float64(group));
+    jsInitGroups(
+        is<string>(user) ? user : null, is<string>(user) ? null : float64(user),
+        is<string>(group) ? group : null, is<string>(group) ? null : float64(group)
+    );
 }
 
 export function colorDepth(error: boolean): uint32 {

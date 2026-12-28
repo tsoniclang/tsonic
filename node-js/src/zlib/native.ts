@@ -1,9 +1,9 @@
+import { crc32 as nodeCrc32 } from "zlib";
 import { uint32From } from "common:numbers/exact";
 import {
     HostNativeOptions,
     compress as jsCompress,
     compressSync as jsCompressSync,
-    crc32Native as jsCrc32Native,
     createStream as jsCreateStream
 } from "./native-host.js";
 import { Transform } from "../stream";
@@ -20,7 +20,7 @@ function createStream(method: string, options: NativeOptions, hasDictionary: boo
     return jsCreateStream(method, sendNativeOptions(options), hasDictionary, dictionary);
 }
 export function crc32Native(data: Slice<uint8>, value: uint32): uint32 {
-    return uint32From(jsCrc32Native(data, float64(value)));
+    return uint32From(nodeCrc32(data, float64(value)));
 }
 
 export function createTransform(

@@ -1,4 +1,4 @@
-import { keep } from "../subscriptions/kept.mjs";
+import { keep, reportError } from "../subscriptions/kept.mjs";
 // Owns the thin JavaScript platform bridge for the web stream globals.
 
 function reasonText(reason) {
@@ -79,8 +79,26 @@ export function nativeReadableStreamCreateWithStrategy(start, pull, cancel, high
         [["start", start], ["pull", pull], ["cancel", cancel, true]]);
 }
 
-export function nativeReadableStreamFromSequence(source) {
-    return ReadableStream.from(source);
+export function nativeReadableStreamFromSequence(next) {
+    const call = keep(next, propagate);
+    return ReadableStream.from({
+        [Symbol.asyncIterator]() { return this; },
+        async next() {
+            try {
+                const value = await call();
+                if (value !== null) return { done: false, value };
+                call.end();
+                return { done: true };
+            } catch (error) {
+                call.end();
+                throw error;
+            }
+        },
+        async return() {
+            call.end();
+            return { done: true };
+        }
+    });
 }
 
 export function nativeReadableStreamFromBytes(data) {
@@ -92,20 +110,27 @@ export function nativeReadableStreamFromBytes(data) {
     });
 }
 
+export class ByteCursor {
+    constructor(iterator) { this.iterator = iterator; }
+
+    async next() {
+        if (!this.iterator) return null;
+        const item = await this.iterator.next();
+        if (!item.done) return item.value;
+        this.iterator = null;
+        return null;
+    }
+
+    close() {
+        const iterator = this.iterator;
+        this.iterator = null;
+        iterator?.return?.().catch(reportError);
+    }
+
+}
+
 export function nativeReadableStreamValues(stream) {
-    return stream.values();
-}
-
-export function nativeReadableStreamGetReader(stream) {
-    return stream.getReader();
-}
-
-export function nativeReadableStreamLocked(stream) {
-    return stream.locked;
-}
-
-export async function nativeReadableStreamCancel(stream, reason) {
-    await stream.cancel(reason);
+    return new ByteCursor(stream.values());
 }
 
 export function nativeReadableStreamTee(stream) {
@@ -155,10 +180,6 @@ export function nativeReadableStreamTee(stream) {
     });
 }
 
-export function nativeReadableControllerEnqueue(controller, chunk) {
-    controller.enqueue(chunk);
-}
-
 export function nativeReadableControllerClose(controller) {
     controller.close();
     finish(controller);
@@ -179,18 +200,6 @@ export async function nativeReaderRead(reader) {
     return { done: result.done === true, value };
 }
 
-export async function nativeReaderCancel(reader, reason) {
-    await reader.cancel(reason);
-}
-
-export function nativeReaderReleaseLock(reader) {
-    reader.releaseLock();
-}
-
-export async function nativeReaderClosed(reader) {
-    await reader.closed;
-}
-
 export function nativeWritableStreamEmpty() {
     return new WritableStream();
 }
@@ -204,53 +213,9 @@ export function nativeWritableStreamCreateWithStrategy(write, close, abort, high
         [["write", write], ["close", close, true], ["abort", abort, true]]);
 }
 
-export function nativeWritableStreamGetWriter(stream) {
-    return stream.getWriter();
-}
-
-export function nativeWritableStreamLocked(stream) {
-    return stream.locked;
-}
-
-export async function nativeWritableStreamAbort(stream, reason) {
-    await stream.abort(reason);
-}
-
-export async function nativeWritableStreamClose(stream) {
-    await stream.close();
-}
-
 export function nativeWritableControllerError(controller, message) {
     controller.error(new Error(message));
     finish(controller);
-}
-
-export function nativeWritableControllerSignal(controller) {
-    return controller.signal;
-}
-
-export async function nativeWriterWrite(writer, chunk) {
-    await writer.write(chunk);
-}
-
-export async function nativeWriterClose(writer) {
-    await writer.close();
-}
-
-export async function nativeWriterAbort(writer, reason) {
-    await writer.abort(reason);
-}
-
-export function nativeWriterReleaseLock(writer) {
-    writer.releaseLock();
-}
-
-export async function nativeWriterClosed(writer) {
-    await writer.closed;
-}
-
-export async function nativeWriterReady(writer) {
-    await writer.ready;
 }
 
 export function nativeWriterDesiredSize(writer) {
@@ -267,14 +232,6 @@ export function nativeTransformStreamCreateWithStrategies(
     return construct(transformer => new TransformStream(transformer,
         { highWaterMark: Number(writableHighWaterMark) }, { highWaterMark: Number(readableHighWaterMark) }),
         [["start", start], ["transform", transform], ["flush", flush, true], ["cancel", null, true]]);
-}
-
-export function nativeTransformReadable(transform) { return transform.readable; }
-export function nativeTransformWritable(transform) { return transform.writable; }
-export function nativePipeThrough(source, transform) { source.pipeThrough(transform); }
-
-export function nativeTransformControllerEnqueue(controller, chunk) {
-    controller.enqueue(chunk);
 }
 
 export function nativeTransformControllerTerminate(controller) {

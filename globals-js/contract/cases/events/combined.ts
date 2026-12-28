@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { AbortController, AbortSignal, console } from "js:globals";
 
 function expect(condition: boolean, message: string): void {

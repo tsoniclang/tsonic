@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { Readable, isDisturbed } from "node:stream";
 import { text, bytes } from "node:stream/consumers";
 import { stdout } from "node:process";

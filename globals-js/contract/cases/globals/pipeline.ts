@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+
 // A list of functions, each of which takes the value and gives the next one, and a value that is made at its first use.
 import { console } from "js:globals";
 

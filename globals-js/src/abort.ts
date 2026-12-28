@@ -1,26 +1,21 @@
+import { Copyable } from "lang:capabilities";
+import { Atomic } from "lang:threads";
 import {
-    nativeAbortControllerAbort,
-    nativeAbortControllerSignal,
     nativeAbortListenerRemove,
-    nativeAbortSignalAbort,
-    nativeAbortSignalAborted,
-    nativeAbortSignalAny,
     nativeAbortSignalOnAbort,
-    nativeAbortSignalReason,
-    nativeAbortSignalTimeout as jsNativeAbortSignalTimeout,
-    nativeCreateAbortController
+    nativeAbortSignalReason
 } from "./abort/host.js";
 // Owns AbortController, AbortSignal and their native platform bridge declarations.
 import { reportError } from "./subscriptions/report";
 import { EventSubscription, closedSubscriptionHandle, SubscriptionHandle } from "./subscriptions/handle";
-import type {
+import {
     NativeAbortController,
     NativeAbortListener,
     NativeAbortSignal
 } from "./abort/handles";
 
 function nativeAbortSignalTimeout(milliseconds: uint32): NativeAbortSignal {
-    return jsNativeAbortSignalTimeout(float64(milliseconds));
+    return NativeAbortSignal.timeout(float64(milliseconds));
 }
 
 export class AbortController implements Copyable {
@@ -28,18 +23,18 @@ export class AbortController implements Copyable {
     readonly signal: AbortSignal;
 
     constructor() {
-        const controller = nativeCreateAbortController();
-        const signalHandle = nativeAbortControllerSignal(controller);
+        const controller = new NativeAbortController();
+        const signalHandle = controller.signal();
         this.handle = controller;
         this.signal = new AbortSignal(signalHandle);
     }
 
     abort(this: mut<AbortController>): void {
-        nativeAbortControllerAbort(this.handle, "");
+        this.handle.abort("");
     }
 
     abort(this: mut<AbortController>, reason: string): void {
-        nativeAbortControllerAbort(this.handle, reason);
+        this.handle.abort(reason);
     }
 }
 
@@ -51,11 +46,11 @@ export class AbortSignal implements Copyable {
     }
 
     static abort(): AbortSignal {
-        return new AbortSignal(nativeAbortSignalAbort(""));
+        return new AbortSignal(NativeAbortSignal.abort(""));
     }
 
     static abort(reason: string): AbortSignal {
-        return new AbortSignal(nativeAbortSignalAbort(reason));
+        return new AbortSignal(NativeAbortSignal.abort(reason));
     }
 
     static timeout(milliseconds: uint32): AbortSignal {
@@ -67,11 +62,11 @@ export class AbortSignal implements Copyable {
         for (const signal of signals) {
             handles.add(signal.handle);
         }
-        return new AbortSignal(nativeAbortSignalAny(handles));
+        return new AbortSignal(NativeAbortSignal.any(handles));
     }
 
     aborted(): boolean {
-        return nativeAbortSignalAborted(this.handle);
+        return this.handle.aborted();
     }
 
     reason(): string | null {

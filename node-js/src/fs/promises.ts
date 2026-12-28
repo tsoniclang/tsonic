@@ -1,26 +1,26 @@
+import { AsyncSequence } from "lang:sequences";
+import { NamesOptions } from "fs";
 import { int64From } from "common:numbers/exact";
 import {
     HostCopySettings,
-    HostEntryRecord_Object,
     HostStatFsRecord_Object,
-    HostStatRecord_Object,
-    appendBytesNative,
-    chmodNative as jsChmodNative,
+    directoryEntries,
+    globEntries as jsGlobEntries,
     cpNative as jsCpNative,
     lstatNative as jsLstatNative,
     mkdirNative,
-    readBytesNative,
     readTextNative,
-    readdirEntriesNative as jsReaddirEntriesNative,
-    readdirNamesNative,
-    statfsNative as jsStatfsNative,
-    utimesNative,
-    writeBytesNative
+    directoryRecords,
+    statfsNative as jsStatfsNative
 } from "./promises-host.js";
 import { toDirents, validateLength, validateMode } from "./from-node";
 import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./options";
 import { RmOptions as NodeRmOptions } from "fs";
 import {
+    chmod as nodeChmod,
+    lutimes as nodeLutimes,
+    utimes as nodeUtimes,
+    readFile as nodeReadFile,
     access as nodeAccess,
     appendFile as nodeAppendFile,
     chown as nodeChown,
@@ -60,34 +60,31 @@ import {
     toDirent,
     toStatFs,
     toStats,
-    toStatsRecord,
-    type EntryRecord,
-    type StatFsRecord,
-    type StatRecord
+    type StatFsRecord
 } from "./from-node";
 
-async function readdirEntriesNative(path: string, recursive: boolean): Task<EntryRecord[]> {
-    const result = await jsReaddirEntriesNative(path, recursive);
-    return readEntryRecordList(result);
-}
 async function statfsNative(path: string): Task<StatFsRecord> {
     const result = await jsStatfsNative(path);
     return readStatFsRecord(result);
-}
-async function lstatNative(path: string, throwIfNoEntry: boolean): Task<StatRecord | null> {
-    const result = await jsLstatNative(path, throwIfNoEntry);
-    return readStatRecordOrNull(result);
-}
-
-function chmodNative(path: string, mode: uint32): Task<void> {
-    return jsChmodNative(path, float64(mode));
 }
 
 function cpNative(from: string, to: string, settings: CopySettings): Task<void> {
     return jsCpNative(from, to, sendCopySettings(settings));
 }
-declare function directoryEntries(path: string): AsyncSequence<EntryRecord>;
-declare function globEntries(pattern: string, cwd: string | null, exclude: owned<string[] | null>): AsyncSequence<string>;
+async function* globEntries(
+    pattern: owned<string>, cwd: owned<string | null>, exclude: owned<string[] | null>
+): AsyncSequence<string> {
+    const reader = exclude === null ? jsGlobEntries(pattern, cwd) : jsGlobEntries(pattern, cwd, exclude);
+    try {
+        while (true) {
+            const name = await reader.next();
+            if (name === null) return;
+            yield name;
+        }
+    } finally {
+        reader.close();
+    }
+}
 
 export async function access(path: string): Task<void> {
     await nodeAccess(path);
@@ -98,16 +95,16 @@ export async function access(path: string, mode: uint32): Task<void> {
 }
 
 export async function appendFile(path: string, data: string): Task<void> {
-    await nodeAppendFile(path, data);
+    await nodeAppendFile(path, data.toBytes());
 }
 
 export async function appendFile(path: string, data: owned<uint8[]>): Task<void> {
-    await appendBytesNative(path, move(data));
+    await nodeAppendFile(path, data);
 }
 
 export async function chmod(path: string, mode: uint32): Task<void> {
     validateMode(mode);
-    await chmodNative(path, mode);
+    await nodeChmod(path, float64(mode));
 }
 
 export async function chown(path: string, uid: int32, gid: int32): Task<void> {
@@ -150,11 +147,11 @@ export async function lstat(path: string): Task<Stats> {
 
 export async function lstat(path: string, options: StatOptions): Task<Stats | null> {
     const throwIfNoEntry = options.throwIfNoEntry ?? true;
-    const snapshot = await lstatNative(path, throwIfNoEntry);
+    const snapshot = await jsLstatNative(path, throwIfNoEntry);
     if (snapshot === null) {
         return null;
     }
-    return toStatsRecord(snapshot);
+    return toStats(snapshot);
 }
 
 export async function lutimes(
@@ -164,7 +161,7 @@ export async function lutimes(
 ): Task<void> {
     validateTime(atimeSeconds);
     validateTime(mtimeSeconds);
-    await utimesNative(path, false, atimeSeconds, mtimeSeconds);
+    await nodeLutimes(path, atimeSeconds, mtimeSeconds);
 }
 
 export async function mkdir(path: string): Task<void> {
@@ -198,7 +195,7 @@ export function opendir(path: string): AsyncSequence<Dirent> {
 }
 
 export async function readFile(path: string): Task<uint8[]> {
-    const data = await readBytesNative(path);
+    const data = await nodeReadFile(path);
     return move(data);
 }
 
@@ -214,12 +211,12 @@ export async function readdir(path: string): Task<string[]> {
 
 export async function readdir(path: string, options: ReadDirectoryOptions): Task<string[]> {
     const recursive = options.recursive ?? false;
-    const names = await readdirNamesNative(path, recursive);
+    const names = await nodeReaddir(path, new NamesOptions(recursive));
     return move(names);
 }
 
 export async function readdirEntries(path: string): Task<Dirent[]> {
-    const records = await readdirEntriesNative(path, false);
+    const records = await directoryRecords(path, false);
     return toDirents(records);
 }
 
@@ -228,7 +225,7 @@ export async function readdirEntries(
     options: ReadDirectoryEntriesOptions
 ): Task<Dirent[]> {
     const recursive = options.recursive ?? false;
-    const records = await readdirEntriesNative(path, recursive);
+    const records = await directoryRecords(path, recursive);
     return toDirents(records);
 }
 
@@ -271,19 +268,10 @@ export async function symlink(target: string, path: string): Task<void> {
 }
 
 export async function symlink(target: string, path: string, type: string): Task<void> {
-    if (type === "file") {
-        await nodeSymlink(target, path, "file");
-        return;
+    if (type !== "file" && type !== "dir" && type !== "junction") {
+        throw new Error("ERR_INVALID_ARG_VALUE: The symlink type must be file, dir or junction");
     }
-    if (type === "dir") {
-        await nodeSymlink(target, path, "dir");
-        return;
-    }
-    if (type === "junction") {
-        await nodeSymlink(target, path, "junction");
-        return;
-    }
-    throw new Error("ERR_INVALID_ARG_VALUE: The symlink type must be file, dir or junction");
+    await nodeSymlink(target, path, type);
 }
 
 export async function truncate(path: string, length: int64): Task<void> {
@@ -302,20 +290,27 @@ export async function utimes(
 ): Task<void> {
     validateTime(atimeSeconds);
     validateTime(mtimeSeconds);
-    await utimesNative(path, true, atimeSeconds, mtimeSeconds);
+    await nodeUtimes(path, atimeSeconds, mtimeSeconds);
 }
 
 export async function writeFile(path: string, data: string): Task<void> {
-    await nodeWriteFile(path, data);
+    await nodeWriteFile(path, data.toBytes());
 }
 
 export async function writeFile(path: string, data: owned<uint8[]>): Task<void> {
-    await writeBytesNative(path, move(data));
+    await nodeWriteFile(path, data);
 }
 
 async function* opendirSequence(path: owned<string>): AsyncSequence<Dirent> {
-    for await (const entry of directoryEntries(path)) {
-        yield toDirent(entry);
+    const reader = directoryEntries(path);
+    try {
+        while (true) {
+            const entry = await reader.next();
+            if (entry === null) return;
+            yield toDirent(entry);
+        }
+    } finally {
+        reader.close();
     }
 }
 
@@ -332,27 +327,6 @@ async function openTask(
 
 export { watchAsync as watch } from "./watcher";
 
-function readEntryRecord(item: HostEntryRecord_Object): EntryRecord {
-    return {
-        name: item.name(),
-        parentPath: item.parentPath(),
-        file: item.file(),
-        folder: item.folder(),
-        link: item.link(),
-        fifo: item.fifo(),
-        socket: item.socket(),
-        blockDevice: item.blockDevice(),
-        characterDevice: item.characterDevice()
-    };
-}
-
-function readEntryRecordList(items: HostEntryRecord_Object[]): EntryRecord[] {
-    let result: EntryRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readEntryRecord(item));
-    return move(result);
-}
-
 function readStatFsRecord(item: HostStatFsRecord_Object): StatFsRecord {
     return {
         type: int64From(item.type()),
@@ -363,21 +337,6 @@ function readStatFsRecord(item: HostStatFsRecord_Object): StatFsRecord {
         files: int64From(item.files()),
         ffree: int64From(item.ffree())
     };
-}
-
-function readStatRecord(item: HostStatRecord_Object): StatRecord {
-    return {
-        size: item.size(),
-        mtimeMs: item.mtimeMs(),
-        file: item.file(),
-        folder: item.folder(),
-        link: item.link()
-    };
-}
-
-function readStatRecordOrNull(item: HostStatRecord_Object | null): StatRecord | null {
-    if (item === null) return null;
-    return readStatRecord(item);
 }
 
 function sendCopySettings(item: CopySettings): HostCopySettings {

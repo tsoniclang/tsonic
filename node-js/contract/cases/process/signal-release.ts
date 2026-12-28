@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { onSignal } from "node:process";
 import { stdout } from "node:process";
 

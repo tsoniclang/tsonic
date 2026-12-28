@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { createServer, connect, ServerHttp2Stream } from "node:http2";
 import { Headers } from "node:http";
 import { stdout } from "node:process";

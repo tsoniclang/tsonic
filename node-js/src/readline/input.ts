@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { Reader, pump } from "./engine";
 import { observeTask, reportUncaught } from "./platform";
 

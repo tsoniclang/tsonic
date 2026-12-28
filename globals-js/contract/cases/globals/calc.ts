@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // A parser with a tree of a union type: positions in a text, recursion that gives values back, and a `switch` over the members.
 import { console } from "js:globals";
 

@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { FSWatcher, mkdirSync, readFileSync, renameSync, watch, WatchEvent, WatchOptions, writeFileSync } from "node:fs";
 import { EventEmitter, once } from "node:events";
 import { platform, stdout } from "node:process";

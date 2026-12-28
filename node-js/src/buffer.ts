@@ -1,24 +1,20 @@
+import { Buffer as NodeBuffer, isAscii as isAsciiBytes, isUtf8 as isUtf8Bytes, constants as limits } from "buffer";
 import { uint32From, uint64From } from "common:numbers/exact";
 import {
-    byteLengthText as jsByteLengthText,
-    encodeText,
-    isAsciiBytes,
-    isUtf8Bytes,
     maxLengthNative as jsMaxLengthNative,
-    stringMaxLengthNative as jsStringMaxLengthNative,
     transcodeBytes
 } from "./buffer/host.js";
 import { joinBytes } from "./text/join";
 import { normalizeEncoding } from "./buffer/encoding";
 function byteLengthText(text: string, encoding: string): uint32 {
-    return uint32From(jsByteLengthText(text, encoding));
+    return uint32From(NodeBuffer.byteLength(text, encoding));
 }
 
 function maxLengthNative(): uint64 {
     return uint64From(jsMaxLengthNative());
 }
 function stringMaxLengthNative(): uint32 {
-    return uint32From(jsStringMaxLengthNative());
+    return uint32From(limits().MAX_STRING_LENGTH());
 }
 
 export class Buffer {
@@ -69,7 +65,7 @@ export class Buffer {
     }
 
     static from(text: string, encoding: string): uint8[] {
-        return encodeText(text, encoding.isEmpty ? "utf8" : normalizeEncoding(encoding));
+        return NodeBuffer.from(text, encoding.isEmpty ? "utf8" : normalizeEncoding(encoding));
     }
 }
 

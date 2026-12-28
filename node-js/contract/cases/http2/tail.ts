@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { createServer, connect, ClientHttp2Session, ClientHttp2Stream, ServerHttp2Stream } from "node:http2";
 import { once, EventEmitter } from "node:events";
 import { Headers } from "node:http";

@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { EventEmitter } from "node:events";
 import { stdout } from "node:process";
 

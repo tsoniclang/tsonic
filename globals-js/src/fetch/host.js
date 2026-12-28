@@ -1,4 +1,5 @@
 // Owns the thin JavaScript platform bridge for the fetch family.
+import { ByteCursor } from "../streams/host.js";
 import { fetchPlain } from "./transport.mjs";
 import {
     beginBody,
@@ -16,9 +17,7 @@ import {
 
 // Headers
 
-export function nativeHeadersEmpty() {
-    return new Headers();
-}
+export const NativeHeaders = Headers;
 
 export function nativeHeadersFromPairs(pairs) {
     try {
@@ -26,54 +25,6 @@ export function nativeHeadersFromPairs(pairs) {
     } catch (error) {
         throw invalidValue(error, "Invalid header");
     }
-}
-
-export function nativeHeadersClone(headers) {
-    return new Headers(headers);
-}
-
-export function nativeHeadersAppend(headers, name, value) {
-    try {
-        headers.append(name, value);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersSet(headers, name, value) {
-    try {
-        headers.set(name, value);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersDelete(headers, name) {
-    try {
-        headers.delete(name);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersGet(headers, name) {
-    try {
-        return headers.get(name);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersHas(headers, name) {
-    try {
-        return headers.has(name);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersGetSetCookie(headers) {
-    return headers.getSetCookie();
 }
 
 export function nativeHeadersEntries(headers) {
@@ -88,10 +39,6 @@ export function nativeBlobCreateBytes(data, mediaType) {
 
 export function nativeBlobSize(blob) {
     return String(blob.bytes.length);
-}
-
-export function nativeBlobType(blob) {
-    return blob.type;
 }
 
 export function nativeBlobStream(blob) {
@@ -330,15 +277,16 @@ export function nativeRequestCreate(base, url, options, body, bytes = null) {
     }
 }
 
-export function nativeRequestCreateStream(base, url, options, sequence, blobType) {
+export function nativeRequestCreateStream(base, url, options, stream, blobType) {
     try {
-        const init = requestInitFrom(options, ReadableStream.from(sequence), "half");
+        const init = requestInitFrom(options, stream, "half");
         const request = base !== null ? new Request(base.request, init) : new Request(url, init);
         if (blobType !== "" && !request.headers.has("content-type")) {
             request.headers.append("content-type", blobType);
         }
         return wrapRequest(request, false);
     } catch (error) {
+        if (!stream.locked) stream.cancel(error).catch(() => {});
         throw requestError(error);
     }
 }
@@ -389,7 +337,7 @@ export async function nativeRequestReadAll(request) {
 
 export function nativeRequestTakeSequence(request) {
     beginBody(request, "stream");
-    return bodyIterable(request);
+    return new ByteCursor(bodyIterable(request));
 }
 
 // Response
@@ -420,15 +368,16 @@ export function nativeResponseCreateBytes(body, status, statusText, headerPairs 
     }
 }
 
-export function nativeResponseCreateStream(sequence, blobType, status, statusText, headerPairs = null) {
+export function nativeResponseCreateStream(stream, blobType, status, statusText, headerPairs = null) {
     try {
-        const response = new Response(ReadableStream.from(sequence),
+        const response = new Response(stream,
             responseInitFrom(status, statusText, headerPairs));
         if (blobType !== "" && !response.headers.has("content-type")) {
             response.headers.append("content-type", blobType);
         }
         return wrapResponse(response);
     } catch (error) {
+        if (!stream.locked) stream.cancel(error).catch(() => {});
         throw invalidValue(error, "Invalid response");
     }
 }
@@ -487,7 +436,7 @@ export async function nativeResponseReadChunk(response) {
 
 export function nativeResponseTakeSequence(response) {
     beginBody(response, "stream");
-    return bodyIterable(response);
+    return new ByteCursor(bodyIterable(response));
 }
 
 export function nativeResponseCancel(response) {

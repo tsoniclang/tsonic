@@ -56,12 +56,12 @@ checkTargetFiles(root, [
         measurements: "SHA256, 64,000,000 bytes. Common 952.059 ms and direct HashData 38.199 ms. LLD-crypto §6.",
         tests: "test/contracts/common/hash.ts and the C# five-algorithm comparison"
     })),
-    {
-        path: "common/src/hash/engine.js.ts",
-        decision: "Core 2026-12-28 A-2483 and Claude 251, 282. Only JavaScript selects the host digest engine.",
-        measurements: "One named re-export of Engine and zero bodies. LLD-crypto §6.",
+    ...["js"].flatMap(target => ["digest", "mac", "derive"].map(module => ({
+        path: `common/src/hash/${module}.${target}.ts`,
+        decision: "Core 2026-12-28 A-2493. Use the host for whole inputs and keep reusable state common.",
+        measurements: "LLD-crypto §9. Node 26.13.1 SHA-256, 64,000,000 bytes. Common 2052.725 ms, selected 59.763 ms with slice conversion.",
         tests: "test/contracts/common/hash.ts"
-    },
+    }))),
     ...["js", "csharp"].map(target => ({
         path: `common/src/hash/equal.${target}.ts`,
         decision: "Core 2026-12-28 A-2483 and Claude 282. Select the host byte comparison independently of Engine.",

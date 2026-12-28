@@ -1,12 +1,9 @@
+import { DetailOptions, Utilization } from "perf_hooks";
 import {
     HostMeasureOptions,
-    HostUtilizationFields_Object,
-    eventLoopUtilizationSinceNative as jsEventLoopUtilizationSinceNative,
     monitorEventLoopDelayHandle,
     observeNode,
-    performanceMarkWithDetailNative,
-    performanceMeasureNative as jsPerformanceMeasureNative,
-    timelineEntries
+    performanceMeasureNative as jsPerformanceMeasureNative
 } from "./perf_hooks/host.js";
 import {
     PerformanceEntry, MarkOptions, MeasureOptions, PerformanceObserverOptions,
@@ -37,14 +34,8 @@ import {
     fromNodeMeasure
 } from "./perf_hooks/entries";
 
-type UtilizationFields = { utilization: float64, active: float64, idle: float64 };
-
 function performanceMeasureNative(handle: NodePerformance, name: string, options: MeasureOptions): NodePerformanceMeasure {
     return jsPerformanceMeasureNative(handle, name, sendMeasureOptions(options));
-}
-
-function eventLoopUtilizationSinceNative(handle: NodePerformance, utilization: float64, active: float64, idle: float64): UtilizationFields {
-    return readUtilizationFields(jsEventLoopUtilizationSinceNative(handle, utilization, active, idle));
 }
 
 export class PerformanceObserver {
@@ -103,7 +94,7 @@ export class Performance {
             const entry = this.handle.mark(name);
             return fromNodeMark(entry, null);
         }
-        const entry = performanceMarkWithDetailNative(this.handle, name, detail);
+        const entry = this.handle.mark(name, new DetailOptions(detail));
         return fromNodeMark(entry, detail);
     }
 
@@ -133,11 +124,11 @@ export class Performance {
 
     getEntriesByName(name: string, type: string | null): PerformanceEntry[] {
         if (type === null) return fromNodeEntries(this.handle.getEntriesByName(name));
-        return fromNodeEntries(timelineEntries(this.handle, name, type));
+        return fromNodeEntries(this.handle.getEntriesByName(name, type));
     }
 
     getEntriesByType(type: string): PerformanceEntry[] {
-        return fromNodeEntries(timelineEntries(this.handle, null, type));
+        return fromNodeEntries(this.handle.getEntriesByType(type));
     }
 
     eventLoopUtilization(): EventLoopUtilization {
@@ -146,14 +137,9 @@ export class Performance {
     }
 
     eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization {
-        return toUtilization(
-            eventLoopUtilizationSinceNative(
-                this.handle,
-                previous.utilization,
-                previous.active,
-                previous.idle
-            )
-        );
+        const fields = new Utilization(previous.utilization, previous.active, previous.idle);
+        const result = this.handle.eventLoopUtilization(fields);
+        return new EventLoopUtilization(result.utilization(), result.active(), result.idle());
     }
 }
 
@@ -178,14 +164,6 @@ export class IntervalHistogram {
         }
         return this.handle.percentile(percentile);
     }
-}
-
-function toUtilization(fields: UtilizationFields): EventLoopUtilization {
-    return new EventLoopUtilization(
-        fields.utilization,
-        fields.active,
-        fields.idle
-    );
 }
 
 export function eventLoopUtilization(): EventLoopUtilization {
@@ -220,12 +198,4 @@ function sendMeasureOptions(item: MeasureOptions): HostMeasureOptions {
         item.duration,
         item.detail
     );
-}
-
-function readUtilizationFields(item: HostUtilizationFields_Object): UtilizationFields {
-    return {
-        utilization: item.utilization(),
-        active: item.active(),
-        idle: item.idle()
-    };
 }

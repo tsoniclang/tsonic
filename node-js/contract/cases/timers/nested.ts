@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
 import { EventEmitter, once } from "node:events";
 import { setInterval, setTimeout, Timeout } from "node:timers";
 import { stdout } from "node:process";

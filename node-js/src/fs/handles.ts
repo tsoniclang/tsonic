@@ -1,6 +1,7 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { uint32From } from "common:numbers/exact";
-import { FileHandleHandle as HostFileHandleHandle, HostStatRecord_Object } from "./handles-host.js";
-import type { StatRecord } from "./from-node";
+import { FileHandleHandle as HostFileHandleHandle } from "./handles-host.js";
+import type { Stats as NodeStats } from "fs";
 
 export class FileHandleHandle implements ImplicitlyCopyable {
     private readonly handle: HostFileHandleHandle;
@@ -49,9 +50,8 @@ export class FileHandleHandle implements ImplicitlyCopyable {
         return uint32From(result);
     }
 
-    async statAsync(): Task<StatRecord> {
-        const result = await this.handle.statAsync();
-        return readStatRecord(result);
+    statAsync(): Task<NodeStats> {
+        return this.handle.statAsync();
     }
 
     truncateAsync(length: int64): Task<void> {
@@ -71,21 +71,15 @@ export class FileHandleHandle implements ImplicitlyCopyable {
     }
 
     closeQuietly(): void {
-        this.handle.closeQuietly();
+        try {
+            this.handle.closeQuietly();
+        } catch {
+            // A drop hook cannot replace an error already in flight.
+        }
     }
 }
 
 function sendInt64OrNull(item: int64 | null): string | null {
     if (item === null) return null;
     return `${item}`;
-}
-
-function readStatRecord(item: HostStatRecord_Object): StatRecord {
-    return {
-        size: item.size(),
-        mtimeMs: item.mtimeMs(),
-        file: item.file(),
-        folder: item.folder(),
-        link: item.link()
-    };
 }

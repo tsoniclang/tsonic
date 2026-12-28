@@ -3,9 +3,7 @@ import {
     MessageChannel,
     BroadcastChannel,
     MessagePort,
-    isMainThread,
     parentPort,
-    threadId,
     workerData
 } from "worker_threads";
 import { getEventListeners } from "events";
@@ -36,9 +34,16 @@ function cloneInput(data) {
         ? new Uint8Array(data) : data;
 }
 
+export class HostPayload {
+    constructor(text, bytes = null) {
+        this.text = text;
+        this.bytes = bytes;
+    }
+}
+
 function send(target, input, transfer) {
     try {
-        const data = cloneInput(input);
+        const data = cloneInput(input.text ?? input.bytes);
         if (transfer === null) {
             target.postMessage(data);
             return;
@@ -54,12 +59,12 @@ function send(target, input, transfer) {
 }
 
 function message(target, data) {
-    if (typeof data === "string") return data;
+    if (typeof data === "string") return new HostPayload(data);
     if (!(data instanceof Uint8Array)) return null;
     // Node already cloned the payload. A second owner needs independent storage.
     const count = typeof target.listenerCount === "function"
         ? target.listenerCount("message") : getEventListeners(target, "message").length;
-    return count === 1 ? data : new Uint8Array(data);
+    return new HostPayload(null, count === 1 ? data : new Uint8Array(data));
 }
 
 function optionsFor(options, execArgv, argv, workerData) {
@@ -138,9 +143,6 @@ export function onWorkerOnline(handle, listener) {
     return subscribe(handle.worker, "online", listener, undefined, "exit");
 }
 
-export function workerRef(handle) { handle.worker.ref(); }
-export function workerUnref(handle) { handle.worker.unref(); }
-export function workerThreadId(handle) { return handle.worker.threadId; }
 export function workerThreadName(handle) { return handle.worker.threadName ?? null; }
 
 export function workerResourceLimits(handle) {
@@ -153,12 +155,10 @@ export function workerResourceLimits(handle) {
     };
 }
 
-export function mainThread() { return isMainThread; }
-export function currentThreadId() { return threadId; }
 export function parentPortHandle() { return parentPort === null ? null : endpoint(parentPort); }
 export function workerDataPayload() {
-    if (typeof workerData === "string") return workerData;
-    return workerData instanceof Uint8Array ? new Uint8Array(workerData) : null;
+    if (typeof workerData === "string") return new HostPayload(workerData);
+    return workerData instanceof Uint8Array ? new HostPayload(null, new Uint8Array(workerData)) : null;
 }
 
 export function createMessageChannel() {
@@ -171,13 +171,11 @@ export function portPostMessage(handle, data, port) {
     send(handle.port, data, port);
 }
 
-export function portStart(handle) { handle.port.start(); }
 export function portClose(handle) {
     if (handle.closed) return;
     handle.closed = true;
     handle.port.close();
 }
-export function portIsClosed(handle) { return handle.closed; }
 
 export function onPortMessage(handle, listener) {
     if (handle.closed) { keep(listener).end(); return () => {}; }
@@ -217,9 +215,6 @@ export function channelClose(handle) {
     handle.group.end();
 }
 
-export function channelIsClosed(handle) { return handle.closed; }
-export function channelName(handle) { return handle.channel.name; }
-
 export function onChannelMessage(handle, listener) {
     if (handle.closed) { keep(listener).end(); return () => {}; }
     return subscribe(handle.channel, "message", listener, (call, event) => {
@@ -244,5 +239,5 @@ export class HostWorkerArguments {
     data = null;
     setExecArgv(items) { this.execArgv = items; }
     setArgv(items) { this.argv = items; }
-    setData(data) { this.data = data; }
+    setData(data) { this.data = data.text ?? data.bytes; }
 }

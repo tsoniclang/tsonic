@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { int64From, uint32From } from "common:numbers/exact";
 import { ConsoleState as HostConsoleState, defaultState as jsDefaultState } from "./state-host.js";
 // Only scalar state can live beyond a call to a module function.

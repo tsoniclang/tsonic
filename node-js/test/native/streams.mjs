@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { errorMonitor, once } from "node:events";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/native-host.js";
+import { NativePort, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause } from "../../src/stream/native-host.js";
 import { closeSync, openSync } from "node:fs";
 import { FileHandleHandle } from "../../src/fs/handles-host.js";
-import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch-host.js";
+import { watchIterableNative, startWatchNative, watchChanges, watchErrors } from "../../src/fs/watch-host.js";
 import { coded, observeTask, writeFailure } from "../../src/events/transport.mjs";
 import { compress } from "../../src/zlib/native-host.js";
 
@@ -17,7 +17,7 @@ for (const end of [false, true]) {
             write(chunk, encoding, callback) { done = callback; },
             final(callback) { done = callback; },
         });
-        const port = hostAdopt(target, false);
+        const port = new NativePort(target, false);
         const pending = end ? hostEnd(port) : hostWrite(port, Uint8Array.of(7));
         assert.equal(typeof done, "function");
         if (event === "cancel") hostClose(port);
@@ -40,7 +40,7 @@ for (const owns of [false, true]) {
     });
     const reported = [];
     output.on(errorMonitor, error => reported.push(error));
-    const port = hostAdopt(output, owns);
+    const port = new NativePort(output, owns);
     await assert.rejects(hostWrite(port, Uint8Array.of(1)), /^Error: EPIPE: pipe closed/);
     assert.equal(output.errored, failure);
     assert.equal(reported.length, 0);
@@ -71,7 +71,7 @@ watchErrors(handle, error => { message = error.message; });
 handle.watcher.emit("error", Object.assign(new Error("watch failed"), { code: "EIO" }));
 assert.equal(message, "EIO: watch failed");
 await Promise.resolve();
-assert(closedWatchNative(handle));
+assert(handle.closed);
 const remove = watchErrors(handle, () => assert.fail("closed watcher"));
 remove();
 const stop = watchChanges(handle, () => assert.fail("closed watcher"));
@@ -105,7 +105,7 @@ assert.deepEqual(fileEvents, [["rename", null]]);
 assert.throws(() => unattended.watcher.emit("error", Object.assign(new Error("lost"), { code: "EIO" })),
     /^Error: EIO: lost$/);
 await Promise.resolve();
-assert(closedWatchNative(unattended));
+assert(unattended.closed);
 unattended.watcher.emit("change", "change", "late");
 assert.equal(fileEvents.length, 1);
 stopWatching();
@@ -115,7 +115,7 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 
 {
     const input = new Readable({ read() {} });
-    const port = hostAdopt(input, true);
+    const port = new NativePort(input, true);
     const bytes = Buffer.of(1, 2, 3);
     input.push(bytes);
     hostPause(port, false);
@@ -132,7 +132,7 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
     input.push(null);
     assert.equal(hostTake(port), null);
     await hostWait(port);
-    assert(hostEnded(port));
+    assert(port.stream.readableEnded);
     input.destroy();
     assert.equal(hostTake(port), null);
     hostClose(port);
@@ -143,7 +143,7 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 
 {
     const input = new Readable({ read() {} });
-    const port = hostAdopt(input, true);
+    const port = new NativePort(input, true);
     const pending = hostWait(port);
     hostClose(port);
     await pending;
@@ -153,13 +153,13 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 
 {
     const input = new Readable({ read() {} });
-    const before = hostAdopt(input, false);
+    const before = new NativePort(input, false);
     const error = Object.assign(new Error("failed"), { code: "EIO" });
     const event = once(input, "error");
     input.destroy(error);
     assert.throws(() => hostTake(before), /EIO: failed/);
     await event;
-    const after = hostAdopt(input, false);
+    const after = new NativePort(input, false);
     for (const port of [before, after]) {
         assert.throws(() => hostTake(port), /EIO: failed/);
         hostClose(port);
@@ -168,7 +168,7 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 
 {
     const writer = new Writable({ write(chunk, enc, cb) { cb(); } });
-    const port = hostAdopt(writer, false);
+    const port = new NativePort(writer, false);
     await hostEnd(port);
     await hostEnd(port);
     hostClose(port);
@@ -177,7 +177,7 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 
 {
     const writer = new Writable({ autoDestroy: false, write(chunk, enc, cb) { cb(); } });
-    const port = hostAdopt(writer, false);
+    const port = new NativePort(writer, false);
     await hostEnd(port);
     await assert.rejects(hostWrite(port, Uint8Array.of(13)), /ERR_STREAM_WRITE_AFTER_END/);
     writer.emit("error", new Error("first failure"));
@@ -188,7 +188,7 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 
 {
     const writer = new Writable({ write(chunk, enc, cb) { throw new Error("write failed"); } });
-    const port = hostAdopt(writer, true);
+    const port = new NativePort(writer, true);
     await assert.rejects(hostWrite(port, Uint8Array.of(9)), /write failed/);
     writer.destroy();
     await assert.rejects(hostEnd(port), /ERR_STREAM_PREMATURE_CLOSE/);
@@ -198,9 +198,10 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
 {
     const iterator = watchIterableNative(path, true, false);
     const pending = iterator.next();
-    await iterator.return();
-    assert.equal((await pending).done, true);
-    assert.equal((await iterator.next()).done, true);
+    iterator.close();
+    assert.equal(await pending, null);
+    assert.equal(await iterator.next(), null);
+    iterator.close();
 }
 
 // No operation allocates a descriptor between close and the second close.

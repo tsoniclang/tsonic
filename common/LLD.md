@@ -1225,3 +1225,179 @@ Use distinct input and result records when both cross a list boundary.
 A result carries a host identity. An input names just its fields.
 Opaque handles have private identity so that a byte list cannot satisfy
 an empty structural type. The private identity has no emitted field.
+
+### JavaScript sequence boundaries
+
+A host operation that owns an iterator returns a handle. Its `next()`
+resolves to one item or null at the end. If null is data, return a
+record with a separate done flag. None of the current nine crossings
+has a null item. An empty text or byte array is an item. The Tsonic
+generator requests one item per advance and calls `close()` in
+`finally`. Release the underlying iterator once. A failure ends the
+sequence and reaches the requesting loop once. A closed watch wakes a
+pending read. Only the cancellation caused by that close is absorbed.
+
+In the other direction the Web stream accepts one owned next callback.
+A Tsonic loop advances only on demand. A single slot holds a result
+until the caller takes it. The caller cannot advance the producer
+while an item is outstanding. At cancellation settle the current call,
+release the callback and stop the producer, including its loop cleanup.
+Do not add an iterator type to the declaration reader. Use the same
+byte stream operations in fetch and in streams. No implicit companion
+or rules file selects an iterator.
+
+Close starts synchronously. The generator cannot suspend on the
+closing edge (language LLD 09, Closing twice). Detach the iterator
+and call its return operation immediately. Report any later rejection
+through the host error reporter. A watch aborts its pending read first.
+Use the same close operation when an unread Web cursor is dropped.
+The owned callback captures the producer as a whole so that its stop
+function lives exactly as long as the callback.
+
+### JavaScript host inventory
+
+Prefer a direct import of the built-in with a local declaration in
+node-types. For example, both text and byte writes select overloads of
+writeFile. A supplied class needs no free function to read a declared
+field or call a declared method. For example, read the URL protocol
+on the URL handle. When a host returns a record, read its fields in
+Tsonic. Do not rebuild the same record in JavaScript. Keep the installed
+public API, error codes and release behavior. A declaration describes
+the actual object. It must not promise that an optional value is present.
+
+These tables identify the operations that need host code. Paths are
+relative to src. Each .js file has the corresponding .d.ts. A file
+which only re-exports bindings defines no second implementation.
+
+| Node file | Reason for JavaScript |
+| --- | --- |
+| buffer/host.js | Preserve the transcode error code and the exact decimal allocation limit. |
+| child_process/bindings-host.js | Spawn options, computed environment names, child events and settlement. |
+| console/state-host.js | Console identity and shared label state. |
+| dgram/platform-host.js | Socket state, optional addresses and event lifetimes. |
+| dns/platform-host.js | Live default resolver, optional lookup keys, heterogeneous ANY answers, dynamic CAA keys and TLSA buffers. |
+| events/transport-host.js | Expose transport.mjs listener groups and task observation. |
+| fs/handles-host.js | Descriptor callbacks, pending operations, optional positions and close. |
+| fs/host.js | Undefined results, optional glob fields, exact bigint fields and host error codes. |
+| fs/promises-host.js | Undefined results, error codes, exact bigint fields and asynchronous iterator return. |
+| fs/stream-open-host.js | Stream creation with missing options and asynchronous open events. |
+| fs/watch-host.js | Listener ownership and aborting a pending iterator request. |
+| http/handles-host.js | HTTP stream identity, transport observation and shared message and event bindings. |
+| http/host.js | Agent construction with absent options. |
+| http2/channel-host.js | Computed header keys, absent stream id, stream identity and events. |
+| http2/handles-host.js | Re-export the shared server handle. |
+| http2/server-host.js | Server settings, listeners, session creation and event completion. |
+| http2/session-host.js | Dynamic settings and headers, ping callback and events. |
+| net/handles-host.js | Listener group, server state, decoder and block list error codes. |
+| net/host.js | Optional addresses, polymorphic connections, observed writes, listeners and host errors. |
+| os/host.js | Enumerate machine-dependent constant and interface names. |
+| perf_hooks/entries-host.js | Detail can have any type. |
+| perf_hooks/host.js | Omit missing marks and mixed options, translate host errors. |
+| process/host.js | Dynamic environment names, optional terminal properties, warning and signal handlers. |
+| process/native-host.js | Mutable process properties, arbitrary version keys, bigint clock, terminal, user and signal operations and host codes. |
+| readline/platform-host.js | Interactive editor, event delivery and uncaught reports. |
+| stream/native-host.js | Mutable Node port, callback ownership, completion and teardown. |
+| timers/host.js | Handle state, null on completion, release and refresh. |
+| timers/wait-host.js | Waiting, interval and cancellation handles. |
+| url/host.js | Legacy URL shape, query keys, iterator tuples, URI global and coded path errors. |
+| util/codec.js | Environment keys, decoder state and host errors. |
+| util/inspect-host.js | Heterogeneous inspection, optional formatting keys and JavaScript number parsing. |
+| worker_threads/platform-host.js | Worker, port and channel state, transfers, dynamic payloads, events and release. |
+| zlib/native-host.js | Dynamic algorithm lookup and numeric option keys. |
+
+| Web file | Reason for JavaScript |
+| --- | --- |
+| abort/host.js | Expose global constructors, inspect arbitrary reasons and retain abort listeners. |
+| console/output.js | Bind the global console. |
+| date/clock.js | Bind the host clock and local calendar. |
+| fetch/body-host.js | Re-export cancellation and lifetime operations. |
+| fetch/entities-host.js | Bind the host header and blob operations. |
+| fetch/formdata-host.js | Bind host form data operations. |
+| fetch/host.js | Global constructors, polymorphic entries, omitted request options, body ownership, error mapping and transport. |
+| fetch/request-host.js | Header collection and request bindings. |
+| fetch/response-host.js | Re-export response operations. |
+| math/operations.js | Global Math bindings and variadic operations. |
+| performance/host.js | Global timeline, optional settings, host errors and observer lifetime. |
+| streams/host.js | Stream constructors, callbacks, reader cursors, controller release, optional sizes and cancellation. |
+| text/codec.js | Stateful decoder, omitted inputs and dynamic exceptions. |
+| timers/handles-host.js | Retained callback and optional host timer state. |
+| timers/host.js | Global scheduler functions, microtask release and optional handle methods. |
+| url/host.js | Bind global URL classes and materialize iterators of tuples, keys and values. |
+| websocket/host.js | Protocol options, event lifetime, message variants and byte counts. |
+
+The private JavaScript helpers with the .mjs extension remain where
+they own callback lifetime, events, HTTP transport or fetch transport.
+Retire the file system record helper. The Node Stats and Dirent
+declarations supply both synchronous and asynchronous conversions.
+Keep the exact bigint file system counters in the host. Move byte reads,
+writes, appends, mode and time operations to fs and fs/promises.
+Use the same declarations for all callers. Read process usage and
+performance entries as declared records. Bind worker constants and
+CRC32 directly. Read Web stream, URL, timer and socket members on their
+handles. Test these calls through installed clients, including partial
+buffers, pending operations and errors. Keep native tests for the
+remaining ownership and event boundaries.
+
+### One declaration per JavaScript operation
+
+Keep all public choices in Tsonic. In host declarations use one
+signature per name. Only absence may add null or undefined to a
+type. Use the same rule for fields and callbacks.
+
+* The file system passes bytes for append and write. Encode the
+  text overload as UTF-8. The direct readdir returns names. A
+  separate host call sets withFileTypes and returns actual Dirent
+  handles. Validate a link type in Tsonic before passing a string.
+* Server.listen takes a numeric port and optional host. Use a
+  separate host operation for a socket path. Use one setPriority
+  declaration with an optional second number. Distinguish outgoing
+  HTTP requests and responses by separate conversion names.
+* Keep shell enablement separate from a shell path. Preserve false,
+  true, absent and an explicit path. For initgroups pass a name or an
+  id separately for each of the user and extra group. Zero is an id.
+* Use an explicit worker payload with a text field and a byte field
+  for registration, sends, receipts and initial data. A present string
+  denotes text, including empty text. Otherwise the payload contains
+  bytes, including empty bytes. Null payload means no data. Keep the
+  Node message and transfer list unchanged. Give each consumer an
+  independent byte range. Keep the listener alive through delivery.
+* Where a host class accepts distinct input types for one operation,
+  use separate named entries. For example send text and bytes through
+  separate WebSocket operations. Do not add an overload to the reader.
+
+### Ending a Web stream producer
+
+A background task can be between two requests when the consumer
+cancels the stream. The stop function of a direct subscription cannot
+stop a task that awaits other tasks. Keep one closed flag with the
+request signal. Releasing the sole callback sets the flag and wakes
+the producer. Check it after every request wait, including the first.
+Leave the loop normally on cancellation so that its own source closes.
+No request may read a further item after that signal. Do not keep an
+idle producer alive merely because a stream can be read later.
+
+#### Reading known members
+
+Bind a global object as a value. Read a worker, port or channel
+through its handle before using its declared members. The handle
+still owns transfer and listener state. A stream port constructor
+registers its error listener, and the Tsonic reader asks the stream
+directly whether it ended. The watcher exposes its closed flag. A
+TCP path is a declared input to connect. A numeric server limit is
+a writable field and its absent value reads as zero.
+
+Fetch binds Headers as the platform constructor. Its wrapper owns
+the public error prefix. The host only converts iterator pairs,
+arbitrary entries, missing options or values with no declaration.
+Read the blob media type directly. Preserve empty header values.
+Exercise failed header operations in the installed fetch cases.
+
+#### CPU usage failures
+
+Both process and thread CPU usage call Node directly. Keep Node's
+validation of the optional previous snapshot. At this public boundary,
+read the string code from the host failure detail. Prefix the message
+once, as for other node:process failures. A negative previous user
+time must yield a message starting with `ERR_INVALID_ARG_VALUE:`.
+Rethrow an uncoded failure unchanged. The snapshot conversion has
+its own range checks.

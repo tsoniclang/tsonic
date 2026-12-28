@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { Buffer } from "node:buffer";
 import { hash, createHmac } from "node:crypto";
 import { EventEmitter } from "node:events";

@@ -1,4 +1,3 @@
-import { statRecord } from "./from-node.mjs";
 import { coded } from "../events/transport.mjs";
 import {
     close as nodeClose,
@@ -111,7 +110,7 @@ export class FileHandleHandle {
 
     async statAsync() {
         const fd = this.#ensureOpen();
-        return statRecord(await this.#track(done => nodeFstat(fd, done)));
+        return await this.#track(done => nodeFstat(fd, done));
     }
 
     async truncateAsync(length) {

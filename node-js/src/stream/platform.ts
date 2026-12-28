@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Atomic } from "lang:threads";
 import { Readable } from "./readable";
 import { Writable } from "./writable";
 import { Duplex } from "./duplex";
@@ -5,14 +7,14 @@ import { Transform } from "./transform/stage";
 import { ReadableSource, WritableSink } from "./contracts";
 
 import {
-    NativeStream, NativePort, hostAdopt, hostTake, hostEnded, hostWait,
+    NativeStream, NativePort, hostTake, hostWait,
     hostDetach, hostPause, hostWrite, hostEnd, hostClose
 } from "./native";
 
 export { NativeStream, NativePort };
 
 export function adoptNative(native: NativeStream, owns: boolean): NativePort {
-    return hostAdopt(native, owns);
+    return new NativePort(native, owns);
 }
 
 // The platform reports readiness only. A closed task must never pull the next chunk.
@@ -34,7 +36,7 @@ export class StreamReader implements Copyable {
             while (true) {
                 const data = hostTake(port);
                 if (data !== null) return move(data);
-                if (hostEnded(port)) return null;
+                if (port.stream().readableEnded()) return null;
                 await hostWait(port);
             }
         } finally {

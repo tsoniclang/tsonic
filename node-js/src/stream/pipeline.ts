@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { ReadableSource, WritableSink, StreamStage, StreamCompletion } from "./contracts";
 import { chooseError } from "./state";
 

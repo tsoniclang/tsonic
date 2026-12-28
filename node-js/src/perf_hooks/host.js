@@ -5,10 +5,6 @@ export function observeNode(observer, entryTypes, buffered) {
     observer.observe({ entryTypes, buffered: buffered ?? undefined });
 }
 
-export function performanceMarkWithDetailNative(handle, name, detail) {
-    return handle.mark(name, { detail });
-}
-
 export function performanceMeasureNative(handle, name, input) {
     const start = input.startMark ?? input.start;
     const end = input.endMark ?? input.end;
@@ -26,19 +22,10 @@ export function performanceMeasureNative(handle, name, input) {
     }
 }
 
-export function eventLoopUtilizationSinceNative(handle, utilization, active, idle) {
-    return handle.eventLoopUtilization({ utilization, active, idle });
-}
-
 export function monitorEventLoopDelayHandle(resolution) {
     try {
         return monitorEventLoopDelay({ resolution });
     } catch (error) {
         throw coded(error);
     }
-}
-
-// The described overload accepts only constant type names.
-export function timelineEntries(handle, name, type) {
-    return name === null ? handle.getEntriesByType(type) : handle.getEntriesByName(name, type);
 }

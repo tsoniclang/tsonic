@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { AsyncSequence } from "lang:sequences";
 import {
     nativeFetchGuardCancel,
     nativeFetchGuardCreate,
@@ -81,7 +83,7 @@ export class BodyHold implements StreamLifetime {
     @drop
     release(this: mut<BodyHold>): void {
         detach(this.subscription);
-        cancelGuard(this.handle, "");
+        try { cancelGuard(this.handle, ""); } catch (error) { reportError(move(error)); }
     }
 }
 
@@ -109,7 +111,7 @@ export class ReadCancel {
     @drop
     release(this: mut<ReadCancel>): void {
         if (this.completed) return;
-        cancelGuard(this.handle, "");
+        try { cancelGuard(this.handle, ""); } catch (error) { reportError(move(error)); }
         detach(this.subscription);
     }
 }

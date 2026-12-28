@@ -1,1 +1,1 @@
-export function output() { return console; }
+export const output = console;

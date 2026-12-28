@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { EventEmitter, on, EventSubscription } from "node:events";
 import { setImmediate } from "node:timers/promises";
 import { stdout } from "node:process";

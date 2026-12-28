@@ -1,27 +1,4 @@
-export function now() {
-    return Date.now();
-}
-
-export function localOffset(milliseconds) {
-    const date = new Date(milliseconds);
-    const difference = date.getDate() - date.getUTCDate();
-    const day = difference > 1 ? -1 : difference < -1 ? 1 : difference;
-    const hour = date.getHours() - date.getUTCHours();
-    const minute = date.getMinutes() - date.getUTCMinutes();
-    return ((day * 24 + hour) * 60 + minute) * 60 + date.getSeconds() - date.getUTCSeconds();
-}
-
-export function localText(milliseconds) {
-    return new Date(milliseconds).toString();
-}
-
-export function dateText(milliseconds) {
-    return new Date(milliseconds).toDateString();
-}
-
-export function timeText(milliseconds) {
-    return new Date(milliseconds).toTimeString();
-}
+export const Clock = Date;
 
 export function localInstant(localMilliseconds) {
     // Read UTC fields on a representable day even at a range boundary.

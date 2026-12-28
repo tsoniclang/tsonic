@@ -1,19 +1,17 @@
-import { uint32From } from "common:numbers/exact";
+import { AsyncSequence } from "lang:sequences";
 import {
-    closeServer, connectNode as jsConnectNode, connectPathNode, connectSocketNode as
-    jsConnectSocketNode, connectSocketPathNode, createServerNode as jsCreateServerNode, destroySocket,
-    emitServerError, emitSocketError, endSocket, finishedSocket, getConnectionsNative as
-    jsGetConnectionsNative, guardConnections, guardServer, observeServer, observeSocket, onConnection,
-    onServerClose, onServerError, onServerListening, onSocketClose, onSocketConnect, onSocketDrain,
-    onSocketError, onSocketTimeout, resetSocket, serverAddressFields as jsServerAddressFields,
-    serverMaxConnections, setServerMaxConnections as jsSetServerMaxConnections, socketBytesRead,
-    socketBytesWritten, socketIsConnected, socketIsDestroyed, socketLocalFields as
-    jsSocketLocalFields, socketRemoteFields as jsSocketRemoteFields, socketStream, waitConnect,
-    waitListening, writeSocketBytes, writeSocketString
+    closeServer, connectSocketPathNode, listenPath, emitServerError,
+    emitSocketError, endSocket, finishedSocket, guardConnections, guardServer, observeServer,
+    observeSocket, onConnection, onServerClose, onServerError, onServerListening, onSocketClose,
+    onSocketConnect, onSocketDrain, onSocketError, onSocketTimeout, resetSocket,
+    socketIsConnected,
+    socketStream, waitConnect, waitListening, writeSocketBytes,
+    writeSocketString
 } from "./net/host.js";
 import { CloseWait } from "./net/closed";
 import { ListenerHold } from "./events/transport";
 import {
+    connect as openPath, PathOptions,
     getDefaultAutoSelectFamily as nodeGetDefaultAutoSelectFamily,
     setDefaultAutoSelectFamily as nodeSetDefaultAutoSelectFamily,
     getDefaultAutoSelectFamilyAttemptTimeout as nodeGetDefaultAutoSelectFamilyAttemptTimeout,
@@ -28,44 +26,16 @@ import type {
     StreamStage,
     StreamCompletion
 } from "./stream/contracts";
-import { ServerHandle, SocketHandle } from "./net/handles";
 import {
-    AddressInfo, ConnectOptions, ServerOptions, checkPort, AddressFields, addressInfo,
-    ConnectFields, sendConnectFields, readAddressFieldsOrNull, sendUint32OrNull
-} from "./net/addresses";
+    ServerHandle, SocketHandle, createServerNode, connectNode, connectSocketNode,
+    getConnectionsNative, setServerMaxConnections, serverAddressFields, socketRemoteFields,
+    socketLocalFields
+} from "./net/handles";
+import { AddressInfo, ConnectOptions, ServerOptions, checkPort, addressInfo } from "./net/addresses";
 
 export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net/addresses";
 export { BlockList } from "./net/blocklist";
 export { isIP, isIPv4, isIPv6 } from "./net/ip";
-
-function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: uint32 | null): NodeServer {
-    return jsCreateServerNode(allowHalfOpen, pauseOnConnect, keepAlive, sendUint32OrNull(keepAliveInitialDelay));
-}
-function connectNode(fields: ConnectFields): NodeSocket {
-    return jsConnectNode(sendConnectFields(fields));
-}
-
-function connectSocketNode(socket: NodeSocket, fields: ConnectFields): void {
-    jsConnectSocketNode(socket, sendConnectFields(fields));
-}
-
-async function getConnectionsNative(server: NodeServer): Task<uint32> {
-    const result = await jsGetConnectionsNative(server);
-    return uint32From(result);
-}
-
-function setServerMaxConnections(server: NodeServer, value: int32): void {
-    jsSetServerMaxConnections(server, float64(value));
-}
-function serverAddressFields(server: NodeServer): AddressFields | null {
-    return readAddressFieldsOrNull(jsServerAddressFields(server));
-}
-function socketRemoteFields(socket: NodeSocket): AddressFields | null {
-    return readAddressFieldsOrNull(jsSocketRemoteFields(socket));
-}
-function socketLocalFields(socket: NodeSocket): AddressFields | null {
-    return readAddressFieldsOrNull(jsSocketLocalFields(socket));
-}
 
 export class Server {
     private readonly handle: ServerHandle;
@@ -107,7 +77,7 @@ export class Server {
         return count;
     }
 
-    maxConnections(): int32 { return int32(serverMaxConnections(this.handle.native())); }
+    maxConnections(): int32 { return int32(this.handle.native().maxConnections() ?? 0.0); }
 
     setMaxConnections(value: int32): void {
         setServerMaxConnections(this.handle.native(), value);
@@ -164,7 +134,7 @@ export class Server {
             throw new Error("ERR_SERVER_ALREADY_LISTEN: Listen method has been called more than once without closing");
         }
         const native = handle.native();
-        native.listen(path);
+        listenPath(native, path);
         await waitListening(native);
     }
 
@@ -253,7 +223,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
 
     resetAndDestroy(): void {
         const native = this.handle.native();
-        if (socketIsDestroyed(native)) {
+        if (native.destroyed()) {
             return;
         }
         resetSocket(native);
@@ -278,11 +248,11 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     isConnected(): boolean { return socketIsConnected(this.handle.native()); }
-    isDestroyed(): boolean { return socketIsDestroyed(this.handle.native()); }
+    isDestroyed(): boolean { return this.handle.native().destroyed(); }
     remoteAddress(): AddressInfo | null { return addressInfo(socketRemoteFields(this.handle.native())); }
     localAddress(): AddressInfo | null { return addressInfo(socketLocalFields(this.handle.native())); }
-    bytesRead(): int64 { return int64(socketBytesRead(this.handle.native())); }
-    bytesWritten(): int64 { return int64(socketBytesWritten(this.handle.native())); }
+    bytesRead(): int64 { return int64(this.handle.native().bytesRead()); }
+    bytesWritten(): int64 { return int64(this.handle.native().bytesWritten()); }
     ref(): void {
         const native = this.handle.native();
         native.ref();
@@ -526,7 +496,7 @@ async function connectHostTask(port: uint32, host: string): Task<Socket> {
 
 async function connectPathTask(path: string): Task<Socket> {
     checkPath(path);
-    const native = connectPathNode(path);
+    const native = openPath(new PathOptions(path));
     const socket = new Socket(new SocketHandle(native));
     try {
         await waitConnect(native);
@@ -580,4 +550,8 @@ export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32 {
 export function setDefaultAutoSelectFamilyAttemptTimeout(milliseconds: uint32): void {
     if (milliseconds < 1) throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");
     nodeSetDefaultAutoSelectFamilyAttemptTimeout(float64(milliseconds));
+}
+
+function destroySocket(socket: NodeSocket): void {
+    if (!socket.destroyed()) socket.destroy();
 }

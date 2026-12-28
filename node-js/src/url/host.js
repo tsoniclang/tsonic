@@ -36,10 +36,6 @@ export function paramsEntriesNative(params) {
     return result;
 }
 
-export function paramsToStringNative(params) {
-    return params.toString();
-}
-
 export function parseLegacyNative(input, parseQueryString) {
     const parsed = nodeParse(input, parseQueryString);
     const query = parseQueryString

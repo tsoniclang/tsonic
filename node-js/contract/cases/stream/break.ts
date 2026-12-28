@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { EventEmitter, once } from "node:events";
 import { Readable } from "node:stream";
 import { stdout } from "node:process";

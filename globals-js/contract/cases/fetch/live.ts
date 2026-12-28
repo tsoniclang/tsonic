@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { console, fetch, RequestInit, AbortController, ReadableStreamDefaultReader, Response } from "js:globals";
 
 async function before(url: string): Task<void> {

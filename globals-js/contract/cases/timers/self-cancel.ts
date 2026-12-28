@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
 import { setInterval, Timer, ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, console } from "js:globals";
 
 class Note {
@@ -28,7 +30,7 @@ function repeating(done: ReadableStreamDefaultController): void {
     const timer = setInterval(move((): void => {
         {
             using lock = self.value.lock();
-            const active = lock.value.timer;
+            const active = copy(lock.value.timer);
             if (active === null) throw new Error("not scheduled");
             active.cancel();
             active.cancel();
@@ -37,7 +39,7 @@ function repeating(done: ReadableStreamDefaultController): void {
         finish.close();
     }), 1);
     using lock = current.value.lock();
-    lock.value.timer = timer;
+    lock.value.timer = move(timer);
 }
 
 export async function main(): Task<void> {

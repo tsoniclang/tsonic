@@ -1,3 +1,4 @@
+import type { ByteCursor, NativeReadableStream } from "../streams/host.js";
 import type { NativeFormData, NativeRequest } from "./host.js";
 
 export interface HostRequestOptions {
@@ -16,6 +17,11 @@ export interface HostRequestOptions {
 }
 
 export interface HostHeaderRecord {
+    name: string;
+    value: string;
+}
+
+export interface ReceivedHeader {
     name: string;
     value: string;
 }
@@ -41,7 +47,7 @@ export interface HostRequestDetails {
 
 export declare function nativeRequestCreate(base: NativeRequest | null, url: string, options: HostRequestOptions, body: HostRequestBody, bytes?: Uint8Array): NativeRequest;
 export declare function nativeRequestDetails(request: NativeRequest): HostRequestDetails;
-export declare function nativeRequestHeaderPairs(request: NativeRequest): HostHeaderRecord[];
+export declare function nativeRequestHeaderPairs(request: NativeRequest): ReceivedHeader[];
 export declare function nativeRequestUsed(request: NativeRequest): boolean;
 export declare function nativeRequestHasBody(request: NativeRequest): boolean;
 export declare function nativeRequestClone(request: NativeRequest): NativeRequest;
@@ -52,3 +58,6 @@ export declare class HostHeaders {
     constructor(entries: HostHeaderRecord[]);
     private readonly entries: HostHeaderRecord[];
 }
+
+export declare function nativeRequestCreateStream(base: NativeRequest | null, url: string, options: HostRequestOptions, stream: NativeReadableStream, blobType: string): NativeRequest;
+export declare function nativeRequestTakeSequence(request: NativeRequest): ByteCursor;

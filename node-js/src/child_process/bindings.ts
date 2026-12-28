@@ -47,10 +47,12 @@ export async function waitChild(completion: ChildCompletion): Task<NativeWaitOut
 }
 
 export function onChildExit(handle: NodeChildProcess, listener: owned<(code: int32 | null, signal: string | null) => void>): origins<() => void, listener> {
-    return jsOnChildExit(handle, (code, signal) => listener(readInt32OrNull(code), signal));
+    const stored = move(listener);
+    return jsOnChildExit(handle, move((code, signal) => stored(readInt32OrNull(code), signal)));
 }
 export function onChildClose(handle: NodeChildProcess, listener: owned<(code: int32 | null, signal: string | null) => void>): origins<() => void, listener> {
-    return jsOnChildClose(handle, (code, signal) => listener(readInt32OrNull(code), signal));
+    const stored = move(listener);
+    return jsOnChildClose(handle, move((code, signal) => stored(readInt32OrNull(code), signal)));
 }
 
 function sendEnvironmentEntry(item: EnvironmentEntry): HostEnvironmentEntry {
@@ -85,7 +87,8 @@ function sendNativeOptions(item: NativeOptions): HostNativeOptions {
         item.stdout,
         item.stderr,
         item.detached,
-        item.shell,
+        is<string>(item.shell) ? null : item.shell,
+        is<string>(item.shell) ? item.shell : null,
         sendUint32OrNull(item.timeout),
         sendUint32OrNull(item.maxBuffer),
         item.killSignal,

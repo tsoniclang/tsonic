@@ -1,10 +1,11 @@
+import { AsyncSequence } from "lang:sequences";
 import { EventSubscription } from "../events";
-import { FSWatcherHandle } from "./watch-handles";
+import { FSWatcherHandle } from "./watch-host.js";
 import { WatchOptions } from "./options";
 import { WatchEvent } from "./stats";
 
 import {
-    closeWatchNative, closedWatchNative, startWatchNative,
+    closeWatchNative, startWatchNative,
     listenChanges, listenErrors, watchEventSequence
 } from "./watch";
 
@@ -30,7 +31,7 @@ export class FSWatcher {
         this.initial.close();
         closeWatchNative(this.handle);
     }
-    isClosed(): boolean { return closedWatchNative(this.handle); }
+    isClosed(): boolean { return this.handle.closed(); }
 }
 
 export function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener> {

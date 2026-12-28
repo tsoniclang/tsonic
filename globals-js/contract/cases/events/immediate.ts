@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { console, Event, EventInit, EventTarget } from "js:globals";
 
 export function main(): void {

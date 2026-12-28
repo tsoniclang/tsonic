@@ -1,7 +1,8 @@
+import { AsyncSequence } from "lang:sequences";
+import { Mutex } from "lang:threads";
 import { uint32From } from "common:numbers/exact";
 import {
     HostHeaderSnapshot_Object,
-    closeStreamWithCode as jsCloseStreamWithCode,
     finishedStream,
     http2Stream,
     onStreamClose,
@@ -10,9 +11,6 @@ import {
     onStreamTimeout,
     onStreamTrailers as jsOnStreamTrailers,
     onStreamWantTrailers,
-    setStreamTimeout as jsSetStreamTimeout,
-    streamClosed,
-    streamDestroyed,
     streamId as jsStreamId
 } from "./channel-host.js";
 export { additionalHeaders, respond, sendTrailers } from "./channel-host.js";
@@ -31,20 +29,22 @@ import { StringDecoder } from "../string_decoder";
 import { HeaderSnapshot } from "../http/headers";
 
 function closeStreamWithCode(stream: StreamPlatform, code: uint32): void {
-    jsCloseStreamWithCode(stream, float64(code));
+    if (!stream.closed() && !stream.destroyed()) stream.close(float64(code));
 }
 function setStreamTimeout(stream: StreamPlatform, milliseconds: uint32): void {
-    jsSetStreamTimeout(stream, float64(milliseconds));
+    stream.setTimeout(float64(milliseconds));
 }
 function streamId(stream: StreamPlatform): uint32 {
     return uint32From(jsStreamId(stream));
 }
 
 function onStreamResponse(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
-    return jsOnStreamResponse(stream, (headers) => sink(readHeaderSnapshot(headers)));
+    const stored = move(sink);
+    return jsOnStreamResponse(stream, move((headers) => stored(readHeaderSnapshot(headers))));
 }
 function onStreamTrailers(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
-    return jsOnStreamTrailers(stream, (headers) => sink(readHeaderSnapshot(headers)));
+    const stored = move(sink);
+    return jsOnStreamTrailers(stream, move((headers) => stored(readHeaderSnapshot(headers))));
 }
 
 async function* streamValues(
@@ -140,8 +140,8 @@ export class Http2StreamCore {
     }
 
     id(): uint32 { return streamId(this.native); }
-    closed(): boolean { return streamClosed(this.native); }
-    destroyed(): boolean { return streamDestroyed(this.native); }
+    closed(): boolean { return this.native.closed(); }
+    destroyed(): boolean { return this.native.destroyed(); }
     setTimeout(milliseconds: uint32): void { setStreamTimeout(this.native, milliseconds); }
 
     values(): AsyncSequence<uint8[]> {

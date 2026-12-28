@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+
 // A generic class with rules that are functions: a bound of two parts, a map of values, a change through a function, and copies of what is found.
 import { console } from "js:globals";
 

@@ -1,11 +1,16 @@
+import { Copyable } from "lang:capabilities";
+import { AsyncSequence } from "lang:sequences";
+import { sourceStream, valuesOf } from "../streams/sequence";
 import {
     HostHeaders,
     HostHeaderRecord,
-    HostHeaderRecord_Object,
+    ReceivedHeader_Object,
     HostRequestBody,
     HostRequestDetails_Object,
     HostRequestOptions,
     nativeRequestClone,
+    nativeRequestCreateStream as jsNativeRequestCreateStream,
+    nativeRequestTakeSequence as jsNativeRequestTakeSequence,
     nativeRequestCreate as jsNativeRequestCreate,
     nativeRequestDetails as jsNativeRequestDetails,
     nativeRequestHasBody,
@@ -61,10 +66,12 @@ function nativeRequestCreate(base: NativeRequest | null, url: string, options: R
     if (bytes === null) return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body));
     return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body), bytes);
 }
-declare function nativeRequestCreateStream(
+function nativeRequestCreateStream(
     base: NativeRequest | null, url: string, options: RequestOptions,
     sequence: owned<AsyncSequence<uint8[]>>, blobType: string
-): NativeRequest;
+): NativeRequest {
+    return jsNativeRequestCreateStream(base, url, sendRequestOptions(options), sourceStream(move(sequence)), blobType);
+}
 function nativeRequestDetails(request: NativeRequest): RequestDetails {
     return readRequestDetails(jsNativeRequestDetails(request));
 }
@@ -76,7 +83,9 @@ function nativeRequestReplaceHeaders(request: NativeRequest, pairs: HeaderRecord
     jsNativeRequestReplaceHeaders(request, sendHeaderRecordList(pairs));
 }
 
-declare function nativeRequestTakeSequence(request: NativeRequest): AsyncSequence<uint8[]>;
+function nativeRequestTakeSequence(request: NativeRequest): AsyncSequence<uint8[]> {
+    return valuesOf(jsNativeRequestTakeSequence(request));
+}
 
 function requestOptions(init: RequestInit | null): RequestOptions {
     if (init === null) {
@@ -343,14 +352,14 @@ function readRequestDetails(item: HostRequestDetails_Object): RequestDetails {
     };
 }
 
-function readHeaderRecord(item: HostHeaderRecord_Object): HeaderRecord {
+function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
     return {
         name: item.name(),
         value: item.value()
     };
 }
 
-function readHeaderRecordList(items: HostHeaderRecord_Object[]): HeaderRecord[] {
+function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.count);
     for (const item of items) result.add(readHeaderRecord(item));

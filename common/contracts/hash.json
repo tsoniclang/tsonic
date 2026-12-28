@@ -1,94 +1,4 @@
 {
-    "Engine.constructor": {
-        "targets": [
-            "js"
-        ],
-        "inputs": [
-            {
-                "name": "algorithm",
-                "type": "string",
-                "mode": "read",
-                "escapes": false
-            }
-        ],
-        "result": "Engine",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "The host initializes an independent digest context for the canonical algorithm.",
-        "demand": "common/src/hash/digest.ts#Engine.constructor",
-        "via": "./engine",
-        "receiver": {
-            "type": "Engine",
-            "mode": "mut",
-            "escapes": false
-        }
-    },
-    "Engine.update": {
-        "targets": [
-            "js"
-        ],
-        "inputs": [
-            {
-                "name": "data",
-                "type": "Slice<uint8>",
-                "mode": "read",
-                "escapes": false
-            }
-        ],
-        "result": "void",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "The host consumes the bytes before returning and retains no loan.",
-        "demand": "common/src/hash/sha256.ts#Engine.update",
-        "via": "./engine",
-        "receiver": {
-            "type": "Engine",
-            "mode": "mut",
-            "escapes": false
-        }
-    },
-    "Engine.copy": {
-        "targets": [
-            "js"
-        ],
-        "inputs": [],
-        "result": "Engine",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Only the host can snapshot its running state for independent updates.",
-        "demand": "common/src/hash/keyed.ts#Engine.copy",
-        "via": "./engine",
-        "receiver": {
-            "type": "Engine",
-            "mode": "read",
-            "escapes": false
-        }
-    },
-    "Engine.digest": {
-        "targets": [
-            "js"
-        ],
-        "inputs": [],
-        "result": "uint8[]",
-        "fails": true,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "The host returns the final bytes of a snapshot without ending the source.",
-        "demand": "common/src/hash/sha256.ts#Engine.digest",
-        "via": "./engine",
-        "receiver": {
-            "type": "Engine",
-            "mode": "read",
-            "escapes": false
-        }
-    },
     "equal": {
         "targets": [
             "js",
@@ -137,5 +47,151 @@
         "requires": "nothing",
         "reason": "Preserve the comparison accumulator across a target optimization barrier.",
         "demand": "common/src/hash/equal.ts#keep"
+    },
+    "digest": {
+        "targets": [
+            "js"
+        ],
+        "inputs": [
+            {
+                "name": "name",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint8[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Use the host digest operation for a complete input without exporting a live handle.",
+        "demand": "common/src/hash/digest.js.ts#complete"
+    },
+    "mac": {
+        "targets": [
+            "js"
+        ],
+        "inputs": [
+            {
+                "name": "name",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "key",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint8[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Use the host mac operation for a complete input without exporting a live handle.",
+        "demand": "common/src/hash/mac.js.ts#complete"
+    },
+    "hkdf": {
+        "targets": [
+            "js"
+        ],
+        "inputs": [
+            {
+                "name": "name",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "key",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "salt",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "info",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "length",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint8[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Use the host hkdf operation for a complete input without exporting a live handle.",
+        "demand": "common/src/hash/derive.js.ts#extractExpand"
+    },
+    "pbkdf2": {
+        "targets": [
+            "js"
+        ],
+        "inputs": [
+            {
+                "name": "name",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "password",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "salt",
+                "type": "Slice<uint8>",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "iterations",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "length",
+                "type": "uint32",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "uint8[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Use the host pbkdf2 operation for a complete input without exporting a live handle.",
+        "demand": "common/src/hash/derive.js.ts#derive"
     }
 }

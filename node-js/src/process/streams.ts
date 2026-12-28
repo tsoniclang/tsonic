@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { AsyncSequence } from "lang:sequences";
 import { Readable } from "../stream/readable";
 import { Writable } from "../stream/writable";
 import { ReadableSource, WritableSink, StreamCompletion } from "../stream/contracts";
