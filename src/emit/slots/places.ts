@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { SlotAccess } from "@program/reads/slot-access";
-import { Aggregate, ArmTest, Binary, Cast, CollectionCall, AtomicAccess, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
+import { MachineUnit, Aggregate, ArmTest, Binary, Cast, CollectionCall, AtomicAccess, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
 import { Extend, BeginScan, Scan, RequestItem, ReceiveItem, Wait, Round, Loop, Switch, type Condition, Assign, If, Park, Raise, ReleaseValue, Return, type Statement } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 
@@ -18,7 +18,7 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
     } else if (is<Binary | NumericCall>(value)) {
         read(last, index, value.left);
         read(last, index, value.right);
-    } else if (is<Cast | Negated | CreateHandle>(value)) read(last, index, value.value);
+    } else if (is<Cast | Negated | CreateHandle | MachineUnit>(value)) read(last, index, value.value);
     else if (is<ArmTest | Widening>(value)) read(last, index, value.source);
     else if (is<View | OptionalElement>(value)) last.set(value.source, index);
     else if (is<Environment>(value)) {

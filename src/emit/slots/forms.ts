@@ -1,4 +1,5 @@
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { ListAction, Len } from "@core/operations/machine";
 import { Aggregate, Binary, Cast, CollectionCall, Invoke, Literal, Negated, NumericCall, Reference, type Expression, type Operand } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign, BeginScan, Scan, Break, Loop, If, IfEnded, Line, Return, Wait, type Statement } from "../../tree/statement.js";
@@ -309,7 +310,11 @@ function readOnly(row: Routine, item: Statement, slot: uint32): boolean {
     if (!is<Assign>(item) || item.target === null || item.target.constant) return false;
     const target = row.slots[item.target.slot];
     const value: borrow<Expression> = item.value;
-    if (is<CollectionCall>(value)) return value.slot !== null && value.slot === slot && value.method === "Count" && target.type.scalar;
+    if (is<CollectionCall>(value)) {
+        const op = value.indexed;
+        const count = op === null ? value.method === "Count" : is<ListAction>(op) && is<Len>(op.action);
+        return value.slot !== null && value.slot === slot && count && target.type.scalar;
+    }
     if (!is<Reference>(value) || value.constant || value.address || value.take || value.lend) return false;
     if (value.fields.count === 0)
         return target.type.listForm === "slice" && row.slots[value.slot].type.listForm === "slice" &&

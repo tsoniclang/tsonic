@@ -1,3 +1,5 @@
+import { ListAction } from "@core/operations/machine";
+import { Indexed, listAction, sliceAction } from "./indexed.js";
 import { unitCall } from "./machine.js";
 import { MachineUnit } from "../tree/expression.js";
 import { retainedPlace } from "./loan.js";
@@ -121,15 +123,6 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
         !value.direct ? `D${value.method}` : entry === "Ready" && !symbols.immediate.has(value.method) ? `Ready${value.method}` : `M0.${symbols.method(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     return value.address && entry !== "loan" ? call + ".Value" : call;
-}
-
-function listCall(symbols: Symbols, source: string, method: string, args: string[]): string {
-    if (method === "Add" || method === "Clear") return `${source}.${method}(${args.join(", ")})`;
-    if (method === "Insert") return `${source}.Insert((int)${args[0]}, ${args[1]})`;
-    if (method === "Reserve") return `${source}.EnsureCapacity(Capacity.Length(${args[0]}))`;
-    if (method === "DiscardLast") return `${symbols.support("ListOps")}.DiscardLast(${source})`;
-    const name = method === "DiscardAt" ? "Remove" : method;
-    return `${symbols.support("ListOps")}.${name}(${source}, ${args.join(", ")})`;
 }
 
 function encode(domain: string, value: string): string {
@@ -384,12 +377,30 @@ function collection(symbols: Symbols, value: CollectionCall, site: string): stri
     const receiver = slot === null ? symbols.spelling(value.owner) : symbols.slots[slot];
     let inputs: string[] = [];
     for (const input of value.arguments) inputs.add(operand(symbols, input));
+    const form = slot === null ? "" : symbols.lists.get(slot) ?? "";
+    const op = value.indexed;
+    if (op !== null) {
+        let layout = new Indexed();
+        layout.clrList = form === "list";
+        layout.array = form === "array";
+        layout.span = form === "read";
+        layout.fixed = !layout.array && !value.view.isEmpty;
+        layout.viewItem = value.view;
+        let args: string[] = [receiver];
+        for (const input of inputs) args.add(input);
+        if (is<ListAction>(op)) return listAction(op, layout, args, site);
+        return sliceAction(op, layout, args, site);
+    }
     if (!site.isEmpty) inputs.add(site);
     if (value.method === "Items") return `[${inputs.join(", ")}]`;
-    const form = slot === null ? "" : symbols.lists.get(slot) ?? "";
     if (!form.isEmpty && value.method === "Count") return `(uint)${receiver}.${form === "list" ? "Count" : "Length"}`;
-    if (form === "list") return listCall(symbols, receiver, value.method, inputs);
-    if (form === "array" && (value.method === "Part" || value.method === "Window" || value.method === "Exchange")) {
+    if (form === "list") {
+        const ops = symbols.support("ListOps");
+        if (value.method === "DiscardLast") return `${ops}.DiscardLast(${receiver})`;
+        const name = value.method === "DiscardAt" ? "Remove" : value.method;
+        return `${ops}.${name}(${receiver}, ${inputs.join(", ")})`;
+    }
+    if (form === "array" && (value.method === "Part" || value.method === "Window")) {
         const part = `new Slice<${value.view}>(${receiver}, (uint)${receiver}.Length)`;
         return inputs.count === 0 ? part : `${part}.${value.method}(${inputs.join(", ")})`;
     }

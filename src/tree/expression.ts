@@ -1,4 +1,4 @@
-import type { MachineTarget } from "@core/operations/machine";
+import type { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { NumericMethod } from "./operator.js";
@@ -220,12 +220,14 @@ export class Widening {
 }
 
 export class CollectionCall {
+    indexed: ListAction | SliceAction | null;
     view: string;
     readonly slot: uint32 | null;
     readonly owner: string;
     readonly method: string;
     arguments: Operand[];
     constructor(slot: uint32 | null, owner: string, method: string) {
+        this.indexed = null;
         this.view = "";
         this.slot = slot;
         this.owner = owner;

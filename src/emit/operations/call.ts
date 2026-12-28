@@ -1,4 +1,4 @@
-import { MachineTarget, ErrorAction, ScalarUnit, validMachineShape } from "@core/operations/machine";
+import { MachineTarget, ErrorAction, ListAction, SliceAction, ReplaceValue, ScalarUnit, validMachineShape } from "@core/operations/machine";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { textCall } from "../values/text.js";
@@ -29,16 +29,18 @@ export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routi
     const program: borrow<Program> = shapes.program;
     const target = operation.target;
     if (is<MachineTarget>(target)) {
-        const result = operation.result;
-        if (result === null || !is<ScalarUnit | ErrorAction>(target.operation)) return null;
         if (!validMachineShape(target, program.types.carrier(target.type), operation.inputs.count)) return null;
+        const op = target.operation;
+        if (is<ListAction | SliceAction>(op)) return listCall(shapes, rows, operation, op);
+        if (is<ReplaceValue>(op)) return exchange(shapes, rows, operation, routine);
+        const result = operation.result;
+        if (result === null || !is<ScalarUnit | ErrorAction>(op)) return null;
         const input = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
         return input === null ? null : new Assign(result.position, new MachineUnit(target, move(input)));
     }
     if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target, choices);
     if (is<BuiltInTarget>(target)) {
         if (target.operation.family.same(builtUnknown.family)) return unknownCall(shapes, rows, operation, target, routine);
-        if (target.operation.replaces()) return exchange(shapes, rows, operation, routine);
         if (target.operation.same(builtErrorText)) return readError(shapes, rows, operation);
         const resource = resourceCall(shapes, rows, operation, target, routine);
         if (resource !== null) return move(resource);
@@ -46,8 +48,6 @@ export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routi
         if (pattern !== null) return move(pattern);
         const text = textCall(shapes, rows, operation, target);
         if (text !== null) return move(text);
-        const list = listCall(shapes, rows, operation, target.operation);
-        if (list !== null) return move(list);
         return mapCall(shapes, rows, operation, target);
     }
     if (is<SlotTarget>(target)) {

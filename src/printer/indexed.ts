@@ -8,6 +8,7 @@ export class Indexed {
     array: boolean;
     fixed: boolean;
     span: boolean;
+    viewItem: string;
     absence: string;
     present: string;
     clones: Map<uint32, string>;
@@ -17,6 +18,7 @@ export class Indexed {
         this.array = false;
         this.fixed = false;
         this.span = false;
+        this.viewItem = "";
         this.absence = "";
         this.present = "";
         this.clones = new Map<uint32, string>();
@@ -91,7 +93,10 @@ export function listAction(row: ListAction, layout: Indexed, args: string[], sit
 export function sliceAction(row: SliceAction, layout: Indexed, args: string[], site: string): string {
     let source = args[0];
     if (layout.clrList) throw new Error("Unstable list projection");
-    if (layout.array) source = "global::System.MemoryExtensions.AsSpan(" + source + ")";
+    if (layout.array) {
+        if (layout.viewItem.isEmpty) source = "global::System.MemoryExtensions.AsSpan(" + source + ")";
+        else source = "new Slice<" + layout.viewItem + ">(" + source + ", (uint)" + source + ".Length)";
+    }
     if (layout.fixed) source += is<Part>(row.action) ? ".ReadPart()" : ".Part()";
     if (args.count === 1) return source + ".Part()";
     const end = args.count === 3 ? args[2] + ", " : "";
