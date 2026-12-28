@@ -40,3 +40,9 @@ a fresh empty list without invoking either host function. Preserve
 the comparison operation separately. Measure SHA-256 over the same
 64,000,000 input bytes with common Engine and selected digest. Include
 the slice conversion and compare the outputs outside the measured calls.
+
+## Thread operations
+
+`src/threads.ts` and its rules provide the dedicated handle, start and
+join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection.

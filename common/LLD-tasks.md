@@ -30,8 +30,7 @@ The checked provider takes one owned job. It may call it during or
 after submission on a foreign thread. It accepts the native failure
 boundary and cannot repeat or overlap the call. The runtime role and
 the checked signature select the writer operation. Neither the module
-name nor a same-named native file grants authority. There is no
-input-first overload, hidden two-argument worker or queue flag.
+name nor a same-named native file grants authority.
 
 ### Writer contract
 
@@ -104,7 +103,7 @@ same start binding as the public operation.
 
 The following 40 submissions use `pooled`. The existing request
 builders, validation, suspension points and handling of closed callers
-retain their order. Remove `tasks/blocking` and its old rules.
+retain their order.
 
 | Module | Count | Submitting functions |
 | --- | ---: | --- |
@@ -120,7 +119,7 @@ and the close lease construction ahead of the arrow. Make the lease
 only in the nonempty arm. Read and write ranges, stream write order,
 resolver inputs and GPU claims likewise stay on the caller.
 
-The shared contract exercises the three former submissions for an
+The shared contract exercises the three pooled submissions for an
 owned byte result, void consumption and a worker error. Exercise a
 dedicated result, void and failure, loss of a join right, and the
 release of a captured owner on a zero-call path. Also check a rejected

@@ -6,7 +6,8 @@ The package `@tsonic/globals-native` supplies `js:` from `globals-native`. The p
 
 Each package is its source tree. Keep one set of declarations, validation, public errors, protocols, internal names and external rules for all three targets. Use ordinary package resolution. No private module is a public entry. The compiler knows no library names.
 
-* `common` holds the private ets parts used by runtime and libraries. Each part has one implementation. Both providers and target support use the same resolved instance, including its types and registrations. Common parts cannot import the providers.
+* `common:threads` is the public module for dedicated threads and pooled jobs. The caller transfers one job. On native targets the dedicated handle has one join right and a pooled task belongs to its executor. JavaScript refuses reached cross-thread jobs. [Thread contracts](LLD-tasks.md) define the providers.
+* Other `common` modules hold the private ets parts used by runtime and libraries. Each part has one implementation. Both providers and target support use the same resolved instance, including its types and registrations. Common parts cannot import the providers.
 * `platform-csharp`, `platform-rust`, `platform-mojo` and `platform-js` supply the private `platform:` prefix for their respective targets. Each package contains only its typed platform declarations and ets adaptations. Keep one contract for each shared operation in `common`. Normalize different host forms at this boundary. No target-specific source overlay or override of an external fact.
 * Build platform-rust once per system as one library. Export every contract operation that can cross the boundary. C# and Mojo use that same library for operations they need after first checking their own exact facilities.
 * `test` holds common cases, package checks and checks of the supplied operations.

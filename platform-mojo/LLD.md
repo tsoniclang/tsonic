@@ -402,3 +402,9 @@ No address crosses the call. Check the comparison at equal length
 for equal inputs, a difference at each end, and an empty input.
 Read the compiled traversal. Neither this barrier nor one release
 build provides a guarantee on timing.
+
+## Thread operations
+
+`src/threads.ts` and its rules provide the dedicated handle, start and
+join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses the Mojo runtime’s common pthread entry for each dedicated start. A pooled job runs on the executor worker pool.

@@ -1218,3 +1218,9 @@ terminator and UTF-8 before decoding. All three calls have a null new
 value and zero new length. Report the OS error immediately on failure.
 Check the Darwin signatures and Linux selection separately. The value
 and memory checks on a real Mac remain open.
+
+## Thread operations
+
+`src/threads.ts` and its rules provide the dedicated handle, start and
+join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses Rust's thread builder for each dedicated start. A pooled job runs on the executor worker pool.

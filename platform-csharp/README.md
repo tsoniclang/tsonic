@@ -9,3 +9,5 @@ use the installed `service:` package. The C# compiler supplies operations
 that depend on a closed program type, the executor or a resource lifetime.
 The declarations and their rules are in `src/`. See [LLD.md](LLD.md) for
 the contracts and the division of work.
+
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the executor worker pool.
