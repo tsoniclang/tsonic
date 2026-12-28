@@ -228,11 +228,13 @@ function reserve(broker: Broker): uint64 {
 }
 
 function register(broker: Broker, ticket: owned<Ticket>): void {
+    let armed = false;
     try {
         using guard = broker.book.lock();
+        armed = guard.value.armed;
         guard.value.add(broker.set(), move(ticket));
     } catch (error) {
-        retire(broker, new Error(error.message), false);
+        if (!armed) retire(broker, new Error(error.message), false);
         throw move(error);
     }
 }
