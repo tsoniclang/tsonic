@@ -144,7 +144,7 @@ export class Fallible {
         if (source === null) return true;
         if (is<ClosureBuild>(source)) {
             if (source.captures.count !== 0 && this.capturesFail(slot, source)) return true;
-            this.ends.note(slot, new FunctionEnd(source.body));
+            this.ends.note(slot, new FunctionEnd(source.captures.count === 0 ? null : source.body));
         } else if (is<EvaluationTarget>(source) ? source.made : this.course.evidence.supplied(source) !== null) {
             this.ends.note(slot, new FunctionEnd(null));
         }

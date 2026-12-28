@@ -18,6 +18,20 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
         assert.deepEqual(ids.map((_, i) => api.resultDuty(program, selection, i)), expected);
     }
 
+    test("zero captures end like a declared function, leaving real environments intact", () => {
+        const api = client();
+        const program = compile({ "entry.ts": `
+            function one(): int32 { return 1; }
+            export function direct(): int32 { const f: () => int32 = one; return f(); }
+            export function empty(): int32 { const f = (): int32 => 3; return f(); }
+            export function captured(n: int32): int32 { const f = (): int32 => n; return f(); }
+        ` });
+        const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
+        for (const name of ["direct", "empty", "captured"]) {
+            assert.equal(api.suppliedEnvironment(program, all.indexOf(name)), name === "captured" ? name : "empty", name);
+        }
+    });
+
     test("a plain exported closure has no duty even with another closure of the same type unselected", () => {
         checkDuties(closures, ["answer"], [false]);
         checkDuties(closures, ["projected"], [false]);

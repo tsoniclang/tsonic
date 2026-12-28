@@ -213,6 +213,17 @@ export function reachedExternals(selection: Selection): uint32 {
     return count;
 }
 
+export function suppliedEnvironment(program: Program, instance: uint32): string {
+    const code = new BodyList(program).code(program, instance);
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const work = code.action(new Id<Action>(i)).work;
+        if (!is<RunEnd>(work)) continue;
+        const supplier = code.end(code.facts.releases.at(work.step).place);
+        if (supplier !== null) return supplier.closure === null ? "empty" : "captured";
+    }
+    return "unknown";
+}
+
 export function localRelease(program: Program, instance: uint32): boolean {
     const code = new BodyList(program).code(program, instance);
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
