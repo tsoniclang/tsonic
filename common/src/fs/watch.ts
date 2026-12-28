@@ -1,26 +1,26 @@
-import { NativeWatch, watchOpen, watchNext, watchClose } from "platform:fs/watch";
+import { close, ready, reference, type Endpoint } from "platform:io";
+import { uncaught } from "../tasks";
+import { watchOpen, watchNext } from "platform:fs/watch";
 import { checkPath } from "./validate";
 
 export type Observation = { kind: string, name: string };
 
 class Registration {
-    readonly token: NativeWatch;
+    readonly token: Endpoint;
     readonly retired: Atomic<boolean>;
 
-    constructor(token: NativeWatch) {
+    constructor(token: Endpoint) {
         this.token = token;
         this.retired = new Atomic<boolean>(false);
     }
 
     close(): void {
-        if (this.retired.load()) return;
-        this.retired.store(true);
-        watchClose(this.token);
+        if (!this.retired.compareExchange(false, true)) close(this.token);
     }
 
     @drop
     release(this: mut<Registration>): void {
-        try { this.close(); } catch { }
+        try { this.close(); } catch (error) { uncaught(error); }
     }
 }
 
@@ -29,7 +29,8 @@ export class Watch implements Copyable {
 
     constructor(path: string, name: string, recursive: boolean, persistent: boolean) {
         checkPath(path);
-        const token = watchOpen(path, name, recursive, persistent);
+        const token = watchOpen(path, name, recursive);
+        reference(token, persistent);
         this.registration = new Shared<Registration>(new Registration(token));
     }
 
@@ -38,13 +39,14 @@ export class Watch implements Copyable {
 
     async next(): Task<Observation | null> {
         const live = copy(this.registration);
-        if (live.value.retired.load()) return null;
-        const event = await watchNext(live.value.token);
-        if (live.value.retired.load()) return null;
-        if (event === null) {
-            live.value.close();
-            return null;
+        while (!live.value.retired.load()) {
+            const event = watchNext(live.value.token);
+            if (event !== null) return { kind: event.kind, name: event.name };
+            try { await ready(live.value.token, false); }
+            catch (error) {
+                if (!live.value.retired.load()) throw move(error);
+            }
         }
-        return { kind: event.kind, name: event.name };
+        return null;
     }
 }

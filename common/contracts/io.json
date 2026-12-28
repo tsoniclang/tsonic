@@ -58,6 +58,7 @@
         "demand": "common/src/io.ts#writePort"
     },
     "ready": {
+        "owner": "executor",
         "inputs": [
             {
                 "name": "port",
@@ -147,6 +148,7 @@
         "demand": "common/src/process/terminal.ts#waitReady"
     },
     "reference": {
+        "owner": "executor",
         "inputs": [
             {
                 "name": "port",

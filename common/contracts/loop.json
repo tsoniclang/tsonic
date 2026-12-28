@@ -1,5 +1,6 @@
 {
     "slot": {
+        "owner": "executor",
         "typeParameters": ["T"],
         "inputs": [{"name": "create", "type": "() => T", "mode": "owned", "escapes": false}],
         "result": "Shared<T>",
@@ -12,6 +13,7 @@
         "demand": "common/src/process/status.ts#slot"
     },
     "idle": {
+        "owner": "executor",
         "inputs": [],
         "result": "int64",
         "fails": true,
@@ -20,6 +22,6 @@
         "requires": "nothing",
         "reason": "Only the executor observes time actually waiting for work. Concurrent timers and socket waits overlap.",
         "behavior": "Cumulative nanoseconds spent idle by the current executor. Monotonic with the same time base as clock.now(false).",
-        "demand": "common/src/performance/clock.ts#idle"
+        "demand": "common/src/performance/clock.ts#idleTime"
     }
 }

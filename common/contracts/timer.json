@@ -1,5 +1,6 @@
 {
     "start": {
+        "owner": "executor",
         "inputs": [
             {"name": "delay", "type": "uint32", "mode": "read", "escapes": false},
             {"name": "referenced", "type": "boolean", "mode": "read", "escapes": false}
