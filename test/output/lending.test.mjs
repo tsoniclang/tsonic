@@ -20,7 +20,7 @@ class Row {
 }
 ${body}`);
     assert.equal(diagnostic, null);
-    return project.files.find(f => f.path.endsWith("m0.rs")).text.split("pub fn f1(")[0];
+    return project.files.find(f => f.path.endsWith("m0.rs")).text.split(/\n(?=pub fn )/).find(part => part.startsWith("pub fn run("));
 }
 
 test("read a union field directly and preserve an explicit copy", () => {
@@ -158,7 +158,7 @@ export function run(): int32 { let n = 2; increment(n); return n; }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /#!\[deny\(unsafe_op_in_unsafe_fn\)\]/);
-    assert.match(text, /::f\d+\(&mut _v\d+\)/);
+    assert.match(text, /::increment\(&mut _v\d+\)/);
     assert.doesNotMatch(text, /&raw mut|unsafe \{/);
 });
 
@@ -174,7 +174,7 @@ export function run(i: uint32): int32 {
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     const check = text.indexOf("slice::check(");
-    const call = text.indexOf("::f", check);
+    const call = text.indexOf("::rhs(", check);
     const store = text.indexOf(" as usize] = ", call);
     assert.ok(check >= 0 && check < call && call < store, text);
 });
@@ -187,7 +187,7 @@ function read(s: Source): int32 { return s.next(); }
 export function run(): int32 { const s: Source = new One(); return read(s); }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
-    assert.match(code, /::f\d+\(&.*\*_v\d+/);
+    assert.match(code, /::read\(&.*\*_v\d+/);
 });
 
 test("an indexed adapter discharges the retained receiver contract at its call", () => {
@@ -196,7 +196,7 @@ function first(items: Indexed<string>): borrow<string, items> { return items.at(
 export function list(items: string[]): borrow<string, items> { return first(items); }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(f => f.path === "tsonic_types.rs").text;
-    assert.match(types, /fn call_1\(&self, a0: u32\).*unsafe \{ crate::m\d+::f\d+\(self, a0\) \}/);
+    assert.match(types, /fn call_1\(&self, a0: u32\).*unsafe \{ crate::m\d+::atOfList\(self, a0\) \}/);
     assert.doesNotMatch(types, /fn call_0\(&self\).*unsafe \{/);
 });
 
@@ -362,7 +362,7 @@ function load(n: int32): Vector { return new Vector(n); }
 export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    const loaded = [...text.matchAll(/(_v\d+) = crate::m0::f\d+\((\d+)i32\)/g)];
+    const loaded = [...text.matchAll(/(_v\d+) = crate::m0::load\((\d+)i32\)/g)];
     assert.deepEqual(loaded.map(match => match[2]), ["1", "2", "3"]);
     assert.ok(text.includes("::combine(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
 });
@@ -552,7 +552,7 @@ test("a proven impossible choice and a call without a return cannot fall through
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.match(body, /else \{\s*unreachable!\(\);/);
-    assert.match(body, /Infallible \{\s*crate::m0::f\d+\(\);\s*unreachable!\(\);/);
+    assert.match(body, /Infallible \{\s*crate::m0::stop\(\);\s*unreachable!\(\);/);
 });
 
 test("both arms enter a finalizer directly with the checked route", () => {

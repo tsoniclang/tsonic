@@ -168,7 +168,7 @@ export function retry(n: int32): int32 {
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /async fn produce_f\d+\(/);
     assert.match(code, /struct Walk_f\d+\(/);
-    assert.doesNotMatch(code, /pub fn f\d+\([^\n]*-> tsonic_runtime::sequence::Sequence</);
+    assert.doesNotMatch(code, /pub fn [\w#]+\([^\n]*-> tsonic_runtime::sequence::Sequence</);
     // The request and response are still at Start. No user finally
     // runs there, so their failure destinations need a structural check.
     const retry = code.slice(code.indexOf("if let Err(error) = tsonic_runtime::TryRelease"));

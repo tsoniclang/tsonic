@@ -35,7 +35,7 @@ export function view(x: int32): origins<View, x> { return new View(x); }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /<'a>\(a0: &'a i32\).*Borrowed<'a,/);
-    assert.match(root, /::f\d+\(\*a0\)/);
+    assert.match(root, /::view\(\*a0\)/);
 });
 
 test("a consuming interface method transfers the boxed receiver once", () => {

@@ -46,13 +46,28 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn read\(&self\)/);
     assert.match(code, /fn add\(&mut self, /);
     assert.match(code, /fn r#type\(&self\)/);
-    assert.match(code, /fn ts0_member_f\d+_clone\(&self\)/);
+    assert.match(code, /fn clone_2\(&self\)/);
     assert.match(code, /fn take\(self\)/);
     assert.match(code, /fn advance\(mut self\)/);
     assert.match(code, /fn get\(mut \w+: \*const crate::tsonic_types::T\d+\) -> \*const/);
-    const names = [...code.matchAll(/fn (ts0_member_f\d+_choose)\(/g)].map(match => match[1]);
+    const names = [...code.matchAll(/fn (choose(?:_2)?)\(/g)].map(match => match[1]);
     assert.equal(new Set(names).size, 2);
     const folder = application(project);
     const child = execute(folder, build(folder, false), []);
     assert.equal(child.status, 0, child.stderr);
+});
+
+test("a source suffix stays reserved across closed routines and a keyword keeps its spelling", () => {
+    const { project, diagnostic } = emit(`
+        function score<T>(x: T, n: int32): int32 { return n; }
+        function score_2(): int32 { return 7; }
+        function match(n: int32): int32 { return n; }
+        export function run(): int32 { return match(score<int32>(0, 2) + score<boolean>(true, 3) + score_2()); }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    for (const name of ["score", "score_2", "score_3", "r#match"]) {
+        assert.ok(body.includes("pub fn " + name + "("), body);
+        assert.ok(body.includes("crate::m0::" + name + "("), body);
+    }
+    assert.match(body, /fn score_2\(\) -> i32/);
 });
