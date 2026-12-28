@@ -86,7 +86,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const aliases = entryNames(program, selection.entries);
     if (!validModulePrefix(options.modulePrefix)) return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     const modules = new OutputModules(program, selection, rootNames(aliases, structs, links), options.modulePrefix);
-    const names = itemNames(program, selection, output.report, modules);
+    const names = itemNames(program, output, modules);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs, output.report);

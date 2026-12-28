@@ -9,7 +9,7 @@ import { StructNames } from "../layout/class.js";
 import { environmentName } from "../layout/environment.js";
 import { viewName } from "../layout/view.js";
 import { loanName, unionName } from "../layout/union.js";
-import type { TypeNames } from "@program/types/public-names";
+import type { Selected } from "./exports.js";
 import { kindCallable, kindInterface, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { findUnits } from "@platform/strings";
@@ -28,7 +28,7 @@ function reserveType(words: mut<RustNames>, text: string): void {
     if (findUnits(prelude, concat(" ", concat(text, " ")), 0) !== null) words.occupy("", text);
 }
 
-export function structNames(program: Program, selected: TypeNames | null): StructNames {
+export function structNames(program: Program, selected: Selected | null): StructNames {
     let words = new RustNames();
     const count = program.types.count();
     let names = new StructNames(count);
@@ -52,11 +52,13 @@ export function structNames(program: Program, selected: TypeNames | null): Struc
         if (nominal !== null) names.add(type, words.claim("", nominal.name));
     }
     if (selected === null) return move(names);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const type = new Id<TypeRow>(i);
+    // Only emitted records need an identity. Other checked records can
+    // still be open or refer to declarations outside this selection.
+    for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
+        const type = selected.structs.types.at(i);
         if (!program.types.kind(type).same(kindRecord) || program.classLayout(type) !== null) continue;
-        const alias = selected.alias(type);
-        const name = alias === null ? concat("Record_", selected.code(type)) : alias.name;
+        const alias = selected.selection.names.alias(type);
+        const name = alias === null ? concat("Record_", selected.selection.names.code(type)) : alias.name;
         reserveType(words, name);
         names.add(type, words.claim("", name));
     }
@@ -92,8 +94,10 @@ function reserve(words: mut<RustNames>, instance: Instance, home: string | null,
     words.reserve(module, name);
 }
 
-export function itemNames(program: Program, selection: Selection, report: Report | null, modules: OutputModules): ItemNames {
-    const structs = structNames(program, selection.names);
+export function itemNames(program: Program, output: Selected, modules: OutputModules): ItemNames {
+    const selection: borrow<Selection> = output.selection;
+    const report = output.report;
+    const structs = structNames(program, output);
     let words = new RustNames();
     let names = new RoutineNames(selection.bodies.instances);
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {

@@ -198,8 +198,10 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
     const target = place(tree, frame, program, code, new Access(at.write.place, true, false));
     if (target === null) throw new Error("Missing prefix destination");
     const name = frame.name(value);
-    const incoming = tree.read(name);
-    const suffix = tree.bindings.at(name).manual ? tree.dereference(incoming) : incoming;
+    // Grow swaps the two values. A manual slot changes through its pointer.
+    const manual = tree.bindings.at(name).manual;
+    const incoming = tree.place(name, !manual, false);
+    const suffix = manual ? tree.dereference(incoming) : incoming;
     const old = tree.expressions.add(new Address(target, true, true));
     const next = tree.expressions.add(new Address(suffix, true, true));
     const type = code.body.slot(value).type;
