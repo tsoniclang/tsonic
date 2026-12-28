@@ -211,7 +211,7 @@ Exercise both check and build with a read path leading into an earlier output. R
 
 This section replaces the filename-based provider search in §4 and
 part 6. It applies to the language and kernel tables of shared
-`afe5518ab`. The other provider checks and host calling rules remain
+`d96f43f5b`. The other provider checks and host calling rules remain
 in force.
 
 **Sources and providers.** Resolve language names in shared. Omission
@@ -264,3 +264,9 @@ marker refusal. Compile device helpers and inspect their binding,
 site arguments and distinct scratch specializations without running
 on a graphics card. Exercise the installed modules available on the
 matching library branch.
+
+**Two direct loans.** For an owned root, use shared `jointActivation`
+to establish the common call interval. Distinct proved positions of
+one collection are still required. Keep the existing separate case
+for a borrowed input. A saved named loan gets no new permission,
+and the fact grants no right to move a third element.
