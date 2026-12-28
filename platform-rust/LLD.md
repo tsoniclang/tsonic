@@ -780,3 +780,23 @@ slot drop makes one last restoration attempt. It has no caller left to
 receive an error. It cannot throw under part 8. Part 9 disallows an
 explicit finish obligation in a Mutex. Check the two failure paths
 separately, together with repeated enable, query and disable.
+
+### S2.6. Typed address at a native call
+
+Give Pointer<T> its checked pointer.cast operation under language part
+14. A read receiver changes only the element type to U extends Plain.
+Keep provenance, const restrictions and the original owner. No access
+or size proof follows from a cast. Bind pointer.address on a mutable
+slice in the platform for private callers. Do not import common from
+platform. No new pointer identity, address arithmetic through integers,
+or native helper.
+
+Use the full sockaddr_storage extent for both directions. Its hidden
+padding prevents a Plain claim. Supply initialized aligned words for
+the two supported 64-bit ABIs. Check size and alignment before taking
+the address. Cast that live address to sockaddr at the native call,
+pass the exact input length or initialized output capacity and check
+the reported length before decoding. Keep the words stationary through
+the last access. For a native family record use a checked copy of its
+extent. Never read an oversized record through a shorter reference.
+Check IPv4, IPv6, Unix, AF_UNSPEC and a too-short output separately.
