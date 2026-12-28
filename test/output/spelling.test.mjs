@@ -384,3 +384,27 @@ test("an embedded module prefix precedes keyword escaping and must be a reserved
         assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
     }
 });
+
+test("temporary roles leave authored words and their suffixes visible in a traversal", () => {
+    const { project, diagnostic } = emit(`
+function read(n: int32): int32 { return n; }
+function* numbers(): Sequence<int32> { yield 1; yield 2; }
+function count(value: int32, value_2: int32): int32 {
+    let result = value;
+    for (const item of numbers()) result += item + value_2;
+    return read(result) + read(value);
+}
+export function main(): void {
+    if (count(2, 4) !== 15) throw new Error("roles");
+}`, true);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /fn count\(value: i32, value_2: i32\)/);
+    assert.match(body, /let mut result: i32;/);
+    assert.match(body, /let mut _v\d+: Option<i32>;/);
+    assert.match(body, /value_\d+ = ts0_item;/);
+    assert.match(body, /fn read\(n: i32\) -> i32 \{\s*return n;/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});

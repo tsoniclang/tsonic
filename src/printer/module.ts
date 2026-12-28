@@ -529,7 +529,7 @@ export function unicodeModule(tree: Tree): boolean {
         if (nonAscii(tree.fields.row(i))) return true;
     }
     for (let i: uint32 = 0; i < tree.bindings.count(); i += 1) {
-        const name = tree.bindings.row(i).source;
+        const name = tree.bindings.row(i).local;
         if (name !== null && nonAscii(name.word)) return true;
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {

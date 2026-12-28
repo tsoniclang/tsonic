@@ -20,7 +20,7 @@ for (const exposed of [false, true]) {
         assert.equal(diagnostic, null);
         const code = project.files.map(row => row.text).join("\n");
         assert.equal(code.match(/sequence::relay\(&mut \w+, each\)/g)?.length, 2);
-        assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|value\|/g)?.length, 1);
+        assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|ts0_item\|/g)?.length, 1);
         if (!exposed) assert.doesNotMatch(code, /produce_|sequence::prepare\(|sequence::local/);
         runClient(project, `
 ${heap}
@@ -202,7 +202,7 @@ test("a conditional yield uses the same producer from inside and outside the mod
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /items\.give\(/);
-    assert.match(code, /sequence::relay\(&mut \w+, &mut \|value\|/);
+    assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
     assert.doesNotMatch(code, /sequence::walk\(/);
     assert.doesNotMatch(code, /sequence::local::<_, _, false>/);
     assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::sequence/);
@@ -293,7 +293,7 @@ test("direct traversal keeps both yields and a failing finalizer at early close"
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /sequence::relay\(&mut \w+, &mut \|value\|/);
+    assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
     assert.doesNotMatch(code, /async fn produce_/);
     runClient(project, `
 fn main() {
@@ -386,7 +386,7 @@ test("a consuming round relays only an unchanged item and continues at the first
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.equal(code.match(/sequence::relay\(&mut \w+, each\)/g)?.length, 1);
-    assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|value\|/g)?.length, 1);
+    assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|ts0_item\|/g)?.length, 1);
     assert.equal(code.match(/sequence::walk\(/g)?.length, 1);
     assert.equal(code.match(/sequence::prepare\(/g)?.length, 2);
     runClient(project, `

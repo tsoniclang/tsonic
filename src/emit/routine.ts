@@ -1,4 +1,5 @@
-import { kindUnion } from "@types/domains/domains";
+import { appendRow, createList, rowAt, type List } from "@platform/list";
+import { kindIndex, kindUnion } from "@types/domains/domains";
 import { Prefixes } from "./operations/prefix.js";
 import { readPassing } from "@types/rows/type-rows";
 import { neverFails } from "@core/bodies/verified";
@@ -16,7 +17,7 @@ import type { Origin } from "@core/storage/origin";
 import { callerLoan, lendsInput, pointer } from "../layout/loan.js";
 import type { CallSignature } from "@core/storage/signature";
 import type { BodyId, InstanceKey } from "@core/storage/key";
-import { CaptureSlot, InputSlot, isLocal, type Slot } from "@core/storage/slot";
+import { CaptureSlot, InputSlot, isLocal, isLoop, isResult, type Slot } from "@core/storage/slot";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -30,7 +31,7 @@ import { concat, decimal } from "../platform/format.js";
 import { Closures } from "./operations/closure.js";
 import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
-import { Binding, Member, SourceName } from "../tree/binding.js";
+import { Binding, Member, LocalName } from "../tree/binding.js";
 import { Convention, Effects, Routine, RoutineName } from "../tree/routine.js";
 import { Assign, Declare, directSequence, immediateTask, PinnedFrame, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -96,6 +97,10 @@ function spelling(slot: Slot): string | null {
 
 function words(body: Body, first: uint32, yields: boolean): RustNames {
     let names = new RustNames();
+    names.reserve("", "result");
+    names.reserve("", "index");
+    names.reserve("", "item");
+    names.reserve("", "value");
     if (yields) {
         names.occupy("", "items");
         names.occupy("", "opened");
@@ -113,10 +118,28 @@ function words(body: Body, first: uint32, yields: boolean): RustNames {
     return move(names);
 }
 
-function named(names: mut<RustNames>, slot: Slot, generated: boolean): SourceName | null {
-    const text = spelling(slot);
-    if (generated || text === null) return null;
-    return new SourceName(names.claim("", text), is<InputSlot>(slot.role));
+class SlotWords {
+    private names: RustNames;
+    private authored: List<string | null>;
+
+    constructor(body: Body, first: uint32, yields: boolean) {
+        this.names = words(body, first, yields);
+        this.authored = createList<string | null>();
+        for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
+            const text = spelling(body.slot(new Id<Slot>(i)));
+            const word = text === null ? null : this.names.claim("", text);
+            appendRow<string | null>(this.authored, word);
+        }
+    }
+
+    local(this: mut<SlotWords>, program: Program, slot: Slot, position: uint32, storage: boolean): LocalName | null {
+        if (storage) return null;
+        const input = is<InputSlot>(slot.role);
+        const word = rowAt(this.authored, position);
+        if (word !== null) return new LocalName(word, input, true);
+        const role = isResult(slot) ? "result" : program.types.kind(slot.type).same(kindIndex) ? "index" : isLoop(slot) ? "item" : "value";
+        return new LocalName(this.names.claim("", role), input, false);
+    }
 }
 
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
@@ -138,7 +161,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const references = form.waits || form.yields ? null : uses.references(program, instance.code, instance.signature, manual);
     const locals = layout.rounds.locals(bodyId, instance.code, uses.stays.outline);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
-    let names = words(body, frame.first, form.yields);
+    let names = new SlotWords(body, frame.first, form.yields);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
@@ -158,7 +181,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         }
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
-        const binding = tree.bindings.add(new Binding(guards, named(names, slot, special || pending || building), special, null));
+        const binding = tree.bindings.add(new Binding(guards, names.local(program, slot, i, special || pending || building || local > 0), special, null));
         if (local > 1 && local !== immediateTask && local !== directSequence) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
         if (reference) tree.markReference(binding);
         if (building && frame.assembled || uses.choices.temporary(i)) continue;

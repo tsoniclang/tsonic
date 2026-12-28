@@ -6,14 +6,14 @@ import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { Binding } from "./binding.js";
+import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
 import { Address, Variable, Load, VerifiedAccess } from "./expression.js";
 import type { Expression, Mapping, Initializer, Projection, VariantPath } from "./expression.js";
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Assign, CatchError, Decompose, Handled, Jump, Pair, ReadNext, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, type MatchArm, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Assign, CatchError, Decompose, Handled, Jump, Pair, ReadNext, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, walkRound, type MatchArm, type Offer, Delivery, Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -49,6 +49,7 @@ export class Tree {
     private relay: Offer | null;
 
     begin(this: mut<Tree>, request: Request): void {
+        if (request.mode === walkRound) this.assigned(request.target, false);
         const index = this.requests.add(request);
         this.enter(index.position);
     }
@@ -150,7 +151,7 @@ export class Tree {
 
     read(this: mut<Tree>, slot: Id<Binding>): Id<Expression> {
         if (this.inlined(slot)) return new Id<Expression>(this.nested.at(slot.position) - 1);
-        if (this.bindings.at(slot).source !== null) this.observed.insert(slot.position, 0, 1);
+        if (this.bindings.at(slot).local !== null) this.observed.insert(slot.position, 0, 1);
         return this.expressions.add(new Variable(slot));
     }
 
@@ -168,10 +169,10 @@ export class Tree {
     // The first write initializes a separately declared constructor part.
     // Any later change or mutable address needs a mutable binding.
     place(this: mut<Tree>, id: Id<Binding>, write: boolean, part: boolean): Id<Expression> {
-        if (write && (part || this.receiver(id) || this.bindings.at(id).source !== null)) {
+        if (write && (part || this.receiver(id) || this.bindings.at(id).local !== null)) {
             const repeated = !part && this.repeating;
             this.writeBinding(id, repeated);
-            if (this.bindings.at(id).source !== null) return this.expressions.add(new Variable(id));
+            if (this.bindings.at(id).local !== null) return this.expressions.add(new Variable(id));
         }
         return this.read(id);
     }
@@ -184,7 +185,7 @@ export class Tree {
     }
 
     private assigned(this: mut<Tree>, id: Id<Binding> | null, repeated: boolean): void {
-        if (id !== null && this.bindings.at(id).source !== null) this.writeBinding(id, repeated);
+        if (id !== null && this.bindings.at(id).local !== null) this.writeBinding(id, repeated);
     }
 
     // Destinations printed without going through a place expression.
@@ -193,6 +194,8 @@ export class Tree {
         if (is<Handled>(row)) this.assigned(row.error, loop);
         else if (is<Assign>(row)) this.assigned(row.target, loop);
         else if (is<ReadNext>(row)) this.assigned(row.target, loop);
+        else if (is<Delivery>(row)) this.assigned(row.target, loop);
+        else if (is<Request>(row)) this.assigned(row.target, loop);
         else if (is<Pair>(row)) {
             this.assigned(row.first, loop);
             this.assigned(row.second, loop);
@@ -211,10 +214,20 @@ export class Tree {
         }
     }
 
+    // Two writes in different arms need not reach one another. Until shared
+    // grants that case, use a role only for a single recorded initialization.
+    localName(id: Id<Binding>): LocalName | null {
+        const name = this.bindings.at(id).local;
+        if (name === null || name.authored) return name;
+        const writes: uint32 = id.position < this.placeWrites.count() ? this.placeWrites.at(id.position) : 0;
+        const first: uint32 = name.input ? 0 : 1;
+        return this.observedName(id) && writes === first ? name : null;
+    }
+
     mutable(id: Id<Binding>): boolean {
         const writes: uint32 = id.position < this.placeWrites.count() ? this.placeWrites.at(id.position) : 0;
         if (this.receiver(id)) return writes !== 0;
-        const source = this.bindings.at(id).source;
+        const source = this.bindings.at(id).local;
         if (source !== null) return source.input ? writes !== 0 : writes > 1;
         const name = this.bindings.at(id).wanted;
         if (name === null) return true;

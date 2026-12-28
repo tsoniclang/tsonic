@@ -10,7 +10,7 @@ import type { Parameter, Type } from "../tree/type.js";
 import type { Writer } from "./writer.js";
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
-    const source = tree.bindings.at(row.name).source;
+    const source = tree.localName(row.name);
     if (source !== null && source.input) bindingAttributes(out, tree, row.name);
     if (tree.mutable(row.name)) out.text("mut ");
     out.text(binding(tree, row.name));

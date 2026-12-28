@@ -348,7 +348,7 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(row.waits ? ".next().await {" : ".next() {");
     out.depth += 1;
     out.line();
-    out.text("tsonic_runtime::sequence::Advance::Item(rest, value) => {");
+    out.text("tsonic_runtime::sequence::Advance::Item(rest, ts0_item) => {");
     out.depth += 1;
     out.line();
     out.text(name);
@@ -357,7 +357,7 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     const held = tree.bindings.at(row.target).manual;
     if (held) out.text("unsafe { ");
     out.text(target);
-    out.text(held ? ".write(value) };" : " = value;");
+    out.text(held ? ".write(ts0_item) };" : " = ts0_item;");
     out.depth -= 1;
     out.line();
     out.text("},");
@@ -511,14 +511,14 @@ function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     const request = row.request;
     out.text(row.routes.count === 0 ? "match tsonic_runtime::sequence::relay(&mut " : "match tsonic_runtime::sequence::walk(&mut ");
     out.text(binding(tree, request.source));
-    out.text(", &mut |value| {");
+    out.text(", &mut |ts0_item| {");
     out.depth += 1;
     out.line();
     sequence(out, tree, row.locals);
     const manual = tree.bindings.at(request.target).manual;
     if (manual) out.text("unsafe { ");
     out.text(binding(tree, request.target));
-    out.text(manual ? ".write(value) };" : " = value;");
+    out.text(manual ? ".write(ts0_item) };" : " = ts0_item;");
     out.line();
     const exit = tree.consumerExit(row);
     if (exit) openConsumer(out, row.loop);

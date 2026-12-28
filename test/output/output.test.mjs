@@ -371,7 +371,7 @@ test("a generator starts on request and advances through the verified end block"
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /sequence::relay\(&mut \w+, &mut \|value\|/);
+    assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
     checkClient(project, `assert_eq!(library::sum()?, 7);`);
 });
 

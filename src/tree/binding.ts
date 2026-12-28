@@ -1,30 +1,32 @@
 import type { Id } from "@base/identity/id";
 import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
-export class SourceName implements ImplicitlyCopyable {
+export class LocalName implements ImplicitlyCopyable {
     readonly word: string;
     readonly input: boolean;
+    readonly authored: boolean;
 
-    constructor(word: string, input: boolean) {
+    constructor(word: string, input: boolean, authored: boolean) {
+        this.authored = authored;
         this.word = word;
         this.input = input;
     }
 }
 
-// A generated role and a word of the source have distinct uses.
+// A storage key and a printable local name have distinct uses.
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
-    readonly source: SourceName | null;
+    readonly local: LocalName | null;
 
     readonly guarded: uint32;
     readonly manual: boolean;
 
     readonly capture: Member | null;
 
-    constructor(guarded: uint32, wanted: string | SourceName | null, manual: boolean, capture: Member | null) {
+    constructor(guarded: uint32, wanted: string | LocalName | null, manual: boolean, capture: Member | null) {
         this.guarded = guarded;
         this.capture = capture;
-        this.source = is<SourceName>(wanted) ? wanted : null;
+        this.local = is<LocalName>(wanted) ? wanted : null;
         this.wanted = is<string>(wanted) ? wanted : null;
         this.manual = manual;
     }

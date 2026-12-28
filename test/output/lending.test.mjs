@@ -147,8 +147,8 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /slice::empty\(&raw const \(\*_v\d+\)\)/);
-    assert.match(code, /slice::empty_mut\(_v\d+\)/);
+    assert.match(code, /slice::empty\(&raw const \(\*value\)\)/);
+    assert.match(code, /slice::empty_mut\(value\)/);
 });
 
 test("an immediate update stays on the parameter and an immediate call borrows the local", () => {
@@ -343,7 +343,7 @@ test("both self appends must snapshot both inputs and use the ordinary join", ()
 export function twice(s: string): string { let result = s; ${update}; return result; }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        const join = text.match(/tsonic_runtime::template\(format_args!\("\{\}\{\}", (_v\d+), (_v\d+)\)\)/);
+        const join = text.match(/tsonic_runtime::template\(format_args!\("\{\}\{\}", (value(?:_\d+)?), (value(?:_\d+)?)\)\)/);
         assert.ok(join, text);
         assert.notEqual(join[1], join[2]);
         for (const input of join.slice(1)) assert.match(text.slice(0, join.index), new RegExp(input + " = [^;]*Clone::clone"));
@@ -362,7 +362,7 @@ function load(n: int32): Vector { return new Vector(n); }
 export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    const loaded = [...text.matchAll(/(_v\d+) = crate::main::load\((\d+)i32\)/g)];
+    const loaded = [...text.matchAll(/(value(?:_\d+)?) = crate::main::load\((\d+)i32\)/g)];
     assert.deepEqual(loaded.map(match => match[2]), ["1", "2", "3"]);
     assert.ok(text.includes("::combine(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
 });
@@ -450,7 +450,7 @@ test("a write consumes the old owner before the install, once per assignment", (
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.match(body, /Release::release\(first\);\s+first = _v\d+;/);
+    assert.match(body, /Release::release\(first\);\s+first = value(?:_\d+)?;/);
 });
 
 test("the checked request creates one iterator and retains each round's index", () => {
@@ -487,7 +487,7 @@ test("a producer restores its owner only when the request delivers an item", () 
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.match(body, /items\.start\(\)\.await/);
     assert.equal(body.match(/items\.give\(/g)?.length, 2);
-    assert.match(body, /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, value\) => \{\s*\1 = Some\(rest\);/);
+    assert.match(body, /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, ts0_item\) => \{\s*\1 = Some\(rest\);/);
     assert.match(body, /Advance::Exhausted =>/);
     checkClient(project, `assert!(matches!(library::run()?.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`);
 });

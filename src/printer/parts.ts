@@ -193,7 +193,7 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObj
 }
 
 export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>): boolean {
-    if (tree.bindings.at(name).source === null || tree.observedName(name)) return false;
+    if (tree.localName(name) === null || tree.observedName(name)) return false;
     out.text("#[allow(unused_assignments)] { ");
     return true;
 }

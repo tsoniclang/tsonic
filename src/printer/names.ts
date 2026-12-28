@@ -20,7 +20,7 @@ export function binding(tree: Tree, id: Id<Binding>): string {
         if (tree.bindings.at(id).manual) return concat("(&raw mut ", concat(field, ")"));
         return field;
     }
-    const source = tree.bindings.at(id).source;
+    const source = tree.localName(id);
     if (source !== null) return source.word;
     const wanted = tree.bindings.at(id).wanted;
     return concat(wanted === null ? "_v" : wanted, decimal(id.position));
@@ -52,7 +52,7 @@ export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void
 }
 
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
-    const source = tree.bindings.at(id).source;
+    const source = tree.localName(id);
     if (source === null || tree.receiver(id)) return;
     if (!tree.observedName(id)) out.text("#[allow(unused_variables)] ");
     functionSpelling(out, source.word);
