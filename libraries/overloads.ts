@@ -13,7 +13,12 @@ function effects(item: mut<Item>, input: Form, position: uint32, receiver: boole
         if (escapes) { item.facts.add(new Fact(subject, position, "escapes", "result", "")); }
     }
     if (!input.callback.isEmpty) {
-        item.facts.add(new Fact(subject, position, "accepts", "no", ""));
+        const io = input.conversion === "io-" + input.callback;
+        if (io && (!item.link.unsafe || !input.staticBound || !inputText(input).startsWith("owned<"))) {
+            item.reason = "native I/O callback needs an unsafe operation and an owned static input";
+            return;
+        }
+        item.facts.add(new Fact(subject, position, "accepts", io ? "native" : "no", ""));
         for (const how of ["during", "foreign", "later", "repeated", "overlapping"]) {
             if (how === "overlapping" && input.callback !== "Fn") { continue; }
             if (how === "repeated" && input.callback === "FnOnce") { continue; }
@@ -104,12 +109,20 @@ function signature(forms: Forms, sig: uint32): InputShape[] | null {
 
 function extra(item: mut<Item>, args: string, tail: string): string {
     if (tail.isEmpty) return args;
+    let expanded = args;
+    for (const part of tail.split("+")) {
+        if (!expanded.isEmpty) expanded += ", ";
+        expanded += promoted(item, part === "address");
+    }
+    return expanded;
+}
+
+function promoted(item: mut<Item>, address: boolean): string {
     let name = "extra";
     let names = new Set<string>();
     for (const input of item.link.names) names.add(input);
     while (names.has(name)) name += "_";
     const position = item.link.inputs.count;
-    const address = tail === "address";
     const type = address ? "mut<T>" : "int32";
     item.link.inputs.add(type);
     item.link.names.add(name);
@@ -120,7 +133,7 @@ function extra(item: mut<Item>, args: string, tail: string): string {
         item.facts.add(new Fact("input", position, "escapes", "no", ""));
         item.facts.add(new Fact("input", position, "writes", "replace", item.link.immediate === "none" ? "none" : "replace"));
     }
-    return args + (args.isEmpty ? "" : ", ") + name + ": " + type;
+    return name + ": " + type;
 }
 
 export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: string): void {

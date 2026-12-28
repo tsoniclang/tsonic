@@ -102,9 +102,9 @@ missing acknowledgement, a real clock read and a failed system call.
 ## 5. Promoted integer arguments and character buffers
 
 For a free C variadic function the reader may publish closed forms with
-only the fixed parameters, one extra promoted C int, or one trailing
-writable address on either supported system. The integer form takes
-int32. The address form takes an exclusive loan of a single initialized
+only the fixed parameters, one or two extra promoted C ints, or one
+trailing writable address on either supported system. Each promoted
+integer is an independent int32 argument in source order. The address form takes an exclusive loan of a single initialized
 Plain value with an inferred element parameter. Convert the loan directly
 to a typed mutable pointer. Keep every write on success and failure.
 The element parameter selects the source and Rust storage type. Never
@@ -115,8 +115,11 @@ combines the argument list with the selected record ranges.
 requirement on every form. The caller must supply the exact number
 and promoted types required by the operation. Other trailing argument
 lists have no matching signature. Do not infer them from constants or
-add an argument for a missing one. Exercise all three forms through the
+add an argument for a missing one. Exercise the closed forms through the
 ordinary call adapter, including failure and a missing acknowledgement.
+For the two integer form check the native call with a fixed long before
+the two ints. Keep both values, including a literal zero. No packed
+array, inferred address or conversion to the width of the fixed input.
 
 For a mutable c_char range, `libraries/forms.ts` projects initialized
 uint8 storage. Its alignment and width agree on both supported targets.
@@ -210,3 +213,29 @@ the evaluation order. Use the ordinary Rust casts in emit/values and
 emit/operations. No conversion for a direct field. Never lend a temporary
 as the mutable place. Check both signs, an opposite-sign mapping and a
 record of a raw pointer and a length reached through another record.
+
+## 8. A callback with a native I/O result
+
+An unsafe operation can retain a zero-input function returning
+std::io::Result<()>. In libraries/forms.ts preserve that conversion at
+the callback leaf. In libraries/overloads.ts describe it as an owned
+function returning void, with native acceptance of its error, the
+actual call multiplicity and an explicit static lifetime. The callee
+takes a Rust error on failure. The source caller still acknowledges
+the operation, including the context in which the callback will run.
+
+A successful link requires the original closure, owned scalar captures
+and a body representable by scalar tests, acknowledged native calls,
+success, and an immediate native I/O error return. Check the actual
+operations and the complete exit work. The ordinary Tsonic function
+adapter cannot satisfy this form. Refuse a missing proof at the link.
+Never convert a general Tsonic error into a system error, or a native
+callback failure into a panic.
+
+For the Unix process hook the program author proves that each selected
+operation is valid between fork and exec. Capture the descriptor number
+and the detachment flag. The closure must do no allocation, formatting,
+locking, runtime entry, managed destruction or dynamic dispatch. Read
+the system error before any intervening work. Inspect the generated
+success and both failed exits. Check an unacknowledged use, an
+unrepresentable throw and a non-scalar capture as well.

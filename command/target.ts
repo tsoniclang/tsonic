@@ -19,7 +19,9 @@ import type { FailurePlan } from "@program/targets/selection/failure";
 import { reportOf } from "../src/selection/report";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
-import { targetTriple, version } from "../libraries/tool";
+import { version } from "../libraries/tool";
+import { env } from "node:process";
+import { execFileSync, ExecFileSyncOptions } from "node:child_process";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
 import { Reader } from "../libraries/describe";
@@ -29,6 +31,34 @@ import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
 type Projection = (program: Program, failure: FailurePlan | null) => string;
+
+function compilerHost(folder: string): string {
+    const selected = env("RUSTC") ?? "";
+    const compiler = selected.isEmpty ? "rustc" : selected;
+    let options = new ExecFileSyncOptions();
+    options.cwd = folder;
+    const args: string[] = ["-vV"];
+    const report = execFileSync(compiler, args, options);
+    if ((report.exitCode ?? -1) !== 0) throw new Error("Cannot determine the Rust compiler host");
+    for (const line of report.stdout.split("\n")) {
+        const host = line.start.after("host: ");
+        if (host !== null) return line.slice(host).trim();
+    }
+    throw new Error("Rust compiler version report has no host");
+}
+
+function outputSystem(folder: string): string {
+    const triple = env("CARGO_BUILD_TARGET") ?? compilerHost(folder);
+    if (triple === "aarch64-apple-darwin") return "macos";
+    if (triple.startsWith("x86_64-") && triple.contains("-linux-")) {
+        for (const code of triple) {
+            if (code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122) continue;
+            if (code !== 45 && code !== 46 && code !== 95) throw new Error("Expected a Rust target triple");
+        }
+        return "linux";
+    }
+    throw new Error("Unsupported Rust output system " + triple);
+}
 
 export class Rust implements Target {
     private reader: Reader;
@@ -47,10 +77,7 @@ export class Rust implements Target {
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
-        const triple = targetTriple(plan.folder);
-        if (triple.startsWith("x86_64-") && triple.contains("-linux-")) plan.system("linux");
-        else if (triple === "aarch64-apple-darwin") plan.system("macos");
-        else throw new Error("Unsupported Rust output system " + triple);
+        plan.system(outputSystem(plan.folder));
         plan.runtime("@tsonic/rust");
         plan.provider("@tsonic/rust", "common:pointers");
     }

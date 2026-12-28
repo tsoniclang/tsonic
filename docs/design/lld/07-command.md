@@ -342,10 +342,15 @@ system and architecture. No consumer installs a partial service.
 ## 9. Output system
 
 In configure register the selected system with plan.system before source
-collection. `libraries/tool.ts` exposes the same target triple used for
-the native descriptions. Both tool.mjs and tool.rs use the explicit
-Cargo build target when present and otherwise the selected rustc host.
-In `command/target.ts` choose linux for Linux x64 and macos for Darwin
-arm64. Refuse unsupported systems before requesting native declarations.
-Never infer the output from the JavaScript machine. Exercise both target
-overrides and guard an unavailable native import with the checked role.
+collection. In `command/target.ts` use the same selection as the native
+descriptions. Read CARGO_BUILD_TARGET through node:process. If absent,
+run the compiler selected by RUSTC, defaulting to rustc, with the single
+argument -vV in the project folder. Use node:child_process without a
+shell. Require success and read the host field. This early step needs no
+Rustdoc data, Cargo graph, new tool binding or native helper.
+
+Choose linux for Linux x64 and macos for Darwin arm64. Refuse unsupported
+or malformed triples before requesting native declarations. Never infer
+the output from the JavaScript machine. Exercise both explicit targets,
+the selected compiler host, an invalid override and a native import
+guarded by the checked role. Check the unchanged native inventory.

@@ -265,8 +265,8 @@ For example, a file reader with a direct error exit can use this form.
   convert to an owned temporary and lend it only for the invocation.
   An optional loan points into the converted option, never into the body
   of its map closure. Owned parameters take the converted value instead.
-  The callback must return `Result<T, tsonic_runtime::Failure>` to carry
-  a failure across this boundary.
+  The callback carries a Tsonic failure through `Result<T, tsonic_runtime::Failure>`.
+  A native result requires the separate evidence in part 6A §8.
 - Pass a callback failure unchanged where required. Use the exact call rule for the allowed lifetime and overlap.
 - Move an owned callback into `Held` once. The native closure may call it repeatedly as allowed. Its last owner ends it on drop and reports a failed end to the loop. For `accepts: native` the native caller receives the failure.
 - A panic in the crate while a function of the program is running ends at the `native` around the outer call. A function of the program itself never panics.
