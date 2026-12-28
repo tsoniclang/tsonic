@@ -47,7 +47,7 @@ function outputs(source) {
     }
     for (const entry of readdirSync(join(source, "src"), { recursive: true, withFileTypes: true })) {
         if (entry.isDirectory()) continue;
-        if (!entry.isFile() || !/\.(ts|rules\.json)$/.test(entry.name)) throw Error("Unexpected reader input " + entry.name);
+        if (!entry.isFile() || !entry.name.endsWith(".ts")) throw Error("Unexpected reader input " + entry.name);
         files.push(relative(source, join(entry.parentPath, entry.name)));
     }
     files.push("tsonic.json");
@@ -71,11 +71,25 @@ function place(source) {
     return directory;
 }
 
-export function prepareService(source, destination) {
+function prepare(source, destination, platforms) {
     checkProducer(source);
-    const build = prepareLibrary(source, destination, {
-        ...bindings, systems, consumers, prefix: "service", consumerPackage: settings.name, provider: "service:"
+    return prepareLibrary(source, destination, {
+        ...bindings, systems: platforms, consumers, prefix: "service", consumerPackage: settings.name, provider: "service:"
     });
+}
+
+// The local run consumes exactly the current machine's artifacts. Keep
+// the two-system release path below responsible for placing a package.
+export function prepareLocalService(source, destination, system) {
+    const build = prepare(source, destination, [system]);
+    return {
+        project: build.project,
+        pack: messages => packLibrary(build, messages)
+    };
+}
+
+export function prepareService(source, destination) {
+    const build = prepare(source, destination, systems);
     return {
         project: build.project,
         stageSystem: messages => stageSystem(build, messages),
