@@ -214,8 +214,14 @@ export class Writer {
         const action = is<Call>(op) ? launch(tree, this.ending, program, id, filled) : filled;
         const errors = is<Call>(op) && this.ending.inputs.at(id.position) === 2 && !code.fails(id)
             ? this.ending.shortened(id) : starts(code, id, wayFailed);
-        const failed = this.ending.block(tree, errors, false);
-        if (failed === null && is<Assign>(action) && !tree.bindings.at(action.target).manual) {
+        if (errors.count() !== 0) {
+            const completes = starts(code, id, wayCompleted).count() !== 0;
+            const failed = completes && this.ending.propagates(errors) ? null : this.ending.block(tree, errors, false);
+            const output = tree.addStatement(action);
+            out.append(tree.addStatement(new Guarded(output, failed, completes)));
+            return;
+        }
+        if (is<Assign>(action) && !tree.bindings.at(action.target).manual) {
             const value = tree.expressions.at(action.value);
             const nested = this.frame.uses.nested(id) && (!is<Copy>(op) || !is<Address>(value));
             if (nested || is<Address>(value) && this.fixed(tree, program, code, id)) {
@@ -223,14 +229,8 @@ export class Writer {
                 return;
             }
         }
-        const output = tree.addStatement(action);
-        if (failed === null) {
-            out.append(output);
-            if (is<Call | Copy | Borrow | Move>(op) && starts(code, id, wayCompleted).count() === 0) this.ending.stop(tree, out);
-        } else {
-            const completes = starts(code, id, wayCompleted).count() !== 0;
-            out.append(tree.addStatement(new Guarded(output, failed, completes)));
-        }
+        out.append(tree.addStatement(action));
+        if (is<Call | Copy | Borrow | Move>(op) && starts(code, id, wayCompleted).count() === 0) this.ending.stop(tree, out);
     }
 
     private fixed(tree: Tree, program: Program, code: Verified, id: OperationId): boolean {
