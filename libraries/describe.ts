@@ -1,6 +1,7 @@
 // The description of the names that a program imports from Mojo packages, and what is left out with its reason.
 // Not here: the calls of the shared command (`command/describe`), what one overload is in Tsonic (`overloads`).
 // Design: LLD 06 sections 4 to 6 and 14.
+import { ConditionEvidence, evidence } from "./conditions";
 import { dirname } from "node:path";
 import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf } from "./document";
 import { find, Installation } from "./find";
@@ -12,7 +13,7 @@ import { typeText } from "./signatures";
 import { independent, needsNothing, pinned, scalarCast, scalarKeep } from "./standard";
 import { contentOf, runtime, searched } from "./tool";
 
-// A function: its text in Tsonic, whether it can fail, which inputs it changes, and what a program has to acknowledge, or `null`.
+// A function: its text in Tsonic, whether it can fail, which inputs it changes, and the condition evidence supplied by Mojo.
 export class DescribedFunction {
     readonly id: string;
     readonly name: string;
@@ -20,7 +21,7 @@ export class DescribedFunction {
     readonly text: string;
     readonly fails: boolean;
     readonly changes: boolean[];
-    readonly condition: string | null;
+    readonly condition: ConditionEvidence;
     readonly anyThread: boolean;
     readonly resultKind: boolean;
     boundary: string;
@@ -38,7 +39,7 @@ export class DescribedFunction {
         for (const change of overload.changes) changes.add(change);
         this.changes = move(changes);
         this.anyThread = !method && independent(home, row.signature, version);
-        this.condition = overload.resultKind || needsNothing(home, row.signature, version) ? null : condition(home, row, version);
+        this.condition = evidence(overload.resultKind || needsNothing(home, row.signature, version), row.name, row.text);
     }
 }
 
@@ -180,15 +181,6 @@ class Library {
 
 function inside(path: string, folder: string): boolean {
     return path.startsWith(`${folder}.`) && path.split(".").count === folder.split(".").count + 1;
-}
-
-function condition(module: string, row: DocFunction, version: string): string {
-    const text = row.text.split("\r\n").join(" ").split("\r").join(" ").split("\n").join(" ").trim();
-    const documented = text === "" ? "" : ` Its documentation says: "${text}"`;
-    const end = row.signature.split("def ").join(`${module}.`);
-    const suffix = version === "" ? "" : `, ${version}`;
-    return `${end}${suffix}: Mojo does not state whether this call is safe.${documented} By unsafe you state for these inputs that the call uses `
-        + "only memory that it may use, that the library keeps no input after it has returned, and that its result can be released at any later time.";
 }
 
 // §2.1. A checked source tree keeps its Mojo directory layout in the build.

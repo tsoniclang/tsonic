@@ -130,7 +130,7 @@ function failure(frame: mut<Frame>, source: Source, operation: Call, id: Operati
     return runtimeCall2(frame.link, runtimeMakefailure, text, place);
 }
 
-function exchange(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+export function exchange(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
     const place = input(frame, source, operation, 0);
     const next = input(frame, source, operation, 1);
     return runtimeCall2(frame.link, runtimeExchangeplace, place, next);

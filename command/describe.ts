@@ -4,6 +4,7 @@
 import { Answer, OmittedInput } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
 import { DescribedFunction, DescribedHandle, DescribedModule, DescribedOmission, Descriptions, NotFound, Reader } from "../libraries/describe";
+import { None, Required, Unknown } from "../libraries/conditions";
 import { requirements } from "../libraries/requirements";
 import { has } from "../libraries/homes";
 import { pinned } from "../libraries/standard";
@@ -97,6 +98,16 @@ function bounded(row: DescribedFunction, method: boolean, answer: mut<Answer>): 
     if (form === "mutex" || form === "layout") answer.fact(row.id, "type", 0, "takes", "any");
 }
 
+function condition(row: DescribedFunction, answer: mut<Answer>): void {
+    const fact = row.condition;
+    if (is<Unknown>(fact)) return;
+    if (is<None>(fact)) return answer.requires(row.id, "whole", 0, "nothing", null);
+    if (is<Required>(fact)) return answer.requires(row.id, "whole", 0, "required", null);
+    const text = fact.text;
+    if (text === null) answer.requires(row.id, "whole", 0, "minimum", null);
+    else answer.requires(row.id, "whole", 0, "text", text);
+}
+
 function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): void {
     if (method) answer.member(row.id, row.native, row.text);
     else answer.item(row.id, row.name, row.native, row.text);
@@ -104,8 +115,7 @@ function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): 
     if (!row.boundary.isEmpty) return bounded(row, method, answer);
     answer.thread(row.id, row.anyThread ? "any" : "program", 0);
     if (row.resultKind) answer.fact(row.id, "type", 0, "takes", "plain");
-    if (row.condition === null) answer.requires(row.id, "whole", 0, "nothing", null);
-    else answer.requires(row.id, "whole", 0, "text", row.condition);
+    condition(row, answer);
     for (let position: uint32 = 0; position < row.changes.count; position += 1) {
         const receiver = method && position === 0;
         const subject = receiver ? "receiver" : "input";

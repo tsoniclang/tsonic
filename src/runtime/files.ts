@@ -23,3 +23,4 @@ export const unknownFile = "tsonic_runtime.unknown";
 export const patternFile = "tsonic_runtime.pattern";
 export const patternCreateFile = "tsonic_runtime.pattern_create";
 export const patternMatchesFile = "tsonic_runtime.pattern_matches";
+export const slotsFile = "tsonic_runtime.slots";

@@ -1,7 +1,8 @@
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
+import { Append, AppendOwned, Clear, Insert, Len, type ListAction, Pop, Push, Remove, Reserve, Resize } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindMap, kindSet } from "@types/domains/domains";
 import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtExchange, type BuiltIn, builtInsert, builtPart,
     builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
@@ -9,16 +10,17 @@ import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
 import { runtimeAppendarray, runtimeBeginsuffix, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist, runtimeClearentries, runtimeClearmap,
     runtimeClearplanned, runtimeDrainlist, runtimeDrainmap, runtimeExchangeat, type RuntimeName, runtimePartfrom, runtimePartof, runtimePoplast,
-    runtimeRemoveat, runtimeResizecut, runtimeResizelist, runtimeResizeplanned } from "../../runtime/catalog.js";
+    runtimeDetachafter, runtimeDuplicate, runtimeEnddetached, runtimeReserveadditional, runtimeRemoveat, runtimeResizecut, runtimeResizelist, runtimeResizeplanned } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
-import { operatorNotEqual } from "../../tree/operator.js";
-import { Evaluate } from "../../tree/statement.js";
+import { intrinsicInt, intrinsicLen, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { operatorLess, operatorNotEqual } from "../../tree/operator.js";
+import { Evaluate, type Statement, While } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapters/apply.js";
 import { maybeValue } from "../values/arm.js";
 import { planned, released } from "../releases/ending.js";
-import { binary, type ExpressionId, integer, method0, method1 } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, method0, method1, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
+import { callerExecutor } from "../adapters/driver.js";
 import { counted, plainInvoke, viewed } from "../adapters/view.js";
 import { devicePart } from "../adapters/slice.js";
 import { input, inputType, plainCall } from "../slots/operand.js";
@@ -97,7 +99,7 @@ function viewCall(frame: mut<Frame>, source: Source, id: OperationId, operation:
 }
 
 // `partof(view, start, end, place)`, `partfrom(view, start, place)`, or all elements.
-function part(frame: mut<Frame>, source: Source, id: OperationId, operation: Call): ExpressionId {
+export function part(frame: mut<Frame>, source: Source, id: OperationId, operation: Call): ExpressionId {
     const type = inputType(source, operation, 0);
     if (operation.inputs.count > 1 && frame.link.gpu.device !== null) return devicePart(frame, source, id, operation);
     if (operation.inputs.count > 1) return viewCall(frame, source, id, operation, operation.inputs.count === 2 ? runtimePartfrom : runtimePartof);
@@ -153,4 +155,66 @@ export function beginSuffix(frame: mut<Frame>, source: Source, operation: Call):
 function addItem(frame: mut<Frame>, source: Source, operation: Call, list: ExpressionId): ExpressionId {
     const value = input(frame, source, operation, 1);
     return runtimeCall2(frame.link, runtimeAppendone, list, value);
+}
+
+// The shared row already selected the closed clone and its executor effect.
+// A throwing call has not produced an argument for appendone yet.
+function nextElement(frame: mut<Frame>, action: ListAction, fill: ExpressionId, needsExecutor: boolean): ExpressionId {
+    const clone = action.clone;
+    if (clone === null) return runtimeCall(frame.link, runtimeDuplicate, fill);
+    const binding = frame.link.instance(clone);
+    const callee = reference(frame.link.tree, binding);
+    let inputs = new IdList<Expression>();
+    const loop = callerExecutor(needsExecutor, frame.loop);
+    if (loop !== null) inputs.append(loop);
+    inputs.append(fill);
+    return invoke(frame.link.tree, callee, inputs);
+}
+
+function endDetached(frame: mut<Frame>, type: TypeId, rest: ExpressionId): ExpressionId {
+    if (frame.link.layout.releasing.has(type)) return released(frame.link, type, rest, frame.loop);
+    return runtimeCall(frame.link, runtimeEnddetached, rest);
+}
+
+// All inputs have been evaluated. Reads of the fill borrow the same stable
+// place in every iteration. The length changes only after a successful call.
+function changeLength(frame: mut<Frame>, source: Source, call: Call, action: ListAction, needsExecutor: boolean): ExpressionId {
+    const type = inputType(source, call, 0);
+    const list = input(frame, source, call, 0);
+    if (is<Clear>(action.action)) {
+        const old = runtimeCall(frame.link, runtimeDrainlist, list);
+        return endDetached(frame, type, old);
+    }
+    const size = input(frame, source, call, 1);
+    const width = frame.link.plain(intrinsicUInt32);
+    const desired = frame.keep(size, width);
+    const fill = input(frame, source, call, 2);
+    const current = counted(frame.link, list);
+    const grow = binary(frame.link.tree, operatorLess, current, desired);
+    const item = nextElement(frame, action, fill, needsExecutor);
+    const push = runtimeCall2(frame.link, runtimeAppendone, list, item);
+    let body = new IdList<Statement>();
+    body.append(frame.link.tree.addStatement(new Evaluate(push, true)));
+    const block = frame.link.tree.block(body);
+    frame.statement(new While(grow, block));
+    const rest = runtimeCall2(frame.link, runtimeDetachafter, list, desired);
+    return endDetached(frame, type, rest);
+}
+
+export function machineList(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ListAction, needsExecutor: boolean): ExpressionId {
+    const action = row.action;
+    if (is<Len>(action)) return count(frame, source, call);
+    if (is<Pop>(action)) return pop(frame, source, call);
+    if (is<Remove>(action)) return plainCall(frame, source, id, call, runtimeRemoveat);
+    if (is<Append>(action) || is<AppendOwned>(action)) return append(frame, source, call, is<AppendOwned>(action));
+    if (is<Clear>(action) || is<Resize>(action)) return changeLength(frame, source, call, row, needsExecutor);
+    if (is<Reserve>(action)) return plainCall(frame, source, id, call, runtimeReserveadditional);
+    if (is<Push>(action)) return plainCall(frame, source, id, call, runtimeAppendone);
+    if (is<Insert>(action)) {
+        const place = input(frame, source, call, 0);
+        const at = size(frame, source, call, 1);
+        const item = input(frame, source, call, 2);
+        return runtimeCall3(frame.link, runtimeInsertone, place, at, item);
+    }
+    return viewCall(frame, source, id, call, runtimeExchangeat);
 }

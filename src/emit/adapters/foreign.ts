@@ -82,10 +82,10 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
 }
 
 // sin(Float64(x)): the call with its conversions, the loop and the state.
-function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>): ExpressionId {
+function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>, selected: boolean | null): ExpressionId {
     const row = link.names.functions.at(id);
     let inputs = new IdList<Expression>();
-    if (row.needs.looped && loop !== null) inputs.append(loop);
+    if ((selected ?? row.needs.looped) && loop !== null) inputs.append(loop);
     const state = row.needs.state;
     if (state !== null && loop !== null) inputs.append(stateOf(link, loop, row, state));
     let object: ExpressionId | null = null;
@@ -121,10 +121,18 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
 // The call, with its result as the program has it: a task for a result that comes later, `Int64(…)` for an `Int`. `place` is where
 // it stands in the source.
 export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>, place: ExpressionId): ExpressionId {
+    return selectedExternal(link, loop, id, given, place, null);
+}
+
+// SA callers pass the checked external effect. Only the previous producer
+// needs the local loop calculation while its old call rows are still live.
+export function selectedExternal(link: mut<Link>, loop: ExpressionId | null, id: ExternalId,
+    given: IdList<Expression>, place: ExpressionId, selected: boolean | null): ExpressionId {
+    if (selected === true && loop === null) throw new Error("Missing selected external executor");
     const binding = link.names.functions.binding(id);
     if (is<ArchiveLink>(binding)) return archiveCall(link, id, binding.symbol, given);
     if (is<RuntimeLink>(binding)) return runtimeExpression(link, loop, id, binding.role, given, place);
-    const value = calling(link, loop, id, given);
+    const value = calling(link, loop, id, given, selected);
     const number = link.names.frames.answer(id);
     if (number !== null && loop !== null) {
         // answers(7, sleep(loop, ms), loop, "src/main.ts:3:5")

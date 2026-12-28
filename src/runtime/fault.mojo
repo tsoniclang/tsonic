@@ -121,3 +121,10 @@ def report(failure: Failure):
 def unreached() -> Never:
     """On a way that the program cannot take, where Mojo does not see that."""
     abort("a defect of the compiler: a way that the program cannot take")
+
+
+@always_inline
+def checkedscalar(code: UInt32, place: StaticString) raises Failure -> UInt32:
+    if code > 0x10ffff or (code >= 0xd800 and code <= 0xdfff):
+        raise conversion(place)
+    return code

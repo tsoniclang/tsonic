@@ -105,7 +105,7 @@ def appendcopied[T: Copyable](mut list: List[T], view: Span[T, Read]):
 
 
 def appendcopied[T: Copyable](mut list: List[T], room: UInt32, view: Span[T, Read]):
-    list.reserve(checkedcount(len(list) + len(view) + Int(room)))
+    spreadroom(list, room, len(view))
     list.extend(view)
 
 
@@ -124,12 +124,12 @@ def appendlist[T: Movable](mut list: List[T], var other: List[T]):
 
 
 def appendlist[T: Movable](mut list: List[T], room: UInt32, var other: List[T]):
-    list.reserve(checkedcount(len(list) + len(other) + Int(room)))
+    spreadroom(list, room, len(other))
     list.extend(other^)
 
 
 def appendarray[T: Movable, count: Int](mut list: List[T], room: UInt32, var other: Array[T, count]):
-    list.reserve(checkedcount(len(list) + count + Int(room)))
+    spreadroom(list, room, count)
     appendmoved(list, viewarray(other))
     forget(other^)
 
@@ -214,3 +214,36 @@ def changed[T: Movable, count: Int, changes: Int](
         array[Int(at[i])] = takefrom(values[i])
     forget(values^)
     return array^
+
+
+@always_inline
+def reserveadditional[T: Movable](mut list: List[T], extra: UInt32):
+    list.reserve(checkedcount(len(list) + Int(extra)))
+
+
+@always_inline
+def spreadroom[T: Movable](mut list: List[T], extra: UInt32, count: Int):
+    var required = checkedcount(len(list) + count + Int(extra))
+    if required > list.capacity():
+        list.reserve(max(required, min(Int(0xffffffff), 2 * list.capacity())))
+
+
+def detachafter[T: Movable](mut list: List[T], count: UInt32) -> List[T]:
+    """No element end can observe a partially detached suffix."""
+    var rest = List[T]()
+    if len(list) > Int(count):
+        rest.reserve(len(list) - Int(count))
+        while len(list) > Int(count):
+            rest.append(list.pop())
+        rest.reverse()
+    return rest^
+
+
+@always_inline
+def duplicate[T: Copyable](value: T) -> T:
+    return value.copy()
+
+
+def enddetached[T: Movable & Deinitable](var rest: List[T]):
+    while len(rest) > 0:
+        endvalue(rest.pop())

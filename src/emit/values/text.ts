@@ -167,7 +167,7 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
 
 // The operations of a text: positions, parts, searches, replacements, numbers and back.
 // LLD 7 §8. Check the full code before narrowing. The failure is at the property read.
-function codeUnit(frame: mut<Frame>, source: Source, id: OperationId, first: ExpressionId, byte: boolean): ExpressionId {
+export function codeUnit(frame: mut<Frame>, source: Source, id: OperationId, first: ExpressionId, byte: boolean): ExpressionId {
     const scalar = frame.link.plain(intrinsicUInt32);
     const code = frame.keep(first, scalar);
     const limit = integer(frame.link.tree, byte ? 127 : 65535);
