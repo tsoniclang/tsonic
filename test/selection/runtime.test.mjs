@@ -249,3 +249,19 @@ test("executor slots share aliases, retire at shutdown and stay separate from pr
     assert.match(root, /OWNER\.take\(\).*TryRelease::try_release/);
     assert.match(root, /wait::idle_time\(\).as_nanos\(\)/);
 });
+
+test("a claim mutates the offered field of the caught report", () => {
+    const edge = unit("claims", "export declare function take(e: mut<Error>): boolean;", {
+        take: { ...total, runtime: "failure.claim", inputs: [{ escapes: "no", writes: ["contents", "none"] }] }
+    });
+    const { program, options } = checked(edge, `import { take } from "./claims";
+        export function first(): boolean {
+            let error = new Error("original");
+            if (!take(error)) return false;
+            return !take(error);
+        }`);
+    const result = api.emitRust(program, options);
+    assert.equal(result.diagnostic, null);
+    const rust = result.project.files.map(row => row.text).join("\n");
+    assert.match(rust, /!std::mem::replace\(&mut _v\d+\.offered, true\)/);
+});
