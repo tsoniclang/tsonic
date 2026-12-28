@@ -172,3 +172,32 @@ Read with p[] and write a complete saved value with p.write only when
 the closed representation supports that copy and has trivial destruction.
 Each obligation in the source still applies. Keep any unsupported
 layout open for review.
+
+## 7. Generated provider modules
+
+Use one typed reader per generated operation under `src/host/<module>.ts`
+with its rules. Re-export the selected declarations under the same
+module path from `src`. This is a source link to the checked reader.
+Never recreate a symbol declaration or a record locally. Keep each
+owner, union arm and identity unique, in particular Endpoint, Watch
+and child handles. Use the existing registered Endpoint of §4 in every
+generated signature. Reuse network/types for addresses and options.
+
+| Module | Generated selections |
+| --- | --- |
+| clock, date | Both kinds of now, zone |
+| process, process/native | Process ids, groups, credentials, signals, mask, resource and task observations, executable path and raw mode. Use §5 for mixed cases. |
+| system/context | Working folder, starting environment and parent channel |
+| os | System data, memory, affinity, kernel, priority, accounts, CPU samples and network interfaces |
+| fs, fs/watch | File data, access, attributes, directory entries, rename, tree removal, open owners, position, synchronization and watch source |
+| io | Reads including sequential reads, writes and a synchronous wait over endpoints. Keep the five local operations. |
+| network/address, network/socket | Resolution, interface scope, connection, options, names, half-close and datagrams |
+| child_process/system, worker_threads/native | Child start, signal and reap, channel creation and handle transfers |
+
+Import only the local cases of §§2–6 directly. Service calls are
+synchronous. Common owns blocking composition, retry and result
+interpretation. Do not catch a service failure and retry locally.
+Generated readers validate the extent before converting bytes and
+restore the original detail under part 14 §4. A missing reader is
+a link failure. Check the declaration list against every contract and
+run the shared cases with the selected archive on each supported host.
