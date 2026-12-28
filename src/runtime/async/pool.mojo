@@ -11,7 +11,12 @@ from .task import Sender, Work
 comptime most = 4
 
 
-struct Job[W: Work](Movable):
+trait FinishedJob(Deinitable, Movable):
+    def finish(deinit self, worker: Bool):
+        ...
+
+
+struct Job[W: Work](FinishedJob):
     var work: Self.W
     var sender: Sender[Self.W.Result]
 
@@ -30,19 +35,19 @@ struct Job[W: Work](Movable):
 
 
 struct Order(Movable):
-    """A job that does not know its type. One that is never run is released, and its sender gives an error."""
+    """The queue owns one job until it runs or the closed pool drops it."""
 
     var at: Raw
     var run: def(Raw, Bool) thin -> None
     var drop: Drop
 
-    def __init__[W: Work](out self, var job: Job[W]):
-        # The queue pairs one allocation with the run and drop functions for W.
-        var at = unsafe_alloc[Job[W]](1)
+    def __init__[J: FinishedJob](out self, var job: J):
+        # The queue pairs one allocation with the run and drop functions for J.
+        var at = unsafe_alloc[J](1)
         at.unsafe_write(job^)
         self.at = at.unsafe_bitcast[NoneType]()
-        self.run = runjob[W]
-        self.drop = dropjob[W]
+        self.run = runjob[J]
+        self.drop = dropjob[J]
 
     def __deinit__(deinit self):
         self.drop(self.at)
@@ -51,17 +56,17 @@ struct Order(Movable):
         self.run(self.at, worker)
 
 
-def runjob[W: Work](at: Raw, worker: Bool):
+def runjob[J: FinishedJob](at: Raw, worker: Bool):
     # A dequeued job moves to the worker and leaves an empty allocation.
-    var job = at.unsafe_bitcast[Job[W]]()
+    var job = at.unsafe_bitcast[J]()
     var value = job.unsafe_take_pointee()
     job.unsafe_free()
     value^.finish(worker)
 
 
-def dropjob[W: Work](at: Raw):
+def dropjob[J: FinishedJob](at: Raw):
     # Only a job that never ran still owns its payload.
-    var job = at.unsafe_bitcast[Job[W]]()
+    var job = at.unsafe_bitcast[J]()
     job.unsafe_deinit_pointee()
     job.unsafe_free()
 
@@ -140,7 +145,10 @@ struct PoolShare(Movable):
             self.at.unsafe_free()
 
     def add[W: Work](self, var work: W, var sender: Sender[W.Result]):
-        var order = Order(Job[W](work^, sender^))
+        self.submit(Job[W](work^, sender^))
+
+    def submit[J: FinishedJob](self, var job: J):
+        var order = Order(job^)
         self.at[].lock.enter()
         var more = self.at[].queue.add(order^)
         self.at[].condition.one()

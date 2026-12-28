@@ -11,7 +11,7 @@ from .fault import Failure, report
 from .frame import headat, resumeone, settle
 from .inbox import InboxShare, Letter, Token
 from .poller import Poller
-from .pool import PoolShare
+from .pool import FinishedJob, PoolShare
 from .task import Pending, Work
 
 trait Handler(Callback):
@@ -268,6 +268,11 @@ struct Loop(Movable, not Deinitable else "end the loop on its own thread"):
         var token = self.begin(waitstime)
         self.schedule(token, nanoseconds)
         return Pending[NoneType](NoneType(), token)
+
+    def submit[J: FinishedJob](mut self, var job: J):
+        if not self.pool:
+            self.pool = PoolShare()
+        self.pool.value().submit(job^)
 
     def work[W: Work](mut self, var work: W) -> Pending[W.Result]:
         """Runs the work on a thread of the pool."""
