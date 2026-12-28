@@ -295,7 +295,7 @@ export function main(): void {
 });
 
 test("a synchronously returned task is joined and a nested result is consumed separately", () => {
-    run(`async function number(): Promise<int32> { return 7; }
+    run(`async function number(): Task<int32> { return 7; }
 async function nested(): Task<Task<int32>> { return number(); }
 async function verify(): Task<void> {
     const inner = await nested();
