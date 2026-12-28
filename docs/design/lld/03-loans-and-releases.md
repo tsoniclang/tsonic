@@ -213,9 +213,52 @@ For each origin request the checked common factory through part 24 §2. A genera
 
 For a selected report the writer emits fault.rs as a module of the private runtime crate of this project. The runtime owns the single definitions of the checked report, the detail class, the code and kind unions and their empty nominal arms. Re-export these types under their ordinary selected names in the application. Keep the checked source factory there. This dependency direction allows pending tasks, releases and generated calls to agree on the type. Do not edit the installed runtime or retain a second report in it. Its other modules use the same public failure operations. Use the actual offered field for uncaught delivery. Print the report's public place and message from the stored text.
 
-Select the members from the two checked unions in the detail. Validate exactly the nominal cases in part 7 §8 and the integer, text and absence arms. Preserve the checked layout's variant names. Use the ordinary input forms of the selected factory for a native error. Map the host projection of a borrowed error to a copy of its optional detail. Never convert a delivery back into a fresh report.
+Select the members from the two checked unions in the detail. Validate the checked host kind cases and the integer, text and absence arms below. Preserve the checked layout's variant names. Use the ordinary input forms of the selected factory for a native error. Map the host projection of a borrowed error to a copy of its optional detail. Never convert a delivery back into a fresh report.
 
 Use the one selected record for the Error carrier in every generated module. Its text, source place and optional host detail are immutable. The offered flag starts false for each delivery. A language failure has absent detail. A native error with no known kind has a present detail with Other. Read the message or copy the detail from a borrow. Preserve the report through catch, rethrow, a pending exit, suspension and task delivery. A replacing failure has its own report. Mark offered at the uncaught boundary only. Never round trip a report through a display string, the old private report or a last-error variable.
+
+### Borrowing the host detail
+
+In the generated runtime file `fault.rs` provide a borrowing view.
+
+```rust
+pub enum NativeCode<'a> { Absent, Number(i32), Text(&'a str) }
+impl Failure {
+    pub fn host_failure(&self) -> Option<(&'static str, NativeCode<'_>)>;
+}
+```
+
+The signature describes an inherent method. Return None only for absent
+detail. For a present detail match the checked nominal kind to its exact
+source name. Return a borrowed UTF-8 slice, the signed number or Absent
+from the stored code. Preserve embedded zeros, empty strings and zero.
+This view introduces no stored tag or copy of the report. Only the host
+generator assigns wire ordinals from the checked kinds. It calls the
+method on the original failure. A rethrow uses that same failure.
+
+Check the complete set of empty nominal cases once in src/project/report.ts.
+Use native ErrorKind where exact. Match the system codes for process and
+system file limits, buffer exhaustion and unsupported address family before
+the generic fallback. Keep WouldBlock and BrokenPipe distinct. Use Other
+for any remaining host error, preserving its code. Recognize the native
+io error by the resolved Rust type. Read the code and kind before
+formatting the message. Use the same conversion on immediate and task
+failures. A display-only native error has no proven OS code.
+
+Use src/tree/report.ts for the selected names. In src/printer/report.ts
+write the project runtime module and re-export its checked types in
+tsonic_types. Use the same stored offered member from the checked record
+when the runtime handles an uncaught delivery. Collect the generated
+file separately from the root module. For an isolated service build,
+stage it over fault.rs in that project's private runtime before Cargo
+compiles either crate. Refuse an incomplete selected schema. Programs
+without the selected report retain the ordinary runtime.
+
+Exercise every kind including Other, an absent detail, both code forms,
+a negative and zero code, an empty and embedded-zero string, a rethrow
+and a replacement error. Check that a changed generated Rust variant
+name changes no source name. Refuse a missing or repeated nominal case,
+a nonempty case, a wrong code type or a second source of wire ordinals.
 
 ## 9. Deep structures
 
