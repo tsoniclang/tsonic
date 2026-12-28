@@ -554,12 +554,40 @@ Keep evaluation of receiver and operands in the existing preparation
 order. Shared admission refuses 128-bit atomic payloads at compile
 time and suggests an explicit Mutex for a wide value.
 
-Read the packed placement and access facts from shared part 1. Use
-repr(C, packed(n)) on directly representable layouts. Use the approved
-physical order, including for structural records. A separate outer
-alignment must respect the agreed stride. Copy a value at an unaligned
-offset without forming a reference. A loan requires the alignment proof
-for the real storage. Never replace a loan by a temporary reference.
-Report an unsupported reached ABI or placement at its checked site
-before writing output. Exercise nested packed values, both extremes of
-each wide integer, distinct comparison orders and thread-slot disposal.
+In selection/once a local supplying a named function keeps its normal
+representation through preparation. End the prepared handle before
+sending the named item with its empty environment. For jobs forwarded
+through calls or captures, use the shared selection of the participating
+places. A callable type alone does not select the job representation.
+The checked supplier determines the body and its capture environment.
+A synchronous invocation borrows that environment and can repeat.
+Only handoff or disposal consumes it. Keep those two operations separate
+in the bounded carrier. A forwarded loan must have the backing lifetime
+required by the receiving group.
+
+### 14.1. Packed value classes
+
+Shared part 1 owns admission and placement. Only a value class may
+request packing. A structural record with the marker is an error in
+shared. In emit/types/struct query program.packed(type) with the closed
+TypeId. A null result leaves the ordinary declaration unchanged.
+Use the supplied physical sequence for storage. Resolve every name
+and field attribute by the logical index. Do not reorder evaluation,
+destructuring or end operations. A nested packed class retains its
+own layout and array elements keep the supplied stride.
+
+Use repr(C, packed(n)) for a directly representable class. For a
+greater outer alignment place the packed storage inside an aligned
+outer class. Its only field starts at zero. Keep constructors and
+projections consistent with that storage path. Never combine align
+and packed on one Rust item. Do not put a Rust type with explicit
+alignment inside packed storage. A native or device signature needs
+the complete matching placement, including stride. Report an
+unrepresentable layout at the requesting site before writing output.
+
+Read the shared access decision at the operation and place. Transfer
+unaligned values by value and never form an unaligned reference.
+A temporary cannot satisfy an address demand. A loan must reach the
+original aligned storage. Keep ordinary evaluation order and evaluate
+each projection once. Cover nested values, an outer alignment above
+the cap and an array stride, as well as the shared refusal on a record.
