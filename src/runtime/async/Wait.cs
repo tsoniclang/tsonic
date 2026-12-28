@@ -62,7 +62,7 @@ internal abstract class Gate : ICriticalNotifyCompletion
 }
 
 internal sealed class Wait<T, Policy> : Gate
-    where T : unmanaged where Policy : struct, ReleaseItem<T>
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
     private readonly Execution<T, Policy> child;
     private readonly bool pending;

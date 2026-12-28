@@ -59,7 +59,7 @@ export function mapCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTa
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(shapes, rows.taken(rows.at(row.inputs, i)));
         if (value === null) return null;
-        if (takes && ((i === 1 && type.textKey) || (i === 2 && type.ownsElements())) && is<Reference>(value)) value.take = true;
+        if (takes && i === 2 && type.ownsElements() && is<Reference>(value)) value.take = true;
         call.arguments.add(move(value));
     }
     const optional = built.same(builtGet) || built.same(builtReplace) || built.same(builtTake);

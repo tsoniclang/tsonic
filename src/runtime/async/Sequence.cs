@@ -1,13 +1,12 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Tsonic.Generated;
 
-internal interface Source<T> where T : unmanaged
+internal interface Source<T> where T : struct
 {
     Flow? Worker { get; }
     void Request();
@@ -20,7 +19,7 @@ internal interface Source<T> where T : unmanaged
     }
 }
 
-internal abstract class Iterator<T> : Source<T> where T : unmanaged
+internal abstract class Iterator<T> : Source<T> where T : struct
 {
     private IEnumerator<T>? iterator;
     private bool more;
@@ -64,7 +63,7 @@ internal abstract class Iterator<T> : Source<T> where T : unmanaged
     }
 }
 
-internal readonly struct Turn<T> where T : unmanaged
+internal readonly struct Turn<T> where T : struct
 {
     internal readonly Cursor<T> Rest;
     internal readonly T Item;
@@ -72,12 +71,19 @@ internal readonly struct Turn<T> where T : unmanaged
     internal Turn(Cursor<T> rest, T item) { Rest = rest; Item = item; }
 }
 
-internal struct Cursor<T> where T : unmanaged
+internal struct Cursor<T> where T : struct
 {
-    private GCHandle<Source<T>?> root;
-    internal Cursor(Source<T> producer) => root = new(producer);
-    internal readonly bool Live => root.IsAllocated;
-    private readonly Source<T> Source => root.Target!;
+    // Converting a nested cursor can copy the descriptor. It must transfer
+    // the same registration that the original owner's cleanup will see.
+    private sealed class Registration(Source<T> source)
+    {
+        internal Source<T>? Active = source;
+    }
+
+    private readonly Registration? registration;
+    internal Cursor(Source<T> producer) => registration = new(producer);
+    internal readonly bool Live => registration?.Active != null;
+    private readonly Source<T> Source => registration?.Active ?? throw new InvalidOperationException("Sequence already consumed");
 
     internal Cursor<T> Take()
     {
@@ -95,15 +101,15 @@ internal struct Cursor<T> where T : unmanaged
     internal void End()
     {
         if (!Live) return;
-        var source = root.Target;
-        root.Dispose();
-        source?.Close();
+        var source = Source;
+        Forget();
+        source.Close();
     }
 
     internal P Project<P>(Func<Source<T>, P> create)
     {
         var view = create(Source);
-        root.Target = null;
+        Forget();
         return view;
     }
 
@@ -111,7 +117,7 @@ internal struct Cursor<T> where T : unmanaged
     {
         var source = Source;
         try { source.Request(); }
-        catch { root.Dispose(); throw; }
+        catch { Forget(); throw; }
         return source;
     }
 
@@ -146,7 +152,7 @@ internal struct Cursor<T> where T : unmanaged
     }
 
     // A synchronous Advance may use the CLR reader only for this request.
-    // The cursor retains its handle on success, including a null item.
+    // The cursor retains its registration on success, including a null item.
     internal readonly Imported? Reader => Source as Imported;
 
     internal sealed class Imported(IEnumerator<T> iterator) : Source<T>
@@ -186,7 +192,7 @@ internal struct Cursor<T> where T : unmanaged
     {
         bool more = false;
         try { return more = Source.MoveNext(out item); }
-        finally { if (!more) root.Dispose(); }
+        finally { if (!more) Forget(); }
     }
 
     // True leaves a live offer for the caller's close edge. Current was
@@ -234,17 +240,16 @@ internal struct Cursor<T> where T : unmanaged
     {
         bool more = false;
         try { return more = source.Read(out item); }
-        finally { if (!more) root.Dispose(); }
+        finally { if (!more) Forget(); }
     }
 
-    internal void Forget() => root.Dispose();
+    internal readonly void Forget() => registration!.Active = null;
 }
 
-// A published cursor has one reader. The original result still owns its
-// GC handle, but the enumerator owns the source until end, disposal or exit
+// A published cursor has one reader. The enumerator owns the source until end, disposal or exit
 // from the host. This also works for cursors nested in copied containers.
 internal abstract class PublishedCursor<T, Policy, P>
-    where T : unmanaged where Policy : struct, ReleaseItem<T>
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
     protected readonly Loop Owner = Loop.Current;
     protected Source<T>? source;
@@ -293,7 +298,7 @@ internal abstract class PublishedCursor<T, Policy, P>
 
 internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> convert)
     : PublishedCursor<T, Policy, P>(input, convert), IEnumerable<P>, IEnumerator<P>
-    where T : unmanaged where Policy : struct, ReleaseItem<T>
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
     public IEnumerator<P> GetEnumerator() { Claim(); return this; }
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
@@ -312,7 +317,7 @@ internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> 
 
 internal sealed class PublishedAsyncValues<T, Policy, P>(Source<T> input, Func<T, P> convert)
     : PublishedCursor<T, Policy, P>(input, convert), IAsyncEnumerable<P>, IAsyncEnumerator<P>
-    where T : unmanaged where Policy : struct, ReleaseItem<T>
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
     private CancellationToken token;
     private CancellationTokenRegistration cancellation;

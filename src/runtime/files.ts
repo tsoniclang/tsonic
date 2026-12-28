@@ -46,7 +46,6 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.policies || used.managed || used.message || used.tasks || used.records || used.tables || used.shared || used.collections) files.add("collections/Items.cs");
     if (used.shared) {
         files.add("sharing/Count.cs");
-        files.add("sharing/Block.cs");
         files.add("sharing/Shared.cs");
         if (used.atomic) files.add("sharing/Atomic.cs");
         if (used.mutex) files.add("sharing/Mutex.cs");

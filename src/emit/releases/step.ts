@@ -98,7 +98,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             routine.statements.add(move(invoke));
         }
     }
-    if (wide(steps.shapes, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
+    if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
         let end = new ReleaseValue(location(place), null, true);
         end.collect = routine.collecting && releasing.throws(type);
         routine.statements.add(move(end));

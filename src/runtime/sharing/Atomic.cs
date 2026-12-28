@@ -1,40 +1,48 @@
+using System;
 using System.Threading;
 
 namespace Tsonic.Generated;
 
-// The shared checker restricts T to a boolean or an integer no wider than 64 bits.
-internal struct Atomic<T> : StoredValue<Atomic<T>> where T : unmanaged
+internal readonly struct Atomic<T> where T : struct
 {
-    public static Atomic<T> Duplicate(Atomic<T> value) => value.Copy();
-    public static void Release(ref Atomic<T> value) => value.End();
-
-    private Shared<long, PlainItems<long>> handle;
-
-    private static long Pack(T input)
+    private sealed class Cell(long value, bool cross)
     {
-        long bits = 0;
-        // The shared block keeps the atomically accessed field aligned and live.
-        unsafe { *(T*)&bits = input; }
-        return bits;
+        internal long Value = value;
+        internal readonly bool Cross = cross;
     }
 
-    internal static Atomic<T> Create(T value, bool cross) =>
-        new() { handle = Shared<long, PlainItems<long>>.Create(Pack(value), cross) };
+    private readonly Cell cell;
+    private Atomic(T value, bool cross) => cell = new(Pack(value), cross);
 
-    internal readonly T Load()
+    // The shared checker supplies exactly these closed domains. Preserve
+    // the top bit of ulong in both directions even in a checked assembly.
+    private static long Pack(T value) => value switch
     {
-        long bits = handle.Cross ? Interlocked.CompareExchange(ref handle.Data, 0L, 0L) : handle.Data;
-        unsafe { return *(T*)&bits; }
+        bool v => v ? 1L : 0L,
+        sbyte v => v, byte v => v, short v => v, ushort v => v,
+        int v => v, uint v => v, long v => v, ulong v => unchecked((long)v),
+        _ => throw new InvalidOperationException("Invalid atomic type")
+    };
+
+    private static T Read(long value)
+    {
+        if (typeof(T) == typeof(bool)) return (T)(object)(value != 0);
+        if (typeof(T) == typeof(sbyte)) return (T)(object)(sbyte)value;
+        if (typeof(T) == typeof(byte)) return (T)(object)(byte)value;
+        if (typeof(T) == typeof(short)) return (T)(object)(short)value;
+        if (typeof(T) == typeof(ushort)) return (T)(object)(ushort)value;
+        if (typeof(T) == typeof(int)) return (T)(object)(int)value;
+        if (typeof(T) == typeof(uint)) return (T)(object)(uint)value;
+        if (typeof(T) == typeof(long)) return (T)(object)value;
+        if (typeof(T) == typeof(ulong)) return (T)(object)unchecked((ulong)value);
+        throw new InvalidOperationException("Invalid atomic type");
     }
 
-    internal readonly void Store(T value)
+    internal static Atomic<T> Create(T value, bool cross) => new(value, cross);
+    internal T Load() => Read(cell.Cross ? Interlocked.CompareExchange(ref cell.Value, 0L, 0L) : cell.Value);
+    internal void Store(T value)
     {
-        if (handle.Cross) Interlocked.Exchange(ref handle.Data, Pack(value));
-        else handle.Data = Pack(value);
+        if (cell.Cross) Interlocked.Exchange(ref cell.Value, Pack(value));
+        else cell.Value = Pack(value);
     }
-
-    internal readonly Atomic<T> Copy() => new() { handle = handle.Copy() };
-    internal Atomic<T> Take() => new() { handle = handle.Take() };
-    internal void Set(Atomic<T> next) => handle.Set(next.handle);
-    internal void End() => handle.End();
 }

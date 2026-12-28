@@ -51,10 +51,17 @@ export function scalarName(kind: Kind): string | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || blockKind(kind); }
+export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
+    const kind = shapes.program.types.kind(type);
+    if (kind.same(kindShared) || kind.same(kindMutex)) {
+        return shapes.selected.hasDuty(type) || shapes.table.platformEnd.at(type.position) !== 0;
+    }
+    return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindGuard) ||
+        kind.same(kindMap) || kind.same(kindSet) || blockKind(kind);
+}
 
 export function prepareShapes(program: Program, selected: Selection, owners: Map<uint32, string>): ShapeTable {
-    let table = new ShapeTable(program);
+    let table = new ShapeTable(program, selected);
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners);
@@ -102,7 +109,7 @@ function calculate(shapes: Shapes, type: TypeId): Type {
             todo.add(program.types.argument(part, 0));
             continue;
         }
-        if (wide(shapes, part) || identity(program, part) || nativeBlock(kind)) {
+        if (wide(shapes, part) || identity(program, part) || nativeBlock(shapes, part)) {
             result.retained = true;
             if (produces(kind) || identity(program, part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
                 kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
@@ -203,7 +210,7 @@ function policy(part: Type): string {
 
 export function storage(shapes: Shapes, type: TypeId): boolean {
     const program: borrow<Program> = shapes.program;
-    if (wide(shapes, type) || nativeBlock(program.types.kind(type)) || identity(program, type) || platformOwner(program, type)) return true;
+    if (wide(shapes, type) || nativeBlock(shapes, type) || identity(program, type) || platformOwner(program, type)) return true;
     if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
     return aggregateType(shapes, type).retained;
 }
@@ -315,9 +322,12 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
     if (part === null || part.keyword === "void") return null;
     const text = part.keyword === "Text";
     const items = policy(part);
-    const argument = kind.same(kindAtomic) || kind.same(kindGuard) ? part.keyword : `${part.keyword}, ${items}`;
+    const retained = nativeBlock(shapes, type);
+    const policyArgument = kind.same(kindWeak) || (retained && !kind.same(kindGuard));
+    const argument = policyArgument ? `${part.keyword}, ${items}` : part.keyword;
     let result = new Type(`${name}<${argument}>`);
     result.handle = name;
+    result.retained = retained;
     result.policy = part.policy;
     result.retainedElement = part.storage();
     result.smallElement = part.small();

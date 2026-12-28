@@ -1,15 +1,14 @@
 #nullable enable
 using System;
-using System.Runtime.InteropServices;
 
 namespace Tsonic.Generated;
 
-// A native slot owns exactly one root. The waiting body, the dispatcher,
+// A job owns one observation right. The waiting body, the dispatcher,
 // or the releasing thread takes the only observation right.
-internal partial struct Job<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
 {
-    private GCHandle root;
-    internal Job(Execution<T, Policy> body) => root = GCHandle.Alloc(body);
+    private Execution<T, Policy>? execution;
+    internal Job(Execution<T, Policy> body) => execution = body;
     internal Job<T, Policy> Take()
     {
         var saved = this;
@@ -25,15 +24,15 @@ internal partial struct Job<T, Policy> where T : unmanaged where Policy : struct
 
     private Execution<T, Policy> Detach()
     {
-        var body = (Execution<T, Policy>)root.Target!;
+        var body = execution ?? throw new InvalidOperationException("Task already consumed");
         if (body.Dispatcher != Loop.Current) throw new InvalidOperationException("Task on a different thread");
-        root.Free();
+        execution = null;
         return body;
     }
 
     internal void End()
     {
-        if (root.IsAllocated) Detach().Close();
+        if (execution != null) Detach().Close();
     }
 
     internal Wait<T, Policy> Wait(Flow caller) => new(caller, Detach());

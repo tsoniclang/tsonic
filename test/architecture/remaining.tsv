@@ -20,39 +20,8 @@ src/printer/struct.ts	lines.add(indent + "[global::System.Diagnostics.CodeAnalys
 src/printer/struct.ts	} else lines.add(`    ${prefix}internal readonly ref ${type} f${i} { get { unsafe { return ref *(${type}*)(data + O${i}); } } }`);
 src/printer/struct.ts	} else lines.add(`    public ${item.type.keyword}() { unsafe { data = Allocation.Create<byte>(O${item.fields.count}); } }`);
 src/printer/types.ts	lines.add(`        scoped ${mode} ${type} v${slot} = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<${type}>();`);
-src/runtime/async/Sequence.cs	private GCHandle<Source<T>?> root;
-src/runtime/async/Task.cs	internal Job(Execution<T, Policy> body) => root = GCHandle.Alloc(body);
-src/runtime/async/Task.cs	private GCHandle root;
 src/runtime/inspection/Fields.cs	return $"static unsafe void C{index}({string.Join(",",inputs)}) {{ {target}({string.Join(",",values)}); }}";
 src/runtime/inspection/Fields.cs	var result = program.WithOptions(program.Options.WithAllowUnsafe(true)).GetSemanticModel(tree);
-src/runtime/numbers/Number.cs	if (count >= System.Runtime.CompilerServices.Unsafe.SizeOf<T>() * 8) throw Fault.At(site, Messages.ShiftRange);
-src/runtime/sharing/Atomic.cs	unsafe { *(T*)&bits = input; }
-src/runtime/sharing/Atomic.cs	unsafe { return *(T*)&bits; }
-src/runtime/sharing/Block.cs	internal unsafe static Block<T>* Create(T value, bool cross)
-src/runtime/sharing/Block.cs	internal unsafe static void DropWeak(Block<T>* block)
-src/runtime/sharing/Mutex.cs	if (cross) cell.LockHandle = new GCHandle<Lock>(new Lock());
-src/runtime/sharing/Mutex.cs	internal GCHandle<Lock> LockHandle;
-src/runtime/sharing/Mutex.cs	internal readonly ref T Data { get { unsafe { return ref state->Value; } } }
-src/runtime/sharing/Mutex.cs	internal unsafe Guard(Protected<T>* state) => this.state = state;
-src/runtime/sharing/Mutex.cs	private unsafe Protected<T>* state;
-src/runtime/sharing/Mutex.cs	unsafe
-src/runtime/sharing/Mutex.cs	unsafe { return new Guard<T>((Protected<T>*)System.Runtime.CompilerServices.Unsafe.AsPointer(ref state)); }
-src/runtime/sharing/Shared.cs	internal readonly Shared<T, Policy>? Upgrade() { unsafe { return block->Strong.Keep(block->Cross) ? new Shared<T, Policy>(block) : null; } }
-src/runtime/sharing/Shared.cs	internal readonly bool Cross { get { unsafe { return block->Cross; } } }
-src/runtime/sharing/Shared.cs	internal readonly bool Same(Shared<T, Policy> other) { unsafe { return block == other.block; } }
-src/runtime/sharing/Shared.cs	internal readonly ref T Data { get { unsafe { return ref block->Value; } } }
-src/runtime/sharing/Shared.cs	internal readonly ref T LastValue { get { unsafe { return ref block->Value; } } }
-src/runtime/sharing/Shared.cs	internal static Shared<T, Policy> Create(T value, bool cross) { unsafe { return new(Block<T>.Create(value, cross)); } }
-src/runtime/sharing/Shared.cs	internal unsafe Shared(Block<T>* owned) => block = owned;
-src/runtime/sharing/Shared.cs	internal unsafe Weak(Block<T>* owned) => block = owned;
-src/runtime/sharing/Shared.cs	private unsafe Block<T>* block;
-src/runtime/sharing/Shared.cs	private unsafe Block<T>* block;
-src/runtime/sharing/Shared.cs	unsafe
-src/runtime/sharing/Shared.cs	unsafe
-src/runtime/sharing/Shared.cs	unsafe
-src/runtime/sharing/Shared.cs	unsafe
-src/runtime/sharing/Shared.cs	unsafe { block->Strong.Keep(block->Cross); }
-src/runtime/sharing/Shared.cs	unsafe { block->Weak.Keep(block->Cross); }
 src/runtime/storage/Allocation.cs	NativeMemory.Clear(memory, bytes);
 src/runtime/storage/Allocation.cs	internal unsafe static T* Create<T>(nuint count, bool clear = true) where T : unmanaged
 src/runtime/storage/Allocation.cs	internal unsafe static T* Grow<T>(T* previous, nuint count) where T : unmanaged =>

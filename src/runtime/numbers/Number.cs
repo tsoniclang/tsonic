@@ -4,11 +4,11 @@ namespace Tsonic.Generated;
 
 internal static class Number
 {
-    internal static T Read<T>(T value) where T : unmanaged => value;
+    internal static T Read<T>(T value) where T : struct => value;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static T Divide<T>(T value, T divisor, bool exact, bool remainder, uint site)
-        where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
+        where T : struct, IBinaryInteger<T>, IMinMaxValue<T>
     {
         if (divisor == T.Zero) throw Fault.At(site, Messages.ZeroDivisor);
         if (T.IsNegative(value) && value == T.MinValue && divisor == ~T.Zero)
@@ -21,7 +21,7 @@ internal static class Number
     }
 
     internal static T Power<T>(T value, uint exponent, bool exact, uint site)
-        where T : unmanaged, IBinaryInteger<T>
+        where T : struct, IBinaryInteger<T>
     {
         T result = T.One;
         try
@@ -37,13 +37,13 @@ internal static class Number
         return result;
     }
 
-    private static int Count<T>(uint count, uint site) where T : unmanaged
+    private static int Count<T>(uint count, uint site) where T : struct, IBinaryInteger<T>
     {
-        if (count >= System.Runtime.CompilerServices.Unsafe.SizeOf<T>() * 8) throw Fault.At(site, Messages.ShiftRange);
+        if (count >= T.Zero.GetByteCount() * 8) throw Fault.At(site, Messages.ShiftRange);
         return (int)count;
     }
 
-    internal static T Left<T>(T value, uint count, bool exact, uint site) where T : unmanaged, IBinaryInteger<T>
+    internal static T Left<T>(T value, uint count, bool exact, uint site) where T : struct, IBinaryInteger<T>
     {
         int shift = Count<T>(count, site);
         T result = value << shift;
@@ -51,7 +51,7 @@ internal static class Number
         return result;
     }
 
-    internal static T Right<T>(T value, uint count, bool logical, uint site) where T : unmanaged, IBinaryInteger<T>
+    internal static T Right<T>(T value, uint count, bool logical, uint site) where T : struct, IBinaryInteger<T>
     {
         int shift = Count<T>(count, site);
         return logical ? value >>> shift : value >> shift;

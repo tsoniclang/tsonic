@@ -6,7 +6,7 @@ namespace Tsonic.Generated;
 
 // Convert on the owning dispatcher. Detached owners retain their disposal duty.
 internal sealed class Imported<T, Policy> : Execution<T, Policy>
-    where T : unmanaged where Policy : struct, ReleaseItem<T>
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
     internal async Task<T> Receive<U>(Native<U> wait, Func<U, T> convert, bool fails)
     {
@@ -22,7 +22,7 @@ internal sealed class Imported<T, Policy> : Execution<T, Policy>
     }
 }
 
-internal partial struct Job<T, Policy> where T : unmanaged where Policy : struct, ReleaseItem<T>
+internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
 {
     internal static Job<T, Policy> Import<U>(Task<U> operation, Func<U, T> convert, bool fails, Action<U>? dispose = null)
     {

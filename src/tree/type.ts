@@ -25,7 +25,7 @@ export class Type implements ImplicitlyCopyable {
     retained: boolean;
     moveOnly: boolean;
     copyMethod(): boolean { return this.borrowed || this.address || (!this.moveOnly && !this.indirect && !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"); }
-    storage(): boolean { if (this.address || this.borrowed) return false; return this.keyword === "Binding" || this.handle !== "" || this.table || this.retained || this.indirect || this.block; }
+    storage(): boolean { if (this.address || this.borrowed) return false; return this.keyword === "Binding" || this.table || this.retained || this.indirect || this.block; }
     erased: boolean;
     indirect: boolean;
     separate: boolean;

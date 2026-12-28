@@ -7,7 +7,7 @@ import { kindAbsence, kindString } from "@types/domains/domains";
 import { clrHandle } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import type { Routine } from "../../tree/routine.js";
-import { Reference, TextCall } from "../../tree/expression.js";
+import { TextCall } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { whole } from "../slots/operand.js";
 
@@ -38,7 +38,6 @@ export function unknownCall(shapes: Shapes, rows: Body, call: Call, target: Buil
     if (name !== "Absent") {
         let input = whole(shapes, rows.taken(rows.at(call.inputs, 0)));
         if (input === null) return null;
-        if (is<Reference>(input) && (name === "WrapText" || name === "WrapHandle")) input.take = true;
         expression.arguments.add(move(input));
     }
     const type = routine.slots[slot.position].type;

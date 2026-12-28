@@ -145,12 +145,13 @@ export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boole
     for (let i: uint32 = skipFirst ? 1 : 0; i < row.parts.count; i += 1) {
         const part = rows.taken(rows.at(row.parts, i));
         let value = whole(shapes, part);
+        let text = is<TextLiteral>(value);
         if (is<Reference>(value)) {
             if (!is<Id<Slot>>(part)) return null;
             const kind = program.types.kind(rows.slot(part).type);
-            value.take = kind.same(kindString);
+            text = kind.same(kindString);
             if (decimal(program, rows, part) && call.integerAt === null) call.integerAt = call.arguments.count;
-            else if (!value.take) direct = false;
+            else if (!text) direct = false;
             call.brain.add(kind.same(kindBFloat16));
         } else if (is<Literal>(value)) {
             direct = false;
@@ -158,16 +159,9 @@ export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boole
         }
         else if (is<TextLiteral>(value)) call.brain.add(false);
         else return null;
-        if (call.arguments.count === 0 && i + 1 === row.parts.count &&
-            (is<TextLiteral>(value) || (is<Reference>(value) && value.take))) {
-            let single = new Assign(row.result.position, move(value));
-            single.install = true;
-            return move(single);
-        }
+        if (call.arguments.count === 0 && i + 1 === row.parts.count && text) return new Assign(row.result.position, move(value));
         call.arguments.add(move(value));
     }
     if (!direct) call.integerAt = null;
-    let assign = new Assign(row.result.position, move(call));
-    assign.install = true;
-    return move(assign);
+    return new Assign(row.result.position, move(call));
 }

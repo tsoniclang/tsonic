@@ -1,36 +1,50 @@
+#nullable enable
+
 namespace Tsonic.Generated;
 
-// Each live handle holds a strong claim. A Data loan ends before the
-// handle is released. LastValue is reserved for the final cleanup path.
-internal struct Shared<T, Policy> : StoredValue<Shared<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
+// Only a last-owner effect needs a count. Plain shared values have
+// one reference to a cell whose field remains stable during collection.
+internal readonly struct Shared<T> where T : struct
+{
+    private sealed class Cell(T value)
+    {
+        internal T Value = value;
+    }
+
+    private readonly Cell cell;
+    internal Shared(T value) => cell = new(value);
+    internal ref T Data => ref cell.Value;
+    internal bool Same(Shared<T> other) => cell == other.cell;
+}
+
+internal sealed class Counted<T>(T value, bool cross) where T : struct
+{
+    internal Count Strong = new();
+    internal readonly bool Cross = cross;
+    internal T Value = value;
+    internal bool Keep() => Strong.Keep(Cross);
+}
+
+internal struct Shared<T, Policy> : StoredValue<Shared<T, Policy>>
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
     public static Shared<T, Policy> Duplicate(Shared<T, Policy> value) => value.Copy();
     public static void Release(ref Shared<T, Policy> value) => value.End();
 
-    // Strong and weak claims keep the native control block alive until its last release.
-    private unsafe Block<T>* block;
+    private Counted<T>? cell;
 
-    internal unsafe Shared(Block<T>* owned) => block = owned;
-    internal static Shared<T, Policy> Create(T value, bool cross) { unsafe { return new(Block<T>.Create(value, cross)); } }
-
-    internal readonly ref T Data { get { unsafe { return ref block->Value; } } }
-    internal readonly bool Cross { get { unsafe { return block->Cross; } } }
-    internal readonly bool Same(Shared<T, Policy> other) { unsafe { return block == other.block; } }
+    internal Shared(Counted<T> owned) => cell = owned;
+    internal static Shared<T, Policy> Create(T value, bool cross) => new(new Counted<T>(value, cross));
+    internal readonly ref T Data => ref cell!.Value;
+    internal readonly bool Same(Shared<T, Policy> other) => cell == other.cell;
 
     internal readonly Shared<T, Policy> Copy()
     {
-        unsafe { block->Strong.Keep(block->Cross); }
+        if (!cell!.Keep()) throw new System.InvalidOperationException("Copy after last owner");
         return this;
     }
 
-    internal readonly Weak<T, Policy> Weaken()
-    {
-        unsafe
-        {
-            block->Weak.Keep(block->Cross);
-            return new Weak<T, Policy>(block);
-        }
-    }
+    internal readonly Weak<T, Policy> Weaken() => new(cell!);
 
     internal Shared<T, Policy> Take()
     {
@@ -45,28 +59,19 @@ internal struct Shared<T, Policy> : StoredValue<Shared<T, Policy>> where T : unm
         this = next;
     }
 
-    // The final strong claim holds one implicit weak claim while the
-    // payload is being released, including across a pending child.
     internal bool BeginLast()
     {
-        unsafe
-        {
-            if (block != null && block->Strong.Last(block->Cross)) return true;
-            block = null;
-        }
+        if (cell != null && cell.Strong.Last(cell.Cross)) return true;
+        cell = null;
         return false;
     }
 
-    internal readonly ref T LastValue { get { unsafe { return ref block->Value; } } }
+    internal readonly ref T LastValue => ref cell!.Value;
 
     internal void FinishLast()
     {
-        unsafe
-        {
-            var old = block;
-            block = null;
-            Block<T>.DropWeak(old);
-        }
+        cell!.Value = default;
+        cell = null;
     }
 
     internal void End()
@@ -77,45 +82,10 @@ internal struct Shared<T, Policy> : StoredValue<Shared<T, Policy>> where T : unm
     }
 }
 
-// A weak claim protects the header only. Upgrade must acquire a strong
-// claim before any read of Value and cannot revive a zero count.
-internal struct Weak<T, Policy> : StoredValue<Weak<T, Policy>> where T : unmanaged where Policy : struct, ReleaseItem<T>
+// A weak descriptor holds the header. Only acquiring a positive count
+// permits access to the payload. The collector never decides visibility.
+internal readonly struct Weak<T, Policy>(Counted<T> cell)
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
-    public static Weak<T, Policy> Duplicate(Weak<T, Policy> value) => value.Copy();
-    public static void Release(ref Weak<T, Policy> value) => value.End();
-
-    private unsafe Block<T>* block;
-
-    internal unsafe Weak(Block<T>* owned) => block = owned;
-
-    internal readonly Weak<T, Policy> Copy()
-    {
-        unsafe { block->Weak.Keep(block->Cross); }
-        return this;
-    }
-
-    internal readonly Shared<T, Policy>? Upgrade() { unsafe { return block->Strong.Keep(block->Cross) ? new Shared<T, Policy>(block) : null; } }
-
-    internal Weak<T, Policy> Take()
-    {
-        var old = this;
-        this = default;
-        return old;
-    }
-
-    internal void Set(Weak<T, Policy> next)
-    {
-        End();
-        this = next;
-    }
-
-    internal void End()
-    {
-        unsafe
-        {
-            var old = block;
-            block = null;
-            Block<T>.DropWeak(old);
-        }
-    }
+    internal Shared<T, Policy>? Upgrade() => cell.Keep() ? new Shared<T, Policy>(cell) : null;
 }

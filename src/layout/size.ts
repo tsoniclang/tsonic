@@ -8,8 +8,8 @@ import type { Field, ClassLayout } from "@core/storage/layout";
 import { attrAlign } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindUnion } from "@types/domains/domains";
-import { identity, fieldAt, ownStruct } from "./class.js";
+import { kindGuard, kindUnion } from "@types/domains/domains";
+import { identity, fieldAt, ownStruct, platformOwner } from "./class.js";
 
 // Coexisting fields add. All payloads of a tagged union start at offset
 // zero, so only the largest arm and the tag occupy distinct places.
@@ -77,15 +77,18 @@ function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
     readonly placement: Uint32Vector;
+    readonly platformEnd: Uint32Vector;
     indices: Uint32Vector;
     aggregates: Type[];
 
-    constructor(program: Program) {
+    constructor(program: Program, selected: Selection) {
+        let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
         let pending: Measure[] = [];
         let sizes = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
+            if (!program.types.open(type) && (program.types.kind(type).same(kindGuard) || platformOwner(program, type))) platform.replace(i, 1);
             const source: borrow<ClassLayout | null> = program.classLayout(type);
             const marker = source === null ? null : program.attributes.find(source.origin, attrAlign);
             if (marker !== null && program.attributes.alignment(marker) > 8) flags.replace(i, 1);
@@ -94,6 +97,8 @@ export class ShapeTable {
             const type = new Id<TypeRow>(i);
             if (ownStruct(program, type)) measure(program, type, flags, sizes, pending);
         }
+        selected.contents.owned().spread(platform);
+        this.platformEnd = move(platform);
         this.placement = move(flags);
         this.indices = zeros(0);
         this.aggregates = [];

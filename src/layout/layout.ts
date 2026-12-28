@@ -42,7 +42,7 @@ export class Layout {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const row: borrow<ClassLayout | null> = program.classLayout(type);
-            if (nativeBlock(program.types.kind(type)) || separate(shapes, type) || (row !== null &&
+            if (nativeBlock(shapes, type) || separate(shapes, type) || (row !== null &&
                 (row.form.reference || wide(shapes, type) || platformOwner(program, type)))) own.replace(i, 1);
         }
         this.frames = new Frames(program, shapes.selected.bodies);
@@ -61,7 +61,7 @@ export class Layout {
     private container(this: mut<Layout>, program: Program, type: TypeId): boolean {
         if (program.types.kind(type).same(kindWeak)) return true;
         const recursive = this.releasing.group(type) !== null;
-        if (recursive && nativeBlock(program.types.kind(type)) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
+        if (recursive && nativeBlock(this.shapes, type) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
             const kind = program.types.kind(type);
             if (!blockKind(kind) && !kind.same(kindMap) && !kind.same(kindShared) && !kind.same(kindMutex)) return false;
             this.containers.add(type.position);

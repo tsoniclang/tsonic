@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace Tsonic.Generated;
 
 internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T>
-    where T : unmanaged where Policy : struct, ReleaseItem<T>
+    where T : struct where Policy : struct, ReleaseItem<T>
 {
     private readonly Park park;
     private bool offered;
@@ -73,7 +73,7 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
 
 // The CLR owns the iterator state. Only a wait in the generated body
 // can keep a move pending. That wait is registered on this Flow.
-internal abstract class AsyncIterator<T> : Flow, Source<T> where T : unmanaged
+internal abstract class AsyncIterator<T> : Flow, Source<T> where T : struct
 {
     private IAsyncEnumerator<T>? iterator;
     private ValueTask<bool> move;
@@ -149,7 +149,7 @@ internal abstract class AsyncIterator<T> : Flow, Source<T> where T : unmanaged
     }
 }
 
-internal sealed class Advance<T> : Gate where T : unmanaged
+internal sealed class Advance<T> : Gate where T : struct
 {
     private Cursor<T> cursor;
     private readonly Source<T> source;

@@ -11,14 +11,11 @@ export function createError(shapes: Shapes, rows: Body, operation: Call, read: b
     const result = operation.result;
     if (result === null || operation.inputs.count !== 1) return null;
     let value = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
-    if (is<Reference>(value)) value.take = !read;
-    else if (read || !is<TextLiteral>(value)) return null;
+    if (!is<Reference>(value) && (read || !is<TextLiteral>(value))) return null;
     let call = new TextCall(read ? "Read" : "Create");
     call.owner = "ErrorValue";
     call.arguments.add(move(value));
-    let assign = new Assign(result.position, move(call));
-    assign.install = true;
-    return move(assign);
+    return new Assign(result.position, move(call));
 }
 
 function member(built: BuiltIn): string | null {
@@ -40,7 +37,7 @@ export function resourceCall(shapes: Shapes, rows: Body, operation: Call, built:
         const type = routine.slots[slot.position].type;
         if (is<Reference>(source) && type.ownsElements()) source.take = true;
         let init = new Assign(slot.position, new CreateHandle(type, move(source)));
-        init.install = true;
+        init.install = type.storage();
         return move(init);
     }
     const name = member(built);
@@ -56,6 +53,6 @@ export function resourceCall(shapes: Shapes, rows: Body, operation: Call, built:
         call.optional = routine.slots[slot.position].type;
     }
     let assign = new Assign(slot === null ? null : slot.position, move(call));
-    assign.install = slot === null ? built.same(builtWeaken) : routine.slots[slot.position].type.storage();
+    assign.install = slot !== null && routine.slots[slot.position].type.storage();
     return move(assign);
 }

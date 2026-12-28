@@ -107,7 +107,11 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         return binding(value.local, value.armIndex, typeName(value.type), `S${value.concrete}`, argument);
     }
     if (is<Environment>(value)) return environment(symbols, value);
-    if (is<CreateHandle>(value)) return `${value.type.keyword}.Create(${operand(symbols, value.value)}, ${value.type.cross ? "true" : "false"})`;
+    if (is<CreateHandle>(value)) {
+        const input = operand(symbols, value.value);
+        if (value.type.handle === "Shared" && !value.type.retained) return `new ${value.type.keyword}(${input})`;
+        return `${value.type.keyword}.Create(${input}, ${value.type.cross ? "true" : "false"})`;
+    }
     if (is<PatternLiteral>(value) || is<TextLiteral>(value)) return operand(symbols, value);
     if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(symbols, value, site);
     if (is<OptionalElement>(value)) {

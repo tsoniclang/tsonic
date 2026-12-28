@@ -10,7 +10,7 @@ namespace Tsonic.Generated;
 internal static class Entry
 {
     internal static Task<T> Start<T, Policy>(Func<T> body, Action unstarted)
-        where T : unmanaged where Policy : struct, ReleaseItem<T>
+        where T : struct where Policy : struct, ReleaseItem<T>
     {
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
@@ -27,7 +27,7 @@ internal static class Entry
     }
 
     private static void Run<T, Policy>(Func<T> body, TaskCompletionSource<T> done)
-        where T : unmanaged where Policy : struct, ReleaseItem<T>
+        where T : struct where Policy : struct, ReleaseItem<T>
     {
         T result = default;
         bool owns = false;

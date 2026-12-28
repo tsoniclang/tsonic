@@ -142,7 +142,6 @@ export class Prefixes {
         const target = placeValue(shapes, code.body, work.place);
         let suffix = placeValue(shapes, code.body, source);
         if (target === null || suffix === null) throw new Error("Missing text extension location");
-        suffix.retain = true;
         routine.statements.add(new Extend(move(target), move(suffix), true, null, true));
         return true;
     }
@@ -190,7 +189,7 @@ export class Prefixes {
         if (!this.empty.has(id.position)) return false;
         if (is<Copy>(operation)) {
             let empty = new Assign(operation.result.position, new DefaultValue());
-            empty.install = true;
+            empty.install = routine.slots[operation.result.position].type.storage();
             routine.statements.add(move(empty));
         }
         return true;

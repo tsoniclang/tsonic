@@ -7,7 +7,7 @@ internal struct Count
 {
     private long value;
 
-    internal void Initialize() => value = 1;
+    public Count() => value = 1;
 
     // Increment only a live count. In particular, zero strong owners is irreversible.
     internal bool Keep(bool cross)
