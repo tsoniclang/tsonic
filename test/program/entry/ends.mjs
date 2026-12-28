@@ -18,6 +18,47 @@ export function retained(): () => int32 { const t = new Ticket(); return move(()
         assert.deepEqual(ids.map((_, i) => api.resultDuty(program, selection, i)), expected);
     }
 
+    test("selected environment work follows owned inputs and containers without weakening other ends", () => {
+        const api = client();
+        const program = compile({ "entry.ts": `
+            type Callback = () => int32;
+            type Box = { callback: Callback };
+            class Hook {
+                readonly f: Callback;
+                constructor(f: owned<Callback>) { this.f = move(f); }
+                @drop release(this: mut<Hook>): void {}
+            }
+            function one(): int32 { return 1; }
+            function apply(f: owned<Callback>): int32 { return f(); }
+            function keep(box: owned<Box>): void {}
+            function other(value: owned<Hook>): void {}
+            export function plain(): int32 { return apply(one); }
+            export function empty(): int32 { return apply((): int32 => 2); }
+            export function real(n: int32): int32 { return apply(move((): int32 => n)); }
+            export function given(f: owned<Callback>): int32 { return apply(move(f)); }
+            export function boxed(): void { keep({ callback: one }); }
+            export function hook(): void { other(new Hook(one)); }
+        ` });
+        const entries = [...api.programEntries(program)].map(row => row.name);
+        const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
+        function answer(names, owner = "apply", retain = false) {
+            const ids = names.map(name => entries.indexOf(name));
+            const selection = ids.length === 1 ? api.reachOf(program, ids[0]) : api.reachBoth(program, ...ids);
+            return [...api.selectedEnd(program, selection, all.indexOf(owner), retain)];
+        }
+        // Environment-free, work and failure for the type, whole-program work, selected work and failure.
+        for (const name of ["plain", "empty"]) {
+            assert.deepEqual(answer([name]), [true, false, false, true, false, false], name);
+            assert.deepEqual(answer([name], "apply", true), [true, true, false, true, true, false], name);
+        }
+        for (const group of [["real"], ["real", "plain"], ["plain", "real"], ["given"], ["given", "empty"]]) {
+            assert.deepEqual(answer(group), [false, true, true, true, true, true], group.join(", "));
+        }
+        assert.deepEqual(answer(["boxed"], "keep"), [false, false, false, true, false, false]);
+        assert.deepEqual(answer(["boxed", "real"], "keep"), [false, true, true, true, true, true]);
+        assert.deepEqual(answer(["hook"], "other"), [false, true, false, true, true, false]);
+    });
+
     test("access at arrow construction is independent of moving its captures", () => {
         const api = client();
         const program = compile({ "entry.ts": `

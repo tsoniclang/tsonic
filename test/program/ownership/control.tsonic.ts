@@ -161,7 +161,7 @@ export function storage(mode: string): boolean {
     if (mode === "type" || mode === "all") appendRow<Retained>(kept, type);
     if (mode === "place" || mode === "all") appendRow<Retained>(kept, place);
     if (wholeEnd(code, a) !== null || wholeEnd(code, pick) !== null) return false;
-    const actions = new Actions(program, code, kept);
+    const actions = new Actions(program, code, kept, null);
     const flags = new Flags(code, actions);
     const needed = mode !== "none";
     if (actions.work(a) !== needed || actions.work(pick) !== needed) return false;
@@ -187,7 +187,7 @@ export function afterClear(old: boolean): boolean {
     const never = facts.actions.at(new Id<Action>(0)).failure;
     facts.actions.add(new Action(scope, new Select(f, new Id<Action>(0), null), null, never, empty));
     const code = new Verified(ticketBody(), move(facts));
-    const flags = new Flags(code, new Actions(program, code, createList<Retained>()));
+    const flags = new Flags(code, new Actions(program, code, createList<Retained>(), null));
     const changes = flags.changes(at);
     let presence = old;
     let result = true;

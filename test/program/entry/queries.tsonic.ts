@@ -1,5 +1,5 @@
 import { Id } from "../../../src/base/identity/id.js";
-import type { Uint32Vector } from "../../../src/base/identity/uint32-vector.js";
+import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { terminalForm } from "../../../src/core/bodies/function.js";
 import { ClosingBody, Raising } from "../../../src/core/bodies/ways.js";
@@ -27,6 +27,8 @@ import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { ById, ByName, type Choice, select, Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { project, type Retained } from "../../../src/program/targets/control/releases.js";
+import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
 import { frameBody, Frames, makerOf } from "../../../src/program/targets/control/frames.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
@@ -211,6 +213,36 @@ export function reachedExternals(selection: Selection): uint32 {
         if (rowAt(selection.demand, i).reason === "External") count += 1;
     }
     return count;
+}
+
+// The first argument of the named owner is released at the end of the body.
+export function selectedEnd(program: Program, selection: Selection, instance: uint32, retain: boolean): List<boolean> {
+    const id = new Id<InstanceKey>(instance);
+    const type = program.input(program.at(program.instance(id).signature.inputs, 0)).type;
+    const code = selection.bodies.code(program, instance);
+    let own = zeros(program.types.count());
+    let kept = createList<Retained>();
+    if (retain) {
+        own.replace(type.position, 1);
+        appendRow<Retained>(kept, type);
+    }
+    const releasing = new Releasing(program, selection, own);
+    const conservative = project(program, selection.bodies, instance, kept);
+    const selected = project(program, selection, instance, kept);
+    let result = createList<boolean>();
+    appendRow(result, selection.environmentFree(type));
+    appendRow(result, releasing.has(type));
+    appendRow(result, releasing.throws(type));
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const action = new Id<Action>(i);
+        const work = code.action(action).work;
+        if (!is<RunEnd>(work) || !code.release(work.step).type.same(type)) continue;
+        appendRow(result, conservative.work(action));
+        appendRow(result, selected.work(action));
+        appendRow(result, selected.fails(action));
+        return move(result);
+    }
+    throw new Error("Missing owner end");
 }
 
 export function arrowAccess(program: Program, instance: uint32): string {

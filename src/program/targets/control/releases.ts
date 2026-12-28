@@ -6,8 +6,9 @@ import type { SlotId } from "../../../core/storage/slot.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { type borrow, is, type uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { BodyList } from "../../rows/body-list.js";
+import { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
+import type { Selection } from "../selection/selection.js";
 import { Actions, type Retained } from "./exits.js";
 import { Flags } from "./flags.js";
 import { Regions, type Region } from "./regions.js";
@@ -35,9 +36,11 @@ export class Projection {
     private readonly bits: Flags;
     private readonly regions: Regions;
 
-    constructor(program: Program, bodies: BodyList, body: uint32, retained: List<Retained>) {
+    constructor(program: Program, scope: BodyList | Selection, body: uint32, retained: List<Retained>) {
+        const bodies: borrow<BodyList> = is<BodyList>(scope) ? scope : scope.bodies;
         const code = bodies.code(program, body);
-        this.actions = new Actions(program, code, retained);
+        if (is<BodyList>(scope) || !scope.index.body(body)) this.actions = new Actions(program, code, retained, null);
+        else this.actions = new Actions(program, code, retained, scope);
         this.bits = new Flags(code, this.actions);
         this.regions = new Regions(code, this.actions, this.bits);
     }
@@ -51,6 +54,6 @@ export class Projection {
     region(scope: ScopeId): borrow<Region | null, this> { return this.regions.at(scope); }
 }
 
-export function project(program: Program, bodies: BodyList, body: uint32, retained: List<Retained>): Projection {
-    return new Projection(program, bodies, body, retained);
+export function project(program: Program, scope: BodyList | Selection, body: uint32, retained: List<Retained>): Projection {
+    return new Projection(program, scope, body, retained);
 }

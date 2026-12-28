@@ -239,6 +239,11 @@ class Parts {
     }
 }
 
+// Local effects before ownership propagation. Each level includes the previous duty.
+const finishOnly: uint32 = 1;
+const visibleEnd: uint32 = 2;
+const failingEnd: uint32 = 3;
+
 class Duties {
     direct: Uint32Vector;
     finish: Uint32Vector;
@@ -281,7 +286,9 @@ class Duties {
         }
         // Keep the local seeds before unselected implementations or captures can contribute.
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (this.finish.at(i) !== 0 || this.visible.at(i) !== 0) this.direct.replace(i, 1);
+            if (this.failures.at(i) !== 0) this.direct.replace(i, failingEnd);
+            else if (this.visible.at(i) !== 0) this.direct.replace(i, visibleEnd);
+            else if (this.finish.at(i) !== 0) this.direct.replace(i, finishOnly);
         }
         parts.owned.spread(this.finish);
         parts.owned.spread(this.visible);
@@ -317,6 +324,8 @@ export class TypeContents {
     functions(type: TypeId): boolean { return this.found.functions.at(type.position) !== 0; }
     interfaces(type: TypeId): boolean { return this.found.interfaces.at(type.position) !== 0; }
     directDuty(type: TypeId): boolean { return this.duties.direct.at(type.position) !== 0; }
+    directVisible(type: TypeId): boolean { return this.duties.direct.at(type.position) >= visibleEnd; }
+    directFailure(type: TypeId): boolean { return this.duties.direct.at(type.position) === failingEnd; }
     finish(type: TypeId): boolean { return this.duties.finish.at(type.position) !== 0; }
     visible(type: TypeId): boolean { return this.duties.visible.at(type.position) !== 0; }
     hookThrows(type: TypeId): boolean { return this.duties.hooks.at(type.position) !== 0; }

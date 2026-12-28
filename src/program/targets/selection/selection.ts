@@ -15,6 +15,7 @@ import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../
 import { TypeNames } from "../../types/public-names.js";
 import { type Demand, DemandIndex } from "../../rows/demand.js";
 import { Dispatch } from "../dispatch.js";
+import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
 import { Context, Discovery, SelectedKernels } from "./demand.js";
 import { Paths, type ProviderIssue } from "./cycles.js";
@@ -85,6 +86,7 @@ export class Selection {
     readonly outside: Outside;
     readonly dispatch: Dispatch;
     readonly failures: Failures;
+    readonly ends: SelectedEnds;
     readonly names: TypeNames;
     readonly kernels: SelectedKernels;
     readonly attributes: List<uint32>;
@@ -112,6 +114,7 @@ export class Selection {
         const outside = new Outside(program, bodies, contents, index, providers === null ? null : providers.driver);
         const dispatch = new Dispatch(program, bodies, index);
         this.failures = new Failures(program, bodies, index, dispatch, outside);
+        this.ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
         this.dispatch = move(dispatch);
         this.obligations = duties(program, bodies, contents, index, outside);
         this.loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
@@ -123,6 +126,7 @@ export class Selection {
         this.entries = move(entries);
     }
 
+    environmentFree(type: TypeId): boolean { return this.ends.environmentFree(type); }
     hasDuty(type: TypeId): boolean { return this.obligations.at(type.position) !== 0; }
 }
 
