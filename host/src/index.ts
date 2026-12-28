@@ -2,6 +2,7 @@ import { Id } from "@base/identity/id";
 import { neverFails } from "@core/bodies/verified";
 import { type uint32, type owned, type mut, move, invalidRange, isUint32 } from "@platform/core";
 import { type List, appendRow, createList } from "@platform/list";
+import { failurePlan, type FailurePlan } from "@program/targets/selection/failure";
 import type { Program } from "@program/rows/program";
 import { textOfType } from "@program/types/type-text";
 import type { PassingMode, TypeId, TypeRow } from "@types/rows/type-rows";
@@ -165,4 +166,38 @@ export function checkedAliases(program: Program): List<NamedShape> {
         appendRow(result, new NamedShape(root.name, root.packageInstance, alias.name, alias.type.position));
     }
     return move(result);
+}
+
+export class FailureKind {
+    readonly name: string;
+    readonly id: uint32;
+
+    constructor(name: string, id: uint32) {
+        this.name = name;
+        this.id = id;
+    }
+}
+
+export class CheckedFailure {
+    readonly factory: uint32;
+    readonly report: uint32;
+    readonly detail: uint32;
+    readonly kinds: List<FailureKind>;
+
+    constructor(plan: FailurePlan) {
+        this.factory = plan.factory.position;
+        this.report = plan.report.position;
+        this.detail = plan.detail.position;
+        let kinds = createList<FailureKind>();
+        for (let i: uint32 = 0; i < plan.count(); i += 1) {
+            appendRow(kinds, new FailureKind(plan.name(i), plan.kind(i).position));
+        }
+        this.kinds = move(kinds);
+    }
+}
+
+export function checkedFailure(program: Program, instance: string, module: string, factory: string): CheckedFailure | null {
+    const plan = failurePlan(program, instance, module, factory);
+    if (plan === null) return null;
+    return new CheckedFailure(plan);
 }

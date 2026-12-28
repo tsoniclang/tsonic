@@ -13,8 +13,11 @@ const projection = await readFile(new URL("compiler/reader.d.ts", root), "utf8")
 // The bootstrap selects definitions of one target root. Create that root in
 // memory. The writer checkout is never edited or loaded as a separate compiler.
 const imports = `import { checkedOperations as projectEntries, checkedShape as projectShape,
-    checkedAliases as projectAliases, type NamedShape, type Operation, type Shape } from "./program-reader.js";`;
+    checkedFailure as projectFailure, type CheckedFailure, checkedAliases as projectAliases, type NamedShape, type Operation, type Shape } from "./program-reader.js";`;
 const exports = `
+export function checkedFailure(program: Program, instance: string, module: string, factory: string): CheckedFailure | null {
+    return projectFailure(program, instance, module, factory);
+}
 export function checkedAliases(program: Program): List<NamedShape> { return projectAliases(program); }
 export function checkedOperations(program: Program): List<Operation> { return projectEntries(program); }
 export function checkedShape(program: Program, index: uint32): Shape { return projectShape(program, index); }

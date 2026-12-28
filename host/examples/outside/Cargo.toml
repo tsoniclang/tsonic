@@ -1,0 +1,12 @@
+[package]
+name = "outside"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "out/rust/lib.rs"
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }

@@ -1,0 +1,10 @@
+{
+    "targets": {
+        "rust": {
+            "exports": {
+                "src/items.ts": ["transfer", "first", "selected", "limits", "requireName", "passField", "passFlag", "passSelection"],
+                "src/credits.ts": ["issue", "balance", "total", "retire", "distribute"]
+            }
+        }
+    }
+}

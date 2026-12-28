@@ -1,5 +1,5 @@
 import { resourceTypes } from "./resources.mjs";
-import { checkedAliases, checkedOperations, checkedShape } from "../dist/index.js";
+import { checkedAliases, checkedFailure, checkedOperations, checkedShape } from "../dist/index.js";
 
 function moduleName(name) {
     return name.endsWith(".ts") ? name.slice(0, -3).replaceAll("/", ".") : name;
@@ -95,6 +95,17 @@ function describe(key, entry, binding, read, symbols) {
         fails: binding.fails, call: "crate::" + binding.symbol };
 }
 
+function selectedFailure(program, options, read, operations) {
+    const source = options.failure;
+    const plan = options.detached ? options.detached.failurePlan :
+        source ? checkedFailure(program, source.instance, source.module, source.factory) : null;
+    if (plan == null) {
+        if (source || operations.some(row => row.fails)) throw Error("Missing checked failure plan");
+        return null;
+    }
+    return { plan, report: read(plan.report, "failure report"), detail: read(plan.detail, "failure detail") };
+}
+
 export function plan(program, manifest, options, lower) {
     if (manifest.start !== false && manifest.start !== "lib.rs") throw Error("Expected a Rust library");
     const source = graphSource(program, options.detached);
@@ -119,9 +130,7 @@ export function plan(program, manifest, options, lower) {
         symbols.add(item.symbol);
     }
     if (!options.development && issues.length) throw Error(issues.join("\n"));
-    const detail = options.detached?.failureDetail ?? options.failureDetail;
-    if (detail == null && operations.some(row => row.fails)) throw Error("Missing checked failure detail");
-    const failure = detail == null ? null : read(detail, "failure");
+    const failure = selectedFailure(program, options, read, operations);
     for (const owner of resources.values()) {
         if (!operations.some(row => row.key === owner.retire)) throw Error(owner.retire + " missing retirement");
     }

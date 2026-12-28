@@ -33,3 +33,11 @@ export interface NamedShape {
     readonly type: number;
 }
 export function checkedAliases(program: Program): readonly NamedShape[];
+
+export interface CheckedFailure {
+    readonly factory: number;
+    readonly report: number;
+    readonly detail: number;
+    readonly kinds: readonly { id: number, name: string }[];
+}
+export function checkedFailure(program: Program, instance: string, module: string, factory: string): CheckedFailure | null;
