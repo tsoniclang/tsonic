@@ -151,3 +151,14 @@ refusal, release the lock before dropping the unaccepted input. A live
 worker can still take the job if an additional worker cannot start.
 The shared driver owns delivery of results and its timer. Native executor
 storage contains only slots and their reverse publication order.
+
+## Target source and native traits
+
+Use the shared language names Clone, Copy, Send and Sync in the Tsonic
+sources of the writer and in the Tsonic input of examples. Use replace
+from lang:storage. The platform core binding exposes the same Copy as
+the compiler. A move needs no capability bound. These changes concern
+Tsonic name resolution only. Native declarations, native trait paths and
+the Mojo strings printed by the writer keep the names of their Mojo
+traits, including Movable, Copyable and ImplicitlyCopyable. A source
+compiled by a pinned seed uses the vocabulary of that seed.
