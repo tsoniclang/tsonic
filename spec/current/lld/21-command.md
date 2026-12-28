@@ -290,7 +290,7 @@ For Rust and Mojo also stage this entry in the same wrapper's `package.json` und
     "module": "common:executor/loop", "enter": "enter", "stop": "stop",
     "port": "port", "post": "post", "run": "run",
     "current": "current", "subscribe": "subscribe", "cancel": "cancel",
-    "microtask": "microtask", "uncaught": "uncaught"
+    "microtask": "microtask", "uncaught": "uncaught", "worker": "worker"
 }
 ```
 
