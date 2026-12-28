@@ -162,3 +162,13 @@ Tsonic name resolution only. Native declarations, native trait paths and
 the Mojo strings printed by the writer keep the names of their Mojo
 traits, including Movable, Copyable and ImplicitlyCopyable. A source
 compiled by a pinned seed uses the vocabulary of that seed.
+
+## Thread retirement
+
+The pthread registry owns closing admission and draining thread cells.
+Pair each cell with its consuming end. Keep the last failure while
+popping every cell, and clear the key before handing the result back.
+A dedicated job replaces its previous outcome on retirement failure
+before notifying join. The initial thread applies this same precedence
+before reporting. The native entry of a worker with no joiner and the
+pthread destructor of a foreign thread can report only the final outcome.
