@@ -29,10 +29,18 @@ or GC reachability test decides a language end.
   for region joins. Launch one void job on a fresh thread. The binding
   retains the unaccepted job on start failure. Join waits once or
   disposal detaches. Results, including detached results, live only in
-  the ets shared slot. For pooled work submit the owned Action once
-  through Task.Run and return void on acceptance. The ets job owns
-  completion, including failure. Both submission paths receive callbacks
-  with fresh executor evidence. No caller executor crosses the handoff.
+  the ets shared slot. For pooled work the package owns up to four
+  background threads so a job can block without occupying a CLR pool
+  thread. Keep one FIFO queue, the worker count and the idle count under
+  one monitor. Start one worker on demand when queued work already
+  covers every idle worker. Refuse on start failure only if no worker
+  exists. Enqueue the owned Action once, wake one waiter and return void.
+  Run each job outside the monitor. The ets job owns completion,
+  including failure. Each job receives fresh executor evidence. Thread
+  slots survive between jobs. Only the worker's outer finally retires
+  them on exit. Shared part 9 requires a scoped group to join every
+  worker and propagate the first failed join in registration order,
+  replacing any body failure.
 * WordAccess.cs supplies the full memory fence and safe layout queries.
   Keep volatile access in the raw source using Volatile at the exact
   integer width. Use the existing U3 proof for a naturally aligned live

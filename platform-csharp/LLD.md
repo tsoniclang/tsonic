@@ -506,7 +506,7 @@ is required. See common LLD-crypto §6 for the lock and drop rules.
 
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the CLR thread pool.
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. Pooled jobs use the [package workers](LLD-services.md#16-platform-files-under-the-public-contracts).
 
 Use the ordinary bindings of shared part 14 §4 for the operations
 of shared part 9 §§6–7. Bind Group, scope, Lock and WaitSet to
@@ -516,8 +516,8 @@ author supplies the bounded parameter contract. No name implies a role.
 The scope body has a fresh token for one synchronous invocation. The
 token accepts one owned environment per launch, preserving any loans
 until the enclosing call joins. Join all registered workers in registration
-order on both exits. The last escaping join failure in that order replaces any
-preceding failure of the body or another join. Never detach a bounded job. Tsonic.Native.ScopeBody<Group>
+order on both exits. The first failed join in that order replaces any
+failure of the body. Later joins cannot replace it. Never detach a bounded job. Tsonic.Native.ScopeBody<Group>
 lends the token for the call. Reserve space before BoundedJob.Start
 transfers the job and returns its one join action.
 
