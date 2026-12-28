@@ -1016,3 +1016,20 @@ needs sendmsg. Network send uses send or sendto with a read slice.
 Both retain the original length and permit no kernel write. A worker
 operation with an empty list can use send with the same retry and
 SIGPIPE handling and no control buffer.
+
+### S1.3. Interface and file watch indices
+
+Use language Map and Set for the name to index mapping in interfaces
+and the two watch maps, retired identifiers and scan membership. Every
+key here is a text or integer. Keep observation order in lists. An
+entry owns the subscription. Borrow it on a read, replace its children
+through the live indexed place, and take it once on removal. Preserve
+ESTALE for a missing directory or reused identifier. Check repeated
+interface names, same-path replacement, recursive detach and late
+IN_IGNORED.
+
+Read the Linux event header by copying exactly the checked prefix
+into one initialized aligned inotify_event cell. No typed read over
+a potentially unaligned byte list. Validate the announced length
+before reading a name. Keep capacity growth and one-event reads as
+in §W1. Test a header alone, a truncated name and successive events.
