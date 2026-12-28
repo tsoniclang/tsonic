@@ -177,6 +177,19 @@ lock. Eviction removes the oldest entry first. Destruction drains all
 remaining entries. The pool belongs to the program or its agent. Pool
 selection and checkout do not need new native support.
 
+In turns, a pending connection, lookup or read can lose its result to
+cancellation, a failed wake or the failure of a task being closed. A
+successful contender moves its value into a one-element list before
+signalling in finally. A list holds only values that can be released
+without an explicit finish. Check that requirement at the actual element
+type. Preserve a successful null as an element. Transfer the list with
+the task result. Take its only value after the waiting scope has released
+its registrations and losing tasks. No result is copied. A failed task
+still signals and delivers the original failure through its await.
+
+Test both winning orders, cancellation before and during the wait,
+a failed operation, nullable data and one release of a discarded result.
+
 ### 6.3. Contract records
 
 The selected platform:network/types defines the following data. Each
