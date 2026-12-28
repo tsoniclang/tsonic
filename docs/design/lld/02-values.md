@@ -318,3 +318,11 @@ A truth value in an `Atomic` is a `UInt8`, because Mojo changes only numbers in 
 | owners, weak owners and locks, including eight jobs and a separate run with the thread checker | runtime `shared` |
 
 Check singleton union substitutions with and without absence, invalid tags, aligned native arms, repeated field ids, growth from the same list, and an intervening failing end. Verify retained capacity after both successful and failing recursive clear. Check repeated eligible text extension for linear total work.
+
+### Integer magnitude for BFloat16
+
+Convert the unsigned magnitude to the working unsigned scalar with
+`cast[Word.dtype]()` before rounding. Word is UInt128 for a 128-bit
+input and UInt64 for every narrower input. This preserves every bit
+of the magnitude, including the magnitude of a signed minimum.
+Apply the sign separately after rounding as before.
