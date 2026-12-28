@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
-using System.Threading.Tasks;
+using System.Threading;
 using Tsonic.Native;
 
 namespace Tsonic.Platform;
@@ -16,9 +16,61 @@ public static class Threads
         return worker;
     }
 
-    // LLD §16. The submitted ets job owns completion and its fresh
-    // executor. A pool job cannot retire the worker thread's slots.
-    public static void submit(Action job) => _ = Task.Run(job);
+    private static readonly Queue<Action> jobs = new();
+    private static int workers;
+    private static int idle;
+
+    public static void submit(Action job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        lock (jobs)
+        {
+            if (workers < 4 && jobs.Count >= idle)
+            {
+                try
+                {
+                    var worker = new Thread(Work) { IsBackground = true };
+                    if (ExecutionContext.IsFlowSuppressed()) worker.Start();
+                    else using (ExecutionContext.SuppressFlow()) worker.Start();
+                    workers++;
+                }
+                catch (Exception) when (workers != 0)
+                {
+                    // An existing worker can still take this job.
+                }
+            }
+            jobs.Enqueue(job);
+            Monitor.Pulse(jobs);
+        }
+    }
+
+    private static Action Take()
+    {
+        lock (jobs)
+        {
+            while (jobs.Count == 0)
+            {
+                idle++;
+                try { Monitor.Wait(jobs); }
+                finally { idle--; }
+            }
+            return jobs.Dequeue();
+        }
+    }
+
+    // LLD §16. The ets job owns completion. Slots belong to the worker.
+    private static void Work()
+    {
+        try
+        {
+            while (true)
+            {
+                var job = Take();
+                job();
+            }
+        }
+        finally { Loop.endthread(); }
+    }
 
     public static void scope(ScopeBody<Group> body)
     {
@@ -46,13 +98,13 @@ public sealed class Group : Owner
         var pending = joins;
         if (pending is null) return;
         joins = null;
-        Exception? last = null;
+        Exception? first = null;
         foreach (var join in pending)
         {
             try { join(); }
-            catch (Exception error) { last = error; }
+            catch (Exception error) { first ??= error; }
         }
-        if (last is not null) ExceptionDispatchInfo.Capture(last).Throw();
+        if (first is not null) ExceptionDispatchInfo.Capture(first).Throw();
     }
 }
 
