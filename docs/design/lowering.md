@@ -147,3 +147,19 @@ An in-place check invokes its throwing fault helper once. For example `if (i >= 
 | WebAssembly | General binding missing | Separate module, memory and call boundary. SIMD library lanes alone give no instruction guarantee. |
 | Generators and callbacks | User and compiler | A retained pull iterator cannot become a push callback. |
 | await | User and compiler | Await of an already resolved promise still takes a microtask. |
+
+## 27. Synchronous requests
+
+Choose the native loop only for a dedicated internal iterator when the verified exits have no release of that slot and a failed request has no outer action to select. An exhaustive loop such as `for (const x of numbers(n)) sum += x` takes one step at a time. Never translate the loop to a callback. Keep explicit requests for a foreign source, pending close, early return with work, or a close that can replace a body failure. Use the existing request, delivery and close routes. No extra close follows exhaustion or a failed request.
+
+## 28. Waiting requests
+
+Keep the forms in [part 5](lld/05-tasks-and-threads.md#8-async-sequences). Wait once per request. Do not prefetch or add a promise round. Keep the first-request guard, the rejection edge and the specified choice of error when both the body and the close fail.
+
+## 34. Synchronous step objects
+
+Use a private iterator class for a counted pull with one yielding point. For example `for (let i:int32 = 0; i < n; i += 1) yield i` needs two scalar fields. The factory stores the start and limit. It executes no user body. A request returns the current value and advances the private position. The guard proves the increment fits. The step is total and unobservable except on the next request. Exhaustion is permanent. A return stores the limit as the position, making even an unopened iterator exhausted. Return a fresh result for every request and close. The computed method `[Symbol.iterator]()` returns the receiver. No public string can designate this method. Reserve Symbol in generated scopes.
+
+Read the suspension facts at Start and Yield with `Verified.frame(start)`. Both need a single request delivery, no pending wait or outstanding work, and an empty route to the closer. Only Yield can have the ready item. Require exactly the input and induction places that the two frames keep, with no partial owner, address or supporting loan. The live set after Yield includes the counter. Do not derive a second live set. Match the lexical initialization, P24 loop guard, direct delivery of the counter, unit step and completion on the verified body before writing it. Share the counter proof with exact array builds. No speculative emission.
+
+Keep a generator for waits, delegation, other live places, extra work, arbitrary control or any delivery or close this form cannot carry. Use the ordinary iterator convention for both representations. Storing and passing the object must preserve position, independent instances and early close. Measure these uses separately from an immediate loop.

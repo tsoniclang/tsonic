@@ -35,7 +35,7 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `src/emit/adapters` | generation of reusable functions for the boundary of a type | `src/emit/frame`, `src/emit/releases`, `src/emit/values` | `helper.ts` | 2, 4 | `test/output/emit/adapters` |
 | `src/emit/slots` | slot storage, declaration blocks and assignment destinations | `src/emit/adapters`, `src/emit/frame`, `src/emit/values` | `homes.ts`, `plan.ts`, `result.ts`, `variable.ts` | 3, 4 | `test/output/emit/slots` |
 | `src/emit/operations` | the statement sequence implementing a checked operation on values | `src/emit/adapters`, `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `growth.ts`, `parts.ts`, `transfer.ts` | 2, 4 | `test/output/emit/operations` |
-| `src/emit/control` | branching, completion and suspension of scopes | `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `closing.ts`, `control.ts`, `depth.ts`, `part.ts`, `scope.ts`, `suspend.ts` | 4, 5 | `test/output/emit/control` |
+| `src/emit/control` | branching, completion and suspension of scopes | `src/emit/frame`, `src/emit/releases`, `src/emit/slots`, `src/emit/values` | `closing.ts`, `control.ts`, `depth.ts`, `part.ts`, `scope.ts`, `step.ts`, `suspend.ts` | 4, 5 | `test/output/emit/control` |
 | `src/emit` | ordering operations within a body and assembling one output module | `src/emit/adapters`, `src/emit/control`, `src/emit/frame`, `src/emit/operations`, `src/emit/slots`, `src/emit/values` | `module.ts` | 4 | `test/output/emit` |
 | `src/project` | execution order, files, manifest and startup | — | `emission.ts`, `manifest.ts` | 1 | `test/selection` |
 | `src` | entry points available to a caller of the backend | — | `index.ts` | 1 | `test/selection` |
@@ -77,7 +77,7 @@ This is the complete inventory of source, command, build and example files, incl
 | `src` | `src/index.ts` |
 | `src/emit` | `src/emit/attributes.ts`, `src/emit/body.ts`, `src/emit/module.ts` |
 | `src/emit/adapters` | `src/emit/adapters/convert.ts`, `src/emit/adapters/helper.ts`, `src/emit/adapters/library.ts`, `src/emit/adapters/memory.ts`, `src/emit/adapters/table.ts` |
-| `src/emit/control` | `src/emit/control/closing.ts`, `src/emit/control/control.ts`, `src/emit/control/depth.ts`, `src/emit/control/part.ts`, `src/emit/control/scope.ts`, `src/emit/control/suspend.ts` |
+| `src/emit/control` | `src/emit/control/closing.ts`, `src/emit/control/control.ts`, `src/emit/control/depth.ts`, `src/emit/control/part.ts`, `src/emit/control/scope.ts`, `src/emit/control/step.ts`, `src/emit/control/suspend.ts` |
 | `src/emit/frame` | `src/emit/frame/closed.ts`, `src/emit/frame/expression.ts`, `src/emit/frame/frame.ts`, `src/emit/frame/link.ts`, `src/emit/frame/next.ts`, `src/emit/frame/source.ts`, `src/emit/frame/storage.ts` |
 | `src/emit/operations` | `src/emit/operations/build.ts`, `src/emit/operations/call.ts`, `src/emit/operations/closure.ts`, `src/emit/operations/compute.ts`, `src/emit/operations/growth.ts`, `src/emit/operations/list.ts`, `src/emit/operations/map.ts`, `src/emit/operations/parts.ts`, `src/emit/operations/transfer.ts` |
 | `src/emit/releases` | `src/emit/releases/chain.ts`, `src/emit/releases/flags.ts`, `src/emit/releases/handler.ts`, `src/emit/releases/release.ts`, `src/emit/releases/routes.ts`, `src/emit/releases/tails.ts`, `src/emit/releases/unwind.ts` |

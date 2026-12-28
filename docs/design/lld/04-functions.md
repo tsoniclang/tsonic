@@ -78,7 +78,7 @@ Use each reached row once at its own position, including when it produces no vis
 
 ## 3. Instances
 
-One binding per published instance. Use the public signature at the boundary and `Body.result` inside. Ordinary gives a function, Task an async function, Sequence a generator and AsyncSequence an async generator. Closure builds use the same forms except Constructor, excluded by P0 body form.
+One binding per published instance. Use the public signature at the boundary and `Body.result` inside. Ordinary gives a function, Task an async function, Sequence a factory or generator under [§34](../lowering.md#34-synchronous-step-objects) and AsyncSequence an async generator. Closure builds use the same forms except Constructor, excluded by P0 body form.
 
 **Constructor(receiver).** For native classes follow [lowering §§1–2](../lowering.md#1-private-classes). For plain data emit an ordinary function with just the declared arguments. `Begin` creates its owned result slot. It is not the JS `this` parameter. Keep this slot across internal catches and pending returns. No synthetic Complete. Successful delivery after the finalizers returns that object. Use the escape actions of P0 constructor delivery.
 

@@ -15,6 +15,7 @@ Walk reached operations and their checked actions. Keep the originating body, op
 | `tree/{expression,routine,statement}`, `printer/{code,module}` | native function forms, await, yield and iteration syntax |
 | `emit/body`, `emit/operations/{build,call,closure}`, `emit/control/suspend` | the body, the call site, immediate wait and background transfer |
 | `emit/control/closing` | distinguish generator requests, synchronous priming and unstarted async input ends |
+| `emit/control/step` | synchronous frame eligibility and direct iterator construction |
 | `emit/releases/{release,unwind}` | discharge the indicated owner, including an exceptional loss of a task |
 | `emit/adapters/convert`, `runtime/async/{library,iterable}.mjs` | observe an owned promise, convert an actual payload, release an abandoned result |
 | `project/{start,emission}`, `runtime/{catalog,files}` | await the entry directly, include only used helpers |
@@ -30,6 +31,7 @@ Use native promises and iterators. Include an observer or forwarding adapter onl
 | ordinary function returning a task | ordinary function returning the original promise |
 | async generator | unprimed `async function*` with the section 6 guard only for retained input ends |
 | synchronous generator with owned cleanup at Start | make a generator and advance it once to a first empty yield inside the cleanup region |
+| verified counted step of [§34](../lowering.md#34-synchronous-step-objects) | private iterator class and ordinary factory |
 | other synchronous generator | `function* name(…){…}` |
 
 For an ordinary function that hands back a promise, a synchronous throw stays a synchronous throw. An async function runs its prefix during the call. A throw from its body rejects the promise even before the first wait.
@@ -86,7 +88,7 @@ On unread loss mark closed, detach each duty before its checked end and execute 
 
 ## 7. Sequences
 
-A synchronous sequence uses a generator. Check done separately from value. For a retained input end at Start, prime exactly once at a private empty yield inside its protection, before the first user operation. That yield implements Start. It never becomes an item. A generator without such work needs no priming. Early close uses return once. If a body error and a synchronous close error must leave by the close error route, write the checked next loop with explicit close in finally. Do not silently use native for-of precedence.
+A synchronous sequence uses the [step form](../lowering.md#34-synchronous-step-objects) when eligible and a generator elsewhere. Use [§27](../lowering.md#27-synchronous-requests) for consumers. Check done separately from value. For a retained input end at Start, prime exactly once at a private empty yield inside its protection, before the first user operation. That yield implements Start. It never becomes an item. A generator without such work needs no priming. Early close uses return once. If a body error and a synchronous close error must leave by the close error route, write the checked next loop with explicit close in finally. Do not silently use native for-of precedence.
 
 A native yield starts with no escaping error. Return enters finally. The sequence contract covers `next` and `return`. Programs cannot rely on `throw` of a native generator. Leave the generator unwrapped. Use [part 4](04-functions.md#8-control-flow) for each transfer, including a failed end on close. No search from yield to enclosing handlers or loops.
 
