@@ -19,5 +19,23 @@
         "inputs": [
             {"keeps": true}
         ]
+    },
+    "uncaught": {
+        "thread": "program",
+        "requires": "nothing",
+        "reenters": true,
+        "fails": false,
+        "inputs": [
+            {"escapes": "no"}
+        ]
+    },
+    "microtask": {
+        "thread": "program",
+        "requires": "nothing",
+        "reenters": false,
+        "fails": true,
+        "inputs": [
+            {"keeps": true, "calls": ["later"], "accepts": "native"}
+        ]
     }
 }
