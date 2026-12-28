@@ -1,0 +1,83 @@
+[
+    {
+        "entry": "values/packed.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "files": {
+            "all": {
+                "headers.ts": "values/headers.ts"
+            }
+        }
+    },
+    {
+        "entry": "values/layout.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "js": "JS_PROVIDER",
+        "files": {
+            "all": {
+                "headers.ts": "values/headers.ts"
+            }
+        }
+    },
+    {
+        "entry": "values/wide.ts",
+        "expect": "pass",
+        "timeoutMs": 10000
+    },
+    {
+        "entry": "values/words.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "values/mapped.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "js": "JS_PROVIDER",
+        "files": {
+            "rust": {
+                "address.ts": "values/address/rust.ts",
+                "address.rs": "values/address/address.rs"
+            },
+            "csharp": {
+                "address.ts": "values/address/csharp.ts",
+                "Address.cs": "values/address/Address.cs"
+            },
+            "mojo": {
+                "address.ts": "values/address/mojo.ts",
+                "address.mojo": "values/address/address.mojo",
+                "__init__.mojo": "values/address/__init__.mojo"
+            },
+            "js": {
+                "address.ts": "values/address/js.ts"
+            }
+        }
+    },
+    {
+        "entry": "values/binding.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "files": {
+            "rust": {
+                "pairs.ts": "values/pairs/rust.ts",
+                "count.rs": "values/pairs/count.rs"
+            },
+            "csharp": {
+                "pairs.ts": "values/pairs/csharp.ts",
+                "Counts.cs": "values/pairs/Counts.cs"
+            },
+            "mojo": {
+                "pairs.ts": "values/pairs/mojo.ts",
+                "count.mojo": "values/pairs/count.mojo",
+                "__init__.mojo": "values/pairs/__init__.mojo"
+            },
+            "js": {
+                "pairs.ts": "values/pairs/js.ts",
+                "count.js": "values/pairs/count.js",
+                "count.d.ts": "values/pairs/count.d.ts"
+            }
+        }
+    }
+]
