@@ -2,16 +2,7 @@ type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 |
 
 declare class Packed<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {
     constructor(values: T[N], kind: uint8);
-    lane(index: uint32): T;
     lanes(): T[N];
-    ordered(): T;
-    plus(other: Packed<T, N>): T[N];
-    minus(other: Packed<T, N>): T[N];
-    times(other: Packed<T, N>): T[N];
-    multiplyAdd(multiplier: Packed<T, N>, addend: Packed<T, N>): T[N];
-    less(other: Packed<T, N>): uint8[N];
-    equal(other: Packed<T, N>): uint8[N];
-    choose(bits: uint8[N], other: Packed<T, N>): T[N];
     store(values: mut<Slice<T>>, start: uint32): void;
 }
 
@@ -21,14 +12,15 @@ declare function loaded<T extends Numeric, N extends comptime<uint32>>(
 declare function gathered<T extends Numeric, N extends comptime<uint32>>(
     values: Slice<T>, positions: uint32[N], kind: uint8
 ): T[N];
-declare function reordered<T extends Numeric, N extends comptime<uint32>>(values: T[N], positions: uint32[N]): T[N];
 
 function range(total: uint32, start: uint32, count: uint32): void {
     if (start > total || count > total - start) throw new Error("The vector exceeds the slice");
 }
 
 function indices<N extends comptime<uint32>>(sliceLength: uint32, elementPositions: uint32[N]): void {
-    if (!within<N>(elementPositions, sliceLength)) throw new Error("The position exceeds the slice");
+    for (const position of elementPositions) {
+        if (position >= sliceLength) throw new Error("The position exceeds the slice");
+    }
 }
 
 function activeRange(total: uint32, start: uint32, bits: Slice<uint8>): void {
@@ -40,11 +32,6 @@ function activeTail(total: uint32, start: uint32, bits: Slice<uint8>): void {
         if (bits[i] !== 0 && (start > total || i >= total - start)) throw new Error("The mask exceeds the slice");
     }
 }
-
-declare function within<N extends comptime<uint32>>(positions: uint32[N], count: uint32): boolean;
-declare function masked<T extends Numeric, N extends comptime<uint32>>(
-    source: Slice<T>, start: uint32, bits: uint8[N], fallback: T[N]
-): T[N];
 
 export function storage<T extends Numeric>(zero: T): uint8 {
     if (is<int8>(zero)) return 0;
@@ -88,8 +75,7 @@ export class Mask<N extends comptime<uint32>> implements Plain, ImplicitlyCopyab
     }
 
     get(index: uint32): boolean {
-        if (index >= N) return this.packed.lanes()[index] !== 0;
-        return unsafe(() => this.packed.lane(index)) !== 0;
+        return this.bytes()[index] !== 0;
     }
 
     any(): boolean { return this.count() !== 0; }
@@ -169,8 +155,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         const bits = mask.bytes();
         activeRange(source.count, start, bits);
-        const values = unsafe(() => masked<U, M>(source, start, bits, fallback.lanes()));
-        return new Vector<U, M>(values);
+        return unsafe(() => Vector.maskedLoadAt<U, M>(source, start, mask, fallback));
     }
 
     static maskedLoadAt<U extends Numeric, M extends comptime<uint32>>(
@@ -199,7 +184,10 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
 
     shuffle(positions: uint32[N]): Vector<T, N> {
         indices<N>(N, positions);
-        return new Vector<T, N>(unsafe(() => reordered<T, N>(this.lanes(), positions)));
+        const source = this.lanes();
+        let result = new T[N]();
+        for (let i: uint32 = 0; i < N; i += 1) result[i] = source[positions[i]];
+        return new Vector<T, N>(result);
     }
 
     shuffle(other: Vector<T, N>, positions: uint32[N]): Vector<T, N> {
@@ -216,8 +204,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     count(): uint32 { return N; }
 
     get(index: uint32): T {
-        if (index >= N) return this.packed.lanes()[index];
-        return unsafe(() => this.packed.lane(index));
+        return this.lanes()[index];
     }
 
     lanes(): T[N] {
@@ -227,9 +214,8 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     static [operators.add]<U extends Numeric, M extends comptime<uint32>>(
         left: Vector<U, M>, right: Vector<U, M>
     ): Vector<U, M> {
-        if (storage<U>(0) !== 9) return new Vector<U, M>(left.packed.plus(right.packed));
-        let a = left.packed.lanes();
-        const b = right.packed.lanes();
+        let a = left.lanes();
+        const b = right.lanes();
         for (let i: uint32 = 0; i < M; i += 1) a[i] += b[i];
         return new Vector<U, M>(a);
     }
@@ -237,9 +223,8 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     static [operators.subtract]<U extends Numeric, M extends comptime<uint32>>(
         left: Vector<U, M>, right: Vector<U, M>
     ): Vector<U, M> {
-        if (storage<U>(0) !== 9) return new Vector<U, M>(left.packed.minus(right.packed));
-        let a = left.packed.lanes();
-        const b = right.packed.lanes();
+        let a = left.lanes();
+        const b = right.lanes();
         for (let i: uint32 = 0; i < M; i += 1) a[i] -= b[i];
         return new Vector<U, M>(a);
     }
@@ -247,9 +232,8 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     static [operators.multiply]<U extends Numeric, M extends comptime<uint32>>(
         left: Vector<U, M>, right: Vector<U, M>
     ): Vector<U, M> {
-        if (storage<U>(0) !== 9) return new Vector<U, M>(left.packed.times(right.packed));
-        let a = left.packed.lanes();
-        const b = right.packed.lanes();
+        let a = left.lanes();
+        const b = right.lanes();
         for (let i: uint32 = 0; i < M; i += 1) a[i] *= b[i];
         return new Vector<U, M>(a);
     }
@@ -257,20 +241,18 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     static [operators.divide]<U extends Numeric, M extends comptime<uint32>>(
         left: Vector<U, M>, right: Vector<U, M>
     ): Vector<U, M> {
-        let a = left.packed.lanes();
-        const b = right.packed.lanes();
+        let a = left.lanes();
+        const b = right.lanes();
         for (let i: uint32 = 0; i < M; i += 1) a[i] /= b[i];
         return new Vector<U, M>(a);
     }
 
     multiplyAdd(multiplier: Vector<T, N>, addend: Vector<T, N>): Vector<T, N> {
-        if (storage<T>(0) === 9) return (this * multiplier) + addend;
-        return new Vector<T, N>(this.packed.multiplyAdd(multiplier.packed, addend.packed));
+        return (this * multiplier) + addend;
     }
 
     sum(): T {
-        if (storage<T>(0) !== 9) return this.packed.ordered();
-        const values = this.packed.lanes();
+        const values = this.lanes();
         let result: T = 0;
         for (let i: uint32 = 0; i < N; i += 1) result += values[i];
         return result;
@@ -281,7 +263,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     min(): T {
-        const values = this.packed.lanes();
+        const values = this.lanes();
         let result = values[0];
         for (let i: uint32 = 1; i < N; i += 1) {
             if (values[i] < result || values[i] !== values[i]) result = values[i];
@@ -290,7 +272,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     max(): T {
-        const values = this.packed.lanes();
+        const values = this.lanes();
         let result = values[0];
         for (let i: uint32 = 1; i < N; i += 1) {
             if (values[i] > result || values[i] !== values[i]) result = values[i];
@@ -299,19 +281,33 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     less(other: Vector<T, N>): Mask<N> {
-        return new Mask<N>(this.packed.less(other.packed));
+        const a = this.lanes();
+        const b = other.lanes();
+        let bits = new uint8[N]();
+        for (let i: uint32 = 0; i < N; i += 1) bits[i] = a[i] < b[i] ? 1 : 0;
+        return new Mask<N>(bits);
     }
 
     equal(other: Vector<T, N>): Mask<N> {
-        return new Mask<N>(this.packed.equal(other.packed));
+        const a = this.lanes();
+        const b = other.lanes();
+        let bits = new uint8[N]();
+        for (let i: uint32 = 0; i < N; i += 1) bits[i] = a[i] === b[i] ? 1 : 0;
+        return new Mask<N>(bits);
     }
 
     choose(mask: Mask<N>, other: Vector<T, N>): Vector<T, N> {
-        return new Vector<T, N>(this.packed.choose(mask.bytes(), other.packed));
+        let a = this.lanes();
+        const b = other.lanes();
+        const bits = mask.bytes();
+        for (let i: uint32 = 0; i < N; i += 1) {
+            if (bits[i] === 0) a[i] = b[i];
+        }
+        return new Vector<T, N>(a);
     }
 
     cast<U extends Numeric>(): Vector<U, N> {
-        const values = this.packed.lanes();
+        const values = this.lanes();
         let result = new U[N]();
         for (let i: uint32 = 0; i < N; i += 1) result[i] = converted<T, U>(values[i]);
         return new Vector<U, N>(result);
