@@ -503,6 +503,43 @@ export function run(stop: boolean): void {
     assert.match(ends("moved"), /^\++$/);
 });
 
+test("each position holder keeps one live text through a walk or keeps its ordinary representation", () => {
+    const program = compile(`
+export function count(s: string): uint32 {
+    let p: Position | null = s.start;
+    let n: uint32 = 0;
+    while (p !== null) { n += 1; p = p.next(); }
+    return n;
+}
+export function reverse(a: string, b: string): boolean {
+    let p: Position | null = b.end;
+    const q = a.start;
+    while (p !== null) { if (p.code !== null) return true; p = p.previous(); }
+    return q.code === null;
+}
+export function changed(a: string, b: string): boolean {
+    let s = a;
+    const p = s.start;
+    s = b;
+    return p.code === null;
+}
+export function join(a: string, b: string, select: boolean): boolean {
+    let p = a.start;
+    if (select) p = b.start;
+    return p.code === null;
+}
+function use(x: Position): boolean { return x.code === null; }
+export function called(a: string): boolean { const p = a.start; return use(p); }
+export function returned(a: string): Position { const p = a.start; return p; }
+export function captured(a: string): () => boolean { const p = a.start; return move((): boolean => p.code === null); }
+`);
+    const from = (name, slot = "p") => api.walkSource(program, body(program, name), slot);
+    assert.equal(from("count"), "s");
+    assert.equal(from("reverse"), "b");
+    assert.equal(from("reverse", "q"), "a");
+    for (const name of ["changed", "join", "called", "returned", "captured"]) assert.equal(from(name), null, name);
+});
+
 test("one observation permits presence without granting a new evaluation order", () => {
     const program = compile(`
 export function first(s: string, t: string): boolean { return s.find(t) !== null; }

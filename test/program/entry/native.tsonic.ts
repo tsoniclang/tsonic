@@ -4,6 +4,7 @@ import { selectWithProviders } from "../../../src/program/targets/selection/sele
 import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
 import { wholeEnd } from "../../../src/program/targets/control/releases.js";
 import { Test } from "../../../src/core/operations/compute.js";
+import { textWalks } from "../../../src/program/reads/text-walks.js";
 import { chain } from "../../../src/program/reads/chain.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -143,6 +144,20 @@ function called(slot: Slot, name: string): boolean {
     const written = slot.name;
     const text = written === null ? null : written.text;
     return text !== null && text === name;
+}
+
+export function walkSource(program: Program, body: uint32, name: string): string | null {
+    const code = new BodyList(program).code(program, body);
+    const walks = textWalks(program, code);
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const id = new Id<Slot>(i);
+        if (!called(code.body.slot(id), name)) continue;
+        const source = walks.source(id);
+        if (source === null) return null;
+        const written = code.body.slot(source).name;
+        return written === null ? null : written.text;
+    }
+    throw new Error("Missing holder");
 }
 
 // The operation that made what is in the slot with this name, or null.
