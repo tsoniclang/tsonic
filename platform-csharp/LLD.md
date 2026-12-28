@@ -509,8 +509,7 @@ failure. This ordinary .NET call needs no unsafe acknowledgement.
 Keep state, copying, updates and digest production in
 [the common engine](../common/LLD-crypto.md#6-selecting-the-engine).
 
-When the shared trusted thread claims become available, the common
-engine's C# selection owns IncrementalHash.CreateHash, AppendData,
+The common engine’s C# selection owns IncrementalHash.CreateHash, AppendData,
 Clone, GetCurrentHash and Dispose through ordinary CLR bindings.
 State alone asserts Unsafe<Sendable>. Each handle has one owner behind
 one mutex. No concurrent call or retained span is possible. A clone

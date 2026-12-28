@@ -1,57 +1,6 @@
+import { compress } from "./compress";
+import { largeBlocks } from "./wide";
 import { bigWord } from "./words";
-
-type Word = uint32 | uint64;
-
-function rotate<T extends Word>(x: T, n: uint32, width: uint32): T {
-    return (x >> n) | (x << (width - n));
-}
-
-// RFC 6234 sections 5 and 6. Each word has the width of the selected digest.
-function compress<T extends Word>(state: mut<T[8]>, words: mut<T[16]>, constants: Slice<T>): void {
-    const small = constants.count === 64;
-    const width: uint32 = small ? 32 : 64;
-    let a = state[0];
-    let b = state[1];
-    let c = state[2];
-    let d = state[3];
-    let e = state[4];
-    let f = state[5];
-    let g = state[6];
-    let h = state[7];
-    for (let i: uint32 = 0; i < constants.count; i += 1) {
-        const index = i & 15;
-        if (i >= 16) {
-            const x = words[(i - 15) & 15];
-            const y = words[(i - 2) & 15];
-            const s0 = rotate(x, small ? 7 : 1, width) ^ rotate(x, small ? 18 : 8, width) ^ (x >> (small ? 3 : 7));
-            const s1 = rotate(y, small ? 17 : 19, width) ^ rotate(y, small ? 19 : 61, width) ^ (y >> (small ? 10 : 6));
-            const prior = words[(i - 7) & 15];
-            words[index] += s0 + prior + s1;
-        }
-        const sum1 = rotate(e, small ? 6 : 14, width) ^ rotate(e, small ? 11 : 18, width) ^ rotate(e, small ? 25 : 41, width);
-        const sum0 = rotate(a, small ? 2 : 28, width) ^ rotate(a, small ? 13 : 34, width) ^ rotate(a, small ? 22 : 39, width);
-        const choose = (e & f) ^ (~e & g);
-        const majority = (a & b) ^ (a & c) ^ (b & c);
-        const first = h + sum1 + choose + constants[i] + words[index];
-        const second = sum0 + majority;
-        h = g;
-        g = f;
-        f = e;
-        e = d + first;
-        d = c;
-        c = b;
-        b = a;
-        a = first + second;
-    }
-    state[0] += a;
-    state[1] += b;
-    state[2] += c;
-    state[3] += d;
-    state[4] += e;
-    state[5] += f;
-    state[6] += g;
-    state[7] += h;
-}
 
 export function shaSmall(state: mut<uint32[8]>, bytes: Slice<uint8>): void {
     const constants: uint32[64] = [
@@ -73,8 +22,10 @@ export function shaSmall(state: mut<uint32[8]>, bytes: Slice<uint8>): void {
         0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
     ];
     let words = new uint32[16]();
-    for (let i: uint32 = 0; i < 16; i += 1) words[i] = bigWord(bytes, i * 4);
-    compress<uint32>(state, words, constants);
+    for (let start: uint32 = 0; start < bytes.count; start += 64) {
+        for (let i: uint32 = 0; i < 16; i += 1) words[i] = bigWord(bytes, start + i * 4);
+        compress<uint32>(state, words, constants);
+    }
 }
 
 export function initial(short: boolean): uint64[8] {
@@ -111,10 +62,5 @@ export function shaLarge(state: mut<uint64[8]>, bytes: Slice<uint8>): void {
         0x28db77f523047d84, 0x32caab7b40c72493, 0x3c9ebe0a15c9bebc, 0x431d67c49c100d4c,
         0x4cc5d4becb3e42b6, 0x597f299cfc657e2a, 0x5fcb6fab3ad6faec, 0x6c44198c4a475817
     ];
-    let words = new uint64[16]();
-    for (let i: uint32 = 0; i < 16; i += 1) {
-        const pos = i * 8;
-        words[i] = (uint64(bigWord(bytes, pos)) << 32) | uint64(bigWord(bytes, pos + 4));
-    }
-    compress<uint64>(state, words, constants);
+    largeBlocks(state, bytes, constants);
 }

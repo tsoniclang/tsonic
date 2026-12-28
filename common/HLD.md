@@ -18,6 +18,15 @@ Each package is its source tree. Keep one set of declarations, validation, publi
 
 Use the target's own supported operation when it has all required behavior. Otherwise compile the necessary shared ets into the program's own target. Choose once during compilation. Propagate a failure under the chosen contract. Expose no platform type through public signatures. A new primitive, unsafe operation, foreign binary or handwritten native file needs a separate core decision.
 
+### Incremental hashes
+
+Keep one bounded state per stream. A copy can receive different bytes.
+Reading a digest leaves the original state available for another update.
+A target can select a host engine only when it preserves these properties
+and the thread contract. The JavaScript target uses common state for
+streams and Node for complete messages. Only SHA-384 and SHA-512
+compression on JavaScript uses pairs of 32-bit halves internally. See [hash state](LLD-crypto.md#2-hash-state).
+
 ## Dependencies
 
 Use only the project's own libraries and the target owner's facilities. C# uses .NET and Microsoft packages. Rust uses std and approved Rust project crates. Mojo uses the Modular standard library. JavaScript uses Node. Review indirect dependencies separately. Do not include C libraries, @types/node or undici-types, including in tests.

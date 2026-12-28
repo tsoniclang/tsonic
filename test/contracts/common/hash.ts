@@ -191,7 +191,25 @@ function branchVectors(): void {
     throw new Error("algorithm");
 }
 
+// Fill a partial block, process a run of complete blocks and retain a new tail.
+function windows(): void {
+    let input: uint8[] = [];
+    for (let i: uint32 = 0; i < 773; i += 1) input.add(uint8((i * 31) & 255));
+    for (const name of ["md5", "sha1", "sha256", "sha384", "sha512"]) {
+        let state = new Engine(name);
+        state.update(input.slice(1, 14));
+        state.update(input.slice(14, 772));
+        let other = state.copy();
+        const expected = digest(name, input.slice(1, 772));
+        if (!timingSafeEqual(state.digest(), expected)) throw new Error(name + " window");
+        other.update(input.slice(772, 773));
+        if (!timingSafeEqual(other.digest(), digest(name, input.slice(1, 773)))) throw new Error(name + " tail");
+        if (!timingSafeEqual(state.digest(), expected)) throw new Error(name + " snapshot");
+    }
+}
+
 export function main(): void {
+    windows();
     branchVectors();
     comparison();
     nist();
