@@ -120,3 +120,13 @@ process owner across executor shutdown. Check simultaneous first use,
 distinct types and aliases, unused factories, recursion, failed creation
 and retry, release failure and repeated executors. The compiler owns the
 two required transfer bounds.
+
+## 6. Change of pointer element
+
+For the checked pointer.cast binding, use the closed element of the
+result Pointer and emit the safe NonNull cast on the receiver. There is
+no pointer arithmetic, load, allocation or runtime type test. Preserve
+the address, provenance and restrictions of the original pointer. The
+caller must establish validity and alignment for each subsequent unsafe
+access. Check a cast in both directions and an unrelated method of the
+same spelling. Shared enforces the Plain bounds.

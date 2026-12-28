@@ -206,6 +206,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       cargo.ts                what cargo metadata gives: packages, versions, features, places
       describe.ts             the answer to the shared compiler
       document.ts             the items of one crate, as rows
+      addresses.ts            native storage evidence and address alternatives of a signature
       forms.ts                the form of a type in Tsonic, and its conversion
       overloads.ts            what a function, a method or a constructor of Rust is in Tsonic
       homes.ts                the public path, the names and the ids of the declarations
