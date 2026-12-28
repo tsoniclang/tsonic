@@ -51,6 +51,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/cost/cost.test.mjs, with `cost/` | results and output checks for local and worker programs | |
 | test/architecture/declarations.test.mjs, test/architecture/dist.test.mjs | package declarations in `compiler/target.d.ts`, the initial and writable `test` flag, and whether `dist` matches the sources | |
 | test/command/exports.test.mjs | static resolution of defining bindings, stars, cycles and class methods | |
+| test/command/modules.test.mjs | written module requests, projections, installation identity and emitted calls | |
 | test/command/command.test.mjs | the cases in `command/contract` of `tsonic`, failures while writing, builds at the same time, limits of settings | |
 | test/command/declarations.test.mjs | library declarations, emitted calls and strict TypeScript clients through package and direct imports | |
 | test/command/command-js.test.mjs, with `command/` | the actual command, JSDoc on functions, parameters, fields and erased types, comment escaping, marker refusals, adjacent acknowledged and ordinary bounds checks with and without `--test`, and the JavaScript cases in `test/command/js`. The shared fault injector belongs to part 21 of the frontend. | |

@@ -26,6 +26,7 @@ The JS SIMD provider uses typed arrays and separate rounded operations. Memory a
 | libraries/inputs.mjs | the places of the inputs of one signature, and whether it can be called with the object that the output calls with | forms |
 | libraries/signatures.mjs | the calls of a function with several signatures | text of a module |
 | libraries/describe.mjs | the answer: modules, declarations, facts, links, omissions | the rules of the checker |
+| libraries/requests.mjs | matching a written declaration to one projected callable and retaining its conversions | file lookup policy |
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -635,3 +636,37 @@ callback, replacement or change to place or detail. Returning to a
 catch or crossing an await keeps that same mark. An unrelated error
 has its own mark. Check both results, the original origin and detail,
 a second error and a program with no reached provider.
+
+### Written functions in platform modules
+
+For each Program.moduleRequest, including a declaration with no call,
+give the reader the declaring package folder, the two names, the rules
+id and the original signature. Use the same request on both command
+hosts. Only the shared compiler can omit an inactive system arm.
+Keep archive rejection separate. A module request never asks for a
+companion file. An unused request checks its target but adds no import.
+
+Use the ordinary installed module lookup and TypeScript projection.
+Preserve the reader identity of each class before names are rendered.
+Compare ordered input access, result access and loan sources, callback
+signatures, array or slice, task, alternatives and numeric width.
+Compare a class by its checked external id and actuals. Never ask for
+a layout of an unused type. A fixed set of permitted arguments cannot
+be widened by writing a broader declaration.
+
+A reader parameter can bind once to a concrete type. Subsequent uses
+must agree. For open declarations require the same arity and match
+the declared parameter positions for the entire domain. Only the
+ordinary reader can open a native type parameter. Reject any unproved
+bound, access change, native conversion or ambiguity. The author's
+effect promises apply only to that declaration.
+
+Store the one selected operation and conversion tree under the written
+rules id. A reached application uses this binding through the ordinary
+provider path. Verify package content and the copy importable by the
+output as for any other import. Report a missing module, missing
+function, disagreement or ambiguity at the declaration. Never execute
+an installed package during selection. Check an unused bad request,
+aliases, wrong access, two installed copies, a concrete specialization,
+inconsistent generic arguments, normal imports beside requests,
+conversion and execution, and both reader transports.

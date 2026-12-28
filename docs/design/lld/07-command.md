@@ -16,6 +16,7 @@ package folder, even when several paths identify the same installation.
 | `target` | dispatch of command questions, including delegation of installed Tsonic packages to the shared `command/package/npm.ts` | the answers |
 | `settings` | `worker` and the call to the shared `readExports` | `output`, which every target has |
 | `describe`, `links` | one call for each word of a step | the form of the answer in JavaScript |
+| `projection` | declaration identity, types, input modes and result origins sent to the reader for module requests | TypeScript overload choice |
 | `maps` | the text of a source map ([part 9](09-source-maps.md#3-files-of-the-output)) | the mappings |
 | `manifest` | the fields of `manifest.json` and texts in it | what is exported |
 | `reader.mjs` | the reader on Node, including TypeScript and native module resolution | the calls of the frontend and the backend |
