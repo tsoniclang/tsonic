@@ -94,3 +94,18 @@ from rustdoc's evaluated integer before parsing at full width.
 Preserve the sign. Never evaluate a Rust expression in the reader.
 Check a renamed function alongside its type, an integer constant whose
 type is a native alias and the full unsigned 64-bit maximum.
+
+## 5. Target availability of standard traits
+
+The standard library document includes extension traits for other
+systems. In `libraries/homes.ts` follow the explicit module availability
+predicates of that document for the selected target. Interpret the
+documented Unix, Windows, target_os and target_vendor conditions against
+the rustdoc triple. Exclude the inactive module and its implementations
+from method selection in `libraries/shapes.ts` before checking competing
+signatures. Use the defining trait path to test availability and the
+public home to write the call. Keep genuinely competing methods and
+unresolved conditions subject to the usual ambiguity rule. Never
+infer support from the spelling of a method. Apply this rule only
+to the standard document. Check Unix extensions of Metadata, FileType
+and OpenOptions and the absence of competing WASI and Windows methods.

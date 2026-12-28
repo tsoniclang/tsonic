@@ -98,3 +98,22 @@ owner and the written site directly to the same ts0_io adapter as a
 fallible native call. Finish conversion exactly once before cleanup.
 Use the existing throw exit. Check renamed errors, unmarked lookalikes,
 missing acknowledgement, a real clock read and a failed system call.
+
+## 5. Promoted integer arguments and character buffers
+
+For a free C variadic function the reader may publish closed forms with
+only the fixed parameters or with one extra promoted C int on either
+supported system. The latter takes an int32 source value. Use distinct
+declaration ids and the same native symbol. `libraries/shapes.ts`
+combines the argument list with the selected record ranges.
+`libraries/overloads.ts` verifies the C ABI and carries the same safety
+requirement on every form. The caller must supply the exact number
+and promoted types required by the operation. Other trailing argument
+lists have no matching signature. Do not infer them from constants or
+add an argument for a missing one. Exercise both arities through the
+ordinary call adapter, including failure and a missing acknowledgement.
+
+For a mutable c_char range, `libraries/forms.ts` projects initialized
+uint8 storage. Its alignment and width agree on both supported targets.
+Use the existing byte pointer conversion at the call. A typed pointer
+stored in a field or returned from a call retains its native signedness.
