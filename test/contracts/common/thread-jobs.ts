@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Atomic } from "lang:threads";
 import { Sendable } from "lang:capabilities";
 import { once } from "lang:ownership";
 
