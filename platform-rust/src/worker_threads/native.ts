@@ -10,7 +10,7 @@ import {
     EINTR, EPIPE, EAGAIN, EWOULDBLOCK
 } from "libc";
 import { linux } from "../system/host";
-import { address } from "../pointers";
+import { address, readAddress } from "../pointers";
 import { adopt, Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
@@ -51,7 +51,7 @@ export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int
     const space = unsafe(() => CMSG_SPACE(bytes));
     let control = controlArea(space);
     let payload = unsafe(() => zeroed<iovec>());
-    payload.iov_base = unsafe(() => address<uint8>(data.slice(0)));
+    payload.iov_base = unsafe(() => readAddress<uint8>(data.slice(0)));
     payload.iov_len = uint64(data.count);
     let vector: iovec[1] = [move(payload)];
     let message = unsafe(() => zeroed<msghdr>());

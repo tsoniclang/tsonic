@@ -1,5 +1,6 @@
 {
     "Pointer": {"runtime": "pointer.Pointer", "category": "handle", "identity": true, "sendable": false, "shareable": false, "types": [{"takes": "any"}]},
+    "readAddress": {"runtime": "pointer.address", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Keep the view live and stationary, read only within it and allow no write or retention through this pointer or any derived address."}, "inputs": [{"escapes": "no"}]},
     "address": {"runtime": "pointer.address", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice."}, "inputs": [{"escapes": "no", "writes": ["none", "none"]}]},
     "heapAllocate": {"runtime": "pointer.heapAllocate", "types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "freeBlock": {"runtime": "pointer.freeBlock", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Return the original heap allocation once with its exact count and no future access."}, "inputs": [{}, {}]},

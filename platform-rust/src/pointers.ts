@@ -5,6 +5,7 @@ export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
     write(value: T): void;
 }
 
+export declare function readAddress<T extends Plain>(source: Slice<T>): Pointer<T>;
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
 export declare function heapAllocate<T extends Plain>(count: uint32): Pointer<T>;
 export declare function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
