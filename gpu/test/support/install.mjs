@@ -33,11 +33,14 @@ export async function nativeRecords(project, library) {
 }
 
 async function place(project, source) {
-    const { name, files, version } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
+    const { name, files, version, private: internal } = JSON.parse(await readFile(join(source, "package.json"), "utf8"));
     const destination = join(project, "node_modules", name);
     await mkdir(dirname(destination), { recursive: true });
     await mkdir(destination);
-    for (const path of ["package.json", "LICENSE", ...files]) {
+    const license = join(source, "LICENSE");
+    const origin = internal && !existsSync(license) ? join(source, "../LICENSE") : license;
+    await cp(origin, join(destination, "LICENSE"));
+    for (const path of ["package.json", ...files]) {
         await cp(join(source, path), join(destination, path), { recursive: true });
     }
     return { name, version };

@@ -11,7 +11,8 @@
     },
     "files": [
         "src",
-        "tsonic.json"
+        "tsonic.json",
+        "RFC7932-NOTICE.txt"
     ],
     "scripts": {
         "check:native": "node ../test/architecture/native-files.test.mjs",
