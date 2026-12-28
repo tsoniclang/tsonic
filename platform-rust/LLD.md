@@ -730,7 +730,7 @@ before waiting. Drop a failed attempt and permit a later retry.
 
 ### S2.5. Socket address extent and storage
 
-Use sun_path.slice(0).count for the fixed array extent in both
+Use sun_path.slice(0).len() for the fixed array extent in both
 directions. It comes from the selected libc declaration. Keep the
 header separate from the pathname and preserve a full abstract name.
 Check the terminator before copying a filesystem name.
@@ -832,7 +832,7 @@ In the free registration function on the calling thread hold one guard
 across open, drain, install and publication. Classify only read errors.
 Propagate creation, clone and installation errors unchanged. Save the
 previous action after install succeeds. Only the File passes to the
-endpoint. Restore as in §S4.1. Check the shared Sendable and Shareable obligations unchanged.
+endpoint. Restore as in §S4.1. Check the shared Send and Sync obligations unchanged.
 
 ### S2.7. Account records with bounded text
 
