@@ -6,7 +6,8 @@ this projection does not grant approval to add native source files.
 
 ## 1. Broker selection
 
-Request plan.executor once. Keep plan.broker's checked endpoint and
+Call plan.requestBroker once for the installed C# wrapper. The CLR
+retains scheduling. Do not request the common scheduling loop. Keep plan.broker's checked endpoint and
 wake handle types and its six instance identities. Select the single
 registration body readyWhile(port, writing, referenced). The two-input
 ready calls it like any other source caller. Anchor the other five
