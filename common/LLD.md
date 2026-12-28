@@ -1701,7 +1701,9 @@ spelling and a privileged version of a public operation play no role.
   in LLD-channels. A send owns T up to admission. Release only after
   unlocking. A wait never suspends with a guard. Process slots return
   Arc. Executor and thread slots return Rc. Keep common types out of
-  platform:loop. The provider reserves a slot per closed type and scope.
+  platform:loop. Reserve by scope and the constant uint32 token of the
+  closed type. The provider uses the caller's opaque Executor to identify
+  its executor scope. Keep elapsed idle time in the common broker.
   Dropping an uncommitted reservation aborts initialization and wakes
   waiters. Publication consumes the reservation once without failure.
   Store only an Allocation identity and one ets cleanup job. Clone the
@@ -1723,7 +1725,9 @@ spelling and a privileged version of a public operation play no role.
   ownership for executor data and atomic ownership only across threads.
   Use executor/driver.ts for the application entry. io.ts forwards leases
   to the provider. pointers.ts exposes bounded ranges with explicit
-  access conditions. Keep provider declarations in the corresponding
+  access conditions. platform:volatile owns mapped addresses, width,
+  alignment and volatile access. platform:words owns only fences.
+  Keep provider declarations in the corresponding
   platform-*/src files named by section 8. Native implementations stay
   with their target. No simulated missing service.
 * test/contracts/classes/cases.json records the executable, refusal,
