@@ -431,6 +431,11 @@ export at that resolved package instance and module. A public export,
 a name match elsewhere or the first matching class proves nothing.
 Keep the requested source out of application exports.
 
+Build a local Providers table in one routine. Register the failure
+factory, executor and idle adapter there in that order. Expose the
+completed table for selection by read loan only. Keep the failure
+request numbers separate from the executor and idle requests.
+
 Before selection, register the resolved instance with Providers at
 each external adapter that can introduce a failure, including
 `failure.host`. Consult delayed failure or close facts only for results
