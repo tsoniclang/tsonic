@@ -1,8 +1,0 @@
-{
-    "program": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "runtime": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "version": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "searched": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "documentation": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
-    "contentOf": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
-}

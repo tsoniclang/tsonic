@@ -1,15 +1,28 @@
+import { attr, native } from "lang:attributes";
 // The part of `node:fs` that the command uses. Only for the test in which the command compiles itself.
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function mode(path: string, follow: boolean): uint32;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function size(path: string): int64;
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
 declare function there(path: string): boolean;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function bytes(path: string): uint8[];
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }), { content: native({ escapes: "no" }) });
 declare function fill(path: string, content: Slice<uint8>): void;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function write(path: string, content: string): void;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function names(path: string): string[];
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function real(path: string): string;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function make(path: string, parents: boolean): void;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function replace(from: string, to: string): void;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function link(target: string, path: string): void;
+attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
 declare function remove(path: string): void;
 
 export class MakeDirectoryOptions {

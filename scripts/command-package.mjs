@@ -28,8 +28,9 @@ const placed = (path, text) => text.replace(/ from "@([a-z0-9/-]+)";$/gm, (whole
 // Shared binds contracts in the source. The native path supplies only the implementation.
 export async function commandSources() {
     const frontend = await portable(), sources = new Map();
+    const hostsOfFrontend = new Set(frontend.spec.modules.map(row => row.source));
     const add = (path, bytes, native = null) => sources.set(path, { text: placed(path, bytes.toString()), native });
-    for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, platform);
+    for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, hostsOfFrontend.has(path) ? platform : null);
     await targetSources(root, (path, bytes, external) => add("backend/" + path, bytes, external ? platform : null), () => {});
     for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
         if (path.endsWith(".ts")) add("command/" + path, await readFile(join(shared, path)));

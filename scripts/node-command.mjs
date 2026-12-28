@@ -47,16 +47,14 @@ for (const row of libraryLinks(folder, uses, sites.map(site => ({ ...site, modul
     if (row[0] === "function") supplied.add(row[1]);
     bind(options, row);
 }
-for (const { instance, source, runtime, id, name, method, plain } of sites) {
+for (const { instance, source, runtime, id, name, declaringClass, constructs, method, plain } of sites) {
     if (runtime != null || supplied.has(id) || instance !== program) continue;
     const host = sources.get(source.slice(4))?.native;
     if (!host) continue;
-    const [owner, member] = id.slice(id.indexOf("#") + 1).split("(")[0].split(".");
-    if (method && !plain) api.linkFunction(options, id, "native", "", "object", member);
+    if (method && !plain) api.linkFunction(options, id, "native", "", "object", name);
     else {
-        const construct = member === "constructor";
-        api.linkFunction(options, id, construct ? "native new" : "native", pathTo(folder, host), "named", member === undefined ? name : owner);
-        if (member !== undefined && !construct) api.linkStatic(options, member);
+        api.linkFunction(options, id, constructs ? "native new" : "native", pathTo(folder, host), "named", declaringClass ?? name);
+        if (declaringClass != null && !constructs) api.linkStatic(options, name);
     }
 }
 const made = emitted(api, request, options);

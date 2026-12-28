@@ -1,6 +1,0 @@
-{
-    "words": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] },
-    "folder": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [] },
-    "put": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] },
-    "end": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}], "ends": false }
-}
