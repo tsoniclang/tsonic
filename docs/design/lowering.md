@@ -1585,3 +1585,35 @@ construction and call. Do not change release duties.
 Check a returned function, a choice between local suppliers through
 a record, and a function type with both a captured and an empty
 alternative. Inspect the generated types and run the chosen calls.
+
+## 36. Checked forms in the host writer
+
+These rows refer to the decisions of core. The left column describes
+the writer at `7a0cbdf`. A fact belongs to the closed program, before
+the printer sees it. Never infer access rights from the spelling of
+an emitted name. No change here adds a native operation.
+
+| Row and present limit | Mojo to write and the condition for it |
+|---|---|
+| 2. Only scalars select a native union. | Extend `Variant` to copyable alternatives that need no manual end. Select by the closed Mojo type. Preserve nominal wrappers for coincident index types. A value with a selected owner to transfer still needs §30. The native variant has no consuming `take` for such an owner. Do not turn that move into a copy. |
+| 6. Constructors are methods but ordinary receiver calls still use a module name. | Define a direct synchronous receiver method in the object's own struct. Bind the first input to `self` with the original access, then pass the other inputs in order. Keep the source name in that scope. Exclude published functions, specializations, callbacks, hooks and receiver types whose native declaration belongs elsewhere. Do not emit a second forwarding function. |
+| 7. A loan with an identity beyond a local expression can still lose its origin. | Keep a local reference as `ref`, including a direct receiver. For a projection needed after suspension keep the owner and path of row 24. A saved path is a value and contributes no origin parameter. An unproven returned origin cannot be replaced with a guessed input. |
+| 8. A direct change of two elements excludes every method. | Apply §14 to the ordinary synchronous method too. Keep the receiver and pass the collection once with the two checked positions. Exclude receiver aliases and preserve the normal entry for any ordinary call. |
+| 9. Interface delivery only gives a typed receiver to a closed set of local reads. | Use the receiver's actual pointer or span and origin for local views. Keep a typed field per delivery and the existing tag for alternatives. A mutable method needs an exclusive source for its entire call. A pointer to a loan cannot implement owning transfer or an incoming native object's destruction. |
+| 10. Host recursive groups can still select word storage. | Keep the tag and typed optionals of §30. A recursive field uses `OwnedPointer`. A group containing different owning operations needs to preserve their order on one pending work list. Never inline through a cycle. A device value cannot import a host allocation or destructor. |
+| 13. Only payloads with a standalone destructor get the ordinary shared owner. | Keep `ArcPointer[T]` and its native weak handle for payloads with a complete nonthrowing native end. Select strong and weak representations from the payload alone. A planned aggregate follows row 14 even when only a weak handle is used. |
+| 14. The typed last-owner cell is restricted to local structs. | Admit acyclic containers with an existing complete release operation. The last claim takes the entire optional payload before invoking that operation, with the current loop if required. The weak observer sees zero even on failure. An edge back into this release group must be scheduled, never a recursive call to release. |
+| 15. Some whole slots and field unpacking still use raw storage. | Use `Optional[T]` for a whole saved position that can be vacant. Initialize once, project only while present and take or clear at the checked end. Keep native field moves for a complete decomposition with ordinary destruction. A partially moved aggregate is not a full optional. Its remaining fields still follow the checked plan. |
+| 16. The old progress sheet predates mixed tasks. | Use the typed tables of §34.8. The nonzero UInt64 key is the generation. A key is never recycled and allocation stops before wrap. Remove the entry on take. No callback can use the slot for a different generation. The result type chooses its table. Only the common executor orders callbacks. |
+| 17. The old progress sheet predates worker publication. | Use one concrete finished job and one cell per result type as in §§34.8–10. Transfer work exactly once. Extract a result under the lock and release the lock before any callback. A late post cannot restore a cancelled claim. |
+| 18. The old sheet has no width evidence. | The number operation uses `bitcast` only at equal bit widths. A different width, address or aggregate is not a numeric bit transfer. Keep the pinned shared declaration and Mojo's checked scalar width. |
+| 21. The native inventory alone does not establish call rights. | Keep archive resolution on the selected system, export and checked signature in §§21–24. Ordinary value operations must not acquire a raw boundary. Leave a native binding out without its declaration, access and failure facts. |
+| 22. The sheet records only selection. | An acknowledged subscript uses `acknowledgedindex` only for its own possible bound failure in ordinary mode. Test mode checks the bound then uses ordinary subscripting. Evaluate the position once in both modes. |
+| 23. The indirect pair can move a third item. | Keep §14.1 only for a temporary exclusive pair. Without a fact allowing the last element to move past every other outstanding loan, the general indirect form stays out. A live loan of element two during a call with elements zero and one is enough to forbid that swap. |
+| 24. The position result only represents a single input and index. | Implement §33.4 with a route per checked return. Map every input through each forwarder. Save one UInt32 tag or position, or a UInt64 for both. Evaluate only the selected field, arm or subscript after the wait. Keep all selected owners and never rebuild a bound or rerun the producer. |
+| 25. The alternative map walk did a checked lookup on every step. | Keep `OrderedMap`. Its cursor traverses the original key slots in order and skips vacant entries. Use the same position for key and value. Replacement keeps its slot. Reinsertion after removal appends. No second map implementation is needed. |
+
+Exercise the selected forms with ordinary calls and failures, both
+choices of a saved path with an empty unchosen list, the two modes
+of acknowledged access and the full set of 53 installed modules.
+Record a missing shared fact rather than accepting a weaker condition.
