@@ -99,3 +99,18 @@ static method. It does not admit one on an instance member.
 Use platform-rust LLD §14's runtime role `pointer.Pointer` for the
 carrier of cast, offset, read, write and the common address operation.
 Retain the declared element bounds and the individual access contracts.
+
+### Text bindings and nullable results
+
+The four Rust text bindings in platform-rust/src/text.ts run on any
+thread without reentry. They retain no inputs. Under the language text
+size limit, unitLength and scalarAt cannot fail. At a non-boundary
+scalarAt returns null. Keep the failure paths of sliceUnits and
+scalarText, which construct text. Bind the four functions directly to
+the existing native/text.rs exports.
+
+In the Unicode client, evaluate a parse or decode once and test the
+result for absence before comparing its payload. For example, for
+`const n = parseInt32("+0010")`, reject `n === null || n !== 10`.
+Check inputs expected to fail directly against null. Preserve the
+rounding, signed zero, boundary, malformed input and context cases.
