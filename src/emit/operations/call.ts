@@ -75,7 +75,7 @@ function locationInput(source: Source, operation: Call, position: uint32): boole
     if (!is<ValueTarget>(target)) return takesPlace(source.program, signature(source, operation), position);
     const type = takenType(source.program, source.code.body, target.callee);
     const types: borrow<Types> = source.program.types;
-    return replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position));
+    return replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position).local());
 }
 
 function locationResult(source: Source, operation: Call): boolean {

@@ -276,7 +276,7 @@ export class PublicTypes {
             if (field.frozen) d.out.text("readonly ");
             property(d.out, field.name);
             d.out.text(": ");
-            if (replaceable(this.program.types, field.type, field.content)) {
+            if (replaceable(this.program.types, field.type, field.content.local())) {
                 d.out.text("unknown /* borrowed field storage */");
             } else this.write(d, field.type);
             d.out.text("; ");
@@ -331,7 +331,7 @@ export class PublicTypes {
         const types: borrow<Types> = this.program.types;
         let first = true;
         for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
-            if (!replaceable(types, types.parameterType(type, i), types.parameterAccess(type, i))) continue;
+            if (!replaceable(types, types.parameterType(type, i), types.parameterAccess(type, i).local())) continue;
             d.key(i, first);
             first = false;
         }
@@ -346,7 +346,7 @@ export class PublicTypes {
         d.out.text("(");
         for (let i: uint32 = 0; i < count; i += 1) {
             const input = types.parameterType(type, i);
-            const place = replaceable(types, input, types.parameterAccess(type, i));
+            const place = replaceable(types, input, types.parameterAccess(type, i).local());
             if (i !== 0) d.out.text(", ");
             d.out.text("arg");
             d.out.text(decimal(i));

@@ -19,7 +19,7 @@ export class Addresses {
         this.cells = zeros(code.body.slotCount());
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
-            if (!is<Borrow>(operation) || !replaceable(types, code.body.slot(operation.result).type, operation.access) || this.names.at(operation.result) !== null) continue;
+            if (!is<Borrow>(operation) || !replaceable(types, code.body.slot(operation.result).type, operation.access.local()) || this.names.at(operation.result) !== null) continue;
             if (inputs.direct(body, operation.result)) continue;
             const place = code.body.place(operation.place);
             const root = slotRoot(place);

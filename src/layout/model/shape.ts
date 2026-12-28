@@ -1,5 +1,6 @@
+import type { ResultMode } from "@types/rows/origins";
 import { Id } from "@base/identity/id";
-import { ClassType, InterfaceType, LibraryType, Primitive, type PassingMode, RecordType, Signature, type Type, type TypeId, type TypeRow, UnionType } from "@types/rows/type-rows";
+import { ClassType, InterfaceType, LibraryType, Primitive, RecordType, Signature, type Type, type TypeId, type TypeRow, UnionType } from "@types/rows/type-rows";
 import { widthOf } from "@types/domains/numbers";
 import { domainInt64, domainUInt64, domainInt128, domainUInt128, domainUInt8, type Library, libraryArray, libraryIndex, libraryList, libraryMap,
     libraryMatch, libraryPosition, libraryRegExp, librarySet, librarySlice,
@@ -211,8 +212,8 @@ function bytes(types: Types, element: TypeId): boolean {
 
 // Read loans of an inline cell or word must observe changes through other loans.
 // A slice loan already carries its array and bounds.
-export function replaceable(types: Types, type: TypeId, mode: PassingMode): boolean {
-    if (mode.owned()) return false;
+export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
+    if (mode.value()) return false;
     const shape = types.at(type).shape;
     if (mode.mutable()) return !(is<LibraryType>(shape) && shape.family.same(librarySlice));
     const kind = types.kind(type);

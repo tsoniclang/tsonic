@@ -17,11 +17,11 @@ import { replaceable } from "../model/shape.js";
 // Public and indirect signatures retain their address convention.
 export function takesPlace(program: Program, signature: CallSignature, position: uint32): boolean {
     const input = program.input(program.at(signature.inputs, position));
-    return replaceable(program.types, input.type, input.content);
+    return replaceable(program.types, input.type, input.content.local());
 }
 
 export function returnsPlace(program: Program, signature: CallSignature): boolean {
-    return replaceable(program.types, signature.result, signature.content);
+    return replaceable(program.types, signature.result, signature.content.local());
 }
 
 // Only a selected internal change parameter and its prepared reborrows

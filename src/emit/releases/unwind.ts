@@ -255,7 +255,10 @@ function releaseResource(link: mut<Link>, types: Closed, type: TypeId, value: Ex
         return one(link.tree, new Evaluate(end));
     }
     const payload = shape.payload;
-    if (shape.library.same(libraryBlock)) return one(link.tree, new Evaluate(link.invoke1(machineFree, value)));
+    if (shape.library.same(libraryBlock)) {
+        const free = link.invoke1(machineFree, value);
+        return one(link.tree, new Evaluate(free));
+    }
     if (shape.library.same(libraryUnsafeCell) && payload !== null) {
         if (!types.layout.releasing.has(payload)) return new IdList<Statement>();
         const call = releaseInside(link, types, type, new Part(payload, value), work);

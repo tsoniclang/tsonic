@@ -204,10 +204,10 @@ export class SuppliedLinks {
 // How many of the inputs and the result are places. Only a native file can have one.
 export function places(program: Program, external: External): uint32 {
     const signature = external.signature;
-    let result: uint32 = replaceable(program.types, signature.result, signature.content) ? 1 : 0;
+    let result: uint32 = replaceable(program.types, signature.result, signature.content.local()) ? 1 : 0;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
         const input = program.input(program.at(signature.inputs, position));
-        if (replaceable(program.types, input.type, input.content)) result += 1;
+        if (replaceable(program.types, input.type, input.content.local())) result += 1;
     }
     return result;
 }
@@ -266,10 +266,10 @@ export class FunctionLinks {
         const external = program.external(id);
         if (external.rules.effects.mayFail) return false;
         const signature = external.signature;
-        if (this.native.changes(signature.result) && !replaceable(program.types, signature.result, signature.content)) return false;
+        if (this.native.changes(signature.result) && !replaceable(program.types, signature.result, signature.content.local())) return false;
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
             const input = program.input(program.at(signature.inputs, position));
-            if (this.native.changes(input.type) && !replaceable(program.types, input.type, input.content)) return false;
+            if (this.native.changes(input.type) && !replaceable(program.types, input.type, input.content.local())) return false;
         }
         return true;
     }

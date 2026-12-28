@@ -313,12 +313,12 @@ export class Source {
     // A named local path is already the referent. Other change slots hold a base and key.
     addressed(id: SlotId): boolean {
         const slot = this.slot(id);
-        return this.named(id) === null && replaceable(this.program.types, slot.type, slot.content) && !this.layout.inputs.direct(this.body, id);
+        return this.named(id) === null && replaceable(this.program.types, slot.type, slot.content.local()) && !this.layout.inputs.direct(this.body, id);
     }
 
     returnsKey(): boolean {
         const result = this.code.body.result;
-        return result !== null && replaceable(this.program.types, result.type, result.content);
+        return result !== null && replaceable(this.program.types, result.type, result.content.local());
     }
 
     rootType(place: Place): TypeId { return rootType(this.program, this.code.body, place); }

@@ -52,7 +52,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     let placed = false;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
         const input = types.program.input(types.program.at(signature.inputs, position));
-        const place = replaceable(types.program.types, input.type, input.content);
+        const place = replaceable(types.program.types, input.type, input.content.local());
         const value = parameter(link, parameters);
         if (position === 0) placed = method && place;
         // The object of a method is the one that the file made.
@@ -61,7 +61,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
         inputs.append(own ? value : converted(link, types, way, value));
         if (place) inputs.append(parameter(link, parameters));
     }
-    const located = replaceable(types.program.types, signature.result, signature.content);
+    const located = replaceable(types.program.types, signature.result, signature.content.local());
     if (located) inputs.append(parameter(link, parameters));
     let given = new IdList<Expression>();
     const own: uint32 = !method ? 0 : placed ? 2 : 1;
