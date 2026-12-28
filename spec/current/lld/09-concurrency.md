@@ -223,6 +223,37 @@ Only wake may run on another thread. No token reuse while an earlier notificatio
 Keep registrations across waits. Use a persistent kernel set for many connections, with epoll on Linux and kqueue on macOS. A poll implementation of the same persistent registrations may supply the initial wait. No timer polling or worker per endpoint. At shutdown first stop new posts, wake the executor, detach registrations and finish pending callbacks before releasing leases and closing the wait and wake pair. The order holds through failure. Check a post racing sleep, two directions in one batch, timeout and cancellation together, descriptor reuse, a full wake pipe, a regular file, watch, child, pipe and socket. Ensure no first byte disappears.
 
 
+### Class claims
+
+The unit of a decision is a class declaration and one of `Sendable` and
+`Shareable`. Neither implies the other. Use the ordinary binder and the
+[capabilities pass](01-source-to-signatures.md). There are three cases.
+
+| Clause for C | Proof |
+| --- | --- |
+| Absent | Derive C wherever required, with the requirements of that use. |
+| `implements C` | Require the existing proof at the declaration using the class's own arguments. A missing field, native or parameter guarantee gives CAP03 at C. Require the corresponding methods at C through the ordinary demand list, even on an unused class. A tied method gives SEND01 there with its reason. |
+| `implements Unsafe<C>` | Accept C for the entire class under the responsibility of its author. Stop that proof here, including its field, method and release dependencies, even for known negative facts. |
+
+A checked claim must hold for every legal application. `T extends Sendable`
+can discharge a demand on T. Without the bound, storing T alone does not
+justify a checked `Sendable` claim. An unconditional promise also applies
+to every legal argument. Neither kind of claim imposes a new binder bound.
+
+In `signatures/types/threads` consult the class promise before native facts
+and field projection. In `program/targets/reliances` stop at the same pair
+when collecting closed methods. Keep both demands behind `Shared` and
+`Weak`, and only transfer behind `Mutex`. Compare the [effective conditions](13-modules.md)
+of paired classes, discounting requirements already met by binder bounds.
+Only the selected file contributes bodies. Outlines supply headers alone.
+
+The promise covers the class as a unit. Do not grant a capability to a
+field type, skip a separate call or callback check, change release or
+ownership, or extend a lifetime. No package, field kind or target has
+special standing. Preserve both promises on the [class form](program/checked-program.md).
+A target emits its required representation of a promise on a local class.
+If a platform cannot perform a transfer, report the operation requiring it.
+
 **Types.** `signatures/types/threads` answers for a type and collects the methods that it relies on. A function type, an interface, a loan and a guard have no capability by themselves.
 
 **Caller storage.** A synchronous input loan gives no right to retain its backing across a suspension. Other code on the same thread can change or end it while the task waits. Apply [section 5](#5-what-lives-across-a-suspension) to carried rights even in a capture, interface value or cleanup-only use. Apply [section 9](#9-retention) to what an owned input hides.

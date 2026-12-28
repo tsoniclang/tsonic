@@ -431,11 +431,13 @@ operation, never to an ordinary borrow.
 
 `Sendable` means exclusive ownership can safely change thread, including
 destruction on the recipient. `Shareable` means concurrent shared access is
-safe. Derive separately; a user `implements` clause cannot assert them.
-Check fields, capture modes, cleanup, accessed native state and component
+safe. Derive them separately. A [class claim](lld/09-concurrency.md#class-claims)
+requests the same check at the class. With `Unsafe` the author takes
+responsibility for that capability of the whole class. For derivation
+check fields, capture modes, cleanup, accessed native state and component
 operations, not just scalar layout. If one callback owns another, each
 known callback must meet the transfer requirements through its own captures
-and operations. Unknown native guarantees do not qualify.
+and operations. Unknown native guarantees do not establish a derived capability.
 
 | Type | Transfer | Concurrent read access |
 | --- | --- | --- |

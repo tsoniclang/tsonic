@@ -142,7 +142,7 @@ list or claim one of its roles.
 | `lang:text` | `RegExp`, `Match`, `Position` |
 | `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | `lang:threads` | `Mutex`, `Atomic` |
-| `lang:unsafe` | `unsafe` |
+| `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
 | [`lang:ast`](lld/22-ast.md) | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
@@ -467,6 +467,43 @@ This is **not** a promise of every TypeScript form. Reject other forms at
 their narrowest source position; do not forward them to a target as untyped
 code. Richer libraries and syntax can be considered only with their own
 semantics and study. No grammar-compliance service in the compiler.
+
+### Thread capabilities on a class
+
+Import `Sendable` and `Shareable` from `lang:capabilities` and `Unsafe` from `lang:unsafe`.
+`Sendable` covers moving ownership to another thread, including release there.
+`Shareable` covers simultaneous shared access. Ask for either or both independently.
+
+```ts
+import { Sendable, Shareable } from "lang:capabilities";
+import { Unsafe } from "lang:unsafe";
+import { owned, move } from "lang:ownership";
+import { int32 } from "lang:numbers";
+
+class Job implements Sendable, Shareable {
+    count: int32;
+    constructor() { this.count = 7; }
+}
+class Packet<T extends Sendable> implements Sendable {
+    value: T;
+    constructor(value: owned<T>) { this.value = move(value); }
+}
+```
+
+A plain claim asks the compiler to check the class at its declaration, including
+its methods, even when nobody uses it. Every legal application must qualify.
+An omitted claim leaves the usual inference in place. For example, without
+the bound and claim a packet can hold a local value and qualifies for transfer
+only when its contents and operations allow it.
+
+`class State implements Unsafe<Sendable> { /* ... */ }` makes the author
+responsible for the entire class, including aliases, hidden state and cleanup.
+Use `Unsafe<Shareable>` for the corresponding promise about shared access.
+The compiler trusts that promise for every legal application, even with fields
+it would otherwise reject for this capability. An incorrect promise can make
+the program unsafe. The promise changes no other class or capability.
+It extends no loan and supplies no worker transport. A target unable to
+perform a requested transfer reports the use. See [part 9](lld/09-concurrency.md#class-claims).
 
 ### Return boundaries
 

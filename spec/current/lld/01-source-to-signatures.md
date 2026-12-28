@@ -320,6 +320,17 @@ A scalar carries its domain and exact bits. Constants distinguish scalar, text, 
 
 Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/types/capabilities`, `signatures/types/storage` and `signatures/types/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
+**Thread claims.** Resolve `Unsafe` as a type-only marker of `lang:unsafe`
+by declaration identity. Only a class claim may apply it, to one unadorned
+thread capability. The ordinary claim and its wrapped form have the same
+duplicate key, the class and the inner core identity (BIND01). A wrong
+marker argument or missing argument in a claim is CAP01. A user interface
+of the same spelling keeps its ordinary meaning. No interface conformance
+entry or runtime expression results from a core claim. Collect trusted
+facts in the type bounds by class and capability before checking any
+application. After field annotations and bounds are available check plain
+claims as specified in [part 9](09-concurrency.md#class-claims).
+
 **Plain storage.** The core declaration `Plain` names a capability of its
 own. `types/formation/bounds` records it on a parameter or a class. A
 numeric bound supplies it too. `types/relations/relations` checks a number
