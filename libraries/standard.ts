@@ -9,12 +9,17 @@ const release = "1.98.1";
 const canonical = "core::io::error::Error";
 const exposed = "std::io::Error";
 
+export function ioError(lib: Library, doc: Document, owner: Home): boolean {
+    const crate = lib.crate;
+    return crate !== null && crate.name === "core" && lib.instance.startsWith("core#") &&
+        doc.canonical(doc.json.field(owner.item, "id")) === canonical;
+}
+
 export function standardMembers(lib: mut<Library>, doc: Document, owner: Home, type: string, seen: Set<string>): void {
     const crate = lib.crate;
-    if (crate === null || crate.name !== "core" || crate.version !== release || !lib.instance.startsWith("core#")) return;
+    if (crate === null || crate.version !== release || !ioError(lib, doc, owner)) return;
     const target = doc.json.field(doc.json.get(doc.json.root, "target"), "triple");
     if (target !== "x86_64-unknown-linux-gnu" && target !== "aarch64-apple-darwin") return;
-    if (doc.canonical(doc.json.field(owner.item, "id")) !== canonical) return;
     for (const signature of ["last_os_error()", "from_raw_os_error(i32)"]) {
         const parts = signature.split("(");
         const name = parts[0];

@@ -1,4 +1,4 @@
-import type { Type } from "./type.js";
+import type { Parameter, Type } from "./type.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Literal } from "./literal.js";
@@ -278,7 +278,21 @@ export class VerifiedAccess implements ImplicitlyCopyable {
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
-export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export class RuntimeOperation implements ImplicitlyCopyable {
+    readonly key: string;
+    readonly inputs: Run<Parameter>;
+    readonly element: Type | null;
+    readonly site: string;
+
+    constructor(key: string, inputs: Run<Parameter>, element: Type | null, site: string) {
+        this.key = key;
+        this.inputs = inputs;
+        this.element = element;
+        this.site = site;
+    }
+}
+
+export type Expression = RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

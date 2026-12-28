@@ -20,14 +20,14 @@ import { patternFunction } from "../values/pattern.js";
 import { textFunction, textMethod } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction, listMethod, sliceBase } from "./list.js";
-import { builtRegExp, builtError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
+import { builtRegExp, builtError, builtNativeError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { moduleName } from "../../selection/modules.js";
 import { externalName, functionName } from "../../selection/names.js";
-import { Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -141,6 +141,15 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
     const target = row.target;
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
+    if (is<BuiltInTarget>(target) && target.operation.same(builtNativeError)) {
+        const slot = row.result;
+        if (slot === null || args.count() !== 1) return null;
+        let parts = new IdList<Expression>();
+        parts.append(tree.expressions.add(new NativeField(args.at(0), 0, false)));
+        parts.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
+        const error = new Builtin("crate::ts0_io", tree.expressions.run(parts), false);
+        return new Assign(frame.name(slot), tree.expressions.add(error));
+    }
     if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
         const slot = row.result;
         if (slot === null) return null;

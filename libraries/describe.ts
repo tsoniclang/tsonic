@@ -323,6 +323,9 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
 }
 
 function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Set<string>, written: mut<Set<string>>): void {
+    if (types.has("alloc::ffi::c_str::CString") && written.add("CString")) {
+        lib.forwards.add(new Forward("CString", "alloc::ffi::c_str::CString", false, "std::ffi::CString"));
+    }
     for (const home of homes.entries) {
         if (home.module === lib.module && home.item !== 0) { continue; }
         const name = homes.sourceName(doc, home);

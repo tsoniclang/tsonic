@@ -443,8 +443,9 @@ fn inspect(root: &Path, alias: &str, compiler: &str, triple: &str) -> Checked<Ro
     result(format!("{id}#{key}"), &files.paths(), &contents, [string(&pkg["name"])?, string(&pkg["version"])?, &checksum])
 }
 
-fn rustc() -> String {
-    env::var("RUSTC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "rustc".into())
+fn rustc() -> String { env::var("RUSTC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "rustc".into()) }
+pub fn targetTriple(folder: &str) -> Text {
+    text(run(Path::new(folder), &rustc(), &["-vV"], false).and_then(|report| target(&report)).unwrap_or_default())
 }
 
 enum Standard {

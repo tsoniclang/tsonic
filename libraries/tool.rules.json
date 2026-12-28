@@ -24,6 +24,13 @@
             {}
         ]
     },
+    "targetTriple": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
     "toolVersion": {
         "fails": true,
         "reenters": false,

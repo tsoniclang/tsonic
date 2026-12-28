@@ -188,6 +188,7 @@ export class NativeFiles {
         for (let i: uint32 = 0; i < selected.providers.externals.count(); i += 1) {
             const key = selected.providers.externals.at(i);
             const row = program.external(key);
+            if (row.rules.effects.runtime !== null) continue;
             const link = reader.find(row.rules.id);
             if (link === null) this.resolve(plan, program, key, options, output);
             else {
@@ -232,6 +233,7 @@ export class NativeFiles {
     collect(this: mut<NativeFiles>, plan: Plan, program: Program, selection: Selected, output: mut<Output>): void {
         for (let i: uint32 = 0; i < selection.providers.externals.count(); i += 1) {
             const row = program.external(selection.providers.externals.at(i));
+            if (row.rules.effects.runtime !== null) continue;
             const site = siteOf(program, row.origin);
             this.include(plan, site, output);
         }
@@ -240,7 +242,7 @@ export class NativeFiles {
         for (let i: uint32 = 0; i < selected.types.count(); i += 1) {
             const type = selected.types.at(i);
             const layout: borrow<ClassLayout | null> = program.classLayout(type);
-            if (layout === null) continue;
+            if (layout === null || layout.form.runtime !== null) continue;
             const id = layout.form.external;
             if (id === null) continue;
             const known = types.get(id);

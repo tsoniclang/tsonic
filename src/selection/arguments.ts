@@ -92,6 +92,10 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     if (kind.same(kindStaticValue)) return false;
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const id = row === null ? null : row.form.external;
+    if (row !== null && (row.form.runtime ?? "") === "pointer.Pointer") {
+        if (trait === "core::marker::Copy" || trait === "core::clone::Clone") return program.copies(type);
+        return trait === "core::cmp::PartialEq" || trait === "core::marker::Sized" || trait === "'static";
+    }
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
         const allowed = program.copies(type);
         return allowed !== null && allowed && (trait === "core::clone::Clone" ? cloneable(program, layout, type, id, bounds) : bounds.conforms(id, trait));
@@ -147,12 +151,12 @@ export function checkArguments(program: Program, layout: Layout, providers: Prov
         if (row === null) continue;
         const external = row.form.external;
         if (external === null) continue;
-        if (row.form.compares && !bounds.conforms(external, "core::cmp::PartialEq")) {
+        if (row.form.compares && !satisfies(program, layout, type, "core::cmp::PartialEq", bounds)) {
             return new Refusal("RUST_LINK", concat(row.name, " requires Rust PartialEq for native identity"), siteOf(program, row.origin));
         }
         // An explicit native declaration supplies the semantics of the
         // copy. The representation must also implement the operation.
-        if (program.copies(type) && !cloneable(program, layout, type, external, bounds)) {
+        if (program.copies(type) && !satisfies(program, layout, type, "core::clone::Clone", bounds)) {
             return new Refusal("RUST_LINK", concat(row.name, " requires Rust Clone for its copy contract"), siteOf(program, row.origin));
         }
         if (retained(layout, type)) {

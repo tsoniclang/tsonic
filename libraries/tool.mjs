@@ -93,6 +93,11 @@ function run(folder, command, args, inspect = false, architecture = null) {
     });
 }
 
+export function targetTriple(folder) {
+    const compiler = run(folder, process.env.RUSTC || "rustc", ["-vV"]);
+    return process.env.CARGO_BUILD_TARGET ?? /^host: (.+)$/m.exec(compiler)?.[1] ?? "";
+}
+
 export function toolVersion(folder, name) {
     if (name !== "rustc" && name !== "cargo" && name !== "rustdoc") return "";
     const program = name === "rustc" ? process.env.RUSTC || name : name;

@@ -251,6 +251,7 @@ function checkDeclarations(declarations: Set<string>): void {
         "export declare function missing(): void;",
         "export declare function Measure_(width: int32): Measure;",
         "export const BIT: int16 = 64;",
+        "export declare function wrong(_x: Slice<int32>): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
         "export declare function both(x: Pair, y: Pair): origins<Both, x | y>;",
@@ -341,6 +342,12 @@ export function main(): void {
         declarations.add(item.text);
         if (item.name === "read" && item.link.error !== "io") { throw new Error("io error"); }
         if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
+        if (item.name === "wrong") {
+            let facts = new Set<string>();
+            for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
+            if (!item.link.unsafe || !facts.has("requires=text") || !facts.has("escapes=no")) throw new Error("raw premise");
+            if (item.link.conversions[0] !== "raw-read" || facts.has("writes=replace")) throw new Error("raw read");
+        }
         if (item.name === "Named") checkClass(reader, item);
         if (item.name === "take") { checkGeneric(lib, item); }
         if (item.name === "length") { checkConversion(item, "ref-string", "usize"); }
@@ -353,7 +360,7 @@ export function main(): void {
         }
     }
     for (const row of lib.omissions) { omitted.add(row.name); }
-    for (const name of ["repeated", "wrong", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
+    for (const name of ["repeated", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
         if (!omitted.has(name)) { throw new Error(name); }
     }
     checkDeclarations(declarations);

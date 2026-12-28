@@ -1,9 +1,10 @@
-import { acknowledgedCall, nativePath } from "./foreign.js";
+import { runtimeExpression } from "./runtime.js";
+import { acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern } from "./names.js";
@@ -30,7 +31,10 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         out.text("(unsafe { ");
         plain(out, tree, row.value, propagate);
         out.text(" })");
-    } else if (is<NativeResult>(row)) nativeResult(out, tree, row);
+    } else if (is<NativeResult>(row)) {
+        expression(out, tree, row.value);
+        nativeError(out, row);
+    } else if (is<RuntimeOperation>(row)) runtimeExpression(out, tree, row);
     else if (is<Detached>(row)) detached(out, tree, row);
     else if (is<Callback>(row)) callback(out, tree, row);
     else if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
@@ -224,21 +228,6 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         acknowledgedCall(out, tree, row);
         out.text(")");
     } else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) out.text("?");
-}
-function nativeResult(out: mut<Writer>, tree: Tree, row: NativeResult): void {
-    expression(out, tree, row.value);
-    if (row.error === "none") return;
-    if (row.error !== "failure") {
-        const io = row.error === "io" && out.report;
-        out.text(io ? ".map_err(|error| crate::ts0_io(" : ".map_err(|error| tsonic_runtime::fault::from_native(");
-        if (row.error === "display" || row.error === "io") out.text("error");
-        else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");
-        else out.text("std::any::type_name_of_val(&error)");
-        out.text(", ");
-        quote(out, row.site);
-        out.text("))");
-    }
-    out.text("?");
 }
 function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
     if (is<Matches>(row)) {
@@ -442,6 +431,9 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     else if (name === "option(borrow)") out.text(".map(core::ptr::NonNull::from)");
     else if (name === "option-block") out.text(".map(tsonic_runtime::Block::new)");
     else if (name === "option(copy)") out.text(".copied()");
+    else if (name === "raw-read") out.text(".as_ptr().cast()");
+    else if (name === "raw-write") out.text(".as_mut_ptr().cast()");
+    else if (name === "raw-string") out.text(".as_ptr()");
     else if (name === "str") out.text(".as_str()");
     else if (name === "string" || name === "ref-string") out.text(".as_str().to_owned()");
     else if (copy) {

@@ -1,6 +1,6 @@
 import type { mut, uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import type { Foreign } from "../tree/expression.js";
+import type { Foreign, NativeResult } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
 import { quote } from "./words.js";
@@ -46,4 +46,19 @@ export function acknowledgedCall(out: mut<Writer>, tree: Tree, row: Foreign): vo
     nativePath(out, tree, row);
     parameters(out, count, false);
     out.text(count === 0 ? " }" : " } }");
+}
+
+export function nativeError(out: mut<Writer>, row: NativeResult): void {
+    if (row.error === "none") return;
+    if (row.error !== "failure") {
+        const io = row.error === "io" && out.report;
+        out.text(io ? ".map_err(|error| crate::ts0_io(" : ".map_err(|error| tsonic_runtime::fault::from_native(");
+        if (row.error === "display" || row.error === "io") out.text("error");
+        else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");
+        else out.text("std::any::type_name_of_val(&error)");
+        out.text(", ");
+        quote(out, row.site);
+        out.text("))");
+    }
+    out.text("?");
 }

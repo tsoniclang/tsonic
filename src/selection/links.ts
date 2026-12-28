@@ -268,16 +268,22 @@ export function pendingKernel(program: Program, selection: Selection): Refusal |
 
 // Keep the exact checked rows in first-use order. An unselected declaration
 // has no obligation to supply a native implementation.
-export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link> | Refusal {
+export function resolveLinks(program: Program, providers: Providers, links: Links): List<Link | string> | Refusal {
     const supply = new Supply(program, providers.externals, links.ids);
-    let result = createList<Link>();
+    let result = createList<Link | string>();
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const row = program.external(providers.externals.at(i));
         const index = supply.at(i);
+        const role = row.rules.effects.runtime;
+        if (role !== null) {
+            if (index !== null) return new Refusal("RUST_LINK", "Runtime operation already has a provider", siteOf(program, row.origin));
+            appendRow<Link | string>(result, role);
+            continue;
+        }
         const recipe = index === null || supply.repeated(i) ? null : links.at(index, providers.externals.at(i).position);
         const link = checked(program, row, links, recipe, rowAt(providers.origins, i));
         if (is<Refusal>(link)) return link;
-        appendRow(result, link);
+        appendRow<Link | string>(result, link);
     }
     return move(result);
 }

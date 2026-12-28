@@ -38,6 +38,10 @@ test("a folder imports only from earlier ones, and nothing is declared without a
 test("the access rules distinguish safe arguments, raw projections and numeric casts", () => {
     const check = (file, source) => checkAccess(new Map([["emit/" + file + ".ts", source]]), new Map());
     const alias = 'import { Address as At } from "../../tree/expression.js";';
+    const runtime = text => checkAccess(new Map([["printer/runtime.ts", text]]), new Map());
+    runtime('out.text(").cast()")');
+    assert.throws(() => runtime('out.text("other.cast()")'), /pointer spelling/);
+    assert.throws(() => runtime('out.text("&raw mut x")'), /pointer spelling/);
     check("adapters/conversion", alias + "new At(at, false, true)");
     check("values/place", alias + "new At(at, write, false)");
     check("values/number", 'new Cast(at, signed ? "i64" : "u64")');

@@ -51,6 +51,13 @@ function names(tree) {
     return result;
 }
 
+// Part 6B. Only the explicit allocation, deallocation and pointer conversions.
+const runtimeCasts = new Set([
+    ".as_ptr().cast(), layout) } } }",
+    "core::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) }.cast())",
+    ").cast()",
+]);
+
 function inspect(tree) {
     const imports = names(tree);
     const file = tree.fileName.replace(/\.ts$/, "");
@@ -71,6 +78,7 @@ function inspect(tree) {
         if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
             if (/^cast(?:_mut|_const)?$/.test(node.text)) allow("pointer method", ["values/union"]);
             if (/&raw\b|\.cast(?:_mut|_const)?\b|\bas\s+\*(?:mut|const)\b/.test(node.text)) {
+                if (file === "printer/runtime" && runtimeCasts.has(node.text)) return;
                 allow("pointer spelling", ["printer/code", "printer/names", "printer/statement", "printer/step", "printer/parts"]);
             }
         }

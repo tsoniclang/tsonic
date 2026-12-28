@@ -1,10 +1,11 @@
+import { addresses, runtimeBody } from "./runtime.js";
 import { lendsInput } from "../../layout/loan.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import { findUnits, lastUnits, sliceUnits, unitLength } from "@platform/strings";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Link, Links } from "../../selection/links.js";
@@ -19,9 +20,13 @@ import { Parameter, Type } from "../../tree/type.js";
 import { Forms, contentType, nativeArgument } from "../types/typing.js";
 import { children, convert, Side } from "./conversion.js";
 
+function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
+    return new Effects(fails, new Convention(false, false, false, false, isolated), null, inline, 0);
+}
+
 // One wrapper per closed external function. Callers retain the signature
 // verified by the shared compiler even when the Rust function is infallible.
-export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links, link: Link): Refusal | null {
+export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links, link: Link | string): Refusal | null {
     const program: borrow<Program> = forms.program;
     const external = program.external(id);
     const signature = external.signature;
@@ -34,21 +39,24 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
         if (type === null) return internal("native argument", site);
         const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
+        if (is<string>(link)) continue;
         const variable = tree.expressions.add(new Variable(name));
         const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !lendsInput(program, signature, i), null));
         if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);
     }
+    const inputs = tree.parameters.run(parameters);
+    if (is<string>(link)) return runtimeBody(tree, forms, id, inputs, nativeEffects(external.rules.effects.mayFail, addresses(link), true));
     const result = contentType(tree, forms, signature.result, signature.content, false);
     if (result === null) return internal("native result", site);
     const args = tree.expressions.run(argumentsList);
-    const place = placeText(program, external.origin);
     const resultForm = links.conversion(link, signature.inputs.count);
     const target = foreignName(tree, forms, id, link.path, resultForm);
     if (target === null) return internal("native type argument", site);
     let rows = new IdList<Statement>();
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
+    const place = placeText(program, external.origin);
     const native = tree.expressions.add(new Foreign(target, args, premise));
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
@@ -70,15 +78,11 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const converted = convert(tree, forms, raw, conversion, new Side(idResult, payload, false, true, link.waits ? null : link.close));
     if (converted === null) return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     let call = converted;
-    if (link.waits) {
-        const release = forms.layout.releasePolicy(idResult);
-        call = tree.expressions.add(new Launch(converted, place, release, false, adapter));
-    }
+    if (link.waits) call = tree.expressions.add(new Launch(converted, place, forms.layout.releasePolicy(idResult), false, adapter));
     const fails = external.rules.effects.mayFail;
     rows.append(tree.addStatement(new Return(call, fails, false)));
     const body = tree.block(rows);
-    const inputs = tree.parameters.run(parameters);
-    tree.items.add(new Routine(externalName(id), inputs, result, body, new Effects(fails, new Convention(false, false, false, false, premise !== null), null, false, 0)));
+    tree.items.add(new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false)));
     return null;
 }
 

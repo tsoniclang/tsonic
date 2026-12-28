@@ -15,7 +15,7 @@ function run(command, args, cwd) {
     execFileSync(command, args, { env, cwd, stdio: "inherit" });
 }
 
-async function stage(libs, output, directory, name, prefix, version) {
+async function stage(libs, output, directory, { name, prefix, version }) {
     const origin = join(libs, directory);
     const pkg = await json(join(origin, "package.json"));
     const manifest = await json(join(origin, "tsonic.json"));
@@ -38,9 +38,9 @@ async function build(libs, output) {
     const project = join(output, "service");
     const packages = join(project, "node_modules/@tsonic");
     await mkdir(output);
-    await stage(libs, project, "host", "@tsonic/platform-host", "host:", version);
-    await stage(libs, join(packages, "platform-rust"), "platform-rust", "@tsonic/platform-rust", "platform:", version);
-    await stage(libs, join(packages, "common"), "common", "@tsonic/common", "common:", version);
+    await stage(libs, project, "host", { name: "@tsonic/platform-host", prefix: "host:", version });
+    await stage(libs, join(packages, "platform-rust"), "platform-rust", { name: "@tsonic/platform-rust", prefix: "platform:", version });
+    await stage(libs, join(packages, "common"), "common", { name: "@tsonic/common", prefix: "common:", version });
     await cp(join(root, "dist/runtime"), join(packages, "rust/runtime"), { recursive: true });
     await writeFile(join(project, "Cargo.toml"), `[package]
 name = "tsonic_host"

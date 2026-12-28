@@ -19,3 +19,10 @@ src/printer/code.ts	place	out.text(row.mutable ? "unsafe { xs.get_unchecked_mut(
 src/printer/attributes.ts	exportName	out.text("#[unsafe(export_name = ");
 | Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
 src/printer/foreign.ts	acknowledgedCall	out.text("unsafe { ");
+| Rust | row 24: device, given address, declared C call | asked for by the program or an exact required boundary, small part of its own, proof beside it |
+src/printer/runtime.ts	allocation	out.text("unsafe { std::alloc::dealloc(");
+src/printer/runtime.ts	allocation	out.text("core::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) }.cast())");
+src/printer/runtime.ts	transfer	out.text("unsafe { core::ptr::copy_nonoverlapping(");
+src/printer/runtime.ts	transfer	out.text(concat("unsafe { ", concat(first, ".read() }")));
+src/printer/runtime.ts	transfer	out.text("unsafe { ");
+src/printer/runtime.ts	address	out.text("unsafe { ");

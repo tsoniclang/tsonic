@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as api from "@tsonic/rust";
+import { shared } from "../support/adapter.mjs";
+
+const { build } = await shared("current.mjs");
+const { limits } = await shared("read.mjs");
+
+function unit(module, text, rows = {}) {
+    const path = module + ".ts";
+    const named = Object.entries(rows).map(([name, facts]) => ({ name, facts, id: module + "#" + name }));
+    return { instance: "app", module, logical: path, path, text, bytes: Buffer.from(text), named };
+}
+
+function checked(edge, source) {
+    const root = unit("app", source);
+    const project = { modules: [root, edge], roots: [["app", "app"]], library: true, maps: [], limits };
+    const result = api.checkSource(build(api, project));
+    assert.ok(result.program, JSON.stringify(result.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    return { program: result.program, options };
+}
+
+const total = { thread: "any", fails: false, reenters: false, requires: "nothing", inputs: [] };
+
+function host(facts) {
+    const edge = unit("elsewhere", "export declare function linux(): boolean;", { linux: facts });
+    return checked(edge, 'import { linux as ask } from "./elsewhere"; export function query(): boolean { return ask(); }');
+}
+
+test("only the role binds the target query and it cannot be overridden", () => {
+    const missing = host(total);
+    assert.equal(api.emitRust(missing.program, missing.options).diagnostic.code, "RUST_LINK");
+    const { program, options } = host({ ...total, runtime: "target.linux" });
+    const result = api.emitRust(program, options);
+    assert.equal(result.diagnostic, null);
+    assert.match(result.project.files.find(row => row.path === "lib.rs").text, /cfg!\(target_os = "linux"\)/);
+    api.linkFunction(options, "elsewhere#linux", "other::query");
+    api.linkValue(options, "direct");
+    api.linkNeeds(options, "none", null, null, "safe");
+    assert.match(api.emitRust(program, options).diagnostic.message, /already has a provider/);
+});
+
+test("the stack query is independent of the module and declaration names", () => {
+    const edge = unit("place", "export declare function trace(): string;", {
+        trace: { ...total, fails: true, thread: "program", runtime: "diagnostics.stack" }
+    });
+    const { program, options } = checked(edge, 'import { trace } from "./place"; export function capture(): string { return trace(); }');
+    const result = api.emitRust(program, options);
+    assert.equal(result.diagnostic, null);
+    assert.match(result.project.files.find(row => row.path === "lib.rs").text, /Backtrace::force_capture/);
+});
+
+test("a closed renamed pointer method uses the element and the receiver address", () => {
+    const edge = unit("raw", `
+        export declare class Addr<T extends Plain> implements ImplicitlyCopyable {
+            get(): T;
+            put(value: T): void;
+        }
+        export declare function first<T extends Plain>(x: mut<Slice<T>>): Addr<T>;
+    `, {
+        Addr: { runtime: "pointer.Pointer", category: "handle", identity: true, sendable: false, shareable: false, types: [{ takes: "any" }] },
+        "Addr.get": { ...total, runtime: "pointer.read", receiver: {}, requires: { text: "Read a live initialized element." } },
+        "Addr.put": {
+            ...total, runtime: "pointer.write", receiver: {}, inputs: [{ escapes: "no" }],
+            requires: { text: "Write one live exclusive element." }
+        },
+        first: {
+            ...total, runtime: "pointer.address", types: [{ takes: "any" }], inputs: [{ escapes: "no", writes: ["none", "none"] }],
+            requires: { text: "Keep the referenced storage stable." }
+        }
+    });
+    const { program, options } = checked(edge, `import { first } from "./raw";
+        export function replace(x: mut<Slice<int32>>): int32 {
+            if (x.count === 0) return 0;
+            const p = unsafe(() => first<int32>(x));
+            const value = unsafe(() => p.get());
+            unsafe(() => p.put(7));
+            return value;
+        }`);
+    const result = api.emitRust(program, options);
+    assert.equal(result.diagnostic, null);
+    const source = result.project.files.map(row => row.text).join("\n");
+    assert.match(source, /core::ptr::NonNull<i32>/);
+    assert.match(source, /\.read\(\)/);
+    assert.match(source, /\.write\(value\)/);
+});

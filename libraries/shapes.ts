@@ -4,7 +4,7 @@ import { Forms, Form, inputText, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
-import { standardMembers } from "./standard";
+import { ioError, standardMembers } from "./standard";
 import { overload } from "./overloads";
 import { nativePath, spelling } from "./signatures";
 
@@ -219,6 +219,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.equality = implementsTrait(doc, inner, "core::cmp::PartialEq") === "yes";
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
+    if (ioError(lib, doc, home)) item.whole("nativeError", "yes");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }
     const send = implementsTrait(doc, inner, "core::marker::Send");

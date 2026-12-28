@@ -1,3 +1,4 @@
+import { concat } from "../platform/format.js";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Entry } from "@program/rows/boundary";
 import { TextIndex } from "@base/text/text-index";
@@ -67,7 +68,14 @@ export class OutputStructs {
                 appendRow(this.native, "");
                 continue;
             }
+            const role = layout.form.runtime;
             const link = classes.find(id);
+            if (role !== null) {
+                if (link !== null) return providers.classProblem(program, selection, this.types.at(i), "Runtime type already has a provider");
+                if (role !== "pointer.Pointer") return providers.classProblem(program, selection, this.types.at(i), concat("Unavailable Rust runtime type ", role));
+                appendRow(this.native, "core::ptr::NonNull");
+                continue;
+            }
             if (link === null) {
                 return providers.classProblem(program, selection, this.types.at(i), "Expected exactly one native type path for this class");
             }

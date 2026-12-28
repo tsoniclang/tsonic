@@ -19,7 +19,7 @@ import type { FailurePlan } from "@program/targets/selection/failure";
 import { reportOf } from "../src/selection/report";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
-import { version } from "../libraries/tool";
+import { targetTriple, version } from "../libraries/tool";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
 import { Reader } from "../libraries/describe";
@@ -48,6 +48,10 @@ export class Rust implements Target {
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
+        const triple = targetTriple(plan.folder);
+        if (triple.startsWith("x86_64-") && triple.contains("-linux-")) plan.system("linux");
+        else if (triple === "aarch64-apple-darwin") plan.system("macos");
+        else throw new Error("Unsupported Rust output system " + triple);
         plan.runtime("@tsonic/rust");
     }
 

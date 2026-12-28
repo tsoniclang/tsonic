@@ -90,6 +90,7 @@ export class Forms {
             if (actual === 0) { return missing("no unique associated type for " + j.field(row, "name")); }
             return this.read(actual, side);
         }
+        if (kind === "raw_pointer" && side === "input") return this.rawInput(row);
         if (kind === "borrowed_ref") { return this.reference(row, side); }
         if (kind === "resolved_path") { return this.path(row, side); }
         if (kind === "tuple") { return this.tuple(row, side); }
@@ -165,6 +166,29 @@ export class Forms {
         return missing("unbound implementation type " + name);
     }
 
+    private rawInput(row: uint32): Form {
+        const j: borrow<Json> = this.doc.json;
+        const target = j.get(row, "type");
+        const write = j.field(row, "is_mutable") === "true";
+        const path = j.get(target, "resolved_path");
+        const actual = nativePath(this.doc, path);
+        if (!write && actual === "core::ffi::primitives::c_char") {
+            let value = new Form("CString", "raw-string");
+            value.dependencies.add("alloc::ffi::c_str::CString");
+            return move(value);
+        }
+        const bytes = actual === "core::ffi::c_void";
+        let value = bytes ? direct("uint8", true) : this.read(target, "inner");
+        if (!value.error.isEmpty) return move(value);
+        if (value.conversion !== "direct" || value.text === "void") return missing("no exact pointer element for " + actual);
+        const record = this.doc.kind(j.field(path, "id")) === "struct";
+        if (!record && !value.copy) return missing("no initialized pointer range for " + actual);
+        if (!record) value.text = "Slice<" + value.text + ">";
+        if (write) value.text = "mut<" + value.text + ">";
+        value.conversion = record ? (write ? "&mut" : "&") : (write ? "raw-write" : "raw-read");
+        return move(value);
+    }
+
     private reference(row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const type = j.get(row, "type");
@@ -232,6 +256,14 @@ export class Forms {
         return false;
     }
 
+    private fallible(element: uint32, mode: string): Form {
+        let value = this.read(element, "result");
+        if (value.immediate !== "none" || (!value.waits && value.failure !== "none")) { return missing("Nested Result has two failure paths. Return one Result from a Rust wrapper that combines the errors."); }
+        if (value.waits) value.immediate = mode;
+        else value.failure = mode;
+        return move(value);
+    }
+
     private path(row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const name = nativePath(this.doc, row);
@@ -245,20 +277,12 @@ export class Forms {
             return this.container(args[0], name === "alloc::vec::Vec" ? "vec" : "option", "", side);
         }
         if (side === "result" && (name === "core::io::error::Result" || name === "std::io::error::Result") && args.count === 1) {
-            let io = this.read(args[0], "result");
-            if (io.immediate !== "none" || (!io.waits && io.failure !== "none")) return missing("Nested Result has two failure paths. Return one Result from a Rust wrapper that combines the errors.");
-            if (io.waits) io.immediate = "io";
-            else io.failure = "io";
-            return move(io);
+            return this.fallible(args[0], "io");
         }
         if (side === "result" && name === "core::result::Result" && args.count === 2) {
-            let value = this.read(args[0], "result");
-            if (value.immediate !== "none" || (!value.waits && value.failure !== "none")) { return missing("Nested Result has two failure paths. Return one Result from a Rust wrapper that combines the errors."); }
             const err = nativePath(this.doc, j.get(args[1], "resolved_path"));
             const mode = (err === "tsonic_runtime::Failure" || err === "tsonic_runtime::fault::Failure") ? "failure" : this.errorMode(args[1]);
-            if (value.waits) value.immediate = mode;
-            else value.failure = mode;
-            return move(value);
+            return this.fallible(args[0], mode);
         }
         if (side === "result" && args.count === 0) {
             const inner = this.doc.inner(this.doc.item(j.field(row, "id")));
@@ -521,7 +545,7 @@ function copiedInput(form: Form): boolean {
 }
 
 export function inputText(form: Form): string {
-    if (copiedInput(form) || form.conversion === "&" || form.conversion === "&mut" || form.conversion === "str" ||
+    if (copiedInput(form) || form.conversion.startsWith("raw-") || form.conversion === "&" || form.conversion === "&mut" || form.conversion === "str" ||
         form.conversion === "ref-string" || form.conversion === "usize" || form.conversion === "isize") { return form.text; }
     return "owned<" + form.text + ">";
 }

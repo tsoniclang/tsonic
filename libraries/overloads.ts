@@ -6,7 +6,7 @@ import { nameOf, parameter, spelling } from "./signatures";
 function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
     const subject = receiver ? "receiver" : "input";
     const conversion = input.conversion;
-    if (conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
+    if (conversion.startsWith("raw-") || conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {
         if (!receiver) item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
@@ -56,6 +56,14 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         item.link.conversions.add(input.conversion);
         const generic = j.field(parameter(j, pair), "generic");
         const carried = !generic.isEmpty && generic !== "Self" && item.link.result === spelling(generic);
+        const raw = j.get(parameter(j, pair), "raw_pointer");
+        if (raw !== 0) {
+            if (!item.link.unsafe) safety(item, "The address is valid for the call only. Check count, layout and initialization on every exit.");
+            if (j.field(raw, "is_mutable") === "true") {
+                const mode = input.conversion === "raw-write" ? "contents" : "replace";
+                item.facts.add(new Fact(receiver ? "receiver" : "input", position, "writes", mode, item.link.immediate === "none" ? "none" : mode));
+            }
+        }
         effects(item, input, position, receiver, carried || (" | " + origin + " | ").contains(" | " + name + " | "));
         if (!receiver) { position += 1; }
     }

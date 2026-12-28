@@ -48,6 +48,10 @@ function incoming(tree: mut<Tree>, forms: Forms, value: Id<Expression>, form: st
         return tree.expressions.add(new Address(value, false, true));
     }
     if (form === "&mut") return type.name === "&mut" ? value : null;
+    if (form === "raw-read" || form === "raw-write" || form === "raw-string") {
+        if (type.name !== (form === "raw-write" ? "&mut" : "&")) return null;
+        return tree.expressions.add(new Adapt(value, form));
+    }
     if (form === "usize" && type.name === "u64") return tree.expressions.add(new Cast(value, "usize"));
     if (form === "isize" && type.name === "i64") return tree.expressions.add(new Cast(value, "isize"));
     const inner = type.inner;
