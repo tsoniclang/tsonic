@@ -43,6 +43,7 @@ class RuntimeName implements ImplicitlyCopyable {
 export type { RuntimeName };
 
 export const runtimeFailure = new RuntimeName(faultFile, "Failure", false);
+export const runtimeConversion = new RuntimeName(faultFile, "conversion", false);
 export const runtimeMakefailure = new RuntimeName(faultFile, "makefailure", false);
 export const runtimeFromnative = new RuntimeName(faultFile, "fromnative", false);
 export const runtimeHanded = new RuntimeName(faultFile, "handed", false);

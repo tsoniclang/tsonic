@@ -1,10 +1,9 @@
 // The reader of patterns, which a program with `new RegExp` contains: `src/patterns` of the shared compiler, compiled by this compiler
 // into one file of the runtime.
-import { readFile } from "node:fs/promises";
 import { posix } from "node:path";
-import { commandSources, onMojo } from "./command-package.mjs";
+import { commandSources, compilerImports, onMojo } from "./command-package.mjs";
 
-const instance = "tsonic", folder = "frontend/", natives = "tsonic_native.";
+const instance = "tsonic";
 const start = "frontend/patterns/start.ts", text = `import { is } from "../platform/core";
 import { readFlags } from "./flags";
 import { PatternMistake } from "./pattern";
@@ -24,6 +23,14 @@ function checked(api, sources) {
     api.limitSource(project, 4096, 64 * 1024 * 1024, 4_000_000, 200);
     api.limitAnalysis(project, 512, 500_000_000, 100_000);
     api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
+    const file = "tsonic.json", list = JSON.stringify(compilerImports);
+    api.beginAutoImports(project, instance, file, 0, list.length);
+    let offset = 1;
+    for (const name of compilerImports) {
+        const end = offset + JSON.stringify(name).length;
+        api.useAmbient(project, instance, name, file, offset, end);
+        offset = end + 1;
+    }
     for (const path of paths) {
         const { text, rules } = sources.get(path);
         api.addModule(project, instance, path, Buffer.from(text));
@@ -82,19 +89,13 @@ function joined(texts) {
 
 // The text of `pattern_reader.mojo`.
 export async function patternReader(api) {
-    const sources = await commandSources(), files = await onMojo(sources);
+    const sources = await commandSources();
+    await onMojo(sources);
     sources.set(start, { text, rules: null });
-    const program = checked(api, sources), options = api.createOptions(), used = new Set();
+    const program = checked(api, sources), options = api.createOptions();
     api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));
-    for (const { id, source, name } of api.externals(program)) {
-        const path = source.replace(/ts$/, "mojo");
-        used.add(path);
-        api.linkFunction(options, id, natives + path.slice(folder.length, -5).replaceAll("/", "."), "", name);
-        api.linkNeeds(options, false, false, "");
-    }
     const { project, diagnostic } = api.emitMojo(program, options);
     if (diagnostic !== null) throw new Error(diagnostic.code + " " + diagnostic.message);
     const texts = project.files.filter(({ path }) => path.endsWith(".mojo")).map(({ path, text }) => [path, text]);
-    for (const path of used) texts.push([path, await readFile(files.get(path), "utf8")]);
     return joined(texts);
 }

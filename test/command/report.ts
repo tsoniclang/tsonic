@@ -1,4 +1,5 @@
 // A private provider with different names and a different kind order from the distribution.
+import { ImplicitlyCopyable } from "lang:capabilities";
 export class Missing implements ImplicitlyCopyable {}
 export class Busy implements ImplicitlyCopyable {}
 

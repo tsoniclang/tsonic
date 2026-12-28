@@ -17,13 +17,13 @@ function javascriptRoot() {
     return fileURLToPath(new URL("..", import.meta.resolve("@tsonic/javascript")));
 }
 export const javascript = javascriptRoot();
-const compiler = join(javascript, "dist/start.mjs");
+const compiler = fileURLToPath(new URL("../../scripts/node-command.mjs", import.meta.url));
 export const folder = scratch("command");
 export async function buildCommand(name, entry) {
     const own = join(folder, name);
     await commandPackage("js", own);
     if (entry) cpSync(entry, join(own, "src/backend/command/main.ts"));
-    const made = await limitedAsync(process.execPath, [compiler, "build"], own);
+    const made = await limitedAsync(process.execPath, [compiler, own], own);
     if (made.code !== 0) throw new Error(made.errors.slice(0, 4000));
     return join(own, "out/js/start.mjs");
 }

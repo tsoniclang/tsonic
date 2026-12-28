@@ -7,7 +7,7 @@ import type { Origin } from "@core/storage/origin";
 import { appendRow, rowCount } from "@platform/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { opDivide } from "@syntax/tokens/operators";
-import { kindBoolean } from "@types/domains/domains";
+import { kindBoolean, kindChar } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
 import { modeChecked } from "@types/domains/operators";
 import type { TypeId } from "@types/rows/type-rows";
@@ -93,7 +93,7 @@ export function deviceElement(frame: mut<Frame>, step: ElementStep, element: Exp
     const test = new Id<Expression>(saved);
     const kind = frame.link.program.types.kind(step.type);
     // A scalar read is its own loan. Do not take either address, even transiently.
-    if (!change && (kind.numeric() || kind.same(kindBoolean))) {
+    if (!change && (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean))) {
         const form = valueType(frame.link, step.type);
         const constructor = typeValue(frame.link.tree, form);
         const zero = kind.same(kindBoolean) ? truth(frame.link.tree, false) : integer(frame.link.tree, 0);

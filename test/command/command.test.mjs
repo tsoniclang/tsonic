@@ -993,6 +993,7 @@ test("explicit Mojo files keep their directory, overload and acknowledgement thr
     writeFileSync(join(src, "a/public.ts"), 'export { flip as inverted } from "./unit.mojo";\n');
     const entry = join(src, "main.ts");
     const main = `
+import { unsafe } from "lang:unsafe";
 import { inverted } from "./a/public";
 import { flip, half } from "./a/unit.mojo";
 import { repeat } from "./b/unit.mojo";
@@ -1011,7 +1012,7 @@ export function main(): void {
     const denied = run(at, "check");
     assert.notEqual(denied.code, 0);
     assert.match(denied.errors, /UNSAFE01/);
-    writeFileSync(entry, 'import { many } from "./a/unit.mojo";\nexport function main(): void { unsafe(() => many(1)); }\n');
+    writeFileSync(entry, 'import { unsafe } from "lang:unsafe"; import { many } from "./a/unit.mojo";\nexport function main(): void { unsafe(() => many(1)); }\n');
     const missing = run(at, "check");
     assert.notEqual(missing.code, 0);
     assert.match(missing.errors, /variadic|variable number|variadic input|many/i);

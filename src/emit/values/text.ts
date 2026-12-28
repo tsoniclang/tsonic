@@ -9,24 +9,24 @@ import type { PlaceId, Taken } from "@core/storage/place";
 import { domainBFloat16, domainFloat16, domainFloat32 } from "@names/declarations/standard";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { floating, kindBoolean, kindString, numeric } from "@types/domains/domains";
-import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains, builtEnd,
+import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCharCode, builtCode, builtCode8, builtCode16, builtCompare, builtContains, builtEnd,
     builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, type BuiltIn, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset8, builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
     builtUpper } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAfterpart, runtimeCodeatplace, runtimeComparetexts, runtimeContainstext,
+import { runtimeAfterpart, runtimeCodeatplace, runtimeComparetexts, runtimeConversion, runtimeContainstext,
     runtimeCountbytes, runtimeCountcharacters, runtimeEndstext, runtimeFindlastplace, runtimeFindplace, runtimeFindplacefrom,
     runtimeJointexts, runtimeLowertext, type RuntimeName, runtimeNextplace, runtimeOffset16, runtimeParsenumber,
     runtimePlace16, runtimePreviousplace, runtimeReplaceevery, runtimeSplittext, runtimeStartstext,
     runtimeTextbytes, runtimeTextend, runtimeTextfromcode, runtimeTextof16, runtimeTextof32, runtimeTextof64, runtimeTextstart,
     runtimeTrimtext, runtimeUppertext } from "../../runtime/catalog.js";
 import { Choice, type Expression, Reference } from "../../tree/expression.js";
-import { intrinsicString } from "../../tree/intrinsic.js";
+import { intrinsicString, intrinsicUInt8, intrinsicUInt16, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { TextLiteral } from "../../tree/literal.js";
-import { Assign } from "../../tree/statement.js";
+import { Assign, If, Raise, type Statement } from "../../tree/statement.js";
 import { placeValue } from "./place.js";
-import { operatorAdd, operatorEqual } from "../../tree/operator.js";
+import { operatorAdd, operatorEqual, operatorGreater } from "../../tree/operator.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke, invoke1, text, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -166,8 +166,30 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
 }
 
 // The operations of a text: positions, parts, searches, replacements, numbers and back.
+// LLD 7 §8. Check the full code before narrowing. The failure is at the property read.
+function codeUnit(frame: mut<Frame>, source: Source, id: OperationId, first: ExpressionId, byte: boolean): ExpressionId {
+    const scalar = frame.link.plain(intrinsicUInt32);
+    const code = frame.keep(first, scalar);
+    const limit = integer(frame.link.tree, byte ? 127 : 65535);
+    const outside = binary(frame.link.tree, operatorGreater, code, limit);
+    const site = frame.link.place(source.code.body.row(id).origin);
+    const failure = runtimeCall(frame.link, runtimeConversion, site);
+    let body = new IdList<Statement>();
+    body.append(frame.link.tree.addStatement(new Raise(failure)));
+    const block = frame.link.tree.block(body);
+    frame.statement(new If(outside, block, null));
+    const type = frame.link.plain(byte ? intrinsicUInt8 : intrinsicUInt16);
+    const make = typeValue(frame.link.tree, type);
+    return invoke1(frame.link.tree, make, code);
+}
+
 export function textCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId {
     const built = target.operation;
+    if (built.same(builtCharCode)) return input(frame, source, operation, 0);
+    if (built.same(builtCode8) || built.same(builtCode16)) {
+        const value = input(frame, source, operation, 0);
+        return codeUnit(frame, source, id, value, built.same(builtCode8));
+    }
     if (built.same(builtAt8) || built.same(builtOffset8)) return bytePosition(frame, source, operation, id, built.same(builtOffset8));
     if (built.same(builtParse)) return parse(frame, source, operation);
     const name = runtimeOf(built);

@@ -29,6 +29,7 @@ export class KernelOutput {
     origins: List<Origin>;
     messages: List<string>;
     private roots: PairIndex;
+    private allocations: PairIndex;
 
     constructor(program: Program) {
         this.hosts = zeros(rowCount(program.kernels.hosts));
@@ -48,10 +49,22 @@ export class KernelOutput {
         this.messages = createList<string>();
         this.answers = zeros(0);
         this.roots = new PairIndex();
+        this.allocations = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
             const row = rowAt(program.kernels.hosts, i);
             if (row.bindings === 0) this.roots.insert(row.body, 0, i);
         }
+    }
+
+    // One scratch identity for the original method call and the allocation within its helper.
+    allocation(this: mut<KernelOutput>, method: Origin | null, origin: Origin): uint32 {
+        const caller = method === null ? 0 : method.node.position + 1;
+        const site = origin.node.position;
+        const known = this.allocations.lookup(caller, site);
+        if (known !== null) return known;
+        const next = this.allocations.count() + 1;
+        this.allocations.insert(caller, site, next);
+        return next;
     }
 
     markPacked(this: mut<KernelOutput>, type: uint32): void { this.packed.insert(type, 0, 1); }

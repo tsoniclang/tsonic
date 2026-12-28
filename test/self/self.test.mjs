@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renam
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { commandPackage } from "../../scripts/command-package.mjs";
+import { commandPackage, commandSources } from "../../scripts/command-package.mjs";
 import { nativeCommand } from "../../scripts/native-command.mjs";
 import { limited, runMojo } from "../support/build.mjs";
 import { command, folder, javascript, placed } from "../support/command.mjs";
@@ -37,7 +37,8 @@ test("the command package finds its native files through linked script and outpu
     mkdirSync(parent, { recursive: true });
     symlinkSync(parent, link, "dir");
     execFileSync(process.execPath, [join(scripts, "command-package.mjs"), "js", join(link, "package")], { timeout: 60_000 });
-    const bytes = await import(join(parent, "package/src/backend/libraries/bytes.mjs"));
+    const bytes = await import((await commandSources()).get("backend/libraries/bytes.ts").native);
+    assert.equal(readdirSync(join(parent, "package/src/backend/libraries")).includes("bytes.mjs"), false);
     assert.equal(bytes.input, (await import("../../libraries/bytes.mjs")).input);
 });
 

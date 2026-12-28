@@ -17,6 +17,7 @@ import { InputSlot, isLocal, isTemporary, type Slot, type SlotId } from "@core/s
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { attrCname } from "@program/rows/attributes";
+import { jointActivation } from "@program/targets/control/storage";
 import type { Program } from "@program/rows/program";
 import { builtCount } from "@types/builtins/operations";
 import { kindArray, kindBoolean, kindList, kindVoid } from "@types/domains/domains";
@@ -256,6 +257,11 @@ export class ElementCalls {
             }
             if (fillers === null) fillers = new Fillers(rows);
             const both = directPair(program, rows, fillers, call, item);
+            if (both !== null && rows.slot(both.first.owner).content.owned()
+                && !jointActivation(code, fillers, op, both.first.position, both.second.position)) {
+                this.regular.replace(target.position, 1);
+                continue;
+            }
             if (both === null || order.selection.index.entry(target)) this.regular.replace(target.position, 1);
             if (both === null) continue;
             const type = rows.slot(both.first.owner).type;

@@ -10,7 +10,7 @@ import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindCallable, kindEntry, kindRecord, kindSequence } from "@types/domains/domains";
+import { kindCallable, kindChar, kindEntry, kindRecord, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "../layout/class.js";
 import { PendingGroups } from "../layout/pending.js";
@@ -202,7 +202,8 @@ export class OutputStructs {
                 const arm = program.types.member(type, a);
                 if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, type, arm)) continue;
                 let stem = "Entry";
-                if (!program.types.kind(arm).same(kindEntry)) {
+                if (program.types.kind(arm).same(kindChar)) stem = "Character";
+                else if (!program.types.kind(arm).same(kindEntry)) {
                     const size = program.types.size(program.types.extent(arm));
                     if (size === null) throw new Error("Index without a fixed extent");
                     stem = concat("Index_", decimal(size));

@@ -7,7 +7,7 @@ import type { Run } from "@core/storage/run";
 import { domainBFloat16, domainFloat16, domainFloat32, NumericDomain } from "@names/declarations/standard";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { floating, kindArray, kindBoolean, kindList, kindString, kindUnion } from "@types/domains/domains";
+import { floating, kindArray, kindBoolean, kindChar, kindList, kindString, kindUnion } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
@@ -65,8 +65,9 @@ function number(link: mut<Link>, domain: NumericDomain, high: uint32, low: uint3
 function scalar(link: mut<Link>, value: Scalar): ExpressionId {
     const subject = value.kind.domain();
     if (subject !== null) return number(link, subject, value.bits.high, value.bits.low);
+    if (value.kind.same(kindChar)) return integer(link.tree, value.bits.low);
     if (value.kind.same(kindBoolean)) return truth(link.tree, value.bits.low !== 0);
-    throw new Error("Expected a number or a truth value");
+    throw new Error("Expected a scalar constant");
 }
 
 // literalpattern["a+", "i"](), whose table is computed while the program is built.

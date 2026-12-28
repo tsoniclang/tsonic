@@ -1,4 +1,5 @@
 // A private provider for command tests. It accepts exactly one immediate turn.
+import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
 export class Endpoint implements ImplicitlyCopyable {}
 export class Signal implements Copyable { constructor() {} }
 export class Port implements Copyable { constructor() {} }

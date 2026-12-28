@@ -58,8 +58,12 @@ function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
         return truth(frame.link.tree, answer);
     }
     const object = external.signature.receiver ? input(frame, source, call, 0) : null;
-    const callee = role === "shared" && object !== null ? shared(frame, source, target, object, origin.node.position + 1)
-        : nativeCallee(frame.link, target, object);
+    let callee: ExpressionId;
+    if (role === "shared" && object !== null) {
+        const method = rowAt(source.program.kernels.devices, index).methodSite;
+        const site = frame.link.gpu.allocation(method, origin);
+        callee = shared(frame, source, target, object, site);
+    } else callee = nativeCallee(frame.link, target, object);
     let inputs = new IdList<Expression>();
     const signature = external.signature.inputs;
     for (let i: uint32 = external.signature.receiver ? 1 : 0; i < call.inputs.count; i += 1) {
@@ -79,7 +83,7 @@ function native(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
 }
 
 // A verified edge is a direct call, also when the source called a function value.
-function selected(frame: mut<Frame>, source: Source, id: OperationId, call: Call, index: uint32): ExpressionId {
+function selected(frame: mut<Frame>, source: Source, id: OperationId, call: Call, index: uint32, placed: boolean): ExpressionId {
     const instance = rowAt(source.program.kernels.devices, index);
     const child = instance.calls.lookup(id.position, 0);
     if (child === null) throw new Error("A missing device edge");
@@ -102,6 +106,7 @@ function selected(frame: mut<Frame>, source: Source, id: OperationId, call: Call
         }
     }
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) inputs.append(input(frame, source, call, i));
+    if (placed) inputs.append(devicePlace(frame.link, source.code.body.row(id).origin, ""));
     return invoke(frame.link.tree, callee, inputs);
 }
 
@@ -109,6 +114,16 @@ export function deviceCall(frame: mut<Frame>, source: Source, variables: Variabl
     const index = frame.link.gpu.device;
     if (index === null) throw new Error("A device call without an instance");
     const target = externalOfTarget(call.target);
-    const value = target === null ? selected(frame, source, id, call, index) : native(frame, source, id, call, target);
+    let value: ExpressionId;
+    if (target === null) value = selected(frame, source, id, call, index, false);
+    else {
+        const external = source.program.external(target);
+        const effect = external.rules.effects.device;
+        if (external.deviceBody === null) value = native(frame, source, id, call, target);
+        else {
+            if (effect === null) throw new Error("A device method without its device declaration");
+            value = selected(frame, source, id, call, index, effect.place);
+        }
+    }
     finish(frame, source, variables, id, value);
 }
