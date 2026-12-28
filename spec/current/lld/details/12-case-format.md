@@ -32,11 +32,24 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
-| `autoImport` | lists of automatically imported modules by package instance. Preserve an explicit empty array. | `["lang:defaults"]` per instance |
+| `ambient` | The `autoImport` lists by package instance. Preserve an explicit empty list. | `["lang:all"]` in shared cases |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
 | `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
 | `limits` | the limits that matter, by dimension | the shared case budgets in `read.mjs`, including 10000 diagnostics |
+
+The corpus reader supplies `lang:all` once per source instance when
+the case omits `ambient`. A case about imports or the setting itself
+supplies its own map. An empty map requests ordinary package defaults.
+Leave the compiler default and projects outside the corpus unchanged.
+
+The JSON, XML and SQL examples read scalar numbers through `char.code`.
+JSON recognizes a map by comparing its class declaration with that of
+a known map. The two visible type arguments supply the key and value
+types. An unrelated class with the same spelling follows the ordinary
+class rule. Keep probes of unknown graph variants in the example's
+own dispatch. Test names in scope and diagnostic positions against the
+actual case text, including generated expressions and repeated sources.
 
 Keep each subject together within the file limit in section 10 of the high-level design. Write short calls, places and lists together on a line. Source lines in a list remain separate strings so that their line breaks and offsets are exact.
 
