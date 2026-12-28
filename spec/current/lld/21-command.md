@@ -80,6 +80,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
 | FILE05 | a private provider required by the installed backend cannot be resolved (section 6) |
+| FILE06 | a selected foreign definition cannot be linked from its package (section 6) |
 
 A wrong `tsonic.json` of an installed library has the same codes, with the path of that file.
 
@@ -98,6 +99,8 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             package.ts          tsonic.json
         package/
             sources.ts          reading files
+            archives.ts         package-local requests and selected inputs
+            objects.ts          object headers and defined symbols
             files.ts            the file of a module
             libraries.ts        finding a name
             metadata.ts         JSON data from a package manager or platform
@@ -133,6 +136,8 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
+| `package/archives` | selected package files, real paths, reuse of inspection and symbol ownership | choosing the requested system |
+| `package/objects` | archive members, object format, machine, visibility and external definitions | package location and build inputs |
 | `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package | library names |
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings, rules, interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
@@ -259,6 +264,8 @@ A target supplies files, findings and next steps through `Output`. The command a
 ## 6. Collecting
 
 **Archive check.** For the [package archive table](13-modules.md#4-the-file-of-a-module) resolve the declared key from the operation's owning instance. The shared command selects by the requested system and architecture, never by the build machine. Resolve and confine the real file inside that instance, protect it as a build input, and inspect each selected archive once. Check its members, object format, machine, exported definitions and linkage against the requested ABI. Reject external member references, missing or conflicting symbols, mismatched architectures and a reused identity with different contents. A name appearing in an undefined reference supplies no implementation. Give writers the verified archive identity and exact symbol, with the checked operation from [part 14](14-descriptions.md#foreign-calls). No writer searches for an archive or repeats its inspection. Each writer still verifies the operation's native representation and calling convention. The platform links it.
+
+Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. An undeclared key is SET03 in the rules file even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
 
 
 Mark the public shared modules of multi-target libraries for the [form check](13-modules.md#4-the-file-of-a-module). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
