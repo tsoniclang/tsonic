@@ -393,7 +393,7 @@ Write the consumer as `demand: "common/src/fs/operations.ts#rename"` using the a
 
 Use `platform:io` for Endpoint, Lease and the operations reached by the consumer. Request read(port, data, position), write(port, data, position), close(port) and standard(fd) at their uses. The broker operations are below. A nonempty read returns null on retry and zero at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
 
-Use `platform:loop.slot<T>(create: owned<() => T>): Shared<T>` for one nominal state per executor and closed type. Reject reentrant construction. Publish only a fully initialized owner. Release the slot on the executor after retiring waits. Use `platform:clock.now(real: boolean): int64` for nanoseconds on the selected clock. A one-shot `platform:timer.start(delay: uint32, referenced: boolean): Task<void>` measures milliseconds and is cancellable by closing its task. Use the executor wake only for crossing into a waiting executor. The shared queue determines delivery order. These names describe the intended common interface. They create no row before a direct request.
+Use `platform:loop.slot<T>(create: owned<() => T>): Shared<T>` for one nominal state per executor and closed type. Reject reentrant construction. Publish only a fully initialized owner. Release the slot on the executor after retiring waits. Use `platform:clock.now(real: boolean): int64` for nanoseconds on the selected clock. A one-shot `common:timers/wait.start(delay: uint32, referenced: boolean): Task<void>` measures milliseconds and is cancellable by closing its task. Use the executor wake only for crossing into a waiting executor. The shared queue determines delivery order. These names describe the intended common interface. They create no row before a direct request.
 
 #### HTTP/2 block ownership and completion
 
@@ -473,7 +473,7 @@ The elapsed result is null for a missing label. Compare a present duration with 
 
 ### Public timers and warning turns
 
-Use platform:timer.start(delay, referenced) for timeouts, immediate waits and each interval. Zero waits for a later turn. Keep the original unsigned delay. Reuse the monotonic clock for a refresh or change of reference. Refresh starts a full delay. A reference change preserves the original deadline, rounding a positive remainder up to milliseconds. Repeated equal requests do nothing. Keep the reference flag for the next interval too. Start each new interval after the previous call. During the callback remember a refresh time and apply it once when the call returns. Keep immediate, timeout and interval methods on the existing public handles. The js: Timer now requires explicit copy, as it contains shared state.
+Use common:timers/wait.start(delay, referenced) for timeouts, immediate waits and each interval. Zero waits for a later turn. Keep the original unsigned delay. Reuse the monotonic clock for a refresh or change of reference. Refresh starts a full delay. A reference change preserves the original deadline, rounding a positive remainder up to milliseconds. Repeated equal requests do nothing. Keep the reference flag for the next interval too. Start each new interval after the previous call. During the callback remember a refresh time and apply it once when the call returns. Keep immediate, timeout and interval methods on the existing public handles. The js: Timer now requires explicit copy, as it contains shared state.
 
 Use common:tasks.background for the single current wait. Its owned stop function closes that task at most once. A caller may discard the public handle and the alarm still runs. The task retains the callback and registration. The handle retains only the status and a weak link to the alarm. Avoid a cycle through a callback that holds the handle. Detach the stop function before invoking a callback. Never stop a task under a guard. Invalidate the earlier generation before stopping for replacement. On cancellation record explicit cancellation. On natural completion, registration failure or callback failure retire without that flag. Propagate failures through the executor. No second task registry. Keep promise waits directly cancellable by task close. Reuse the pending count and Wake for intervals.
 
@@ -537,7 +537,7 @@ A contract method uses Type.method and a receiver with its actual platform type,
 
 ### Executor and service contracts
 
-Mark loop.slot, loop.idle and timer.start with owner executor in the contract. These are runtime provisions of each target. Only timer.start waits asynchronously at the boundary. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
+Mark loop.slot and loop.idle with owner executor. Only C# requests timer.start at the platform boundary. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
 
 ### Caller-owned input buffers
 
@@ -1060,3 +1060,22 @@ Only it allocates a local id, sets it on the pending entry and publishes
 it. A caller cannot resubmit a live entry. Transport and stream waits
 use this path. Keep detach weak and preserve registration order. Check
 an owned callback, a lock failure and removal during delivery.
+
+#### Timer registration on the common executor
+
+Use one start(delay, referenced) in common:timers/wait for timers,
+connection races and idle expiry. The C# file calls platform:timer.start.
+Only C# demands that contract. The default exports executor/timer.start.
+
+Reserve the next ordinary loop ticket before suspend. This consumes
+only the number. Both callbacks capture it by value. During registration
+insert the deadline and resume callback under that ticket on this loop.
+Check monotonic nanosecond addition before insertion. The deadline alone
+carries the requested live claim. The outer wait always answers false.
+A zero delay joins the due queue in entry order after microtasks.
+
+Detach cancels the exact ticket. Taking it already removed the alarm and
+claim. Closing after signal cannot dispatch twice. Exhaustion or failed
+registration leaves no alarm or claim. Keep the error of the failing
+operation. Test FIFO, microtasks, unreferenced shutdown, cancellation
+on both sides of delivery and failed registration.

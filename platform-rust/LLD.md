@@ -129,8 +129,8 @@ Bind `loop.slot` by the closed nominal payload type on the current
 executor. Initialize once, diagnose recursive creation, clear a failing
 initialization and release on shutdown. The callback runs only while
 creating. The result provides no callback to the executor. Bind
-`loop.idle` to cumulative waiting nanoseconds. Bind `timer.start` to a
-cancellable alarm including the zero-delay turn and liveness flag.
+`loop.idle` to cumulative waiting nanoseconds. Common owns alarms,
+including zero-delay turns, cancellation and liveness.
 `diagnostics.stack` selects Rust's own display as in §2. Use the
 ordinary runtime facts, including later failure and cancellation
 for each task. Verify identical behavior with renamed declarations.
