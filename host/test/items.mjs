@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dlopen } from "node:ffi";
 import { resolve } from "node:path";
 import { configuration } from "../scripts/configuration.mjs";
@@ -76,21 +77,31 @@ function roundTrip(service) {
     assert.equal(failure.subarray(16, 16 + Number(failure.readBigUInt64LE(8))).toString(), "Missing item name");
 }
 
-function alternatives(service) {
-    const absent = Buffer.alloc(4);
-    const text = Buffer.concat([Buffer.from([1, 0, 0, 0]), counted(Buffer.from("雪\u0000"))]);
-    const number = Buffer.from([2, 0, 0, 0, 0, 0, 0, 128]);
+function tags(graph, operation) {
+    const types = new Map(graph.shapes.map(type => [type.id, type]));
+    const entry = graph.operations.find(item => item.name === operation);
+    const union = types.get(entry.result.type);
+    return Object.fromEntries(union.parts.map((part, i) => [types.get(part.type).family, i]));
+}
+
+function alternatives(service, graph) {
+    const field = tags(graph, "passField");
+    const flags = tags(graph, "passFlag");
+    const absent = Buffer.from([field.null, 0, 0, 0]);
+    const text = Buffer.concat([Buffer.from([field.string, 0, 0, 0]), counted(Buffer.from("雪\u0000"))]);
+    const number = Buffer.from([field.int32, 0, 0, 0, 0, 0, 0, 128]);
     for (const bytes of [absent, text, number]) {
         assert.deepEqual(invoke(service, "passField", bytes, 1), bytes);
     }
     invoke(service, "passField", Buffer.alloc(4, 3), 3);
     invoke(service, "passField", Buffer.concat([absent, size(0)]), 3);
     const none = Buffer.alloc(12);
+    none[0] = flags.null;
     const flag = Buffer.alloc(12);
-    flag[0] = 1;
+    flag[0] = flags.boolean;
     flag[4] = 1;
     const integer = Buffer.alloc(12);
-    integer[0] = 2;
+    integer[0] = flags.int64;
     integer.writeBigInt64LE(-3n, 4);
     for (const bytes of [none, flag, integer]) {
         assert.deepEqual(invoke(service, "passFlag", bytes, 0), Buffer.concat([bytes, Buffer.alloc(12)]));
@@ -105,16 +116,16 @@ function alternatives(service) {
     invoke(service, "passFlag", none, 3);
 }
 
-export function checkItems(file, symbols) {
+export function checkItems(file, symbols, graph) {
     using handle = open(file, symbols);
     const service = { symbols, functions: handle.functions };
     roundTrip(service);
-    alternatives(service);
+    alternatives(service, graph);
 }
 
 if (import.meta.main) {
-    const [, , file, identity = "@example/vendor", version = "1.0.0"] = process.argv;
+    const [, , file, graph, identity = "@example/vendor", version = "1.0.0"] = process.argv;
     const { symbols } = configuration({ identity, version, prefix: "service", instance: "example",
         systems: ["linux", "macos"], consumers: ["csharp", "mojo"], consumerPackage: "@example/client", provider: "sample:" });
-    checkItems(file, symbols);
+    checkItems(file, symbols, JSON.parse(readFileSync(graph, "utf8")));
 }

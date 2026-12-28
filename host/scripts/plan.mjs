@@ -113,7 +113,7 @@ export function plan(program, manifest, options, lower) {
             issues.push(key + " " + error.message);
         }
     }
-    const symbols = new Set([options.symbols.take, options.symbols.release]);
+    const symbols = new Set([options.symbols.take, options.symbols.release, options.symbols.finish]);
     for (const item of operations) {
         if (symbols.has(item.symbol)) throw Error("Duplicate service export " + item.symbol);
         symbols.add(item.symbol);

@@ -23,7 +23,7 @@ export function configuration(inputs) {
     const scope = component(identity) + component(version);
     const role = name => prefix + "_v2_" + name + "_" + scope;
     const entry = parts => role("entry") + parts.map(component).join("");
-    const symbols = { entry, take: role("take"), release: role("release") };
+    const symbols = { entry, take: role("take"), release: role("release"), finish: role("finish") };
     const archive = "lib" + role("archive") + ".a";
     if (Buffer.byteLength(archive) + 4 > 255) throw Error("Archive basename exceeds host limit");
     const archives = Object.fromEntries(systems.map(name => [name, "lib/" + name + "/" + archive]));

@@ -1,3 +1,4 @@
+import { hasOwners } from "./pending.mjs";
 import { resourceInput } from "./resources.mjs";
 import { decodedInput } from "./input.mjs";
 
@@ -87,7 +88,7 @@ function layout(shape, path, owner) {
 function describe(shape, path, owner) {
     const kind = shape.family;
     if (kind === "nominal" && owner.resources.has(shape.id)) {
-        if (!owner.handle) throw Error(path + " needs a guarded resource transfer");
+        if (!owner.handle && !owner.result) throw Error(path + " needs a guarded resource transfer");
         return owner.resources.get(shape.id);
     }
     if (scalars.has(kind)) {
@@ -148,6 +149,8 @@ export function lower(row, types, resources = new Map()) {
         if (arg.span && !["bytes", "string"].includes(arg.kind)) return { ...arg, ...decodedInput(arg) };
         return { ...arg, expression: rustArgument(arg) };
     });
-    const result = layout(row.result, "result", owner);
+    const result = layout(row.result, "result", { ...owner, result: true });
+    result.owners = result.kind !== "resource" && hasOwners(result);
+    if (result.owners && result.width !== null) throw Error(row.key + " needs fixed owner group");
     return { ...row, inputs, result, shape: row.result, capacity: Math.max(24, result.width ?? 0) };
 }

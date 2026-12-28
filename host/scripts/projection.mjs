@@ -63,7 +63,9 @@ export function project(files, rows, info, options) {
     const ticket = [word("slot"), word("turn")];
     const takeRow = projection("take", take, [...ticket, ...output()], { 0: "capacity", 3: 0, 4: 0 });
     const releaseRow = projection("release", release, ticket, {});
-    const groups = new Map([["src/wire/tickets", [takeRow, releaseRow]]]);
+    const tickets = [takeRow, releaseRow];
+    if (rows.some(row => row.result.owners)) tickets.push(projection("finish", options.symbols.finish, ticket, {}));
+    const groups = new Map([["src/wire/tickets", tickets]]);
     for (let i = 0; i < calls.length; i += 12) groups.set("src/wire/group" + i / 12, calls.slice(i, i + 12));
     const bindings = [];
     for (const [module, group] of groups) {

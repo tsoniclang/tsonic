@@ -52,6 +52,11 @@ function encode(type, value, depth) {
     const child = "part" + depth;
     const sequence = "element" + depth;
     switch (type.kind) {
+        case "resource": return [
+            "let key = pending.insert(&" + type.table + ", " + value + ".clone(), cancel_" + type.index + ")?;",
+            "packet.put(&key.slot.to_le_bytes())?;",
+            "packet.put(&key.turn.to_le_bytes())?;"
+        ];
         case "boolean": return ["packet.put(&[u8::from(*" + value + ")])?;"];
         case "string": case "bytes": {
             const bytes = type.kind === "string" ? value + ".as_str().as_bytes()" : value + ".as_slice()";
@@ -92,9 +97,10 @@ function count(expr) {
 export function packed(type) {
     const body = encode(type, "(&value)", 0);
     if (type.width === null) return [
+        ...(type.owners ? ["let mut pending = Batch::new();"] : []),
         "let mut packet = Packet::Variable(Vec::new());", ...body,
         "let Packet::Variable(bytes) = packet else { return Err(INTERNAL) };",
-        "publish(output, bytes, 1)"
+        type.owners ? "offer(output, bytes, 1, Some(pending))" : "publish(output, bytes, 1)"
     ];
     return [
         "output.fill(0);", "let mut packet = Packet::Fixed(output, 0);", ...body,

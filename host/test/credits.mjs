@@ -10,6 +10,8 @@ function open(file, symbols) {
     const names = ["retire", "balance", "total"];
     return dlopen(resolve(file), {
         [symbols.entry(["credits", "issue"])]: call("int64", ...span),
+        [symbols.entry(["credits", "distribute"])]: call("int64", ...span),
+        [symbols.finish]: call(u, u),
         ...Object.fromEntries(names.map(name => [symbols.entry(["credits", name]), call(...span, ...span)])),
         [symbols.take]: call(u, u, ...span),
         [symbols.release]: call(u, u)
@@ -35,7 +37,18 @@ function bind(handle, symbols) {
         assert.equal(functions[symbols.take](reply.readBigUInt64LE(), reply.readBigUInt64LE(8), failure, length), 0);
         return failure;
     };
-    return { issue, call, fn };
+    const batch = amount => {
+        const reply = Buffer.alloc(24);
+        assert.equal(fn("distribute")(amount, reply, 24n), 1);
+        const slot = reply.readBigUInt64LE(), turn = reply.readBigUInt64LE(8), size = reply.readBigUInt64LE(16);
+        assert.equal(size, 52n);
+        const data = Buffer.alloc(Number(size));
+        const take = (status, length = size) => assert.equal(functions[symbols.take](slot, turn, data, length), status);
+        const release = status => assert.equal(functions[symbols.release](slot, turn), status);
+        const finish = status => assert.equal(functions[symbols.finish](slot, turn), status);
+        return { data, take, release, finish, slot, turn };
+    };
+    return { issue, call, fn, batch };
 }
 
 function stale(payload) {
@@ -76,6 +89,47 @@ function check({ issue, call }) {
     assert(reused);
 }
 
+function publication({ call, batch }) {
+    const early = batch(2n);
+    early.finish(3);
+    early.take(3, 51n);
+    early.release(0);
+    early.release(3);
+    early.take(3);
+    const malformed = batch(3n);
+    malformed.take(0);
+    const left = malformed.data.subarray(8, 24);
+    const right = malformed.data.subarray(24, 40);
+    stale(call("balance", left, 2));
+    stale(call("retire", right, 2));
+    malformed.data[51] = 255;
+    assert.throws(() => new TextDecoder("utf-8", { fatal: true }).decode(malformed.data.subarray(48)));
+    malformed.release(0);
+    malformed.finish(3);
+    stale(call("balance", left, 2));
+    stale(call("balance", right, 2));
+    const ready = batch(6n);
+    assert.equal(ready.slot, malformed.slot);
+    assert(ready.turn > malformed.turn);
+    malformed.finish(3);
+    ready.take(0);
+    ready.take(3);
+    assert.equal(ready.data.readBigUInt64LE(), 2n);
+    assert.equal(ready.data.readBigUInt64LE(40), 4n);
+    assert.equal(ready.data.subarray(48).toString(), "pair");
+    const a = ready.data.subarray(8, 24);
+    const b = ready.data.subarray(24, 40);
+    stale(call("balance", a, 2));
+    stale(call("balance", b, 2));
+    ready.finish(0);
+    ready.finish(3);
+    ready.release(3);
+    assert.equal(call("balance", a, 0).readBigInt64LE(), 6n);
+    assert.equal(call("balance", b, 0).readBigInt64LE(), 7n);
+    call("retire", a, 0);
+    call("retire", b, 0);
+}
+
 function race(file, key, settings) {
     return new Promise((accept, reject) => {
         const worker = new Worker(new URL(import.meta.url), { workerData: { file, key, settings } });
@@ -90,6 +144,7 @@ export async function checkCredits(file, settings) {
     using handle = open(file, symbols);
     const client = bind(handle, symbols);
     check(client);
+    publication(client);
     const key = client.issue(31n);
     const results = await Promise.all([race(file, key, settings), race(file, key, settings)]);
     assert.deepEqual(results.sort(), [0, 2]);

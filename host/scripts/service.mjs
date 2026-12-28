@@ -76,18 +76,23 @@ fn transfer<const N: usize, const M: usize>(
 const tickets = `struct Slot {
     turn: u64,
     bytes: Option<Vec<u8>>,
+    owners: Option<Batch>,
 }
 
 static TICKETS: Mutex<Vec<Slot>> = Mutex::new(Vec::new());
 
 fn publish(output: &mut [u8], bytes: Vec<u8>, status: u32) -> Checked<u32> {
+    offer(output, bytes, status, None)
+}
+
+fn offer(output: &mut [u8], bytes: Vec<u8>, status: u32, owners: Option<Batch>) -> Checked<u32> {
     let count = u64::try_from(bytes.len()).map_err(|_| INTERNAL)?;
     let mut table = TICKETS.lock().map_err(|_| INTERNAL)?;
-    let index = match table.iter().position(|row| row.bytes.is_none() && row.turn < u64::MAX) {
+    let index = match table.iter().position(|row| row.bytes.is_none() && row.owners.is_none() && row.turn < u64::MAX) {
         Some(index) => index,
         None => {
             table.try_reserve(1).map_err(|_| INTERNAL)?;
-            table.push(Slot { turn: 0, bytes: None });
+            table.push(Slot { turn: 0, bytes: None, owners: None });
             table.len() - 1
         }
     };
@@ -99,33 +104,55 @@ fn publish(output: &mut [u8], bytes: Vec<u8>, status: u32) -> Checked<u32> {
     fields[8..16].copy_from_slice(&turn.to_le_bytes());
     fields[16..].copy_from_slice(&count.to_le_bytes());
     row.turn = turn;
+    row.owners = owners;
     row.bytes = Some(bytes);
     Ok(status)
 }
 
-fn claim(slot: u64, turn: u64, expected: Option<usize>) -> Checked<Vec<u8>> {
+fn access<T>(slot: u64, turn: u64, use_slot: impl FnOnce(&mut Slot) -> Checked<T>) -> Checked<T> {
     let index = usize::try_from(slot.checked_sub(1).ok_or(BAD)?).map_err(|_| BAD)?;
     let mut table = TICKETS.lock().map_err(|_| INTERNAL)?;
     let row = table.get_mut(index).ok_or(BAD)?;
     if turn != row.turn { return Err(BAD); }
-    let bytes = row.bytes.as_ref().ok_or(BAD)?;
-    if expected.is_some_and(|count| count != bytes.len()) { return Err(BAD); }
-    row.bytes.take().ok_or(BAD)
+    if row.bytes.is_none() && row.owners.is_none() { return Err(BAD); }
+    use_slot(row)
+}
+
+fn claim(slot: u64, turn: u64, length: usize) -> Checked<Vec<u8>> {
+    access(slot, turn, |row| {
+        if row.bytes.as_ref().map(Vec::len) != Some(length) { return Err(BAD); }
+        row.bytes.take().ok_or(BAD)
+    })
+}
+
+fn abandon(slot: u64, turn: u64) -> Checked<Option<Batch>> {
+    access(slot, turn, |row| {
+        row.bytes = None;
+        Ok(row.owners.take())
+    })
 }`;
 
-export function service({ take, release }) {
+export function service({ take, release, finish }, guarded) {
     const consume = exported(take, "take(slot: u64, turn: u64, target: *mut u8, count: u64)", [
         "transfer([], [], target, count, |[], [], output| {",
-        "    let bytes = claim(slot, turn, Some(output.len()))?;",
+        "    let bytes = claim(slot, turn, output.len())?;",
         "    output.copy_from_slice(&bytes);",
         "    Ok(0)",
         "})"
     ]);
     const abandon = exported(release, "release(slot: u64, turn: u64)", [
-        "drop(claim(slot, turn, None)?);",
+        guarded ? "if let Some(mut batch) = abandon(slot, turn)? { batch.abandon()?; }" : "abandon(slot, turn)?;",
         "Ok(0)"
     ]);
-    return [ranges, tickets, consume, abandon].join("\n\n");
+    const complete = guarded ? exported(finish, "finish(slot: u64, turn: u64)", [
+        "let batch = access(slot, turn, |row| {",
+        "    if row.bytes.is_some() { return Err(BAD); }",
+        "    row.owners.take().ok_or(BAD)",
+        "})?;",
+        "batch.commit();",
+        "Ok(0)"
+    ]) : "type Batch = ();";
+    return [ranges, tickets, consume, abandon, complete].join("\n\n");
 }
 
 export const append = `fn append(bytes: &mut Vec<u8>, value: &[u8]) -> Checked<()> {

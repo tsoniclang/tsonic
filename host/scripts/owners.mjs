@@ -20,6 +20,13 @@ impl Token {
 struct Cell<T> {
     turn: u64,
     owner: Option<Arc<T>>,
+    visible: Option<Arc<std::sync::atomic::AtomicBool>>,
+}
+
+impl<T> Cell<T> {
+    fn published(&self) -> bool {
+        self.visible.as_ref().is_none_or(|gate| gate.load(Ordering::Acquire))
+    }
 }
 
 struct Shard<T> {
@@ -66,6 +73,10 @@ impl<T> Owners<T> {
     }
 
     fn insert(&self, value: T) -> Checked<Token> {
+        self.place(value, None)
+    }
+
+    fn place(&self, value: T, visible: Option<Arc<std::sync::atomic::AtomicBool>>) -> Checked<Token> {
         let part = self.next.fetch_add(1, Ordering::Relaxed) % SHARDS;
         let owner = Arc::new(value);
         let mut cells = self.shards[part].cells.lock().map_err(|_| INTERNAL)?;
@@ -73,7 +84,7 @@ impl<T> Owners<T> {
             Some(index) => index,
             None => {
                 cells.try_reserve(1).map_err(|_| INTERNAL)?;
-                cells.push(Cell { turn: 0, owner: None });
+                cells.push(Cell { turn: 0, owner: None, visible: None });
                 cells.len() - 1
             }
         };
@@ -82,6 +93,7 @@ impl<T> Owners<T> {
             .and_then(|n| n.checked_add(self.part + 1)).ok_or(INTERNAL)?;
         let cell = &mut cells[index];
         cell.turn = cell.turn.checked_add(1).ok_or(INTERNAL)?;
+        cell.visible = visible;
         cell.owner = Some(owner);
         Ok(Token { slot, turn: cell.turn })
     }
@@ -89,7 +101,7 @@ impl<T> Owners<T> {
     fn acquire(&self, key: Token) -> Checked<Lease<'_, T>> {
         let (shard, index) = self.lookup(key)?;
         let cells = shard.cells.lock().map_err(|_| INTERNAL)?;
-        let cell = cells.get(index).filter(|c| c.turn == key.turn).ok_or(CLOSED)?;
+        let cell = cells.get(index).filter(|c| c.turn == key.turn && c.published()).ok_or(CLOSED)?;
         let owner = cell.owner.as_ref().ok_or(CLOSED)?.clone();
         Ok(Lease { shard, owner: Some(owner) })
     }
@@ -112,10 +124,15 @@ impl<T> Owners<T> {
     }
 
     fn retire(&self, key: Token) -> Checked<T> {
+        self.remove(key, true)
+    }
+
+    fn remove(&self, key: Token, published: bool) -> Checked<T> {
         let (shard, index) = self.lookup(key)?;
         let mut cells = shard.cells.lock().map_err(|_| INTERNAL)?;
-        let cell = cells.get_mut(index).filter(|c| c.turn == key.turn).ok_or(CLOSED)?;
+        let cell = cells.get_mut(index).filter(|c| c.turn == key.turn && c.published() == published).ok_or(CLOSED)?;
         let owner = cell.owner.take().ok_or(CLOSED)?;
+        cell.visible = None;
         // Removal closes acquisition. Only this reference and outstanding leases remain.
         while Arc::strong_count(&owner) > 1 {
             cells = shard.idle.wait(cells).unwrap_or_else(|p| p.into_inner());

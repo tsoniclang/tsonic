@@ -17,6 +17,10 @@ export function storage(size: uint32): uint8[] {
     return move(data);
 }
 
+function malformed(): never {
+    throw new Error("Invalid shared service payload");
+}
+
 export class Reader {
     private readonly data: uint8[];
     private at: uint32;
@@ -27,6 +31,7 @@ export class Reader {
     }
 
     unsigned(this: mut<Reader>, width: uint32): uint64 {
+        if (width > this.data.count - this.at) malformed();
         const n = unsigned(this.data, this.at, width);
         this.at += width;
         return n;
@@ -41,19 +46,19 @@ export class Reader {
 
     flag(this: mut<Reader>): boolean {
         const value = this.unsigned(1);
-        if (value > 1) invalid();
+        if (value > 1) malformed();
         return value !== 0;
     }
 
     count(this: mut<Reader>): uint32 {
         const length = this.unsigned(8);
-        if (length > 0xffffffff) invalid();
+        if (length > 0xffffffff) malformed();
         return uint32(length);
     }
 
     private end(this: mut<Reader>): uint32 {
         const length = this.count();
-        if (length > this.data.count - this.at) invalid();
+        if (length > this.data.count - this.at) malformed();
         const begin = this.at;
         this.at += length;
         return begin;
@@ -62,7 +67,7 @@ export class Reader {
     text(this: mut<Reader>): string {
         const start = this.end();
         const value = string.fromBytes(this.data.slice(start, this.at));
-        if (value === null) invalid();
+        if (value === null) malformed();
         return value;
     }
 
@@ -72,54 +77,76 @@ export class Reader {
     }
 
     zeroes(this: mut<Reader>, length: uint32): void {
-        if (length > this.data.count - this.at) invalid();
+        if (length > this.data.count - this.at) malformed();
         for (let i: uint32 = 0; i < length; i += 1) {
-            if (this.data[this.at] !== 0) invalid();
+            if (this.data[this.at] !== 0) malformed();
             this.at += 1;
         }
     }
 
     finish(this: mut<Reader>, padding: uint32): void {
-        if (padding !== this.data.count - this.at) invalid();
+        if (padding !== this.data.count - this.at) malformed();
         while (this.at < this.data.count) {
-            if (this.data[this.at] !== 0) invalid();
+            if (this.data[this.at] !== 0) malformed();
             this.at += 1;
         }
     }
 }
 `;
 
-const tickets = `import { Reader, invalid, storage } from "./reader";
-import { take, release } from "./tickets";
-import { failed } from "./report";
-import { unsigned } from "./fixed";
-import { stop } from "./failure";
-
-function claim(ticket: Slice<uint8>): Reader {
+function ticketReader(info, guarded) {
+    const imports = [
+        'import { Reader, invalid, storage } from "./reader";',
+        'import { take, release' + (guarded ? ", finish" : "") + ' } from "./tickets";',
+        'import { unsigned } from "./fixed";',
+        'import { stop } from "./failure";'
+    ];
+    if (info) imports.push('import { failed } from "./report";');
+    const restore = info ? "failed(payload);" : "invalid();";
+    const complete = guarded ? `
+export function commit(ticket: Slice<uint8>): void {
     const slot = unsigned(ticket, 0, 8);
     const turn = unsigned(ticket, 8, 8);
-    let live = true;
+    // The exact successful payload is decoded. No range crosses this call.
+    if (unsafe(() => finish(slot, turn)) !== 0) throw new Error("Failed to commit service owners");
+}
+` : "";
+    return imports.join("\n") + `
+${complete}
+export function discard(ticket: Slice<uint8>): void {
+    const slot = unsigned(ticket, 0, 8);
+    const turn = unsigned(ticket, 8, 8);
+    // Only this guard may release the current ticket. No address crosses the call.
+    if (unsafe(() => release(slot, turn)) !== 0) invalid();
+}
+
+export function takePayload(ticket: Slice<uint8>): Reader {
+    const slot = unsigned(ticket, 0, 8);
+    const turn = unsigned(ticket, 8, 8);
+    const size = unsigned(ticket, 16, 8);
+    if (size > 0xffffffff) throw new Error("Shared service result is too large");
+    let payload = storage(uint32(size));
+    // The fresh initialized list has exactly size bytes and remains exclusive until return.
+    if (unsafe(() => take(slot, turn, payload.slice(0), size)) !== 0) {
+        throw new Error("Rejected shared service result");
+    }
+    return new Reader(move(payload));
+}
+
+function claim(ticket: Slice<uint8>): Reader {
     try {
-        const size = unsigned(ticket, 16, 8);
-        if (size > 0xffffffff) throw new Error("Shared service result is too large");
-        const length = uint32(size);
-        let payload = storage(length);
-        // The fresh initialized list has exactly length bytes and remains exclusive until return.
-        if (unsafe(() => take(slot, turn, payload.slice(0), size)) !== 0) {
-            throw new Error("Rejected shared service result");
-        }
-        live = false;
-        return new Reader(move(payload));
-    } finally {
-        // This is the same unclaimed slot and turn. No range crosses this call.
-        if (live && unsafe(() => release(slot, turn)) !== 0) invalid();
+        return takePayload(ticket);
+    } catch (error) {
+        discard(ticket);
+        invalid();
     }
 }
 
 export function unexpected(status: uint32, ticket: Slice<uint8>): never {
-    if (status === 1 || status === 2) {
+    if (status === 1) discard(ticket);
+    if (status === 2) {
         let payload = claim(ticket);
-        if (status === 2) failed(payload);
+        ${restore}
     }
     if (status === 4) stop("Shared service failed outside operation");
     return invalid();
@@ -130,6 +157,7 @@ export function response(status: uint32, ticket: Slice<uint8>): Reader {
     return claim(ticket);
 }
 `;
+}
 
 function report(info) {
     return [
@@ -185,9 +213,18 @@ function moduleText(rows, wire, files, resources) {
         ["response", ["unexpected", "response"]], ["failure", ["stop"]]
     ]);
     const methods = [];
+    if (rows.some(([, row]) => row.result.owners)) imports.get("response").push("takePayload", "discard", "commit");
     const module = rows[0][1].parts.join(".");
     if (resources.length) {
         const names = resources.map(item => item.label);
+        if (rows.some(([, row]) => row.result.owners)) {
+            for (const name of names) methods.push([
+                "function decode" + name + "(reader: mut<Reader>): " + name + " {",
+                "    const slot = reader.unsigned(8);", "    const turn = reader.unsigned(8);",
+                '    if (slot === 0 || turn === 0) throw new Error("Invalid owner");',
+                "    return new " + name + "(slot, turn);", "}", ""
+            ].join("\n"));
+        }
         imports.set("handles", names);
         const own = resources.filter(item => item.module === module).map(item => item.label);
         if (own.length) methods.push('export { ' + own.join(", ") + ' } from "' + wire + 'handles";');
@@ -216,8 +253,7 @@ export function readers(files, operations, info, resources) {
     files.set("src/wire/fixed.ts", fixed);
 
     files.set("src/wire/reader.ts", cursor);
-    const response = info ? tickets : tickets.replace('import { failed } from "./report";', "")
-        .replace("if (status === 2) failed(payload);", "if (status === 2) invalid();");
+    const response = ticketReader(info, operations.some(row => row.result.owners));
     files.set("src/wire/response.ts", response);
     if (info) files.set("src/wire/report.ts", report(info));
     const modules = new Map();

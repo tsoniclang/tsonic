@@ -23,3 +23,9 @@ export function total(values: Slice<Credit>): int64 {
 export function retire(value: Credit): void {
     if (value.amount < 0) throw new Error("Closed overdrawn credit");
 }
+
+export type Letter = { credits: Credit[], label: string };
+
+export function distribute(n: int64): Letter {
+    return { credits: [new Credit(n), new Credit(n + 1)], label: "pair" };
+}
