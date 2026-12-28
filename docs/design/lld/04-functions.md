@@ -150,9 +150,11 @@ Three places need care:
 - Give synchronous receiver methods up to 64 verified operations the ordinary Rust `#[inline]` hint. This includes the common path of an allocator-backed list insertion even with its cold growth branch. Rust still decides whether to inline. Give no automatic hint to an exported C symbol, task or generator. Test a task beside a synchronous receiver. Keep explicit attributes separate.
 
 **R1. Local class members.** Use the checked application owner to place each
-selected local class constructor, method and static function in an inherent
-`impl`. The implementation stays in the defining module. Skip native aliases,
-trait requirements and free functions. In `selection/members` resolve the home,
+selected local class constructor and receiver method in an inherent `impl`.
+The implementation stays in the defining module. Static functions have no
+applied owner in the published program. Keep them with free functions. Do
+not infer a class from source locations. Skip native aliases and trait
+requirements. In `selection/members` resolve the home,
 private worker and callable path once per selected instance. `project/emission`
 passes the table to `layout/layout`. The rows are ordinary data in `tree/routine`.
 Use `new` for a constructor, the source identifier for other members and the
