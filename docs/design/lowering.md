@@ -1878,3 +1878,12 @@ representation through parameters and captures. Only the bounded
 call wraps that callable for transfer. Shared verifies each possible
 supplier through the join and accounts for thread exposure. The
 writer does not reconstruct intermediate forwarding paths.
+
+For a receiver handoff, resolve the actual argument with the shared
+supplier table. A named function has no captured storage. A closure
+with captures needs an owned block through join, even when a helper
+or another closure carried the job. Locate that build in its supplying
+body. A slot marked as carrying a job keeps the ordinary callable
+type. A different use of the same named function remains independent.
+Refuse a handoff with incomplete supplier evidence at its call site.
+Construct the supplier table only for a selected receiver handoff.
