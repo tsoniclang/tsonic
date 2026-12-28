@@ -41,3 +41,31 @@ Joint cases include a split head, several heads in one block, 100 and
 103 followed by a final response and body, 101 plus frame bytes, CONNECT,
 HEAD, early EOF, a rejected upload before and after the final head,
 listener removal during a notification, timeout, abort and socket reuse.
+
+## 2. Fetch byte storage and form data
+
+A Blob keeps one immutable byte list in `Shared` and two uint32 bounds
+in that list. The first constructor copies a borrowed slice once. Text
+encoding and body collection can transfer their owned bytes directly.
+Normalize the media type at construction, including a slice's separate
+type. Use the existing signed slice bounds relative to the current
+view. Only after clamping add the parent offset. An empty range is valid.
+The resulting end cannot exceed the original list count.
+
+A read produces independent bytes. A stream owns a copy of the range
+and yields nothing for an empty range. File keeps its Blob, name and
+last-modified time. Form data stores either text or a Blob per field.
+Take an explicit snapshot before multipart expansion or user callbacks.
+No platform byte store, handle allocation API or byte-range API remains.
+
+Public copy change under part 24 §8 and part 3. Blob and File now
+implement `Copyable`. Their storage handle and the internal Field have
+the same rule. Taking a loan needs no copy. Storing a second owner
+requires `copy(value)`. A transfer still uses `move(value)`. The byte
+list is never duplicated by a copy of the owner. A release cannot be
+hidden in an implicit copy.
+
+Joint cases cover mutation after construction and after reading, nested
+negative ranges, reversed bounds, an empty stream, a stream outliving
+its original owner, media type normalization, UTF-8, repeated fields,
+replacement order, copying and multipart iteration over a snapshot.
