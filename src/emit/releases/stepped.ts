@@ -2,7 +2,6 @@ import type { Body } from "@core/bodies/body";
 import { BodyList } from "@program/rows/body-list";
 import type { Slot } from "@core/storage/slot";
 import { Type } from "../../tree/type.js";
-import { kindMap } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
@@ -38,7 +37,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consu
     }
     for (const id of layout.containers) {
         const type = new Id<TypeRow>(id);
-        const element = program.types.argument(type, program.types.kind(type).same(kindMap) ? 1 : 0);
+        const element = program.types.argument(type, 0);
         let step = new Routine(id, armType(layout.shapes, type));
         if (!step.result.emptyArray) {
             step.element = element.position;

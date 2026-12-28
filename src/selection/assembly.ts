@@ -7,7 +7,7 @@ import { clrHandle, fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
-import { kindList, kindUnknown } from "@types/domains/domains";
+import { kindList } from "@types/domains/domains";
 import type { Layout } from "../layout/layout.js";
 import { managedType } from "../layout/shape.js";
 import { armTag } from "../layout/union.js";
@@ -27,7 +27,6 @@ class Name implements ImplicitlyCopyable {
 }
 
 function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
-    if (program.types.kind(type).same(kindUnknown)) return new Name("System.Object", "object");
     const scalar = transport(program, type);
     if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);
     const row: borrow<ClassLayout | null> = program.classLayout(type);
@@ -79,7 +78,7 @@ function field(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
         }
         return move(result);
     }
-    if (!clrHandle(program, part) && !program.types.kind(part).same(kindUnknown)) return outcome(program, layout, id, access);
+    if (!clrHandle(program, part)) return outcome(program, layout, id, access);
     if (access.mutable() && !part.same(id)) return null;
     const name = clrName(program, layout, part);
     const type = layout.select(program, id);

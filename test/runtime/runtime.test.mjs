@@ -39,7 +39,7 @@ static class Probe {
 });
 
 test("reserve preserves items and exchange checks both indexes before mutation", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
+    run(["storage/Capacity.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
 readonly struct Counting : Items<int>
@@ -95,98 +95,11 @@ class Probe
 }`);
 });
 
-test("positions keep the original text and reject invalid boundaries and UTF-8", () => {
-    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Position.cs",
-        "text/Format.cs", "numbers/NumberText.cs", "text/Encoding.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
-namespace Tsonic.Runtime;
-static class Messages {
-    internal const string Bounds = "index", Order = "order", Foreign = "foreign", Separator = "separator";
-}
-class Probe
-{
-    static void Main()
-    {
-        Text empty = default;
-        empty.Copy().End();
-        Text constant = Text.Literal("abc");
-        var alias = constant.Copy();
-        constant.End();
-        if (alias.Counted || Text.CodeAt(alias, 2) != 'c') throw new Exception();
-        alias.End();
-        var source = Text.Concat([Text.Part.Of(Text.Literal("β")), Text.Part.Of(Text.Literal("𐀀"))]);
-        var at = Text.At16(source, 1).Value;
-        if (Text.At16(source, 2).HasValue) throw new Exception();
-        var part = Text.Slice(source, at, 7);
-        source.End();
-        if (!part.Counted || Text.Code(at) != 65536 || Text.CharacterCount(part) != 1) throw new Exception();
-        if (Text.Offset16(Text.Literal("β𐀀"), at, 7) != 1) throw new Exception();
-        if (!Text.Equal(part, Text.Literal("𐀀")) || Text.Equal(part, Text.Literal("𐀁")) ||
-            Text.Equal(part, Text.Literal("𐀀!")) || !Text.Equal(empty, default(Text))) throw new Exception();
-        var foreign = Text.Start(Text.Literal("δ𐀀"));
-        try { Text.Equal(at, foreign, 7); throw new Exception(); }
-        catch (Fault error) when (error.Message == Messages.Foreign) {}
-        foreign.End();
-        try { Text.Offset16(part, at, 7); throw new Exception(); }
-        catch (Fault error) when (error.Message == Messages.Foreign) {}
-        var bytes = Text.ToBytes(part);
-        var result = Text.FromBytes(bytes.Part()).Value;
-        if (Text.FromBytes(bytes.Part(0,3, 7)).HasValue || Text.Compare(result, part) != 0) throw new Exception();
-        bytes.End(); result.End(); part.End(); at.End();
-    }
-}`);
-});
-
-test("compaction preserves order across holes and rehashing", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
-namespace Tsonic.Runtime;
-static class Messages { internal const string Key = "key"; }
-class Probe
-{
-    static void Main()
-    {
-        MapBlock<uint, int, ScalarKey<uint>, PlainItems<int>> map = default;
-        if (map.HasStorage) throw new Exception();
-        map.End();
-        map.Reserve(2);
-        if (!map.HasStorage || map.Count() != 0) throw new Exception();
-        for (uint i = 0; i < 100; ++i) map.Put(i, (int)i);
-        for (uint i = 1; i < 90; ++i) map.Remove(i);
-        map.Put(1, -1);
-        if (map.Get(1) != -1) throw new Exception();
-        map.Put(0, 17);
-        if (map.Get(0) != 17 || map.Get(1) != -1) throw new Exception();
-        map.Put(1, 4);
-        if (map.Remove(1) != 4) throw new Exception();
-        map.Put(1, 5);
-        if (map.Get(1) != 5) throw new Exception();
-        var other = new MapBlock<uint, int, ScalarKey<uint>, PlainItems<int>>();
-        other.Put(2, 6);
-        if (other.Get(2) != 6) throw new Exception();
-        map.Put(1, 5);
-        if (map.Get(0) != 17 || map.Get(1) != 5) throw new Exception();
-        other.End();
-        map.Reserve(1000);
-        if (map.Count() != 12 || map.Replace(90, 91) != 90) throw new Exception();
-        uint scan = 0;
-        if (!map.TryNextLive(ref scan, out uint first) || map.KeyAt(first) != 0 ||
-            !map.TryNextLive(ref scan, out uint second) || map.KeyAt(second) != 90) throw new Exception();
-        map.ValueAt(map.Require(1, 7)) = 22;
-        if (map.Get(1) != 22 || map.Get(2) != null) throw new Exception();
-        map.Clear();
-        if (map.Count() != 0 || map.Get(1) != null) throw new Exception();
-        map.Put(1, 17);
-        if (map.Get(1) != 17) throw new Exception();
-        map.End();
-        if (map.HasStorage) throw new Exception();
-    }
-}`);
-});
-
 test("interpolation uses shortest digits at each input width", () => {
-    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Format.cs",
+    run(["text/Text.cs", "text/Format.cs",
         "numbers/NumberText.cs", "Fault.cs"], `using System;
 namespace Tsonic.Runtime;
-static class Messages { internal const string Order = "order", Separator = "separator"; }
+static class Messages { internal const string Order = "order"; }
 class Probe
 {
     static void Main()
@@ -196,85 +109,13 @@ class Probe
             Text.Part.Of(double.Epsilon)]);
         if (Text.Compare(text, Text.Literal("1000000000000000.2false-00.0000011e+21184467440737095516150.15e-324")) != 0)
             throw new Exception();
-        text.End();
-    }
-}`);
-});
-
-test("numeric parsing checks grammar and rounds the exact decimal once", () => {
-    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Parse.cs", "numbers/SmallFloat.cs"],
-        `using System;
-namespace Tsonic.Runtime;
-class Probe
-{
-    static void Main()
-    {
-        if (Text.ParseInteger<ulong>(Text.Literal("18446744073709551615")) != ulong.MaxValue) throw new Exception();
-        if (Text.ParseInteger<int>(Text.Literal("-2147483648")) != int.MinValue) throw new Exception();
-        if (Text.ParseInteger<uint>(Text.Literal("-1")).HasValue) throw new Exception();
-        if (Text.ParseDouble(Text.Literal("1.e9")).HasValue) throw new Exception();
-        if (Text.ParseDouble(Text.Literal("5e-324")) != double.Epsilon) throw new Exception();
-        if (Text.ParseDouble(Text.Literal("1e+309")).HasValue) throw new Exception();
-        if (Text.ParseBFloat(Text.Literal("1.00390625")).Value.Bits != 0x3f80) throw new Exception();
-    }
-}`);
-});
-
-test("Unicode 17 expansion and final sigma include case-ignorable context", () => {
-    run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Case.cs",
-        "text/Unicode.cs", "Fault.cs"], `using System;
-namespace Tsonic.Runtime;
-static class Messages { internal const string Order = "order", Separator = "separator"; }
-class Probe
-{
-    static void Main()
-    {
-        var x = Text.Lower(Text.Literal("ΟΣ ΟΣΑ İ"));
-        var y = Text.Upper(Text.Literal("ß"));
-        if (Text.Compare(x,Text.Literal("ος οσα i\\u0307")) != 0 || Text.Compare(y,Text.Literal("SS")) != 0)
-            throw new Exception();
-        x.End(); y.End();
-    }
-}`);
-});
-
-test("last strong claim and guard reentry", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "sharing/Count.cs", "sharing/Block.cs", "sharing/Shared.cs",
-        "sharing/Mutex.cs", "sharing/Bounded.cs", "Fault.cs"], `using System;
-namespace Tsonic.Runtime;
-static class Messages { internal const string Reentry = "again"; }
-class Probe
-{
-    static void Main()
-    {
-        foreach (bool cross in new[] { false, true })
-        {
-            var s = Shared<int, PlainItems<int>>.Create(9, cross);
-            var weak = s.Weaken();
-            var kept = weak.Upgrade().Value;
-            s.End();
-            if (kept.Data != 9) throw new Exception();
-            kept.End();
-            if (weak.Upgrade().HasValue) throw new Exception();
-            weak.End();
-            var mutex = Mutex<int, PlainItems<int>>.Create(7, cross);
-            var guard = mutex.Lock(7);
-            guard.Data = 42;
-            try { mutex.Lock(7); throw new Exception(); }
-            catch (Fault e) when (e.Message == Messages.Reentry) {}
-            guard.End();
-            var again = mutex.Lock(7);
-            if (again.Data != 42) throw new Exception();
-            again.End();
-            mutex.End();
-        }
     }
 }`);
 });
 
 test("failing value release retains replacement and visits every sibling", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
-        "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
+    run(["storage/Capacity.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
+        "Fault.cs"], `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
 struct Failing : Items<int> {
@@ -295,17 +136,6 @@ class Program {
         catch (Fault e) when (e.Message == "1") {}
         if (list.Count() != 0 || Failing.order != 21) throw new Exception();
         list.End();
-        MapBlock<int,int,ScalarKey<int>,Failing> table = default;
-        table.Put(1, 3); table.Put(2, 4);
-        table.Reserve(256);
-        if (Failing.order != 21) throw new Exception();
-        try { table.Put(1, 5); throw new Exception(); }
-        catch (Fault e) when (e.Message == "3") {}
-        if (table.ValueAt(table.Require(1, 7)) != 5) throw new Exception();
-        try { table.End(); throw new Exception(); }
-        catch (Fault e) when (e.Message == "5") {}
-        if (Failing.order != 21345 || table.Count() != 0) throw new Exception();
-        table.End();
     }
 }`);
 });
@@ -401,7 +231,7 @@ static class Probe {
 
 test("a ValueTask result is delivered on the publisher loop and native messages are normalized", () => {
     run([...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs",
-        "storage/TextBlock.cs", "storage/Allocation.cs", "text/Text.cs", "text/Boundary.cs"], String.raw`using System;
+        "text/Text.cs", "text/Boundary.cs"], String.raw`using System;
 using System.Threading.Tasks;
 namespace Tsonic.Runtime;
 static class Probe {
@@ -487,7 +317,7 @@ static unsafe class Probe {
 });
 
 test("a fixed native result validates the extent before importing storage", () => {
-    run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
+    run(["storage/Capacity.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
         "collections/Arrays.cs", "Fault.cs"], `using System;
 namespace Tsonic.Runtime;
 static class Messages { public const string Bounds = "bounds", Order = "order"; }
@@ -503,45 +333,4 @@ internal static class Probe
         throw new Exception("unchecked fixed result");
     }
 }`);
-});
-
-test("strict UTF-8 windows keep pairs, reject malformed sequences and round trip zero units", () => {
-    const files = ["Fault.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Encoding.cs",
-        "collections/Items.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/List.cs"];
-    const source = `using System;
-using System.Text;
-namespace Tsonic.Runtime;
-static class Messages { internal const string Bounds = "index", Order = "order"; }
-class Probe
-{
-    static void Main()
-    {
-        foreach (string prefix in new[] { "", "AA", "123456", "1234567", "1234567890123" })
-        foreach (string tail in new[] { "", "é", "漢字", "😀", "😀é\\0漢😀" })
-        {
-            string s = prefix + tail;
-            var input = Text.Literal(s);
-            var bytes = Text.ToBytes(input);
-            if (!bytes.Part().ReadOnlySpan().SequenceEqual(Encoding.UTF8.GetBytes(s))) throw new Exception("encode");
-            var decoded = Text.FromBytes(bytes.Part()) ?? throw new Exception("decode");
-            var output = Text.ToBytes(decoded);
-            if (!output.Part().ReadOnlySpan().SequenceEqual(bytes.Part().ReadOnlySpan())) throw new Exception("roundtrip");
-            output.End();
-            decoded.End();
-            bytes.End();
-        }
-        foreach (var invalid in new byte[][] { [0xc0, 0x80], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xf0, 0x90, 0x80] })
-        {
-            var bytes = ListBlock<byte, PlainItems<byte>>.Create((uint)invalid.Length + 6);
-            invalid.CopyTo(bytes.Part(6, 7).Span());
-            if (Text.FromBytes(bytes.Part()) != null) throw new Exception("malformed");
-            bytes.End();
-        }
-    }
-}`;
-    run(files, source);
-    run(files, source, {
-        "text/Text.cs": ["const uint max = int.MaxValue / 3;", "const uint max = 7;"],
-        "text/Encoding.cs": ["Math.Min(size - next, int.MaxValue)", "Math.Min(size - next, 7u)"],
-    });
 });

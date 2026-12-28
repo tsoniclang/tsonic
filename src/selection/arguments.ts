@@ -2,7 +2,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { Cleanup } from "@core/storage/layout";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
-import { kindSequence, kindUnknown, kindArray, kindError, kindAbsence, kindIndex, kindEntry, kindTask, kindList, kindSlice } from "@types/domains/domains";
+import { kindSequence, kindArray, kindError, kindAbsence, kindTask, kindList, kindSlice } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
@@ -15,7 +15,7 @@ import { Transport } from "../tree/binding.js";
 
 export function transport(program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);
-    if (kind.same(kindAbsence) || kind.same(kindIndex) || kind.same(kindEntry)) return null;
+    if (kind.same(kindAbsence)) return null;
     const type = plainType(kind);
     if (type === null || kind.same(kindError) || type.keyword === "global::Tsonic.Runtime.BFloat") return null;
     return type.storage() && type.keyword !== "global::Tsonic.Runtime.Text" ? null : type;
@@ -137,8 +137,8 @@ export function passage(program: Program, layout: mut<Layout>, id: TypeId, acces
         return result;
     }
     if (program.types.kind(id).same(kindList)) return array(program, layout, id, access);
-    if (program.types.kind(id).same(kindUnknown) || clrHandle(program, id)) {
-        const name = program.types.kind(id).same(kindUnknown) ? "object?" : ownerName(program, layout, id);
+    if (clrHandle(program, id)) {
+        const name = ownerName(program, layout, id);
         if (name === null) return null;
         let field = new Transport(managedType(), managedType(), 0, name);
         field.mode = access.read() ? "in " : access.mutable() ? "ref " : "";

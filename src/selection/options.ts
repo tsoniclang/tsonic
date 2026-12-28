@@ -9,7 +9,6 @@ export class CSharpOptions {
     events: EventPlan | null;
     reports: Reports | null;
     broker: BrokerEntries | null;
-    reader: string[];
     identity: string;
     digest: ((text: string) => string) | null;
     names: OutputNames;
@@ -25,7 +24,6 @@ export class CSharpOptions {
         this.events = null;
         this.reports = null;
         this.broker = null;
-        this.reader = [];
         this.identity = "";
         this.digest = null;
         this.names = new OutputNames();

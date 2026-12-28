@@ -6,7 +6,8 @@ import type { Shapes } from "../../layout/size.js";
 import { Assign } from "../../tree/statement.js";
 import { type Expression, Invoke, Reference } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
-import { type Constant, CallableConstant, PatternConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId, ScalarConstant } from "@core/storage/constant";
+import { type Constant, CallableConstant, TextConstant, AbsentConstant, AggregateConstant, FilledConstant, type ConstantId,
+    ScalarConstant } from "@core/storage/constant";
 import type { InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
@@ -17,7 +18,7 @@ import type { Layout } from "../../layout/layout.js";
 import { identity, ownStruct } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { scalarLiteral, sequenceType } from "../../layout/shape.js";
-import { PatternLiteral, TextLiteral, Aggregate, localLiteral, type Operand } from "../../tree/expression.js";
+import { TextLiteral, Aggregate, localLiteral, type Operand } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
@@ -69,7 +70,6 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
 
 function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Type | null {
     const row = program.value(id);
-    if (is<PatternConstant>(row)) return new Type("global::Tsonic.Runtime.Pattern");
     if (is<TextConstant>(row)) return new Type("global::Tsonic.Runtime.Text");
     if (is<ScalarConstant>(row) || is<AggregateConstant>(row) || is<AbsentConstant>(row) ||
         is<CallableConstant>(row) || is<FilledConstant>(row)) return layout.select(program, row.type);
@@ -127,10 +127,6 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     if (is<CallableConstant>(row)) {
         const target = row.target;
         return localLiteral(new Type("global::Tsonic.Runtime.Binding"), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
-    }
-    if (is<PatternConstant>(row)) {
-        const flags = row.value.flags;
-        return new PatternLiteral(id.position, row.value.text, flags.ignoresCase, flags.everyLine, flags.dotAll);
     }
     if (is<TextConstant>(row)) return new TextLiteral(id.position, row.value);
     if (is<AbsentConstant>(row)) return localLiteral(new Type("byte"), 0, 0);

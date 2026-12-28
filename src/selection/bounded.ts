@@ -2,8 +2,8 @@ import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { ClassLayout } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindCallable, kindGuard, kindMutex, kindVoid } from "@types/domains/domains";
-import { boundExclusiveGuard, boundFresh, boundReceiver } from "@source/external";
+import { kindCallable, kindVoid } from "@types/domains/domains";
+import { boundFresh, boundReceiver } from "@source/external";
 import { platformOwner } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { qualified } from "../layout/platform.js";
@@ -12,7 +12,7 @@ import type { Supplier } from "./names.js";
 
 export function providerCall(program: Program, row: External, link: Supplier): boolean {
     for (const form of link.forms) {
-        if (form === "Fresh" || form === "Receiver" || form === "Mutex" || form === "ExclusiveGuard") return true;
+        if (form === "Fresh" || form === "Receiver") return true;
     }
     const owner = row.application.owner;
     return link.instance && owner !== null && platformOwner(program, owner);
@@ -65,23 +65,6 @@ function callback(program: Program, layout: mut<Layout>, row: External, i: uint3
 
 function parameter(program: Program, layout: mut<Layout>, row: External, i: uint32, slot: mut<Transport>): string | null {
     if (slot.conversion === "Fresh" || slot.conversion === "Receiver") return callback(program, layout, row, i, slot);
-    const input = program.input(program.at(row.signature.inputs, i));
-    const kind = program.types.kind(input.type);
-    const bound = row.rules.input(i).bound;
-    if (slot.conversion === "Mutex" && kind.same(kindMutex) && input.content.read() && bound === null) {
-        const args = row.application.actuals;
-        if (args.count !== 1 || !program.at(args, 0).same(program.types.argument(input.type, 0))) return null;
-        slot.mode = "in ";
-        return "Tsonic.Native.Mutex\u00601<M0>";
-    }
-    if (slot.conversion === "ExclusiveGuard" && kind.same(kindGuard) && input.content.mutable() &&
-        bound !== null && bound.same(boundExclusiveGuard)) {
-        const owner = row.application.owner;
-        if (owner === null || program.types.argumentCount(owner) !== 1 ||
-            !program.types.argument(owner, 0).same(program.types.argument(input.type, 0))) return null;
-        slot.mode = "ref ";
-        return "Tsonic.Native.Guard\u00601<T0>";
-    }
     return null;
 }
 

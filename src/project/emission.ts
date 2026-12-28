@@ -5,7 +5,6 @@ import { rawSource } from "../printer/pointer.js";
 import { plainSource } from "../printer/plain.js";
 import type { Struct } from "../tree/item.js";
 import { reportSource } from "../printer/runtime/reports.js";
-import { processCells } from "../printer/runtime/operations.js";
 import { installedBroker, installedOffer } from "../printer/runtime/executor.js";
 import { retained } from "../emit/slots/retained.js";
 import { foreignCalls } from "../printer/foreign.js";
@@ -98,8 +97,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const links = selectLinks(program, selected, options.names);
     if (is<Refusal>(links)) return refused(links);
     const table = prepareShapes(program, selected, options.names.owners, options.names.declarations);
-    const conflict = table.addressed.conflict(program, selected);
-    if (conflict !== null) return refused(conflict);
     const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
     const space = "Tsonic.Exports." + (options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity));
     let exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
@@ -130,21 +127,15 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (handles) { used.records = true; used.objects = true; }
     let project = new CSharpProject(runtimeFiles(used), move(links));
     if (handles) addHandles(project, exports);
-    if (used.reader) {
-        if (options.reader.count === 0) return refused(new Refusal("CSHARP_PROJECT", "Missing dynamic pattern reader. Reinstall the C# command or set TSONIC_CSHARP_RUNTIME to a prepared runtime containing reader/files.txt.", null));
-        let known = new Set<string>();
-        for (const file of project.runtime) known.add(file);
-        for (const file of options.reader) if (known.add(file)) project.runtime.add(file);
-    }
-    if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
-    if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
+    if (used.literals.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals)));
+    if (used.managed || used.numbers || used.text || used.collections) project.files.add(messages());
     let symbols = new Symbols(tree, types, project.runtime.count !== 0);
     if (!storage(project, layout, types, tree, used.pointerIdentity)) return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     const support = providers(project, symbols, tree, used, options);
     if (support !== null) return refused(support);
     if (selection.main !== null) project.files.add(startModule(symbols.method(selection.main), selection.waits, selected.driver.start !== null));
     bridges(project, symbols, tree);
-    const parts = printModule(symbols, tree, needsFault(used), used.reader);
+    const parts = printModule(symbols, tree, needsFault(used));
     writeParts(program, options, project, parts);
     writeTypes(project, layout, types, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {
@@ -179,7 +170,6 @@ function providers(project: mut<CSharpProject>, symbols: Symbols, tree: Tree, us
     const failure: borrow<Reports | null> = options.reports;
     const report = failure === null ? reportSource(symbols, tree.adapters, null) : reportSource(symbols, tree.adapters, failure.binding);
     if (!report.isEmpty) project.files.add(new CSharpFile("generated/Report.cs", report));
-    if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
     const events = options.events;
     if (events !== null) {
         const binding = installedOffer(symbols, tree, events.eventOwner.position, events.offer.position);

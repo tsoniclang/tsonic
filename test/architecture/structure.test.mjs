@@ -137,11 +137,6 @@ test("companion files share a unit", () => {
     assert.notEqual(unit("a/b.ts"), unit("a/b.test.mjs"));
 });
 
-test("case mappings match the shared compiler version", async () => {
-    const { execFileSync } = await import("node:child_process");
-    execFileSync(process.execPath, ["scripts/unicode.mjs", "--check"]);
-});
-
 test("runtime types keep safe context outside individual pointer operations", async () => {
     for (const file of await filesOf("src/runtime")) {
         if (!file.endsWith(".cs")) continue;

@@ -5,7 +5,6 @@ import { execFileSync } from "node:child_process";
 import { copyFile, cp, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { root } from "./command-package.mjs";
-import { prepareReader } from "./pattern-reader.mjs";
 import { assemble, runtimeSources } from "./target.mjs";
 
 async function generated(folder) {
@@ -46,7 +45,6 @@ async function build(bootstrap, provider, destination) {
     const runtime = join(destination,"runtime");
     await runtimeSources(runtime);
     let command = [process.execPath,bootstrap];
-    await prepareReader(command,join(destination,"patterns"),runtime,provider);
     let expected;
     for (const round of [1,2,3]) {
         const cwd = join(destination,"generation-" + round);

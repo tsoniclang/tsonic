@@ -28,12 +28,10 @@ import type { Layout } from "../../layout/layout.js";
 import type { Alternatives } from "../../layout/view.js";
 
 import type { Routine } from "../../tree/routine.js";
-import { TextCounts } from "../values/text.js";
 import { Prefixes } from "./prefixes.js";
 
 export class Plan {
     readonly placement: Placement;
-    readonly counts: TextCounts;
     readonly prefixes: Prefixes;
     readonly shapes: borrow<Shapes, layout>;
     readonly frames: borrow<Frames, layout>;
@@ -62,7 +60,6 @@ export class Plan {
         this.program = program;
         this.code = code;
         this.prefixes = new Prefixes(code, this.shapes, this.nesting, routine);
-        this.counts = new TextCounts(program, code, this.nesting, routine);
         this.localCells = localStorage(program, code, routine);
         this.failures = failedStarts(code);
         let kept = createList<Retained>();

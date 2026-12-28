@@ -26,13 +26,12 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
             choice = "";
         } else if (index !== null) {
             const key = name === "literal" ? `${index}U` : `${symbols.slots[index]}`;
-            const access = name === "KeyAt" || name === "ValueAt" ? name : "Element";
             if (i === 0 && !value.constant && (symbols.lists.get(value.slot) ?? "") === "array") {
                 place = `global::Tsonic.Runtime.Loan.Index(${place}.Source, ${key}, static (p, i) => ref p.Value[i])`;
                 continue;
             }
             place = part.inline ? `global::Tsonic.Runtime.Loan.Index(${place}.Source, ${key}, static (p, n) => ref p.Value.Data[(int)n])` :
-                `global::Tsonic.Runtime.Loan.Index(${place}.Value, ${key}, static (p, n) => ref p.${access}(n))`;
+                `global::Tsonic.Runtime.Loan.Index(${place}.Value, ${key}, static (p, n) => ref p.Element(n))`;
         } else if (name === "Data" && i + 1 < value.fields.count && value.fields[i + 1].name === "a") {
             i += 1;
             place = `global::Tsonic.Runtime.Loan.Field(${place}, static p => ref p.Value.Data.a${value.fields[i].position ?? 0})`;

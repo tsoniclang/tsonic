@@ -1,7 +1,8 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { SlotAccess } from "@program/reads/slot-access";
-import { MachineUnit, Aggregate, ArmTest, Binary, Cast, CollectionCall, AtomicAccess, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
+import { MachineUnit, Aggregate, ArmTest, Binary, Cast, CollectionCall, Environment, type Expression, Invoke, Negated,
+    NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
 import { Extend, BeginScan, Scan, RequestItem, ReceiveItem, Wait, Round, Loop, Switch, type Condition, Assign, If, Park, Raise, ReleaseValue, Return, type Statement } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 
@@ -18,17 +19,12 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
     } else if (is<Binary | NumericCall>(value)) {
         read(last, index, value.left);
         read(last, index, value.right);
-    } else if (is<Cast | Negated | CreateHandle | MachineUnit>(value)) read(last, index, value.value);
+    } else if (is<Cast | Negated | MachineUnit>(value)) read(last, index, value.value);
     else if (is<ArmTest | Widening>(value)) read(last, index, value.source);
     else if (is<View | OptionalElement>(value)) last.set(value.source, index);
     else if (is<Environment>(value)) {
         for (const capture of value.captures) last.set(capture.source, index);
-    } else if (is<AtomicAccess>(value)) {
-        read(last, index, value.receiver);
-        if (value.expected !== null) read(last, index, value.expected);
-        if (value.desired !== null) read(last, index, value.desired);
-    } else if (is<Invoke | CollectionCall | TextCall | MemberCall>(value)) {
-        if (is<MemberCall>(value)) read(last, index, value.receiver);
+    } else if (is<Invoke | CollectionCall | TextCall>(value)) {
         if (is<CollectionCall>(value) && value.slot !== null) last.set(value.slot, index);
         if (is<Invoke>(value) && value.callee !== null) read(last, index, value.callee);
         for (const arg of value.arguments) read(last, index, arg);

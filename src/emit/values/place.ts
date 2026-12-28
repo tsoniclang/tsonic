@@ -9,7 +9,7 @@ import { loan, carried } from "../../layout/loan.js";
 import { armType, sequenceType } from "../../layout/shape.js";
 import { armTag } from "../../layout/union.js";
 import { ScalarConstant } from "@core/storage/constant";
-import { SharedStep, PayloadStep, EntryStep, ElementStep, ArmStep, FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
+import { SharedStep, ElementStep, ArmStep, FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
 import type { Slot } from "@core/storage/slot";
 import { identity, fieldAt } from "../../layout/class.js";
 import { Member, Reference } from "../../tree/expression.js";
@@ -47,8 +47,7 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
             type = step.type;
             continue;
         }
-        if (is<PayloadStep>(step)) { value.fields.add(new Member("Data", null)); type = step.type; continue; }
-        if (is<EntryStep>(step) || is<ElementStep>(step)) {
+        if (is<ElementStep>(step)) {
             const member = indexed(shapes, type, step);
             if (member === null) return null;
             value.fields.add(member);
@@ -72,12 +71,6 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
     }
     value.descriptor = lent;
     return move(value);
-}
-
-function entry(step: EntryStep): Member {
-    let access = new Member(step.key ? "KeyAt" : "ValueAt", null);
-    access.index = step.entry.position;
-    return access;
 }
 
 export function projection(type: Type): Member {
@@ -117,8 +110,7 @@ function common(shapes: Shapes, rows: Body, step: SharedStep, lent: boolean, val
     return true;
 }
 
-function indexed(shapes: Shapes, type: TypeId, step: EntryStep | ElementStep): Member | null {
-    if (is<EntryStep>(step)) return entry(step);
+function indexed(shapes: Shapes, type: TypeId, step: ElementStep): Member | null {
     let member = element(shapes.program, step);
     if (member === null) return null;
     const sequence = sequenceType(shapes, type);

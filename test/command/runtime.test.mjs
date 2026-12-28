@@ -1,5 +1,4 @@
 import { endpointApplication } from "../support/executor.mjs";
-import { processApplication } from "../support/process-slot.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -14,10 +13,6 @@ attr(native({runtime:"timer.start", thread:"program", requires:"nothing", reente
 export declare function schedule(delay: uint32, referenced: boolean): Task<void>;
 attr(native({runtime:"diagnostics.stack", thread:"program", requires:"nothing", reenters:false, fails:true}));
 export declare function frames(): string;
-attr(native({runtime:"loop.slot", thread:"program", requires:"nothing", reenters:true, fails:true,
-    callsThroughResult:"none", types:[{takes:"any"}]}),
-    {create:native({keeps:false,calls:["during"],accepts:"passes"})});
-export declare function current<T>(create: owned<() => T>): Shared<T>;
 attr(native({runtime:"task.suspend", thread:"program", requires:"nothing", reenters:true,
     fails:true, failslater:true, failsclose:true}), {
     register:native({keeps:false,calls:["during"],accepts:"native"}),
@@ -37,32 +32,20 @@ attr(native({runtime:"failure.damaged", thread:"any", requires:"nothing", reente
 export declare function damaged(message: string): never;
 `;
 
-const program = `import { schedule, frames, current, pause, enqueue, fail, damaged } from "./roles";
-class State {
-    readonly total: Mutex<int32>;
-    constructor() { this.total = new Mutex<int32>(0); }
-}
-function add(n: int32): int32 {
-    const state = current<State>(() => new State());
-    using hold = state.value.total.lock();
-    hold.value += n;
-    return hold.value;
-}
+const program = `import { schedule, frames, pause, enqueue, fail, damaged } from "./roles";
 function check(code: int32 | string | null): void {
     try { fail(0, code, "failure", "check"); }
     catch (error) { if (error.message === "failure") return; }
     throw new Error("failure payload lost");
 }
 export async function main(): Task<void> {
-    add(10);
-    if (add(0) !== 10 || frames().isEmpty) throw new Error("slot");
-    enqueue(() => { add(1); });
+    if (frames() === "") throw new Error("stack");
+    enqueue(() => {});
     const longest = schedule(4294967295, true);
     const soon = schedule(1, true);
     await schedule(0, true);
     await move(soon);
-    await pause((resume) => { resume(null); }, () => { add(2); });
-    if (add(0) !== 13) damaged("missing callbacks");
+    await pause((resume) => { resume(null); }, () => {});
     check(0);
     check("");
     check(null);
@@ -171,43 +154,6 @@ export async function main(): Task<void> {
     moduleSource(cwd);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
 });
-
-test("process slots share by closed type across aliases and workers and retry failed factories", () => {
-    const cwd = processApplication();
-    writeFileSync(join(cwd, "src/main.ts"), `
-import { keep, other, pooled } from "./lib";
-class State { readonly n: int32; constructor(n: int32) { this.n = n; } }
-class Peer { readonly n: int32; constructor(n: int32) { this.n = n; } }
-function fail(): State { throw new Error("failed"); }
-function recurse(): State { const nested = keep<State>(fail); return new State(nested.value.n); }
-function attempt(): boolean {
-    try { keep<State>(recurse); }
-    catch (e) { return e.message === "Recursive process slot creation"; }
-    return false;
-}
-function worker(value: owned<int32>): int32 { return other<State>(fail).value.n + value; }
-export async function main(): Task<void> {
-    if (!attempt()) throw new Error("recursion");
-    let failed = false;
-    try { other<State>(fail); }
-    catch (e) { failed = e.message === "failed"; }
-    if (!failed) throw new Error("failure");
-    const state = keep<State>(() => new State(17));
-    const peer = keep<Peer>(() => new Peer(25));
-    if (state.value.n + peer.value.n !== 42) throw new Error("identity");
-    const result = await pooled<int32>(() => worker(5));
-    if (result !== 22 || other<State>(fail).value.n !== 17) throw new Error("worker");
-}`);
-    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
-    assert.match(moduleSource(cwd), /ProcessCells\.S\d+\.Get/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
-});
-
-const claimDeclaration = `import { attr, native } from "lang:attributes";
-attr(native({runtime:"failure.claim", thread:"any", requires:"nothing", reenters:false, fails:false}),
-    {error:native({escapes:"no",writes:["contents","none"]})});
-export declare function claim(error: mut<Error>): boolean;`;
 
 test("failure claim needs no reached host factory and distinguishes equal messages", () => {
     const cwd = mkdtempSync(join(tmpdir(), "failure claim "));

@@ -57,7 +57,7 @@ export function localLiteral(type: Type, tag: uint32, value: uint32): Literal {
     return new Literal(type, new NumericBits(0, 0, tag, value));
 }
 
-export type Operand = PatternLiteral | TextLiteral | Reference | Literal | Aggregate;
+export type Operand = TextLiteral | Reference | Literal | Aggregate;
 
 export class Binary {
     left: Operand;
@@ -148,7 +148,7 @@ export class MachineUnit {
     }
 }
 
-export type Expression = MachineUnit | View | Environment | CreateHandle | AtomicAccess | MemberCall | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
+export type Expression = MachineUnit | View | Environment | TextCall | OptionalElement | CollectionCall | Widening | ArmTest | Allocate | NumericCall | Cast | DefaultValue | Operand | Binary | Negated | Invoke;
 
 export class NumericCall {
     readonly method: NumericMethod;
@@ -261,84 +261,24 @@ export class TextLiteral implements ImplicitlyCopyable {
     }
 }
 
-export class PatternLiteral implements ImplicitlyCopyable {
-    readonly id: uint32;
-    readonly value: string;
-    readonly fold: boolean;
-    readonly lines: boolean;
-    readonly dot: boolean;
-
-    constructor(id: uint32, value: string, fold: boolean, lines: boolean, dot: boolean) {
-        this.id = id;
-        this.value = value;
-        this.fold = fold;
-        this.lines = lines;
-        this.dot = dot;
-    }
-}
-
 export class TextCall {
     integerAt: uint32 | null;
     byRef: boolean;
     owner: string;
-    callback: uint32 | null;
     brain: boolean[];
-    optional: Type | null;
     readonly method: string;
     arguments: Operand[];
     constructor(method: string) {
         this.integerAt = null;
         this.byRef = false;
         this.owner = "global::Tsonic.Runtime.Text";
-        this.callback = null;
         this.brain = [];
-        this.optional = null;
         this.method = method;
         this.arguments = [];
     }
 }
 
 // A load has no replacement. A conditional exchange also has a comparand.
-export class AtomicAccess {
-    readonly action: string;
-    readonly receiver: Reference;
-    readonly type: Type;
-    expected: Operand | null;
-    desired: Operand | null;
-
-    constructor(receiver: owned<Reference>, type: Type, action: string) {
-        this.receiver = move(receiver);
-        this.type = type;
-        this.action = action;
-        this.expected = null;
-        this.desired = null;
-    }
-}
-
-export class MemberCall {
-    readonly receiver: Reference;
-    tags: uint32[];
-    readonly method: string;
-    arguments: Operand[];
-    optional: Type | null;
-    constructor(receiver: owned<Reference>, method: string) {
-        this.receiver = move(receiver);
-        this.tags = [];
-        this.method = method;
-        this.arguments = [];
-        this.optional = null;
-    }
-}
-
-export class CreateHandle {
-    readonly type: Type;
-    readonly value: Operand;
-    constructor(type: Type, value: owned<Operand>) {
-        this.type = type;
-        this.value = move(value);
-    }
-}
-
 export class CaptureValue implements ImplicitlyCopyable {
     readonly source: uint32;
     readonly loan: boolean;

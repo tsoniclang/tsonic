@@ -9,49 +9,6 @@ function callback(row: Adapter, index: uint32): string {
     return `D${id}`;
 }
 
-function sharePolicy(row: Adapter): string {
-    const type = row.result.type;
-    return type.retained ? `StoredItems<${type.keyword}>` : `PlainItems<${type.keyword}>`;
-}
-
-export function processCells(rows: Adapter[]): string {
-    let lines: string[] = ["namespace Tsonic.Generated;\nusing global::Tsonic.Runtime;", "internal static class ProcessCells", "{"];
-    let seen = new Set<uint32>();
-    for (const row of rows) {
-        if (row.access !== "runtime" || row.name !== "process.slot") continue;
-        const id = row.values[0];
-        if (!seen.add(id)) continue;
-        const type = row.result.type.keyword;
-        lines.add(`    internal static class S${id}`);
-        lines.add("    {");
-        lines.add("        private static object gate = new();");
-        lines.add("        private static bool published;");
-        lines.add(`        private static ${type} owner;`);
-        lines.add(`        internal static ${type} Get(global::System.Func<${type}> create)`);
-        lines.add("        {");
-        lines.add('            if (global::System.Threading.Monitor.IsEntered(gate)) throw new global::Tsonic.Runtime.Fault("Recursive process slot creation");');
-        lines.add("            var value = global::System.Threading.LazyInitializer.EnsureInitialized(ref owner, ref published, ref gate, create);");
-        lines.add(`            return ${sharePolicy(row)}.Copy(value);`);
-        lines.add("        }");
-        lines.add("    }");
-    }
-    lines.add("}");
-    return lines.join("\n") + "\n";
-}
-
-function slot(lines: mut<string[]>, row: Adapter): void {
-    const result = row.result.type;
-    const output = result.keyword;
-    const policy = sharePolicy(row);
-    const create = `${callback(row, 0)}(a0)`;
-    const make = result.retained ? `${output}.Create(${create}, ${result.cross})` : `new ${output}(${create})`;
-    lines.add("        try {");
-    const id = row.values[0];
-    const call = row.name === "process.slot" ? `ProcessCells.S${id}.Get(` : `global::Tsonic.Runtime.Loop.Current.Slots.Get<${output}, ${policy}>(${id}U, `;
-    lines.add(`            return ${call}() => ${make});`);
-    lines.add("        } finally { a0.End(); }");
-}
-
 function suspend(lines: mut<string[]>, row: Adapter): void {
     const action = row.delegates[0].type;
     const error = `value.Tag == 0 ? null : value.Data.a${row.values[0]}.Exception`;
@@ -132,7 +89,6 @@ function body(lines: mut<string[]>, row: Adapter): void {
         lines.add("        global::System.Environment.FailFast(global::Tsonic.Runtime.Text.Export(a0));");
         return;
     }
-    if (row.name === "loop.slot" || row.name === "process.slot") return slot(lines, row);
     if (row.name === "task.microtask") return microtask(lines, row);
     if (row.name === "task.suspend") return suspend(lines, row);
     if (row.name === "task.spawn" || row.name.startsWith("thread.")) return worker(lines, row);

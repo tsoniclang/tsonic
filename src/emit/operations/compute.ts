@@ -4,8 +4,7 @@ import { wholeSlot } from "@core/bodies/fillers";
 import type { Place, PlaceId, Operand } from "@core/storage/place";
 import type { Shapes } from "../../layout/size.js";
 import type { Body } from "@core/bodies/body";
-import { find } from "./map.js";
-import { Find, Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
+import { Arithmetic, Compare, Not, Unary, Convert } from "@core/operations/compute";
 import type { Operation } from "@core/operations/operation";
 import { comparePosition, compareText, compareIdentity, PlainSubject, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
@@ -34,7 +33,6 @@ function input(rows: Body, value: Operand, copies: Map<uint32, PlaceId> | null):
 }
 
 export function compute(shapes: Shapes, rows: Body, row: Operation, copies: Map<uint32, PlaceId> | null): Assign | null {
-    if (is<Find>(row)) return find(shapes, rows, row);
     if (is<Not>(row)) {
         const value = operand(shapes, rows, input(rows, row.operand, copies));
         if (value === null) return null;

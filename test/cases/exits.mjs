@@ -72,9 +72,8 @@ export function run(): int32[] {
         source:`${prelude}
 function* items(): Sequence<int32> {
     const a = new Item(2, false);
-    let map = new Map<int32, Shared<Item>>();
-    map.set(1, new Shared<Item>(new Item(1, true)));
-    map.clear();
+    let items: Item[] = [new Item(1, true)];
+    items.clear();
     yield 1;
 }
 export function run(): int32[] {

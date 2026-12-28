@@ -13,7 +13,6 @@ import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
 import { lendReads } from "./slots/lending.js";
-import { foldAccessors } from "./slots/accessor.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
@@ -177,7 +176,6 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
     stepped(program, layout, tree, choices.consuming);
-    foldAccessors(tree);
     consumers(tree);
     selectReady(layout.shapes, tree);
     const separate = entries(selected, tree);

@@ -10,7 +10,7 @@ import { begin, maker, round, scan } from "./control/iteration.js";
 import { suspend, request } from "./control/suspend.js";
 import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
-import { countText, joinText } from "./values/text.js";
+import { joinText } from "./values/text.js";
 import { Pin, Unpin } from "@core/operations/transfer";
 import { openStorage } from "./releases/ending.js";
 import { array } from "./values/array.js";
@@ -227,10 +227,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         return null;
     }
     if (frame.plan.prefixes.supplyEmpty(id, operation, routine)) return null;
-    if (frame.plan.counts.skip.has(id.position)) return null;
-    const count = frame.plan.counts.results.get(id.position);
-    let result = count !== null ? countText(frame.plan.shapes, rows, operation, count)
-        : is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation)
+    let result = is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation)
         : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices)
         : is<Join>(operation) ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
         : transfer(frame.plan.shapes, frame.plan.code, id, operation, frame.plan.placement.copies);
@@ -246,7 +243,7 @@ export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Rout
     declare(frame.plan, mark, routine);
     const storage = openStorage(routine, mark.position);
     const region = frame.plan.projection.region(mark);
-    if (region !== null && protects(plan, mark, region, block.count, routine)) routine.selectors.add(mark.position);
+    if (region !== null && protects(plan, mark, region, routine)) routine.selectors.add(mark.position);
     if (mark.same(rootScope())) enter(frame, null, routine);
     if (region === null || !routine.selectors.has(mark.position)) {
         const refused = writeStatements(frame, block, frame.plan.outline.scope(mark), routine);

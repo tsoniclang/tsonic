@@ -5,11 +5,11 @@ import { MachineUnit } from "../tree/expression.js";
 import { retainedPlace } from "./loan.js";
 import { type Symbols, typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
-import { View, Environment, CreateHandle, AtomicAccess, type Member, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
+import { View, Environment, type Member, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate,
+    Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
 import { numberText } from "./numbers.js";
 
 export function operand(symbols: Symbols, value: Operand): string {
-    if (is<PatternLiteral>(value)) return `Data.P${value.id}`;
     if (is<TextLiteral>(value)) return `Data.S${value.id}`;
     if (is<Aggregate>(value)) {
         const extent = value.extent;
@@ -125,43 +125,8 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
     return value.address && entry !== "loan" ? call + ".Value" : call;
 }
 
-function encode(domain: string, value: string): string {
-    if (domain.startsWith("RawAddress<")) return `(${value}).Address`;
-    if (domain === "bool") return `(${value} ? 1 : 0)`;
-    if (domain === "uint") return `unchecked((int)(${value}))`;
-    if (domain === "ulong") return `unchecked((long)(${value}))`;
-    return value;
-}
-
-function decode(domain: string, word: string): string {
-    if (domain.startsWith("RawAddress<")) return `new ${domain}(${word})`;
-    if (domain === "bool") return `(${word} != 0)`;
-    if (domain === "int" || domain === "long") return word;
-    return `unchecked((${domain})(${word}))`;
-}
-
-function atomic(symbols: Symbols, access: AtomicAccess): string {
-    const api = "global::System.Threading.Interlocked";
-    const cell = operand(symbols, access.receiver) + ".Item1";
-    const word = cell + ".Value";
-    const domain = access.type.atomic;
-    const expected: borrow<Operand | null> = access.expected;
-    const desired: borrow<Operand | null> = access.desired;
-    if (desired === null) {
-        const load = access.type.cross ? `${api}.CompareExchange(ref ${word}, 0, 0)` : word;
-        return decode(domain, load);
-    }
-    const value = encode(domain, operand(symbols, desired));
-    if (access.action === "FetchAdd") return decode(domain, `global::Tsonic.Generated.M0.FetchAdd_${domain}(ref ${word}, ${value})`);
-    if (access.action === "Exchange") return decode(domain, `${api}.Exchange(ref ${word}, ${value})`);
-    if (expected === null) return access.type.cross ? `${api}.Exchange(ref ${word}, ${value})` : `${word} = ${value}`;
-    const comparand = encode(domain, operand(symbols, expected));
-    return decode(domain, `${api}.CompareExchange(ref ${word}, comparand: ${comparand}, value: ${value})`);
-}
-
 export function expression(symbols: Symbols, value: Expression, site: string): string {
     if (is<MachineUnit>(value)) return unitCall(value.target, operand(symbols, value.value), site);
-    if (is<AtomicAccess>(value)) return atomic(symbols, value);
     if (is<View>(value)) {
         const source = symbols.slots[value.source];
         if (value.type.view) return `${symbols.support("Binding")}.Range(${value.armIndex}U, ${source})`;
@@ -170,14 +135,8 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         return binding(symbols, value.local, value.armIndex, `${symbols.spelling(typeName(value.type))}, S${value.concrete}`, argument);
     }
     if (is<Environment>(value)) return environment(symbols, value);
-    if (is<CreateHandle>(value)) {
-        const input = operand(symbols, value.value);
-        if (!value.type.atomic.isEmpty) return `new ${value.type.keyword}(new(${encode(value.type.atomic, input)}))`;
-        if (value.type.handle === "Shared" && !value.type.retained) return `new ${value.type.keyword}(${input})`;
-        return `${value.type.keyword}.Create(${input}, ${value.type.cross ? "true" : "false"})`;
-    }
-    if (is<PatternLiteral>(value) || is<TextLiteral>(value)) return operand(symbols, value);
-    if (is<TextCall>(value) || is<MemberCall>(value)) return runtimeExpression(symbols, value, site);
+    if (is<TextLiteral>(value)) return operand(symbols, value);
+    if (is<TextCall>(value)) return runtimeExpression(symbols, value, site);
     if (is<OptionalElement>(value)) {
         const source = symbols.slots[value.source];
         const index = value.index;
@@ -275,26 +234,22 @@ function integerText(symbols: Symbols, call: TextCall, at: uint32): string {
     return `${symbols.support("Text")}.Integer([${before.join(", ")}], ${operand(symbols, call.arguments[at])}, [${after.join(", ")}])`;
 }
 
-function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall, site: string): string {
-    if (is<TextCall>(call) && call.integerAt !== null) return integerText(symbols, call, call.integerAt);
+function runtimeExpression(symbols: Symbols, call: TextCall, site: string): string {
+    if (call.integerAt !== null) return integerText(symbols, call, call.integerAt);
     let parts: string[] = [];
     for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
         const text = operand(symbols, call.arguments[i]);
-        if (is<TextCall>(call) && call.method === "Concat") {
+        if (call.method === "Concat") {
             parts.add(call.brain[i] ? `${symbols.support("Text")}.Part.Brain((${text}).Bits)` : `${symbols.support("Text")}.Part.Of(${text})`);
-        } else if (i === 0 && is<TextCall>(call) && call.byRef) parts.add("ref " + text);
+        } else if (i === 0 && call.byRef) parts.add("ref " + text);
         else parts.add(text);
     }
-    if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
     if (!site.isEmpty) parts.add(site);
     const inputs = parts.join(", ");
-    const name = is<MemberCall>(call) ? operand(symbols, call.receiver) : symbols.spelling(call.owner);
-    if (is<TextCall>(call) && call.method === "Concat" && parts.count === 1) return `${symbols.support("Text")}.Single(${inputs})`;
+    const name = symbols.spelling(call.owner);
+    if (call.method === "Concat" && parts.count === 1) return `${symbols.support("Text")}.Single(${inputs})`;
     const value = call.method === "Concat" ? `${symbols.support("Text")}.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
-    const optional = call.optional;
-    if (optional !== null && optional.keyword === "byte") return value + ".GetValueOrDefault()";
-    if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true, symbols.patternLocal);
-    return optional === null ? value : `${optional.keyword}.From(${value})`;
+    return value;
 }
 
 function castExpression(symbols: Symbols, value: Cast): string {
@@ -411,7 +366,6 @@ function collection(symbols: Symbols, value: CollectionCall, site: string): stri
 }
 
 function indexAccess(symbols: Symbols, member: Member, index: uint32, native: boolean): string {
-    if (member.name === "KeyAt" || member.name === "ValueAt") return `.${member.name}(${symbols.slots[index]})`;
     const slot = member.name === "variable";
     if (!native && !member.inline) return slot ? `.Element(${symbols.slots[index]})` : `.Element(${index}U)`;
     const offset = slot ? `(int)${symbols.slots[index]}` : `${index}`;

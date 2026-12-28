@@ -117,7 +117,7 @@ function knownInputs(source: Assembly, method: uint32, sig: Signature): string[]
         const name = scalar(type.name);
         if (type.value && name.isEmpty && !type.name.startsWith("System.Nullable")) forms.add("#object");
         else if (name === "string") forms.add("string | null");
-        else if (!name.isEmpty && name !== "Unknown") forms.add(name);
+        else if (!name.isEmpty) forms.add(name);
         else forms.add("");
     }
     return move(forms);

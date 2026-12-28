@@ -1,6 +1,6 @@
 import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
-import { kindCallable, kindInterface, kindShared, kindMutex } from "@types/domains/domains";
+import { kindCallable, kindInterface } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -67,7 +67,7 @@ function compound(steps: Steps, type: TypeId): boolean {
 
 export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
     const kind = shapes.program.types.kind(type);
-    return (kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindShared) || kind.same(kindMutex))
+    return (kind.same(kindCallable) || kind.same(kindInterface))
         && !nativeBlock(shapes, type);
 }
 

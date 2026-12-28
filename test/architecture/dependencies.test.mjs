@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { dependency, host, root } from "../../scripts/command-package.mjs";
-import { sourceProject } from "../../scripts/pattern-reader.mjs";
 import { assemble, inspectorReferences } from "../../scripts/target.mjs";
 import { installProviders } from "../support/project.mjs";
 
@@ -125,11 +124,9 @@ async function projects(list, folder) {
     const names = providers.map(([name]) => name);
     const allowed = new Set(names.map(name => realpathSync(join(stage, name, name + ".csproj"))));
     for (const name of names) native(list, join(stage, name));
-    const reader = join(folder, "reader");
-    await sourceProject(reader, join(stage, "node-csharp"));
     const command = join(folder, "command");
     await assemble(command, join(stage, "node-csharp"));
-    const roots = [[app, "Example"], [reader, "Reader"], [command, "Command"]];
+    const roots = [[app, "Example"], [command, "Command"]];
     for (const [cwd, name] of roots) {
         execFileSync("dotnet", ["restore", name + ".csproj", "--disable-build-servers"],
             {cwd, timeout:90_000, maxBuffer:1_000_000});
@@ -138,7 +135,7 @@ async function projects(list, folder) {
     for (const name of names) restored(list, join(stage, name), allowed);
 }
 
-test("the compiler, reader, runtime and supplied projects use only approved dependencies", async t => {
+test("the compiler, runtime and supplied projects use only approved dependencies", async t => {
     const list = new Inventory();
     javascript(list);
     list.add("Node " + process.version, true);

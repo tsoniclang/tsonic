@@ -41,4 +41,4 @@ internal static partial class M0 {
 }
 
 export const tasks = ["Fault.cs", "collections/Items.cs", "sharing/Uncaught.cs", "text/Message.cs", "storage/Loan.cs",
-    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Registration", "Slots", "Task", "Wait"].map(name => "async/" + name + ".cs")];
+    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Registration", "Task", "Wait"].map(name => "async/" + name + ".cs")];

@@ -18,14 +18,13 @@ function scoped(text,space,local=space,sites=false) {
         if (!kind) return token;
         const prefix = token.startsWith("namespace ") ? "namespace " : "global::";
         const rest = text.slice(position+token.length);
-        if (kind==="Generated") return prefix+(rest.startsWith(".PatternReader.") ? space : local);
+        if (kind==="Generated") return prefix+local;
         if ((sites && prefix==="namespace ") || rest.startsWith(".M0.SiteBase")) return prefix+local;
         return prefix+space;
     });
 }
 
-// Each profile has one fault runtime. Its reader, if present, precedes
-// all client ranges. Relocate only the generated base declaration.
+// Relocate the generated site ranges for the common fault runtime.
 function stage(cwd,row,group) {
     const space = group.space;
     const local = space+".C"+row.id;

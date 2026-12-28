@@ -161,7 +161,6 @@ internal sealed partial class Loop : SynchronizationContext, IServiceProvider
             throw new InvalidOperationException("Restore the Host.Run synchronization context before calling this entry");
     }
     internal readonly Events Events = new();
-    internal readonly Slots Slots = new();
     internal readonly Dictionary<Flow, Action> Publications = new();
     internal readonly HashSet<Flow> Background = new();
 
@@ -202,11 +201,7 @@ internal sealed partial class Loop : SynchronizationContext, IServiceProvider
             finally
             {
                 try { CloseRemaining(); }
-                finally
-                {
-                    try { Events.Finish(); }
-                    finally { Slots.Close(); }
-                }
+                finally { Events.Finish(); }
             }
         }
     }

@@ -1,17 +1,12 @@
 import { MachineTarget, ErrorAction, ListAction, SliceAction, ReplaceValue, ScalarUnit, validMachineShape } from "@core/operations/machine";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
-import { textCall } from "../values/text.js";
-import { mapCall } from "./map.js";
 import { listCall } from "./list.js";
 import { storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
-import { unknownCall } from "../values/unknown.js";
-import { builtUnknown, builtErrorText } from "@types/builtins/operations";
+import { builtErrorText } from "@types/builtins/operations";
 import type { Routine } from "../../tree/routine.js";
-import { patternCall } from "../values/pattern.js";
-import { readError, resourceCall } from "../values/shared.js";
 import { valueCall } from "./closure.js";
 import { type Constant, ScalarConstant } from "@core/storage/constant";
 import type { Slot } from "@core/storage/slot";
@@ -40,15 +35,7 @@ export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routi
     }
     if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target, choices);
     if (is<BuiltInTarget>(target)) {
-        if (target.operation.family.same(builtUnknown.family)) return unknownCall(shapes, rows, operation, target, routine);
-        if (target.operation.same(builtErrorText)) return readError(shapes, rows, operation);
-        const resource = resourceCall(shapes, rows, operation, target, routine);
-        if (resource !== null) return move(resource);
-        const pattern = patternCall(shapes, rows, operation, target.operation);
-        if (pattern !== null) return move(pattern);
-        const text = textCall(shapes, rows, operation, target);
-        if (text !== null) return move(text);
-        return mapCall(shapes, rows, operation, target);
+        return target.operation.same(builtErrorText) ? readError(shapes, rows, operation) : null;
     }
     if (is<SlotTarget>(target)) {
         const receiver = rows.taken(rows.at(operation.inputs, 0));
@@ -116,4 +103,15 @@ function exchange(shapes: Shapes, rows: Body, call: Call, routine: Routine): Ass
     let assign = new Assign(result.position, move(value));
     assign.install = managed;
     return move(assign);
+}
+
+function readError(shapes: Shapes, rows: Body, operation: Call): Assign | null {
+    const result = operation.result;
+    if (result === null || operation.inputs.count !== 1) return null;
+    let value = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
+    if (!is<Reference>(value)) return null;
+    let call = new TextCall("Read");
+    call.owner = "global::Tsonic.Runtime.ErrorValue";
+    call.arguments.add(move(value));
+    return new Assign(result.position, move(call));
 }

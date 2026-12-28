@@ -10,7 +10,7 @@ import type { Type } from "../tree/type.js";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindGuard, kindUnion, kindArray, kindSlice } from "@types/domains/domains";
+import { kindUnion, kindArray, kindSlice } from "@types/domains/domains";
 import { identity, fieldAt, ownStruct, platformOwner } from "./class.js";
 
 // All product fields and union data arms coexist. A managed link cuts
@@ -150,7 +150,7 @@ export class ShapeTable {
             const type = new Id<TypeRow>(i);
             if (program.types.open(type)) continue;
             const kind = program.types.kind(type);
-            if (kind.same(kindGuard) || platformOwner(program, type)) platform.replace(i, 1);
+            if (platformOwner(program, type)) platform.replace(i, 1);
             if ((ownStruct(program, type) || kind.same(kindUnion)) && recursiveContainer(program, selected, type)) flags.replace(i, 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {

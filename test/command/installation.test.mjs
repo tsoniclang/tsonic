@@ -27,30 +27,14 @@ test("installed compiler uses its own runtime from another folder without Node",
     const run = action => execFileSync(command,[action],{cwd,env,timeout:90000});
     run("new");
     application(cwd);
-    writeFileSync(join(cwd,"src/main.ts"),'export function main(): void { if (!new RegExp("x").test("x")) throw new Error("missing reader"); }');
+    writeFileSync(join(cwd,"src/main.ts"),'export function main(): void { if ("x" !== "x") throw new Error("text comparison"); }');
     run("check");
     run("build");
     const manifest = JSON.parse(readFileSync(join(cwd,"out/csharp/manifest.json"),"utf8"));
     const version = readFileSync(join(home,"share/tsonic-csharp/version"),"utf8").trim();
     assert.equal(manifest.program,"tsonic-csharp " + version);
-    assert.ok(manifest.files.includes("runtime/reader/Bridge.cs"));
+    assert.ok(manifest.files.includes("runtime/text/Text.cs"));
     assert.ok(!JSON.stringify(manifest).includes(home));
-});
-
-test("embedded reader keeps nullable directives and checks the exact module and export headers", async () => {
-    const { embed } = await import("../../scripts/pattern-reader.mjs");
-    const { generatedHeader } = await import("../../src/project/files.ts");
-    const owner = "Tsonic.Exports.Package_1.Check";
-    const source = generatedHeader + "namespace Tsonic.Generated;\n#line default\n";
-    for (const file of ["generated/Data0.cs","generated/M0.cs","generated/M_0123_1.cs"]) {
-        assert.equal(embed(file,source,owner),generatedHeader+"namespace Tsonic.Generated.PatternReader;\n\n");
-        assert.throws(()=>embed(file,source.replace("annotations","warnings"),owner),/Unknown generated reader/);
-    }
-    const api = generatedHeader + "using Encoded_Program = global::Tsonic.Generated;\nnamespace Tsonic.Exports.Package_1 {\npublic static class @Check\n}\nnamespace Tsonic.Generated {\n";
-    assert.equal(embed("generated/Exports.cs",api,owner),generatedHeader +
-        "using Encoded_Program = global::Tsonic.Generated.PatternReader;\nnamespace Tsonic.Generated.PatternReader.Exports.Package_1 {\ninternal static class @Check\n}\nnamespace Tsonic.Generated.PatternReader {\n");
-    assert.throws(()=>embed("generated/Exports.cs",api.replace("namespace Tsonic.Generated {",""),owner),/Unknown reader exports/);
-    assert.throws(()=>embed("generated/Exports.cs",api,owner+"X"),/Unknown reader exports/);
 });
 
 test("the prepared SDK inspector works without invoking csc in check or build", async () => {
@@ -309,19 +293,4 @@ export declare function get(): int32;`);
     assert.match(project.build(1), /CSHARP_ATTRIBUTE.*cname/);
     declare("any");
     assert.equal(project.build().host, null);
-});
-
-test("the reader permits only framework descriptions backed by the SDK reference pack", async () => {
-    const { verifyReader } = await import("../../scripts/pattern-reader.mjs");
-    const manifest = {
-        profile: "net11.0", host: null, packages: [{id:"net11.0/System"}],
-        references: [{origin:"pack/Microsoft.NETCore.App.Ref/11.0.0", role:"compile"}],
-        exports: [{name:"validate", method:"validate", type:"Tsonic.Exports.Package_1.Check", waits:false}]
-    };
-    verifyReader(manifest);
-    for (const invalid of [
-        {packages:[{id:"other@1.0.0/reader.cs"}]}, {host:"host"}, {references:[]},
-        {references:[{origin:"package/Other",role:"compile"}]},
-        {exports:[{...manifest.exports[0],waits:true}]}
-    ]) assert.throws(() => verifyReader({...manifest,...invalid}), /self-contained pattern reader/);
 });

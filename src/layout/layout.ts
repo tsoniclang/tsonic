@@ -1,18 +1,18 @@
 import { type Shapes, separate } from "./size.js";
-import { kindNever, kindCallable, kindInterface, kindMap, kindShared, kindWeak, kindMutex } from "@types/domains/domains";
+import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
-import { SharedOwners } from "@program/targets/shared-owners";
 import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
-import { wide, handleValue, blockKind, foreignType, taskType, workType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType, selectedPlain } from "./shape.js";
+import { wide, handleValue, blockKind, foreignType, taskType, workType, aggregateType, nativeBlock, sequenceType, plainType,
+    selectedPlain } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -21,7 +21,6 @@ export class Layout {
     readonly releasing: Releasing;
     readonly sourceRoot: string;
     readonly test: boolean;
-    readonly owners: SharedOwners;
     private done: Set<uint32>;
     private active: Set<uint32>;
     boxes: Set<uint32>;
@@ -46,7 +45,6 @@ export class Layout {
         }
         this.frames = new Frames(program, shapes.selected.bodies);
         this.releasing = new Releasing(program, shapes.selected, own);
-        this.owners = new SharedOwners(program, shapes.selected);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
         this.boxes = new Set<uint32>();
@@ -59,11 +57,10 @@ export class Layout {
     }
 
     private container(this: mut<Layout>, program: Program, type: TypeId): boolean {
-        if (program.types.kind(type).same(kindWeak)) return true;
         const recursive = this.releasing.group(type) !== null;
         if (recursive && nativeBlock(this.shapes, type) && !program.types.kind(type).same(kindCallable) && !program.types.kind(type).same(kindInterface)) {
             const kind = program.types.kind(type);
-            if (!blockKind(kind) && !kind.same(kindMap) && !kind.same(kindShared) && !kind.same(kindMutex)) return false;
+            if (!blockKind(kind)) return false;
             this.containers.add(type.position);
         }
         return true;
@@ -80,18 +77,6 @@ export class Layout {
             const inside = program.types.argument(type, 0);
             if (!program.types.kind(inside).same(kindNever) && !this.element(program, task, inside)) return null;
             return task;
-        }
-        let handle = handleType(this.shapes, type);
-        if (handle !== null) {
-            if (!this.element(program, handle, program.types.argument(type, 0))) return null;
-            handle.cross = handle.handle === "Shared" || handle.handle === "Weak" ?
-                this.owners.cross(program.types.argument(type, 0)) : this.owners.reached(type);
-            return handle;
-        }
-        const table = tableType(this.shapes, type);
-        if (table !== null) {
-            if (program.types.kind(type).same(kindMap) && !this.element(program, table, program.types.argument(type, 1))) return null;
-            return table;
         }
         const sequence = sequenceType(this.shapes, type);
         if (sequence !== null) {

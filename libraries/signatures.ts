@@ -17,7 +17,7 @@ function pointerForm(type: Type): Form {
     const part: borrow<Type> = type.args[0];
     const name = scalar(part.name);
     if (part.reference || part.args.count !== 0 || name.isEmpty || name === "string" || name === "void" ||
-        name === "Unknown" || part.name === "System.Char" || part.name === "System.IntPtr" ||
+        part.name === "System.Char" || part.name === "System.IntPtr" ||
         part.name === "System.UIntPtr") throw new Error("Unsupported pointer element " + part.name);
     return new Form("Pointer<" + name + ">", "Pointer", false);
 }
@@ -56,7 +56,7 @@ function vector(type: Type, text: string): string | null {
     const part = type.args[0].name;
     if (part === "System.Char" || part === "System.IntPtr" || part === "System.UIntPtr") return null;
     const name = scalar(part);
-    if (name.isEmpty || name === "string" || name === "Unknown" || name === "void") return null;
+    if (name.isEmpty || name === "string" || name === "void") return null;
     return name;
 }
 
@@ -104,14 +104,6 @@ export class Parameters {
             item.facts.add(new Fact("input", slot, "region", "fresh", ""));
             item.link.conversions.add("Fresh");
             this.labels.add("");
-        } else if (type.args.count === 1 && type.args[0].parameter &&
-            (type.name === "Tsonic.Native.Mutex\u00601" || type.name === "Tsonic.Native.Guard\u00601")) {
-            const arg = type.args[0].name;
-            const guard = type.name === "Tsonic.Native.Guard\u00601";
-            text = guard ? "mut<Guard<" + arg + ">>" : "Mutex<" + arg + ">";
-            if (guard) item.facts.add(new Fact("input", slot, "guard", "exclusive", ""));
-            item.link.conversions.add(guard ? "ExclusiveGuard" : "Mutex");
-            this.labels.add(label);
         } else return false;
         this.text.add(label + ": " + text);
         this.forms.add(text);

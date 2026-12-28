@@ -127,10 +127,6 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
 // reserved a place for the join. Until then the adapter still owns it.
 function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: mut<string[]>): boolean {
     const form = input.conversion;
-    if (form === "Mutex" || form === "ExclusiveGuard") {
-        inputs.add(`a${i}.Borrow()`);
-        return true;
-    }
     const callback = input.callback;
     if (callback === null) return false;
     if (form === "Fresh") {

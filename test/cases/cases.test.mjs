@@ -248,7 +248,7 @@ test("clients sharing a runtime resolve the same local fault number in their own
         output: {
             host: null,
             exports: [{ name: "run", owner: "Tsonic.Exports.Example.Probe", method: "Run" }],
-            runtime: ["Fault.cs", "storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Boundary.cs"],
+            runtime: ["Fault.cs", "text/Text.cs", "text/Boundary.cs"],
             files: [
                 { path: "generated/M0.cs", text: `namespace Tsonic.Generated;
 internal static class M0 {

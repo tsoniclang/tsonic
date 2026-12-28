@@ -1,8 +1,7 @@
-import { Refusal, siteOf } from "@program/targets/refusal";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { kindArray, kindAtomic } from "@types/domains/domains";
+import { kindArray } from "@types/domains/domains";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { rowAt, rowCount } from "@platform/list";
@@ -50,20 +49,5 @@ export class Addressed {
         this.origin = elements.count === 0 ? "" : ranges ? "Memory" : "Pin";
         this.elements = move(elements);
         this.inline = move(inline);
-    }
-
-    // LLD 5a. Every raw address has the same representation within the program.
-    conflict(program: Program, selected: Selection): Refusal | null {
-        if (this.origin.isEmpty) return null;
-        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-            const item = rowAt(selected.demand, i);
-            const key = item.subject;
-            if (item.reason !== "Type" || !is<Id<TypeRow>>(key) || !program.types.kind(key).same(kindAtomic)) continue;
-            const payload = program.classLayout(program.types.argument(key, 0));
-            if (payload !== null && (payload.form.runtime ?? "") === "pointer.Pointer") {
-                return new Refusal("CSHARP_LINK", "Atomic<Pointer<T>> requires one native word. A managed address in this program needs both its origin and its offset.", siteOf(program, item.origin));
-            }
-        }
-        return null;
     }
 }

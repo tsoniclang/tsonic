@@ -62,20 +62,6 @@ export async function main(): Task<void> {
     }));
 }
 
-test("entry loans survive continue, break and their finalizers", () => trace({
-    code:0,
-    trace:"aA\nbB\n",
-    source:`import { appendFileSync } from "node:fs";
-export function main(): void {
-    let map = new Map<string,string>();
-    map.set("a","A"); map.set("b","B"); map.set("c","C");
-    for (const {key,value} of map) {
-        try { if (key === "a") continue; break; }
-        finally { appendFileSync("trace",key + value + "\\n"); }
-    }
-}`
-}));
-
 test("a call retains its first argument across the second argument's wait", () => trace({
     code:0,
     trace:"local!\ninline!\n",
@@ -96,7 +82,7 @@ export async function main(): Task<void> {
 }`
 }));
 
-test("recursive list and map fields load as closed CLR types", () => trace({
+test("recursive list fields load as closed CLR types", () => trace({
     code:0,
     trace:"ok\n",
     source:`import { appendFileSync } from "node:fs";
@@ -108,40 +94,14 @@ class Rows {
     items:Value[];
     constructor(items:owned<Value[]>) { this.items = move(items); }
 }
-class Dict {
-    entries:Map<string,Value>;
-    constructor(entries:owned<Map<string,Value>>) { this.entries = move(entries); }
-}
-type Value = Leaf | Rows | Dict;
+type Value = Leaf | Rows;
 function count(v:Value):uint32 {
     if (is<Rows>(v)) return v.items.count;
-    if (is<Dict>(v)) return v.entries.count;
     return 0;
 }
 export function main():void {
-    let entries = new Map<string,Value>();
-    entries.set("one",new Leaf(1));
-    let a:Value[] = [new Dict(move(entries))];
+    let a:Value[] = [new Leaf(1)];
     if (count(new Rows(move(a))) !== 1) throw new Error("recursive");
-    appendFileSync("trace","ok\\n");
-}`
-}));
-
-test("atomic claims preserve shared identity and integer widths", () => trace({
-    code:0,
-    trace:"ok\n",
-    source:`import { appendFileSync } from "node:fs";
-export function main(): void {
-    const top:uint64 = 18446744073709551615;
-    const owner = new Shared<Atomic<uint64>>(new Atomic<uint64>(top));
-    const second = copy(owner);
-    if (second.value.compareExchange(top,2) !== top || owner.value.load() !== 2) throw new Error("claim");
-    owner.value.store(top);
-    if (second.value.load() !== top) throw new Error("alias");
-    const wide = new Atomic<uint32>(4294967295);
-    if (wide.compareExchange(4294967295,0) !== 4294967295 || wide.load() !== 0) throw new Error("wide");
-    const small = new Atomic<int8>(-128);
-    if (small.compareExchange(-128,127) !== -128 || small.load() !== 127) throw new Error("small");
     appendFileSync("trace","ok\\n");
 }`
 }));

@@ -55,7 +55,7 @@ function supports(key: string): boolean {
         || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
         || key === "io.close" || key === "io.descriptor"
         || key === "failure.claim" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
-        || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot" || key === "process.slot"
+        || key === "diagnostics.stack" || key === "loop.idle"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
         || key === "thread.spawn" || key === "thread.join"
         || key === "task.suspend" || key === "task.uncaught" || key === "task.spawn" || key === "target.linux";
@@ -118,7 +118,6 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         const code = program.input(program.at(signature.inputs, 1)).type;
         if (!failureTags(program, kind, code, adapter)) return null;
     }
-    if (key === "loop.slot" || key === "process.slot") adapter.values.add(program.types.argument(signature.result, 0).position);
     if (key === "task.background") adapter.delegates.add(action(signature.result.position, "global::System.Action"));
     return move(adapter);
 }

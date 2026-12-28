@@ -8,7 +8,7 @@ import { Item, Link } from "./links";
 
 function argument(type: Type): string {
     const kind = scalar(type.name);
-    if (type.reference || kind.isEmpty || kind === "void" || kind === "Unknown" ||
+    if (type.reference || kind.isEmpty || kind === "void" ||
         type.name.endsWith("Ptr") || type.name === "System.Char" || type.name === "System.Half") { return ""; }
     return kind;
 }

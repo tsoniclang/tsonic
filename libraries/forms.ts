@@ -4,9 +4,9 @@ import { Spellings } from "./packages/identity";
 
 export function scalar(name: string): string {
     const native: string[] = ["Void","Boolean","Char","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Int128","UInt128",
-        "Half","Single","Double","IntPtr","UIntPtr","String","Object"];
+        "Half","Single","Double","IntPtr","UIntPtr","String"];
     const forms: string[] = ["void","boolean","uint16","int8","uint8","int16","uint16","int32","uint32","int64","uint64","int128","uint128",
-        "float16","float32","float64","int64","uint64","string","Unknown"];
+        "float16","float32","float64","int64","uint64","string"];
     for (let i: uint32 = 0; i < native.count; i += 1) {
         if ("System." + native[i] === name) { return forms[i]; }
     }
@@ -37,7 +37,7 @@ export function annotated(type: Type, output: boolean, flags: mut<Nulls>, return
     if (type.name === "*") throw new Error("Unmanaged pointer signature");
     const basic = scalar(type.name);
     const skip = type.name === "System.Nullable\u00601" || type.value && type.args.count === 0 ||
-        !basic.isEmpty && basic !== "string" && basic !== "Unknown";
+        !basic.isEmpty && basic !== "string";
     const nullable: uint32 = skip ? 0 : flags.next();
     let value = plain(type, output, flags, names);
     if (value.reference && (nullable === 2 || output && nullable !== 1)) { value.text += " | null"; }
@@ -59,7 +59,6 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
     const basic = scalar(name);
     if (!basic.isEmpty) {
         if (basic === "string") { return new Form(basic, "text", true); }
-        if (basic === "Unknown") { return new Form(basic, "box", true); }
         if (name === "System.IntPtr" || name === "System.UIntPtr" || name === "System.Char") {
             return new Form(basic, name, false);
         }

@@ -1,9 +1,7 @@
 import type { Plan } from "../slots/plan.js";
 import { Edge, type EdgeWay, wayFailed, wayLeft, wayClosed, wayEnded, wayCompleted } from "@core/bodies/edge";
-import { Id } from "@base/identity/id";
-import { isLocal, type Slot } from "@core/storage/slot";
-import { whole } from "@program/reads/slot-access";
-import { Always, RunEnd, Empty, EnterBody, Possible, Replace, frameError, frameExhausted, frameRequest, frameValue, type FrameSignal, Shorten, type ScopeExit, type StartId, Suspend } from "@core/bodies/release";
+import { Empty, EnterBody, Possible, Replace, frameError, frameExhausted, frameRequest, frameValue, type FrameSignal, Shorten,
+    type ScopeExit, type StartId, Suspend } from "@core/bodies/release";
 import { Returning, Breaking, Continuing } from "@core/bodies/ways";
 import type { OperationId } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
@@ -120,45 +118,13 @@ function localWork(plan: Plan, exit: ScopeExit, routine: Routine): boolean {
     return false;
 }
 
-// A plain Shared descriptor can use its own storage finally. No other
-// occupied slot may be reordered, even on an edge with no local action.
-function singleClaim(plan: Plan, scope: ScopeId, routine: Routine): uint32 | null {
-    if (routine.outcome !== null) return null;
-    let claim: uint32 | null = null;
-    for (let i: uint32 = 0; i < routine.slots.count; i += 1) {
-        const slot = routine.slots[i];
-        if (!slot.storage(scope.position) || slot.type.plainCollection() || routine.omitted.has(i)) continue;
-        if (claim !== null || slot.type.handle !== "Shared" || slot.type.ownsElements() || slot.type.policy !== null) return null;
-        if (!isLocal(plan.code.body.slot(new Id<Slot>(i)))) return null;
-        claim = i;
-    }
-    return claim;
-}
-
-function endsClaim(plan: Plan, exit: ScopeExit, claim: uint32): boolean {
-    const id = exit.first;
-    if (id === null || plan.projection.fails(id) || plan.projection.changes(id).count() !== 0) return false;
-    const action = plan.code.action(id);
-    const next = action.then;
-    const after = exit.after;
-    if (next === null ? after !== null : after === null || !next.same(after)) return false;
-    const work = action.work;
-    if (!is<RunEnd>(work)) return false;
-    const end = plan.code.release(work.step);
-    const root = whole(plan.code.body, end.place);
-    return root !== null && root.position === claim && is<Always>(end.when);
-}
-
-// Each start still implements its own transfer through arrive. Only
-// empty intervals or identical storage ends can omit a selector.
-export function protects(plan: Plan, scope: ScopeId, region: Region, end: uint32, routine: Routine): boolean {
-    const claim = region.after === end ? singleClaim(plan, scope, routine) : null;
+export function protects(plan: Plan, scope: ScopeId, region: Region, routine: Routine): boolean {
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const exits = plan.code.exits(rowAt(region.cases, i).starts.at(0));
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = plan.code.exit(plan.code.at(exits, j));
             if (!exit.scope.same(scope) || !localWork(plan, exit, routine)) continue;
-            if (claim === null || !endsClaim(plan, exit, claim)) return true;
+            return true;
         }
     }
     return false;

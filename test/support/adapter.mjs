@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -7,7 +7,6 @@ import { joined } from "./build.mjs";
 
 const root = new URL("../../", import.meta.url);
 const runtime = process.env.TSONIC_CSHARP_RUNTIME ?? fileURLToPath(new URL("src/runtime/", root));
-const reader = join(runtime, "reader/files.txt");
 // The host and the target share the same Program implementation.
 export async function engine() {
     const command = fileURLToPath(new URL("../../scripts/build.mjs", import.meta.url));
@@ -38,7 +37,6 @@ export function adapter(api) {
         const options = api.createOptions();
         options.identity = "case";
         options.internalOnly = internalOnly;
-        if (existsSync(reader)) options.reader = readFileSync(reader, "utf8").split(/\r?\n/).filter(Boolean);
         for (const id of api.externalIds(program)) {
             if (!id.startsWith("boundary#") && id !== "turn#later") continue;
             const name = id.split("#")[1].split("(")[0].split(".").at(-1);

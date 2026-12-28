@@ -1,4 +1,3 @@
-import { atomicHelpers } from "./atomic.js";
 import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
 import { quoted } from "./words.js";
@@ -158,17 +157,12 @@ function append(parts: mut<Part[]>, current: uint32, member: string[]): uint32 {
     return position;
 }
 
-// The embedded pattern reader has its own module. Reserve its constant
-// range first so that the shared runtime can resolve either origin.
-function checkSites(parts: mut<Part[]>, tree: Tree, reader: boolean): void {
+function checkSites(parts: mut<Part[]>, tree: Tree): void {
     let shared = parts.count;
     let first = new Part(null, 0);
     first.sites = true;
     parts.add(move(first));
     let header: string[] = ["    internal static Fault.Site CheckSite(uint id)", "    {"];
-    if (reader) {
-        header.add("        if (id < global::Tsonic.Generated.PatternReader.M0.SiteCount) return global::Tsonic.Generated.PatternReader.M0.CheckSite(id);");
-    }
     header.add("        return ((id - SiteBase) >> 8) switch {");
     let group: string[] = [];
     let id: uint32 = 0;
@@ -189,8 +183,7 @@ function checkSites(parts: mut<Part[]>, tree: Tree, reader: boolean): void {
         }
     }
     if (id === 0) {
-        let empty: string[] = ["    internal static Fault.Site CheckSite(uint id) => " +
-            (reader ? "global::Tsonic.Generated.PatternReader.M0.CheckSite(id);" : "throw new global::System.InvalidOperationException();")];
+        let empty: string[] = ["    internal static Fault.Site CheckSite(uint id) => throw new global::System.InvalidOperationException();"];
         append(parts, shared, empty);
         return;
     }
@@ -200,12 +193,12 @@ function checkSites(parts: mut<Part[]>, tree: Tree, reader: boolean): void {
     }
     header.add("            _ => throw new global::System.InvalidOperationException() };");
     header.add("    }");
-    header.add(`    internal const uint SiteBase = ${reader ? "global::Tsonic.Generated.PatternReader.M0.SiteCount" : "0U"};`);
+    header.add("    internal const uint SiteBase = 0U;");
     header.add(`    internal const uint SiteCount = ${id}U;`);
     append(parts, shared, header);
 }
 
-export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean, reader: boolean): Part[] {
+export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean): Part[] {
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
     for (const row of tree.methods) {
@@ -219,7 +212,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean, 
         shared = parts.count;
         parts.add(new Part(null, 0));
     }
-    if (faults) checkSites(parts, tree, reader);
+    if (faults) checkSites(parts, tree);
     helpers(symbols, parts, shared, tree);
     for (const row of tree.methods) {
         let lines: string[] = [];
@@ -239,7 +232,6 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean, 
 function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
     let shared = initial;
     let lines: string[] = [];
-    atomicHelpers(lines, tree);
     for (const note of tree.notes) lines.add(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
     shared = append(parts, shared, lines);
     for (const item of tree.constants) {

@@ -136,7 +136,7 @@ function endCondition(item: Struct): string {
         if (!type.storage()) continue;
         if (type.indirect || item.properties.has(i)) return "";
         if (type.union) tests.add(`${item.names[i]}.Tag != 0`);
-        else if (type.table || (type.block && type.inlineStorage.isEmpty)) tests.add(`${item.names[i]}.HasStorage`);
+        else if (type.block && type.inlineStorage.isEmpty) tests.add(`${item.names[i]}.HasStorage`);
         else return "";
     }
     return tests.count > 1 ? tests.join(" | ") : "";

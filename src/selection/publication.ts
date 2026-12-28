@@ -14,11 +14,11 @@ import type { Program } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
-import { kindShared, kindWeak, kindAtomic, kindMutex, kindPosition, kindMatch, kindRegExp, kindAbsence, kindInterface, kindSequence, kindAsyncSequence } from "@types/domains/domains";
-import { kindError, steps, kindMap, kindSet, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindUnknown, kindIndex, kindNever, kindBFloat16 } from "@types/domains/domains";
+import { kindAbsence, kindInterface, kindSequence, kindAsyncSequence } from "@types/domains/domains";
+import { kindError, steps, kindSlice, kindCallable, kindString, kindTask, kindArray, kindList, kindNever, kindBFloat16 } from "@types/domains/domains";
 import { Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
-import { errorType, managedType, aggregateType, sequenceStorage, sequenceType, tableType, taskType } from "../layout/shape.js";
+import { errorType, aggregateType, sequenceStorage, sequenceType, taskType } from "../layout/shape.js";
 import { armTag, tagged, absence } from "../layout/union.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { Publication, Projection, PublicRoot } from "../tree/publication.js";
@@ -41,23 +41,10 @@ function errorValue(shapes: Shapes, id: TypeId, arm: TypeId): Transport {
 function simple(shapes: Shapes, id: TypeId): Transport | null {
     const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(id);
-    if (kind.same(kindIndex)) {
-        const type = new Type("uint");
-        let value = new Transport(type, type, 0, "uint");
-        value.extent = program.types.size(program.types.extent(id));
-        if (value.extent === null) return null;
-        return value;
-    }
     if (kind.same(kindBFloat16)) {
         let type = new Type("global::Tsonic.Runtime.BFloat");
         type.scalar = true;
         return new Transport(type, type, 0, "float");
-    }
-    if (kind.same(kindUnknown)) {
-        const value = managedType();
-        let box = new Transport(value, value, 0, "object?");
-        box.spelling = "object?";
-        return box;
     }
     const array = kind.same(kindArray) || kind.same(kindList);
     const arm = array ? program.types.argument(id, 0) : optionalPayload(program, id) ?? id;
@@ -144,7 +131,6 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Publ
             return forms.error(program, input.type, "An output-only field cannot be constructed from a CLR argument. Pass its data by value and construct the view in the function.");
         }
         if (slice) { row.inputs.add(field); continue; }
-        if (field.type.table && !input.content.mutable()) field.native = field.spelling;
         if (input.content.mutable()) {
             if (waits) {
                 if (!instance.form.waits || !completesInline(instance.code)) {
@@ -278,11 +264,6 @@ class Forms {
             this.active.remove(id.position);
             return value;
         }
-        if (kind.same(kindMap) || kind.same(kindSet)) {
-            const value = this.table(shapes, id, name);
-            this.active.remove(id.position);
-            return value;
-        }
         const array = kind.same(kindArray) || kind.same(kindList);
         if (!array && !tagged(program, id) && !ownStruct(program, id)) return null;
         const type = array ? sequenceType(shapes, id) : aggregateType(shapes, id);
@@ -327,28 +308,6 @@ class Forms {
         slot.exportOnly = true;
         let shape = new Projection(slot);
         shape.fields.add(child);
-        this.rows.add(move(shape));
-        return slot;
-    }
-
-    private table(this: mut<Forms>, shapes: Shapes, id: TypeId, name: string): Transport | null {
-        const program: borrow<Program> = shapes.program;
-        const type = tableType(shapes, id);
-        if (type === null) return null;
-        const key = this.select(shapes, program.types.argument(id, 0));
-        if (key === null || key.native === "void" || key.native.endsWith("?")) return null;
-        const set = program.types.kind(id).same(kindSet);
-        const value = set ? null : this.select(shapes, program.types.argument(id, 1));
-        if (!set && (value === null || value.native === "void")) return null;
-        const args = "<" + key.native + (value === null ? "" : ", " + value.native) + ">";
-        const ns = "global::System.Collections.Generic.";
-        let slot = new Transport(type, type, 0, ns + (set ? "HashSet" : "Dictionary") + args);
-        slot.spelling = ns + (set ? "IReadOnlySet" : "IReadOnlyDictionary") + args;
-        slot.exportOnly = key.exportOnly || (value !== null && value.exportOnly);
-        slot.conversion = name;
-        let shape = new Projection(slot);
-        shape.fields.add(key);
-        if (value !== null) shape.fields.add(value);
         this.rows.add(move(shape));
         return slot;
     }
@@ -440,11 +399,6 @@ function remedy(program: Program, id: TypeId): string {
     if (kind.same(kindInterface)) return "Interface dispatch requires a Tsonic witness. Export a concrete value or reference class.";
     if (kind.same(kindTask)) return "A CLR task cannot supply a Tsonic activation. Await it first and pass the value.";
     if (kind.same(kindSequence) || kind.same(kindAsyncSequence)) return "An input cursor has no CLR close contract. Pass an array instead.";
-    if (kind.same(kindShared) || kind.same(kindWeak)) return "A CLR reference cannot participate in Tsonic reference counting. Export a snapshot.";
-    if (kind.same(kindAtomic) || kind.same(kindMutex)) return "Synchronization state must remain in Tsonic. Export operations on it.";
-    if (kind.same(kindPosition)) return "A text position belongs to its source. Pass a scalar offset and locate it in the function.";
-    if (kind.same(kindRegExp)) return "A compiled pattern belongs to the runtime. Pass its pattern text.";
-    if (kind.same(kindMatch)) return "A match borrows its input. Return the captured text.";
     if (kind.same(kindAbsence)) return "Null alone has no CLR type. Use a nullable value or void.";
     if (identity(program, id)) return "Pass this reference as a separate handle outside the aggregate.";
     return "This value cannot be copied across the CLR boundary. Use a nonrecursive record of public values.";

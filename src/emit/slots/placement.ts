@@ -1,7 +1,7 @@
 import { MachineTarget, machineFails, ErrorAction, NativeError } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import { BuiltInTarget, Call } from "@core/operations/call";
-import { Arithmetic, Bound, Find } from "@core/operations/compute";
+import { Arithmetic, Bound } from "@core/operations/compute";
 import { Choose } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { Split } from "@core/operations/split";
@@ -42,7 +42,7 @@ export function predicate(plan: Plan, id: OperationId, choice: Choose): Expressi
 function checks(plan: Plan, id: OperationId, value: Expression): boolean {
     const op = plan.code.body.row(id).operation;
     if (is<Bound>(op)) return op.check(plan.test);
-    if (is<Find | Split>(op)) return op.fails;
+    if (is<Split>(op)) return op.fails;
     if (is<Call>(op)) {
         const target = op.target;
         if (is<MachineTarget>(target)) {
