@@ -1,10 +1,7 @@
-import { Mutex } from "lang:threads";
+import { cString } from "./text";
 import { unsafe } from "lang:unsafe";
 import { address } from "./pointers";
-import { adopt, Endpoint } from "./io";
-import { slot, process } from "./loop";
-import { register as registerSignal, unregister } from "./process/signals";
-import { File, read_to_string } from "std::fs";
+import { read_to_string } from "std::fs";
 import { linux } from "./system/host";
 import { size_of, zeroed } from "std::mem";
 import {
@@ -17,7 +14,6 @@ import {
     kill, setgroups, initgroups, rlimit, RLIMIT_AS, RLIM_INFINITY
 } from "libc";
 import { Error as IoError } from "std::io";
-import { CString } from "std::ffi";
 import { args_os, current_exe, set_current_dir } from "std::env";
 import { abort, exit, id } from "std::process";
 import { parent_id } from "std::os::unix::process";
@@ -28,7 +24,7 @@ export type TaskInfo = { epochMicros: int64, virtual: int64, resident: int64 };
 
 export function programArguments(): string[] {
     let values: string[] = [];
-    for (const value of args_os().sequence()) values.add(value.as_os_str().to_string_lossy());
+    for (const value of args_os().sequence()) values.push(value.as_os_str().to_string_lossy());
     return move(values);
 }
 
@@ -84,15 +80,15 @@ export function groupNumbers(): uint32[] {
 
 export function setSupplementary(groups: uint32[]): void {
     if (linux()) {
-        if (unsafe(() => setgroups(uint64(groups.count), groups.slice(0))) !== 0) throw IoError.last_os_error();
+        if (unsafe(() => setgroups(uint64(groups.len()), groups.slice(0))) !== 0) throw IoError.last_os_error();
     } else {
-        if (groups.count > 2147483647) throw new Error("Too many supplementary groups");
-        if (unsafe(() => setgroups(int32(groups.count), groups.slice(0))) !== 0) throw IoError.last_os_error();
+        if (groups.len() > 2147483647) throw new Error("Too many supplementary groups");
+        if (unsafe(() => setgroups(int32(groups.len()), groups.slice(0))) !== 0) throw IoError.last_os_error();
     }
 }
 
 export function initializeGroups(user: string, extraGroup: uint32): void {
-    const name = new CString(user.toBytes());
+    const name = cString(user);
     if (linux()) {
         if (unsafe(() => initgroups(name, extraGroup)) !== 0) throw IoError.last_os_error();
     } else if (unsafe(() => initgroups(name, int32(extraGroup))) !== 0) throw IoError.last_os_error();
@@ -174,54 +170,11 @@ export function taskSnapshot(): TaskInfo {
 
 export function accountNumber(name: string, user: boolean): uint32 { return resolve(name, user); }
 
-function linuxMask(): uint32 {
-    const text = read_to_string("/proc/self/status");
-    for (const line of text.split("\n")) {
-        if (!line.startsWith("Umask:")) continue;
-        const colon = line.find(":");
-        if (colon === null) break;
-        const digits = line.slice(colon.next() ?? line.end).trim();
-        if (digits.isEmpty) break;
-        let value: uint32 = 0;
-        for (const byte of digits.toBytes()) {
-            if (byte < 48 || byte > 55 || value > 63) throw new Error("Invalid Linux file mask");
-            value = value * 8 + uint32(byte) - 48;
-        }
-        return value;
-    }
-    throw new Error("Missing Linux file mask");
+export function statusText(): string { return read_to_string("/proc/self/status"); }
+
+export function changeMask(bits: uint32): uint32 {
+    if (linux()) return unsafe(() => umask(bits));
+    return uint32(unsafe(() => umask(uint16(bits))));
 }
 
-class MaskLock {}
-
-function createMaskLock(): Mutex<MaskLock> {
-    return new Mutex<MaskLock>(new MaskLock());
-}
-
-export function fileMask(mask: uint32 | null): uint32 {
-    const lock = slot<Mutex<MaskLock>>(process, createMaskLock);
-    using guard = lock.value.lock();
-    if (mask !== null) {
-        const bits = mask & 0o777;
-        if (linux()) return unsafe(() => umask(bits));
-        return uint32(unsafe(() => umask(uint16(bits))));
-    }
-    if (linux()) return linuxMask();
-    const old = unsafe(() => umask(0o077));
-    unsafe(() => umask(old));
-    return uint32(old);
-}
-
-export function signalFile(number: int32, nativeCode: (error: Error) => int32 | null): File {
-    if (number <= 0 || number >= 128) throw IoError.from_raw_os_error(EINVAL);
-    return registerSignal(number, nativeCode);
-}
-
-export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
-    return adopt(signalFile(number, nativeCode));
-}
-
-export function releaseSignal(number: int32): void {
-    if (number <= 0 || number >= 128) throw IoError.from_raw_os_error(EINVAL);
-    unregister(number);
-}
+export function invalidSignal(): never { throw IoError.from_raw_os_error(EINVAL); }

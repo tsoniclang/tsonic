@@ -64,7 +64,7 @@ class Attributes {
             if (enabled === null && code === ENOTTY) return false;
             throw move(error);
         }
-        let raw = copy(current);
+        let raw = current.clone();
         unsafe(() => cfmakeraw(raw));
         if (enabled === null) {
             return raw.c_lflag === current.c_lflag && raw.c_iflag === current.c_iflag &&

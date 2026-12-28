@@ -1,9 +1,7 @@
-import { Mutex } from "lang:threads";
 import { File } from "std::fs";
 import { Error as IoError } from "std::io";
 import { OwnedFd } from "std::os::fd";
 import { UnixStream } from "std::os::unix::net";
-import { slot, process } from "../loop";
 import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK } from "libc";
 import { Previous, install, restore } from "../native";
 
@@ -18,7 +16,7 @@ class Channel {
     }
 }
 
-class Slot {
+export class Slot {
     channel: Channel | null;
     previous: Previous | null;
 
@@ -47,15 +45,6 @@ class Slot {
     }
 }
 
-// Neither permanent end is released when a listener goes away. A handler
-// that entered before restore can still use the same writer.
-function create(): Mutex<Slot[]> {
-    let slots: Slot[] = [];
-    slots.reserve(128);
-    for (let i = 0; i < 128; i += 1) slots.add(new Slot());
-    return new Mutex<Slot[]>(move(slots));
-}
-
 function drain(stream: mut<UnixStream>, nativeCode: (error: Error) => int32 | null): void {
     let bytes: uint8[] = [];
     bytes.resize(1024, 0);
@@ -72,19 +61,10 @@ function drain(stream: mut<UnixStream>, nativeCode: (error: Error) => int32 | nu
     }
 }
 
-export function register(number: int32, nativeCode: (error: Error) => int32 | null): File {
-    const channels = slot<Mutex<Slot[]>>(process, create);
-    using guard = channels.value.lock();
-    const index = uint32(number);
-    let stream = guard.value[index].open();
+export function register(target: mut<Slot>, number: int32, nativeCode: (error: Error) => int32 | null): File {
+    let stream = target.open();
     drain(stream, nativeCode);
     const reader = File.from(OwnedFd.from(move(stream)));
-    guard.value[index].activate(number);
+    target.activate(number);
     return move(reader);
-}
-
-export function unregister(number: int32): void {
-    const channels = slot<Mutex<Slot[]>>(process, create);
-    using guard = channels.value.lock();
-    guard.value[uint32(number)].deactivate(number);
 }

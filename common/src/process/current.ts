@@ -4,10 +4,11 @@ import { executor, slot } from "../threads";
 import {
     programArguments, identityNumber, groupNumbers,
     executablePath, changeDirectory,
-    abortProgram, signalProcess, fileMask, accountNumber,
+    abortProgram, signalProcess, accountNumber,
     setNumber, setSupplementary, initializeGroups
 } from "platform:process";
 
+import { fileMask } from "./host";
 import { now } from "platform:clock";
 import { workerIdentity } from "./greeting";
 import { account } from "./snapshots";

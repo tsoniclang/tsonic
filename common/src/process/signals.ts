@@ -3,7 +3,7 @@ import { Mutex } from "../mutex";
 import { Rc } from "../rc";
 import { executor, slot } from "../threads";
 import { type Endpoint, close } from "platform:io";
-import { signalSource, releaseSignal as restore } from "platform:process";
+import { signalSource, releaseSignal as restore } from "./host";
 import { nativeCode } from "./native-code";
 
 export class Signal {
