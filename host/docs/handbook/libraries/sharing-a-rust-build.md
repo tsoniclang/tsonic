@@ -101,6 +101,12 @@ The public module `sample:intervals` exports `include` and re-exports the origin
 class. The class definition module and the generated `ranges` reader are private.
 For this operation, select `include` from `src/ranges.ts` in the Rust export list.
 
+To place the generated `ranges` reader under `direct/records` instead, supply
+`readers: { ranges: "direct/records" }`. Update its relative import in the
+consumer module to `"./direct/records"` and its entry in `internal` to
+`"direct/records"`. This changes the installed path only. It leaves the producer
+selection and the linked symbol unchanged.
+
 ```ts
 import { Interval, include } from "sample:intervals";
 

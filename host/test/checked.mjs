@@ -128,6 +128,20 @@ function checkPrivatePaths() {
 }
 checkPrivatePaths();
 
+function checkPlacement() {
+    const sources = new Map(options.sources);
+    sources.set("ranges", Buffer.from('export { include } from "./direct/records";'));
+    const readers = { ranges: "direct/records" };
+    const internal = ["interval", "direct/records"];
+    const moved = generateDetached(graph, command, { ...options, sources, readers, internal });
+    assert.deepEqual(moved.shared.get("src/ranges.ts"), sources.get("ranges"));
+    assert.match(moved.shared.get("src/direct/records.ts"), /from "\.\.\/wire\/reader"/);
+    const installed = JSON.parse(moved.shared.get("tsonic.json"));
+    assert(installed.internal.includes("direct/records") && !installed.internal.includes("ranges"));
+    assert.deepEqual(moved.facts, actual.facts);
+}
+checkPlacement();
+
 async function checkNames() {
     const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
     const names = "reply: string, reader: string, status: boolean, flag: boolean, error: string";

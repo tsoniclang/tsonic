@@ -50,10 +50,11 @@ export function generateSource(source, manifest, inputs) {
     const info = failureLayout(failure);
     const files = new Map(), shared = new Map();
     rust(files, operations, info, options.symbols, resources);
-    const support = packageModules(shared, operations, options);
+    const modules = packageModules(shared, operations, options);
+    const { support } = modules;
     const settings = { ...options, support };
     const facts = project(shared, operations, info, settings);
-    const bits = readers(shared, operations, info, resources, support);
+    const bits = readers(shared, operations, info, resources, modules);
     packageFiles(shared, bits, settings);
     for (const [file, source] of shared) files.set("package/" + file, source);
     return { files, shared, facts, issues, archive: options.archive, operations };

@@ -276,7 +276,7 @@ function moduleText(rows, wire, resources, support) {
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }
 
-export function readers(files, operations, info, resources, folder) {
+export function readers(files, operations, info, resources, { support: folder, groups }) {
     const support = { bits: new Set(), writer: false };
     const directory = "src/" + folder + "/";
     if (resources.length) files.set(directory + "handles.ts", resources.map(tokenClass).join("\n"));
@@ -286,13 +286,7 @@ export function readers(files, operations, info, resources, folder) {
     const response = ticketReader(info, operations.some(row => row.result.owners));
     files.set(directory + "response.ts", response);
     if (info) files.set(directory + "report.ts", report(info));
-    const modules = new Map();
-    for (const [index, row] of operations.entries()) {
-        const path = row.parts.join("/");
-        if (!modules.has(path)) modules.set(path, []);
-        modules.get(path).push([index, row]);
-    }
-    for (const [path, rows] of modules) {
+    for (const [path, rows] of groups) {
         const depth = path.split("/").length - 1;
         const wire = (depth ? "../".repeat(depth) : "./") + folder + "/";
         files.set("src/" + path + ".ts", moduleText(rows, wire, resources, support));

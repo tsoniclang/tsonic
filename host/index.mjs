@@ -7,7 +7,7 @@ import * as author from "./scripts/author.mjs";
 const reader = fileURLToPath(new URL("./src/index.ts", import.meta.url));
 const builds = new WeakMap();
 const fields = ["prefix", "provider", "consumerPackage", "consumers", "systems", "resources",
-    "output", "runtime", "dependencies", "sources", "internal"];
+    "output", "runtime", "dependencies", "sources", "readers", "internal"];
 
 function only(value, allowed, label) {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Expected " + label);
