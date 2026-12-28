@@ -1,6 +1,6 @@
 {
     "Wave": {"category": "value", "device": true, "deviceFeature": "waves"},
-    "At": {"category": "value", "device": true},
+    "At": {"runtime": "gpu.at", "category": "value", "device": true},
     "Cells": {"category": "handle", "device": true, "types": [{"takes": "any"}]},
     "At.group": {"deviceRole": "uniform"},
     "At.grid": {"deviceRole": "uniform"},

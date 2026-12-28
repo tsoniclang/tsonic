@@ -1,3 +1,3 @@
 {
-    "run": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}
+    "run": {"runtime": "gpu.launch", "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no", "accepts": "kernel", "calls": ["during", "repeated"]}]}
 }
