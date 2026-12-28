@@ -422,6 +422,9 @@ test("one table sets dependency versions, host filters and selection errors", ()
         assert.equal(data.tsonic.runtime.package, "@tsonic/common");
         assert.equal(data.tsonic.runtime.platform, "@tsonic/platform-" + key);
         assert.deepEqual(data.tsonic.runtime.failure, { module: "common:failure", factory: "makeReport" });
+        assert.deepEqual(data.tsonic.runtime.events, key === "csharp" ? {
+            module: "common:events/program", eventOwner: "eventOwner", offer: "offer"
+        } : undefined);
         assert.equal(data.tsonic.runtime.wait, undefined);
         assert.deepEqual(data.tsonic.runtime.executor, key === "rust" || key === "mojo" ? {
             module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run"

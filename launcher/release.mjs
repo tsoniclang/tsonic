@@ -29,6 +29,9 @@ export function stageBackend(folder, target, version) {
         package: commonPackage, platform: platformPackage(target),
         failure: { module: "common:failure", factory: "makeReport" },
     };
+    if (target === "csharp") {
+        runtime.events = { module: "common:events/program", eventOwner: "eventOwner", offer: "offer" };
+    }
     if (target !== "js") {
         runtime.broker = {
             module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle", wake: "wake",
