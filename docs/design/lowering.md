@@ -525,3 +525,21 @@ An object's identity belongs to the source reference owner. Empty
 values need no artificial field. Check two empty nominal types in a
 union, a constructor with effects and repeated storage in a list. No
 union discriminator may depend on the payload's size or address.
+
+## 27. Output system (21, 27)
+
+The native command builds for its machine. Resolve the output system
+once in configure. Supply linux for Linux x64, macos for Darwin arm64
+to the shared plan before collection. An unsupported build machine
+cannot supply an archive. Never guess its system. The command uses the
+same plan for native name collection and for the archive table. The
+shared question chooses active names before the reader sees them.
+Keep the ordinary target query in generated code. Do not repeat the
+branch analysis in the writer.
+
+Exercise a missing native name on the inactive side, and its rejection
+on the active side. Build the installed command with the runtime wrapper
+and an actual package for its private report. Compare the bytes of
+copied runtime files. When the plan activates a generated fault module,
+check that its report refers to the selected type and that there is
+only one such file.
