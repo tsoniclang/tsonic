@@ -139,6 +139,19 @@ The table is the shared contract for Rust crates and extern "C", C# .NET and P/I
 
 The writer validates inputs before entering native code and validates outputs before making them visible. On failure first capture the original status, then clean up initialized results and borrowed projections under [part 8](08-failure.md). Do not retry an operation to recover a result. Raw interop does not bypass part 3 or transfer an untracked reference. These rules apply equally to the same signature in an application and an installed package.
 
+### Native source imports
+
+Use one reader for an [explicit relative import](13-modules.md#7-collecting) and an installed platform module. Read the public declarations available from that file in its own compilation context. Use the same module, overload, namespace, build settings, dependencies and target for inspection and linking. Identify a declaration by its actual native owner and item, including the overload. Refer to it once across aliases and re-exports. Record all inputs to inspection for invalidation. Never run an application entry for inspection.
+
+A native file needs no Tsonic attribute, comment, namespace, name or function shape. An invalid compilation unit fails at the import. Retain an unsupported public declaration as an omission with its reason at the requested name or use. Other declarations remain available. Use the same safety, ownership and failure checks as for an installed import. An unproved condition requires acknowledgement. A shape with no sound representation remains unavailable.
+
+| File | Evidence |
+| --- | --- |
+| `.cs` | Read the compiler's symbols and metadata for the project sources with the selected references. Use compiler memory safety rules when available, respecting `RequiresUnsafe`. Otherwise compile project sources without unsafe enabled and retain a condition for the operations covered by the C# reader's exclusions, including `DllImport` and `LibraryImport`. Keep the existing guarantees for an arbitrary referenced assembly. |
+| `.rs` | Use Rustdoc with the actual crate context, edition, configuration, visibility and dependencies. A safe function with safe conversions needs no acknowledgement. An unsafe call or raw memory conversion retains its obligation. Determine loop demand from checked operations, never a documentation comment. |
+| `.mojo` | Use `mojo doc` in the owning module context. Read argument conventions, constraints and `raises`. Preserve the condition when safety or retention is unproved. |
+| `.js` | Read the adjacent ordinary `.d.ts` and link the named JavaScript file. A `.ts` file is Tsonic source. |
+
 ### Linking a function from a platform module
 
 Any author on any target may attach `foreign` to the ordinary rules row of a bodyless free function. Use the usual `name(types)` key for each overload. Give exactly one pair of nonempty names, either `module` and `name` or [`archive` and `symbol`](#linking-a-symbol-from-an-archive). Reject mixed, incomplete or extra fields and any combination with `runtime`.

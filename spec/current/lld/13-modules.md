@@ -137,16 +137,21 @@ What is compared:
 - **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
 - **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.
 
-**External declarations.** A module in force can contain `declare function` and `declare class`. The native file for the logical module path has the ending of the target, `.mjs`, `.cs`, `.mojo` or `.rs`. The platform build compiles it into the program. A missing required file or implementation is a target error at the declaration.
+**Native sources.** In the selected module import a native file by its relative path including the extension. For example, `abc.csharp.ts` can implement `abc.ts` with
 
-An author provides one implementation for each outside function, either in the native file or as an [archive symbol](14-descriptions.md#linking-a-symbol-from-an-archive). Both use the same declaration and rules row. Only the implementation choice differs. Select each operation independently, so another function of the same module can still require the native file. Reject conflicting implementations. A platform library's own operation is imported by its ordinary name and described by the target. All three sources of descriptions enter [one external contract](14-descriptions.md#foreign-calls). A generator is an author of ordinary inputs. It has no private resolution path.
+```ts
+import { Tools } from "./native/somewhere.cs";
+export function measure(text: string): int32 { return Tools.Measure(text); }
+```
+
+The C# file can contain just `public static class Tools { public static int Measure(string text) => text.Length; }`. Its name and declarations follow C#. No companion is inferred from the name of the importing module. Use the [ordinary reader](14-descriptions.md#native-source-imports) for both files and installed modules. A finished [archive symbol](14-descriptions.md#linking-a-symbol-from-an-archive) has no source to read and needs a declaration and rules.
 
 | Case | for all | for one target |
 | --- | --- | --- |
 | same code everywhere | `path.ts` | |
 | own code on one target | `sort.ts` | `sort.csharp.ts` |
 | own code on every target | `markdown.ts` with declarations | `markdown.js.ts`, `markdown.csharp.ts` |
-| native code on every target | `render.ts` with declarations | `render.mjs`, `render.cs` |
+| native code on every target | `render.ts` with declarations | `render.js.ts` imports `./renderer.js`, `render.csharp.ts` imports `./native/Tools.cs` |
 
 Select the module before resolving the implementations of its declarations. A project file supplies no list of source replacements.
 
@@ -178,7 +183,7 @@ The user creates the platform project. `tsonic new` writes only `tsonic.json`, t
 
 | Rule | |
 | --- | --- |
-| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. Our own code writes `.js`. |
+| N1 | A path starts with `./` or `../`. An explicit path with the selected target's native extension requests that file. For JavaScript only, if the written `.js` file is absent, apply the source rule. Under that rule `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. Our own code writes `.js`. |
 | N2 | A path stays inside its package. |
 | N3 | Only the language supplies `lang:` modules. Ordinary explicit and automatic imports select the names in scope (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. Apart from the names reserved by the language in section 6, it can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. The compiler prescribes or forbids no platform form. |
@@ -304,6 +309,8 @@ No particular package is promised to work. What a package does when loaded or ca
 
 ## 7. Collecting
 
+**Relative native imports.** Normalize the explicit path against the directory of the physical importer inside the same source root. Reject a path leaving that root, including through a link. Key the request by installation and normalized root-relative path with its extension. Different spellings of the same path share one request. The same relative spelling in two directories can denote two files. Complete source selection and the system choice below before opening any requested native file. An unused import under a fixed system choice cannot require the file, its declarations or its tools. Report a missing active file at the import. A present JavaScript file without its declarations cannot fall back to Tsonic source.
+
 **System choice.** A library may give an ordinary zero-input Boolean declaration the [runtime role](16-our-libraries.md#5-common-source) `target.linux`. Import it by the ordinary rules. For a system-specific build the constant is true for Linux and false for macOS. Use the selected target system, never the operating system of the compiling process. Check the declaration before relying on its result. No identifier is reserved.
 
 For an `if` with a known system condition, determine active uses before asking for target names and members. A named import alone does not ask the target for the named operation. Resolve every active use, including an explicit re-export, normally. Keep source module discovery and syntax checking. A local function with the same spelling and a runtime condition receive the ordinary checks of both arms.
@@ -374,7 +381,7 @@ The user installs Tsonic packages through npm and prepares the platform dependen
 
 | Rule | |
 | --- | --- |
-| B1 | No Tsonic command emits a platform project file. No Tsonic command initializes, restores, builds, publishes or runs a platform project or forwards options to its tools. Both `check` and `build` inspect installed dependencies and imported declarations. Only `emit` inspects reached native files. A library without entries skips `emit`. Type inspection alone may invoke `mojo doc`, locked offline `cargo metadata` or `rustdoc` under [part 14](14-descriptions.md). |
+| B1 | No Tsonic command emits a platform project file. No Tsonic command initializes, restores, builds, publishes or runs a platform project or forwards options to its tools. Both `check` and `build` inspect installed dependencies and imported declarations. Inspect imported native source declarations during collection. Link reached implementations in `emit`. A library without entries skips `emit`. Type inspection alone may use the C# compiler, `mojo doc`, locked offline `cargo metadata` or `rustdoc` under [part 14](14-descriptions.md). |
 | B2 | Native files stay in place for step 2 and any inspection under B1. They are not copied or changed. The output refers to them. |
 | B3 | Settings of a platform stay in its project file. There is no field in `tsonic.json` for them. |
 | B4 | The output is complete: step 2 needs no part of Tsonic except the runtime that the output refers to. |

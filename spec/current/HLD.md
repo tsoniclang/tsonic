@@ -50,7 +50,7 @@ For a new decision of the design this means:
 
 The shared compiler lives in `tsonic`. The four target compilers live in `tsonic-js`, `tsonic-csharp`, `tsonic-rust` and `tsonic-mojo`. All libraries live in `libs`, including the common runtime source. Repository names do not determine package identity.
 
-All Tsonic packages come through npm. Platform package managers supply platform libraries. A program can import an installed package directly. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](lld/13-modules.md#4-the-file-of-a-module) can wrap such an operation.
+All Tsonic packages come through npm. Platform package managers supply platform libraries. A program can import an installed package by name or an ordinary native source file by its explicit relative path. Both use the same target reader. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](lld/13-modules.md#4-the-file-of-a-module) can wrap such an operation.
 
 This is no promise about any particular package or what its code does while loading or running ([part 14, section 12](lld/14-descriptions.md#12-loading-errors-and-measurements)). On JavaScript the reader handles installed npm packages. Names beginning with `node:` always refer to a Tsonic library, normally `@tsonic/node-js`.
 

@@ -233,7 +233,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | --- | --- | --- |
 | `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
 | `installed` | once for each package that asks for a name | The target calls `package/npm` with the requesting folder and whether it is the project. Each `Installed` contains all paths encountered for the instance, its real folder, and its name and version followed by the project-relative real path when nonempty. The command looks for `tsonic.json`. |
-| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
+| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Read explicitly imported source declarations here as well (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
 | `handbook` | in `new` and `help` | the folder of the target in the handbook |
@@ -299,7 +299,7 @@ For Rust and Mojo also stage this entry in the same wrapper's `package.json` und
 
 `tsonic build` writes the target files and stops. A target prints the next command as text through `next`. The user invokes the platform tools for setup, restore, compilation, publication and execution. No options are passed through. Keep platform settings in the platform manifest. Only imported type inspection can start `mojo doc`, `cargo metadata` or `rustdoc`.
 
-A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed`, library declarations in `describe` and reached native files in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](13-modules.md#8-building) govern inspection in both commands.
+A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](13-modules.md#8-building) govern inspection in both commands.
 
 - C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
 - Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
@@ -338,6 +338,8 @@ The package of the command is the instance `project`. One round answers every op
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic package folders whose modules were reached. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
+
+**The source of a request.** Give the frontend the selected native extension before its first round. Each `Use` carries the importing installation and folder. For an ordinary library name `source` is null. For an explicit native file `source` is the absolute checked file path inside that installation's source root and `specifier` is the canonical `./` path from that root. Resolve active files after [system selection](13-modules.md#7-collecting). Never ask the installed package resolver about a relative native file. Retain the original span for a missing file or failed description. Include source files in output collision checks.
 
 **The answer.** `Answer` has a function for each row of part 14, section 2: `module`, `item`, `type`, `member`, `refer`, `pass`, `omit`, one for each kind of fact, and for each row of the question `found(row, instance, module)` or `missing(row, reason)`. It passes them on to the frontend at once and keeps no copy of the description. The target never sees the project. Unless the target refuses the whole question, a row that gets no answer, or two, is a defect of the target.
 
