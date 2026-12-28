@@ -36,10 +36,10 @@ the future on the library’s thread loop.
 
 ## Read a TypeScript task type
 
-`Task` is the name of the type. For code from TypeScript, the compiler accepts `Promise<T>` and treats it as `Task<T>` on every target. Write `Task` in new code. The alias is a type only. Using the alias as a value in `new Promise(...)` or `Promise.all(...)` gives [BIND04](../start/diagnostics.md). Use an async function and `await`. A task has no `then` method. A type argument is required. The wrong number gives SIG03.
+Write `Task<T>` for an asynchronous result. When porting TypeScript, replace `Promise<T>` in your source with `Task<T>`. The JavaScript target handles that translation in JavaScript declaration files. You can still declare your own type named `Promise`. To create a task call an async function. Use `await` to get its result.
 
 ```ts {file="typescript.ts" call="await price()" gives="80"}
-export async function price(): Promise<int32> {
+export async function price(): Task<int32> {
     return 80;
 }
 ```

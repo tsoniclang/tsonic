@@ -138,7 +138,7 @@ export function ticket(line: string): string {
 
 | Name | Example | Meaning |
 | --- | --- | --- |
-| `Task` | Write `Task<T>`. The compiler also accepts `Promise<T>` for code from TypeScript. | [Work with one result](../concurrency/async.md) |
+| `Task` | Write `Task<T>` for a task producing T. | [Work with one result](../concurrency/async.md) |
 | `Sequence` | `Sequence<string>` | [Items produced on request](../concurrency/sequences.md) |
 | `AsyncSequence` | `AsyncSequence<string>` | [Items that can take time](../concurrency/async-sequences.md) |
 | `Shared` | `new Shared<string>("open")` | [Another owner](../concurrency/shared.md) can keep the same value alive |

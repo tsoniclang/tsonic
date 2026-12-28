@@ -133,7 +133,7 @@ list or claim one of its roles.
 | --- | --- |
 | `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
 | `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
-| `lang:basics` | `char`, `is`, `Task` (also accepts `Promise`), `Error` |
+| `lang:basics` | `char`, `is`, `Task`, `Error` |
 | `lang:collections` | `Slice`, `Map`, `Set` |
 | `lang:sharing` | `Shared`, `Weak` |
 | `lang:capabilities` | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
@@ -164,7 +164,7 @@ export function next(n: Word): Word { return checked(n + 1); }
 ```
 
 `Task` is the name used in the language, diagnostics and generated text.
-The `Task` export also offers `Promise` as a type spelling for the same declaration. It contributes no extra canonical name. An explicit import introduces only the requested local spelling.
+`Task<T>` is the only language name for a task. A declaration or import can define its own `Promise` like any other name. An unresolved `Promise` gets the ordinary unknown-name diagnostic with help to write `Task<T>`. JavaScript declaration readers translate the platform's `Promise<T>` to `Task<T>`.
 Both follow the same lookup and argument rules. Neither supplies a constructor
 or static methods. Write an `async` function and use `await` to read the result.
 
@@ -499,11 +499,28 @@ only when its contents and operations allow it.
 `class State implements Unsafe<Sendable> { /* ... */ }` makes the author
 responsible for the entire class, including aliases, hidden state and cleanup.
 Use `Unsafe<Shareable>` for the corresponding promise about shared access.
-The compiler trusts that promise for every legal application, even with fields
+The compiler trusts that unconditional promise for every legal application, even with fields
 it would otherwise reject for this capability. An incorrect promise can make
 the program unsafe. The promise changes no other class or capability.
 It extends no loan and supplies no worker transport. A target unable to
 perform a requested transfer reports the use. See [part 9](lld/09-concurrency.md#class-claims).
+
+A trusted claim can depend on the class's type parameters.
+
+```ts
+class Wrapper<K, V> implements
+    Unsafe<Sendable, Sendable<K>, Shareable<V>>,
+    Unsafe<Shareable, Shareable<K>, Shareable<V>> {
+    // The author is responsible for the representation and operations.
+}
+```
+
+The first argument names the promised capability. Each following argument
+requires `Sendable<T>` or `Shareable<T>` for one ordinary type parameter of
+this class. All the conditions of that claim must hold. They govern only
+the capability. `Wrapper<Local, int32>` remains a legal type when `Local`
+cannot be sent. Conditions are allowed only inside `Unsafe` in a class
+claim. The compiler never infers a weaker condition from the fields.
 
 ### Return boundaries
 

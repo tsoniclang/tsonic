@@ -233,16 +233,26 @@ The unit of a decision is a class declaration and one of `Sendable` and
 | --- | --- |
 | Absent | Derive C wherever required, with the requirements of that use. |
 | `implements C` | Require the existing proof at the declaration using the class's own arguments. A missing field, native or parameter guarantee gives CAP03 at C. Require the corresponding methods at C through the ordinary demand list, even on an unused class. A tied method gives SEND01 there with its reason. |
-| `implements Unsafe<C>` | Accept C for the entire class under the responsibility of its author. Stop that proof here, including its field, method and release dependencies, even for known negative facts. |
+| `implements Unsafe<C, ...conditions>` | When all conditions hold, accept C for the entire class under the responsibility of its author. Stop that proof here, including its field, method and release dependencies, even for known negative facts. |
 
 A checked claim must hold for every legal application. `T extends Sendable`
 can discharge a demand on T. Without the bound, storing T alone does not
 justify a checked `Sendable` claim. An unconditional promise also applies
 to every legal argument. Neither kind of claim imposes a new binder bound.
 
+The optional conditions are pairs (class parameter position, thread
+capability). For `Unsafe<Sendable, Shareable<T>>` demand shared access to
+the actual argument of T. For `Unsafe<Sendable, Sendable<K>, Sendable<V>>`
+demand transfer for both arguments. A second promise has its own set.
+Intern each set in first occurrence order. Empty means unconditional.
+A missing promise means normal derivation. When a condition fails the
+claim fails, even if the fields would pass on their own. Follow the
+actual arguments through the same work list and collect their method
+obligations, in open definitions and closed instances alike.
+
 In `signatures/types/threads` consult the class promise before native facts
-and field projection. In `program/targets/reliances` stop at the same pair
-when collecting closed methods. Keep both demands behind `Shared` and
+and field projection. In `program/targets/reliances` follow the promise's
+conditions in place of class methods and fields for that pair. Keep both demands behind `Shared` and
 `Weak`, and only transfer behind `Mutex`. Compare the [effective conditions](13-modules.md)
 of paired classes, discounting requirements already met by binder bounds.
 Only the selected file contributes bodies. Outlines supply headers alone.
@@ -250,7 +260,7 @@ Only the selected file contributes bodies. Outlines supply headers alone.
 The promise covers the class as a unit. Do not grant a capability to a
 field type, skip a separate call or callback check, change release or
 ownership, or extend a lifetime. No package, field kind or target has
-special standing. Preserve both promises on the [class form](program/checked-program.md).
+special standing. Publish [each promise](program/checked-program.md) from that same table.
 A target emits its required representation of a promise on a local class.
 If a platform cannot perform a transfer, report the operation requiring it.
 

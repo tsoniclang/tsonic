@@ -211,7 +211,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 - `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. During resolution, `Region(owner, root)` pairs the declaration with its lexical root. `LexicalNames` restores shadowed names at the end of each region. Each occurrence indexes its enclosing declaration in `Resolution.owners` and keeps its resolved binding. The lexical stack ends with resolution. The `ScopeId` of part 0 belongs to a lowered body.
 - A value symbol is a function family, class value, module constant, standard declaration, absence, local site, parameter slot or static binder. Each case carries just its target. A family retains source order and a distinct exported subset. A type target denotes a declaration, a binder with owner and slot, or a standard declaration. A name can have both targets. Unresolved, failed and resolved forwarding groups are distinct.
 - A core declaration has an identity, spelling and meaning. A numeric name carries its domain. A library constructor names its family. A capability carries its requirement. Operations, decorators and access words have their own choices. Standard lookup decides identity. Types decides what is legal for that identity.
-- The catalog supplies the exports of each [language module](../LANGUAGE.md#names-of-the-language). Bind `Promise` as another type spelling of the `Task` export. A named import creates only its requested local binding. Either spelling can be hidden independently. Only `Task` appears as the type identity and in type displays. A use of the language spelling `Promise` as a value gives BIND04 with the advice to use `async` and `await`.
+- The catalog supplies the exports of each [language module](../LANGUAGE.md#names-of-the-language). Export only `Task` for the task type. Bind a user's `Promise` by the ordinary rules. Only after lookup fails, attach the advice “Promise is called Task in ets. Write Task<T>.” to the ordinary BIND02 or BIND04. A missing named export still gives LINK03. The JavaScript declaration reader owns platform conversion.
 - A decorator must denote the language’s `reference` on a class or `drop` or `finish` on a method — otherwise the name gets BIND05 unless a broken link already accounts for it.
 - Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not look for a broken edge among the names of the language. For a list without a path, look for a declaration or import in the file, then an automatic import ([part 16](16-our-libraries.md#3-ambient-modules), M3 and M10). Only a name that needs an ambient export can wait for it.
 - A file that passes on exports through a star assigns each spelling the number returned by interning it. A failure to store the spelling cannot silently remove an export. Only a value can lead to the function `ast` in a computed body. Its declaration in the source of the language identifies it even under another name.
@@ -321,8 +321,11 @@ A scalar carries its domain and exact bits. Constants distinguish scalar, text, 
 Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/types/capabilities`, `signatures/types/storage` and `signatures/types/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
 **Thread claims.** Resolve `Unsafe` as a type-only marker of `lang:unsafe`
-by declaration identity. Only a class claim may apply it, to one unadorned
-thread capability. The ordinary claim and its wrapped form have the same
+by declaration identity. Only a class claim may apply it, to an unadorned
+thread capability followed by zero or more [conditions](09-concurrency.md#class-claims).
+Each condition binds one thread capability to one type binder of the owner.
+Resolve both by identity. Reject a static or constructor parameter, a concrete
+type and a nested application with CAP01. A repeated condition is idempotent. The ordinary claim and its wrapped form have the same
 duplicate key, the class and the inner core identity (BIND01). A wrong
 marker argument or missing argument in a claim is CAP01. A user interface
 of the same spelling keeps its ordinary meaning. No interface conformance
