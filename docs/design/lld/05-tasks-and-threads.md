@@ -35,7 +35,7 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 | `runtime/async/loop` | ready queue, places and tokens, timers, delivery, loop state and shutdown | stepping a frame |
 | `runtime/async/inbox` | `Token`, `Letter`, the shared inbox, its lock and wake descriptor | delivery on the receiving loop |
 | `runtime/async/poller` | the kernel interface, descriptor watches, the deadline and optional idle time | delivery to a handler |
-| `runtime/async/epoll`, `runtime/async/kqueue` | kernel registration, wait, readiness and wake of the inbox | scheduling |
+| `runtime/async/epoll`, `runtime/async/kqueue` | registration and wake semantics at the shared Rust boundary | scheduling |
 | `runtime/async/pool` | the threads for `loop.work` | |
 | `runtime/async/task` | `Pending`, `Sender`, `Signal` and `Work` for native code | |
 | `project/start` | the start of the program | |
@@ -346,12 +346,11 @@ On Linux the loop can also wait on a process (`pidfd_open`), a change of a folde
 - Detach before ending an idle handler. Its end can register work. Follow §11 before shutting down any loop service.
 - Offer a failure from running a handler to the uncaught hook after the handler has ended. When accepted, the turn completes and its caller continues waiting. Otherwise the error leaves `loop.turn()`. Whoever turns the loop closes what it waits for once, before propagating the failure. See section 11.
 
-**Waiting.** The first registration or call to `measureidle` creates the polling descriptor and inbox. Pass a relative timespec until the earliest deadline, zero time for a pending local wake and no timespec for an unlimited wait. A signal that interrupts the wait returns control to the loop to recompute the deadline. The loop collects inbox entries, local wakes, descriptor answers and due times in that order. Programs cannot depend on this order.
+**Waiting.** The first registration or call to `measureidle` creates the polling descriptor and inbox. Pass a relative nanosecond interval until the earliest deadline, zero for a pending local wake and a separate unlimited choice. A signal that interrupts the wait returns control to the loop to recompute the deadline. The loop collects inbox entries, local wakes, descriptor answers and due times in that order. Programs cannot depend on this order.
 
-- Linux uses `epoll_pwait2`. The inbox owns an `eventfd` and the poller watches it. Each descriptor has one one-shot registration for its active directions. Rearm a direction still waiting after delivery or cancellation of the other.
-- On Darwin the inbox owns one close-on-exec `kqueue`. Register `EVFILT_USER` once with `EV_CLEAR`. Trigger it after posting under the lock. It stays pending until the loop collects it, even if the post preceded the wait. A surviving sender keeps the descriptor alive. Use separate one-shot read and write filters. Cancel only a live filter. `loop.readable` can watch a private queue of a library, including process, signal and file watches. The library reads the events and closes its own queue.
-- Native files use `tsonic_runtime.kqueue` for the Darwin event record and the calls `queue`, `change` and `events`. The last takes an optional address of a timespec. Absent means no deadline.
-- The inbox and pool use a native mutex (40 bytes on Linux, 64 on Darwin) and condition (48 on both). Use the zero static initializer on Linux. Initialize the objects with pthread calls on Darwin and destroy them on both systems.
+- Use the [shared Rust service](../lowering.md#8-host-runtime-boundary-21-27-28) for the system wait. Keep one logical registration with independent read and write tokens. Register both active directions. Deliver a ready direction once. Rearm the remaining direction after delivery or cancellation. Reject stale answers after a descriptor is reused. Preserve the always-ready file case and support a private event descriptor watched by a library.
+- A wake after posting under the lock remains pending through a later wait. Surviving senders keep the wake handle alive. No system event record, flag layout, foreign lock storage or timespec crosses to Mojo.
+- Use the native sleeping mutex for the inbox and pool. Keep a pending signal if the sender runs before the worker blocks. Recheck the queue after waking. Wake all on close. Thread start and the missing condition wait use the shared Rust services.
 
 **The pool** belongs to the loop, because Mojo has no variables outside of functions; a program with one loop has one pool. It is made at the first `work` and has at most 4 threads, each started when there is work and all others are busy. If thread creation fails, undo the reservation. Existing workers can still take the job. With no worker, send an error to the waiting task and allow the next submission to try again. At shutdown end queued work. A running worker ends its own result.
 
