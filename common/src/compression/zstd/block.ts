@@ -196,7 +196,7 @@ export class Blocks {
         if (head === 0) {
             if (bytes.count !== 1) return corrupt("Trailing bytes after literals");
             this.plain(decoded.bytes);
-            return move(decoded.bytes);
+            return replace(decoded.bytes, []);
         }
         let count = head;
         let at: uint32 = 1;

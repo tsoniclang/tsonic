@@ -29,13 +29,9 @@ function readInto(lease: Lease, bytes: mut<Slice<uint8>>, position: int64 | null
     return uint32(used);
 }
 
-export function read(port: Endpoint, count: uint32, position: int64 | null): uint8[] | null {
-    const lease = port.acquire();
-    let bytes: uint8[] = [];
-    bytes.resize(count, 0);
-    const used = readInto(lease, bytes.slice(0), position);
-    bytes.resize(used, 0);
-    return move(bytes);
+export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
+    if (data.count === 0) return 0;
+    return readInto(port.acquire(), data, position);
 }
 
 function writeFrom(lease: Lease, data: Slice<uint8>, position: int64 | null): uint32 {
