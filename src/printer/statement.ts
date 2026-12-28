@@ -1,6 +1,6 @@
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
-import { DefaultValue } from "../tree/expression.js";
+import { Aggregate, DefaultValue } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
 import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import { Extend, BeginScan, Scan, Round, RequestItem, IfEnded, ReceiveItem, Park, Wait, Background, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
@@ -10,7 +10,7 @@ import { expression, invocation, operand } from "./code.js";
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
 function collect(symbols: Symbols, call: string, enabled: boolean): string {
-    return enabled ? `try { ${call} } catch (global::Tsonic.Runtime.Fault ${symbols.cleanupFailure}) { releaseError = ${symbols.cleanupFailure}; }` : call;
+    return enabled ? `try { ${call} } catch (${symbols.support("Fault")} ${symbols.cleanupFailure}) { releaseError = ${symbols.cleanupFailure}; }` : call;
 }
 
 function release(symbols: Symbols, value: ReleaseValue): string {
@@ -60,13 +60,17 @@ function producer(symbols: Symbols, value: Park, row: Routine): string {
     return enterWait + `await Offer(${operand(symbols, item)}); ` + leaveWait;
 }
 
+export function extent(symbols: Symbols, slot: uint32): string {
+    const form = symbols.lists.get(slot);
+    const name = symbols.slots[slot];
+    return form === null ? `${name}.Count()` : `(uint)${name}.${form === "list" ? "Count" : "Length"}`;
+}
+
 function scan(symbols: Symbols, value: BeginScan | Scan): string {
     const slot = value.source;
     if (is<BeginScan>(value)) {
-        const form = symbols.lists.get(slot);
-        const count = form === null ? `${symbols.slots[slot]}.Count()` : `(uint)${symbols.slots[slot]}.${form === "list" ? "Count" : "Length"}`;
-        const extent = value.bounded ? ` uint extent${slot} = ${count};` : "";
-        return `uint scan${slot} = 0;` + extent;
+        const limit = value.bounded ? ` uint extent${slot} = ${extent(symbols, slot)};` : "";
+        return `uint scan${slot} = 0;` + limit;
     }
     const target = value.result;
     const method = value.method;
@@ -146,9 +150,9 @@ function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | Remember
 function extend(symbols: Symbols, step: Extend): string {
     const target = operand(symbols, step.prefix);
     const held = operand(symbols, step.held);
-    if (step.direct) return `global::Tsonic.Runtime.Text.Extend(ref ${target}, ${held});`;
+    if (step.direct) return `${symbols.support("Text")}.Extend(ref ${target}, ${held});`;
     const call = step.text
-        ? `global::Tsonic.Runtime.Text.Extend(ref ${target}, ${held}); ${held} = ${target};`
+        ? `${symbols.support("Text")}.Extend(ref ${target}, ${held}); ${held} = ${target};`
         : `${target}.AppendOwned(0, ${held}.Take()); ${held}.Set(${target}.Take());`;
     return step.flag === null ? call : `if (flag${step.flag}) { ${call} }`;
 }
@@ -156,7 +160,9 @@ function extend(symbols: Symbols, step: Extend): string {
 function branch(symbols: Symbols, row: Routine, value: If): string {
     const test: borrow<Expression | Condition> = value.test;
     if (is<IfFlag>(test) && value.invert) return `if (!flag${test.flag}) {`;
-    if (is<When>(test)) return `if (way${test.passage.guard} == ${test.passage.edge}) {`;
+    const op = value.invert ? "!=" : "==";
+    if (is<When>(test)) return `if (way${test.passage.guard} ${op} ${test.passage.edge}) {`;
+    if (is<SelectCase>(test)) return `if (case${test.scope} ${op} ${test.number}) {`;
     if (is<IfEnded>(test)) return advance(symbols, row, test);
     if (is<Condition>(test)) return selection(test);
     const text = expression(symbols, test, "");
@@ -185,7 +191,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
         return !waits || slot === null ? "try {" : `bool closing${slot} = Interrupted; try {`;
     }
     if (is<Raise>(value)) return `throw ${symbols.slots[value.slot]}.Raise();`;
-    if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : "global::Tsonic.Runtime.Fault"}? pending${value.id} = null; try {`;
+    if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : symbols.support("Fault")}? pending${value.id} = null; try {`;
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return value.hidden ? "#line hidden" : `#line ${value.line} "${value.path}"`;
@@ -207,8 +213,21 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
     throw new Error("Expected a leaf or a block header");
 }
 
-function guarded(assign: string, fault: string, site: string): string {
-    return `try { ${assign} } catch (global::System.OverflowException) { throw global::Tsonic.Runtime.Fault.At(${site}, global::Tsonic.Runtime.Messages.${fault}); }`;
+function guarded(symbols: Symbols, assign: string, fault: string, site: string): string {
+    return `try { ${assign} } catch (global::System.OverflowException) { throw ${symbols.support("Fault")}.At(${site}, ${symbols.support("Messages")}.${fault}); }`;
+}
+
+function assignedValue(symbols: Symbols, item: Assign, site: string): string {
+    const target: borrow<Reference | null> = item.target;
+    const value: borrow<Expression> = item.value;
+    if (target !== null && !target.constant && symbols.nullable.has(target.slot)) {
+        if (is<Aggregate>(value) && value.armIndex !== null) {
+            if (value.armIndex === 0) return "null";
+            return operand(symbols, value.items[0]);
+        }
+        if (is<DefaultValue>(value)) return "null";
+    }
+    return expression(symbols, value, site);
 }
 
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
@@ -220,7 +239,7 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (target !== null && (target.address || (value.bind && row.kept.has(target.slot)))) {
         const source: borrow<Expression> = value.value;
         const next = is<Invoke>(source) ? invocation(symbols, source, "loan") : is<Reference>(source)
-            ? retainedPlace(symbols, source) : `global::Tsonic.Runtime.Loan.Snapshot(${expression(symbols, source, site)})`;
+            ? retainedPlace(symbols, source) : `${symbols.support("Loan")}.Snapshot(${expression(symbols, source, site)})`;
         if (target.address) return `${operand(symbols, target)} = ${next};`;
         const id = target.slot;
         if (waits && row.nativeSlots.has(id)) return `loan${id} = ${next};`;
@@ -233,15 +252,16 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (!native && value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
     if (!native && value.install) return expression(symbols, value.value, site) + ".End();";
     const left = target === null ? "" : operand(symbols, target);
-    const right = expression(symbols, value.value, site);
-    const assign = (target === null ? "" : left + (value.bind ? " = ref " : " = ")) + right + ";";
+    const right = assignedValue(symbols, value, site);
+    const prefix = value.returning ? "return " : target === null ? "" : left + (value.bind ? " = ref " : " = ");
+    const assign = prefix + right + ";";
     if (value.bind && target !== null && row.atBinding.has(target.slot)) {
         const local = row.slots[target.slot];
         const mode = local.mode === "in " ? "ref readonly" : "ref";
-        return `${mode} ${typeName(local.type)} ${assign}`;
+        return `${mode} ${symbols.spelling(typeName(local.type))} ${assign}`;
     }
     const rhs: borrow<Expression> = value.value;
-    if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow", site);
-    if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow", site);
+    if (is<Binary>(rhs) && rhs.exact) return guarded(symbols, assign, "Overflow", site);
+    if (is<Cast>(rhs) && rhs.exact) return guarded(symbols, assign, rhs.truncating ? "ConversionRange" : "Overflow", site);
     return assign;
 }

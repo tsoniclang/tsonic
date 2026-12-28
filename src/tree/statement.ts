@@ -33,6 +33,7 @@ export class Extend {
 }
 
 export class Assign {
+    returning: boolean;
     target: Reference | null;
     value: Expression;
     bind: boolean;
@@ -41,6 +42,7 @@ export class Assign {
     fails: boolean;
     site: uint32 | null;
     constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
+        this.returning = false;
         this.fails = false;
         this.site = null;
         this.target = is<uint32>(slot) ? new Reference(slot) : move(slot);
@@ -57,6 +59,7 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class Loop {
+    counter: Scan | null;
     readonly mark: uint32;
     readonly body: uint32;
     readonly step: uint32;
@@ -66,6 +69,7 @@ export class Loop {
         this.mark = mark;
         this.body = body;
         this.step = step;
+        this.counter = null;
         this.after = after;
         this.test = move(test);
     }

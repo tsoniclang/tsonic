@@ -28,9 +28,11 @@ export function operand(symbols: Symbols, value: Operand): string {
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) return numberText(value);
-    if (value.lend) return `global::Tsonic.Runtime.UnionLoan.From(${retainedPlace(symbols, value)})`;
-    if (value.arm !== null && !value.scalarArm) return `global::Tsonic.Runtime.UnionLoan.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
+    if (value.lend) return `${symbols.support("UnionLoan")}.From(${retainedPlace(symbols, value)})`;
+    if (value.arm !== null && !value.scalarArm) return `${symbols.support("UnionLoan")}.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
     const base = value.constant ? symbols.constants.get(value.slot) ?? `M0.C${value.slot}.Storage` : symbols.slots[value.slot];
+    if (!value.constant && symbols.nullable.has(value.slot) && value.fields.count !== 0)
+        return base + ".GetValueOrDefault()";
     return projection(symbols, base, value);
 }
 
@@ -44,7 +46,7 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
         stackField = false;
         if (previous && member.name === "Value") continue;
         if (member.name === "emptyArm" || member.name === "absence") {
-            name = "global::Tsonic.Runtime.UnionLoan.Absent";
+            name = symbols.support("UnionLoan") + ".Absent";
             continue;
         }
         if (member.name === "selected") {
@@ -87,7 +89,7 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
         if (position !== null) name += `${position}`;
     }
     const arm = value.arm;
-    if (arm !== null && value.scalarArm) return `global::Tsonic.Runtime.UnionLoan.Scalar(${arm}U, ${name})`;
+    if (arm !== null && value.scalarArm) return `${symbols.support("UnionLoan")}.Scalar(${arm}U, ${name})`;
     const materialize = value.materialize;
     if (materialize !== null) return `${symbols.product(materialize)}.Read(${name})`;
     if (native && value.fields.count === 0) return name;
@@ -109,23 +111,23 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
             args.add(`new(${array}, (uint)${array}.Length)`);
         } else if (value.modes[i] === "readList") args.add(operand(symbols, arg) + ".Part()");
         else if (value.modes[i] !== "loan") args.add(value.modes[i] + operand(symbols, arg));
-        else args.add(is<Reference>(arg) ? retainedPlace(symbols, arg) : `global::Tsonic.Runtime.Loan.Snapshot(${operand(symbols, arg)})`);
+        else args.add(is<Reference>(arg) ? retainedPlace(symbols, arg) : `${symbols.support("Loan")}.Snapshot(${operand(symbols, arg)})`);
     }
     const slot = value.slot;
     const name = member ? `${operand(symbols, value.arguments[0])}.${symbols.method(value.method)}` :
         ctor !== null ? "new " + ctor : slot !== null ? `I${value.method}_${slot}` : value.native ? `N${value.method}` :
-        !value.direct ? `D${value.method}` : entry === "Ready" ? `Ready${value.method}` : `M0.${symbols.method(value.method)}`;
+        !value.direct ? `D${value.method}` : entry === "Ready" && !symbols.immediate.has(value.method) ? `Ready${value.method}` : `M0.${symbols.method(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     return value.address && entry !== "loan" ? call + ".Value" : call;
 }
 
-function listCall(source: string, method: string, args: string[]): string {
+function listCall(symbols: Symbols, source: string, method: string, args: string[]): string {
     if (method === "Add" || method === "Clear") return `${source}.${method}(${args.join(", ")})`;
     if (method === "Insert") return `${source}.Insert((int)${args[0]}, ${args[1]})`;
     if (method === "Reserve") return `${source}.EnsureCapacity(Capacity.Length(${args[0]}))`;
-    if (method === "DiscardLast") return `global::Tsonic.Runtime.ListOps.DiscardLast(${source})`;
+    if (method === "DiscardLast") return `${symbols.support("ListOps")}.DiscardLast(${source})`;
     const name = method === "DiscardAt" ? "Remove" : method;
-    return `global::Tsonic.Runtime.ListOps.${name}(${source}, ${args.join(", ")})`;
+    return `${symbols.support("ListOps")}.${name}(${source}, ${args.join(", ")})`;
 }
 
 function encode(domain: string, value: string): string {
@@ -161,8 +163,8 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
     if (is<AtomicAccess>(value)) return atomic(symbols, value);
     if (is<View>(value)) {
         const source = symbols.slots[value.source];
-        if (value.type.view) return `global::Tsonic.Runtime.Binding.Range(${value.armIndex}U, ${source})`;
-        if (!value.own) return `global::Tsonic.Runtime.Binding.Borrow(${value.armIndex}U, loan${value.source})`;
+        if (value.type.view) return `${symbols.support("Binding")}.Range(${value.armIndex}U, ${source})`;
+        if (!value.own) return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, loan${value.source})`;
         const argument = value.type.storage() ? source + ".Take()" : source;
         return binding(value.local, value.armIndex, typeName(value.type), `S${value.concrete}`, argument);
     }
@@ -179,7 +181,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         const source = symbols.slots[value.source];
         const index = value.index;
         if ((symbols.lists.get(value.source) ?? "") === "list" && index === null) {
-            const item = `global::Tsonic.Runtime.ListOps.Pop(${source})`;
+            const item = `${symbols.support("ListOps")}.Pop(${source})`;
             const arm = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false, symbols.patternLocal);
             return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
         }
@@ -192,6 +194,10 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
     if (is<CollectionCall>(value)) return collection(symbols, value, site);
     if (is<ArmTest>(value)) {
         if (value.tags.count === 0) return "false";
+        if (is<Reference>(value.source) && !value.source.constant && symbols.nullable.has(value.source.slot)) {
+            const name = symbols.slots[value.source.slot];
+            return value.tags[0] === 0 ? `!${name}.HasValue` : `${name}.HasValue`;
+        }
         let tests: string[] = [];
         for (const armIndex of value.tags) tests.add(`${armIndex}U`);
         return `(${operand(symbols, value.source)}.Tag is ${tests.join(" or ")})`;
@@ -200,7 +206,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
     if (is<Aggregate>(value)) return operand(symbols, value);
     if (is<Allocate>(value)) {
         const name = value.type.keyword;
-        return `global::Tsonic.Runtime.Owner.Create<${name}>()`;
+        return `${symbols.support("Owner")}.Create<${name}>()`;
     }
     if (is<NumericCall>(value)) return numericCall(symbols, value, site);
     if (is<Cast>(value)) return castExpression(symbols, value);
@@ -227,9 +233,9 @@ function numericCall(symbols: Symbols, call: NumericCall, site: string): string 
     }
     if (name === "Divide" || name === "Remainder") {
         const remainder = name === "Remainder" ? "true" : "false";
-        return `global::Tsonic.Runtime.Number.Divide(${args}, ${mode}, ${remainder}, ${site})`;
+        return `${symbols.support("Number")}.Divide(${args}, ${mode}, ${remainder}, ${site})`;
     }
-    return `global::Tsonic.Runtime.Number.${name}(${args}, ${mode}, ${site})`;
+    return `${symbols.support("Number")}.${name}(${args}, ${mode}, ${site})`;
 }
 
 function rounded(type: Type, input: string): string {
@@ -265,7 +271,7 @@ function integerText(symbols: Symbols, call: TextCall, at: uint32): string {
         if (i < at) before.add(operand(symbols, call.arguments[i]));
         if (i > at) after.add(operand(symbols, call.arguments[i]));
     }
-    return `global::Tsonic.Runtime.Text.Integer([${before.join(", ")}], ${operand(symbols, call.arguments[at])}, [${after.join(", ")}])`;
+    return `${symbols.support("Text")}.Integer([${before.join(", ")}], ${operand(symbols, call.arguments[at])}, [${after.join(", ")}])`;
 }
 
 function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall, site: string): string {
@@ -274,16 +280,16 @@ function runtimeExpression(symbols: Symbols, call: TextCall | MemberCall, site: 
     for (let i: uint32 = 0; i < call.arguments.count; i += 1) {
         const text = operand(symbols, call.arguments[i]);
         if (is<TextCall>(call) && call.method === "Concat") {
-            parts.add(call.brain[i] ? `global::Tsonic.Runtime.Text.Part.Brain((${text}).Bits)` : `global::Tsonic.Runtime.Text.Part.Of(${text})`);
+            parts.add(call.brain[i] ? `${symbols.support("Text")}.Part.Brain((${text}).Bits)` : `${symbols.support("Text")}.Part.Of(${text})`);
         } else if (i === 0 && is<TextCall>(call) && call.byRef) parts.add("ref " + text);
         else parts.add(text);
     }
     if (is<TextCall>(call) && call.callback !== null) parts.add(`D${call.callback}`);
     if (!site.isEmpty) parts.add(site);
     const inputs = parts.join(", ");
-    const name = is<MemberCall>(call) ? operand(symbols, call.receiver) : call.owner;
-    if (is<TextCall>(call) && call.method === "Concat" && parts.count === 1) return `global::Tsonic.Runtime.Text.Single(${inputs})`;
-    const value = call.method === "Concat" ? `global::Tsonic.Runtime.Text.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
+    const name = is<MemberCall>(call) ? operand(symbols, call.receiver) : symbols.spelling(call.owner);
+    if (is<TextCall>(call) && call.method === "Concat" && parts.count === 1) return `${symbols.support("Text")}.Single(${inputs})`;
+    const value = call.method === "Concat" ? `${symbols.support("Text")}.Concat([${inputs}])` : `${name}.${call.method}(${inputs})`;
     const optional = call.optional;
     if (optional !== null && optional.keyword === "byte") return value + ".GetValueOrDefault()";
     if (optional !== null && is<MemberCall>(call) && call.tags.count !== 0) return convert(value, optional, call.tags, true, symbols.patternLocal);
@@ -299,7 +305,7 @@ function castExpression(symbols: Symbols, value: Cast): string {
         const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
         return rounded(value.type, argument);
     }
-    let input = value.exact ? "global::Tsonic.Runtime.Number.Read(" + source + ")" : source;
+    let input = value.exact ? symbols.support("Number") + ".Read(" + source + ")" : source;
     if (value.symbol === "-" && name === "ulong") input = "0UL - " + input;
     else input = value.symbol + input;
     const mode = value.exact ? "checked" : "unchecked";
@@ -311,15 +317,15 @@ function binaryExpression(symbols: Symbols, value: Binary, site: string): string
     if (value.text || value.position) {
         let other = operand(symbols, value.right);
         if (value.position) other += ", " + site;
-        if (value.operator === "==") return `global::Tsonic.Runtime.Text.Equal(${first}, ${other})`;
-        if (value.operator === "!=") return `!global::Tsonic.Runtime.Text.Equal(${first}, ${other})`;
-        return `(global::Tsonic.Runtime.Text.Compare(${first}, ${other}) ${value.operator} 0)`;
+        if (value.operator === "==") return `${symbols.support("Text")}.Equal(${first}, ${other})`;
+        if (value.operator === "!=") return `!${symbols.support("Text")}.Equal(${first}, ${other})`;
+        return `(${symbols.support("Text")}.Compare(${first}, ${other}) ${value.operator} 0)`;
     }
     if (value.operator === "same" || value.operator === "different") {
         const prefix = value.operator === "same" ? "" : "!";
         return `${prefix}${first}.Same(${operand(symbols, value.right)})`;
     }
-    const left = value.exact ? "global::Tsonic.Runtime.Number.Read(" + first + ")" : first;
+    const left = value.exact ? symbols.support("Number") + ".Read(" + first + ")" : first;
     const inner = `(${left} ${value.operator} ${operand(symbols, value.right)})`;
     const cast = value.cast;
     if (cast !== null && cast.small()) {
@@ -330,7 +336,7 @@ function binaryExpression(symbols: Symbols, value: Binary, site: string): string
 }
 
 function environment(symbols: Symbols, value: Environment): string {
-    if (value.captures.count === 0) return `new global::Tsonic.Runtime.Binding(${value.method}U)`;
+    if (value.captures.count === 0) return `new ${symbols.support("Binding")}(${value.method}U)`;
     let fields: string[] = [];
     for (let i: uint32 = 0; i < value.captures.count; i += 1) {
         const capture = value.captures[i];
@@ -344,7 +350,7 @@ function environment(symbols: Symbols, value: Environment): string {
     if (value.releases) return binding(value.local, value.method, type, type, data);
     const local = value.local;
     const slot = local === null ? "" : `ref storage${local}, `;
-    return `global::Tsonic.Runtime.Binding.Capture(${value.method}U, ${slot}${data})`;
+    return `${symbols.support("Binding")}.Capture(${value.method}U, ${slot}${data})`;
 }
 
 function binding(local: uint32 | null, target: uint32, type: string, action: string, data: string): string {
@@ -354,14 +360,14 @@ function binding(local: uint32 | null, target: uint32, type: string, action: str
 
 function collection(symbols: Symbols, value: CollectionCall, site: string): string {
     const slot = value.slot;
-    const receiver = slot === null ? value.owner : symbols.slots[slot];
+    const receiver = slot === null ? symbols.spelling(value.owner) : symbols.slots[slot];
     let inputs: string[] = [];
     for (const input of value.arguments) inputs.add(operand(symbols, input));
     if (!site.isEmpty) inputs.add(site);
     if (value.method === "Items") return `[${inputs.join(", ")}]`;
     const form = slot === null ? "" : symbols.lists.get(slot) ?? "";
     if (!form.isEmpty && value.method === "Count") return `(uint)${receiver}.${form === "list" ? "Count" : "Length"}`;
-    if (form === "list") return listCall(receiver, value.method, inputs);
+    if (form === "list") return listCall(symbols, receiver, value.method, inputs);
     if (form === "array" && (value.method === "Part" || value.method === "Window" || value.method === "Exchange")) {
         const part = `new Slice<${value.view}>(${receiver}, (uint)${receiver}.Length)`;
         return inputs.count === 0 ? part : `${part}.${value.method}(${inputs.join(", ")})`;

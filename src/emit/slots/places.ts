@@ -10,6 +10,9 @@ import type { Routine, Variable } from "../../tree/routine.js";
 function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression): void {
     if (is<Reference>(value)) {
         if (!value.constant) last.set(value.slot, index);
+        for (const field of value.fields) {
+            if (field.name === "variable" && field.index !== null) last.set(field.index, index);
+        }
     } else if (is<Aggregate>(value)) {
         for (const item of value.items) read(last, index, item);
     } else if (is<Binary | NumericCall>(value)) {

@@ -1,3 +1,4 @@
+import { BeginScan, Guard, If, IfReleaseFailed, Loop, RequestItem, Scan, Try } from "../tree/statement.js";
 import { type Struct, distinct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree } from "../tree/tree.js";
@@ -7,6 +8,10 @@ import type { Routine, Variable } from "../tree/routine.js";
 // across this output without keeping any names alive between projects.
 export class Symbols {
     readonly runtime: boolean;
+    readonly hidden: Set<string>;
+    readonly immediate: Set<uint32>;
+    scope: Set<string>;
+    nullable: Set<uint32>;
     stackProducts: Set<uint32>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
@@ -25,6 +30,10 @@ export class Symbols {
 
     constructor(tree: Tree, types: Struct[], runtime: boolean) {
         this.runtime = runtime;
+        this.hidden = conflicts(tree, types);
+        this.immediate = immediateBodies(tree);
+        this.scope = new Set<string>();
+        this.nullable = new Set<uint32>();
         this.stackProducts = new Set<uint32>();
         let products = new Map<uint32, string>();
         let fields = new Map<string, string[]>();
@@ -65,11 +74,15 @@ export class Symbols {
         this.received = "received";
         this.lists = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
-        let next: uint32 = 0;
         this.slots = ["v0"];
         this.defaults = ["v0 = default!"];
         this.constants = new Map<uint32, string>();
         for (const item of tree.constants) this.constants.set(item.id, `M0.C${item.id}.Storage`);
+        this.positions(tree);
+    }
+
+    private positions(this: mut<Symbols>, tree: Tree): void {
+        let next: uint32 = 0;
         for (const row of tree.methods) {
             if (row.sites.count !== 0) this.offsets.set(row.method, next);
             next += row.sites.count;
@@ -79,6 +92,17 @@ export class Symbols {
                 this.defaults.add(name + " = default!");
             }
         }
+    }
+
+    support(name: string): string {
+        return this.runtime && !this.hidden.has(name) && !this.scope.has(name) ? name : "global::Tsonic.Runtime." + name;
+    }
+
+    spelling(name: string): string {
+        const prefix = "global::Tsonic.Runtime.";
+        if (!name.startsWith(prefix) || name.contains("<")) return name;
+        const simple = name.replaceAll(prefix, "");
+        return simple.contains(".") ? name : this.support(simple);
     }
 
     product(id: uint32): string {
@@ -106,6 +130,8 @@ export class Symbols {
     enter(this: mut<Symbols>, row: Routine): void {
         this.lists = new Map<uint32, string>();
         let taken = new Set<string>();
+        reserve(row, taken);
+        this.nullable = new Set<uint32>();
         if (row.captures.count !== 0) taken.add("context");
         if (row.outcome !== null) {
             taken.add("flow");
@@ -123,13 +149,16 @@ export class Symbols {
             if (!row.sourceNames.has(i)) this.slots[i] = distinct(`v${i}`, taken);
             if (row.receiver !== null && row.receiver === i) this.slots[i] = "this";
             this.defaults[i] = this.slots[i] + " = default!";
+            if (!row.slots[i].optional.isEmpty) this.nullable.add(i);
             const form = row.slots[i].type.listForm;
             if (!form.isEmpty && form !== "slice") this.lists.set(i, form);
         }
+        for (const alias of row.aliases) this.slots[alias.key] = this.slots[alias.value];
         this.patternLocal = distinct("arm", taken);
         this.cleanupFailure = distinct("failure", taken);
         this.taskFailure = distinct("error", taken);
         this.received = distinct("received", taken);
+        this.scope = move(taken);
     }
 
     site(method: uint32, index: uint32 | null): string {
@@ -154,7 +183,7 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
         const variable: borrow<Variable> = row.slots[slot];
         if (row.receiver !== null && slot === row.receiver) continue;
         if (row.omitted.has(slot) || row.atBinding.has(slot) || variable.captured || inputs.has(slot)) continue;
-        const type = typeName(variable.type);
+        const type = symbols.spelling(typeName(variable.type));
         if (variable.mode !== "") {
             const mode = variable.mode === "in " ? "ref readonly" : "ref";
             if (row.kept.has(slot)) lines.add(`        Loan<${type}> loan${slot} = default;`);
@@ -181,4 +210,62 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
 export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
     lines.add(`        var loan${slot} = new Loan<${type}>(new Cell<${type}>(${initial}));`);
     lines.add(`        ref ${type} ${symbols.slots[slot]} = ref loan${slot}.Value;`);
+}
+
+function conflicts(tree: Tree, types: Struct[]): Set<string> {
+    let hidden = new Set<string>();
+    for (const type of types) {
+        hidden.add(type.type.keyword);
+        for (const name of type.names) hidden.add(name);
+    }
+    for (const row of tree.methods) if (!row.authored.isEmpty) hidden.add(row.authored);
+    return move(hidden);
+}
+
+function immediateBodies(tree: Tree): Set<uint32> {
+    let ids = new Set<uint32>();
+    for (const row of tree.methods) if (row.onlyReady) ids.add(row.method);
+    return move(ids);
+}
+
+function reserve(row: Routine, taken: mut<Set<string>>): void {
+    taken.add("M0");
+    for (const input of row.inputs) if (row.kept.has(input)) taken.add(`input${input}`);
+    for (const cell of row.cells) taken.add(`storage${cell.key}`);
+    for (let id: uint32 = 0; id < row.slots.count; id += 1) {
+        if (!row.slots[id].mode.isEmpty && !row.atBinding.has(id)) taken.add(`vacant${id}`);
+    }
+    for (const item of row.nodes) {
+        if (is<Guard>(item)) {
+            taken.add(`way${item.id}`);
+            taken.add(`pending${item.id}`);
+            taken.add(`e${item.id}`);
+        } else if (is<Try>(item)) {
+            if (item.handler !== null) {
+                taken.add(`caught${item.handler}`);
+                taken.add(`closing${item.handler}`);
+            }
+            if (item.operation !== null) {
+                taken.add(`done${item.operation}`);
+                taken.add(`interrupted${item.operation}`);
+            }
+        } else if (is<Loop>(item) && row.outcome !== null) taken.add(`closingLoop${item.mark}`);
+        else if (is<If>(item) && is<IfReleaseFailed>(item.test)) taken.add(`fault${item.test.start}`);
+        else if (is<BeginScan>(item)) {
+            taken.add(`scan${item.source}`);
+            if (item.bounded) taken.add(`extent${item.source}`);
+        } else if (is<Scan>(item)) taken.add(`more${item.result}`);
+        else if (is<RequestItem>(item)) {
+            const id = item.result;
+            taken.add(`more${id}`);
+            taken.add(`turn${id}`);
+            taken.add(`reader${id}`);
+            taken.add(`moves${id}`);
+            taken.add(`pendingMove${id}`);
+            taken.add(`pending${id}`);
+            taken.add(`item${id}`);
+            taken.add(`live${id}`);
+            taken.add(`Take${id}`);
+        }
+    }
 }

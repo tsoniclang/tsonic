@@ -1,3 +1,5 @@
+import { optionalName, selectNullable } from "./slots/nullable.js";
+import { ordinary } from "./slots/forms.js";
 import { localClosures } from "./slots/local-closure.js";
 import { Cleanup } from "@core/storage/layout";
 import { Assign } from "../tree/statement.js";
@@ -76,7 +78,9 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
         const source = slot.name;
         if (source !== null && source.text !== null && !source.text.isEmpty) routine.sourceNames.set(i, className(source.text));
         const actual = lists.select(layout.shapes, new Id<Slot>(i), slot, type);
-        routine.slots.add(variable(slot, actual, origins, instance.signature.receiver));
+        let place = variable(slot, actual, origins, instance.signature.receiver);
+        if (actual.union && place.mode === "") place.optional = optionalName(layout.shapes, slot.type);
+        routine.slots.add(place);
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         routine.inputs.add(body.at<Slot>(body.inputs, i).position);
@@ -173,6 +177,8 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     foldAccessors(tree);
     consumers(tree);
     selectReady(layout.shapes, tree);
+    const separate = entries(selected, tree);
+    selectNullable(tree, separate);
     return null;
 }
 
@@ -181,7 +187,8 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
 // observable end keeps its explicit receiver calling convention.
 function instanceEntry(row: Routine, id: uint32): boolean {
     const input = row.slots[id];
-    if (row.symbol !== null || row.captures.count !== 0 || row.kept.has(id) || input.type.storage() ||
+    if (row.symbol !== null || row.captures.count !== 0 || row.kept.has(id) || input.type.indirect ||
+        (input.type.storage() && (row.constructs || input.mode.isEmpty)) ||
         row.result.address || row.result.storage() || row.outcome !== null || row.cells.count !== 0) return false;
     if (!row.constructs && input.mode.isEmpty) return false;
     for (const item of row.nodes) {
@@ -190,12 +197,18 @@ function instanceEntry(row: Routine, id: uint32): boolean {
     return true;
 }
 
-export function selectMembers(selected: Selection, tree: mut<Tree>): void {
+function entries(selected: Selection, tree: Tree): Set<uint32> {
     let separate = new Set<uint32>();
     for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
         separate.add(selected.bodies.instance(rowAt(selected.entries, i).instance));
     }
     for (const table of tree.dispatches) for (const id of table.targets) separate.add(id);
+    return move(separate);
+}
+
+export function selectMembers(selected: Selection, tree: mut<Tree>, main: uint32 | null): void {
+    const separate = entries(selected, tree);
+    ordinary(tree, separate, main);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const id = tree.methods[i].receiver;
         if (id === null) continue;

@@ -37,6 +37,8 @@ export class Routine {
     immediate: Map<uint32, uint32> | null;
     authored: string;
     receiver: uint32 | null;
+    onlyReady: boolean;
+    aliases: Map<uint32, uint32>;
     constructs: boolean;
     scalarChoice: boolean;
     switches: uint32;
@@ -159,6 +161,8 @@ export class Routine {
         this.immediate = null;
         this.authored = "";
         this.receiver = null;
+        this.onlyReady = false;
+        this.aliases = new Map<uint32, uint32>();
         this.constructs = false;
         this.scalarChoice = false;
         this.switches = 0;
@@ -208,12 +212,14 @@ export class Routine {
 
 export class Variable implements ImplicitlyCopyable {
     type: Type;
+    optional: string;
     readonly mode: string;
     captured: boolean;
     readonly scope: uint32;
 
     constructor(type: Type, mode: string, scope: uint32) {
         this.type = type;
+        this.optional = "";
         this.mode = mode;
         this.scope = scope;
         this.captured = false;

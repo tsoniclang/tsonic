@@ -21,11 +21,11 @@ function forwarded(symbols: Symbols, row: Routine, id: uint32): string {
 function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: Type, signature: string): void {
     let args: string[] = [];
     for (const id of row.inputs) args.add(forwarded(symbols, row, id));
-    const type = typeName(result);
+    const type = symbols.spelling(typeName(result));
     const task = "global::System.Threading.Tasks.Task";
     lines.add(`        var flow = new ${row.result.runner}();`);
     lines.add(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${args.join(", ")}))); }`);
-    lines.add(`        catch (global::Tsonic.Runtime.Fault ${symbols.taskFailure}) { return flow.Attach(${task}.FromException<${type}>(${symbols.taskFailure})); }`);
+    lines.add(`        catch (${symbols.support("Fault")} ${symbols.taskFailure}) { return flow.Attach(${task}.FromException<${type}>(${symbols.taskFailure})); }`);
     lines.add("    }");
     lines.add(`    private static ${type} Ready${row.method}(${signature})`);
     lines.add("    {");
@@ -45,7 +45,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         if (row.receiver !== null && row.receiver === id) continue;
         const position: uint32 = row.captures.count === 0 ? args.count : args.count - 1;
         const mode = row.slots[id].mode;
-        const name = typeName(row.slots[id].type);
+        const name = symbols.spelling(typeName(row.slots[id].type));
         const retained = row.kept.has(id) && mode !== "";
         const prefix = retained ? `Loan<${name}> loan${id}` : mode + name + " " +
             (row.kept.has(id) ? `input${id}` : symbols.slots[id]);
@@ -54,12 +54,13 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     const receiver = row.receiver;
     const modifier = receiver === null ? "static " : row.slots[receiver].mode === "in " ? "readonly " : "";
     const owner = receiver === null ? "" : row.slots[receiver].type.keyword;
+    const outcome = row.outcome;
+    const result = row.onlyReady && outcome !== null ? outcome : row.result;
     const signature = row.constructs ? (args.count === 0 ? "public " : "internal ") + owner :
-        `internal ${modifier}${typeName(row.result)} ${symbols.method(row.method)}`;
+        `internal ${modifier}${symbols.spelling(typeName(result))} ${symbols.method(row.method)}`;
     lines.add(`    ${automatic(row, row.scalarChoice)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
     lines.add("    {");
-    const outcome = row.outcome;
-    if (outcome !== null && row.immediate !== null) wrapper(symbols, lines, row, outcome, args.join(", "));
+    if (outcome !== null && row.immediate !== null && !row.onlyReady) wrapper(symbols, lines, row, outcome, args.join(", "));
     if (row.directIterator) {
         let names: string[] = [];
         for (const id of row.inputs) names.add(forwarded(symbols, row, id));
@@ -109,8 +110,8 @@ function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Se
 }
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
-    if (row.fallible) lines.add("        global::Tsonic.Runtime.Fault? releaseError = null;");
-    if (row.savesFailure) lines.add("        global::Tsonic.Runtime.Fault? lastRelease = null;");
+    if (row.fallible) lines.add(`        ${symbols.support("Fault")}? releaseError = null;`);
+    if (row.savesFailure) lines.add(`        ${symbols.support("Fault")}? lastRelease = null;`);
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
     control(symbols, lines, row, "        ", false);
@@ -161,7 +162,7 @@ function checkSites(parts: mut<Part[]>, tree: Tree, reader: boolean): void {
     let first = new Part(null, 0);
     first.sites = true;
     parts.add(move(first));
-    let header: string[] = ["    internal static global::Tsonic.Runtime.Fault.Site CheckSite(uint id)", "    {"];
+    let header: string[] = ["    internal static Fault.Site CheckSite(uint id)", "    {"];
     if (reader) {
         header.add("        if (id < global::Tsonic.Generated.PatternReader.M0.SiteCount) return global::Tsonic.Generated.PatternReader.M0.CheckSite(id);");
     }
@@ -173,7 +174,7 @@ function checkSites(parts: mut<Part[]>, tree: Tree, reader: boolean): void {
             if (id % 256 === 0) {
                 const part = id / 256;
                 header.add(`            ${part}U => Sites${part}(id - SiteBase),`);
-                group.add(`    private static global::Tsonic.Runtime.Fault.Site Sites${part}(uint id) => id switch {`);
+                group.add(`    private static Fault.Site Sites${part}(uint id) => id switch {`);
             }
             group.add(`        ${id}U => new(${row.method}U, ${site.operation}U, ${quoted(site.path)}, ${site.line}U, ${site.column}U),`);
             id += 1;
@@ -185,7 +186,7 @@ function checkSites(parts: mut<Part[]>, tree: Tree, reader: boolean): void {
         }
     }
     if (id === 0) {
-        let empty: string[] = ["    internal static global::Tsonic.Runtime.Fault.Site CheckSite(uint id) => " +
+        let empty: string[] = ["    internal static Fault.Site CheckSite(uint id) => " +
             (reader ? "global::Tsonic.Generated.PatternReader.M0.CheckSite(id);" : "throw new global::System.InvalidOperationException();")];
         append(parts, shared, empty);
         return;

@@ -1,8 +1,8 @@
 import { type Expression, Invoke, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
 import type { Routine } from "../tree/routine.js";
-import { If, Loop, Switch, Guard, Storage, Try, Round, type Statement, Background, Park, ReceiveItem, Line, Raise, Wait, RequestItem, Assign } from "../tree/statement.js";
+import { type Condition, If, Loop, Switch, Guard, Storage, Try, Round, type Statement, Background, Park, ReceiveItem, Line, Raise, Wait, RequestItem, Assign } from "../tree/statement.js";
 import { expression, invocation, operand } from "./code.js";
-import { leaveWait, statement } from "./statement.js";
+import { extent, leaveWait, statement } from "./statement.js";
 import type { Symbols } from "./types.js";
 import { quoted } from "./words.js";
 
@@ -24,6 +24,9 @@ function mapped(item: Statement): boolean {
         if (is<Reference>(value)) return value.materialize !== null || value.arm !== null;
         return true;
     }
+    if (is<If>(item)) return !is<Condition>(item.test);
+    if (is<Loop>(item)) return item.test !== null || item.counter !== null;
+    if (is<Switch>(item)) return true;
     return is<Raise | Wait | RequestItem | Background | Park | ReceiveItem>(item);
 }
 
@@ -58,7 +61,10 @@ export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, in
     let map = new Mapping();
     let number: uint32 = 0;
     for (const index of row.blocks[0].nodes) {
-        if (steps) lines.add(`            case ${number}U:`);
+        if (steps) {
+            map.next = 0;
+            lines.add(`            case ${number}U:`);
+        }
         node(cx, lines, map, index, indent);
         if (steps) lines.add("                break;");
         number += 1;
@@ -78,6 +84,8 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
     const item: borrow<Statement> = row.nodes[index];
     if (is<Line>(item)) { map.site = item; return; }
     if (is<Storage>(item) && item.slots.count === 0) { block(cx, lines, map, item.body, at); return; }
+    if (is<Try>(item) && item.operation === null && item.handler === null && item.reset === null &&
+        !row.blocks[item.other].work) { block(cx, lines, map, item.body, at); return; }
     if (is<Loop>(item)) { loop(cx, lines, map, item, at); return; }
     if (is<Switch>(item)) { cases(cx, lines, map, item, at); return; }
     const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
@@ -92,7 +100,7 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         lines.add(at + left + invocation(cx.symbols, item.value, "Ready") + ";");
         return;
     }
-    if (is<Assign>(item) && item.target !== null && !item.target.constant && row.omitted.has(item.target.slot)) return;
+    if (is<Assign>(item) && !item.returning && item.target !== null && !item.target.constant && row.omitted.has(item.target.slot)) return;
     const code = statement(cx.symbols, row, item, map.callback);
     if (!code.isEmpty) {
         map.write(lines, item);
@@ -121,7 +129,8 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
     if (is<Guard>(item)) {
         const id = item.id;
         const finish = cx.row.finishes.has(id) ? ` finish${id}: ;` : "";
-        const caught = cx.waits ? `global::System.Exception e${id}) when (e${id} is global::Tsonic.Runtime.Fault or global::Tsonic.Runtime.Closed` : `global::Tsonic.Runtime.Fault e${id}`;
+        const fault = cx.symbols.support("Fault");
+        const caught = cx.waits ? `global::System.Exception e${id}) when (e${id} is ${fault} or ${cx.symbols.support("Closed")}` : `${fault} e${id}`;
         lines.add(at + `} catch (${caught}) { pending${id} = e${id}; }` + finish);
         block(cx, lines, map, item.finalizer, at);
         if (!cx.row.blocks[item.finalizer].terminal) lines.add(at + `if (pending${id} != null) throw pending${id};`);
@@ -131,7 +140,7 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
     const id = item.operation;
     if (slot !== null) {
         const filter = cx.waits ? ` when (closing${slot} == Interrupted)` : "";
-        lines.add(at + `} catch (global::Tsonic.Runtime.Fault caught${slot})${filter} { ${cx.symbols.slots[slot]} = global::Tsonic.Runtime.ErrorValue.Hold(caught${slot});`);
+        lines.add(at + `} catch (${cx.symbols.support("Fault")} caught${slot})${filter} { ${cx.symbols.slots[slot]} = ${cx.symbols.support("ErrorValue")}.Hold(caught${slot});`);
     } else if (id !== null) {
         const failed = cx.waits ? `!done${id} && interrupted${id} == Interrupted` : `!done${id}`;
         lines.add(at + `done${id} = true; } finally { if (${failed}) {`);
@@ -166,19 +175,30 @@ function loop(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Loop, 
     const test = condition === null ? "true" : expression(cx.symbols, condition, "");
     if (cx.waits) lines.add(at + `bool closingLoop${mark} = Interrupted;`);
     if (labels.has(label + "test")) lines.add(at + label + "test: ;");
-    lines.add(at + (item.after ? "do {" : `while (${test}) {`));
     const inner = at + "    ";
+    const counter = item.counter;
+    if (cx.waits || labels.has(label + "test")) map.next = 0;
+    if (!item.after) map.write(lines, item);
+    if (counter !== null) {
+        const slot = counter.source;
+        const limit = extent(cx.symbols, slot);
+        lines.add(at + `for (uint scan${slot} = 0, extent${slot} = ${limit}; scan${slot} < extent${slot};) {`);
+        lines.add(inner + `${cx.symbols.slots[counter.result]} = scan${slot}++;`);
+    } else lines.add(at + (item.after ? "do {" : `while (${test}) {`));
     block(cx, lines, map, item.body, inner);
     if (labels.has(label + "step")) lines.add(inner + label + "step: ;");
     if (cx.waits) lines.add(inner + restore);
     block(cx, lines, map, item.step, inner);
+    if (item.after) map.write(lines, item);
     lines.add(at + (item.after ? `} while (${test});` : "}"));
     if (labels.has(label + "done")) lines.add(at + label + "done: ;");
     if (cx.waits) lines.add(at + restore);
+    map.next = 0;
 }
 
 function cases(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Switch, at: string): void {
     const subject = operand(cx.symbols, item.subject) + (item.tag ? ".Tag" : "");
+    map.write(lines, item);
     lines.add(at + `switch (${subject}) {`);
     for (const arm of item.arms) {
         lines.add(at + `    case ${operand(cx.symbols, arm.key)}: {`);
