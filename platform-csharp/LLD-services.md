@@ -81,20 +81,29 @@ Thread and executor slots are confined to their owner. Use a ThreadStatic
 registry for the present thread and one ScopeSlots on each executor.
 On publication link an owned void job to the preceding publication.
 Seal admission before draining. Clear the lookup and run all jobs in
-reverse publication order, propagating the last failure. The executor
-ends before thread retirement. A dedicated thread and each pooled job
-retire their thread slots in finally, before join or completion. Discard
-the thread registry even if cleanup fails so a reused worker starts empty.
-The driver ends its thread on both exits. .NET provides no deterministic
+reverse publication order, preserving the first failure. The executor
+ends before thread retirement. The outermost owner of a dedicated
+thread retires its thread slots in finally, before join returns, even on
+a job failure. A launch, callback, or pooled job does not end its thread.
+The driver retires main-thread slots at the true outermost exit. Discard
+the registry even if a release fails. .NET provides no deterministic
 exit hook for arbitrary foreign threads. For foreign threads with no
 driver, collection reclaims their managed storage. No safety guarantee
 may depend on an end there. This gives no deterministic observable drop.
 
-Terminal state uses a private key from typeid of the platform's terminal
-slot marker. Reserve in the caller executor. Construct only on a miss,
-publish the service owner in Allocation and lend it to updateRawMode.
-The ets cleanup takes the token and releases the header on both exits.
-A failed factory leaves a vacant slot. No process-wide terminal cache.
+Executor is a platform owner. Its checked constructor records the current
+thread. enter invokes its one synchronous callback with the receiver
+as hidden executor, without ambient lookup or a second pump. Only this
+callback has receiver executor evidence. Operations with caller evidence
+take that executor first. The executor owns its slots and a wake signal.
+Close seals entry and drains the slots on both exits. Dispose also closes
+an unentered owner. Late wake delivery must be inert. Keep dispatch,
+idle accounting, and timer references in ets. A native task completion
+may notify the owner but never runs the user continuation in its place.
+
+The terminal token, the terminal observation and the mode operation
+are direct service exports. The common package owns the per-executor
+rawMode policy, including reservation, cleanup and retry.
 
 ## 16.2. Native operations retained by module
 
@@ -104,7 +113,7 @@ A failed factory leaves a vacant slot. No process-wide terminal cache.
 | fs | Choose open flags, adopt handles, retain the watch token and translate paths | File, FileInfo and RandomAccess perform links, modes, open, truncate and sync. The service supplies exact filesystem metadata, unrepresentable open flags, directory entries, credentials and watch events. |
 | network | Prepare addresses, memberships, options, lease durations and packet limits | System.Net owns interface, DNS and socket calls. The service resolves flags and service names. SocketCalls has two exact EndPoint widenings, two typed multicast-to-object overloads and one SocketException throw preserving SO_ERROR. Allocation, locking and jobs cannot express these CLR conversions or a native exception throw. |
 | os | Format addresses, masks, MACs and scope identifiers | Environment, RuntimeInformation and NetworkInterface observe the host. The service reads machine, kernel, account, capacity, priority and CPU data unavailable with the required fidelity from these APIs. |
-| process | Form argument lists, handle signal rollback and own terminal state via executor reservation | Environment and Directory supply program identity, exit and working directory. The service owns credentials, parent and task information, limits, signal dispositions and actual terminal operations. Only the OS can restore the saved device mode. |
+| process | Form argument lists and handle signal rollback. Common owns the executor reservation for terminal state | Environment and Directory supply program identity, exit and working directory. The service owns credentials, parent and task information, limits, signal dispositions and actual terminal operations. Only the OS can restore the saved device mode. |
 | system | Enumerate one snapshot and adopt the verified parent channel | Environment and Directory supply process state. The service verifies inherited descriptors. The selected target supplies target.linux. |
 | worker_threads | Guard each send with leases, bound received rights and install or unwind every endpoint | The service creates the channel pair and transports OS descriptor rights. Managed jobs can transfer a claim within one process only. |
 
@@ -112,3 +121,23 @@ The seven directories contain one C# file, network/SocketCalls.cs.
 Keep its five approved bodies unchanged. Service imports refer to
 separately owned OS implementations. No additional native file belongs
 to these modules.
+
+
+## 16.3. Host failures
+
+An Error argument of a native call carries its checked exception.
+The runtime keeps the original host exception in InnerException.
+Return no detail for an ordinary error without a cause. Follow preserved
+causes to the native origin and return a detached immutable Fault owner
+with kind(), code() and name(). A native failure with no recognized
+mapping still returns Other. No message parsing, tag reflection,
+registration or dependence on the exception's offer state.
+
+Use the [common interface numbers](../common/LLD-text-and-graphs.md#native-fault-numbers).
+Only common constructs the nominal HostKind and HostFailure. Preserve
+a Win32Exception's NativeErrorCode verbatim, including zero, and a
+SocketException's code independently of its semantic SocketError.
+For an IOException use a Win32 facility code or an explicit Unix
+errno, never a CLR-specific HRESULT as errno. Distinguish Windows,
+Linux and macOS numbers. Use typed exceptions for known categories
+without a native code. A numeric .NET origin has no symbolic name.

@@ -226,12 +226,9 @@ descriptor. Acquire the environment with the managed map.
 TimeZoneInfo names do not supply the short historical name. Keep zone
 resolution together in the service, including overlap and gap policy.
 
-Keep one service TerminalState token per executor in a typed reservation.
-Use terminalState as its factory. For each rawMode call lend that
-same token to updateRawMode, including a query with null. Retain
-no terminal bytes or second copy of the mode. The last executor
-release retires the owned token on both normal exit and failure.
-Reading the dimensions of a descriptor needs no mode token.
+Expose terminalState and updateRawMode from the terminal service.
+Common owns rawMode and its executor slot. The service token restores
+the saved mode on release. Reading dimensions needs no mode token.
 
 NetworkInterface.GetAllNetworkInterfaces provides the interface order.
 Project each IP unicast address with its interface index in this list.
@@ -509,7 +506,7 @@ is required. See common LLD-crypto §6 for the lock and drop rules.
 
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the executor worker pool.
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the CLR thread pool.
 
 Use the ordinary bindings of shared part 14 §4 for the operations
 of shared part 9 §§6–7. Bind Group, scope, Lock and WaitSet to
