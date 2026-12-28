@@ -118,13 +118,13 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     body(symbols, lines, row, tail);
     lines.add("#line default");
     if (outcome !== null && row.immediate === null && !row.directIterator)
-        lines.add(row.hasBlock() ? "        } finally { slots.End(); } }" : "        }");
+        lines.add("        }");
     lines.add("    }");
 }
 
 function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     localsByType(symbols, lines, row, inputs);
-    for (const cell of row.cells) lines.add(`        ${typeName(cell.value)} storage${cell.key} = default;`);
+    for (const cell of row.cells) lines.add(`        Frame? storage${cell.key} = null;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
@@ -325,8 +325,7 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
         const type = typeName(item.type);
         lines.add(`    private static class C${item.id}`);
         lines.add("    {");
-        lines.add(`        internal static readonly Owner Cell = Owner.Create<${type}>();`);
-        lines.add(`        internal static ref ${type} Storage => ref Cell.Data<${type}>();`);
+        lines.add(`        internal static ${type} Storage;`);
         lines.add(`        static C${item.id}() { Storage = ${operand(symbols, item.value)}; }`);
         lines.add("    }");
         shared = append(parts, shared, lines);
@@ -397,7 +396,7 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
         if (slot !== null) {
             const receiver: borrow<Receiver> = row.receivers[i];
             armIndex = receiver.armIndex;
-            if (receiver.type.view) prefix = `${typeName(receiver.type)}.Restore(target.Start, target.Length)`;
+            if (receiver.type.view) prefix = `target.Range<${typeName(receiver.type)}>()`;
             else prefix = receiver.mode === "" ? `target.Consume<${typeName(receiver.type)}>()` :
                 `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
         }

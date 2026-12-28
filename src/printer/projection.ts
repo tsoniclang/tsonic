@@ -58,7 +58,7 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     lines.add(`    internal static ${slot.native} Export(${type} source) {`);
     if (slot.type.block) {
         const child = shape.fields[0];
-        lines.add(`        var value = global::System.GC.AllocateUninitializedArray<${child.native}>(Allocation.Length(source.Count()));`);
+        lines.add(`        var value = global::System.GC.AllocateUninitializedArray<${child.native}>(Capacity.Length(source.Count()));`);
         lines.add(`        for (uint i = 0; i < value.Length; i++) value[i] = ${converted(child, "source.Element(i)")};`);
     } else {
         lines.add(`        var value = new ${slot.native}();`);

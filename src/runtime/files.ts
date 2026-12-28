@@ -23,10 +23,9 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.message) files.add("text/Message.cs");
     if (used.parse) files.add("text/Parse.cs");
     if (used.managed || used.small || used.parse) files.add("numbers/SmallFloat.cs");
-    if (used.tasks || used.addresses || used.bindings) files.add("storage/Cell.cs");
+    if (used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign) files.add("storage/Loan.cs");
     if (used.bindings) files.add("storage/Binding.cs");
     if (used.pending || used.bindings) files.add("storage/Pending.cs");
-    if (faults || used.objects || used.shared || used.records) files.add("storage/Allocation.cs");
     if (used.letters) {
         files.add("text/Case.cs");
         files.add("text/Unicode.cs");
@@ -57,7 +56,6 @@ export function runtimeFiles(used: Runtime): string[] {
         files.add("collections/List.cs");
         files.add("collections/Slice.cs");
     }
-    if (used.tasks || used.objects) files.add("storage/Object.cs");
     return move(files);
 }
 

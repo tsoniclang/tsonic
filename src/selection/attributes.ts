@@ -112,7 +112,7 @@ function aligned(type: Struct, bytes: uint32): boolean {
     if (bytes > 8) return false;
     if (type.type.separate) return true;
     for (const field of type.fields) {
-        if (field.address || field.indirect || field.erased) return true;
+        if (field.address || field.indirect) return true;
         const name = field.keyword;
         if (name === "long" || name === "ulong" || name === "double") return true;
         if (bytes <= 4 && (name === "int" || name === "uint" || name === "float")) return true;
@@ -142,9 +142,10 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
             }
             if (row.library && (options.sites[row.marker] & 256) === 0) {
                 if (types[i].fieldsOnly.has(index)) return false;
-                if (!types[i].type.separate) {
+                if (types[i].type.separate) return false;
+                {
                     const physical = types[i].fields[index];
-                    if (physical.storage() || physical.erased || physical.address || needsAddress(program, subjects.layout.shapes.selected.bodies, subjects.tree, type, index)) return false;
+                    if (physical.storage() || physical.address || needsAddress(program, subjects.layout.shapes.selected.bodies, subjects.tree, type, index)) return false;
                 }
                 types[i].properties.add(index);
             }
@@ -153,7 +154,7 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
         if (marker !== null && marker.same(attrAlign)) {
             const bytes = program.attributes.alignment(row);
             if (!source.form.reference && !aligned(types[i], bytes)) {
-                if (bytes > 8 && !types[i].type.separate) return false;
+                if (bytes > 8) return false;
                 types[i].alignment = bytes;
             }
             continue;
@@ -174,7 +175,12 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
             if (symbol(program, layout, row, tree)) continue;
             return new Refusal("CSHARP_ATTRIBUTE", `cname on ${row.label} needs a selected nonfailing synchronous library function with C scalar parameters and a scalar or void result. Text has no C length or ownership contract. Export a scalar bridge.`, siteOf(program, row.site));
         }
-        if (core !== null && core.same(attrAlign) && program.attributes.alignment(row) === 1) continue;
+        if (core !== null && core.same(attrAlign)) {
+            const bytes = program.attributes.alignment(row);
+            if (bytes === 1) continue;
+            if (bytes > 8) return new Refusal("CSHARP_ATTRIBUTE",
+                `The CLR cannot guarantee ${bytes}-byte alignment for managed storage of ${row.label}.`, siteOf(program, row.site));
+        }
         const member = row.place.same(attrField) && !row.member.isEmpty;
         if (core !== null && core.same(attrDeprecated) && (member || row.place.same(attrRecord) || row.place.same(attrParameter))) {
             const label = row.member.isEmpty ? row.label : row.label + "." + row.member;

@@ -441,26 +441,21 @@ export function main(): void {
     assert.match(text, /ref \(\(Cell256\*\)\(data \+ O256\)\)->f256/);
 });
 
-test("alignment uses a sequential field or an independently aligned payload", () => {
+test("managed alignment requires a CLR guarantee at the marker", () => {
     const cwd = mkdtempSync(join(tmpdir(), "csharp alignment "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/main.ts"), `attr(align(8));
+    const file = join(cwd, "src/main.ts");
+    writeFileSync(file, `attr(align(8));
 class Small { n: int32; constructor(n: int32) { this.n = n; } }
-attr(align(64));
-class Row implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }
-export function main(): void {
-    const small = new Small(7);
-    const row = new Row(small.n);
-    let next = copy(row);
-    next.n = 42;
-    if (row.n !== 7 || next.n !== 42) throw new Error("copy");
-}`);
+export function main(): void { const small = new Small(7); if (small.n !== 7) throw new Error("alignment"); }`);
     invoke(cwd, "build", 0);
     const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
     assert.match(types, /private ulong alignment;/);
-    assert.match(types, /Allocation\.Object\(O1, 64U\)/);
-    assert.match(types, /Allocation\.FreeObject\(data\)/);
+    writeFileSync(file, `attr(align(64));
+class Row implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }
+export function main(): void { const row = new Row(7); }`);
+    assert.match(invoke(cwd, "build", 1), /CSHARP_ATTRIBUTE.*cannot guarantee 64-byte alignment/);
 });
 
 test("requests without a distinct CLR destination fail at the marker", () => {

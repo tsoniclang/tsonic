@@ -122,7 +122,7 @@ function prepare(row: Adapter, inputs: mut<string[]>, before: mut<string[]>): vo
         }
         const callback = input.callback;
         if (callback !== null && input.conversion === "Delegates") {
-            before.add(`var calls${i} = new ${input.native}[Allocation.Length(a${i}.Count())];`);
+            before.add(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
             before.add(`for (uint j = 0; j < calls${i}.Length; ++j) calls${i}[j] = new Callback${callback}(a${i}.Element(j).Take(), true).Invoke;`);
             inputs.add(`calls${i}`);
             continue;

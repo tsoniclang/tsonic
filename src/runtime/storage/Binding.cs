@@ -1,120 +1,81 @@
-using System.Runtime.InteropServices;
-using System.Runtime.CompilerServices;
+#nullable enable
+using System;
 
 namespace Tsonic.Generated;
 
-// A borrow of this descriptor never owns the referenced storage.
+// The key selects a closed call. A loan retains its actual location.
+// Only an owning binding schedules the payload or disposes the target.
 internal struct Binding : PendingAction
 {
     internal const ulong NativeTag = 1UL << 32;
     internal const ulong DelegateTag = 2UL << 32;
     internal readonly ulong Key;
     internal readonly uint Target => (uint)Key;
-    internal uint Length;
-    // The tag selects the payload layout. A borrowed payload stays live through dispatch.
-    internal readonly nint Start { get { unsafe { return (nint)payload; } } }
-    private unsafe void* payload;
+    private readonly object? payload;
+    private readonly bool owns;
 
-    internal static Binding Range(uint delivery, nint start, uint length) { unsafe { return new Binding(delivery) { payload = (void*)start, Length = length }; } }
-
-    private unsafe delegate* managed<ref Pending, void> finish;
-    private bool allocated;
-
-    internal Binding(uint target) { Key = target; }
-    private Binding(ulong key) { Key = key; }
+    internal Binding(uint target) => Key = target;
+    private Binding(ulong key, object? payload = null, bool owns = false)
+    {
+        Key = key;
+        this.payload = payload;
+        this.owns = owns;
+    }
     internal static Binding Native(uint external) => new(NativeTag | external);
+    internal static Binding Range<T>(uint delivery, T range) where T : struct => new(delivery, range);
+    internal readonly T Range<T>() => (T)payload!;
 
-    // An owned delegate whose target implements IDisposable transfers
-    // disposal to the binding. The handle is not an address into the GC heap.
-    internal static Binding Import(System.Delegate function) => Pin(function, true);
-    internal static Binding Lend(System.Delegate function) => Pin(function, false);
-
-    private static Binding Pin(System.Delegate function, bool owned)
+    internal static Binding Import(Delegate function)
     {
-        System.ArgumentNullException.ThrowIfNull(function);
-        if (owned && function.Target is CallbackOwner owner && function.GetInvocationList().Length == 1)
+        ArgumentNullException.ThrowIfNull(function);
+        if (function.Target is CallbackOwner owner && function.GetInvocationList().Length == 1)
             return owner.Transfer();
-        var handle = GCHandle.Alloc(function);
-        try
-        {
-            unsafe
-            {
-                var value = Allocation.Create<GCHandle>(1);
-                *value = handle;
-                return new Binding(DelegateTag) { payload = value, finish = owned ? &ReleaseDelegate : &ReleaseLoan, allocated = true };
-            }
-        }
-        catch { handle.Free(); throw; }
+        return new(DelegateTag, function, true);
     }
 
-    internal readonly T Function<T>() where T : System.Delegate => (T)Data<GCHandle>().Target!;
-
-    private static void ReleaseLoan(ref Pending pending)
+    internal static Binding Lend(Delegate function)
     {
-        pending.Data<GCHandle>().Free();
-        pending.Pop();
+        ArgumentNullException.ThrowIfNull(function);
+        return new(DelegateTag, function);
     }
 
-    private static void ReleaseDelegate(ref Pending pending)
-    {
-        ref var handle = ref pending.Data<GCHandle>();
-        var function = (System.Delegate)handle.Target!;
-        handle.Free();
-        pending.Pop();
-        try { (function.Target as System.IDisposable)?.Dispose(); }
-        catch (Fault error) { pending.Error = error; }
-    }
-    internal readonly ref T Data<T>() where T : unmanaged { unsafe { return ref *(T*)payload; } }
-
-    internal static Binding Borrow<T>(uint delivery, in T value) where T : unmanaged { unsafe { return new Binding(delivery) { payload = Unsafe.AsPointer(in value) }; } }
+    internal readonly T Function<T>() where T : Delegate => (T)payload!;
+    internal readonly ref T Data<T>() => ref ((Location<T>)payload!).Value;
+    internal static Binding Borrow<T>(uint delivery, Loan<T> value) => new(delivery, value.Source);
 
     internal static Binding Box<T, Action>(uint delivery, T value)
-        where T : unmanaged where Action : struct, PendingAction
+        where Action : struct, PendingAction => new(delivery, new Frame<T, Action>(value), true);
+
+    // Stays proves the prior lifetime ended before this construction.
+    internal static Binding Local<T, Action>(uint target, ref Frame? slot, T value)
+        where Action : struct, PendingAction
     {
-        unsafe
-        {
-            T* block = Allocation.Create<T>(1);
-            // A fresh block holds one T until Consume or the last pending step.
-            var binding = Local<T, Action>(delivery, ref *block, value);
-            binding.allocated = true;
-            return binding;
-        }
+        var cell = (Frame<T, Action>)(slot ??= new Frame<T, Action>(default!));
+        cell.Value = value;
+        cell.Next = 0;
+        return new(target, cell, true);
     }
 
-    internal static Binding Local<T, Action>(uint target, ref T cell, T value)
-        where T : unmanaged where Action : struct, PendingAction
+    internal T Consume<T>()
     {
-        cell = value;
-        // The native block or the proven local site stays fixed until the descriptor ends.
-        unsafe { return new Binding(target) { payload = Unsafe.AsPointer(ref cell), finish = &Work<Action>.Dispatch }; }
-    }
-
-    internal T Consume<T>() where T : unmanaged
-    {
-        T value = Data<T>();
-        ReleaseStorage();
-        return value;
-    }
-
-    private void ReleaseStorage()
-    {
-        unsafe { if (allocated) Allocation.Free(payload); }
+        ref T slot = ref Data<T>();
+        T value = slot;
+        slot = default!;
         this = default;
+        return value;
     }
 
     public static void Step(ref Pending pending)
     {
-        ref var value = ref pending.Data<Binding>();
-        unsafe
-        {
-            if (pending.Advance() == 0 && value.finish != null)
-            {
-                pending.Push(value.finish, value.payload);
-                return;
-            }
-        }
-        value.ReleaseStorage();
+        var value = pending.Data<Binding>().Take();
         pending.Pop();
+        if (!value.owns) return;
+        if (value.payload is Frame owned) pending.Push(owned);
+        else if (value.payload is Delegate function)
+        {
+            try { (function.Target as IDisposable)?.Dispose(); }
+            catch (Exception error) when (Fault.Capture(error, out var fault)) { pending.Error = fault; }
+        }
     }
 
     internal Binding Take()
@@ -132,35 +93,8 @@ internal struct Binding : PendingAction
 
     internal void End()
     {
-        var old = Take();
-        unsafe { if (old.finish != null) Work<Binding>.Run(ref old); }
-    }
-}
-
-// A projected interface carried by a temporary cannot lend the address of
-// that temporary to a returned union. Preserve its borrowed descriptor.
-internal readonly partial struct UnionLoan
-{
-    internal readonly partial struct Delivery
-    {
-        internal readonly Binding Value;
-        internal Delivery(Binding view) => Value = Binding.Range(view.Target, view.Start, view.Length);
-    }
-    private unsafe UnionLoan(uint tag, Binding view) : this(tag, null) => delivery = new(view);
-    internal static UnionLoan Of(uint tag, in Binding view) => new(tag, view);
-    [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
-    internal ref Binding Bound
-    {
-        get
-        {
-            // Invocation borrows the descriptor. The selected closure may
-            // update its environment without taking the descriptor.
-            unsafe
-            {
-                if (address == null) return ref Unsafe.AsRef(in delivery.Value);
-                return ref *(Binding*)address;
-            }
-        }
+        if (owns) Work<Binding>.Run(ref this);
+        else this = default;
     }
 }
 

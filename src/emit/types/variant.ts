@@ -13,7 +13,6 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         if (armIndex === 0) continue;
         result.tags.add(armIndex);
         let field = armType(layout.shapes, arm);
-        field.erased = (field.handle !== "" || field.block || field.table) && layout.releasing.group(arm) !== null;
         result.fields.add(field);
     }
     return move(result);

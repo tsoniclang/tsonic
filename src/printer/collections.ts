@@ -45,7 +45,7 @@ export function table(lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     if (!slot.exportOnly) importTable(lines, shape);
     lines.add(`    internal static ${slot.native} Export(${slot.type.keyword} source) {`);
-    lines.add(`        var result = new ${slot.native}(Allocation.Length(source.Count()));`);
+    lines.add(`        var result = new ${slot.native}(Capacity.Length(source.Count()));`);
     lines.add("        uint scan = 0;");
     lines.add("        while (source.TryNextLive(ref scan, out uint link)) {");
     const key = converted(shape.fields[0], "source.KeyAt(link)");

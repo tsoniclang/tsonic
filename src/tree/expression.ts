@@ -117,10 +117,8 @@ export class DefaultValue implements ImplicitlyCopyable {
 
 export class Allocate implements ImplicitlyCopyable {
     readonly type: Type;
-    readonly alignment: uint32;
-    constructor(type: Type, alignment: uint32) {
+    constructor(type: Type) {
         this.type = type;
-        this.alignment = alignment;
     }
 }
 

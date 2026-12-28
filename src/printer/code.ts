@@ -36,7 +36,7 @@ export function projection(base: string, value: Reference): string {
     let selection = "";
     for (const member of value.fields) {
         if (member.name === "emptyArm") {
-            name += ".Data.a0";
+            name = "UnionLoan.Absent";
             continue;
         }
         if (member.name === "absence") {
@@ -55,7 +55,7 @@ export function projection(base: string, value: Reference): string {
         }
         const type = member.armType;
         if (member.name === "payload" && type !== null) {
-            name += type.keyword === "Binding" ? ".Bound" : type.scalar ? `.Read<${typeName(type)}>()` : `.As<${typeName(type)}>()`;
+            name += type.scalar ? `.Read<${typeName(type)}>()` : `.As<${typeName(type)}>()`;
             continue;
         }
         const index = member.index;
@@ -101,7 +101,7 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
 export function expression(symbols: Symbols, value: Expression, site: string): string {
     if (is<View>(value)) {
         const source = symbols.slots[value.source];
-        if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source}.Start, ${source}.Count())`;
+        if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source})`;
         if (!value.own) return `Binding.Borrow(${value.armIndex}U, in ${source})`;
         const argument = value.type.storage() ? source + ".Take()" : source;
         return binding(value.local, value.armIndex, typeName(value.type), `S${value.concrete}`, argument);
@@ -142,7 +142,7 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
     if (is<Aggregate>(value)) return operand(symbols, value);
     if (is<Allocate>(value)) {
         const name = value.type.keyword;
-        return value.type.separate ? `Owner.CreateBlock(${name}.Bytes, ${value.alignment}U)` : `Owner.Create<${name}>(${value.alignment}U)`;
+        return `Owner.Create<${name}>()`;
     }
     if (is<NumericCall>(value)) return numericCall(symbols, value, site);
     if (is<Cast>(value)) return castExpression(symbols, value);

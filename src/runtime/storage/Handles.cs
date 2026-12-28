@@ -1,28 +1,22 @@
+#nullable enable
 using System;
 
 namespace Tsonic.Generated;
 
-internal partial struct Owner
-{
-    internal readonly nint Identity { get { unsafe { return (nint)pointer; } } }
-}
-
-// An occupied slot can contain the all-zero value. The allocation itself
-// records occupancy, independently of the representation of T.
-internal sealed class HandleCell<T>(string name, object? sharedGate = null) where T : unmanaged
+internal sealed class HandleCell<T>(string name, object? sharedGate = null) where T : struct
 {
     private readonly object gate = sharedGate ?? new object();
-    private Owner slot;
+    private T value;
+    private bool occupied;
     private int loans;
-    private ref T Value => ref slot.Data<T>();
 
-    internal void Attach(T value)
+    internal void Attach(T next)
     {
         lock (gate)
         {
-            if (slot.Identity != 0) throw new InvalidOperationException("Duplicate owner");
-            slot = Owner.Create<T>();
-            Value = value;
+            if (occupied) throw new InvalidOperationException("Duplicate owner");
+            value = next;
+            occupied = true;
         }
     }
 
@@ -30,7 +24,7 @@ internal sealed class HandleCell<T>(string name, object? sharedGate = null) wher
     {
         lock (gate)
         {
-            if (slot.Identity == 0) throw new ObjectDisposedException(name);
+            if (!occupied) throw new ObjectDisposedException(name);
             if (loans < 0 || (exclusive && loans != 0)) throw new InvalidOperationException(name + " in use");
             var lease = new Lease(this);
             loans = exclusive ? -1 : checked(loans + 1);
@@ -40,33 +34,50 @@ internal sealed class HandleCell<T>(string name, object? sharedGate = null) wher
 
     private T Take()
     {
-        T value = Value;
-        slot.End();
-        return value;
+        T previous = value;
+        occupied = false;
+        value = default;
+        return previous;
     }
 
-    internal bool Detach(out T value)
+    internal bool Detach(out T result)
     {
         lock (gate)
         {
-            if (slot.Identity == 0) { value = default; return false; }
+            if (!occupied) { result = default; return false; }
             if (loans != 0) throw new InvalidOperationException(name + " in use");
-            value = Take();
+            result = Take();
             return true;
         }
     }
 
     internal sealed class Lease(HandleCell<T> state) : IDisposable
     {
-        internal ref T Value => ref state.Value;
+        private bool disposed;
+        internal ref T Value
+        {
+            get
+            {
+                if (disposed || !state.occupied) throw new ObjectDisposedException(nameof(Lease));
+                return ref state.value;
+            }
+        }
+
         internal T Take()
         {
-            lock (state.gate) return state.Take();
+            lock (state.gate)
+            {
+                if (disposed || !state.occupied || state.loans != -1) throw new InvalidOperationException("Exclusive lease required");
+                return state.Take();
+            }
         }
+
         public void Dispose()
         {
             lock (state.gate)
             {
+                if (disposed) return;
+                disposed = true;
                 if (state.loans > 0) --state.loans;
                 else state.loans = 0;
             }

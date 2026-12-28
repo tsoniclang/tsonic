@@ -216,7 +216,7 @@ internal sealed class Fields(SemanticModel model, int position)
         var generic = method.IsGenericMethod ? "<" + string.Join(",", method.TypeArguments.Select(Type)) + ">" : "";
         var target = method.MethodKind == MethodKind.Constructor ? "new " + owner :
             (method.IsStatic ? owner : $"default({owner})") + ".@" + method.Name + generic;
-        return $"static unsafe void C{index}({string.Join(",",inputs)}) {{ {target}({string.Join(",",values)}); }}";
+        return $"static void C{index}({string.Join(",",inputs)}) {{ {target}({string.Join(",",values)}); }}";
     }
 
     void BindCalls(string[] answers)
@@ -226,7 +226,7 @@ internal sealed class Fields(SemanticModel model, int position)
         var source = $"namespace Tsonic.Generated; internal class __TsonicQueries {{\n{body}\n}}";
         var tree = CSharpSyntaxTree.ParseText(source, (CSharpParseOptions)model.SyntaxTree.Options);
         var program = ((CSharpCompilation)model.Compilation).ReplaceSyntaxTree(model.SyntaxTree, tree);
-        var result = program.WithOptions(program.Options.WithAllowUnsafe(true)).GetSemanticModel(tree);
+        var result = program.GetSemanticModel(tree);
         foreach (var issue in result.GetDiagnostics())
         {
             if (issue.Severity != DiagnosticSeverity.Error) continue;

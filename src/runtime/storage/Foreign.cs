@@ -1,85 +1,43 @@
 #nullable enable
 using System;
-using System.Runtime.InteropServices;
+using System.Collections.Generic;
 
 namespace Tsonic.Generated;
 
-// Move-only, with a synchronous platform release. Clear the handle before
-// entering Dispose so cleanup cannot run twice if the provider reenters.
+// A supplier owns its immutable borrowed text snapshots until detachment.
+// Reentrant disposal cannot observe a second live owner.
 internal struct Foreign
 {
-    private GCHandle root;
-
-    // A GC handle keeps the supplier alive. Address<Text> must also keep
-    // its physical location across compacting collections and owner moves.
-    private sealed class Owner(IDisposable item)
+    private sealed class Resource(IDisposable item)
     {
         internal readonly IDisposable Item = item;
-        private System.Collections.Generic.Dictionary<string, nint>? loans;
+        private Dictionary<string, Cell<Text>>? loans;
 
-        internal Address<Text> Borrow(string value)
+        internal Loan<Text> Borrow(string value)
         {
             loans ??= new(StringComparer.Ordinal);
-            if (!loans.TryGetValue(value, out var address))
+            if (!loans.TryGetValue(value, out var cell))
             {
-                // Each address in loans owns one Text slot, released and freed when the call ends.
-                unsafe
-                {
-                    var cell = (Text*)NativeMemory.AllocZeroed((nuint)sizeof(Text));
-                    try
-                    {
-                        *cell = Text.Import(value);
-                        address = (nint)cell;
-                        loans.Add(value, address);
-                    }
-                    catch
-                    {
-                        cell->End();
-                        NativeMemory.Free(cell);
-                        throw;
-                    }
-                }
+                cell = new(Text.Import(value));
+                loans.Add(value, cell);
             }
-            unsafe { return Address.Of(in *(Text*)address); }
-        }
-
-        internal void Release()
-        {
-            if (loans == null) return;
-            foreach (var address in loans.Values)
-            {
-                unsafe
-                {
-                    ((Text*)address)->End();
-                    NativeMemory.Free((void*)address);
-                }
-            }
-            loans = null;
+            return new(cell);
         }
     }
 
-    private readonly Owner Target => (Owner)root.Target!;
-    internal readonly Address<Text> Borrow(string value) => Target.Borrow(value);
+    private Resource? resource;
+    internal readonly Loan<Text> Borrow(string value) => resource!.Borrow(value);
 
     internal static Foreign Create(IDisposable value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        try { return new Foreign { root = GCHandle.Alloc(new Owner(value)) }; }
+        try { return new Foreign { resource = new(value) }; }
         catch { value.Dispose(); throw; }
     }
 
     internal static Foreign? Optional(IDisposable? value) => value == null ? null : Create(value);
-
-    internal readonly T As<T>() where T : class, IDisposable => (T)Target.Item;
-
-    // The generated adapter holds the object in a managed local.
-    internal void Detach()
-    {
-        Target.Release();
-        root.Free();
-        root = default;
-    }
-
+    internal readonly T As<T>() where T : class, IDisposable => (T)resource!.Item;
+    internal void Detach() => resource = null;
     internal Foreign Take()
     {
         var old = this;
@@ -89,8 +47,8 @@ internal struct Foreign
 
     internal void End()
     {
-        if (!root.IsAllocated) return;
-        var item = Target.Item;
+        if (resource == null) return;
+        var item = resource.Item;
         Detach();
         try { item.Dispose(); }
         catch (Exception error) when (Fault.Capture(error, out var fault)) { throw fault; }

@@ -6,9 +6,7 @@ import type { Plan } from "../slots/plan.js";
 import { whole } from "../slots/operand.js";
 import type { Routine } from "../../tree/routine.js";
 import { fieldAt, identity, ownStruct } from "../../layout/class.js";
-import type { ClassLayout } from "@core/storage/layout";
-import { attrAlign } from "@program/rows/attributes";
-import { type Shapes, largePayload, separate } from "../../layout/size.js";
+import { type Shapes, separate } from "../../layout/size.js";
 import { storage } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 import type { Program } from "@program/rows/program";
@@ -20,12 +18,7 @@ import { Assign } from "../../tree/statement.js";
 export function begin(shapes: Shapes, row: Begin): Assign {
     const program: borrow<Program> = shapes.program;
     if (identity(program, row.type)) {
-        const subject: borrow<ClassLayout | null> = program.classLayout(row.type);
-        const marker = subject === null ? null : program.attributes.find(subject.origin, attrAlign);
-        const alignment: uint32 = marker === null ? 1 : program.attributes.alignment(marker);
-        let payload = new Type(`T${row.type.position}`);
-        payload.separate = largePayload(shapes, row.type);
-        let assign = new Assign(row.result.position, new Allocate(payload, alignment));
+        let assign = new Assign(row.result.position, new Allocate(new Type(`T${row.type.position}`)));
         assign.install = true;
         return move(assign);
     }

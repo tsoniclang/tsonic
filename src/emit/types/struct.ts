@@ -31,7 +31,6 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             if (descriptor) value = new Type("UnionLoan");
             value.borrowed = field.content.read() && value.keyword === "Binding";
             value.address = !(field.content.read() && value.scalar) && !value.borrowed && !descriptor && !value.view && !field.content.owned();
-            value.erased = (value.handle !== "" || value.block || value.table) && layout.releasing.group(type) !== null;
             declaration.fields.add(value);
         }
         declarations.add(move(declaration));

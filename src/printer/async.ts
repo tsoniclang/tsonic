@@ -2,8 +2,7 @@ import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
 import { typeName } from "./types.js";
 
-// Slots that can supply an address live outside the movable managed frame.
-// Each ref property reacquires the location at the point of use.
+// Suspended slots are fields of the managed activation itself.
 function fields(lines: mut<string[]>, row: Routine): void {
     if (row.hasBlock()) block(lines, row);
     for (const id of row.inputs) {
@@ -19,27 +18,17 @@ function fields(lines: mut<string[]>, row: Routine): void {
 }
 
 function block(lines: mut<string[]>, row: Routine): void {
-    lines.add("        private struct Slots {");
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
-        const slot = row.slots[i];
         if (!row.nativeSlots.has(i)) continue;
-        const name = typeName(slot.type);
-        const storage = slot.mode === "" ? name : `Address<${name}>`;
-        lines.add(`            internal ${storage} f${i};`);
-    }
-    for (const cell of row.cells) lines.add(`            internal ${typeName(cell.value)} storage${cell.key};`);
-    lines.add("        }");
-    lines.add("        private Owner slots = Owner.Create<Slots>();");
-    for (let i: uint32 = 0; i < row.slots.count; i += 1) {
         const slot = row.slots[i];
-        if (!row.nativeSlots.has(i)) continue;
         const name = typeName(slot.type);
-        const place = `slots.Data<Slots>().f${i}`;
-        const suffix = slot.mode === "" ? "" : ".Value";
-        if (slot.mode !== "") lines.add(`        internal ref Address<${name}> loan${i} => ref ${place};`);
-        lines.add(`        internal ref ${name} v${i} => ref ${place}${suffix};`);
+        if (slot.mode === "") lines.add(`        internal ${name} v${i};`);
+        else {
+            lines.add(`        internal Loan<${name}> loan${i};`);
+            lines.add(`        internal ref ${name} v${i} => ref loan${i}.Value;`);
+        }
     }
-    for (const cell of row.cells) lines.add(`        private ref ${typeName(cell.value)} storage${cell.key} => ref slots.Data<Slots>().storage${cell.key};`);
+    for (const cell of row.cells) lines.add(`        private Frame? storage${cell.key};`);
 }
 
 export function activation(lines: mut<string[]>, row: Routine, outcome: Type): void {
@@ -61,5 +50,4 @@ export function activation(lines: mut<string[]>, row: Routine, outcome: Type): v
     else if (row.iterator) lines.add(`        protected override global::System.Collections.Generic.IEnumerator<${row.result.item}> Produce()`);
     else lines.add(`        internal async global::System.Threading.Tasks.Task<${typeName(outcome)}> Execute()`);
     lines.add("        {");
-    if (row.hasBlock()) lines.add("        try {");
 }
