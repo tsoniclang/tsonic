@@ -486,7 +486,7 @@ Drop all unpublished files on failure. No endpoint escapes until the
 packet is complete. Null means would-block. EOF returns zero and no handles.
 Check prefix writes on a subslice, an exact fit and an untouched suffix.
 
-No pointer field survives the unsafe call scope. The writer must check
+No pointer field survives the operation or its backing allocation. The writer must check
 the nested, call-local iovec and control loans and distinguish a kernel
 read from a kernel write. Check simultaneous payload and rights, partial
 send, empty input, interruption, EOF, a retired right, truncated control
@@ -504,7 +504,7 @@ through system/host.linux(). A Darwin observation on Linux fails.
   requested priority after a successful set. Read the Linux mask from
   the [Umask field](https://man7.org/linux/man-pages/man2/umask.2.html)
   in /proc/self/status. On Darwin a read sets 0077 and immediately
-  restores the previous value in the same unsafe scope. This is a
+  immediately restores the previous value in a second acknowledged call. This is a
   platform difference. Concurrent creation can observe the temporary
   mask. It excludes group and other permissions but can relax owner
   bits of a stricter mask. The operation is not atomic across threads.
@@ -557,3 +557,32 @@ lease. options.ts handles the typed option operation on that borrowed
 descriptor. It owns the native option sizes, keys and conversions.
 The demand check must find all thirteen functions in the contract
 module without following re-exports.
+
+## S2. Projected calls in process, files, sockets and workers
+
+Convert ArgsOs, VarsOs and ReadDir explicitly with sequence(). Project
+PathBuf via as_path() and OsString via as_os_str() before reading text.
+Preserve the selected UTF-8 policy. Give CString.new the UTF-8 byte list
+without a terminator. Propagate its interior-zero error before the call.
+
+Use the actual target integer widths for mode and address family. On
+Linux the input widths are 32 and 16. On Darwin they are 16 and 8.
+Only the nine permission bits enter umask. Pass name bytes with a
+checked length into the Unix address array without assuming signed
+c_char. Type the large bounds at 64 bits before comparison or arithmetic.
+
+Each unsafe arrow acknowledges one projected operation. Keep the control
+flow, tests, ownership and cleanup in ordinary source. Use separate
+calls to set and restore the Darwin mask with no intervening work.
+A pre_exec callback acknowledges setsid and dup2 individually. Preserve
+the previous restriction on post-fork operations. A native record or
+pointer output stays inside its backing owner's lifetime. Only its
+projected use may cross into the next checked call. Copy account and
+address data before buffer growth or release. On every exit retire the
+resolver, interface or processor allocation in finally. The check of
+these loans, platform branches and native throws remains required in
+the compiler. A single expression does not itself establish safety.
+
+Check the import graph, projection shapes, long bounds, empty and
+non-ASCII input, embedded zeros, targets with distinct alias widths,
+group lookups, short worker reads and failed cleanup.
