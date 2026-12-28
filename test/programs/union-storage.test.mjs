@@ -476,6 +476,7 @@ export async function main():Task<void> { const a = await nested(); if (a!==6) t
 `);
     assert.match(code, / = Ready\d+\(\);/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
+    assert.doesNotMatch(code, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
 });
 
 test("R7 R12 keep function, argument and local spelling and pass scalar literals directly", () => {

@@ -77,6 +77,7 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
     const row: borrow<Routine> = cx.row;
     const item: borrow<Statement> = row.nodes[index];
     if (is<Line>(item)) { map.site = item; return; }
+    if (is<Storage>(item) && item.slots.count === 0) { block(cx, lines, map, item.body, at); return; }
     if (is<Loop>(item)) { loop(cx, lines, map, item, at); return; }
     if (is<Switch>(item)) { cases(cx, lines, map, item, at); return; }
     const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
