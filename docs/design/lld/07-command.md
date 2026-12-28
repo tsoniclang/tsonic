@@ -266,3 +266,42 @@ The command fixture without runtime metadata keeps its own count.
 Collecting a provider does not make it reachable in emitted code.
 Verify the native file output and the set of imported packages after
 this check, then install and run the packed program separately.
+
+### 8.6. Shared language inputs and character values
+
+The shared command applies `autoImport` per package. Omission selects
+`lang:defaults`, an empty list selects nothing and an explicit list
+replaces the defaults. A host-created project begins each explicit list
+once, even when it is empty. The frontend resolves `lang:` imports.
+The JavaScript reader never searches the filesystem for them. Native
+fixed enum members require no new JavaScript binding. Keep the existing
+attribute check for every selected subject, including parameters of
+methods and constructors. A library marker still fails at its site.
+
+Represent `kindChar` (48) with a distinct plain scalar shape whose
+JavaScript form is number. Its value is one Unicode scalar. Store it
+in four bytes in plain memory. Constants use the low word. Zero-filled
+arrays start at U+0000. Compare numbers and switch on their exact values.
+A string step yields one scalar and advances past the entire code point.
+Preserve the distinction from a position, whose code can be null.
+A public `.d.ts` spells `char` as `number`. A JavaScript caller supplies
+a scalar in 0 through 0x10ffff outside the surrogate range.
+
+Read `.code` as the same value. For `.code8` and `.code16` evaluate the
+input once. Above 127 or 65535 respectively raise `ConversionRange`
+at the operation through the usual failure path, including cleanup.
+Return the unchanged value otherwise. The shared checker owns literal
+validity and known width errors.
+
+The shared plan registers package and source folders with `packagePaths`.
+Use the exact file that collection resolved inside the source folder.
+Read its adjacent `.d.ts` and use the same reader identity for the emitted
+import, including the installed-package lookup of part 6 `8. Reject a
+demanded declaration with no binding. A filename match never selects an
+implementation. Runtime roles remain separate. For the first compiler
+build, bind the compiler host inputs explicitly to the verified platform
+and the command reader. Use the ordinary reader for installed dependencies.
+
+Exercise non-BMP iteration, constants, storage, selection and width failures
+through cleanup, the public type, package import settings, parameter markers,
+explicit JavaScript sources and library clients in the same run.

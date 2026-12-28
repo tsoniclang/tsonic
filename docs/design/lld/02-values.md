@@ -45,6 +45,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | integers up to 32 bits, floats, an index | number | the same |
 | `int64`, `uint64` | bigint | the same |
 | boolean, text | the same | the same |
+| char | number containing a Unicode scalar, four bytes in plain memory ([part 7 §8.6](07-command.md#86-shared-language-inputs-and-character-values)) | number |
 | absence | `null` | `null` or `undefined` |
 | class | private class or plain data, with the written fields in layout order | a class with a constructor |
 | record type | the same, with the fields in the order of the type. Both are an `ObjectShape` in layout/model/shape. | an object literal |

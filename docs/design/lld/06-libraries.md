@@ -416,7 +416,7 @@ It is used for every call and wherever the program uses the function as a value.
 
 ## 8. Native files
 
-For a provider attached to `render.ts` the native file is `render.mjs` beside it, or in the place that `native` in `tsonic.json` names. Each function has the export with its name. Overloads share one export. The rules are in `render.rules.json` ([part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md), section 4).
+A selected Tsonic source imports a JavaScript file by relative path with its `.js` extension. Its adjacent `.d.ts` supplies the ordinary TypeScript declaration. Apply the same reader as for an installed module. See [part 7 §8.6](07-command.md#86-shared-language-inputs-and-character-values).
 
 **The exports.** For selected native files resolve the requested binding statically from parsed modules. Follow explicit re-exports first, then star exports excluding default. Track module and name to terminate cycles. Merge identical defining bindings. Report missing files, ambiguity and missing exports with `JS_PROVIDER` at the declaration before output. An opaque provider still has its declared contract. Never execute a provider, a project file or a package to inspect its exports.
 
@@ -427,7 +427,7 @@ For a re-export of a built-in such as `export { Agent as NativeAgent } from "htt
 | File | Import |
 | --- | --- |
 | of the package itself | the path from the folder of the output |
-| of an installed library, and Node finds it by the name of the npm package and its path there from the folder of the output | this name: `@tsonic/node-js/src/process.mjs` |
+| of an installed library, and Node finds it by the name of the npm package and its path there from the folder of the output | this name: `@tsonic/node-js/src/process/host.js` |
 | of another installed library: one inside of another library, or one whose `exports` leave the file out | the path from the folder of the output. Such an output works where it was built, and not when it is installed elsewhere. |
 
 `named` gets the files of all libraries at once and asks Node: one new process in the folder of the output, or in the first folder above it that is there, calls `import.meta.resolve` with each name. This function asks from its own module, and a text that Node evaluates is a module of the current folder. The process starts without `NODE_OPTIONS` and without the options of the one that builds, so only the default conditions count. The real path of what it finds has to be the file. `require.resolve` has other conditions, and the lookup of TypeScript, which the reader uses for described packages ([section 7](#7-links-and-calls)), prefers types.
