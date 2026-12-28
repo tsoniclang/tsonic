@@ -104,15 +104,15 @@ export function resourceDefinitions(resources, info) {
     return lines.join("\n");
 }
 
-export function tokenClass(type, retire) {
+export function tokenClass(type, local, retire) {
     const release = type.implicit ? [] : [
-        "    @drop",
+        "    @" + local("drop"),
         "    release(this: mut<" + type.label + ">): void {",
         "        " + retire + "(this);",
         "    }"
     ];
     return [
-        "export class " + type.label + (type.implicit ? " implements ImplicitlyCopyable" : "") + " {",
+        "export class " + type.label + (type.implicit ? " implements " + local("ImplicitlyCopyable") : "") + " {",
         "    readonly slot: uint64;",
         "    readonly turn: uint64;",
         "    constructor(slot: uint64, turn: uint64) {",

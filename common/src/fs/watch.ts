@@ -4,7 +4,7 @@ import { Mutex } from "lang:threads";
 import { close, type Endpoint } from "platform:io";
 import { readyWhile } from "../executor/broker";
 import { uncaught } from "../tasks";
-import { Watch as Source, watchOpen, watchNext } from "platform:fs/watch";
+import { type Watch as Source, watchOpen, watchNext } from "platform:fs/watch";
 import { checkPath } from "./validate";
 
 export type Observation = { kind: string, name: string };

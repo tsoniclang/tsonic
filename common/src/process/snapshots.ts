@@ -1,5 +1,5 @@
 import {
-    Account, accountDetails as lookup, CpuSample, nativeCpus, Interfaces, networkSnapshot as interfaces
+    type Account, accountDetails as lookup, type CpuSample, nativeCpus, type Interfaces, networkSnapshot as interfaces
 } from "platform:os";
 import { identityNumber } from "platform:process";
 import { linux } from "platform:system/host";

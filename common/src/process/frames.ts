@@ -1,4 +1,4 @@
-import { Endpoint, close } from "platform:io";
+import { type Endpoint, close } from "platform:io";
 import { write } from "../io";
 import { receiveHandles, sendHandles } from "platform:worker_threads/native";
 

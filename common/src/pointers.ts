@@ -1,7 +1,7 @@
 import { Plain } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
-import { Pointer, heapAllocate, freeBlock, copyPrefix } from "platform:pointers";
+import { type Pointer, heapAllocate, freeBlock, copyPrefix } from "platform:pointers";
 export { Pointer } from "platform:pointers";
 
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;

@@ -1,9 +1,9 @@
 import { Mutex } from "lang:threads";
 import { now } from "platform:clock";
-import { Endpoint, close, waitReady } from "platform:io";
+import { type Endpoint, close, waitReady } from "platform:io";
 import { ready, readyWhile } from "../executor/broker";
 import { read, write } from "../io";
-import { Launch, Handle, signalChild, reapChild } from "platform:child_process/system";
+import { type Launch, type Handle, signalChild, reapChild } from "platform:child_process/system";
 
 // The first three bits and indices are stdin, stdout, stderr. The fourth is exit.
 export class ChildIO {

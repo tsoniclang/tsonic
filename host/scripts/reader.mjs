@@ -97,6 +97,7 @@ export class Reader {
 
 function ticketReader(info, guarded) {
     const imports = [
+        'import { unsafe } from "lang:unsafe";',
         'import { Reader, invalid, storage } from "./reader";',
         'import { take, release' + (guarded ? ", finish" : "") + ' } from "./tickets";',
         'import { unsigned } from "./fixed";',
@@ -207,7 +208,7 @@ function reader(row, index, context, retirement) {
     const args = row.inputs.flatMap(input => argument(input, lines, context));
     args.push(reply + ".slice(0)", String(row.capacity));
     lines.push("// Stable initialized ranges have exact counts. Each writable range and the fresh reply are exclusive.");
-    lines.push("const " + local("status") + " = unsafe(() => " + local("entry" + index) + "(" + args.join(", ") + "));");
+    lines.push("const " + local("status") + " = " + local("unsafe") + "(() => " + local("entry" + index) + "(" + args.join(", ") + "));");
     const { result } = row;
     lines.push(...(decodeResult(result, context)));
     const body = row.fallible && !retirement ? lines : [
@@ -226,6 +227,12 @@ function automatic(row) {
     return owner?.kind === "resource" && owner.retire === row.key && !owner.implicit;
 }
 
+function languageImport(local, name, module) {
+    const binding = local(name);
+    const selected = binding === name ? name : name + " as " + binding;
+    return 'import { ' + selected + ' } from "lang:' + module + '";';
+}
+
 function tokenModule(resources, operations) {
     const local = privateNames([...resources.map(r => r.label),
         ...operations.filter(automatic).map(row => row.inputs[0].name)]);
@@ -233,9 +240,10 @@ function tokenModule(resources, operations) {
     const methods = [];
     const imports = [];
     const imported = name => name === local(name) ? name : name + " as " + local(name);
+    if (resources.some(type => type.implicit)) imports.push(languageImport(local, "ImplicitlyCopyable", "capabilities"));
     for (const type of resources) {
         if (type.implicit) {
-            classes.push(tokenClass(type));
+            classes.push(tokenClass(type, local));
             continue;
         }
         const index = operations.findIndex(row => row.key === type.retire);
@@ -243,9 +251,11 @@ function tokenModule(resources, operations) {
         const group = "./group" + Math.floor(index / 12);
         imports.push('import { ' + imported("entry" + index) + ' } from "' + group + '";');
         methods.push(reader(operations[index], index, { local }, name));
-        classes.push(tokenClass(type, name));
+        classes.push(tokenClass(type, local, name));
     }
     if (methods.length) imports.push(
+        languageImport(local, "drop", "classes"),
+        languageImport(local, "unsafe", "unsafe"),
         'import { ' + imported("padding") + ' } from "./fixed";',
         'import { ' + imported("stop") + ' } from "./failure";',
         'import { ' + imported("unexpected") + ' } from "./response";', "");
@@ -306,6 +316,7 @@ function moduleText(rows, wire, resources, support) {
     const header = [...imports].map(([name, bindings]) =>
         'import { ' + [...new Set(bindings)].map(name === "handles" ? value => value : imported).join(", ") +
         ' } from "' + wire + name + '";');
+    if (rows.some(([, row]) => !automatic(row))) header.unshift(languageImport(local, "unsafe", "unsafe"));
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }
 

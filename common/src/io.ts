@@ -1,4 +1,4 @@
-import { Endpoint, read as readPort, write as writePort } from "platform:io";
+import { type Endpoint, read as readPort, write as writePort } from "platform:io";
 import { hostFailure } from "./host-failure";
 import { BrokenPipe, WouldBlock } from "./failure";
 

@@ -1,6 +1,6 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
-import { Endpoint, Lease, acquire, descriptor, same } from "platform:io";
+import { type Endpoint, type Lease, acquire, descriptor, same } from "platform:io";
 import { slot } from "platform:loop";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";

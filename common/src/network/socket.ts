@@ -1,7 +1,7 @@
 import { ImplicitlyCopyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
 import { slot } from "platform:loop";
-import { Endpoint, close, waitReady } from "platform:io";
+import { type Endpoint, close, waitReady } from "platform:io";
 import { ready } from "../executor/broker";
 import { uncaught } from "../tasks";
 import { read, write, wouldBlock } from "../io";
@@ -9,10 +9,7 @@ import {
     open, bind, listen, connect, finishConnect, accept, name, halfClose, datagramPeer,
     receive, send, setOption, bufferSize
 } from "platform:network/socket";
-import {
-    Address, Packet, Option, TimeToLive, Membership, Reuse, IPv6Only, BufferSize,
-    KeepAlive, NoDelay, ResetOnClose, Broadcast, MulticastLoopback
-} from "platform:network/types";
+import type { Address, Packet, Option, TimeToLive, Membership } from "platform:network/types";
 
 export {
     Packet, TimeToLive, Membership, Reuse, IPv6Only, BufferSize,

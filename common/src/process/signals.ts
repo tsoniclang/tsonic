@@ -1,6 +1,6 @@
 import { Mutex, Atomic } from "lang:threads";
 import { slot } from "platform:loop";
-import { Endpoint, close } from "platform:io";
+import { type Endpoint, close } from "platform:io";
 import { signalSource, releaseSignal as restore } from "platform:process";
 import { nativeCode } from "./native-code";
 
