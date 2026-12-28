@@ -1,5 +1,6 @@
 import { EventSubscription } from "../events";
-import { emitUncaught, uncaught, watchSource } from "../events/transport";
+import { emitUncaught, uncaught } from "../events/transport";
+import { background } from "common:tasks";
 import { basename, resolve } from "../path";
 import { setImmediate } from "../timers/promises";
 import { Watch, type Observation } from "common:fs/watch";
@@ -50,7 +51,7 @@ async function receive(owner: owned<Weak<Source>>, watch: owned<Watch>): Task<vo
 export function startWatchNative(path: string, persistent: boolean, recursive: boolean): FSWatcherHandle {
     const watch = open(path, recursive, persistent);
     const handle = new FSWatcherHandle(copy(watch));
-    watchSource(receive(handle.source.weak(), move(watch)));
+    background(receive(handle.source.weak(), move(watch)));
     return move(handle);
 }
 
