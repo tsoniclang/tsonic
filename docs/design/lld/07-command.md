@@ -305,3 +305,30 @@ and the command reader. Use the ordinary reader for installed dependencies.
 Exercise non-BMP iteration, constants, storage, selection and width failures
 through cleanup, the public type, package import settings, parameter markers,
 explicit JavaScript sources and library clients in the same run.
+
+### 8.7. Inputs of the installed command build
+
+Keep the private host assignments of section 6 across installation.
+The program that packages the command writes its explicit source to host
+map in the private package.json field tsonicCompilerHosts. The only
+roles are the compiler platform and the command reader. Use the same
+commandSources entries as the first build. Never derive an implementation
+from the spelling of a file, an external id or an adjacent file.
+
+The first build records the private bindings in dist/compiler/hosts.json.
+Record the checked declaration's source, name and operation id, the role,
+the exact source and rules fingerprint and the native link steps. Use the
+declaring class, constructor and receiver facts supplied by the frontend.
+Use those same steps for the first build. The installed reader admits a
+mapping only for the project, with that same source, rules, operation and
+role. Resolve the host in the installed compiler itself. Track these inputs
+with the other files of the reader. An ordinary program gets no new
+native path setting. A missing assignment still fails at its use.
+
+At declaration boundaries in part 6 section 5 a slice can be a direct
+borrowed parameter. A nullable arm must have a size. Use the held list
+type for that arm in all input positions, including setters and callbacks.
+Keep the same element conversions, absence and ownership. Exercise both
+values and absence in the same run as the installed self-build and the
+module clients. The fixtures import Atomic and Unknown from their
+respective language modules.
