@@ -121,6 +121,27 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     return new Method("__init__", conventionMake, self, new Routine(parameters, new Outcome(null, null), body, false, null));
 }
 
+// §36.1. Only a consuming receiver can hand off fields of the whole object.
+function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
+    const object = link.tree.expressions.add(receiver);
+    let inputs = new IdList<Parameter>();
+    let statements = new IdList<Statement>();
+    const count = fieldRun(link.program, type).count;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const row = fieldAt(link.program, type, i);
+        const binding = link.tree.bindings.add(new Binding(null));
+        const form = contentType(link, row.type, row.content);
+        inputs.append(link.tree.parameters.add(new Parameter(conventionMake, binding, form)));
+        const target = reference(link.tree, binding);
+        const place = member(link.tree, object, fieldName(link.program, type, row.name));
+        const value = row.content.owned() ? movedOut(link, row.type, place) : place;
+        statements.append(link.tree.addStatement(new Assign(target, value)));
+    }
+    const body = link.tree.block(statements);
+    const parameters = link.tree.parameters.run(inputs);
+    return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(null, null), body, false, null));
+}
+
 // The struct of a class or a record, with its constructors and its release.
 export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
     const binding = link.struct(type);
@@ -132,6 +153,11 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     let methods = new IdList<Method>();
     for (let next = link.names.constructors.first(type); next !== null; next = link.names.constructors.after(next)) {
         const method = making(link, program, layout, next, type);
+        methods.append(link.tree.methods.add(method));
+    }
+    const transfer = link.names.methods.transfer(type);
+    if (transfer !== null) {
+        const method = unpacking(link, type, transfer);
         methods.append(link.tree.methods.add(method));
     }
     for (let i = link.names.methods.first(type); i !== 0; i = link.names.methods.after(i)) {

@@ -148,8 +148,11 @@ export class Layout {
 
     // §32.3. A cell can hand off a whole, acyclic payload to its checked end.
     sharedCell(program: Program, payload: TypeId): boolean {
-        return this.releasing.requiresPlan(payload) && this.releasing.group(payload) === null
-            && (ownStruct(program, payload) || insideOf(program, payload) !== null) && !this.nativeShared(program, payload);
+        if (!this.releasing.requiresPlan(payload) || this.releasing.group(payload) !== null || this.nativeShared(program, payload)) return false;
+        if (ownStruct(program, payload)) return true;
+        // §36.1. A closed step cannot consume a container parameterized by the cell's origin.
+        if (this.steps.at(payload) !== null && (this.reads(payload) || this.changes(payload))) return false;
+        return insideOf(program, payload) !== null;
     }
 
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }

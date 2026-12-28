@@ -17,10 +17,11 @@ import { runtimeEndgap, runtimeFirstpart, runtimeForget, runtimeSecondpart, runt
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { operatorGreater } from "../../tree/operator.js";
-import { Evaluate } from "../../tree/statement.js";
+import { Binding } from "../../tree/binding.js";
+import { Evaluate, Variable } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2, runtimeCalls } from "../adapters/apply.js";
 import { maybeValue } from "../values/arm.js";
-import { binary, type ExpressionId, integer, list } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, list, member, reference } from "../frame/expression.js";
 import { type Frame, literal, Result } from "../frame/frame.js";
 import { counted, viewed } from "../adapters/view.js";
 import { deviceSplit } from "../adapters/slice.js";
@@ -37,24 +38,48 @@ function typeOf(source: Source, value: Taken): TypeId {
     return source.slot(value).type;
 }
 
-// Native field moves suffice for complete, ordinary decompositions. A planned end still owns the shell.
+// The consuming method initializes every output before any slot is used.
+function transfer(frame: mut<Frame>, source: Source, variables: Variables, operation: Unpack, object: ExpressionId, name: string): void {
+    const callee = member(frame.link.tree, object, name);
+    let outputs = new IdList<Expression>();
+    for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
+        const slot = source.slot(source.code.body.at(operation.parts, i));
+        const type = contentType(frame.link, slot.type, slot.content);
+        const binding = frame.link.tree.bindings.add(new Binding(null));
+        frame.statement(new Variable(binding, type, null));
+        outputs.append(reference(frame.link.tree, binding));
+    }
+    const call = invoke(frame.link.tree, callee, outputs);
+    frame.statement(new Evaluate(call, true));
+    for (let i: uint32 = 0; i < operation.parts.count; i += 1) {
+        const slot = source.code.body.at(operation.parts, i);
+        const row = source.slot(slot);
+        const place = outputs.at(i);
+        const part = row.content.owned() ? movedOut(frame.link, row.type, place) : place;
+        give(frame, source, variables, slot, new Result(part, false));
+    }
+}
+
+// Plain fields are reads. A separate release plan still owns the shell.
 function fields(frame: mut<Frame>, source: Source, variables: Variables, operation: Unpack): void {
     const type = typeOf(source, operation.value);
     const form = valueType(frame.link, type);
     const value = taken(frame, source, operation.value);
+    const name = frame.link.gpu.device === null ? frame.link.names.methods.transfer(type) : null;
+    if (name !== null) return transfer(frame, source, variables, operation, value, name);
     const object = frame.keep(value, form);
     // A register-passable callable is read by value. Its enclosing planned
     // record still has to be consumed once its parts have been handed off.
-    const planned = frame.link.layout.releasing.has(type);
+    let empties = frame.link.layout.releasing.has(type);
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
         const slot = source.code.body.at(operation.parts, position);
         const spot = field(frame.link, source, new Spot(object, type, ownedPassing), position);
         const moves = spot.content.owned() && !still(source.program, spot.type);
-        let part = spot.value;
-        if (moves) part = planned ? runtimeCall(frame.link, runtimeTakefrom, spot.value) : movedOut(frame.link, spot.type, spot.value);
+        if (moves) empties = true;
+        const part = moves ? runtimeCall(frame.link, runtimeTakefrom, spot.value) : spot.value;
         give(frame, source, variables, slot, new Result(part, false));
     }
-    if (!planned) return;
+    if (!empties) return;
     const gone = movedOut(frame.link, type, object);
     const end = runtimeCall(frame.link, runtimeForget, gone);
     frame.statement(new Evaluate(end, true));

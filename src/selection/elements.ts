@@ -10,6 +10,7 @@ import { Borrow, Pin } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { CallableConstant, type Constant, ScalarConstant } from "@core/storage/constant";
+import { Unpack } from "@core/operations/parts";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { ElementStep, TargetStep } from "@core/storage/place";
 import { InputSlot, isLocal, isTemporary, type Slot, type SlotId } from "@core/storage/slot";
@@ -190,6 +191,7 @@ export class ElementCalls {
     private indirect: PairIndex;
     private variants: PairIndex;
     private regular: Uint32Vector;
+    private unpacked: Uint32Vector;
 
     constructor(program: Program, order: OutputOrder, names: mut<TakenNames>, hosts: HostInstances) {
         this.forms = createList<ElementVariant>();
@@ -199,6 +201,7 @@ export class ElementCalls {
         this.indirect = new PairIndex();
         this.variants = new PairIndex();
         this.regular = zeros(program.instances());
+        this.unpacked = zeros(program.types.count());
         for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
             this.visit(program, order, order.bodies.at(i), names, hosts);
         }
@@ -208,6 +211,8 @@ export class ElementCalls {
             if (is<CallableConstant>(value) && is<Id<InstanceKey>>(value.target)) this.regular.replace(value.target.position, 1);
         }
     }
+
+    unpacks(type: TypeId): boolean { return this.unpacked.at(type.position) !== 0; }
 
     private visit(this: mut<ElementCalls>, program: Program, order: OutputOrder, body: uint32, names: mut<TakenNames>, hosts: HostInstances): void {
         const code: borrow<Verified> = order.selection.bodies.code(program, body);
@@ -219,6 +224,7 @@ export class ElementCalls {
         let counts: Uint32Vector | null = null;
         for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
             const call = rows.row(op).operation;
+            if (is<Unpack>(call)) this.unpacked.replace(rows.slot(call.value).type.position, 1);
             if (!is<Call>(call)) continue;
             const target = call.target;
             if (is<ValueTarget>(target) && target.known === null && !ordinary && call.inputs.count === 2) {

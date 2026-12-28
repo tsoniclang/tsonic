@@ -10,9 +10,10 @@ import { appendRow, createList, type List, rowAt } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldName, fieldRun } from "../layout/class.js";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { fieldAt, fieldName, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
+import { plainType } from "../layout/shape.js";
 import type { ElementCalls } from "./elements.js";
 import type { OutputOrder } from "./exports.js";
 import type { HostInstances } from "./kernels.js";
@@ -50,15 +51,32 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
     return owner;
 }
 
+function reserveFields(program: Program, names: mut<TakenNames>, type: TypeId): void {
+    const count = fieldRun(program, type).count;
+    for (let k: uint32 = 0; k < count; k += 1) names.take(type.position, fieldName(program, type, fieldAt(program, type, k).name));
+}
+
+function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
+    if (!ownStruct(program, type) || layout.releasing.has(type) || layout.reads(type) || layout.changes(type)) return false;
+    const count = fieldRun(program, type).count;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field = fieldAt(program, type, i);
+        if (field.content.owned() && !plainType(program, field.type)) return true;
+    }
+    return false;
+}
+
 export class Methods {
     private heads: Uint32Vector;
     private next: Uint32Vector;
     private names: List<string | null>;
+    private transfers: List<string | null>;
 
     constructor(program: Program, order: OutputOrder, layout: Layout, structs: OutputStructs, variants: HostInstances, elements: ElementCalls) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
+        this.transfers = createList<string | null>();
         const blocked = separate(program);
         let names = new TakenNames();
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
@@ -75,15 +93,22 @@ export class Methods {
                 names.take(group, "release");
                 names.take(group, "copy");
                 names.take(group, "Error");
-                const count = fieldRun(program, type).count;
-                for (let k: uint32 = 0; k < count; k += 1) names.take(group, fieldName(program, type, fieldAt(program, type, k).name));
+                reserveFields(program, names, type);
             }
             this.next.replace(i, this.heads.at(group));
             this.heads.replace(group, i + 1);
             appendRow<string | null>(this.names, names.free(group, program.instance(id).name));
         }
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (elements.unpacks(type) && needsTransfer(program, layout, type)) {
+                if (this.heads.at(i) === 0) reserveFields(program, names, type);
+                appendRow<string | null>(this.transfers, names.free(i, "unpack"));
+            } else appendRow<string | null>(this.transfers, null);
+        }
     }
 
+    transfer(type: TypeId): string | null { return rowAt(this.transfers, type.position); }
     name(id: InstanceId): string | null { return rowAt(this.names, id.position); }
     first(type: TypeId): uint32 { return this.heads.at(type.position); }
     after(i: uint32): uint32 { return this.next.at(i - 1); }
