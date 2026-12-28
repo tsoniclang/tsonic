@@ -141,6 +141,11 @@ execution rules of part 9 sections 6 and 7. Select an ordinary native
 module and export. Use the checked parameter to determine the calling
 convention. Neither the package name nor the declared spelling confers
 a privilege. There is no compiler operation number for these calls.
+For an explicit native import, `binds` preserves the reader identity
+in the checked external id. Use that id for the ordinary native link.
+In the command and direct emission, inspect the checked bound on each
+written input, skipping the receiver. Use the same refusal and demand
+site in both paths, before any lookup of an unavailable operation.
 
 For Fresh pass the ordinary synchronous callback without retaining it.
 The provider invokes it once with a new opaque group and propagates
