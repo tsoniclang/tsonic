@@ -75,3 +75,11 @@ Shared part 0, Traversal, gives one private source, the first request in a round
 * An arm, request result or pending error whose presence was established on the selected edge uses `value()` to keep it and `take()` to consume it. Preserve the existing check and its position. A present outer item may contain an absent value. Native presence checks never stand in for a source branch or its failure route.
 
 The native tree has a distinct iteration statement with binding, view and body. Its printer only spells the statement. The writer owns the decision and the binding of the verified projection. Tests exercise direct, nested, mutable-local, early-exit and optional reads.
+
+## 4. Fixed functions (4)
+
+Part 0 publishes the called body and the supplier at an end. A direct call with no environment needs only its routine. The variable plan already excludes those callee reads and ends. After all other reads are known it may omit the empty build and its initial installation together. Require an empty capture list, one direct producer to installation edge, an unused whole local and no displaced value. A bare unread construction needs no installation. Run all edge actions in either case. Never erase argument work, a replacement end, the filling of a returned value or construction of a real environment.
+
+A function type needed only for checking a direct call has no physical descriptor. The module linker records first use of each callable type while it assigns native bindings. Root the common declarations at actual uses in program and frame modules, exported aliases, native suppliers, public types, other stored types and end steps. Writing a descriptor can require another one through its signature. Follow those uses once per type, including cycles. Numbering of indirect calls and selected routines is unchanged. Omit an empty common module. No test of printed text participates in selection.
+
+Output checks distinguish a local direct call from a function that leaves the body. A producer passed to unknown code must still supply its full value.

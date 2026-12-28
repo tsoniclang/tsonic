@@ -170,7 +170,7 @@ InstanceId calls the emitted routine. SlotTarget indexes the first input's deliv
 
 ## 6. Function values
 
-An unread local whose unique supplier has no environment needs no native binding or physical end. Keep any effects of evaluation and projected flag changes. An unknown supplier keeps the full obligation.
+[Fixed functions](../lowering.md#4-fixed-functions-4) need no binding, descriptor construction, disposal or declaration when the only uses are direct calls and vacuous ends. Keep any effects of evaluation and projected flag changes. An unknown supplier keeps the full obligation.
 
 A closed example without outside suppliers uses a dispatch number and an environment pointer. The example number is private.
 
