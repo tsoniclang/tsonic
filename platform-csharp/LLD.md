@@ -225,3 +225,28 @@ the checked Plain representation of T, including its stride. Use a
 single pointer type for those operations and the address, view and edit
 runtime keys. Preserve all explicit unsafe preconditions. No implicit
 pinning of arbitrary managed values or hand-written native bridge.
+
+### 8.1. Closed pointer operations
+
+Use the same opaque, non-sendable, non-shareable address role as the
+three range operations in [the pointer design](../pointers/docs/design.md).
+The six platform operations also need the physical element layout.
+Describe them by checked roles on declarations. Proposed additional
+keys are pointer.Pointer, pointer.offset, pointer.read, pointer.write,
+pointer.heapAllocate, pointer.freeBlock and pointer.copyPrefix. Require
+the shared role schema to admit these before binding. Do not infer
+authority from the role text or signature alone.
+
+For explicit raw uses only, the target needs the byte stride and alignment
+of the actual closed representation. Allocate a stable suitably aligned
+block or report failure, with no allocation for zero. Use NativeMemory
+only for a proven unmanaged representation. A flat address supports
+element offset, a complete load and a complete store. Transfer the
+initialized prefix between disjoint blocks. Match allocation and release.
+Neither Memory<T> on its own nor a handle to an ordinary movable object
+can satisfy the language's stationarity rule. A source already managed
+must stay at one physical location through all aliases and calls.
+Descriptor elements with references and addresses obtained from movable
+storage need a separate proof before admission. No unchecked cast, copy
+on address acquisition, temporary pin or handwritten bridge qualifies.
+These declarations do not supply that proof.
