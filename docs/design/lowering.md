@@ -461,3 +461,20 @@ takes the separate checked path of §24.2.
 Check a forwarded report and both native forms. Verify that the
 generated module exposes both overloads under the same name, and
 that an unrelated binding cannot join them.
+
+### 24.4. Installed command
+
+Use the shared failure plan from part 21 §6 and part 24 §2. The
+command borrows plan.failure for selection and output. A direct caller
+supplies the same checked object with the output options. An absent
+plan registers no provider. Resolve no export, shape or kind order in
+the writer. Use the plan's factory for registration, its report and
+detail ids for construction, and kind(i) for ordinal i below count().
+Only reached requests activate the fault module. Check that the reached
+provider agrees with the plan before emitting the first file.
+
+Select the program once. Use that selection for the checked archive
+requests in §23.2 and for output. If the shared command refuses an
+archive or the installation, do not emit a build command. Test the
+installed wrapper with the service fixture, including an unused symbol,
+a missing archive and a private factory with the wrong module.
