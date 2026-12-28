@@ -595,3 +595,14 @@ Before publication reject any remaining file in the package payload.
 ## Node declarations for the JavaScript reader
 
 Ship one external `node-types/<short name>.d.ts` per built-in imported by Tsonic. For example `fs/promises` uses `node-types/fs/promises.d.ts`. JavaScript LLD 6 resolves them within this package. Public `node:fs` still denotes the Tsonic module. Use only the [Node 26.13.1 API](https://nodejs.org/dist/v26.13.1/docs/api/) signatures in use. Share types by relative import. Keep handles opaque where only platform code operates on them. Preserve options, nullability and promise delivery. The structure check matches files and exports against imports, checks types and package contents and refuses every external dependency in the manifest and lock, including transitive, development and declaration packages.
+
+### Provider dependencies
+
+Use the shared test/architecture/js-dependencies.mjs in libs for the
+Node and global providers. Require exactly @tsonic/common at the same
+version for the Address declaration. Verify both manifests, the sibling
+lock link and the four matching first-party platform dependencies in
+the locked common entry. Reject any other dependency or lock entry,
+including dev, optional, bundled and peer dependencies. Continue to
+check every built-in declaration and the package-specific structure
+checker digest. The Node checker also validates node-types.

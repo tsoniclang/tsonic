@@ -483,3 +483,11 @@ File.blob returns a view of the same immutable bytes. Use that view
 for the single Blob.prepare call when FormData receives a File. Keep
 the file name separately. A File needs no second prepare operation.
 Do not read the body or copy its bytes to pass the native Blob.
+
+### Redirect policy before host fetch
+
+After checking the initial scheme, reject a no-cors request whose
+redirect policy is manual or error with `fetch failed`. This check
+belongs before the first host request. A Node release may accept a
+manual redirect here. Only the internal hops of a follow request
+can adapt that mode. Check both refusals and the allowed follow case.
