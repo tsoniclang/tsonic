@@ -8,7 +8,7 @@ import { type Bound, through } from "@core/operations/compute";
 import type { Split } from "@core/operations/split";
 import type { Slot } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
-import { type ListAction, type SliceAction, Append, AppendOwned, Pop, Push, Insert, Remove, Resize } from "@core/operations/machine";
+import { ListAction, type SliceAction, Append, AppendOwned, Pop, Push, Insert, Remove, Resize } from "@core/operations/machine";
 import { sequenceType, storage, movableOnly } from "../../layout/shape.js";
 import { armTag, absence } from "../../layout/union.js";
 import { DefaultValue, CollectionCall, localLiteral, OptionalElement, Reference } from "../../tree/expression.js";
@@ -22,12 +22,12 @@ import { operand, whole } from "../slots/operand.js";
 
 export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction | SliceAction): Assign | null {
     const program: borrow<Program> = shapes.program;
-    const action = op.action;
+    const action = is<ListAction>(op) ? op.action : null;
     const source = rows.taken(rows.at(row.inputs, 0));
     if (!is<Id<Slot>>(source)) return null;
     const type = sequenceType(shapes, rows.slot(source).type);
     if (type === null) return null;
-    if (type.policy !== null && (is<Resize | Append>(action)) &&
+    if (type.policy !== null && is<Resize | Append>(action) &&
         movableOnly(shapes, program.types.argument(rows.slot(source).type, 0))) return null;
     if (is<Pop>(action)) {
         const slot = row.result;
