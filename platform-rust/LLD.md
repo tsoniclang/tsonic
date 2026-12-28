@@ -506,11 +506,7 @@ through system/host.linux(). A Darwin observation on Linux fails.
   cleared on this thread and capture it immediately on -1. Return the
   requested priority after a successful set. Read the Linux mask from
   the [Umask field](https://man7.org/linux/man-pages/man2/umask.2.html)
-  in /proc/self/status. On Darwin a read sets 0077 and immediately
-  immediately restores the previous value in a second acknowledged call. This is a
-  platform difference. Concurrent creation can observe the temporary
-  mask. It excludes group and other permissions but can relax owner
-  bits of a stricter mask. The operation is not atomic across threads.
+  in /proc/self/status. Follow §S1.2 for the lock and macOS behavior.
 * Use getpwuid_r for the account and getpwnam_r or getgrnam_r for
   name lookup. Retry ERANGE with a larger live buffer. Reject a null
   result on success as an unknown account. Copy the name, home and
@@ -616,11 +612,10 @@ ordering before sigaction. A failed syscall returns its OS error.
 In process.ts validate 0 < number < 128 before indexing or calling
 install. The OS rejects uncatchable numbers. In process/signals.ts
 serialize registration with a process slot and mutex. Keep
-one slot per number. Create its pipe on first use. Keep both ends
+one slot per number. Create a UnixStream pair on first use. Keep both ends
 nonblocking, close-on-exec and live until process exit. No write can
-reach a recycled descriptor. Reject a second owner with EBUSY. Use
-descriptor/duplicate.ts for the same close-on-exec duplicate as child
-launch. Drain the duplicate to WouldBlock, retrying interruptions.
+reach a recycled descriptor. Reject a second owner with EBUSY.
+Clone the reader and drain it on the registering thread under §S4.6.
 Only then install. Record ownership only on success.
 
 The endpoint adopts File or SignalSource. A signal lease borrows the
@@ -630,7 +625,7 @@ release restores the previous disposition and frees the slot, in that
 order, under the same lock. A restoration error propagates and leaves
 the slot busy. The permanent reader is never offered as an endpoint.
 
-A full pipe already contains a wake. Repeated notifications can coalesce.
+A full stream already contains a wake. Repeated notifications can coalesce.
 A handler entered before restoration can finish after the next drain
 and wake a later subscription to the same signal. Check invalid numbers,
 two distinct signals, duplicate ownership, last release with a live read,
@@ -641,7 +636,7 @@ Darwin execution still require integration checks.
 ### S4.1. Finish the last signal owner
 
 Construct slots with an empty channel and a clear busy flag in the
-constructor. Destructure the new pipe before moving either end. The
+constructor. Keep both ends together in the permanent channel. The
 endpoint takes the whole source on adoption. Its final retirement path
 must call `move(source).release()` once after the last claim. This is
 an owned @finish operation because sigaction can fail. A throwing @drop
@@ -707,7 +702,7 @@ successful construction. Serialize initialization across executors.
 Do not release that reference on executor exit. A module-level runtime
 constructor is invalid. Use a private signal table type and a private
 Darwin host type so no other caller can select either slot by accident.
-The former owns the mutex and permanent pipe ends. The latter keeps one
+The former owns the mutex and permanent stream ends. The latter keeps one
 Mach host port for the VM snapshot and per-processor tick counts. Keep
 sysctl for physical memory, boot time, processor model and frequency.
 Verify runtime selection and the lifetime across two executors.
@@ -842,3 +837,18 @@ on the bounded suffix and require UTF-8. Refuse absence of a terminator,
 an outside pointer or missing name or directory. Preserve the existing
 null or empty shell rule. Check numeric and named lookup, retry, a
 missing account, mismatch and the first and last possible terminator.
+
+### S1.2. File creation mask
+
+Use one process.slot mutex with a private payload type for the Tsonic
+getter and setter. Hold it from before reading or replacing the mask
+through the final restore so a reader cannot lose another Tsonic
+caller's update. Linux reads /proc/self/status without mutation.
+
+On macOS a read sets 0077 and immediately restores the previous value.
+Foreign code creating a file concurrently can observe 0077. The lock
+covers only callers of our getter and setter. The temporary value
+excludes group and other permissions but may allow owner bits blocked
+by a stricter mask. Keep both calls adjacent with no allocation or
+fallible work between them. Check concurrent reads and replacements
+in isolation. Check the native macOS operation on that host.
