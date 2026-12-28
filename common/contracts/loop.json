@@ -1,14 +1,14 @@
 {
     "slot": {
         "typeParameters": ["T"],
-        "inputs": [{"name": "create", "type": "() => T", "mode": "owned", "escapes": false, "calls": true}],
+        "inputs": [{"name": "create", "type": "() => T", "mode": "owned", "escapes": false}],
         "result": "Shared<T>",
         "fails": true,
         "reenters": true,
-        "thread": "any",
+        "thread": "program",
         "requires": "nothing",
-        "reason": "Only the executor can bind one state to a closed nominal type for its own lifetime.",
-        "behavior": "Call create only when absent. Reject recursive construction and publish only on success. Return the same shared state until the executor releases the slot.",
+        "reason": "Only the executor owns program-local state and its retirement.",
+        "behavior": "One slot per closed nominal T per executor. Run create only for an empty slot. Reject reentrant creation. Clear a failed initialization. Return a shared copy and retire the stored owner with the executor.",
         "demand": "common/src/process/status.ts#slot"
     }
 }
