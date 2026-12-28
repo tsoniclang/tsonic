@@ -113,3 +113,36 @@ Use one ordinary `{ value: x }` handle for an unobserved local Shared. Copy the 
 ## 30. Imports
 
 Group named imports with the same module request and attributes at their first occurrence. The current link emits named requests with no attributes. Preserve the order of first requests and the order of names within each request. Keep all distinct local bindings, aliases and live imports, including a named default. Leave reexports and incompatible requests separate. For example two requests for `a` and `b as c` from m give `import { a, b as c } from "m"`. Assign names in module scope as before. The printer can join adjacent equal requests. It must never reorder them.
+
+## 22. Union tests
+
+Use the form of each closed arm in [part 2](lld/02-values.md#4-absence-and-unions). For `int32 | null` test against null. For `string | int32` use `typeof`. For an object alongside null and a third kind, exclude null before testing for an object. Keep tags for collisions such as two numbers, two bigint types, two objects or two callable types. Unknown can contain null. Preserve its box even beside absence. A narrower or wider view uses the conversion of part 2. Never choose a different form from the current value alone.
+
+## 24. Modular arithmetic
+
+Only a wrapping 64-bit sum or difference may absorb the final reduction of a nested wrapping sum, difference or product of the same domain. Require P24 placement inside that operand and an unnamed, unobserved temporary. For `a * b + c` use `BigInt.asIntN(64, a * b + c)` on signed inputs. Unsigned inputs use asUintN. These operations preserve congruence modulo 2⁶⁴. A product always takes reduced inputs. The magnitude of a partial sum of n products is less than n times 2¹²⁸. Do not grow intermediates by successive multiplies. Reduce before a shift, division, remainder, comparison, checked operation, conversion, storage or any other use. Keep all operand and check order.
+
+## 25. Language errors
+
+An in-place check invokes its throwing fault helper once. For example `if (i >= xs.length) bounds("Index", site, start, end)`. Keep `throw e` for a value, including a saved final failure. Retain handler selection, foreign conversion, source attribution, unread-result loss and the order of ends in [part 4](lld/04-functions.md#11-errors). A later failing end replaces the earlier failure.
+
+## 31. Native access
+
+| JavaScript form | Selection or access | Limits |
+| --- | --- | --- |
+| Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uint32Array | Compiler for crossing atomics and Uint8Array for bytes | Ordinary fixed typed storage missing except bytes. Clamped stores would change results. |
+| Float16Array, Float32Array, Float64Array | Compiler for fixed float16 | Fixed typed f32 and f64 missing. Bfloat16 requires explicit bits. |
+| BigInt64Array, BigUint64Array | Compiler for crossing atomics | General fixed typed storage missing. Reads return bigint. |
+| Stable object keys | Compiler for records and reserved fields | No physical offset guarantee. |
+| Indexed for and for…of | User writes either. Compiler indexes arrays and loans. | Retain the bounds of the actual view. |
+| new Array(n), new Uint8Array(n) | User fixed arrays and byte reserve. Compiler for exact builds. | Keep logical length separate from capacity. |
+| Map, Set | User and compiler | Keep entries for borrowed locations. Insertion status can need a probe. |
+| s += x, parts.join("") | User and compiler | Preserve conversion and formatting. |
+| bytes.subarray(i, j) | Compiler for byte boundaries. User slices. | A view shares storage. Copy for independent ownership. General typed views missing. |
+| Atomics, SharedArrayBuffer | User Shared, Atomic and Mutex. Compiler for crossing storage. | General raw buffer and full Atomics API missing. |
+| Worker | User via node:worker_threads | Separate heaps. Include delivery and startup cost. |
+| DataView | Compiler for shared payloads and numeric bits | General user view missing. Preserve endianness and range. |
+| structuredClone and transfer | User clone via js:globals copy and worker port transfer | General native clone and buffer transfer missing. Require explicit ownership and no surviving alias upon detachment. |
+| WebAssembly | General binding missing | Separate module, memory and call boundary. SIMD library lanes alone give no instruction guarantee. |
+| Generators and callbacks | User and compiler | A retained pull iterator cannot become a push callback. |
+| await | User and compiler | Await of an already resolved promise still takes a microtask. |

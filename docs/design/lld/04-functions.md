@@ -252,7 +252,7 @@ Unpack uses local bindings in layout order, even for ignored owners. UnpackList 
 
 ## 11. Errors
 
-Throw the same Error subclass for a check and for builtError. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to P0 “Language faults”. Keep origin and span outside the message. `if (i >= n) throw bounds(op, site, start, end)` gives exactly “The index is out of range”.
+Apply [lowering §25](../lowering.md#25-language-errors). Throw the same Error subclass for a check and for builtError. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to P0 “Language faults”. Keep origin and span outside the message. `if (i >= n) bounds(op, site, start, end)` gives exactly “The index is out of range”.
 
 Capture a foreign error at synchronous receipt or the delivering `await` (part 5). `errorFrom` returns a Failure unchanged. Otherwise take the provider text with `toWellFormed()` once and make a new Failure. Never retain a mutable foreign message as the record. Preserve delivered errors through callbacks, ends and rethrows. `builtErrorText` reads only message.
 
@@ -264,7 +264,7 @@ Use P0 “Scalar operations” in operand order. Never reassociate. Use separate
 | --- | --- |
 | Int8, Int16, Int32 | sign extension, including `x \| 0` at 32 bits |
 | UInt8, UInt16, UInt32 | masks, `x >>> 0` at 32 bits |
-| Int64, UInt64 | bigint with `BigInt.asIntN` or `BigInt.asUintN` |
+| Int64, UInt64 | [Modular chains](../lowering.md#24-modular-arithmetic) use bigint with `BigInt.asIntN` or `BigInt.asUintN` |
 | Float16, BFloat16, Float32, Float64 | binary16 rounding, rounded high 16 bits of binary32 with sticky bits retained, binary32 rounding, native number respectively |
 | Add, Subtract, Multiply | `+`, `-`, `*`. Use `Math.imul` for a low 32-bit product. |
 | Divide, Remainder, Power | truncated division, `%`, exponentiation by squaring for integers. Native `/`, `%`, `**` for floats. |
