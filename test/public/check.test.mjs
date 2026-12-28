@@ -278,7 +278,11 @@ test("a nonempty callback statement needs a time on an input or a result place",
             }
             for (const words of [["never"], ["during", "repeated"], ["overlapping", "later"]]) assert.ok(row(words, true).program);
             assert.ok(row(["during", "foreign"]).program);
-            assert.deepEqual(row(["during", "foreign"], true).diagnostics.map(d => d.code), ["LINK10"]);
+            const used = row(["during", "foreign"], true);
+            // Part 9 checks a single owned operation at the transfer. A returned function has no such proof.
+            if (input) assert.ok(used.program);
+            else assert.deepEqual(used.diagnostics.map(d => d.code), ["LINK10"]);
+            assert.deepEqual(row(["during", "repeated", "foreign"], true).diagnostics.map(d => d.code), ["LINK10"]);
         }
     }
 });
@@ -398,4 +402,41 @@ test("an owned argument containing a loan needs escapes only if the result depen
     assert.deepEqual(take("owned<View>", "result").diagnostics.map(d => d.code), ["EXTERNAL02"]);
     assert.deepEqual(take("View").diagnostics.map(d => d.code), ["EXTERNAL02"]);
     assert.ok(take("View", "no").program);
+});
+
+test("throw converts only the native error identified by a reader, with the ordinary ownership checks", () => {
+    function native(body, evidence = true) {
+        return described('import { Failure as Fault, last } from "io"; export function run(): void { ' + body + ' }', p => {
+            api.mapModule(p, "app", "io", "sys", "io");
+            api.describeModule(p, "sys", "io", "io", "1");
+            api.declareType(p, "F", "Failure", "io::Error", "export declare class Failure");
+            api.stateFact(p, "F", "whole", 0, "category", "owner");
+            api.stateFact(p, "F", "whole", 0, "release", "platform");
+            if (evidence) api.stateFact(p, "F", "whole", 0, "nativeError", "yes");
+            api.declareItem(p, "L", "last", "last", "export declare function last(): Failure;");
+            api.stateFact(p, "L", "whole", 0, "fails", "no");
+            api.stateFact(p, "L", "whole", 0, "reenters", "no");
+            api.stateThread(p, "L", "any", 0);
+            api.stateRequires(p, "L", "whole", 0, "nothing", null);
+        });
+    }
+    for (const body of ["throw last();", "const e: Fault = last(); throw move(e);",
+        "try { throw last(); } catch (error) { throw move(error); }"]) {
+        const result = native(body);
+        assert.ok(result.program, JSON.stringify([body, result.issue, result.diagnostics]));
+    }
+    assert.deepEqual(native("throw last();", false).diagnostics.map(d => d.code), ["BODY02"]);
+    assert.deepEqual(native("const e = last(); throw e;").diagnostics.map(d => d.code), ["BODY04"]);
+    assert.deepEqual(native("const e: Error = last(); throw move(e);").diagnostics.map(d => d.code), ["BODY02"]);
+});
+
+test("source rules cannot claim a native error identity", () => {
+    const source = "export declare class Failure implements ImplicitlyCopyable {}";
+    const result = described(source, p => {
+        api.nameItems(p, "app", "entry.ts", source);
+        api.nameItem(p, "Failure", "f");
+        api.stateFact(p, "f", "whole", 0, "category", "handle");
+        api.stateFact(p, "f", "whole", 0, "nativeError", "yes");
+    });
+    assert.deepEqual(result.diagnostics.map(d => d.code), ["EXTERNAL02"]);
 });

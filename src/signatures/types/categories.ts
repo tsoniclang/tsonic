@@ -10,7 +10,7 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, Identity, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
+import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, Identity, NativeError, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import { Constructor, Contract, Field } from "../../syntax/nodes/declaration.js";
@@ -34,13 +34,16 @@ export class ClassRule implements ImplicitlyCopyable {
     readonly device: DeviceClass | null;
     readonly runtime: string | null;
 
-    constructor(category: Category, identity: boolean, equality: boolean, finish: boolean, device: DeviceClass | null, runtime: string | null) {
-        this.runtime = runtime;
-        this.device = device;
+    readonly nativeError: boolean;
+
+    constructor(category: Category, facts: Stated) {
+        this.runtime = facts.runtime;
+        this.device = facts.device ? new DeviceClass(facts.encoded, facts.feature) : null;
         this.category = category;
-        this.identity = identity;
-        this.equality = equality;
-        this.finish = finish;
+        this.identity = facts.identity;
+        this.equality = facts.equality;
+        this.finish = facts.release !== null && facts.release.finish;
+        this.nativeError = facts.nativeError;
     }
 
     // One name for something of the platform, or a copy of all of it.
@@ -53,6 +56,7 @@ function stated(syntax: Syntax, node: NodeId): boolean { return !syntax.outlined
 
 // What is stated about the class as a whole.
 class Stated {
+    nativeError: boolean;
     runtime: string | null;
     feature: string | null;
     device: boolean;
@@ -63,6 +67,7 @@ class Stated {
     release: Released | null;
 
     constructor(item: Item) {
+        this.nativeError = false;
         this.runtime = null;
         this.feature = null;
         this.device = false;
@@ -78,6 +83,7 @@ class Stated {
                 if (fact.name === "deviceFeature") this.feature = fact.value;
                 if (fact.name === "encoded") this.encoded = fact.value === "yes";
             }
+            else if (is<NativeError>(fact)) this.nativeError = true;
             else if (is<RuntimeRole>(fact)) this.runtime = fact.key;
             else if (is<Category>(fact)) this.category = fact;
             else if (is<Identity>(fact)) this.identity = fact.possible;
@@ -99,8 +105,7 @@ export function ruleOf(bindings: Bindings, owner: DeclarationId): ClassRule | nu
     const facts = new Stated(syntax.items.at(position));
     const category = facts.category;
     if (category === null) return null;
-    return new ClassRule(category, facts.identity, facts.equality, facts.release !== null && facts.release.finish,
-        facts.device ? new DeviceClass(facts.encoded, facts.feature) : null, facts.runtime);
+    return new ClassRule(category, facts);
 }
 
 // The statements about the class and its head agree. Its members have rules of their own.
@@ -126,6 +131,8 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
     }
     const facts = new Stated(item);
     const category = facts.category;
+    if (facts.nativeError && (!syntax.fileOf(node).parsed.unit().described() || facts.device
+        || facts.runtime !== null || (facts.release !== null && facts.release.finish))) fits = false;
     if ((facts.encoded || facts.feature !== null) && !facts.device) fits = false;
     if (category === null) fits = false;
     else {

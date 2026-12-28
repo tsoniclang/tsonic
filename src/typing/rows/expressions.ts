@@ -567,9 +567,13 @@ export class Awaiting implements ImplicitlyCopyable {
 }
 
 export class ErrorValue implements ImplicitlyCopyable {
-    readonly text: ExpressionId;
+    readonly source: ExpressionId;
+    readonly native: boolean;
 
-    constructor(text: ExpressionId) { this.text = text; }
+    constructor(source: ExpressionId, native: boolean) {
+        this.source = source;
+        this.native = native;
+    }
 }
 
 export class Faulty implements ImplicitlyCopyable {

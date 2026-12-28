@@ -217,7 +217,7 @@ class Expressions {
         else if (is<Conversion>(op)) this.push(Visit.value(op.operand, ownedPassing));
         else if (is<UnaryCalculation>(op)) this.push(Visit.value(op.operand, ownedPassing));
         else if (is<Negation>(op)) this.push(Visit.value(op.operand, ownedPassing));
-        else if (is<ErrorValue>(op)) this.push(Visit.value(op.text, ownedPassing));
+        else if (is<ErrorValue>(op)) this.push(Visit.value(op.source, ownedPassing));
         else if (is<Awaiting>(op)) this.push(Visit.value(op.task, ownedPassing));
         else if (is<Shown>(op)) this.push(Visit.value(op.source, visit.mode ?? ownedPassing));
         else if (is<ResourceCall>(op)) this.operands(frame, rows, op);
@@ -387,7 +387,7 @@ class Expressions {
         } else if (is<ResourceCall>(op)) {
             value = operate(frame, row, op, this.values);
         } else if (is<ErrorValue>(op)) {
-            value = createError(frame, row, popRow(this.values));
+            value = createError(frame, row, popRow(this.values), op.native);
         } else if (is<Shown>(op)) {
             value = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values));
         } else if (is<Tested>(op)) {

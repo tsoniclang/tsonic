@@ -215,7 +215,12 @@ export class Takes implements ImplicitlyCopyable {
     constructor(any: boolean) { this.any = any; }
 }
 
-export type ClassFact = Category | Identity | Equality | Crossing | Released;
+// Only a type head supplied by the platform reader can carry this evidence.
+export class NativeError implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type ClassFact = Category | Identity | Equality | Crossing | Released | NativeError;
 
 // One of the values that an input can have. An input without such a row takes every value.
 export class AllowedText implements ImplicitlyCopyable {
@@ -420,6 +425,7 @@ export function factNamed(name: string, value: string): Fact | null {
     if (name === "foreignSymbol") return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;
     if (name === "foreignArchive") return validLabel(value) ? new ForeignFact(name, value) : null;
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));
+    if (name === "nativeError") return value === "yes" ? new NativeError() : null;
     if (name === "runtime") return RuntimeRole.named(value);
     if (name === "callsThroughResult") return value === "none" ? new NoResultCalls() : null;
     if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") return markerFact(name, value);
@@ -496,6 +502,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<CallTime>(first)) return is<CallTime>(second) && (first.same(second) || first.same(calledNever) || second.same(calledNever));
     if (is<Requires>(first)) return is<Requires>(second);
     if (is<AnyThread | ProgramThread | InputThread>(first)) return is<AnyThread | ProgramThread | InputThread>(second);
+    if (is<NativeError>(first)) return is<NativeError>(second);
     if (is<Category>(first)) return is<Category>(second);
     if (is<Identity>(first)) return is<Identity>(second);
     if (is<Equality>(first)) return is<Equality>(second);

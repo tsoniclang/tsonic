@@ -63,6 +63,6 @@ export class NewError implements ImplicitlyCopyable {
         const input = this.input;
         if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)
             || !Grant.binding(ownedPassing, input.type).accepts(context, rows, value, reports)) return null;
-        return rows.expression(node, this.type, new ErrorValue(id));
+        return rows.expression(node, this.type, new ErrorValue(id, false));
     }
 }

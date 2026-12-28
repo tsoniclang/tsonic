@@ -123,6 +123,7 @@ export const builtShared = new BuiltIn("create Shared", familyResource, given, s
 export const builtAtomic = new BuiltIn("create Atomic", familyResource, given, storing);
 export const builtMutex = new BuiltIn("create Mutex", familyResource, given, storing);
 export const builtError = new BuiltIn("create Error", familyResource, given, harmless);
+export const builtNativeError = new BuiltIn("convert native error", familyResource, given, harmless);
 export const builtErrorText = new BuiltIn("error text", familyResource, reading, harmless);
 export const builtWeaken = new BuiltIn("weaken", familyResource, reading, harmless);
 export const builtUpgrade = new BuiltIn("upgrade", familyResource, reading, harmless);
