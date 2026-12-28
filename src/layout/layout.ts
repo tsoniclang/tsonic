@@ -14,6 +14,7 @@ import type { Program } from "@program/rows/program";
 import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
 import { kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { ownStruct } from "./class.js";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
@@ -139,6 +140,12 @@ export class Layout {
     // §32. Strong and weak handles must agree even when only a weak one is in scope.
     nativeShared(program: Program, payload: TypeId): boolean {
         return !this.releasing.has(payload) || (!this.releasing.throws(payload) && this.standaloneEnd(program, payload));
+    }
+
+    // §32.3. A cell can hand off a whole, acyclic payload to its checked end.
+    sharedCell(program: Program, payload: TypeId): boolean {
+        return this.releasing.requiresPlan(payload) && this.releasing.group(payload) === null
+            && ownStruct(program, payload) && !this.nativeShared(program, payload);
     }
 
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }

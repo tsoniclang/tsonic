@@ -2,7 +2,7 @@
 import type { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import { Error, type mut } from "@platform/core";
-import { kindBoolean } from "@types/domains/domains";
+import { kindBoolean, kindShared } from "@types/domains/domains";
 import { builtAtomic, builtErrorText, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade,
     builtWeaken } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
@@ -10,11 +10,12 @@ import { runtimeLendstate, runtimeLockmutex, type RuntimeName, runtimeUpgradewea
 import { intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { runtimeCall } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, reference, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { input, inputType, plainCall } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
-import { valueType } from "../types/typing.js";
+import { initialCell } from "../types/cell.js";
+import { upgradeName, valueType } from "../types/typing.js";
 
 // failure.text
 function errorText(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
@@ -27,9 +28,13 @@ function made(frame: mut<Frame>, source: Source, operation: Call): ExpressionId 
     const value = input(frame, source, operation, 0);
     const result = operation.result;
     if (result === null) throw new Error("Expected a result for a resource constructor");
-    const type = valueType(frame.link, source.slot(result).type);
+    const output = source.slot(result).type;
+    const type = valueType(frame.link, output);
     const callee = typeValue(frame.link.tree, type);
-    return invoke1(frame.link.tree, callee, value);
+    const payload = source.program.types.argument(output, 0);
+    const cell = source.program.types.kind(output).same(kindShared) && frame.link.layout.sharedCell(source.program, payload);
+    const item = cell ? initialCell(frame.link, payload, value) : value;
+    return invoke1(frame.link.tree, callee, item);
 }
 
 function truths(source: Source, payload: TypeId): boolean { return source.program.types.kind(payload).same(kindBoolean); }
@@ -85,6 +90,16 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
 export function resourceCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, built: BuiltIn): ExpressionId {
     if (built.same(builtWeaken) || built.same(builtUpgrade)) {
         const payload = source.program.types.argument(inputType(source, operation, 0), 0);
+        if (frame.link.layout.sharedCell(source.program, payload)) {
+            const handle = input(frame, source, operation, 0);
+            if (built.same(builtWeaken)) {
+                const pointer = member(frame.link.tree, handle, "cell");
+                return method0(frame.link.tree, pointer, "copy");
+            }
+            const binding = frame.link.common(upgradeName(payload));
+            const upgrade = reference(frame.link.tree, binding);
+            return invoke1(frame.link.tree, upgrade, handle);
+        }
         if (frame.link.layout.nativeShared(source.program, payload)) {
             const owner = input(frame, source, operation, 0);
             if (built.same(builtUpgrade)) return method0(frame.link.tree, owner, "try_upgrade");

@@ -33,6 +33,7 @@ import { writeFrames } from "./types/frames.js";
 import { Link, placeText } from "./frame/link.js";
 import { instanceBody } from "./routine.js";
 import { writeSequence } from "./types/sequence.js";
+import { writeCells } from "./types/cell.js";
 import { writeSteps } from "./releases/step.js";
 import { writeStruct } from "./types/struct.js";
 import { valueType } from "./types/typing.js";
@@ -181,6 +182,7 @@ export function emitTypes(program: Program, layout: Layout, names: OutputNames, 
         const type = names.structs.row(i).type;
         if (program.types.kind(type).same(kindCallable) && (descriptors.uses(type.position) || visible.at(type.position) !== 0)) link.struct(type);
     }
+    writeCells(link);
     if (layout.steps.any()) writeSteps(link);
     writeStructs(link, program, layout, names, null);
     return finished(move(link));

@@ -22,7 +22,7 @@ import { Evaluate, Handler, If, Inferred, jumpBreak, Protect, Return, type State
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { negated } from "../control/control.js";
-import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
+import { containerRelease, endCell, ending, hooked, released, releaseProducer, stepRelease, usesCell } from "./ending.js";
 import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, take, typeValue } from "../frame/expression.js";
 import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
@@ -196,6 +196,14 @@ function whole(step: mut<Step>): IdList<Statement> {
 
 // What the step of this type does.
 function content(step: mut<Step>): IdList<Statement> {
+    if (usesCell(step.link, step.type)) {
+        let result = new IdList<Statement>();
+        const place = step.place();
+        const value = runtimeCall(step.link, runtimeTakefrom, place);
+        const end = endCell(step.link, step.type, value, step.loop);
+        step.call(result, end);
+        return move(result);
+    }
     if (step.link.layout.releasing.whole(step.type)) return whole(step);
     if (step.link.program.types.kind(step.type).same(kindMutex)) return locked(step);
     if (dispatched(step.link.program.types.kind(step.type))) return hidden(step);
@@ -318,6 +326,11 @@ function entry(step: mut<Step>, held: ExpressionId, number: uint32): IdList<Stat
     let statements = new IdList<Statement>();
     const owner = still(step.link.program, step.type) ? held : take(step.link.tree, held);
     const inside = insideOf(step.link.program, step.type);
+    if (usesCell(step.link, step.type)) {
+        const end = endCell(step.link, step.type, owner, step.loop);
+        call(step.link, statements, end);
+        return move(statements);
+    }
     if (step.link.layout.releasing.whole(step.type)) {
         const end = runtimeCall(step.link, runtimeEndvalue, owner);
         call(step.link, statements, end);

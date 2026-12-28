@@ -406,3 +406,6 @@ export async function runJoined(outputs) {
     for (const row of rows) answers[row.i].push(results.get(row.position));
     return answers;
 }
+
+// The same pending turn used by single-program output checks.
+export { support as turnSupport };

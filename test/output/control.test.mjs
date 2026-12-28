@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { runMojo, scratch } from "../support/build.mjs";
+import { turnSupport } from "../support/join.mjs";
 import { projectsOf } from "../support/emission.mjs";
 
 function runOutput(files, label, program) {
@@ -888,4 +889,51 @@ export function main(): void {
     assert.match(code, /\.deinit_with\(Item\.release\)/);
     assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
     assert.equal(runOutput(files, "arc-last"), "");
+});
+
+test("weak upgrade stops before the last shared owner reports a failed end", () => {
+    const source = `
+import { record as note, notes } from "./boundary";
+import { later as tick } from "./turn";
+async function bad(): Task<void> {
+    try { await tick(); } finally { throw new Error("close"); }
+}
+class Item {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop close(this: mut<Item>): void {
+        note(this.id);
+        if (this.id === 42) { const t = bad(); }
+    }
+}
+function end(item: owned<Shared<Item>>): void {}
+export function main(): void {
+    const initial = new Shared<Item>(new Item(42));
+    const copyOfOwner = copy(initial);
+    const weak = initial.weak();
+    const other = copy(weak);
+    const last = other.upgrade();
+    if (last === null) throw new Error("lost item");
+    end(move(initial));
+    end(move(copyOfOwner));
+    if (last.value.id !== 42) throw new Error("bad item");
+    let failed = false;
+    try { end(move(last)); }
+    catch (e) {
+        if (e.message !== "close") throw move(e);
+        failed = true;
+    }
+    if (!failed) throw new Error("missing failure");
+    if (weak.upgrade() !== null || other.upgrade() !== null) throw new Error("survived");
+    const events = notes();
+    if (events.count !== 1 || events[0] !== 42) throw new Error("end count");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /ArcPointer\[SharedCell_\d+\]/);
+    assert.match(code, /\.compare_exchange\(expected, desired\)/);
+    assert.match(code, /\.fetch_sub\(1\) == 1/);
+    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared|stepshared|startshared)\b/);
+    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
 });

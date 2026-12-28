@@ -5,6 +5,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type Kind, kindArray, kindAsyncSequence, kindAtomic, kindBoolean, kindCallable, kindGuard, kindInterface, kindList, kindMap, kindMutex,
     kindSequence, kindSet, kindShared, kindTask, kindVoid, kindWeak } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { concat, decimal } from "../../platform/format.js";
 import { ownStruct } from "../../layout/class.js";
 import { loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
@@ -186,12 +187,33 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
     return typeOf2(link, intrinsicArray, inside, count);
 }
 
+export function cellType(link: mut<Link>, payload: TypeId): Id<Type> {
+    const name = link.common(concat("SharedCell_", decimal(payload.position)));
+    return link.plain(name);
+}
+
+export function cellPointer(link: mut<Link>, payload: TypeId): Id<Type> {
+    const cell = cellType(link, payload);
+    const name = link.library("std.memory", "ArcPointer");
+    return typeOf1(link, name, cell);
+}
+
+export function cellOwner(link: mut<Link>, payload: TypeId): Id<Type> {
+    const name = link.common(concat("SharedOwner_", decimal(payload.position)));
+    return link.plain(name);
+}
+
+export function upgradeName(payload: TypeId): string { return concat("upgrade_cell_", decimal(payload.position)); }
+
 function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindShared) || kind.same(kindWeak)) {
         if (link.layout.nativeShared(link.program, payload)) {
             const name = kind.same(kindShared) ? link.library("std.memory", "ArcPointer")
                 : link.library("std.memory.arc_pointer", "WeakPointer");
             return typeOf1(link, name, inside);
+        }
+        if (link.layout.sharedCell(link.program, payload)) {
+            return kind.same(kindShared) ? cellOwner(link, payload) : cellPointer(link, payload);
         }
         const crosses = link.layout.threads.atomic(payload);
         const atomic = link.plain(new TruthName(crosses));

@@ -42,6 +42,20 @@ function container(link: Link, type: TypeId): RuntimeName {
     return runtimeReleasemaybe;
 }
 
+export function usesCell(link: Link, type: TypeId): boolean {
+    return link.program.types.kind(type).same(kindShared)
+        && link.layout.sharedCell(link.program, link.program.types.argument(type, 0));
+}
+
+export function endCell(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
+    const payload = link.program.types.argument(type, 0);
+    if (link.layout.releaseLooped(payload)) {
+        if (loop === null) throw new Error("The shared payload needs the executor");
+        return method1(link.tree, value, "release", loop);
+    }
+    return method0(link.tree, value, "release");
+}
+
 // The call that ends a value with a planned release. `value` is moved into it.
 export function released(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
     return releaseCall(link, type, value, loop, false);
@@ -49,6 +63,7 @@ export function released(link: mut<Link>, type: TypeId, value: ExpressionId, loo
 
 // A field retains the origins of its struct through each take from a mutex.
 function releaseCall(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null, field: boolean): ExpressionId {
+    if (usesCell(link, type)) return endCell(link, type, value, loop);
     if (link.layout.releasing.whole(type)) return runtimeCall(link, runtimeEndvalue, value);
     const looped = link.layout.releaseLooped(type);
     const step = link.layout.steps.at(type);

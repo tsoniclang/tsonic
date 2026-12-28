@@ -193,6 +193,13 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
 function payload(link: mut<Link>, source: Source, spot: Spot, type: TypeId): Spot {
     const kind = source.program.types.kind(spot.type);
     if (kind.same(kindShared)) {
+        if (link.layout.sharedCell(link.program, type)) {
+            const handle = member(link.tree, spot.value, "cell");
+            const pointer = method0(link.tree, handle, "ptr");
+            const cell = load(link.tree, pointer, false);
+            const field = member(link.tree, cell, "item");
+            return new Spot(method0(link.tree, field, "value"), type, ownedPassing);
+        }
         const pointer = link.layout.nativeShared(link.program, type) ? method0(link.tree, spot.value, "ptr")
             : runtimeCall(link, runtimeSharedvalue, spot.value);
         return new Spot(load(link.tree, pointer, false), type, ownedPassing);
