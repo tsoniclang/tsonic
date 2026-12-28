@@ -12,7 +12,7 @@ export function walker(out: mut<Writer>, tree: Tree, row: Routine): void {
     const item = row.result.inner;
     if (item === null) throw new Error("Missing item of a direct traversal");
     out.line();
-    out.text("pub(crate) struct Walk_");
+    out.text("#[allow(non_camel_case_types)] pub(crate) struct Walk_");
     out.text(row.item.worker);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {

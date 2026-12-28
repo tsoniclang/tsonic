@@ -55,6 +55,11 @@ export class Tree {
     transfers: Rows<Resume>;
     private targets: Uint32Vector;
     private active: Uint32Vector;
+    private consumerExits: PairIndex;
+
+    consumerExit(row: Visit): boolean {
+        return this.consumerExits.lookup(row.request.source.position, row.loop.label) !== null;
+    }
 
     enter(this: mut<Tree>, index: uint32): void { this.active.append(index); }
     leave(this: mut<Tree>): uint32 { return this.active.pop(); }
@@ -230,6 +235,7 @@ export class Tree {
         this.relay = null;
         this.active = new Uint32Vector(0xffff_ffff);
         this.labels = new PairIndex();
+        this.consumerExits = new PairIndex();
         this.targets = new Uint32Vector(0xffff_ffff);
         this.transfers = new Rows<Resume>();
         this.localKeys = new Uint32Vector(0xffff_ffff);
@@ -287,6 +293,8 @@ export class Tree {
             const label = statement.label;
             if (statement.target === "break 'outer") {
                 if (this.directLoop === label + 1) return this.statements.add(localJump(label, true));
+                const source = this.walking();
+                if (source !== null) this.consumerExits.insert(source, label, 1);
                 this.exits.replace(label, 1);
             } else if (statement.target === "break 'step") {
                 if (this.directLoop === label + 1) return this.statements.add(localJump(label, false));

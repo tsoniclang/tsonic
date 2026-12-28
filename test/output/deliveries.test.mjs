@@ -82,7 +82,7 @@ export function run(): Task<int32> {
 });
 
 test("a private call keeps a failure from release at the end of its scope", () => {
-    const { project, types } = checked(`
+    const { project, types, code } = checked(`
 function* numbers(fail: owned<boolean>): Sequence<int32> {
     try { yield 2; yield 3; }
     finally { if (fail) throw new Error("end"); }
@@ -95,6 +95,8 @@ export function main(): void {
     try { read((): int32 => 4); } catch (error) { return; }
     throw new Error("missed release");
 }`);
+    assert.doesNotMatch(code, /ControlFlow::Break\(\(0u32,/);
+    assert.match(code, /ControlFlow::Continue\(\(\)\)\s*\}\) \{/);
     assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
     run(project);
 });
