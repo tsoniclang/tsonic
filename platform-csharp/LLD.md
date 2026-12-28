@@ -549,3 +549,54 @@ a join action exactly once. Reserve a slot before calling Start. Dispose
 the group synchronously on both exits. Use Mutex<T>.Condition() to
 make a WaitSet and Guard<T>.Wait to park. The provider never needs to
 know the implementation of a protected cell or callable environment.
+
+## 16. Platform files under the public contracts
+
+Part 16 §8 and the writer contract govern these bindings. Each public
+declaration selects its native implementation by an explicit import.
+No compiler recognition by source name. Use ordinary references and
+typed fields. Keep policy and user ends in ets. No platform finalizer
+or GC reachability test decides a language end.
+
+* Allocation.cs stores one T in a stable class. Its read returns a
+  readonly ref. Identity compares the allocations. Exclusive final
+  release clears the field and transfers T back to ets, including a
+  zero-sized value. The last owner runs the selected end.
+* Threads.cs uses a non-reentrant grant over System.Threading.Lock.
+  Return false on reentry. Each WaitSet uses its own monitor. Enroll
+  before releasing the grant, release the monitor as the wait begins,
+  and reacquire the grant outside that monitor even on interruption.
+  A notification never becomes a permit. Keep ScopeBody and BoundedJob
+  for region joins. Detached jobs require a package retirement path.
+* WordAccess.cs supplies the full memory fence and safe layout queries.
+  Keep volatile access in the raw source using Volatile at the exact
+  integer width. Use the existing U3 proof for a naturally aligned live
+  stationary mapping with rights for that width. Only pointer operations
+  may import the raw file. An allocator must check size and stride,
+  preserve its unique deallocator, retain all loan origins and admit no
+  address after retirement.
+* Loop.cs owns storage for a selected scope and closed type. Serialize
+  creation, detect recursion, retry failed construction and clone
+  outside the registry lock. The package supplies clone, end, scope
+  identity and retirement. Timer.cs supplies monotonic waiting to the
+  selected registration. Cancellation must revoke delivery and preserve
+  referenced work. Do not synthesize scope or registration metadata.
+* Io.cs owns an accepted Socket or SafeFileHandle. Seal acquisition on
+  close and dispose after the final lease. Hold a SafeHandle reference
+  until every descriptor use finishes. Keep socket and file access
+  under the lease. The existing service owns descriptor polling.
+* Diagnostics.cs reads a checked exception message and managed stack
+  and performs terminal failure. The selected host and claim services
+  retain native identity and exclusive offer state. Interop.cs clones
+  a host claim by retaining its managed object, never by cloning its
+  contents. A host resource with an observable end requires an explicit
+  release contract.
+* Text.cs exposes UTF-16 length, scalar-at-offset, exact unit slices and
+  scalar construction. Interior and end offsets yield absence. Reject
+  non-scalar boundaries. Search, traversal and case policy stay in ets.
+* Hash.cs publishes one process key from RandomNumberGenerator through
+  CLR type initialization. The map owns hashing and collision policy.
+
+Only a complete header with the necessary ownership and effect evidence
+can switch to its new companion. Keep the existing service paths until
+the shared producer and its selected inputs are published.
