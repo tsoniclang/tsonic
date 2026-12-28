@@ -30,7 +30,37 @@ test("a package is checked, built, and the printed line builds its program", () 
     assert.ok(manifest.files.includes("start.mojo"));
     const source = "dist/mojo/tsonic_runtime", output = join(at, "out/mojo/tsonic_runtime");
     assert.deepEqual(readdirSync(output).sort(), readdirSync(source).sort());
-    for (const name of readdirSync(source)) assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
+    for (const name of readdirSync(source)) {
+        if (name !== "fault.mojo") assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
+    }
+    const fault = readFileSync(join(output, "fault.mojo"), "utf8");
+    assert.match(fault, /import Problem\b/);
+    assert.match(fault, /return problem\(/);
+    assert.equal(manifest.files.filter(name => name === "tsonic_runtime/fault.mojo").length, 1);
+});
+
+test("only the active system needs a native name", () => {
+    const at = placed("system-choice", "test/command/hello", []);
+    writeFileSync(join(at, "src/platform.ts"), "export declare function linux(): boolean;\n");
+    writeFileSync(join(at, "src/platform.rules.json"), JSON.stringify({
+        linux: { runtime: "target.linux", fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] }
+    }));
+    const check = negative => {
+        const body = [
+            'import { linux } from "./platform";',
+            'import { absentOnThisSystem } from "std.math";',
+            'export function main(): void {',
+            '    if (' + (negative ? "!" : "") + 'linux()) absentOnThisSystem();',
+            '}'
+        ];
+        writeFileSync(join(at, "src/main.ts"), body.join("\n"));
+        return run(at, "check");
+    };
+    const inactive = check(process.platform === "linux");
+    assert.equal(inactive.code, 0, inactive.errors);
+    const active = check(process.platform !== "linux");
+    assert.equal(active.code, 1, active.errors);
+    assert.match(active.errors, /absentOnThisSystem/);
 });
 
 test("new writes only Tsonic files and points to manual setup", () => {

@@ -1,7 +1,6 @@
 // The functions and structs of Mojo behind the declarations without a body, as links of the backend.
 // Not here: the comparison of one declaration (`libraries/native`), whether each function has one link (`src/selection/links`).
 // Design: LLD 07 section 4, LLD 06 sections 7 and 8.
-import { arch, platform } from "node:os";
 import { appendRow, createList, List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
@@ -57,13 +56,13 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
             const foreign = external.rules.effects.foreign;
             if (foreign !== null) {
                 // The build line targets the current CPU. One verified real path can supply several symbols.
-                const system = archiveSystem();
-                if (system === null) {
+                const linux = plan.linux;
+                if (linux === null) {
                     output.refuseAt(at.instance, at.source, at.start, code, "No archive target for this Mojo installation");
                     return [];
                 }
                 const owner = program.module(external.module).packageInstance;
-                const path = output.archive(owner, foreign.archive, system, foreign.symbol);
+                const path = output.archive(owner, foreign.archive, linux ? "linux" : "macos", foreign.symbol);
                 if (path === null) return [];
                 options.links.archive(key);
                 if (!included.has(path)) { included.add(path); archives.add(path); }
@@ -77,14 +76,6 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
         if (output.refusals.count > 0) return [];
     }
     return move(archives);
-}
-
-function archiveSystem(): string | null {
-    const target = platform();
-    const cpu = arch();
-    if (target === "linux" && cpu === "x64") return "linux";
-    if (target === "darwin" && cpu === "arm64") return "macos";
-    return null;
 }
 
 // The native files of one package, as `mojo doc` describes them.

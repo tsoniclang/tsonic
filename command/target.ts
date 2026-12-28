@@ -12,6 +12,7 @@ import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
+import { arch, platform } from "node:os";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createOptions, selectName } from "../src/index";
@@ -40,6 +41,10 @@ export class Mojo implements Target {
     ending(): string { return ".mojo"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Mojo>, own: mut<Fields>, plan: mut<Plan>): void {
+        const system = platform();
+        const cpu = arch();
+        if (system === "linux" && cpu === "x64") plan.system("linux");
+        else if (system === "darwin" && cpu === "arm64") plan.system("macos");
         plan.runtime("@tsonic/mojo");
         readExports(own, plan);
     }

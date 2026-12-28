@@ -58,8 +58,25 @@ function fixture(root, library) {
     }
 }
 
+// Model the private dependency of an installed wrapper without adding it to the user's package.
+function privateRuntime(folder) {
+    const wrapper = join(folder, "node_modules/@tsonic/mojo");
+    if (existsSync(join(wrapper, "package.json"))) return;
+    const runtime = join(wrapper, "node_modules/diagnostics");
+    mkdirSync(join(runtime, "src"), { recursive: true });
+    const failure = { module: "private:report", factory: "problem" };
+    writeFileSync(join(wrapper, "package.json"), JSON.stringify({
+        name: "@tsonic/mojo", dependencies: { diagnostics: "1.0.0" },
+        tsonic: { target: "mojo", runtime: { package: "diagnostics", failure } }
+    }));
+    writeFileSync(join(runtime, "package.json"), JSON.stringify({ name: "diagnostics", version: "1.0.0" }));
+    writeFileSync(join(runtime, "tsonic.json"), JSON.stringify({ name: "private:", targets: ["mojo"] }));
+    cpSync(join(import.meta.dirname, "../command/report.ts"), join(runtime, "src/report.ts"));
+}
+
 export function environment(folder, packages = [], { manifest = true, env = process.env } = {}) {
     const tool = compiler(env);
+    privateRuntime(folder);
     const root = join(folder, ".pixi/envs/default"), libraries = join(root, "lib/mojo");
     for (const path of [join(root, "bin"), libraries, join(root, "conda-meta")]) mkdirSync(path, { recursive: true });
     writeFileSync(join(root, "bin/mojo"), `#!/bin/sh\nexec "${tool}" "$@"\n`);
