@@ -992,12 +992,13 @@ Check missing, negative and distinct ordered values.
 
 ### Claiming an uncaught report
 
-Use one private claim(error: Error): Error | null in common:host-failure.
-Read the original report for this delivery. If already offered, return
-null. Otherwise mark it before user code and return a complete owned
-marked report. Preserve text, place, detail and the distinction between
-absent and zero native codes. No callback, failure or escaped loan.
-The target supplies only access to this representation. The registry
-and loop decide whom to call. An already offered owned escape passes
-straight to failure. A repeated borrowed notice does nothing. Mark a
-replacement from a failing listener too, without calling it back.
+Use one private claim(error: mut<Error>): boolean in common:host-failure.
+The catcher owns the report for this delivery. Claim borrows it
+exclusively. Return false if already offered. Otherwise mark it before
+user code and return true. Preserve text, place, detail and the
+distinction between absent and zero native codes in that same report.
+No copy, callback, failure or escaping loan. The registry alone offers
+the owned report. On refusal or an earlier offer, propagate it. Mark
+a replacement from a failing listener too, without calling it back.
+The owner loop catches that final failure and keeps it through exit.
+Bind only the checked entry points. No borrowed listener adapter.
