@@ -361,6 +361,43 @@ test("the system can exclude a whole native request and the rest of a block afte
     }
 });
 
+test("system selection sees a parameter only inside its own function", () => {
+    const project = withSystem(`import { absent } from "x:c";
+export function first(os: () => boolean): boolean { return os(); }
+export function second(): void { if (!os()) absent(); }`);
+    open(project);
+    assert.equal(api.activeModules(project, true).state, "complete");
+    const checked = api.checkSource(project);
+    assert.ok(checked.program, JSON.stringify([checked.issue, codes(checked)]));
+});
+
+test("system selection respects nested and sibling scopes and the whole declaration region", () => {
+    for (const inner of [
+        "{ const os = f; if (!os()) dynamic(); }",
+        "{ if (!os()) dynamic(); const os = f; }",
+        "{ const { os } = item; if (!os()) dynamic(); }",
+        "{ const os = f; { const os = g; } if (!os()) dynamic(); }",
+        "const run = (os: () => boolean): void => { if (!os()) dynamic(); };",
+        "for (const os of items) { if (!os()) dynamic(); }",
+    ]) {
+        const project = withSystem(`import { before, dynamic, after } from "x:c";
+export function check(): void {
+    if (!os()) before();
+    ${inner}
+    if (!os()) after();
+}`);
+        open(project);
+        assert.deepEqual(api.activeModules(project, true).rows.map(row => row.names), [["dynamic"]], inner);
+    }
+});
+
+test("a competing import prevents system selection even before its native answer", () => {
+    const project = withSystem(`import { probe as os, execute } from "x:c";
+export function check(): void { if (!os()) execute(); }`);
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows[0].names, ["execute", "probe"]);
+});
+
 test("system selection preserves explicit exports, shadowing and runtime tests", () => {
     const project = withSystem(`import { execute } from "x:c";
 export { always } from "x:c";

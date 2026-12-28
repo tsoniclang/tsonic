@@ -5,7 +5,7 @@ import { Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import { TextIndex } from "../base/text/text-index.js";
 import { chargeResolution } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { nameAt } from "../names/declarations/outline.js";
+import { ModuleValues, nameAt } from "../names/declarations/outline.js";
 import type { Discovery } from "../names/modules/discovery.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
@@ -18,7 +18,7 @@ import { Binary, Call, Unary } from "../syntax/nodes/expression.js";
 import { Identifier } from "../syntax/nodes/production.js";
 import { Block, Branch, Evaluation, Return } from "../syntax/nodes/statement.js";
 import { moduleImport, ordinaryLink } from "../syntax/tokens/declaration-roles.js";
-import { bindingNameRole, falseLiteral, type Primitive, primitiveBooleanType, trueLiteral } from "../syntax/tokens/leaves.js";
+import { falseLiteral, type Primitive, primitiveBooleanType, trueLiteral } from "../syntax/tokens/leaves.js";
 import { binaryLogicalAnd, binaryLogicalOr, evaluateThrow, unaryLogicalNot } from "../syntax/tokens/operation-roles.js";
 import type { Admitted } from "./input.js";
 import type { ProjectInput } from "./input-data.js";
@@ -57,27 +57,18 @@ class Queries {
     read(this: mut<Queries>, file: ParsedFile): void {
         if (this.names.count() === 0) return;
         const module = file.unit().id().position;
-        let multiple = new TextIndex(0xffff_ffff);
-        let seen = new TextIndex(0xffff_ffff);
-        for (let i: uint32 = 0; i < file.rows.childCount(0); i += 1) {
-            const node = file.rows.child(0, i);
-            const row = file.rows.production(node);
-            if (!is<Routine>(row)) continue;
-            const name = nameAt(file, node + row.name.offset);
-            if (seen.lookup(name) !== null) multiple.intern(name);
-            seen.intern(name);
-        }
+        const values = new ModuleValues(file);
         for (let i: uint32 = 0; i < file.rows.childCount(0); i += 1) {
             const node = file.rows.child(0, i);
             const row = file.rows.production(node);
             if (!is<Routine>(row) || row.body !== null || !row.modifiers.exported || row.result === null
                 || row.parameters.inputs.count !== 0 || row.parameters.typeParameters !== null || row.parameters.receiver !== null) continue;
             const result = file.rows.production(node + row.result.offset);
-            if (!is<Primitive>(result) || !result.same(primitiveBooleanType)) continue;
+            if (!is<Primitive>(result) || !result.same(primitiveBooleanType) || !values.unique(file, node + row.name.offset)) continue;
             const name = nameAt(file, node + row.name.offset);
             const word = this.names.lookup(name);
-            if (word === null || multiple.lookup(name) !== null || this.declared.lookup(module, word) === null) continue;
-            this.exported.insert(module, word, node + row.name.offset);
+            if (word === null || this.declared.lookup(module, word) === null) continue;
+            this.exported.insert(module, word, 1);
         }
     }
 
@@ -101,7 +92,7 @@ class Queries {
         for (let i: uint32 = 0; i < file.rows.childCount(0); i += 1) {
             const node = file.rows.child(0, i);
             const list = file.rows.production(node);
-            if (is<Routine>(list)) {
+            if (is<Routine>(list) && list.body === null && is<Identifier>(file.rows.production(node + list.name.offset))) {
                 const name = nameAt(file, node + list.name.offset);
                 const word = this.names.lookup(name);
                 if (word !== null && this.exported.lookup(file.unit().id().position, word) !== null) known.intern(name);
@@ -114,20 +105,6 @@ class Queries {
             if (owner !== null) this.namesOf(file, owner.position, node, list, known);
         }
         return move(known);
-    }
-
-    shadowed(file: ParsedFile, known: TextIndex): TextIndex {
-        let result = new TextIndex(0xffff_ffff);
-        for (let i: uint32 = 0; i < file.count(); i += 1) {
-            const row = file.rows.production(i);
-            if (!is<Identifier>(row) || !row.role.same(bindingNameRole)) continue;
-            const name = file.rows.words.key(row.name.position);
-            if (known.lookup(name) === null) continue;
-            const word = this.names.lookup(name);
-            const declaration = word === null ? null : this.exported.lookup(file.unit().id().position, word);
-            if (declaration === null || declaration !== i) result.intern(name);
-        }
-        return move(result);
     }
 }
 
@@ -182,17 +159,14 @@ function arm(file: mut<ParsedFile>, at: uint32, row: Branch, choice: uint32): bo
     return ends(file, at);
 }
 
-function select(file: mut<ParsedFile>, known: TextIndex, shadowed: TextIndex, linux: boolean): void {
+function select(file: mut<ParsedFile>, uses: Uint32Vector, linux: boolean): void {
     let choices = zeros(file.count());
     let index = file.count();
     while (index !== 0) {
         index -= 1;
         const row = file.rows.production(index);
         if (is<Call>(row) && row.inputs.count === 0 && row.typeArguments === null) {
-            const callee = file.rows.production(index + row.callee.offset);
-            if (!is<Identifier>(callee)) continue;
-            const name = file.rows.words.key(callee.name.position);
-            if (known.lookup(name) === null || shadowed.lookup(name) !== null) continue;
+            if (uses.at(index + row.callee.offset) === 0) continue;
             const answer = linux ? yes : no;
             fixed(file, index, answer);
             choices.replace(index, answer);
@@ -226,8 +200,10 @@ export function selectSystem(discovery: mut<Discovery>, admitted: Admitted, inpu
     for (let i: uint32 = 0; i < discovery.fileCount(); i += 1) {
         const known = queries.local(discovery, admitted, i);
         if (known.count() === 0) continue;
-        const shadowed = queries.shadowed(discovery.file(i), known);
-        select(discovery.selectFile(i), known, shadowed, linux);
+        const file = discovery.file(i);
+        const values = new ModuleValues(file);
+        const uses = values.uses(file, known);
+        select(discovery.selectFile(i), uses, linux);
     }
     discovery.activeUses(admitted.paths);
 }
