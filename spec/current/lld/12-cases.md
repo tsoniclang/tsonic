@@ -32,6 +32,7 @@ Run shared cases through the same adapter on each implemented target. Keep one e
 | `test/cases/command/contract.mjs` | the invented target, recovery, limits and competing builds | package installation |
 | `test/cases/command/packages.mjs` | the steps for a new application and library with the actual command | files of the platform and the invocation of a built application |
 | `test/cases/command/shutdown.mjs` | entry and background failures with and without an accepting listener, expected trace and exit status | process launch and target-specific cleanup trace |
+| `test/cases/command/suspension.mjs` | waiting task liveness on the owning thread, changes while registered, failure, detachment, trace and exit status | process launch and bounded wait |
 | `test/cases/generated.test.mjs` | preparation of every generated family without emission | target execution |
 | `test/cases/generated/random.mjs` | the repeatable sequence of choices for release trees and output trees | the shape of a tree |
 | `test/cases/generated/releases.mjs` | the nested owners, their expected order of release and the last error | |
