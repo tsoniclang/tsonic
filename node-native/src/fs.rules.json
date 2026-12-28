@@ -12,7 +12,6 @@
     "makeTemporary": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "listFolder": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "fullPath": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
-    "renameEntry": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "makeLink": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
     "removeFile": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "removeEntry": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},

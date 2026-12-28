@@ -1,3 +1,4 @@
+import { rename } from "platform:fs";
 import type { DirectoryPage } from "./fs/directory";
 import { CopyPolicy, copyPolicy } from "./fs/copy";
 import { Walk } from "./fs/walk";
@@ -30,7 +31,6 @@ declare function makeFolder(path: string, parents: boolean): string | null;
 declare function makeTemporary(prefix: string): string;
 declare function listFolder(path: string): string[];
 declare function fullPath(path: string): string;
-declare function renameEntry(source: string, target: string): void;
 declare function makeLink(target: string, path: string): void;
 declare function removeFile(path: string): void;
 declare function removeEntry(path: string, force: boolean, recursive: boolean): void;
@@ -128,7 +128,16 @@ export function readdirSync(path: string): string[] { return listFolder(path); }
 
 export function realpathSync(path: string): string { return fullPath(path); }
 
-export function renameSync(from: string, to: string): void { renameEntry(from, to); }
+function checkPath(path: string): void {
+    if (path.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: NUL in path");
+    if (path.isEmpty) throw new Error("ENOENT: no such file or directory");
+}
+
+export function renameSync(from: string, to: string): void {
+    checkPath(from);
+    checkPath(to);
+    rename(from, to);
+}
 
 export function rmSync(path: string): void { removeEntry(path, false, false); }
 

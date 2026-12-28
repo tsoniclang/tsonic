@@ -1,0 +1,13 @@
+{
+    "rename": {
+        "inputs": [
+            {"name": "source", "type": "string", "mode": "read", "escapes": false},
+            {"name": "target", "type": "string", "mode": "read", "escapes": false}
+        ],
+        "result": "void",
+        "fails": true,
+        "thread": "any",
+        "reenters": false,
+        "requires": "nothing"
+    }
+}
