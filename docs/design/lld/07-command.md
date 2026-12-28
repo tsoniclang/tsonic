@@ -266,7 +266,7 @@ checking. Rust package archive checks await the installed packages.
 
 ## 8. The private file service
 
-Build only on an explicit request. `node scripts/build-host.mjs <libs-root> <fresh-output-directory>` stages the private host package, platform-rust and common at one release. Require the Rust provider and the service entry from the pinned manifests, the checked service contract and an ordinary library build with one selected export. Use a locked offline Cargo build, staticlib and unwind. Keep all generated inputs and Cargo output under that directory. The link file is `libtsonic_host.a`. No other build links the service.
+Build only on an explicit request. `node scripts/build-host.mjs <libs-root> <fresh-output-directory>` stages the private host package, platform-rust and common at one release. Require the Rust provider and the service entry from the pinned manifests, the checked service contract and an ordinary library build with exactly the selected exports. Use a locked offline Cargo build, staticlib and unwind. Keep all generated inputs and Cargo output under that directory. The link file is `libtsonic_host.a`. No other build links the service.
 
 For the approved host:fs.rename request use the fixed symbol `tsonic_host_fs_rename_v1`. The service takes two UTF-8 ranges, source then target. Each is a read address and a u64 byte count. The caller owns the initialized allocation, readable and unchanged through return. Empty needs no read. Reject a nonempty null range, an unrepresentable extent or invalid UTF-8 before calling the service. Keep byte lengths including zeros. Neither input is retained. Isolate the export attribute and approved slice construction in the service boundary alone. Catch panic before crossing back. Emit no address operation without specific core approval.
 
@@ -281,3 +281,28 @@ Return u64 zero on success. Otherwise the high word contains the kind below and 
 | IsDirectory | 5 | NameTooLong | 12 |
 | DirectoryNotEmpty | 6 | NoSpace | 13 |
 | InvalidInput | 7 | Other | 14 |
+
+### Additional approved file operations
+
+Use the same status for all entries in the [approval register](../lowering.md). Require an explicit service selection matching the entire checked export list from the private project. Reject unknown, duplicate and missing names. Each symbol has prefix `tsonic_host_fs_` and suffix `_v1`. A path has the rename range form. Check input flags as u8 zero or one. Check every length against the addressable limit before making a view. A nonempty range lies wholly inside one live initialized allocation for the duration of the call. The caller keeps storage stable and each output exclusive and disjoint from every input.
+
+| Symbol stem | Inputs in order | Result in addition to status |
+|---|---|---|
+| stat_numbers | path, follow | eight i64 words |
+| directory_page | path | ticket for names and kinds |
+| read_link | path | ticket for target text |
+| remove_entry | path, force, recursive | none |
+| truncate_file | path, nonnegative i64 | none |
+| change_mode | path, u32 | none |
+| change_owner | path, i32 user, i32 group, follow | none |
+| change_times | path, f64 access, f64 modification, follow true | none |
+| copy_contents | source path, target path | none |
+| create_dir | path | none |
+| hard_link | existing path, new path | none |
+| remove_file | path | none |
+| take | u64 ticket | exact byte result |
+| release | u64 ticket | none |
+
+Append one writable address and u64 byte count only for entries with output. Require the exact size before running the operation. Write little-endian words as bytes without padding. Stat uses 64 bytes for mode, size, modification seconds and nanoseconds, device, inode, access seconds and nanoseconds. Keep all identity bits. A ticket uses 16 bytes for a nonzero u64 token and its u64 byte length.
+
+Finish a variable result before publication. Link text uses UTF-8 with no terminator. Each directory record is a u64 name byte count, one kind byte and that many UTF-8 bytes. Validate names, count arithmetic and kind before storage. Keep one immutable result in a synchronized table by slot and generation. Never reuse an exhausted generation. A failed operation publishes nothing. The caller installs release before allocating, narrowing or suspending. Check token and exact size under the same lock before claiming. A refused take leaves the ticket live. On success retire it and copy once outside the lock. A zero length consumes without making a slice. Release consumes without copying. Reject stale, concurrent second and repeated consumption. No re-observation or callback. Do not enable access checks, filesystem statistics or changing times of the link itself under this decision.

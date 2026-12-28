@@ -64,6 +64,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         names.ts              private identity names and public identifier escaping
         native.ts             Rust inputs, results and signatures for provider calls
         options.ts            what the caller selects
+        report.ts             checked common failure provision and record identity
         structs.ts            which classes, records, unions and function types the output has, and in which file
       emit/                   from operations to the tree
         attributes.ts         attach attributes to closed items and check C signatures

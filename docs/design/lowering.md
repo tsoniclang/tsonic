@@ -25,6 +25,24 @@ These are the Rust decisions in the common register `12-lowering/unsafe-exceptio
 | Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
 | Rust, tests only | test/support/heap.rs, allocator that finds memory errors | one file, never in a product or package, layout proof and negative tests; Ada A-2227, Claude, Jeswin by the standing yes for what Rust itself requires |
 
+| Rust for Mojo | host:fs.rename | two read-only path ranges, status only (files decision below) |
+| Mojo and C# | host:fs.statNumbers | one path and follow flag, fixed stat output including device, inode and times (files decision below) |
+| Mojo and C# | host:fs.directoryPage | one enumeration, return token and length for all names and kinds (files decision below) |
+| Mojo | host:fs.readLink | one stored target, return token and length (files decision below) |
+| Mojo and C# | host:fs.take | live result token and exactly sized exclusive caller range, copy once and retire (files decision below) |
+| Mojo and C# | host:fs.release | retire a live result token without copying (files decision below) |
+| Mojo and C# | host:fs.removeEntry | force suppresses absence only, no traversal of a replaced link (files decision below) |
+| Mojo | host:fs.truncateFile | path and checked nonnegative length (files decision below) |
+| Mojo | host:fs.changeMode | path and permission bits only (files decision below) |
+| Mojo and C# | host:fs.changeOwner | path, checked owner, group and final-link policy (files decision below) |
+| Mojo | host:fs.changeTimes | open referent only, no link times (files decision below) |
+| Mojo | host:fs.copyContents | both files open, check device and inode before truncation (files decision below) |
+| C# | host:fs.create_dir | exclusive creation of one directory for makeFolder and makeTemporary (files decision below) |
+| C# | host:fs.makeHardLink | two borrowed paths, standard hard link (files decision below) |
+| C# | host:fs.removeFile | unlink final entry, report absence (files decision below) |
+
+The files decision covers only these named callers and their matching generated entries under [part 7 §8](lld/07-command.md#8-the-private-file-service). Each entry permits one isolated export attribute, a slice for each nonempty checked input and a mutable slice only for fixed output or exact take. Retain no address. No caller acquires a general native call permission.
+
 ## Selection rules
 
 1. Use a place for an immediate observation or update. Read the old value before the right side. Save each selected index and check it at the specified step. On failure of the right side do not write. At replacement follow Install even when an old end fails if that route requires it.

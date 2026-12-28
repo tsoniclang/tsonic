@@ -394,3 +394,7 @@ Check the exact authorized attribute in the approved site list. Inspect the orig
 ## Native invocation boundary
 
 Inspect an unsafe declaration with a source premise and a safe declaration with the same premise. Require exactly one private invocation for the former. Verify a converted argument and a temporary live through the call, outside its unsafe expression. A missing premise or unknown declaration safety fails at the link. Keep the thread and caller checks. The command and selection groups check the private import, the invocation and the ordinary calls. Maintain the exact approved site under row 24.
+
+### Common reports and file services
+
+In test/libraries/libraries.test.mjs distinguish the io conversion on aliases, explicit results and future completion from ordinary Display. In the service build check the installed private dependency and selected export list. Refuse a different package with a matching name, a changed factory signature or stored field, and an application requesting an unapproved service. Check native code zero and absence separately, repeated inspection and cleanup replacement. Exercise exact stat widths, empty and multi-entry directory results, invalid flags and ranges, rejected take followed by release, stale generations and competing claims. Require the approved source sites to agree with the shared register.
