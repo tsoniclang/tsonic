@@ -7,7 +7,7 @@ are trials of individual choices.
 
 Keep each handwritten file at or below 600 lines. A folder holds at most
 20 direct units. Subfolders and one public entry file per library module do not count. Companions of the same module,
-including `.ts`, `.rules.json` and `.cs`, count as one. Use subject folders,
+including `.ts` and `.cs`, count as one. Use subject folders,
 including under `test/`. Do not split a large source into numbered parts.
 Generated program files are output. Splitting those follows part 1.
 
@@ -163,7 +163,7 @@ checks it on the current JS host. `npm run build` emits that command
 in an isolated folder and prints its entry path. Set `TSONIC_WORKSPACE`
 to the parent of the host, JavaScript and node-js checkouts to use an
 existing host installation. The initial native input adapter consists of
-`libraries/bytes.ts`, `bytes.rules.json` and `bytes.mjs`. Its byte list
+`libraries/bytes.ts` with its input contract and `bytes.mjs`. Its byte list
 is already the representation of InputBytes on this host. This bootstrap
 does not establish a C# self-build.
 
@@ -339,7 +339,7 @@ claim. Test `s=s+s` for both reads without a linear bound.
 The groups are basics, text growth, lists, operations and waits. Read
 the five sources in shared test/cost directly from the host. Keep only
 `Hand.cs` in each group and the native clock in waits. Copy the shared
-clock declaration and rules beside waits in the temporary project. Reject
+annotated clock declaration beside waits in the temporary project. Reject
 missing, extra or duplicate pairs. Select the generated probe by
 its source line. Fail if the binding is missing or ambiguous. The driver
 compiles both sides into one Release application with tiering disabled.

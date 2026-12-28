@@ -99,8 +99,8 @@ borrow and a conflict with a field-only marker in both orders.
 ## 3. CPU vectors
 
 The C# native files of `@tsonic/simd`, `@tsonic/memory` and
-`@tsonic/pointers` belong to their packages in libs. Install the declarations,
-rules and native project as one unit.
+`@tsonic/pointers` belong to their packages in libs. Install the annotated declarations
+and native project as one unit.
 Use the provider id, closed application and static lane argument. Select a fixed
 `System.Runtime.Intrinsics` representation when width, lane order and operation
 match. Keep a stable layout across machines. A machine-dependent width cannot

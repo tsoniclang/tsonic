@@ -397,8 +397,8 @@ asset and notices before claiming standalone operation.
 
 ## Diagnostics
 
-Shared errors keep their codes. Examples are SET01–03 for settings and
-rule files, LINK07 for a missing provider or namespace, LINK08–09 for target
+Shared errors keep their codes. Examples are SET01–03 for settings,
+ATTR01–03 for directive placement, selection or arguments, LINK07 for a missing provider or namespace, LINK08–09 for target
 forms, LINK10 for a name omitted with a reason, EXTERNAL01–02 for missing or
 inconsistent facts. Report the first refusal in part 1 order with code,
 remedy and source site. Use `siteOf` and `output.refuseAt`, optionally

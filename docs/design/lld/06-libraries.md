@@ -32,6 +32,28 @@ Package suppliers stay in their packages as in part 10.
    namespace is passed to the platform after shared lookup.
    The provider project owns native dependencies and their versions. Packages ship c-ares and nghttp2 (ABI 14, version 1.69 or later) for linux-x64 and osx-arm64. Only globals-csharp ships libcrypto 3 for osx-arm64. Node-csharp depends on globals-csharp and uses the same file. Store shared libraries under `runtimes/<rid>/native` and include their licences. Build from pinned releases with checked SHA-256 values. The package check verifies the files and versions. Load bundled libraries on first use only from beside the program. Report the requested operation and missing library directly. Linux uses the system libcrypto.so.3. Updating bundled OpenSSL for a security release requires releasing only globals-csharp again.
 
+### Authored native declarations
+
+Use the [shared contract](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#authored-contracts)
+on the declaration. For example, a synchronous digest that reads the
+bytes only during the call has this declaration.
+
+```ts
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "program", requires: "nothing", fails: true, reenters: false }),
+    { bytes: native({ escapes: "no" }) });
+export declare function digest(bytes: uint8[]): string;
+```
+
+The shared compiler binds each member and parameter once. Keep thread
+capabilities on the class. Pass the selected text intact, including the
+markers, in the bootstrap and native command. Link the implementation by
+module identity. Neither path extracts or reapplies authored facts.
+CLR metadata describes imported declarations only. Both routes deliver
+the same checked contract through `external(id)`. Keep selection, adapter
+layout and emission independent of the route. Reject conflicting suppliers
+at admission before choosing a C# form.
+
 ## 3. Reading
 3. A .NET namespace is one described module across assemblies. For
    `import { File } from "System.IO"` follow the public type and forwards to
