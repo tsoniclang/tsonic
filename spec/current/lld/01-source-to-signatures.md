@@ -192,7 +192,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | names/declarations/standard | The number types, library types and capabilities of the language | type interning |
 | names/declarations/core | Index the names of the language by spelling with their home module, type and value roles | inferring a standard operation from a user name |
 | names/modules/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
-| names/bindings/closure | The files of the roots, and the file behind each import | finding it |
+| names/bindings/closure | The files of the roots and the file behind each import. Lend the one core catalog to discovery and transfer it once to the bound declarations. | finding the files |
 | names/modules/components | Iterative visit, low links, component order and limits | resolving symbols |
 | names/declarations/declaration | Declaration rows, ids, lists and name queries | type information |
 | names/declarations/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
