@@ -241,7 +241,9 @@ export class Arrow implements ImplicitlyCopyable {
     readonly inputs: Run<Type>;
     readonly result: Type;
 
-    constructor(name: string, inputs: Run<Type>, result: Type) {
+    readonly plain: boolean;
+    constructor(name: string, inputs: Run<Type>, result: Type, plain: boolean) {
+        this.plain = plain;
         this.name = name;
         this.inputs = inputs;
         this.result = result;
@@ -266,7 +268,9 @@ export class TraitMethod implements ImplicitlyCopyable {
     readonly result: Type;
     readonly receiver: string;
 
-    constructor(call: TraitCall | null, inputs: Run<Type>, result: Type, receiver: string) {
+    readonly plain: boolean;
+    constructor(call: TraitCall | null, inputs: Run<Type>, result: Type, receiver: string, plain: boolean) {
+        this.plain = plain;
         this.call = call;
         this.inputs = inputs;
         this.result = result;

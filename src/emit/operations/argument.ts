@@ -1,8 +1,9 @@
+import { callableType } from "../../layout/deliveries.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
-import { AbsentConstant, CallableConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { Input } from "@core/storage/signature";
 import type { Slot } from "@core/storage/slot";
@@ -60,7 +61,7 @@ export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return addressOfConstant(tree, frame, program, at.id, !at.waits);
     }
     if (is<ValueTarget>(target)) {
-        const type = callableType(program, code, target);
+        const type = callableType(program, code, target.callee);
         if (type === null) return null;
         const access = program.types.parameterAccess(type, at.index);
         if (access.mutable()) return null;
@@ -104,18 +105,11 @@ function addressOfConstant(tree: mut<Tree>, frame: Frame, program: Program, id: 
     return tree.expressions.add(new Address(place, false, reference));
 }
 
-function callableType(program: Program, code: Verified, target: ValueTarget): TypeId | null {
-    const callee = target.callee;
-    if (is<Id<Slot>>(callee)) return code.body.slot(callee).type;
-    const fn = program.value(callee);
-    return is<CallableConstant>(fn) ? fn.type : null;
-}
-
 export function returnsInput(program: Program, code: Verified, call: Call, index: uint32): boolean {
     const target = call.target;
     if (is<Id<InstanceKey>>(target)) return lendsInput(program, program.instance(target).signature, index);
     if (is<ValueTarget>(target)) {
-        const type = callableType(program, code, target);
+        const type = callableType(program, code, target.callee);
         return type !== null && lends(program.types.resultBinding(type), false, index);
     }
     if (is<SlotTarget>(target) && index !== 0) {

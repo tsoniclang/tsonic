@@ -10,6 +10,7 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
+import { Deliveries } from "./deliveries.js";
 import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
@@ -87,6 +88,7 @@ export class Layout {
     }
     readonly selection: borrow<Selection, selection>;
     readonly routines: borrow<RoutineNames, context>;
+    readonly deliveries: Deliveries;
     readonly rounds: Rounds;
     readonly frames: Frames;
     readonly immediate: ReadyTasks;
@@ -94,6 +96,7 @@ export class Layout {
     readonly releasing: origins<Releasing, selection>;
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
+        this.deliveries = new Deliveries(program, selection);
         this.routines = context.routines;
         this.fields = move(fields);
         let slices = zeros(program.types.count());

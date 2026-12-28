@@ -455,7 +455,9 @@ export class FunctionValue implements ImplicitlyCopyable {
     readonly count: uint32;
     readonly effect: boolean | TaskStart;
 
-    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart) {
+    readonly plain: boolean;
+    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart, plain: boolean) {
+        this.plain = plain;
         this.alias = alias;
         this.path = path;
         this.count = count;
@@ -466,9 +468,9 @@ export class FunctionValue implements ImplicitlyCopyable {
 export class Indirect implements ImplicitlyCopyable {
     readonly callee: Id<Expression>;
     readonly inputs: Run<Expression>;
-    readonly fails: boolean;
+    readonly fails: boolean | null;
 
-    constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean) {
+    constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean | null) {
         this.callee = callee;
         this.inputs = inputs;
         this.fails = fails;
@@ -495,9 +497,9 @@ export class Captured implements ImplicitlyCopyable {
 export class Dispatch implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly inputs: Run<Expression>;
-    readonly fails: boolean;
+    readonly fails: boolean | null;
 
-    constructor(position: uint32, inputs: Run<Expression>, fails: boolean) {
+    constructor(position: uint32, inputs: Run<Expression>, fails: boolean | null) {
         this.position = position;
         this.inputs = inputs;
         this.fails = fails;
