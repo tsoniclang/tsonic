@@ -130,12 +130,34 @@ For a generic operation outside these forms, a native file selects the type, wid
 | `writes` | `mut`: `replace` after success, and after an error if the function can fail. Otherwise nothing. |
 | `keeps`, `escapes` | the origins in the signature. A loan can go only where its origin stands. The types of section 5 have an origin only in an input, so nothing is kept and nothing escapes. |
 | `requires` | below |
-| `thread` | Mojo does not state it. The profile says "program": a library is called on the thread of the caller, and only a native file with its own rules can say `any`. |
+| `thread` | Use `program` unless the pinned arithmetic evidence below establishes `any`. Written native rules supply their own fact. |
 | `ends`, `reenters` | not stated, so they have their careful values |
 
 The native Pending form is in §8. The checked row at emission is ExternalRules (§7).
 
 **Guarantee.** "A loan goes only where its origin stands" is the guarantee of Mojo for code without unsafe parts. Mojo does not mark unsafe code in a signature unless its name says so. A library that breaks its own signature is outside of what can be proved, as with every description. The guarantee is about where a loan goes. It says nothing about `requires`, about threads, or about whether two inputs may overlap.
+
+**Thread of a scalar computation.** The Mojo signature alone gives
+no thread guarantee. In `libraries/standard.ts` record the pure
+numeric functions of the pinned `std.math` by defining module and
+complete documented signature. Use the source of the matching
+version to establish that only the arguments, local values, constants
+and thread-independent arithmetic helpers or intrinsics take part.
+Share a signature pattern only within a closed list of exact names.
+Include the scalar specializations of the numeric vector operations
+and the fixed integer operations. Exclude pointer and span operations,
+arbitrary trait implementations, methods and unrecognized overloads.
+Do not infer purity from a name, an import path or scalar types.
+
+Carry this fact with the selected overload through `libraries/describe`.
+`command/describe` supplies `any` for that row. The same definition
+found through its public module or its defining module gives the same
+answer. An unrecognized version, module or signature gives `program`,
+including all of `std.os`. This fact does not discharge `requires`,
+change `fails`, or admit a device call. Test the two import paths,
+different signatures and versions, and an operating system function.
+A worker using the reviewed description must still acknowledge a
+precondition when present.
 
 **Who states that a call needs nothing.** There are two sources, and no setting in `tsonic.json` that trusts a package.
 
@@ -290,7 +312,7 @@ Use the runtime tagged value for `builtUnknown`. Store numeric bits inline and b
 | `Question.uses` | collect requested names by specifier and read each group once |
 | `module`, `found`, `missing` | describe each resolved module, then give the instance or failure for each use |
 | `item` | the id from [section 4](#4-names), name, native name and Tsonic declaration |
-| `requires`, `thread` | the condition or `nothing`, and `program` |
+| `requires`, `thread` | the condition or `nothing`, and the independently determined thread from §6 |
 | `fact` | `fails` on the function and `keeps` and `escapes` on each input |
 | `writes` | each `mut` input |
 | `omitCall`, `omit` | when an input cannot be represented, give the input count with empty alternatives translated to `never`. Otherwise report the omitted name. Both forms include the reason. |
