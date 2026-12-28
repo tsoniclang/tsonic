@@ -134,8 +134,7 @@ export class Reports {
         for (let i: uint32 = 0; i < rowCount(this.sites); i += 1) {
             const use = selection.providers.get(rowAt(this.sites, i));
             if (use === null) continue;
-            const source = use.source;
-            if (source === null || factory === null || !factory.same(source)) return invalid();
+            if (factory === null || !factory.same(use.source)) return invalid();
             reached = true;
         }
         if (!reached || factory === null) return null;
