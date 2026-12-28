@@ -3,7 +3,8 @@ import type { External } from "@program/rows/boundary";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindCallable, kindError, kindInt32, kindString } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
-import { loan } from "../layout/loan.js";
+import { endpointPayload } from "./endpoint.js";
+import { loan, resultType } from "../layout/loan.js";
 import { armTag } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter, DelegateCall, Transport } from "../tree/binding.js";
@@ -47,7 +48,8 @@ function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adap
 }
 
 function supports(key: string): boolean {
-    return key === "failure.host" || key === "failure.damaged"
+    return key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
+        || key === "io.close" || key === "io.descriptor" || key === "failure.host" || key === "failure.damaged"
         || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
         || key === "task.suspend" || key === "task.uncaught" || key === "task.spawn" || key === "target.linux";
@@ -62,7 +64,8 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
     const signature = row.signature;
     const output = layout.select(program, signature.result);
     if (output === null || output.address || output.indirect) return null;
-    const result = new Transport(output, output, 0, output.keyword);
+    const returned = resultType(output, signature.content.read(), signature.content.owned());
+    const result = new Transport(returned, output, 0, output.keyword);
     let adapter = new Adapter(id, key, result, effects.mayFail, effects.executionMayFail);
     adapter.access = "runtime";
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
@@ -77,6 +80,7 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         if (key === "task.suspend" && i === 0 && !resume(program, layout, input.type, adapter)) return null;
         adapter.inputs.add(slot);
     }
+    if ((key === "io.file" || key === "io.adopt") && !endpointPayload(program, layout, row, adapter)) return null;
     if (key === "failure.host") {
         const kind = program.input(program.at(signature.inputs, 0)).type;
         const code = program.input(program.at(signature.inputs, 1)).type;

@@ -9,6 +9,7 @@ export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.place) files.add("storage/Place.cs");
     if (used.managed) files.add("storage/Managed.cs");
+    if (used.endpoints) files.add("storage/Endpoint.cs");
     if (used.foreign) files.add("storage/Foreign.cs");
     arrays(used, files);
     tasks(used, files);

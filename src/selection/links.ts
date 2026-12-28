@@ -15,6 +15,7 @@ import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import type { OutputNames, Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
+import { endpointLinks } from "./endpoint.js";
 import { foreignAdapter } from "./foreign.js";
 import { runtimeAdapter } from "./runtime.js";
 import { plainAdapter } from "./native.js";
@@ -79,6 +80,8 @@ export function selectLinks(program: Program, selected: Selection, names: Output
 }
 
 export function buildAdapters(program: Program, layout: mut<Layout>, names: OutputNames, bindings: Link[]): Adapter[] | Refusal {
+    const issue = endpointLinks(program, layout, bindings);
+    if (issue !== null) return move(issue);
     let result: Adapter[] = [];
     let requests = zeros(program.externals());
     for (const binding of bindings) {
