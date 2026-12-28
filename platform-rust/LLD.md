@@ -1177,11 +1177,10 @@ a would-block error. Check resolution with both native descriptions.
 
 #### S2.11.5. Detached child result
 
-Pass the abandoned process number by value into the reaper. Return
-that int32 after blocking collection or an already collected child.
-Builder.spawn then produces a JoinHandle<int32>. End the handle
-immediately to detach the thread. A failed spawn still runs collection
-on the current thread. Preserve the interrupted wait retry and the
+Capture the abandoned process number by value in the reaper.
+Call `spawn<void>` from the platform thread module and end the
+handle immediately. A refused start runs collection on the
+current thread. Preserve the interrupted wait retry and the
 damaged path for any unexpected collection failure.
 
 #### S2.11.6. System imports by caller
