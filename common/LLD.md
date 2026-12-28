@@ -625,3 +625,12 @@ Check replacement, removal, independent directions, conflicting tokens,
 descriptor reuse, hangup, timeout, cancellation, simultaneous wake and
 data, a full writer, partial acquisition and repeated close. Check
 the service re-exports and endpoint leases in each installed target.
+
+#### Wait table construction and bounds
+
+Initialize all three row-zero entries in the Interests constructor.
+Count the replacement directions with uint32 and test the remaining
+capacity against the uint32 limit before any insertion. A missing
+native error code is not an interruption. Preserve the original error.
+Record descriptor.waitReady for all three native targets against the
+call in executor/wait. It is the existing service in descriptor §15.

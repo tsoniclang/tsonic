@@ -637,3 +637,14 @@ two distinct signals, duplicate ownership, last release with a live read,
 immediate reuse, concurrent delivery, saturation and restoration failure
 in isolated children. Crate projection, endpoint payload binding and
 Darwin execution still require integration checks.
+
+### S4.1. Finish the last signal owner
+
+Construct slots with an empty channel and a clear busy flag in the
+constructor. Destructure the new pipe before moving either end. The
+endpoint takes the whole source on adoption. Its final retirement path
+must call `move(source).release()` once after the last claim. This is
+an owned @finish operation because sigaction can fail. A throwing @drop
+would violate language part 8. A failed restore leaves the permanent
+slot busy. Verify both the handover and the explicit finish at the
+runtime boundary.
