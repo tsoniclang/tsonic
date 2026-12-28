@@ -544,10 +544,10 @@ define the compiler packages for publication.
 Pass the JavaScript and Mojo installations, their runtime library and notice directories,
 then the C# and Rust installations. Use a fresh folder under `.temp` for each run.
 
-A full run prepares 23 archives per host at one version. The launcher, four backend
-wrappers, four public provider packages, five private runtime packages and five
+A full run prepares 24 archives per host at one version. The launcher, four backend
+wrappers, four public provider packages, six private runtime packages and five
 other shared libraries are identical on both hosts. Each host adds four native
-command packages, giving 27 distinct packages across both hosts.
+command packages, giving 28 distinct packages across both hosts.
 Use `@tsonic/node-js` and `@tsonic/globals-js` for JavaScript. C#, Rust and Mojo
 use `@tsonic/node-native` and `@tsonic/globals-native` from the libraries repository.
 Use `libs/<package>` for each library, where the folder name omits the npm scope. The common source is in `libs/common`. Include each package once even for several selected targets. Use the same names for
@@ -558,18 +558,32 @@ supply different targets, as in [part 30](target-access/30-memory.md).
 Ship the source and settings of `@tsonic/common`. Keep its contract tables
 in the repository. Common pins `@tsonic/platform-js`, `@tsonic/platform-csharp`,
 `@tsonic/platform-rust` and `@tsonic/platform-mojo`. Each supplies `platform:`
-for exactly one target and has no package dependencies. Neither these packages
-nor the host service may import common. Each backend wrapper and both native
-public providers depend directly on common. In common, import the required
+for exactly one target. A platform package can depend on a finished library
+for that target. Both `platform-csharp` and `platform-mojo` pin the same
+`@tsonic/service`. The Rust and JavaScript suppliers have no such dependency.
+Neither the suppliers nor the service may import common. Each backend wrapper
+and the public providers depend directly on common. In common, import the required
 system operations from `platform:` under part 13. Generated compiler calls
 use [typed provisions](24-native-targets.md#runtime-providers).
+
+Stage `libs/service` as one package with import name `service:` for C# and
+Mojo. Its selected Rust exports are build inputs. Ship the generated sources
+and rules under `src`, the package settings and the system libraries under
+`lib/linux` and `lib/macos`. Require both systems and check each shipped
+path against the package inventory. Keep the selection and generator out of
+the installed package. Include the Node declarations under `node-js/node-types`
+and the compression notice `common/RFC7932-NOTICE.txt`. Enumerate the
+contents of shipped directories when checking the npm archive. Use the
+libraries repository's license when a package uses that license without
+a local copy.
 
 Pin each edge to the exact release. Install private packages transitively.
 The application neither names nor imports them. Even for one target, install
 all four platform packages through common and select just one for that target.
 Share one real path per package under part 13. Refuse mismatched versions
 or split instances before emission. In the installation trial check common
-through every wrapper and native provider and each platform through common.
+through every wrapper and provider, each platform through common and
+the single service instance through both dependent suppliers.
 
 The [build toolchain](10-self-build.md#native-commands) determines the native
 dependencies of a compiler. Both the JavaScript and Mojo commands are built
@@ -578,7 +592,9 @@ command uses Cargo. Neither links the Mojo runtime.
 
 Follow the [installed dependencies](13-modules.md#6-finding-a-library-name) when ordering
 the release. Prepare both native packages before their wrapper. The Rust
-libraries use the runtime crate in that wrapper. Release SIMD before GPU, all four platform bindings before common, and common before the backend wrappers and native providers.
+libraries use the runtime crate in that wrapper. Release the service before its two consumers, all four platform bindings
+before common, common before the backend wrappers and providers, and SIMD
+before GPU.
 Use the selected target's links and assets. No compiler package, test installation
 or new project depends on external Node type declarations.
 Release the launcher last so every documented target can be installed.
@@ -587,14 +603,14 @@ Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
 each backend and its native commands. Each library supplies its own `README.md`.
 For a partial trial, use `-` for each missing installation. Include the launcher,
 the wrapper, native command, Node and globals libraries of each selected target,
-all five private runtime packages and all five other shared libraries. For each selected target, run `launcher/starter.mjs`
+all six private runtime packages and all five other shared libraries. For each selected target, run `launcher/starter.mjs`
 in a fresh project using `npm install` from the local archives. A partial
 trial lacks the other host's optional binary and proves nothing about the
 shared lock file.
 
 Before publication, prepare all four installations on both hosts. Combine
 only complete host inventories whose common archives are byte-identical.
-Run `starter.mjs` with all 27 archives.
+Run `starter.mjs` with all 28 archives.
 Generate one lock file from this set and use it with `npm ci` on both hosts.
 For both partial and complete trials, disable network access and package
 scripts, compare every installed Tsonic file with its archive, and verify

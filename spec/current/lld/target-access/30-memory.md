@@ -97,6 +97,17 @@ establish the available byte range, alignment and valid representation
 for the type actually accessed. Use the original type and count to free
 an allocation.
 
+**C# raw storage.** Keep address conversion, comparison and identity safe.
+Prefer a checked span for a proven range. Only selected raw allocation,
+release, offset, read, write and prefix copy may require generated unsafe
+C# for storage access. Enable unsafe compilation only for a project
+requiring such a site. Require the target's checked emission pattern at
+each site and reject handwritten unsafe code. Prove the concrete Plain
+layout and unmanaged representation. Check size and displacement arithmetic,
+keep the empty sentinel, and never retain an address into movable storage.
+Test rejected changes to the emitted pattern and absence of unsafe output
+for an unused operation or a cast alone.
+
 Keep the source live, stationary and at its original capacity. Because
 the address carries no loan, the compiler can release or move the owner
 after its last visible use. The example reads `values[2]` after the last
