@@ -1,4 +1,4 @@
-import { contains, findLast, isEmpty, replaceAll, slice, split, start as textStart, startsWith, trim } from "../text";
+import { contains, findLast, isEmpty, parseFloat64, replaceAll, slice, split, start as textStart, startsWith, trim } from "../text";
 import { parseInt64 } from "../numbers/integer";
 
 function malformed(): never { throw new Error("Invalid kernel observation"); }
@@ -31,7 +31,7 @@ export function decimal(text: string): float64 {
         }
     }
     if (!digits) malformed();
-    const value = float64.parse(text);
+    const value = parseFloat64(text);
     if (value === null || !(value >= 0.0 && value < 1.0 / 0.0)) malformed();
     return value;
 }

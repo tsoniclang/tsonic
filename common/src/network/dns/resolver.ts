@@ -2,7 +2,7 @@ import { Atomic } from "../../atomic";
 import { Mutex } from "../../mutex";
 import { replace } from "../../ownership";
 import { Rc } from "../../rc";
-import { contains, fromBytes, isEmpty, replaceAll, slice, split, start as textStart, startsWith, trim } from "../../text";
+import { contains, fromBytes, isEmpty, parseUint32, replaceAll, slice, split, start as textStart, startsWith, trim } from "../../text";
 import { executor, slot } from "../../threads";
 import { Clone } from "lang:capabilities";
 
@@ -37,7 +37,7 @@ function invalid(): Error {
 function portNumber(text: string): uint16 {
     if (text.isEmpty()) throw invalid();
     for (const c of text) if (c.code < 48 || c.code > 57) throw invalid();
-    const port = uint32.parse(text);
+    const port = parseUint32(text);
     if (port === null || port > 65535) throw new Error("ERR_SOCKET_BAD_PORT: Port must be in range 0 to 65535");
     return port === 0 ? 53 : uint16(port);
 }

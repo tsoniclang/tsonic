@@ -1,4 +1,4 @@
-import { byteCount, endsWith, isEmpty, startsWith, toLowercase } from "../text";
+import { byteCount, endsWith, isEmpty, parseUint32, startsWith, toLowercase } from "../text";
 import { parseUint64 } from "../numbers/integer";
 function token(name: string): boolean {
     if (name.isEmpty()) return false;
@@ -49,7 +49,7 @@ export function inspect(fields: Slice<string>, request: boolean, trailers: boole
             if (regular || trailers) return null;
             if (!request) {
                 if (name !== ":status" || status !== 0 || value.byteCount() !== 3) return null;
-                status = uint32.parse(value) ?? 0;
+                status = parseUint32(value) ?? 0;
                 if (status < 100 || status > 599 || status === 101 || (status < 200 && end)) return null;
             } else if (name === ":method" && method.isEmpty() && !value.isEmpty()) method = value;
             else if (name === ":scheme" && scheme.isEmpty() && !value.isEmpty()) scheme = value;
