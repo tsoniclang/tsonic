@@ -104,6 +104,16 @@ C# build manifests and obsolete native implementation files with the
 matching source inventory entries. Keep the test inventory and native
 controls. The shared rules for native files continue to apply.
 
+### 2.1. Numeric conversions
+
+Each lane of `cast<U>` has the ordinary checked numeric conversion
+selected by the closed type U. In a branch that selects the numeric
+destination, return that scalar result directly. A same-type identity
+operation at a foreign boundary serves no purpose. A conversion cannot
+silently truncate a wide integer through a float or change NaN handling.
+Report a missing proof of the destination type to the shared checker.
+Do not alter the public constraint or create a second native conversion.
+
 ## 3. Checks
 
 `test/values.ts` checks all twelve kinds, widths across native blocks,
