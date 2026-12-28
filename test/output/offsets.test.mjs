@@ -128,3 +128,15 @@ export function retain(s: string): Position { return s.end; }`);
     assert.match(body, /position::end/);
     assert.doesNotMatch(body, /\.chars\(\)/);
 });
+
+test("an immediate empty test uses the checked byte extent and an escaping slice retains text", () => {
+    const { project, diagnostic } = emit(`
+        export function blank(s: string): boolean { return s.slice(s.start, s.end).isEmpty; }
+        export function retain(s: string): string { return s.slice(s.start, s.end); }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.equal(body.match(/position::slice_byte_count\(/g)?.length, 1);
+    assert.match(body, /== 0u32/);
+    assert.equal(body.match(/position::slice\(/g)?.length, 1);
+});

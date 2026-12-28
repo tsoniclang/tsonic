@@ -14,7 +14,7 @@ import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtByteCount, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
+import { builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction, textMethod, walkMethod } from "../values/text.js";
@@ -26,7 +26,10 @@ import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { externalName, externalWalk } from "../../selection/names.js";
-import { NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Literal } from "../../tree/literal.js";
+import { rustEqual } from "../../tree/operator.js";
+import { Type } from "../../tree/type.js";
+import { Binary, NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, directSequence, Evaluate, runningIndependent, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -39,10 +42,15 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
-    if (is<BuiltInTarget>(target) && target.operation.same(builtByteCount)) {
+    if (is<BuiltInTarget>(target) && (target.operation.same(builtByteCount) || target.operation.same(builtIsEmpty))) {
         const text = code.body.taken(code.body.at(row.inputs, 0));
         const slot = row.result;
-        if (slot !== null && is<Id<Slot>>(text) && frame.uses.measured(text.position)) return new Assign(frame.name(slot), tree.read(frame.name(text)));
+        if (slot !== null && is<Id<Slot>>(text) && frame.uses.measured(text.position)) {
+            const length = tree.read(frame.name(text));
+            if (target.operation.same(builtByteCount)) return new Assign(frame.name(slot), length);
+            const zero = tree.expressions.add(new Literal(new Type("u32", null, null, null), 0, 0));
+            return new Assign(frame.name(slot), tree.expressions.add(new Binary(length, rustEqual, zero)));
+        }
     }
     if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
     let args = argumentsOf(tree, ending, program, code, row);

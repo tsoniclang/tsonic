@@ -5,7 +5,7 @@ import { construction } from "@program/reads/construction";
 import { guard, type LoopGuard } from "@program/reads/guard";
 import { kindBoolean } from "@types/domains/domains";
 import { compareText, PlainSubject } from "@types/domains/operators";
-import { builtByteCount, builtSlice } from "@types/builtins/operations";
+import { builtByteCount, builtIsEmpty, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
 import { directSequence, immediateTask, pinTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
@@ -174,7 +174,9 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
             }
             if (is<Call>(operation) && at !== null) {
                 const target = operation.target;
-                if (at.here && is<BuiltInTarget>(target) && target.operation.same(builtByteCount)) slots.measure(code, answers, at.producer);
+                if (at.here && is<BuiltInTarget>(target) && (target.operation.same(builtByteCount) || target.operation.same(builtIsEmpty))) {
+                    slots.measure(code, answers, at.producer);
+                }
                 const original = at.original;
                 if (original !== null) lend(code, answers, layout.releasing, original, slots.loans);
             }
