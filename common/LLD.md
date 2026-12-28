@@ -6,7 +6,7 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 
 | Owner | Contract and use |
 | --- | --- |
-| Language | Clone an owner with `value.clone()`, encode with `s.toBytes()`, retain a borrowed byte sequence with `[...bytes]` and count with `s.byteCount`. |
+| Language | Clone an owner with `value.clone()`, encode with `s.toBytes()`, retain a borrowed byte sequence with `[...bytes]` and call the imported receivers `s.byteCount()`, `s.characterCount()` and `s.isEmpty()` from `common:text`. |
 | js:text | Write whole characters into an existing slice. Decode incremental bytes under a normalized label, including Shift_JIS. Select the standard decoder first. A legacy label selects the stateful legacy decoder. Preserve the configured fatal behavior, BOM option and flush across chunk boundaries. |
 | js:timers | A callback receives one handle with cancel, refresh, ref, unref and status. Immediate callbacks run at the next scheduling opportunity. Use node:timers/promises for waits and asynchronous ticks. |
 | js:url | A URL owns its mutable query. A live parameter view sees later assignments. A detached list copies entries in order. Support deletion and presence by name or name and value. Keep forEach order, repeated entries, percent coding and serialization by href. Use node:url for file, domain, legacy and HTTP adapters. Each adapter takes the same public URL. |
