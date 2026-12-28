@@ -79,7 +79,22 @@ function missing(program: Program, layout: Layout, row: ClassLayout, id: string,
     return null;
 }
 
+// The pool can dispose of an order before run. The receiver can also close before delivery.
+function workerProblem(program: Program, layout: Layout, site: External): string | null {
+    const signature = site.signature;
+    const result = program.types.argument(signature.result, 0);
+    if (layout.releasing.requiresPlan(result)) return "A worker result needs an end for an abandoned delivery";
+    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+        const type = program.input(program.at(signature.inputs, i)).type;
+        if (layout.releasing.requiresPlan(type) && (layout.releasing.throws(type) || layout.releaseLooped(type))) {
+            return "A cancelled worker order needs an independent nonthrowing end";
+        }
+    }
+    return null;
+}
+
 function functionProblem(program: Program, layout: Layout, position: uint32, site: External, links: SuppliedLinks): string | null {
+    if ((site.rules.effects.runtime ?? "") === "task.spawn") return workerProblem(program, layout, site);
     for (let i: uint32 = 0; i < rowCount(links.required); i += 1) {
         const bound: borrow<TypeBound> = rowAt(links.required, i);
         if (!is<uint32>(bound.id) || bound.id !== position) continue;

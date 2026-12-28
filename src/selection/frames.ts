@@ -191,7 +191,7 @@ export class FrameNames {
         for (let position: uint32 = 0; position < order.externals.count(); position += 1) {
             const id = order.externals.at(position);
             const role = program.external(id).rules.effects.runtime;
-            if (role !== null && role === "task.suspend") continue;
+            if (role !== null && (role === "task.suspend" || role === "task.spawn")) continue;
             const result = program.external(id).signature.result;
             if (program.types.kind(result).same(kindSequence)) this.sources.replace(result.position, 1);
             if (!program.types.kind(result).same(kindTask)) continue;

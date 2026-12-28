@@ -160,7 +160,7 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
         const item = valueType(link, element);
         const method = consume(link, type, item);
         methods.append(link.tree.methods.add(method));
-        const bound = new ElementTrait(link.runtime(runtimeWalking), item);
+        const bound = new ElementTrait(link.runtime(runtimeWalking), item, "T");
         form = new StructForm(false, false, copyNever, form.end, bound);
     }
     const all = link.tree.fields.run(fields);

@@ -30,6 +30,7 @@ import { callbackAction, callbackReceiver, type CallbackTable, nativeCode, nativ
 import { endObject, environmentType, objectName } from "./environment.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, load, member, reference, take, text, truth,
     typeValue } from "../frame/expression.js";
+import { stopBackground } from "../adapters/background.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -135,6 +136,16 @@ class Dispatch {
     driver(this: mut<Dispatch>, type: TypeId): void {
         const entry = this.link.names.driver;
         const plan: borrow<ExecutorPlan | null> = this.link.names.executor;
+        const background = this.link.names.functions.background;
+        if (background !== null && type.same(background)) {
+            const owner = this.loop;
+            if (owner === null) throw new Error("A background stop needs its owner loop");
+            const ticket = this.part(answerKey);
+            let stop = new IdList<Statement>();
+            stopBackground(this.link, owner, ticket, stop);
+            const supplier = stopNumber(this.link, type);
+            this.branch(supplier, true, stop);
+        }
         if (delivery(this.link, type)) {
             const owner = this.loop;
             if (owner === null) throw new Error("A delivery needs the owning loop");
@@ -541,6 +552,17 @@ function driverNumber(link: Link, type: TypeId): uint32 {
     const number = rowCount(link.names.callables.of(type));
     if (number === nativeCode) throw new Error("No local number left for the executor callback");
     return number;
+}
+
+function stopNumber(link: Link, type: TypeId): uint32 {
+    const number = driverNumber(link, type) + 1;
+    if (number === nativeCode) throw new Error("No local number left for a background stop");
+    return number;
+}
+
+export function stopCallback(link: mut<Link>, type: TypeId, ticket: ExpressionId): ExpressionId {
+    const number = stopNumber(link, type);
+    return callbackWithKey(link, type, number, ticket);
 }
 
 export function driverFunction(link: mut<Link>, type: TypeId): ExpressionId {

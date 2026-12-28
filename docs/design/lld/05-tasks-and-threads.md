@@ -459,3 +459,63 @@ place through suspension. The winning delivery takes the whole report.
 End a losing delivery once. A listener sees the offered flag set before
 entry. An error escaping that listener also has the flag set. An ordinary
 catch does not set it. Rethrow preserves the flag and the detail.
+
+## 13. Blocking work and background owners
+
+Select task.spawn and task.background from the checked runtime role
+in selection/links.ts. Both consume their arguments and use the
+calling loop. Use the closed signature from shared part 24. No
+library or source name selects a transfer. The scheduler and the
+bridge to the common executor belong to lowering §34.
+
+For task.spawn, emit/adapters/worker.ts emits one concrete Work
+implementation per closed external in a module. Use the runtime
+task module through runtime/files.ts and runtime/catalog.ts.
+The associated type is Result, the value inside Task, with NoneType
+for void. In tree/item.ts and printer/struct.ts represent the name
+of the associated type explicitly. Existing element traits use T.
+
+The module-local struct is BlockingWork_N where N is the external
+position. Its Work trait comes from tsonic_runtime.task. The writer
+passes the owned constructor invocation to nativeTask. In worker.ts,
+workType(link, work) returns its concrete Id<Type> from the constructor
+binding. Use that binding even if the printer renames the struct.
+The fields are input of the closed input type and operation of the
+closed callable type. The method run(deinit self) raises Error returns
+the associated Result directly, including NoneType() on void success.
+There is no optional envelope. A thrown Error owns the message of
+the caught Failure. The bridge converts the error at the call site.
+
+1. Move the input and operation into separate fields in argument
+   order. In emit/adapters/local.ts give the constructed Work value,
+   the checked task type and source site to nativeTask of lowering
+   §34.8. The common bridge alone submits the work and publishes
+   completion before posting through the selected port. Bypass the
+   native Pending and its inbox. No local wait or second pool.
+2. The consuming run method moves the input into one call through
+   the operation. End the operation on success and failure.
+   If the checked callable requires a loop, construct it locally
+   on the worker and end it on both paths. Never pass the owner's loop to another thread.
+3. An order dropped before run ends the operation then the input.
+   Only generate explicit ends where the closed value needs them.
+   A dequeued order leaves no second owner. The common bridge
+   owns a late result until delivery or discard. Require a native
+   destruction path for an unobserved result and for cancellation
+   before run. Diagnose an unrepresentable end at selection.
+   No silent loss of a user end or a failure.
+
+For task.background the common executor takes the owned void task
+as an independent frame and returns its ticket. In emit/adapters/local.ts
+and background.ts return an owned action that carries just this
+ticket. In emit/types/dispatch.ts allocate its supplier separately
+from the normal suppliers, entry end, subscription delivery and
+incoming native callback. Give ordinary values of this same type
+a zero in the extra field. Calling the action invokes the selected
+stop with the ticket on the owner loop. The executor decides whether
+the frame is still active. Dropping the action never stops the task.
+Keep the ordinary task and function layouts when these roles are
+absent. Never retain a reference into the executor across a call.
+
+Check installed node:console, node:dns, node:dns/promises,
+node:fs/promises, js:timers, node:timers, js:performance and
+node:http2 in one batch through the emitted application.

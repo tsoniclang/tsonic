@@ -58,7 +58,7 @@ export function combine(frame: mut<Frame>, source: Source, id: ExternalId, input
     const bound = frame.link.names.functions.deviceTrait(id, input);
     const trait = frame.link.library(bound.module, bound.name);
     const output = valueType(frame.link, source.program.types.resultType(type));
-    const associated = new ElementTrait(trait, output);
+    const associated = new ElementTrait(trait, output, "T");
     const module = frame.link.gpu.provider;
     const at = frame.link.library(module, "At");
     const position = frame.link.plain(at);

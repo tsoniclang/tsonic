@@ -126,6 +126,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           local.ts                local platform operations
           runtime.ts              checked runtime roles
           subscription.ts         subscription tickets and delivery
+          worker.ts               a closed Work implementation for a checked transfer
+          background.ts           stop callback for a background ticket
           apply.ts              calls of functions of the runtime
           checks.ts             device bounds, places and integer division
           combine.ts            native device function arguments

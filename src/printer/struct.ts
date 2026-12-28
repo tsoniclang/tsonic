@@ -44,7 +44,9 @@ export function structHead(text: mut<TypePrinter>, form: StructForm): void {
     if (is<ElementTrait>(trait)) {
         text.out.depth += 1;
         text.out.line();
-        text.out.text("comptime T = ");
+        text.out.text("comptime ");
+        text.out.text(trait.associated);
+        text.out.text(" = ");
         text.type(trait.element);
         text.out.depth -= 1;
     }

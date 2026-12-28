@@ -89,7 +89,7 @@ export class ArchiveLink implements ImplicitlyCopyable {
 
 function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
-    if (role === "task.suspend") return new RuntimeLink(role, new Needs(true, true, null));
+    if (role === "task.suspend" || role === "task.background" || role === "task.spawn") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "loop.slot") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "loop.idle") return new RuntimeLink(role, new Needs(true, true, null));
@@ -272,7 +272,7 @@ export class NativeParameter implements ImplicitlyCopyable {
 // The link of each external function that the output uses.
 export class FunctionLinks {
     mixed: boolean;
-    backgrounds: boolean;
+    background: TypeId | null;
     subscription: TypeId | null;
     readonly workers: IdList<TypeRow>;
     host: ExternalId | null;
@@ -294,8 +294,8 @@ export class FunctionLinks {
     constructor(program: Program, supplied: SuppliedLinks) {
         this.host = null;
         this.mixed = false;
-        this.backgrounds = false;
         this.workers = new IdList<TypeRow>();
+        this.background = null;
         this.subscription = null;
         this.rows = createList<FunctionLink | RuntimeLink | ArchiveLink>();
         this.positions = zeros(program.externals());
@@ -397,7 +397,7 @@ export class FunctionLinks {
             this.states.intern("@suspend.consumers");
             this.states.intern("@suspend.background");
             if (role === "task.suspend") this.subscription = program.external(id).signature.result;
-            if (role === "task.background") this.backgrounds = true;
+            if (role === "task.background") this.background = program.external(id).signature.result;
             if (role === "task.spawn") this.workers.append(program.external(id).signature.result);
         }
         if (role === "loop.slot") {

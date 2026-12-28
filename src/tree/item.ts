@@ -98,9 +98,11 @@ export class StructEnd implements ImplicitlyCopyable {
 export class ElementTrait implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     readonly element: Id<Type>;
+    readonly associated: string;
 
-    constructor(name: Id<Binding>, element: Id<Type>) {
+    constructor(name: Id<Binding>, element: Id<Type>, associated: string) {
         this.name = name;
+        this.associated = associated;
         this.element = element;
     }
 }
