@@ -62,17 +62,16 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     else {
         out.text(" ");
         block(out, tree, row.body);
-    }
-    if (owner !== null) {
-        out.depth -= 1;
-        out.line();
-        out.text("}");
-    }
-    if (row.effects.yields) {
-        producerBody(out, tree, row);
-        if (!row.effects.waits && row.effects.entries === bothEntries) walker(out, tree, row);
+        endImplementation(out, row);
     }
     if (symbol !== null) fixedExport(out, tree, row, symbol);
+}
+
+function endImplementation(out: mut<Writer>, row: Routine): void {
+    if (row.item.owner === null) return;
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }
 
 function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string): void {
@@ -138,9 +137,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(row.effects.contract ? ")) }" : "))");
     out.text(mixed ? ") }" : " }");
-}
-
-function producerBody(out: mut<Writer>, tree: Tree, row: Routine): void {
+    endImplementation(out, row);
     const item = row.result.inner;
     if (item === null) throw new Error("Missing producer item type");
     out.line();
@@ -155,6 +152,7 @@ function producerBody(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(") -> tsonic_runtime::task::Delivery<()> ");
     block(out, tree, row.body);
+    if (mixed) walker(out, tree, row);
 }
 
 function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
