@@ -13,6 +13,8 @@ index and error message. Import exchange separately from common:ownership.
   Validate ownership before comparing offsets, taking a slice or
   beginning a search. Advance by the width of one scalar. Reject an
   interior unit. Convert foreign widths by counting the prefix once.
+  Each selected unit module declares the encoding as a constant.
+  Evaluation, C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
   The platform provides unit access and construction only. Count bytes,
   validate UTF-8, compare scalars and handle case in the package.
   Retain the existing Unicode 17 tables and the context for final sigma.
@@ -32,12 +34,25 @@ index and error message. Import exchange separately from common:ownership.
 
 Read the entire pattern before the flags. Use the shared grammar and
 property names for both entry points. Map errors to UTF-16 source offsets
-in the flagged spelling. A literal result stores only immutable constant
-data. No host engine runs during validation. Bind a fresh search to
-the input and start boundary, preserving earlier context. Keep the
-portable machine and its alternatives private to an active traversal.
-The JavaScript supplier may select an engine under the same contract.
-A match owns its captures, names and source after the search advances.
+in the flagged spelling. Translate the accepted grammar once.
+Keep the ordered names and group numbers with the alternatives and terms
+as ordinary constant data. A literal stores this data directly. No map
+allocation, platform handle or running cursor belongs to a constant.
+
+A dynamic owner shares the prepared program through Arc. Use Clone for
+explicit duplication. Borrow the program for test and find. A detached
+sequence must own a program until it closes. Retain the dynamic owner or
+take an explicit structural copy of the literal data for that sequence.
+Never reparse or translate in a search. Preserve the input and the
+boundary for earlier context. Keep alternatives and backtracking state
+private to the running search.
+
+The JavaScript supplier associates the prepared description with its
+engine. Retain neither the caller nor its input through the cache. Use
+a plain engine for tests and the indices variant for capture queries.
+Reset the cursor even after a failed call. A suspended sequence holds
+its own next boundary. The engine can service a nested call between
+matches. A match owns its captures, names and source after the search advances.
 Replacement snapshots the match before invoking a callback. After an
 empty match advance only the search. Split omits capture groups, skips
 an empty match at the piece start and never seeks a start at the end.
