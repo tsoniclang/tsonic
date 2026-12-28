@@ -324,9 +324,8 @@ export function main(): void {
     assert.match(method, /Shared<int> [^;]*\bpart\b/);
     assert.match(method, /items\.Data\[\(int\)\w+\]/);
     assert.match(method, /part\.Data/);
-    assert.doesNotMatch(method, /part\.End\(|\.Copy\(/);
+    assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}/);
     assert.equal(method.split("Bounds.Below(").length - 1, 1);
-    assert.doesNotMatch(method, /finally \{\s*\}/);
     execFileSync("dotnet", ["run","--project","Example.csproj","-c","Release"], {cwd,timeout:60000});
 });
 
