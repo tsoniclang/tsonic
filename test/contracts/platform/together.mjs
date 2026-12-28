@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { symbols, verify } from "../../../host/scripts/archive.mjs";
 import { configuration } from "../../../host/scripts/configuration.mjs";
 import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
+import { fileEntries, checkFiles } from "./files.mjs";
 import { settings } from "../../../host/examples/outside/build.mjs";
 
 const mac = process.platform === "darwin";
@@ -95,7 +96,8 @@ function fileFields(stat) {
 function together(platform, outside, linked, path) {
     const first = platform.names, second = outside.names;
     using host = open(linked ?? platform.shared, first, [
-        ["clock", "now", ["uint8", ...span]], ["descriptor", "statFile", ["int32", ...span]], ...descriptorEntries
+        ["clock", "now", ["uint8", ...span]], ["descriptor", "statFile", ["int32", ...span]], ...descriptorEntries,
+        ...(withFiles ? fileEntries : [])
     ]);
     using client = open(linked ?? outside.shared, second, [["items", "requireName", [...span, ...span]]]);
     const stat = host.functions[first.entry(["descriptor", "statFile"])];
@@ -103,6 +105,7 @@ function together(platform, outside, linked, path) {
     clocks(host.functions[first.entry(["clock", "now"])]);
     fileFields(stat);
     checkDescriptors(host, first, ticket => claim(host, first, ticket), path);
+    if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files");
     for (const order of [true, false]) {
         const failure = Buffer.alloc(64), text = Buffer.alloc(24);
         const input = Buffer.from("a\0猫");
@@ -118,7 +121,8 @@ function together(platform, outside, linked, path) {
     }
 }
 
-if (process.argv.length !== 5) throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY");
+const withFiles = process.argv[5] === "--with-files";
+if (process.argv.length !== (withFiles ? 6 : 5)) throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY [--with-files]");
 const platform = library(process.argv[2], "../../../platform-rust/package.json");
 const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
 const linked = link(platform, outside, process.argv[4]);

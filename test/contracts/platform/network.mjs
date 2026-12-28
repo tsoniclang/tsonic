@@ -5,7 +5,7 @@ import { dlopen } from "node:ffi";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { network } from "../../../platform-rust/service/network.mjs";
+import { network } from "../../../service/network.mjs";
 import { prepareLibrary, packLibrary } from "../../../host/index.mjs";
 import { configuration } from "../../../host/scripts/configuration.mjs";
 
