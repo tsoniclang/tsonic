@@ -93,6 +93,14 @@ resolver. Pass its results directly to the platform socket calls.
 Convert a validated numeric Address to IPAddress and IPEndPoint with
 its scope or to UnixDomainSocketEndPoint with the exact path.
 Widen each to EndPoint by asBase, retaining the original object.
+For the reverse direction serialize an EndPoint once. Use the same
+SocketAddress reader on the result of ReceiveFrom. Select by Family
+and check Size before reading. On Linux and macOS, read the two-byte
+port in network order at offset 2 and construct IPAddress from the
+four bytes at 4 for IPv4 or the sixteen at 8 for IPv6. Preserve the
+four-byte scope at 24 in host order. Skip IPv6 flow information.
+For DNS answers with an IPAddress in hand take the text and scope
+directly. Reject other families outside the Unix case.
 For Unix names read the bytes from the managed SocketAddress after
 the two-byte family header on Linux and macOS. Preserve a leading zero
 and all abstract bytes. Trim only the terminator of filesystem paths.
@@ -125,7 +133,7 @@ Unix families. Its payload is the managed native-endian encoding of the
 integer 1. No native pointers. Preserve option failures.
 
 For each packet receive, let the BCL write the sender into SocketAddress.
-Construct the corresponding endpoint from the filled address. Transfer
+Read the sender directly from the filled address. Transfer
 exactly the received bytes, including an empty datagram. A short packet
 write is a failure. Use a bounded synchronous Span or ReadOnlySpan only
 at a checked call with a proven non-retained buffer. No loan survives
