@@ -270,9 +270,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     test/
       architecture/
         dependencies.test.mjs  dependency closure and native runtime inventory
-        native.test.mjs       admission of handwritten code, lowering section 11 (not written yet)
-        approved.tsv          core decisions on native source (not written yet)
-        replacement.tsv       unapproved native source held for replacement (not written yet)
+        native.test.mjs       admission of handwritten code, lowering section 11
+        approved.tsv          core decisions on native source
+        replacement.tsv       unapproved native source held for replacement
         functions.mjs         function lengths and explicit inputs of Mojo
         gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
