@@ -19,6 +19,7 @@ export class ExecutorNames {
     cancel: string;
     microtask: string;
     uncaught: string;
+    worker: string;
 
     constructor() {
         this.enter = "";
@@ -31,6 +32,7 @@ export class ExecutorNames {
         this.cancel = "";
         this.microtask = "";
         this.uncaught = "";
+        this.worker = "";
     }
 
     at(index: uint32): string {
@@ -42,7 +44,8 @@ export class ExecutorNames {
         if (index === 5) return this.current;
         if (index === 6) return this.subscribe;
         if (index === 7) return this.cancel;
-        return index === 8 ? this.microtask : this.uncaught;
+        if (index === 8) return this.microtask;
+        return index === 9 ? this.uncaught : this.worker;
     }
 }
 
@@ -57,6 +60,7 @@ export class ExecutorPlan implements ImplicitlyCopyable {
     readonly cancel: InstanceId;
     readonly microtask: InstanceId;
     readonly uncaught: InstanceId;
+    readonly worker: InstanceId;
     readonly resumeType: TypeId;
     readonly endType: TypeId;
     readonly portType: TypeId;
@@ -75,6 +79,7 @@ export class ExecutorPlan implements ImplicitlyCopyable {
         this.cancel = ids.at(7);
         this.microtask = ids.at(8);
         this.uncaught = ids.at(9);
+        this.worker = ids.at(10);
         const inputs = program.instance(this.enter).signature.inputs;
         this.resumeType = program.input(program.at(inputs, 0)).type;
         this.endType = program.input(program.at(inputs, 1)).type;
@@ -110,7 +115,7 @@ function suspension(program: Program, id: InstanceId): boolean {
 function accepts(program: Program, id: InstanceId, position: uint32): boolean {
     const signature = program.instance(id).signature;
     if (position === 6) return suspension(program, id);
-    const count: uint32 = position === 0 ? 4 : position === 3 ? 2 : position === 1 || position >= 7 ? 1 : 0;
+    const count: uint32 = position === 0 ? 4 : position === 3 ? 2 : position === 1 || (position >= 7 && position <= 9) ? 1 : 0;
     if (signature.inputs.count !== count) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const input = program.input(program.at(signature.inputs, slot));
@@ -132,7 +137,7 @@ function accepts(program: Program, id: InstanceId, position: uint32): boolean {
 
 export function executorPlan(program: Program, instance: string, module: string, names: ExecutorNames, broker: BrokerPlan): ExecutorPlan | null {
     let ids = new IdList<InstanceKey>();
-    for (let i: uint32 = 0; i < 10; i += 1) {
+    for (let i: uint32 = 0; i < 11; i += 1) {
         const id = runtimeEntry(program, instance, module, names.at(i), ids);
         if (id === null || !accepts(program, id, i)) return null;
         ids.append(id);

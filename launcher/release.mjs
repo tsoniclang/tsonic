@@ -41,7 +41,7 @@ export function stageBackend(folder, target, version) {
     if (target === "rust" || target === "mojo") {
         runtime.executor = {
             module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run",
-            current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught",
+            current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught", worker: "worker",
         };
     }
     write(folder, { ...data, tsonic: { target, runtime }, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });

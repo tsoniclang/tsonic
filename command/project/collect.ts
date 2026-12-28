@@ -394,5 +394,6 @@ function readExecutor(request: mut<Provider>, runtime: ObjectValue): void {
     names.cancel = driver.text("cancel");
     names.microtask = driver.text("microtask");
     names.uncaught = driver.text("uncaught");
+    names.worker = driver.text("worker");
     request.executor = move(names);
 }

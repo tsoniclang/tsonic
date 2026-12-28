@@ -411,15 +411,18 @@ export class Discovery {
         const providers: borrow<Providers | null> = context.providers;
         const loop = providers === null ? null : providers.driver;
         if (loop === null) return;
-        if (key === "task.suspend") {
+        if (key === "task.suspend" || key === "task.spawn") {
             this.driver(context);
             this.generated(context, loop.current);
-            this.generated(context, loop.subscribe);
-            this.generated(context, loop.cancel);
+            if (key === "task.spawn") this.generated(context, loop.worker);
+            else {
+                this.generated(context, loop.subscribe);
+                this.generated(context, loop.cancel);
+            }
         } else if (key === "task.microtask" || key === "task.uncaught") {
             this.driver(context);
             this.generated(context, key === "task.microtask" ? loop.microtask : loop.uncaught);
-        } else if (key === "timer.start" || key === "task.spawn" || key === "task.background") this.driver(context);
+        } else if (key === "timer.start" || key === "task.background") this.driver(context);
         else this.task(context, result);
     }
 
