@@ -1,0 +1,18 @@
+{
+    "cipherBytes": {
+        "inputs": [{"name": "options", "type": "NativeCipher", "mode": "read", "escapes": false}, {"name": "key", "type": "NativeCryptoKey", "mode": "read", "escapes": false}, {"name": "data", "type": "uint8[]", "mode": "owned", "escapes": false}, {"name": "encrypt", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "Task<uint8[]>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeCipher": {
+        "inputs": [{"name": "mode", "type": "string", "mode": "read", "escapes": false}, {"name": "vector", "type": "uint8[]", "mode": "owned", "escapes": false}, {"name": "extra", "type": "uint8[]", "mode": "owned", "escapes": false}, {"name": "amount", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "NativeCipher",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

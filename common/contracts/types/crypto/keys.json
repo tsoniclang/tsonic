@@ -1,0 +1,10 @@
+{
+    "NativePair": {
+        "declaration": "declare class NativePair implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"NativePair": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativePair.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    },
+    "NativeSpec": {
+        "declaration": "declare class NativeSpec implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"NativeSpec": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeSpec.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    }
+}

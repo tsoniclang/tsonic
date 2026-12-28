@@ -1,0 +1,34 @@
+{
+    "bits": {
+        "inputs": [{"name": "input", "type": "NativeDerivation", "mode": "read", "escapes": false}, {"name": "key", "type": "NativeCryptoKey", "mode": "read", "escapes": false}, {"name": "length", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Task<uint8[]>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "derived": {
+        "inputs": [{"name": "input", "type": "NativeDerivation", "mode": "read", "escapes": false}, {"name": "key", "type": "NativeCryptoKey", "mode": "read", "escapes": false}, {"name": "output", "type": "NativeSpec", "mode": "read", "escapes": false}],
+        "result": "Task<NativeCryptoKey>",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "keyInput": {
+        "inputs": [{"name": "hash", "type": "string", "mode": "read", "escapes": false}, {"name": "salt", "type": "uint8[]", "mode": "owned", "escapes": false}, {"name": "info", "type": "uint8[]", "mode": "owned", "escapes": false}, {"name": "iterations", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "NativeDerivation",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "peerInput": {
+        "inputs": [{"name": "peer", "type": "NativeCryptoKey", "mode": "read", "escapes": false}],
+        "result": "NativeDerivation",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}
