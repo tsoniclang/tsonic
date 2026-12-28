@@ -7,8 +7,8 @@ import { find, Installation } from "./find";
 import { Omission } from "./forms";
 import { freeName, functionId, modulePath } from "./homes";
 import { Before, NativeLink, Requirement } from "./links";
-import { CallForm, Overload, overloadsOf, scalarCasts } from "./overloads";
-import { independent, needsNothing, pinned, scalarCast } from "./standard";
+import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./overloads";
+import { independent, needsNothing, pinned, scalarCast, scalarKeep } from "./standard";
 import { contentOf, runtime, searched } from "./tool";
 
 // A function: its text in Tsonic, whether it can fail, which inputs it changes, and what a program has to acknowledge, or `null`.
@@ -402,7 +402,8 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
             const local = row.resultPath === `/${home.declared.split(".").join("/")}/${row.result}`;
             const handle: borrow<DocStruct | null> = local ? handleOf(home, row.result, false) : null;
             const call = new CallForm("", handle === null ? "" : handle.name, identity.name === "std");
-            const overloads = scalarCast(home.path, row.signature, identity.version) ? scalarCasts() : overloadsOf(row, call);
+            const overloads = scalarCast(home.path, row.signature, identity.version) ? scalarCasts()
+                : scalarKeep(home.path, row.signature, identity.version) ? scalarKeeps() : overloadsOf(row, call);
             if (is<Omission>(overloads)) {
                 if (converts) continue;
                 const first = functionId(specifier, row.signature, "omitted");

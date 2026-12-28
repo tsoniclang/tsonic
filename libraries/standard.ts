@@ -24,6 +24,12 @@ export function scalarCast(module: string, signature: string, version: string): 
         && signature === "def bitcast[src_dtype: DType, src_width: SIMDLength, //, dtype: DType, width: SIMDLength = src_width](val: SIMD[src_dtype, src_width]) -> SIMD[dtype, width]";
 }
 
+// LLD 6 §20. The clobber is local to this call. No address escapes.
+export function scalarKeep(module: string, signature: string, version: string): boolean {
+    return version === pinned && module === "std.benchmark.compiler"
+        && signature === "def keep[T: AnyType, origin: Origin[mut=origin.mut], //](ref[origin] value: T)";
+}
+
 function rows(): SafeFunction[] {
     return [
         new SafeFunction("std.collections.string.string", "def atol(str_slice: StringSpan, base: Int = Int(10)) -> Int",
@@ -39,6 +45,7 @@ function rows(): SafeFunction[] {
 
 // Whether a call of this function needs no acknowledgement. With another version of Mojo the list says nothing.
 export function needsNothing(module: string, signature: string, version: string): boolean {
+    if (scalarKeep(module, signature, version)) return true;
     if (version !== pinned) return false;
     for (const row of rows()) if (row.module === module && row.signature === signature) return true;
     return false;
@@ -50,6 +57,7 @@ export function needsNothing(module: string, signature: string, version: string)
 // forms below are selected only at width one. A different overload,
 // even of a reviewed name, supplies no evidence.
 export function independent(module: string, signature: string, version: string): boolean {
+    if (scalarKeep(module, signature, version)) return true;
     if (version !== pinned) return false;
     if (module === "std.math.uutils") return unsignedArithmetic(signature);
     if (module !== "std.math.math") return false;

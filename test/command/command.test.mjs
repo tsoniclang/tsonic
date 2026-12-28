@@ -1179,3 +1179,24 @@ export function main(): void {
     const result = builtBy(at);
     assert.equal(result.code, 0, result.errors);
 });
+
+test("the pinned scalar keep call survives both import paths without a user condition", () => {
+    const at = placed("scalar-keep", "test/command/hello", []);
+    writeFileSync(join(at, "src/main.ts"), `
+import { keep } from "std.benchmark.compiler";
+import { keep as again } from "std.benchmark";
+export function main(): void {
+    const value: uint32 = 127;
+    keep(value);
+    again(value);
+    keep(true);
+    keep(float64(3.5));
+    if (value !== 127) throw new Error("keep");
+}
+`);
+    const result = builtBy(at);
+    assert.equal(result.code, 0, result.errors);
+    const text = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
+    assert.match(text, /from std\.benchmark\.compiler import keep/);
+    assert.match(text, /keep(?:_\d+)?\(value\)/);
+});

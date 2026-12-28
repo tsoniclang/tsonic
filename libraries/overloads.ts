@@ -152,6 +152,17 @@ export function scalarCasts(): Overload[] {
     return move(result);
 }
 
+// §20. T and the origin are inferred from the initialized argument.
+export function scalarKeeps(): Overload[] {
+    let result: Overload[] = [];
+    result.add(new Overload("(value: boolean): void", "boolean", ["", ""], [false], false));
+    for (const type of [...wholeNumbers, ...floats]) {
+        const name = type.lower();
+        result.add(new Overload(`(value: ${name}): void`, name, ["", ""], [false], false));
+    }
+    return move(result);
+}
+
 // The functions in Tsonic for a function of Mojo.
 export function overloadsOf(row: DocFunction, call: CallForm): Overload[] | Omission {
     if (row.waits) return new Omission("it is asynchronous", false);
