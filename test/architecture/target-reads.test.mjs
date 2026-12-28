@@ -31,6 +31,18 @@ test("part 24 permits reading the shared answers and writing target-owned data",
     `);
 });
 
+test("candidate providers may index bodies without writing rows or building slot tables", () => {
+    const reader = `
+        import { BodyList, SlotSpace } from "@program/rows/body-list";
+        import type { Program } from "@program/rows/program";
+        export function candidates(program: Program) {
+            const list = new BodyList(program);
+    `;
+    check(reader + "if (list.count) return list.code(program, 0); }");
+    assert.throws(() => check(reader + "list.count = 0; }"), /write to BodyList.count/);
+    assert.throws(() => check(reader + "return new SlotSpace(program, list); }"), /cannot construct SlotSpace/);
+});
+
 test("part 24 follows type-only imports, relative dependencies and re-exports", () => {
     assert.throws(() => check('import type { Result } from "./barrel.js";', [
         ["emit/barrel.ts", 'export { Facts as Result } from "@core/bodies/verified";']
