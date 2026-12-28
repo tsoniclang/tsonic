@@ -458,3 +458,13 @@ special cases in sections 4, 6 and 11 as their users migrate.
 Keep a missing provider capability unavailable. In particular, a target
 cannot substitute a printed type name for a closed identity, choose an
 executor state number locally or invent an idle time.
+
+The caller supplies the UInt32 key to reserve under a raw premise that
+one key denotes one closed H and T in that scope. Keep the addresses of
+entries stable as the registry grows. Reserve cleanup capacity before the
+initializer. Publish in completion order even for nested initializers.
+A driver owns one Executor with wake and slot storage. Close its slots
+before retiring its thread. Foreign threads use the thread exit hook.
+Close process slots on every exit from the driver. The caller's ets broker
+accounts for idle time. Diagnostics owns the described HostFailure value
+with the selected HostKind and optional numeric or text code.
