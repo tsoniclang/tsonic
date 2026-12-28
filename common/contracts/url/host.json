@@ -1,0 +1,18 @@
+{
+    "nativeDomainToAscii": {
+        "inputs": [{"name": "service", "type": "ICU", "mode": "read", "escapes": false}, {"name": "domain", "type": "string", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeDomainToUnicode": {
+        "inputs": [{"name": "service", "type": "ICU", "mode": "read", "escapes": false}, {"name": "domain", "type": "string", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    }
+}
