@@ -407,3 +407,7 @@ The provider imports common:stream/port. A NativeStream pairs the shared Source 
 For standard input and pipes, read only when demanded. A null result requests ready(endpoint, false), never EOF. A successful read transfers one owned chunk. Distinguish null writes from retry and final flush. Standard output uses direct, unbuffered descriptor writes. A completed full write has no separate userspace buffer to flush. Use one synchronous standard write operation for warnings and console output. Synchronous terminal output requires blocking readiness when an endpoint would block. Keep stream errors and drain notifications on the program registry. Use platform:loop.slot for the program owner and mark values. Resolve console and timer state by their own nominal slot type. No raw function takes or returns a common class.
 
 Place executor completion, root tasks and unhandled failure delivery at the language boundary in common. Program-specific terminal, signal and exit operations stay with the process supplier. The completion source binding remains open. An unresolved supplier is a missing dependency to record, never a reason to emulate an executor or poll.
+
+### Time zone input facts
+
+The zone operation accepts the complete signed millisecond type with the compiler condition "nothing". A platform that cannot represent a requested instant must report a checked failure, never an unchecked precondition or a substituted UTC result. The supported calendar range is a behavior of the Date caller. Free text describing range is not a compiler condition.
