@@ -218,6 +218,24 @@ export async function main(): Task<void> { elapsed(); }
     assert.doesNotMatch(emitted, /tsonic_runtime::start::run|wait::idle_time/);
 }
 
+const workerSource = `function job(input: owned<uint32>): uint32 {
+    if (input === 0) throw new Error("worker failure");
+    return input + 1;
+}
+async function workers(): Task<void> {
+    const answer = await blocking<uint32, uint32>(41, job);
+    if (answer !== 42) throw new Error("wrong worker result");
+    { const closed = blocking<uint32, uint32>(5, job); }
+    try {
+        await blocking<uint32, uint32>(0, job);
+    } catch (error) {
+        if (error.message !== "worker failure") throw move(error);
+        return;
+    }
+    throw new Error("lost worker error");
+}
+`;
+
 function suspensionSource(dir) {
     writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
 import { Wake } from "common:tasks/completion";
@@ -240,23 +258,7 @@ function launch(gate: Wake): Task<uint32> {
     const local = new Shared<Atomic<uint32>>(new Atomic<uint32>(42));
     return retained(local, gate);
 }
-function job(input: owned<uint32>): uint32 {
-    if (input === 0) throw new Error("worker failure");
-    return input + 1;
-}
-async function workers(): Task<void> {
-    const answer = await blocking<uint32, uint32>(41, job);
-    if (answer !== 42) throw new Error("wrong worker result");
-    { const closed = blocking<uint32, uint32>(5, job); }
-    try {
-        await blocking<uint32, uint32>(0, job);
-    } catch (error) {
-        if (error.message !== "worker failure") throw move(error);
-        return;
-    }
-    throw new Error("lost worker error");
-}
-async function ready(): Task<void> {}
+${workerSource}async function ready(): Task<void> {}
 async function observe(): Task<void> {
     await suspend(register, detach);
     await suspend(register, detach, live);
@@ -280,6 +282,21 @@ export function main(): void { background(observe()); }
 `);
 }
 
+function workerCall(dir, root) {
+    const receive = root.match(/fn receive<[^]*?Ok\(Poll::Pending\)/)?.[0];
+    assert.ok(receive);
+    const current = receive.match(/let ticket = (crate::\w+::\w+)\(\)\??;/);
+    const worker = receive.match(/cell\.wake = Some\(cx\.waker\(\)\.clone\(\)\);\s*\}\s*(crate::(\w+)::(\w+))\(\)(\??);\s*Ok\(Poll::Pending\)/);
+    assert.ok(current && worker && current.index < worker.index);
+    assert.notEqual(current[1], worker[1]);
+    const paths = [...root.matchAll(/#\[path = "([^"]+)"\] mod (\w+);/g)];
+    const path = paths.find(entry => entry[2] === worker[2]);
+    assert.ok(path);
+    const body = readFileSync(join(dir, "out/rust", path[1]), "utf8");
+    const result = worker[4] ? "Result<(), tsonic_runtime::Failure>" : "()";
+    assert.ok(body.includes(`fn ${worker[3]}() -> ${result} {`));
+}
+
 function suspension(dir, cli) {
     suspensionSource(dir);
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
@@ -291,7 +308,7 @@ function suspension(dir, cli) {
     assert.ok(firstPoll >= 0 && firstPoll < root.indexOf("let ticket = enter(future,"));
     assert.match(root, /reply\.publish\(answer\)\?;\s*return Ok\(Task \{ reply, ticket: None \}\)/);
     assert.match(root, /tsonic_runtime::wait::submit\(Box::new/);
-    assert.match(root, /cell\.wake = Some\(cx\.waker\(\)\.clone\(\)\);\s*\}\s*crate::m\d+::f\d+\(\)\?;\s*Ok\(Poll::Pending\)/);
+    workerCall(dir, root);
     assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
     assert.match(root, /let ticket = crate::\w+::current\(\)/);
     assert.match(root, /let id = crate::\w+::subscribe\(register, detach, referenced, deliver\)/);

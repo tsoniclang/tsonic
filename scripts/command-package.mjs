@@ -36,6 +36,25 @@ export async function commandSources() {
     return sources;
 }
 
+// Both Rust consumers start from a fresh inventory. The Node seed stays separate.
+export async function nativeSources() {
+    const files = await commandSources();
+    const { selfBuildSources } = await import("@tsonic/host/build");
+    const bodies = await selfBuildSources("utf8");
+    const frontend = ["bitcast", "choice", "core", "input", "list", "names", "unicode", "utf8", "words"];
+    for (const name of frontend) {
+        const path = "platform/" + name + ".ts";
+        bodies.set("frontend/" + path, await readFile(join(root, path), "utf8"));
+    }
+    bodies.set("backend/libraries/bytes.ts", await readFile(join(root, "platform/backend/bytes.ts"), "utf8"));
+    for (const [path, body] of bodies) {
+        const addition = path === "frontend/platform/units.ts" || path === "frontend/platform/bitcast.ts";
+        if (files.has(path) === addition) throw Error("Unexpected compiler module " + path);
+        files.set(path, { text: placed(path, body), rules: null });
+    }
+    return files;
+}
+
 // What the package has for Node: beside each declaration a file that passes on the function which has the code.
 async function forNode(write, output, sources) {
     const tool = "bootstrap/libraries/tool.mjs";

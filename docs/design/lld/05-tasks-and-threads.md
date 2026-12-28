@@ -571,7 +571,12 @@ only for the selected worker entry.
    the lock. An adapter failure retires the same cell.
 
 In test/command/host-graph.test.mjs check success, worker failure,
-a pending close and the private entries. Run installed console, DNS
+a pending close and the private entries. Keep the worker source separate
+from the suspension source. Check that receive calls two distinct
+selected entries, current before publishing the waker and worker
+after unlocking and before Pending. Follow the emitted module path
+to the worker declaration and check propagation against its return
+type. Private names may change. Run installed console, DNS
 and filesystem promise calls against the same driver.
 
 Keep the closed worker call policies together in tree/type.ts. Use

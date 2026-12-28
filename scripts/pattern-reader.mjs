@@ -18,16 +18,9 @@ export function patternMistake(text: string, flags: string): string | null {
 }
 `;
 
-const read = file => readFile(new URL("../platform/" + file, import.meta.url), "utf8");
-
 async function sourcesOfReader() {
-    const { commandSources } = await import("./command-package.mjs");
-    const files = await commandSources();
-    for (const name of ["choice", "core", "input", "list", "names", "strings", "unicode", "utf8", "words"]) {
-        const path = "frontend/platform/" + name + ".ts";
-        const rules = name === "strings" ? JSON.parse(await read("strings.rules.json")) : null;
-        files.set(path, { text: await read(name + ".ts"), rules });
-    }
+    const { nativeSources } = await import("./command-package.mjs");
+    const files = await nativeSources();
     files.set(start, { text: adapter, rules: null });
     return files;
 }
@@ -46,18 +39,7 @@ function programOf(api, files) {
         for (const [, name] of text.matchAll(/ from "(\.[^"]+?)(?:\.js)?";$/gm)) {
             pending.add(posix.join(posix.dirname(path), name) + ".ts");
         }
-        if (!rules) continue;
-        api.nameItems(source, instance, path, text);
-        for (const [name, rule] of Object.entries(rules)) {
-            if (rule.reenters || rule.inputs.some(input => Object.keys(input).length)) {
-                throw new Error("Unhandled effect on reader input " + name);
-            }
-            const identity = path + "#" + name;
-            api.nameItem(source, name, identity);
-            api.stateFact(source, identity, "whole", 0, "fails", rule.fails ? "yes" : "no");
-            api.stateRequires(source, identity, "whole", 0, rule.requires, null);
-            api.stateThread(source, identity, rule.thread, 0);
-        }
+        if (rules !== null) throw new Error("Unexpected reader rules " + path);
     }
     api.addRoot(source, instance, start);
     const result = api.checkSource(source);
@@ -65,7 +47,7 @@ function programOf(api, files) {
     return result.program;
 }
 
-function combine(project, native) {
+function combine(project) {
     const parts = new Map(project.files.map(file => [file.path, file.text]));
     // The enclosing runtime already denies unsafe_op_in_unsafe_fn at its root.
     const root = parts.get("lib.rs")?.replace(/^#!\[deny\(unsafe_op_in_unsafe_fn\)\]$/m, "");
@@ -87,7 +69,7 @@ function combine(project, native) {
     if (parts.size) throw new Error("Unlinked reader files " + [...parts.keys()].join(", "));
     const [entry] = project.manifest.exports;
     if (entry?.name !== "patternMistake" || entry.waits) throw new Error("Unexpected reader signature");
-    return "#[allow(dead_code)]\nmod pattern_native {\n" + native + "\n}\n" + modules +
+    return modules +
         "\npub(crate) fn pattern_mistake(text: &Text, flags: &Text) -> Result<Option<Text>, Failure> {\n    " +
         (entry.fails ? entry.symbol + "(text, flags)" : "Ok(" + entry.symbol + "(text, flags))") + "\n}\n";
 }
@@ -97,19 +79,12 @@ export async function patternReader(api, stagedRuntime) {
     const options = api.createOptions();
     options.modulePrefix = "ts0_reader_";
     api.programEntries(program).forEach((_, index) => api.selectEntry(options, index));
-    const rules = JSON.parse(await read("strings.rules.json"));
     for (const site of api.externals(program)) {
-        const name = site.name;
-        if (site.id !== "frontend/platform/strings.ts#" + name || !Object.hasOwn(rules, name)) {
-            throw new Error("Unexpected reader dependency " + site.id);
-        }
-        api.linkFunction(options, site.id, "crate::pattern_native::" + name);
-        for (let i = 0; i <= site.inputs.length; i++) api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null, null, "safe");
+        throw new Error("Unexpected reader dependency " + site.id);
     }
     const { project, diagnostic } = api.emitRust(program, options);
     if (diagnostic) throw new Error(JSON.stringify(diagnostic));
-    const output = combine(project, await read("strings.rs"));
+    const output = combine(project);
     await writeFile(join(stagedRuntime, "pattern_reader.rs"), output);
 }
 

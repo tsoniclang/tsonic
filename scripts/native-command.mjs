@@ -2,12 +2,9 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commandSources, placed } from "./command-package.mjs";
+import { nativeSources } from "./command-package.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const platform = ["choice", "core", "input", "list", "names", "unicode", "utf8", "words"];
-const files = new Map(platform.map(name => ["frontend/platform/" + name, "platform/" + name]));
-files.set("backend/libraries/bytes", "platform/backend/bytes");
 
 function manifest(version) {
     return `[package]
@@ -57,32 +54,17 @@ async function install(destination, runtime, node) {
 export async function nativeCommand(destination, runtime, node) {
     await mkdir(destination);
     await install(destination, runtime, node);
-    const inputs = await commandSources();
-    const { selfBuildSources } = await import("@tsonic/host/build");
-    for (const [path, text] of await selfBuildSources("utf8")) {
-        inputs.set(path, { text: placed(path, text), rules: null });
-    }
-    const bitcast = await readFile(join(root, "platform/bitcast.ts"), "utf8");
-    inputs.set("frontend/platform/bitcast.ts", { text: bitcast, rules: null });
-    for (const [file, { text, rules }] of inputs) {
-        const stem = file.slice(0, -3);
-        const source = files.get(stem);
+    for (const [file, { text, rules }] of await nativeSources()) {
         const out = join(destination, "src", file);
         await mkdir(dirname(out), { recursive: true });
-        if (source !== undefined) {
-            const body = await readFile(join(root, source + ".ts"), "utf8");
-            await writeFile(out, body.replace('from "@platform/input"', 'from "../../frontend/platform/input"'));
-        } else {
-            await writeFile(out, text);
-            if (rules !== null) {
-                if (stem !== "backend/libraries/tool") throw Error("Missing Rust implementation of " + file);
-                await writeFile(join(destination, "src", stem + ".rules.json"), JSON.stringify(rules));
-                await cp(join(root, "libraries/workspace.rs"), join(dirname(out), "workspace.rs"));
-                await cp(join(root, "libraries/tool.rs"), join(destination, "src", stem + ".rs"));
-            }
+        await writeFile(out, text);
+        if (rules === null) continue;
+        if (file !== "backend/libraries/tool.ts") throw Error("Missing Rust implementation of " + file);
+        await writeFile(join(dirname(out), "tool.rules.json"), JSON.stringify(rules));
+        for (const name of ["workspace.rs", "tool.rs"]) {
+            await cp(join(root, "libraries", name), join(dirname(out), name));
         }
     }
-    for (const stem of files.keys()) if (!inputs.has(stem + ".ts")) throw Error("Unknown compiler module " + stem);
 }
 
 if (import.meta.main) {
