@@ -867,3 +867,11 @@ readiness, signal and process calls where standard methods do not
 preserve all flags, status, selector, extent or concurrency rules.
 Report each remaining worker use for independent thread evidence.
 Check the pair, descriptor flags, ownership and EOF with a child pipe.
+
+#### Account field slices and optional shell
+
+Pass buffer.slice(0) for each of username, home and shell. Keep the
+same start address and limit for all three. A missing shell is null.
+Check that case before testing an empty string. Return null for either.
+Keep all lookup and decoding failures. Check process and account roots
+together with a missing, empty and populated shell.
