@@ -1578,8 +1578,10 @@ exact stdout. In slot-release the two final releases share an atomic
 counter. Only the second writes one line through the standard output
 stream. This checks both releases after the caller has returned without
 opening a new slot during shutdown. A diagnostic must be reported
-at compilation. Check any required hint as well. Only a missing JavaScript
-provider changes the expected result to JS_PROVIDER. Never simulate a
+at compilation. Check any required hint as well. A missing JavaScript provider
+gives JS_PROVIDER. Layout, words and mapped import @tsonic/pointers.
+Its package excludes JavaScript, so require LINK07 and the package
+message in jsMessage before the provider stage. Never simulate a
 thread, raw memory or a native layout to make the test pass.
 
 The target runner enforces each record's timeout on the whole process
@@ -1620,8 +1622,6 @@ and count that as a failure. No test assumes a scheduler delay.
   argument error because the order is a uint8 value.
 
 The mapped program uses an unimplemented address declaration in
-`values/address/js.ts` where there is no raw address provider. A missing
-dependency before provider selection is a failure to reach the expected
-diagnostic. In `refusals/group.ts`, passing the group to a helper is
+`values/address/js.ts` where there is no raw address provider. The package diagnostic takes precedence over that declaration. In `refusals/group.ts`, passing the group to a helper is
 ORIGIN02. In `refusals/job.ts` start the worker in the scope body after
 a helper builds and another returns the job. The group stays local.
