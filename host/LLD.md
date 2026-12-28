@@ -44,3 +44,13 @@ checker. Check the native description, selected symbol and both compiler
 outputs separately. Exercise the [common filesystem cases](../test/contracts/node/rename.ts)
 and cross-filesystem failure. Verify the contents and names after success
 and failure. A project without this request must not link the service.
+
+## 3. Export identity
+
+The export is `tsonic_host_fs_rename_v1`. The consumer documents the
+[status numbers](../platform-mojo/LLD.md#3-file-bindings). Return Other
+without a code if a panic is caught or the failure has no host detail.
+Build the archive from the checked service and its Rust provider for the
+same platform and architecture as the Mojo application. Link the selected
+archive by its absolute path. A build that cannot find its checked export
+must diagnose the missing service.

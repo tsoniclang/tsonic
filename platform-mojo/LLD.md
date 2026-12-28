@@ -23,3 +23,47 @@ Each case is an ets application with a `main` and no native test driver.
 Build it with the Mojo target and run its output. Check reservation in
 the output too, since a source program cannot observe the capacity.
 The catalogue check alone does not test the implementation.
+
+## 2. Keys, words and shared changes
+
+Use the same hash and key equality at insertion and lookup. Colliding
+hashes still need the equality check. Exercise distinct equal strings and
+unequal normalizations through the same table in `test/storage.ts`.
+Keep the target's hash private. Do not introduce a second user hash.
+
+The common scalar builder can run unchanged in Mojo. It checks
+`string.fromCode` before changing its parts. Finish transfers the owner.
+Check an empty finish and invalid input between valid appends. The
+language atomic comparison returns the value found on both paths.
+Check evaluation order, failure of the last input before any exchange,
+success, mismatch, unchanged replacement and the Boolean domain in
+`test/sharing.ts`. A separate load followed by a store would lose a race.
+
+## 3. File bindings
+
+The package pins the same `@tsonic/common` version as its caller. Read
+the [operation contracts](../common/contracts/fs.json) in their declared
+order. Keep `src/fs.ts` as the blocking entry. Use the Mojo standard
+library's `std.os.path.exists` for `pathExists`. The native reader must
+verify a nonthrowing path query for text. No failure of a different
+operation is mapped to a Boolean by this rule.
+
+For `rename` use the checked [Rust export](../host/LLD.md#2-filesystem-rename).
+`tsonic_host_fs_rename_v1` returns zero on success. The generated caller
+passes a nonzero status and the original source place to `src/host-status.ts`
+on failure. That checked ets function returns the same private report as
+`common:failure.makeReport`. The operation does not return native text.
+
+Take the high word of the unsigned status. Bit 31 marks a missing code.
+On the remaining 31 bits, values 1 through 14 mean NotFound, NotDirectory,
+PermissionDenied, AlreadyExists, IsDirectory, DirectoryNotEmpty, InvalidInput,
+ReadOnlyFilesystem, CrossesDevices, TooManyLinks, Busy, NameTooLong, NoSpace
+and Other, respectively. All unrecognized kinds also mean Other. Convert
+the low word to a signed 32-bit value only when the code is present. These
+are fixed protocol numbers. Never cast an enum ordinal across the boundary.
+
+Make one owned `HostFailure`. Call the common `failureText` before constructing
+the report. Preserve the supplied place and the false initial offered bit.
+Keep the same detail for the language error. Check a present zero, both
+signed limits, an unknown kind, absent code, a plain error and two successive
+observations in `test/host-status.ts`. No file call is needed for those cases.
