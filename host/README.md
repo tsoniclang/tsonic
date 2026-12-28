@@ -50,7 +50,7 @@ Only the conformance tests need a combined build. Run `node scripts/build.mjs /p
 ## Two installed libraries
 
 Use the [pair test](../test/contracts/platform/together.mjs) with a platform service containing
-`clock.now` and `descriptor.statFile` and the outside package produced above. From this directory run
+`clock.now` and all six `descriptor` operations and the outside package produced above. From this directory run
 
 ```sh
 node ../test/contracts/platform/together.mjs "$service" "$fresh/package" "$pair"
