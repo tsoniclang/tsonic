@@ -1459,7 +1459,7 @@ Writer calls in `emit/adapters/mixed.ts`
 - `backgroundTask(link, loop, task): ExpressionId` builds the transfer
   call and returns the cancellation ticket expression.
 - `nativeTask(link, loop, result, work, place): ExpressionId`
-  takes the closed Task type id, an owned Work expression and its
+  takes the closed Task type id, an owned Transfer expression and its
   source location. The result
   expression owns one mixed handle.
 - `callbackWithKey(link, type, number, key): ExpressionId` in
@@ -1480,7 +1480,7 @@ allocation per order. Specialize the allocation, take, drop and free
 with the same closed job type. The queue owns that block until a
 single take or destruction. Never carry a reference through unlock.
 
-A generated job owns its Work input, a shared typed outcome cell,
+A generated job owns its Transfer input, a shared typed outcome cell,
 the checked port and its consumer ticket. Publish the result or
 failure under the cell lock before posting outside the lock. This
 includes failure to start a worker. The consumer takes the outcome
@@ -1509,8 +1509,9 @@ handle once. On success let its consumed release discard any unread
 typed result. The callable operation still propagates an admission
 failure to its caller and returns a stop right only on success.
 
-At worker entry take Work once as in §34.10. Copy a caught report's message for the native Error conversion
-of LLD 5 §13. The source failure remains whole through destruction.
+At worker entry take the transfer once as in §34.10. Return the
+original Failure in the outcome of LLD 5 §13. Preserve the source
+place, attached detail and listener state across publication.
 
 Run the two stream cases, HTTP/2, console, both DNS programs and
 filesystem promises with the compiled command and its corresponding
@@ -1519,7 +1520,7 @@ cancellation and close with work still queued.
 
 ### 34.10. Owners across worker failure and traversal exits
 
-The submitted job holds one full `Optional[Work]`. Its consuming
+The pooled job holds one full `Optional[Transfer_N]`. Its consuming
 `finish` takes the work into a local before branching. The worker
 runs it once or the refusal path discards it once. Keep the port,
 cell, ticket and place on the intact receiver through publication.

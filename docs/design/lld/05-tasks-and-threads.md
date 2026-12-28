@@ -472,9 +472,9 @@ the common executor bridge.
 
 Both starts take one owned consuming zero-argument function. Follow
 the invocation mode of the *original* closure build from shared part 6.
-An owned capture of a consuming arrow starts present. At entry transfer
-it from its field into the body. The checked moves and ends in that
-body now account for it on every exit. Release only still present
+Bind each owned capture of a consuming arrow as a tracked `Keep`
+slot. It starts present. Give the body ownership of this slot at
+entry. Each checked move empties it and every refill sets it present. Release only still present
 fields when ending the environment, including on a stepped end.
 A discarded, uncalled function still owns everything. A repeatable
 supplier keeps its own capture discipline even at a consuming input.
