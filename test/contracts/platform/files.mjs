@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, lstatSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statfsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const span = ["buffer", "uint64"];
@@ -11,7 +11,12 @@ export const fileEntries = [
     ["fs", "removeTree", [...span, ...span]],
     ["fs", "rename", [...span, ...span, ...span]],
     ["fs", "createLink", [...span, ...span, "uint8", ...span]],
-    ["fs", "createDirectory", [...span, "uint32", ...span]]
+    ["fs", "createDirectory", [...span, "uint32", ...span]],
+    ["fs", "changeOwner", [...span, "int32", "int32", "uint8", ...span]],
+    ["fs", "directoryEntries", [...span, ...span]],
+    ["fs", "accessPath", [...span, "uint32", ...span]],
+    ["fs", "changeTimes", [...span, ...span, "uint8", ...span]],
+    ["fs", "fileSystemNumbers", [...span, ...span]]
 ];
 
 function text(value) {
@@ -27,6 +32,50 @@ function metadata(call, path, follow) {
     const expected = [info.mode, info.size, info.mtimeNs / scale, info.mtimeNs % scale,
         info.dev, info.ino, info.atimeNs / scale, info.atimeNs % scale];
     assert.deepEqual(Array.from({ length: 8 }, (_, i) => output.readBigInt64LE(i * 8)), expected);
+}
+
+function properties(calls, path) {
+    const reply = Buffer.alloc(24);
+    const before = statSync(path);
+    assert.equal(calls.accessPath(...text(path), 0, reply, 24n), 0);
+    assert.equal(calls.changeOwner(...text(path), -1, -1, 1, reply, 24n), 0);
+    const times = Buffer.alloc(32);
+    const values = [1600000001n, 23000000n, 1600000002n, 45000000n];
+    values.forEach((value, i) => times.writeBigInt64LE(value, i * 8));
+    assert.equal(calls.changeTimes(...text(path), times, 32n, 1, reply, 24n), 0);
+    const info = statSync(path, { bigint: true });
+    assert.equal(info.uid, BigInt(before.uid));
+    assert.equal(info.gid, BigInt(before.gid));
+    assert.equal(info.atimeNs, values[0] * 1000000000n + values[1]);
+    assert.equal(info.mtimeNs, values[2] * 1000000000n + values[3]);
+    const output = Buffer.alloc(56);
+    assert.equal(calls.fileSystemNumbers(...text(path), output, 56n), 0);
+    const stats = statfsSync(path, { bigint: true });
+    const fields = Array.from({ length: 7 }, (_, i) => output.readBigInt64LE(i * 8));
+    assert.deepEqual(fields.slice(0, 3), [stats.type, stats.bsize, stats.blocks]);
+    assert(fields[4] <= fields[3] && fields[3] <= fields[2]);
+    assert(fields[6] <= fields[5]);
+}
+
+function entries(call, path, claim) {
+    const reply = Buffer.alloc(24);
+    const status = call(...text(path), reply, 24n);
+    if (status === 2) throw Error("directoryEntries failed " + JSON.stringify(claim(reply).toString()));
+    assert.equal(status, 1);
+    const data = claim(reply);
+    assert.equal(data.readBigUInt64LE(0), 3n);
+    const kinds = data.subarray(8, 11);
+    assert.equal(data.readBigUInt64LE(11), 3n);
+    let offset = 19;
+    const found = [];
+    for (const kind of kinds) {
+        const count = Number(data.readBigUInt64LE(offset));
+        offset += 8;
+        found.push([data.toString("utf8", offset, offset + count), kind]);
+        offset += count;
+    }
+    assert.equal(offset, data.length);
+    assert.deepEqual(found.sort(), [["link", 10], ["renamed", 8], ["ü-猫", 8]]);
 }
 
 export function checkFiles(handle, names, claim, fresh) {
@@ -59,4 +108,6 @@ export function checkFiles(handle, names, claim, fresh) {
         assert.equal(operation(...text(hard), reply, 24n), 2);
         assert.equal(claim(reply).readInt32LE(8), 2);
     }
+    properties(calls, source);
+    entries(calls.directoryEntries, fresh, claim);
 }

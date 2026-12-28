@@ -4,6 +4,7 @@ export const roots = {
     "src/descriptor.ts": ["readAt", "writeAt", "readSome", "writeSome", "statFile", "waitReady"],
     "src/fs.ts": [
         "statNumbers", "readLink", "removeFile", "removeFolder",
-        "removeTree", "rename", "createLink", "createDirectory"
+        "removeTree", "rename", "createLink", "createDirectory",
+        "changeOwner", "directoryEntries", "accessPath", "changeTimes", "fileSystemNumbers"
     ]
 };

@@ -105,7 +105,6 @@ function together(platform, outside, linked, path) {
     clocks(host.functions[first.entry(["clock", "now"])]);
     fileFields(stat);
     checkDescriptors(host, first, ticket => claim(host, first, ticket), path);
-    if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files");
     for (const order of [true, false]) {
         const failure = Buffer.alloc(64), text = Buffer.alloc(24);
         const input = Buffer.from("a\0猫");
@@ -119,6 +118,7 @@ function together(platform, outside, linked, path) {
         };
         for (const read of order ? [readError, readText] : [readText, readError]) read();
     }
+    if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files");
 }
 
 const withFiles = process.argv[5] === "--with-files";
@@ -126,6 +126,13 @@ if (process.argv.length !== (withFiles ? 6 : 5)) throw Error("Usage: node togeth
 const platform = library(process.argv[2], "../../../platform-rust/package.json");
 const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
 const linked = link(platform, outside, process.argv[4]);
-together(platform, outside, linked, join(process.argv[4], "static-file"));
-together(platform, outside, null, join(process.argv[4], "dynamic-file"));
+const problems = [];
+for (const [file, label] of [[linked, "static"], [null, "dynamic"]]) {
+    try {
+        together(platform, outside, file, join(process.argv[4], label + "-file"));
+    } catch (error) {
+        problems.push(new Error(label + " failed", { cause: error }));
+    }
+}
+if (problems.length) throw new AggregateError(problems, "Platform contracts failed");
 console.log("Both archives and both companions passed on", system, process.arch);
