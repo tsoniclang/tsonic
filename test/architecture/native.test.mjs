@@ -7,7 +7,10 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const shared = new URL("../test/architecture/native-files.mjs", import.meta.resolve("@tsonic/host/build"));
 const { checkNativeFiles } = await import(shared.href);
 
-const approved = [];
+const approved = [
+    ["runtime/sharing/mutex.rs", 137, "a8e8744e7737d1061323fe59efb2db4bd796e3adbc204aa155dd1fe3a49e0da3",
+        "LLD 2 §9. Core A-2521 and A-2530 approve the bound wait set beside the private guard."]
+];
 const remaining = [
     ["libraries/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
     ["libraries/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
@@ -36,7 +39,6 @@ const remaining = [
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
     ["runtime/sharing/block.rs", 67, "47500ebeaab797a59abf67f5dba5b7fbb4e74dd291e1af560deff0df6e7ff950"],
     ["runtime/sharing/count.rs", 63, "f17a5737b1976d3303892518a5a606d4f3be192a728839b56842711540a944b2"],
-    ["runtime/sharing/mutex.rs", 85, "59fa2a5a7c520a8d5e5e4d931cc1f309de939668cfd5b2243c63f72b40cc078f"],
     ["runtime/sharing/releases.rs", 219, "f3bf7282a7307090e06b2b68380e487e6048ea853106c72bd8133427c457b927"],
     ["runtime/sharing/shared.rs", 219, "ffa387c2faa8c6d7b1ddf107671d6e4c88da046576239a5e8f567bf5626025a1"],
     ["runtime/sharing/steps.rs", 227, "98d33e8529b250f98562fa29915852aba0c8652beb87f6f36e19dd503940701b"],
