@@ -218,7 +218,7 @@ before timing, include construction, snapshots and disposal on both
 paths, and require equal digests.
 
 Use the ordinary CLR reader for IncrementalHash. Only a private State
-implements Unsafe<Sendable>. The author guarantees one live owner per
+implements Unsafe<Send>. The author guarantees one live owner per
 handle, no external aliases, transfer between threads at a lock boundary
 and disposal once on the last owner. State cannot be shared directly.
 Engine stores Mutex<State> and derives both public thread capabilities

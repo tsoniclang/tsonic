@@ -13,9 +13,8 @@ and a `receiver: Receiver<T>`.
 | `receiver.receive()` | `Received<T> \| null` | Blocks the calling thread while empty and open. |
 
 Import the two async functions on the program thread. A worker can
-use the blocking methods. JavaScript supports the async path and
-reports `JS_PROVIDER` for a reached blocking operation, even if a
-particular queue would be ready.
+use the blocking methods. JavaScript supports the async path. A wait that would block its only
+thread fails. Use the async operations to wait for space or an item.
 
 ## Send a null item
 
@@ -45,7 +44,7 @@ Competing waiters have no promised order.
 ## End a transfer
 
 Each direction has one owning end. Move that end or share it through
-`Shared`. A local exchange can carry a value that cannot cross threads.
+`Rc` on one thread or `Arc` between threads. A local exchange can carry a value that cannot cross threads.
 Moving the queue to another thread still requires safe transfer.
 
 * `sender.close()` stops admission. Receivers can drain accepted items.

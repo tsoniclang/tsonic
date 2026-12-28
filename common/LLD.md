@@ -6,7 +6,7 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 
 | Owner | Contract and use |
 | --- | --- |
-| Language | Copy a copyable value with `copy(value)`, encode with `s.toBytes()`, retain a borrowed byte sequence with `[...bytes]` and count with `s.byteCount`. |
+| Language | Clone an owner with `value.clone()`, encode with `s.toBytes()`, retain a borrowed byte sequence with `[...bytes]` and count with `s.byteCount`. |
 | js:text | Write whole characters into an existing slice. Decode incremental bytes under a normalized label, including Shift_JIS. Select the standard decoder first. A legacy label selects the stateful legacy decoder. Preserve the configured fatal behavior, BOM option and flush across chunk boundaries. |
 | js:timers | A callback receives one handle with cancel, refresh, ref, unref and status. Immediate callbacks run at the next scheduling opportunity. Use node:timers/promises for waits and asynchronous ticks. |
 | js:url | A URL owns its mutable query. A live parameter view sees later assignments. A detached list copies entries in order. Support deletion and presence by name or name and value. Keep forEach order, repeated entries, percent coding and serialization by href. Use node:url for file, domain, legacy and HTTP adapters. Each adapter takes the same public URL. |
@@ -166,13 +166,21 @@ A common module imports a private operation at its actual point of use by one sp
 
 ## Ordered map index and row storage
 
-The index owns only full hashes, collision links, insertion order and the live count. The closed map holds the key and the possibly owned value together at the same row offset. Zero means absent. One-based links avoid losing row zero. A link to its own row denotes a gap. A live link always leads to zero or an earlier row. Search the selected chain, filter on the full hash and let the typed key operation check equality. No user callback runs under a loan or while changing the index. A hit keeps its original key and order. All public lookup and traversal positions are scoped to the corresponding collection loan.
+Order owns the key index and the rows. Each occupied row owns one
+key and one value. The links record the previous and next live rows,
+the stored hash and the bucket chain. A zero link ends a chain. A link
+whose predecessor points to itself marks a vacant row. A lookup hashes
+the query once and tests the full hash before key equality.
 
-On a miss append a row. Reserve total space and grow the bucket count geometrically up to the largest representable power of two. Unlink the removed row before handing out its previous owner. A gap contains no live key or value. When gaps outnumber live rows, scan in order and exchange each remaining occupied row with the earliest gap in both arrays. Never copy, release or rehash an owned value. The generic part only exchanges rows. The caller knows which tail slots are empty and can retire them or reuse their space. Rebuild touched chains from stored hashes. Avoid scanning a large reserved bucket array after each small batch of removals.
+Reserve space for the requested number of additional entries. Check
+the sum with the live count before growing. On removal unlink the row,
+put its slot on the free list and transfer the value. An insertion can
+reuse that slot but always links the new row at the tail. Grow the
+buckets with the stored hashes. No payload has to move to close a gap.
 
-For clear, reset the index before the list releases detached entries. For set, stage the incoming owner and use the language replacement action which installs it even when the old end fails. For replace and remove transfer the old owner intact. Do not equate a nullable stored payload with a missing row. Do not require Copyable of a map value. The private implementation must have the same coverage as part 18 including owners that can be dropped and values containing loans.
+For clear, reset the index before the list releases detached entries. For set, stage the incoming owner and use the language replacement action which installs it even when the old end fails. For replace and remove transfer the old owner intact. Do not equate a nullable stored payload with a missing row. Do not require Clone of a map value. The private implementation must have the same coverage as part 18 including owners that can be dropped and values containing loans.
 
-Test the index independently against a linear list. Include full-hash collisions between different keys, distinct hashes in one bucket, removal at the head and in the middle, reinsertion, repeated compaction, growth, reserve, mutable access and empty reuse. Separately test closure of the owning map with failing and successful owner releases. The closed trial does not establish the generic ownership contract.
+Test the index independently against a linear list. Include full-hash collisions between different keys, distinct hashes in one bucket, removal at the head and in the middle, reinsertion, repeated slot reuse, growth, reserve, mutable access and empty reuse. Separately test closure of the owning map with failing and successful owner releases. The closed trial does not establish the generic ownership contract.
 
 ## File operations through private providers
 
@@ -439,7 +447,7 @@ The file open request carries numeric flags decoded once by common, original pat
 
 A watch supplies the shared immutable event pair. Retire its active bit before the host close and ignore late completions. A null completion is terminal. Cancel when iteration ends. Recheck the owner during delivery. Preserve persistent and recursive choices. Failure while watching goes to the error listener or the async consumer. Keep the platform watch open, next and close operations separate.
 
-An endpoint wait grants a retry only. Hangup wakes the reader to drain before EOF. A closed endpoint retires pending waits. Each wait owns its registration by generation and direction. Synchronous child collection waits over the live endpoint set, exit and a deadline even with no pipes. A slot uses the exact package instance and all closed type arguments. Do not hold a lock while creating the value. Discard an unused owned factory once, release a failed construction for retry and preserve outstanding Shared copies when the executor retires.
+An endpoint wait grants a retry only. Hangup wakes the reader to drain before EOF. A closed endpoint retires pending waits. Each wait owns its registration by generation and direction. Synchronous child collection waits over the live endpoint set, exit and a deadline even with no pipes. A slot uses the exact package instance and all closed type arguments. Do not hold a lock while creating the value. Discard an unused owned factory once, release a failed construction for retry and preserve outstanding Rc handles when the executor retires.
 
 #### Shared stream pressure and executor completion
 
@@ -467,7 +475,7 @@ The zone operation accepts the complete signed millisecond type with the compile
 
 #### Same-executor wake binding
 
-Use the compiler-provided common:tasks.suspend(register, detach). The only completion cell is common:tasks/completion. Store at most one owned resume callback and a generation there. Reject a concurrent wait. A wake without a waiter latches one signal. A registered waiter takes the latch or leaves its callback in the cell. Take and invoke a callback only after unlocking. Choose the next waiter number before suspension, after rejecting an outstanding wait. Give the runtime both owned callbacks at entry. Registration runs synchronously. The separate detach callback holds a weak reference and removes only the matching registration. A late close cannot cancel a newer wait. Use Copyable with explicit copies of shared owners. Import Wake directly from common:tasks/completion. Keep the program slot outside the cell. Waiters register by id in the shared ordered list. A wait on either of two lists shares a cell and removes both entries when it returns or closes. No platform rows for suspension.
+Use the compiler-provided common:tasks.suspend(register, detach). The only completion cell is common:tasks/completion. Store at most one owned resume callback and a generation there. Reject a concurrent wait. A wake without a waiter latches one signal. A registered waiter takes the latch or leaves its callback in the cell. Take and invoke a callback only after unlocking. Choose the next waiter number before suspension, after rejecting an outstanding wait. Give the runtime both owned callbacks at entry. Registration runs synchronously. The separate detach callback holds a weak reference and removes only the matching registration. A late close cannot cancel a newer wait. Use Clone and call `owner.clone()` for another handle. Import Wake directly from common:tasks/completion. Keep the program slot outside the cell. Waiters register by id in the shared ordered list. A wait on either of two lists shares a cell and removes both entries when it returns or closes. No platform rows for suspension.
 
 ### Web text and numeric prefixes
 
@@ -1492,7 +1500,7 @@ JavaScript does not need these native handles to use its own providers.
 The service generator emits explicit language imports at the point of
 use. An entry call or a ticket operation needs `unsafe` from `lang:unsafe`.
 An automatically retired handle needs `drop` from `lang:classes`. A copyable
-token needs `ImplicitlyCopyable` from `lang:capabilities`. Use the generator's
+token needs `Copy` from `lang:capabilities`. Use the generator's
 local naming rule to prevent conflicts with authored names. Generated
 readers keep the same call, acknowledgement, ownership and release sites.
 Authored modules keep their own imports. The installed package uses the

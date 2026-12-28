@@ -14,15 +14,15 @@ const service = slot<Service>(executor, startService);
 
 The example calls belong in function bodies. The selectors are empty
 value-class constants. Select by nominal type. A number or string cannot
-select a lifetime. Re-export the overloads from platform:loop. Platform
-modules import the same file relatively. A platform must not import common.
-Each overload forwards one owned synchronous factory. Only the provider
-binds process.slot, loop.slot and thread.slot. No caller
-chooses a provider by spelling a runtime role.
+select a lifetime. The slot overloads in common:threads choose a reservation in
+platform:loop. The checked type key comes from typeid. The process
+overload stores an Arc, the thread and executor overloads store an Rc.
+The platform sees allocation identities and retirement actions. Only
+the caller of the common overload runs the factory.
 
 | Owner | Key and release |
 | --- | --- |
-| process | One closed type across all live executors. Require Sendable and Shareable. Retire after workers and external users quiesce. |
+| process | One closed type across all live executors. Require Send and Sync. The process keeps its root until exit, including while detached workers can still read it. |
 | thread | One closed type per live native thread. Reuse across pool jobs on that thread. Release on thread exit even when the OS recycles its id. |
 | executor | One closed type per executor instance. Retire after callbacks and detach, before destroying the instance. A new executor starts empty. |
 
@@ -30,12 +30,12 @@ An alias gets the same state. An independent state needs a different
 type. The first caller claims an empty key. Do not run factories,
 destructors or callbacks under a registry lock. Fail same-thread recursive
 entry before waiting. A competitor waits and retries the lookup. Commit
-only a complete Shared owner. Wake competitors after publication or
+only a complete owner. Wake competitors after publication or
 rollback. On failure release the attempt, reset the key and propagate
 the failure. A later factory may succeed. Dispose every unused factory
 on its caller. Never undo publication if disposing a losing factory fails.
 Once shutdown starts admit no new initializer. Finish pending calls and
-release the registry shares in reverse publication order. Ordinary shares
+release thread and executor shares in reverse publication order. Ordinary shares
 can outlive the registry. Never substitute one lifetime for a missing one.
 
 | Use | Scope and reason |
@@ -92,7 +92,7 @@ if (next !== null) {
 ```
 
 Keep sendAsync and receiveAsync free. Part 9 checks every instance method
-for Sendable and task.suspend requires the program thread.
+for Send and task.suspend requires the program thread.
 
 Use the calls in an async body. On a blocking thread use
 `jobs.sender.send(move(job))` and `jobs.receiver.receive()`. A positive
@@ -101,22 +101,21 @@ An owned job enters once. An empty open channel blocks a receiver. A
 full open channel blocks admission while the caller still owns its
 input. A receive removes the oldest admitted job and returns Received<T>.
 An item containing null differs from null at drained close. There is
-no order guarantee between competing waiters. Do not add a Copyable or
-Sendable bound for a local exchange. Normal transfer checks still
+no order guarantee between competing waiters. Do not add a Clone or
+Send bound for a local exchange. Normal transfer checks still
 reject sending a thread-bound job queue to a worker.
 
-One end owns each direction. Move the end or put it in Shared to share
-it. Closing or dropping a sender stops admission and preserves accepted
+One end owns each direction. Move the end or keep it in Rc for local use or Arc for another thread. Closing or dropping a sender stops admission and preserves accepted
 jobs. Closing or dropping a receiver rejects sends, detaches buffered
 jobs and releases them outside the lock. Close is idempotent. Wake
 both sides. A waiting send that loses to close fails and releases its
 unaccepted input once. A completed receive owns the removed item.
 
 One mutex serializes close, enqueue, removal and waiter changes.
-Block with Condition.wait on that same guard in a predicate loop.
+Block with `changed.wait(guard)` on that mutex in a predicate loop.
 Use separate reader and writer conditions. A change signals the other
 direction. Close signals all. No guard crosses an await. JavaScript
-refuses a reached blocking wait with JS_PROVIDER. Its async path uses
+raises an error on a wait that would block its only thread. Its async path uses
 the existing local Wake. Refuse a reached unsupported slot scope at
 provider selection, including cross-isolate process storage. Merely
 importing the module requires no worker or blocking wait.
@@ -160,7 +159,7 @@ The private notification module selects the blocking support with the
 task notification. Each native direction owns one condition for the
 channel mutex. Take a share of that condition only in a blocking call.
 The JavaScript direction holds no wait set. Its first request for a
-blocking wait needs the ordinary condition provider and gives JS_PROVIDER.
+blocking wait reaches the local Condvar and fails with its grant held.
 No blocking waiter can register there, so an async enqueue, dequeue or
 close only posts local notices. Creating a channel must not construct a
 condition on that target. Even an unused scoped job body cannot make a

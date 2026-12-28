@@ -198,7 +198,7 @@ a failed operation, nullable data and one release of a discarded result.
 ### 6.3. Contract records
 
 The selected platform:network/types defines the following data. Each
-constructor takes fields in this order. All fields are readonly. Use ImplicitlyCopyable for the small data
+constructor takes fields in this order. All fields are readonly. Use Copy for the small data
 alternatives and Address. Packet has no borrowed or owned byte storage.
 
 * Address(family int32, text string, port uint16, scope uint32)

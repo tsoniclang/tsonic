@@ -44,7 +44,7 @@ listener removal during a notification, timeout, abort and socket reuse.
 
 ## 2. Fetch byte storage and form data
 
-A Blob keeps one immutable byte list in `Shared` and two uint32 bounds
+A Blob keeps one immutable byte list in `Rc<uint8[]>` and two uint32 bounds
 in that list. The first constructor copies a borrowed slice once. Text
 encoding and body collection can transfer their owned bytes directly.
 Normalize the media type at construction, including a slice's separate
@@ -58,10 +58,10 @@ last-modified time. Form data stores either text or a Blob per field.
 Take an explicit snapshot before multipart expansion or user callbacks.
 No platform byte store, handle allocation API or byte-range API remains.
 
-Public copy change under part 24 §8 and part 3. Blob and File now
-implement `Copyable`. Their storage handle and the internal Field have
+Under part 24 §8 and part 3, Blob and File
+implement `Clone`. Their storage handle and the internal Field have
 the same rule. Taking a loan needs no copy. Storing a second owner
-requires `copy(value)`. A transfer still uses `move(value)`. The byte
+requires `value.clone()`. A transfer still uses `move(value)`. The byte
 list is never duplicated by a copy of the owner. A release cannot be
 hidden in an implicit copy.
 

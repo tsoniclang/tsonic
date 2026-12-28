@@ -54,6 +54,6 @@ requires exclusive access for the call. End any borrow into the protected
 value before waiting. Read it again after waking. A guard for another
 mutex fails before unlocking, even when both mutexes protect the same type.
 
-Waiting blocks a thread. JavaScript reports `JS_PROVIDER` for a reached
-condition operation. For asynchronous item delivery use a
+Waiting blocks a thread. On JavaScript, waiting throws because no other thread can notify
+the waiter. The guard still holds its lock. For asynchronous item delivery use a
 [channel](channel.md).

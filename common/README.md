@@ -43,6 +43,6 @@ export async function main(): Task<void> {
 
 `spawn` starts a new thread. Joining consumes the handle and reports
 the result or failure. Dropping the handle lets the worker finish and
-release the result. `pooled` uses an executor worker and returns a Task.
+release the result. `pooled` submits to a worker pool and returns a Task.
 JavaScript accepts the import and refuses a reached handoff. See the
 [writer contract](LLD-tasks.md#writer-contract).

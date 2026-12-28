@@ -2,12 +2,13 @@
 
 Import `slot` and one of `process`, `thread` or `executor` from
 `common:threads`. The call `slot<T>(owner, make)` takes an owned
-synchronous factory `() => T` and returns `Shared<T>`. Pass a selector
-constant directly. Its type selects the overload.
+synchronous factory `() => T` and chooses the overload by selector type.
+A process slot returns `Arc<T>`. A thread or executor slot returns
+`Rc<T>`. Read the content through `handle.value`.
 
 | Selector | Who sees the same value | When the slot releases its share |
 | --- | --- | --- |
-| `process` | All threads and executors in this process. `T` must be both `Sendable` and `Shareable`. | After workers and other users stop. |
+| `process` | All threads and executors in this process. `T` must be both `Send` and `Sync`. | The process keeps its share until exit. |
 | `thread` | All calls on one live native thread, including successive pool jobs. | When that thread exits. Reusing its system number starts a new slot. |
 | `executor` | Calls on the program thread for the same executor instance. | After that executor finishes its callbacks and cleanup. |
 
@@ -46,7 +47,7 @@ and a later call can try again. A hit releases the unused factory and
 its captures without invoking it. A failure during that release leaves
 the stored value in place.
 
-Shutdown stops new initializations. The owner releases its shares in
+Shutdown stops new initializations. Thread and executor owners release their shares in
 reverse order of successful initialization. A share you still hold
 keeps the value alive.
 

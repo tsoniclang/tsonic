@@ -11,7 +11,7 @@ started workers before `scope` returns or reports a failure.
 import { scope } from "common:threads";
 
 function clear(part: mut<Slice<int32>>): void {
-    for (let i: uint32 = 0; i < part.count; i += 1) {
+    for (let i: uint32 = 0; i < part.len(); i += 1) {
         part[i] = 0;
     }
 }
@@ -39,8 +39,8 @@ Use the group only as the receiver of `spawn` in its own body. You
 cannot pass it on, store it, capture it or keep it across `await`.
 A nested `scope` has its own group.
 
-A borrowed read needs a `Shareable` referent. An exclusive borrow or
-an owned transfer needs `Sendable` data. A plain arrow can borrow.
+A borrowed read needs a `Sync` referent. An exclusive borrow or
+an owned transfer needs `Send` data. A plain arrow can borrow.
 Use `move(() => ...)` to transfer owned captures. Keep borrowed storage
 alive until the join. A local destroyed on exit from the body ends too
 early. Even if a worker has already finished, the caller cannot give a

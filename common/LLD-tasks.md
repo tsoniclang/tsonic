@@ -6,59 +6,47 @@ The public module is `common:threads`. These are its two ways to run
 work, distinguished by who must wait for the result.
 
 ```ts
-spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Thread<T>
-pooled<T extends Sendable>(job: owned<once<() => T> & Sendable>): Task<T>
-Thread<T>.join(this: owned<Thread<T>>): T
+import { spawn, pooled } from "common:threads";
+
+export async function work(): Task<int32> {
+    const job = spawn<int32>(() => 6);
+    const value = move(job).join();
+    return await pooled<int32>(() => value * 7);
+}
 ```
 
-Use `once` from `lang:ownership` and `Sendable` from `lang:capabilities`.
-The result may be `void`. A Thread is a single owner with no copy or
-public constructor. Acquiring it does not create an executor task.
+Use `once` from `lang:ownership` and `Send` from `lang:capabilities`.
+The result may be `void`. A Thread owns the only join right. Acquiring it does not create an executor task.
 Joining consumes the handle even on failure. A pooled job has only the
 ordinary Task result and close paths.
 
 Evaluate the expressions that make the request on the submitting
 thread, in source order. Capture the completed request by ownership.
 For example, first validate a file path and construct its open request,
-then pass `() => runOpen(move(request))`. Do not capture the open file's
+then pass `move(() => runOpen(move(request)))`. Do not capture the open file's
 receiver or a caller loan. The body and captures, the zero-call
 destruction path, the result and its release must meet the shared thread
 and ownership rules of parts 3, 6, 9 and 14. A repeatable callable can
 supply a consuming one. Never allow the reverse.
 
-The checked provider takes one owned job. It may call it during or
-after submission on a foreign thread. It accepts the native failure
-boundary and cannot repeat or overlap the call. The runtime role and
-the checked signature select the writer operation. Neither the module
-name nor a same-named native file grants authority.
-
 ### Writer contract
 
-| Checked runtime key | Binding | Required facts |
-| --- | --- | --- |
-| `thread.handle` | `Thread<T extends Sendable>` | External owner, platform release, transferable, no sharing, no public constructor. One type parameter. |
-| `thread.spawn` | `spawn` | One result parameter and one owned consuming job. Returns that parameter's thread handle. A refused start raises synchronously. |
-| `thread.join` | `Thread.join` | Owned receiver, no arguments. Return its type argument or raise the worker failure. Consume the receiver either way. |
-| `task.spawn` | `pooled` | Same job and result parameter as dedicated start. Returns Task of that parameter. Start, delivery and close are fallible. |
+The common class Thread stores a native Handle and a consuming function
+that extracts the result once. Both spawn and pooled create a pair of
+jobs. One runs the work. The other returns its result or throws its
+failure. An Arc around a Mutex keeps the completion alive on both sides.
+The void overload stores no payload.
 
-The four external Thread declarations import `Unsafe` from
-`lang:unsafe` and implement `Unsafe<Sendable>`. This is a platform
-claim about the unique join right. A worker keeps its own independent
-share until publication. Give no concurrent access claim. The class
-declaration supplies the capability, and the runtime rules describe
-the owner and its operations.
+| platform:threads binding | Effect |
+| --- | --- |
+| `start(job)` | Transfer one consuming void job and return a Handle. |
+| `move(handle).join()` | Consume the handle and wait for the dedicated worker to finish. |
+| `submit(job)` | Transfer one consuming void job to a pool. Return after acceptance. |
 
-The selected `platform:threads` supplies the handle and its two dedicated
-operations. `common:threads` re-exports those bindings unchanged and
-declares the pool operation once. The Rust reaper uses that same
-platform declaration directly. No platform imports common. JavaScript
-has declarations for checking but no implementation. Check the selected
-roles only at reached handoff. All three calls are independent of a
-particular caller thread, fallible, non-reentrant and require no user
-acknowledgement. Both job inputs are retained, accept native invocation
-and have exactly the call facts `during`, `later` and `foreign`. Every
-writer takes the nullary job from input zero. The checked result type
-is the payload of the returned task or handle.
+The two handoffs accept an owned `once<() => void> & Send` for execution
+on a different thread with a fresh executor. The platform knows neither
+the result type nor the suspended caller. Common owns the result and its
+cleanup. A rejected handoff releases the job without running it.
 
 ## Start, completion and release
 
@@ -76,29 +64,23 @@ is the payload of the returned task or handle.
 * A refused start transfers no job to a worker. The failing operation
   releases the job, captures and reserved state once before returning
   the error. Never retry a job that may have started.
-* The pool accepts a job into the existing queue. Preserve the
-  `task.spawn` runtime provision, with a single consuming argument.
-  Account for a pending producer on the submitting executor before
-  suspension. Initiation, delivery and close may each fail. Closing
-  detaches resumption. It retires an unstarted job once or leaves a
-  running worker responsible for the late outcome. Delivery takes
-  place on the owner. A thread join cannot be used to drive a Task.
+* For pooled work the caller registers a ticket before submit. The
+  worker posts the ticket in finally. The caller resumes on its own
+  executor and takes the completion. Closing a task detaches its
+  registration. A worker that already owns the job finishes it. When
+  nobody takes the result, the last owner releases it.
 
 ## Providers
 
 | Target | Dedicated start and join | Pooled submission |
 | --- | --- | --- |
-| Rust | One checked start using `std::thread::Builder` and one owned join handle. Dropping it detaches. | Existing Rust executor worker queue and result cell |
-| C# | One new `System.Threading.Thread` per start with one completion owner. Wait for completion before taking its outcome. | Existing CLR worker pool and executor delivery |
-| Mojo | Share the reviewed native thread-start boundary of the pool. Give a dedicated job its own completion owner and wait independently of the executor. | The existing Mojo loop pool and its typed publication to the owner |
+| Rust | One checked start using `std::thread::Builder` and one owned join handle. Dropping it detaches. | Rust worker queue with common completion |
+| C# | One new `System.Threading.Thread` per start with one completion owner. Wait for completion before taking its outcome. | Package workers keep their slots until thread exit |
+| Mojo | Share the reviewed native thread-start boundary of the pool. Give a dedicated job its own completion owner and wait independently of the executor. | Mojo worker queue with common completion |
 | JavaScript | Refuse a reached cross-thread start or join. | Refuse a reached cross-thread job. |
 
-Use a proved Mojo system primitive under signed row 27. If a primitive
-is missing, use only the shared Rust service within its approved
-boundary. It cannot invoke a Mojo closure from Rust. If neither can
-establish the contract, refuse the operation until the missing
-primitive is available. No JavaScript provider may pretend that a
-microtask is a thread. Import alone must remain valid.
+A JavaScript microtask runs on the same thread. Importing the declarations
+is valid, but a reachable cross-thread operation is unsupported.
 
 For an abandoned Rust child the last owner submits a dedicated reaper
 for the pid and relinquishes the handle. It must reap synchronously
@@ -130,5 +112,5 @@ The shared contract exercises the three pooled submissions for an
 owned byte result, void consumption and a worker error. Exercise a
 dedicated result, void and failure, loss of a join right, and the
 release of a captured owner on a zero-call path. Also check a rejected
-non-Sendable capture and JavaScript reachability. Distinguish a
+non-Send capture and JavaScript reachability. Distinguish a
 discarded job from a refused native start in the evidence.

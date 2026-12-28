@@ -69,8 +69,8 @@ Result 3 records a distinct capability. Result 4 records the separate call forms
 | Module | Public names | Result | Capability |
 | --- | --- | --- | --- |
 | `common:buffer` | `NativeDecoder (constructor, read)`, `byteLengthText`, `decodeBytes`, `encodeText`, `isAsciiBytes`, `isUtf8Bytes`, `maximumBufferLength`, `maximumTextLength`, `transcodeBytes` | 3 | Buffer label and byte conversion preserve codec-specific failures and limits. |
-| `common:collections/order` | `Order (constructor, count, span, first, following, next, reserve, append, unlink, needsCompaction, compact, clear)` | 3 | Shared storage algorithms retain ordering, ownership or queue state across library calls. |
-| `common:collections/queue` | `Queue (constructor, count, hasValue, push, take, clear)` | 3 | Shared storage algorithms retain ordering, ownership or queue state across library calls. |
+| `common:collections/order` | `Order (constructor, len, first, next, row, find, require, change, reserve, set, exchange, remove, clear)` | 3 | Shared storage algorithms retain ordering, ownership or queue state across library calls. |
+| `common:collections/queue` | `Queue (constructor, len, hasValue, push, take, drain, clear)` | 3 | Shared storage algorithms retain ordering, ownership or queue state across library calls. |
 | `common:compression` | `Brotli`, `Compression (constructor, put, next)`, `Deflate`, `Format`, `Gzip`, `Raw`, `Zstd` | 3 | The codec uses this state or table for a particular format and phase of the bit stream. |
 | `common:compression/brotli/alphabet` | `Alphabet (constructor, write, describe)` | 3 | The codec uses this state or table for a particular format and phase of the bit stream. |
 | `common:compression/brotli/bits` | `Bits (short, constructor, read, align, commit, rewind)`, `power`, `variants` | 3 | The codec uses this state or table for a particular format and phase of the bit stream. |
