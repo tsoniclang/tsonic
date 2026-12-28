@@ -5,18 +5,18 @@ import { Launch, Handle, signalChild, reapChild } from "platform:child_process/s
 
 // The first three bits and indices are stdin, stdout, stderr. The fourth is exit.
 export class ChildIO {
-    readonly launch: Launch;
+    private readonly launch: Launch | null;
 
-    constructor(launch: owned<Launch>) {
+    constructor(launch: owned<Launch | null>) {
         this.launch = move(launch);
-        const started = this.launch.problem === null;
-        if (started !== (this.launch.handle !== null) || started !== (this.launch.pid !== null)
-            || started !== (this.launch.exit !== null) || (!started && this.channels() !== 0)) {
-            throw new Error("Inconsistent child launch");
-        }
+    }
+
+    pid(): int32 | null {
+        return this.launch === null ? null : this.launch.pid;
     }
 
     channels(): uint8 {
+        if (this.launch === null) return 0;
         let mask: uint8 = 0;
         if (this.launch.input !== null) mask |= 1;
         if (this.launch.output !== null) mask |= 2;
@@ -24,13 +24,13 @@ export class ChildIO {
         return mask;
     }
 
-    private handle(): Handle {
-        const handle = this.launch.handle;
-        if (handle === null) throw new Error("Child did not start");
-        return handle;
+    private handle(): borrow<Handle, this> {
+        if (this.launch === null) throw new Error("Child did not start");
+        return this.launch.handle;
     }
 
     endpoint(index: int32): Endpoint {
+        if (this.launch === null) throw new Error("Child did not start");
         let port: Endpoint | null = null;
         if (index === 0) port = this.launch.input;
         if (index === 1) port = this.launch.output;

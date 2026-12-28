@@ -1,7 +1,9 @@
-import { Plan, startChild as launch } from "platform:child_process/system";
+import { Plan, Launch, startChild as launch } from "platform:child_process/system";
 import { Endpoint } from "platform:io";
 import { Child } from "./child";
 import { ChildIO } from "./operations";
+import { systemErrors } from "./tables";
+import { hostFailure } from "../host-failure";
 import { collectSync as pump } from "./pump";
 import { invalid, validateEnvironment } from "./arguments";
 import { reserved } from "./greeting";
@@ -54,8 +56,8 @@ class Running {
     readonly io: ChildIO;
     readonly state: Mutex<Child>;
 
-    constructor(io: owned<ChildIO>, limit: uint32, signal: int32) {
-        this.state = new Mutex<Child>(new Child(limit, signal, io.channels(), io.launch.problem));
+    constructor(io: owned<ChildIO>, failure: string | null, limit: uint32, signal: int32) {
+        this.state = new Mutex<Child>(new Child(limit, signal, io.channels(), failure));
         this.io = move(io);
     }
 
@@ -67,12 +69,32 @@ class Running {
     }
 }
 
+function startupProblem(error: Error): string | null {
+    const detail = hostFailure(error);
+    if (detail === null) return null;
+    const code = detail.nativeCode;
+    if (is<string>(code)) return code;
+    if (code !== null) {
+        for (const entry of systemErrors()) {
+            if (entry.value === code) return entry.key;
+        }
+    }
+    return error.message;
+}
+
 export class NativeChild implements Copyable {
     readonly owner: Shared<Running>;
 
     constructor(plan: owned<NativePlan>, limit: uint32, signal: int32) {
-        const io = new ChildIO(launch(move(plan)));
-        this.owner = new Shared<Running>(new Running(move(io), limit, signal));
+        let result: Launch | null = null;
+        let failure: string | null = null;
+        try { result = launch(move(plan)); }
+        catch (error) {
+            failure = startupProblem(error);
+            if (failure === null) throw move(error);
+        }
+        const io = new ChildIO(move(result));
+        this.owner = new Shared<Running>(new Running(move(io), failure, limit, signal));
     }
 }
 
@@ -82,7 +104,7 @@ export function startChild(plan: owned<NativePlan>, limit: uint32, signal: int32
 }
 
 export function processId(child: NativeChild): int32 | null {
-    return child.owner.value.io.launch.pid;
+    return child.owner.value.io.pid();
 }
 
 export function status(child: NativeChild): int32 | null {

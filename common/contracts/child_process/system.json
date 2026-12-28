@@ -6,8 +6,8 @@
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Only the host can launch an executable with file actions, credentials, an environment and an optional inherited worker channel.",
-        "behavior": "Consume the plan once. Return a live handle, pid, exit notification and requested pipe endpoints, or a startup problem without live resources. Install the supplied environment by key with the last occurrence winning. Enumeration may be sorted. Add a fresh declaration only for an inherited worker link. Reap an abandoned child.",
+        "reason": "Only the host can launch an executable with file actions, an environment and an optional inherited worker channel.",
+        "behavior": "Consume the plan once. Return a live handle, pid, exit notification and requested pipe endpoints. Throw the native error on failure without publishing resources. Install the supplied environment by key with the last occurrence winning. Enumeration may be sorted. Add a fresh declaration only for an inherited worker link. Reap an abandoned child.",
         "demand": "common/src/process/launch.ts#launch"
     },
     "signalChild": {

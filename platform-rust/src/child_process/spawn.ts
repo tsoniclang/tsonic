@@ -71,7 +71,7 @@ function prepare(command: mut<Command>, plan: Plan, channel: File | null): void 
     });
 }
 
-export function start(plan: Plan): Started | string {
+export function start(plan: Plan): Started {
     let command = new Command(plan.file);
     const channel = channelFile(plan.channel);
     prepare(command, plan, channel);
@@ -81,13 +81,9 @@ export function start(plan: Plan): Started | string {
     command.stdin(move(input.child));
     command.stdout(move(output.child));
     command.stderr(move(error.child));
-    try {
-        const child = command.spawn();
-        return {
-            pid: int32(child.id()), input: move(input.parent),
-            output: move(output.parent), error: move(error.parent)
-        };
-    } catch (failure) {
-        return failure.message;
-    }
+    const child = command.spawn();
+    return {
+        pid: int32(child.id()), input: move(input.parent),
+        output: move(output.parent), error: move(error.parent)
+    };
 }

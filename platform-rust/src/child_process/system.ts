@@ -14,8 +14,8 @@ import { Plan, duplicate, start } from "./spawn";
 export { Plan } from "./spawn";
 
 export type Launch = {
-    handle: Handle | null, pid: int32 | null, exit: Endpoint | null,
-    input: Endpoint | null, output: Endpoint | null, error: Endpoint | null, problem: string | null
+    handle: Handle, pid: int32, exit: Endpoint,
+    input: Endpoint | null, output: Endpoint | null, error: Endpoint | null
 };
 
 function collect(pid: int32, blocking: boolean): int32 | null {
@@ -140,16 +140,13 @@ function adopt(file: owned<File | null>): Endpoint | null {
 
 export function startChild(plan: owned<Plan>): Launch {
     let result = start(plan);
-    if (is<string>(result)) {
-        return { handle: null, pid: null, exit: null, input: null, output: null, error: null, problem: result };
-    }
     const pid = result.pid;
     let child = new Child(pid);
     const exit = new Endpoint(monitor(pid, child));
     const input = adopt(replace(result.input, null));
     const output = adopt(replace(result.output, null));
     const error = adopt(replace(result.error, null));
-    return { handle: new Handle(move(child)), pid, exit, input, output, error, problem: null };
+    return { handle: new Handle(move(child)), pid, exit, input, output, error };
 }
 
 export function signalChild(handle: Handle, number: int32): boolean { return handle.signal(number); }
