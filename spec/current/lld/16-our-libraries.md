@@ -122,6 +122,7 @@ Use the target's description and link only when they express the required operat
 | Keys | Required behavior |
 | --- | --- |
 | `task.suspend`, `task.background`, `task.uncaught`, `task.microtask` | [Part 9](09-concurrency.md) gives the same-executor completion, revocable stop, non-task error delivery and queued callback contracts. |
+| `failure.damaged` | [Stop on an inconsistent installation](14-descriptions.md#damaged-installation) with diagnostic text. No program failure or normal return. |
 | `failure.host` | Construct and raise the original checked failure with optional detail under [part 14](14-descriptions.md#constructing-a-failure). |
 | `task.spawn` | Own a Sendable input and a worker function taking that owned input and returning a Sendable result. Deliver the result as a task. Apply the foreign invocation proof of part 14 and the cancellation and late outcome rules of part 9. |
 | `loop.slot`, `loop.idle` | Get one shared owner per executor and closed nominal state type or read cumulative idle nanoseconds as int64. Slot runs the owned zero-argument factory synchronously only on first use. Reject recursive initialization, clear a failed attempt and retire the stored owner at shutdown. Require `callsThroughResult: "none"` under part 14. Keep the ordinary checks on the factory. |

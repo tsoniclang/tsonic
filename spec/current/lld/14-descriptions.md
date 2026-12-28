@@ -173,6 +173,10 @@ export declare function raise(kind: uint32 | null, code: int32 | string | null, 
 
 The kind is the ordinal in the single checked host kind description for this build. Validate before construction. A null kind with a null code means no detail. An explicit Other remains a host detail. Preserve a present zero or empty string. A code without a kind or an invalid ordinal is a boundary error, never a guessed kind. Construct the original error report with `offered` false, the given message and place and the exact optional detail. Raise it by the ordinary failure route of part 8. Preserve it through rethrow and task delivery. The caller need not import the implementation of the report or parse a message.
 
+### Damaged installation
+
+A reader that detects an impossible answer from its matching generated boundary must stop before using the payload. Bind `declare function stop(message: string): never` with `runtime` equal to `failure.damaged`, `thread` equal to `any`, `requires` equal to `nothing`, `fails`, `ends` and `reenters` all false and the one read input declaring `escapes` equal to `no`. Report the text and terminate the program outside catchable failure. Preserve the caller's original failure contract. A valid application error uses the ordinary failure path, even if its message resembles a boundary error. Never use this operation to implement a missing case, an invalid user argument or a recoverable native error.
+
 ### Native projections
 
 **Native pointer arguments.** A target reader may describe a native pointer in a call requiring explicit unsafe acknowledgement. The binding must supply a checked projection with the direction, exact element layout, alignment, length and unit, initialized extent on each outcome, nullability and lifetime. Reject missing or contradictory evidence. Never infer any of these facts from the operation's spelling. A Rust raw input borrows a `Slice<T>` or `mut<Slice<T>>`, using uint8 for bytes, or exactly one compatible record. Preserve the allocation and exclusive access until return. No retained pointer. Use a checked `std::ffi::CString` for a required terminated input, rejecting an interior zero.
