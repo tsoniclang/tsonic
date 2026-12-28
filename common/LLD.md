@@ -1823,3 +1823,22 @@ JSON compares with the class of Map<string, int32> and reads both argument
 references to select its dictionary codec. A distinct class named Map
 follows ordinary object rules. The host adapter uses checked Program rows,
 where all such classes remain nominal.
+
+### Service demand evidence
+
+For process masks and signals, machine samples, child processes and
+filesystem watches, the C# and Mojo callers import one relative owner.
+Record both targets and that exact relative path in each demand. Resolve
+the path from the consumer within the same package src tree. Select the
+target file when present, otherwise the ordinary file. Require one
+named re-export from the requested platform module and the same value
+name. Other type exports in that list provide no call evidence. A bad
+target file cannot fall through to the default.
+
+For Rust, record the calls in the selected owner and the service bridge
+against the raw platform operations themselves. Record callback use,
+descriptor transfer, wait behavior and failure at that boundary. Pair
+registration and release on a mutable signal slot under the common lock.
+A directory sequence supplies its entries lazily, with errors during
+iteration. Use the generator's declared name as the supplier. Each
+operation needs a real call, including constructors and aliased imports.
