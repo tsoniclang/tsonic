@@ -3,7 +3,7 @@ import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
 import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
-import type { ClosureId, ClosureKey, DeliveryId, ExternalId, ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { ClosureId, ClosureKey, DeliveryId, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { Verified } from "@core/bodies/verified";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -39,6 +39,8 @@ export class Callables {
     private deliveries: Uint32Vector;
     // By delivery: one if a value of the interface owns the object.
     private owners: Uint32Vector;
+    // Per interface. A positive number counts the concrete arms of a local read view.
+    private readArms: Uint32Vector;
 
     constructor(program: Program, order: OutputOrder, bodies: BodyList) {
         this.rows = createList<Callable>();
@@ -49,9 +51,25 @@ export class Callables {
         this.constants = zeros(program.values());
         this.deliveries = zeros(program.deliveries());
         this.owners = zeros(program.deliveries());
+        this.readArms = zeros(program.types.count());
         for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
             const code: borrow<Verified> = bodies.code(program, order.bodies.at(position));
             this.body(program, code);
+        }
+        // Each selected delivery contributes once, after all its builds have supplied their access.
+        for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
+            if (this.deliveries.at(position) === 0) continue;
+            const delivery = program.delivery(new Id<DeliveryKey>(position));
+            const type = delivery.seen;
+            const previous = this.readArms.at(type.position);
+            if (previous === 0xffff_ffff) continue;
+            let reads = this.owners.at(position) === 0 && !order.selection.outside.gives(type);
+            for (let i: uint32 = 0; reads && i < delivery.functions.count; i += 1) {
+                const id = program.at(delivery.functions, i);
+                const signature = program.instance(id).signature;
+                reads = program.input(program.at(signature.inputs, 0)).content.read();
+            }
+            this.readArms.replace(type.position, reads ? previous + 1 : 0xffff_ffff);
         }
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const constant = program.value(new Id<Constant>(position));
@@ -101,6 +119,11 @@ export class Callables {
     closure(id: ClosureId): uint32 { return this.number(this.closures.at(id.position)); }
     constant(id: ConstantId): uint32 { return this.number(this.constants.at(id.position)); }
     delivery(id: DeliveryId): uint32 { return this.number(this.deliveries.at(id.position)); }
+    receivers(type: TypeId): uint32 {
+        const count = this.readArms.at(type.position);
+        return count === 0xffff_ffff ? 0 : count;
+    }
+
     owns(id: DeliveryId): boolean { return this.owners.at(id.position) !== 0; }
 
     // Dispatch omits device-only code. Release still needs the environments at their original numbers.

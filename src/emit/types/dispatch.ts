@@ -17,7 +17,7 @@ import type { Callable } from "../../selection/callables.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
-import { copyBits, copyNever, Method, StructField, StructEnd, StructForm, StructItem } from "../../tree/item.js";
+import { copyBits, copyNever, copySilent, Method, StructField, StructEnd, StructForm, StructItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
@@ -31,6 +31,7 @@ import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, 
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import { receiverFields, readSubject } from "./receiver.js";
 import { changesLoans, inputForm, loopParameter, pointerTo, resultType, valueType } from "./typing.js";
 
 
@@ -297,7 +298,8 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
         giveLoop(dispatch, inputs, dispatch.link.layout.looped(dispatch.link.layout.bodies.instance(id)));
         const taken = first.content.owned();
         const concrete = delivery.concrete;
-        inputs.append(received(dispatch, concrete, taken));
+        const count = dispatch.link.names.callables.receivers(type);
+        inputs.append(count === 0 ? received(dispatch, concrete, taken) : readSubject(dispatch.link, count, row.number, concrete));
         dispatch.passes(inputs, own.inputs.count - 1);
         const callee = dispatch.link.instance(id);
         const name = reference(dispatch.link.tree, callee);
@@ -421,14 +423,18 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
     const count = seen === null ? null : seen.requirements.count;
     const binding = link.struct(type);
     let fields = new IdList<StructField>();
-    const code = link.plain(intrinsicUInt32);
-    fields.append(link.tree.fields.add(new StructField(codeName, code)));
-    link.inside = true;
-    const nothing = link.plain(intrinsicNoneType);
-    const pointer = pointerTo(link, nothing, false);
-    link.inside = false;
-    fields.append(link.tree.fields.add(new StructField(objectName, pointer)));
-    if (link.layout.views.counts(type)) fields.append(link.tree.fields.add(new StructField(countName, code)));
+    const receivers = link.names.callables.receivers(type);
+    if (receivers !== 0) receiverFields(link, type, fields, codeName);
+    else {
+        const code = link.plain(intrinsicUInt32);
+        fields.append(link.tree.fields.add(new StructField(codeName, code)));
+        link.inside = true;
+        const nothing = link.plain(intrinsicNoneType);
+        const pointer = pointerTo(link, nothing, false);
+        link.inside = false;
+        fields.append(link.tree.fields.add(new StructField(objectName, pointer)));
+        if (link.layout.views.counts(type)) fields.append(link.tree.fields.add(new StructField(countName, code)));
+    }
     let methods = new IdList<Method>();
     if (count === null) {
         const method = calling(link, type);
@@ -445,7 +451,9 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
         methods.append(link.tree.methods.add(method));
     }
     if (link.layout.outside.gives(type)) nativeRecord(link, type, methods);
-    const form = structForm(link, type, copyBits);
+    // A read view owns no object. Mojo may discard the view itself after a call.
+    const form = receivers === 0 ? structForm(link, type, copyBits)
+        : new StructForm(true, false, receivers > 1 ? copySilent : copyBits, null, null);
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, all, functions, null));

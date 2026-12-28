@@ -522,3 +522,45 @@ export function main(): void {
     assert.doesNotMatch(entry, /unsafe_from_utf8|import (?:sliceto|slicefrom|textfrombytes)\b/);
     assert.equal(runOutput(files, "text-range"), "");
 });
+
+test("typed interface receivers keep the chosen read origin across modules", () => {
+    const moduleOf = (module, text) => ({ instance: "app", module, logical: module + ".ts", path: "src/" + module + ".ts", text });
+    const helpers = `
+export interface Source<T> { read(): T; }
+export function number(x: Source<int32>): int32 { return x.read(); }
+export function word(x: Source<string>): string { return x.read(); }
+export function count(x: Indexed<int32>): uint32 { return x.count(); }
+`;
+    const entry = `
+import { type Source, number, word, count } from "./helpers.js";
+class Cell<T extends ImplicitlyCopyable> implements Source<T> {
+    v: T;
+    constructor(v: T) { this.v = v; }
+    read(): T { return this.v; }
+}
+class Pair implements Source<int32> {
+    v: int32;
+    constructor(v: int32) { this.v = v; }
+    read(): int32 { if (this.v < 0) throw new Error("bad"); return this.v; }
+}
+export function main(): void {
+    const a = new Cell<int32>(3);
+    const b = new Pair(4);
+    const c = new Cell<string>("text");
+    if (number(a) !== 3 || number(b) !== 4 || word(c) !== "text") throw new Error("call");
+    const list: int32[] = [1, 2, 3];
+    if (count(list.slice(1)) !== 2) throw new Error("slice");
+    try { const bad = new Pair(-1); number(bad); }
+    catch (e) { if (e.message === "bad") return; }
+    throw new Error("catch");
+}
+`;
+    const modules = [moduleOf("entry", entry), moduleOf("helpers", helpers)];
+    const { files } = projectsOf({ modules }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.doesNotMatch(code, /\b(?:known|objectof|knownview|viewobject|newobject)\b/);
+    assert.match(code, /subject_0: Optional\[Pointer\[/);
+    assert.match(code, /subject: Pointer\[/);
+    assert.match(code, /subject: Span\[/);
+    assert.equal(runOutput(files, "typed-receivers"), "");
+});

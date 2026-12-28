@@ -41,6 +41,7 @@ export const intrinsicList = new Intrinsic("List");
 export const intrinsicArray = new Intrinsic("Array");
 export const intrinsicSpan = new Intrinsic("Span");
 export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");
+export const intrinsicTypeOf = new Intrinsic("type_of");
 export const intrinsicPointer = new Intrinsic("Pointer");
 export const intrinsicNoneType = new Intrinsic("NoneType");
 // The struct in which it stands.
@@ -80,7 +81,7 @@ export function intrinsicName(name: string): boolean {
         || name === "UInt16" || name === "UInt32" || name === "UInt64"
         || name === "Float16" || name === "BFloat16" || name === "Float32" || name === "Float64"
         || name === "String" || name === "StaticString" || name === "Error" || name === "Never" || name === "DType"
-        || name === "Optional" || name === "List" || name === "Array" || name === "Span" || name === "Pointer" || name === "NoneType"
+        || name === "Optional" || name === "List" || name === "Array" || name === "Span" || name === "type_of" || name === "Pointer" || name === "NoneType"
         || name === "len" || name === "Int" || name === "ImmUnsafeAnyOrigin" || name === "MutUnsafeAnyOrigin" || name === "ImmStaticOrigin" || name === "MutUntrackedOrigin"
         || name === "ImmOrigin" || name === "MutOrigin" || name === "Movable" || name === "Copyable" || name === "ImplicitlyCopyable"
         || name === "Deinitable";
