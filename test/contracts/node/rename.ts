@@ -52,3 +52,23 @@ function directories(root: string, replaceDirectory: boolean): void {
         throw new Error("empty directory");
     }
 }
+
+// Use two fresh directories on different mounted filesystems.
+export function acrossVolumes(root: string, second: string, copiesNewFile: boolean): void {
+    const source = root + "/source";
+    const present = second + "/existing";
+    const absent = second + "/new";
+    writeFileSync(source, "original");
+    writeFileSync(present, "preserve");
+    refused(source, present);
+    if (readFileSync(source, "utf8") !== "original" || readFileSync(present, "utf8") !== "preserve") {
+        throw new Error("cross-volume replacement changed file contents");
+    }
+    if (copiesNewFile) {
+        renameSync(source, absent);
+        if (existsSync(source) || readFileSync(absent, "utf8") !== "original") throw new Error("cross-volume copy");
+    } else {
+        refused(source, absent);
+        if (existsSync(absent) || readFileSync(source, "utf8") !== "original") throw new Error("cross-volume failure");
+    }
+}

@@ -5,5 +5,9 @@ export function rename(source: string, target: string): void {
         Directory.Move(source, target);
         return;
     }
-    File.Move(source, target, true);
+    if (File.Exists(target)) {
+        File.Replace(source, target, null);
+        return;
+    }
+    File.Move(source, target);
 }
