@@ -51,6 +51,17 @@ uses only selected suppliers, including constants and host adapters.
 An impossible identity signals a compiler invariant failure. A known
 target still consumes the prepared inputs once.
 
+For a saved function or interface, form its closed row once, including
+adapter and environment choices. Keep the row through loan and range
+selection so a retained receiver still reaches the original place. When
+the row has just one supplier and Outside.gives is false, call that
+supplier at the use. Pass the saved environment only for a capture.
+For a delivery, apply exactly the receiver projection of its selected
+arm to the prepared binding, including Consume on a taking call.
+Never re-evaluate its producer. Keep an entry with the common signature
+only if a callback needs the method itself or a choice remains.
+A callback registered for the same type does not make local calls indirect.
+
 ## 4. Order of reading
 
 Emit `reached` in checked order. Use part 24's placement view as in part 2.
