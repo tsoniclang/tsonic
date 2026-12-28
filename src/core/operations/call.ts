@@ -1,3 +1,4 @@
+import { AtomicOrders, PendingOrders, type OrderChoice } from "../../types/builtins/orders.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
 import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
@@ -38,7 +39,13 @@ export class BuiltInTarget implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly view: TypeId | null;
 
-    constructor(operation: BuiltIn, type: TypeId, view: TypeId | null) {
+    readonly orders: AtomicOrders | null;
+    // Only in an open template. Every closed atomic operation carries its resolved orders.
+    readonly pending: PendingOrders | null;
+
+    constructor(operation: BuiltIn, type: TypeId, view: TypeId | null, choice: OrderChoice | null) {
+        this.orders = is<AtomicOrders>(choice) ? choice : null;
+        this.pending = is<PendingOrders>(choice) ? choice : null;
         this.operation = operation;
         this.type = type;
         this.view = view;

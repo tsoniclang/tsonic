@@ -1,3 +1,5 @@
+import { AtomicOrders, MemoryOrder, mismatch, type OrderArgument } from "../types/builtins/orders.js";
+import { builtCompareExchange } from "../types/builtins/operations.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
@@ -12,6 +14,21 @@ import { OpenNumber } from "../types/builtins/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
 import type { Quotation, QuotationId } from "../types/formation/quotations.js";
+
+// Resolve pending order terms through the template's ordinary type projection.
+function project(types: Types, map: Relocation, value: OrderArgument): MemoryOrder {
+    if (is<MemoryOrder>(value)) return value;
+    return new MemoryOrder(types.staticValue(map.type(value)).bits.low);
+}
+
+export function projectedOrders(types: Types, map: Relocation, target: BuiltInTarget): AtomicOrders | null {
+    const pending = target.pending;
+    if (pending === null) return target.orders;
+    const success = project(types, map, pending.success);
+    const failure = pending.failure;
+    if (failure !== null) return new AtomicOrders(success, project(types, map, failure));
+    return new AtomicOrders(success, target.operation.same(builtCompareExchange) ? mismatch(success) : null);
+}
 
 const ofOperand: uint32 = 0;
 const ofModule: uint32 = 1;
@@ -180,11 +197,11 @@ export class Relocation {
     taken(value: Taken): Taken { return is<Id<Constant>>(value) ? this.constant(value) : value; }
     operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }
 
-    target(target: Target): Target {
+    target(types: Types, target: Target): Target {
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
         if (is<BuiltInTarget>(target)) {
             const view = target.view;
-            return new BuiltInTarget(target.operation, this.type(target.type), view === null ? null : this.type(view));
+            return new BuiltInTarget(target.operation, this.type(target.type), view === null ? null : this.type(view), projectedOrders(types, this, target));
         }
         if (is<ValueTarget>(target)) {
             const known = target.known;

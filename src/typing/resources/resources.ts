@@ -1,3 +1,6 @@
+import { atomicPayload } from "../../signatures/inputs/atomic.js";
+import { atomicValues } from "../../types/builtins/orders.js";
+import { orderDestination, orders } from "./orders.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueCAP04, issueRESOURCE01, issueSIG01, issueMAP01, issuePATTERN04 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -10,7 +13,7 @@ import { Arrow, Conditional, Unary } from "../../syntax/nodes/expression.js";
 import { unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString,
+import { Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString,
     kindRegExp, kindMatch, kindSequence, kindCallable, kindUInt8, kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice, insideAt } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared, builtMap, builtSet, builtRegExp,
@@ -203,6 +206,10 @@ class Works implements ImplicitlyCopyable {
 function workOf(context: mut<Context>, form: Form, type: TypeId): Work {
     const first = form.input(0);
     const second = form.input(1);
+    if (atomicValues(form.operation) !== null) {
+        const value = Destination.value(context.headers.types().argument(type, 0), null);
+        return new Work(form.operation, new Expected(first === null ? null : value, second === null ? null : value));
+    }
     const one = first === null ? null : Destination.builtIn(formed(context, first, type));
     const two = second === null ? null : Destination.builtIn(formed(context, second, type));
     return new Work(form.operation, new Expected(one, two));
@@ -328,8 +335,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const inside = argumentAt(context, argument, head, reports);
         if (inside === null) return null;
         const syntax = context.bindings.syntax();
-        const kind = context.headers.types().kind(inside);
-        if (operation.same(builtAtomic) && !atomicDomain(kind)) {
+        if (operation.same(builtAtomic) && !atomicPayload(context.bindings, context.headers.types(), inside)) {
             const name = syntax.child(target, 0);
             reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(name)));
             return null;
@@ -380,6 +386,8 @@ export class ResourceUse implements ImplicitlyCopyable {
 
     // The type that is expected of the argument at this node, before it is known.
     expected(context: Context, node: NodeId, position: uint32): Destination {
+        const values = atomicValues(this.works.first.operation);
+        if (values !== null && position >= values) return orderDestination(context);
         const input = inputAt(this.works.first, position);
         const other = this.works.other === null ? null : inputAt(this.works.other, position);
         if (other === null || !context.headers.types().kind(other.type).same(kindCallable)) return input;
@@ -444,7 +452,8 @@ export class ResourceUse implements ImplicitlyCopyable {
             return null;
         }
         let sound = this.admits(context, rows, node, reports);
-        const written = given.count();
+        const values = atomicValues(work.operation);
+        const written = values ?? given.count();
         let inputs = new IdList<TypedExpression>();
         const receiver = this.receiver;
         if (receiver !== null) inputs.append(receiver);
@@ -456,7 +465,12 @@ export class ResourceUse implements ImplicitlyCopyable {
         if (!sound || reports.stopped() || (work.operation.effect.lends && !inside(context, rows, node, inputs, reports))) return null;
         const view = work.operation.replaces() ? replaced(context, rows, node, inputs.at(0), reports) : null;
         const last = written === 0 ? null : new Arrival(inputAt(work, written - 1).type, view);
-        const call = rows.resource(work.operation, this.type, inputs, last);
+        let call = rows.resource(work.operation, this.type, inputs, last);
+        if (values !== null) {
+            const choice = orders(context, rows, work.operation, given, reports);
+            if (choice === null) return null;
+            call.orders = choice;
+        }
         const result = rows.expression(node, this.result, call);
         // A function that can change a capture stays one.
         if (work.operation.replaces() && rows.changes(inputs.at(0))) rows.change(result);

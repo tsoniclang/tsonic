@@ -51,7 +51,7 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const domain = frame.targets.primitive(kindUInt32);
     const count = frame.temporary(domain);
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(builtCount, type, null), taken));
+    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(builtCount, type, null, null), taken));
     return count;
 }
 
@@ -125,7 +125,7 @@ export class Fill implements ImplicitlyCopyable {
         }
         inputs.append(frame.builder.rows.taken.add(value));
         const taken = frame.builder.rows.pool.run(inputs);
-        frame.emit(new Origin(part.node, roleWritten), new Call(null, new BuiltInTarget(operation, row.type, null), taken));
+        frame.emit(new Origin(part.node, roleWritten), new Call(null, new BuiltInTarget(operation, row.type, null, null), taken));
         return target;
     }
 }

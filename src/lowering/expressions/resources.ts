@@ -71,7 +71,7 @@ export function present(frame: mut<Frame>, origin: Origin, entry: SlotId): SlotI
     const run = frame.builder.rows.pool.single(frame.builder.rows.taken.add(copied));
     const truth = frame.targets.primitive(kindBoolean);
     const result = frame.temporary(truth);
-    const target = new BuiltInTarget(builtFound, frame.targets.primitive(kindEntry), null);
+    const target = new BuiltInTarget(builtFound, frame.targets.primitive(kindEntry), null, null);
     frame.emit(origin, new Call(result, target, run));
     return result;
 }
@@ -99,7 +99,7 @@ export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceC
     const mode = call.operation.effect.lends ? call.operation.inputs.at(0) : ownedPassing;
     const result = resultOfExpression(frame, row.type, mode);
     const last = call.input;
-    const target = new BuiltInTarget(call.operation, call.type, last === null ? null : last.view);
+    const target = new BuiltInTarget(call.operation, call.type, last === null ? null : last.view, call.orders);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

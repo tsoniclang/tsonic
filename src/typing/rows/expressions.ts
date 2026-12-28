@@ -1,3 +1,4 @@
+import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { PatternText } from "../../patterns/pattern.js";
 import type { Id } from "../../base/identity/id.js";
 import type { RegionId } from "../../flow/regions.js";
@@ -539,6 +540,7 @@ export class ResourceCall implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
     readonly input: Arrival | null;
+    orders: OrderChoice | null;
 
     constructor(operation: BuiltIn, type: TypeId, first: uint32, count: uint32, input: Arrival | null) {
         this.operation = operation;
@@ -546,6 +548,7 @@ export class ResourceCall implements ImplicitlyCopyable {
         this.first = first;
         this.count = count;
         this.input = input;
+        this.orders = null;
     }
 }
 

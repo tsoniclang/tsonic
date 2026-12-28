@@ -1,3 +1,4 @@
+import { invalidOrder } from "./orders.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
@@ -11,7 +12,7 @@ import { Arithmetic, Bound, Convert, Find, OpenCompute, Test, Unary } from "../c
 import type { OperationRow } from "../core/operations/operation.js";
 import { Split } from "../core/operations/split.js";
 import { Copy, Write } from "../core/operations/transfer.js";
-import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
+import { issueORDER01, issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -82,6 +83,12 @@ export class Dimensions {
 
     // An open type did not say whether it has the operation.
     builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
+        const bad = invalidOrder(types, map, target);
+        if (bad !== null) {
+            const sites = this.sites.part(origin, bad);
+            reports.report(Finding.plain(issueORDER01, sites.primary, sites.related));
+            return false;
+        }
         if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
         reports.report(this.sites.lacking(origin));
         return false;
@@ -171,7 +178,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             else if (size !== null && at !== null) map.prove(i);
         }
         if (is<Find>(op) && op.misses) {
-            const target = new BuiltInTarget(builtLook, rows.places.at(op.map).type, null);
+            const target = new BuiltInTarget(builtLook, rows.places.at(op.map).type, null, null);
             if (!dimensions.builtIn(types, map, target, row.origin, reports)) valid = false;
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;

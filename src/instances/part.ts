@@ -99,6 +99,11 @@ export class References {
                 this.type(target.type);
                 const view = target.view;
                 if (view !== null) this.type(view);
+                const pending = target.pending;
+                if (pending !== null) {
+                    if (is<Id<TypeRow>>(pending.success)) this.type(pending.success);
+                    if (is<Id<TypeRow>>(pending.failure)) this.type(pending.failure);
+                }
             }
             const open = openTarget(target);
             if (is<RequirementTarget>(open)) appendRow(this.requirements, new RequirementUse(open, row.origin));

@@ -1,3 +1,4 @@
+import { atomicInteger, atomicValues } from "../../types/builtins/orders.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString, kindUnknown,
@@ -6,7 +7,7 @@ import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
 import { type BuiltIn, builtAdd, builtInsert, builtReplaceAll, builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCharCode, builtCode8, builtCode16, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
-    builtCompareExchange, builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset8, builtOffset16, builtParse, builtPop, builtPrevious,
+    builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset8, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
     builtExchange, builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas, builtHalves, builtLook,
     builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll,
@@ -110,7 +111,9 @@ export class Form implements ImplicitlyCopyable {
     expects(written: uint32): uint32 {
         const all: uint32 = this.takes.second !== null ? 2 : this.takes.first !== null ? 1 : 0;
         if (written < this.takes.required) return this.takes.required;
-        return written > all ? all : written;
+        const extra: uint32 = atomicValues(this.operation) === null ? 0 : this.operation.same(builtCompareExchange) ? 2 : 1;
+        const limit = all + extra;
+        return written > limit ? limit : written;
     }
 
     input(position: uint32): Shape | null { return position === 0 ? this.takes.first : this.takes.second; }
@@ -255,6 +258,8 @@ function ofResource(kind: Kind, name: string): Offer | null {
     if (kind.same(kindError)) return name === "message" ? property(builtErrorText, text) : null;
     if (!kind.same(kindAtomic)) return null;
     if (name === "load") return method(builtLoad, none, new Result(shapeInside, false));
+    if (name === "exchange") return method(builtAtomicExchange, element, new Result(shapeInside, false));
+    if (name === "fetchAdd") return method(builtFetchAdd, element, new Result(shapeInside, false));
     if (name === "compareExchange") return method(builtCompareExchange, twoElements, new Result(shapeInside, false));
     return name === "store" ? method(builtStore, element, nothing) : null;
 }
@@ -274,6 +279,10 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
     if (kind.same(kindUnknown)) return ofUnknown(name);
     if (hasElements(kind)) return ofElements(types, type, name);
     if (hasEntries(kind)) return ofEntries(kind, name);
+    if (kind.same(kindAtomic) && name === "fetchAdd") {
+        const payload = types.kind(types.argument(type, 0));
+        if (!atomicInteger(payload)) return null;
+    }
     return ofResource(kind, name);
 }
 

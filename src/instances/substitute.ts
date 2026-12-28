@@ -54,7 +54,7 @@ function idle(fields: SharedFields, rows: BodyRows, op: Write): boolean {
 
 function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
-    if (!is<EvaluationTarget>(target)) return new Call(output(fields, rows, op.result), map.target(target), op.inputs);
+    if (!is<EvaluationTarget>(target)) return new Call(output(fields, rows, op.result), map.target(fields.types, target), op.inputs);
     const value = map.answer(target);
     if (value === null) return op;
     const result = op.result;
