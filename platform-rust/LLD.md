@@ -800,3 +800,14 @@ the reported length before decoding. Keep the words stationary through
 the last access. For a native family record use a checked copy of its
 extent. Never read an oversized record through a shorter reference.
 Check IPv4, IPv6, Unix, AF_UNSPEC and a too-short output separately.
+
+#### S2.6.1. Address lists and borrowed output
+
+For getaddrinfo and getifaddrs pass a null-initialized optional
+Pointer output. The successful head owns the list until the matching
+free in finally. Check each current pointer before reading one node.
+Read only the confirmed address family and extent. Never retain a
+borrow after advancing or free the cursor separately. Read a full
+sockaddr header only from storage known to hold one. Pass the live
+aligned array address for a name output, including descriptor checks
+in system/context. On short or oversized output refuse before access.
