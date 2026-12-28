@@ -61,14 +61,14 @@ function detached(): void {
 function dedicated(): void {
     let input: uint8[] = [1, 2, 3];
     const reader = spawn<uint8[]>(() => reverse(move(input)));
-    const result = reader.join();
+    const result = move(reader).join();
     if (result.count !== 3 || result[0] !== 3 || result[2] !== 1) throw new Error("thread result");
     let outgoing: uint8[] = [4, 5];
     const writer = spawn<void>(() => consume(move(outgoing)));
-    writer.join();
+    move(writer).join();
     const failed = spawn<uint32>(() => fail("failed in thread"));
     try {
-        failed.join();
+        move(failed).join();
     } catch (error) {
         if (error.message !== "failed in thread") throw move(error);
         return;
