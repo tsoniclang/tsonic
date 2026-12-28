@@ -109,6 +109,11 @@ function targetName(prefix, module, item) {
 
 export function functions(prefix, module, text) {
     const tokens = read(text);
+    for (let i = 0; i < tokens.length; i++) {
+        if (["from", "import"].includes(tokens[i]) && /^["'](common:|@tsonic\/common)/.test(tokens[i + 1])) {
+            throw new Error(prefix + "/" + module + " cannot depend on common");
+        }
+    }
     const bindings = imports(tokens);
     const rows = [];
     for (let pos = 0; pos < tokens.length; pos++) {

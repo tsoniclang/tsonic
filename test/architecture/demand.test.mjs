@@ -43,6 +43,9 @@ function graphCases() {
     assert.deepEqual(checkDemand(root).pending, ["host/io#take"]);
     put("host/src/io.ts", "export function take(): void {}");
     assert.equal(checkDemand(root, ["platform-mojo"]).reached, 3);
+    put("host/src/io.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
+    assert.throws(() => checkDemand(root), /cannot depend on common/);
+    put("host/src/io.ts", "export function take(): void {}");
     put("host/src/unused.ts", "function a(): void { b(); } function b(): void { a(); }");
     assert.throws(() => checkDemand(root), /Unused supplier host\/unused#a/);
 }

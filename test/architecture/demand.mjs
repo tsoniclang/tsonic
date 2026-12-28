@@ -79,6 +79,13 @@ function contracts(root, errors) {
 function suppliers(root) {
     const graph = new Map();
     for (const pkg of [...platforms, "host"]) {
+        const manifest = join(root, pkg, "package.json");
+        if (existsSync(manifest)) {
+            const data = JSON.parse(readFileSync(manifest, "utf8"));
+            for (const field of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+                if (Object.hasOwn(data[field] ?? {}, "@tsonic/common")) throw new Error(pkg + " cannot depend on common");
+            }
+        }
         const directory = join(root, pkg, "src");
         for (const path of files(directory, ".ts")) {
             const module = relative(directory, path).slice(0, -3);
