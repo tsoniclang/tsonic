@@ -226,3 +226,14 @@ implicit copy of the detail in emit/adapters/runtime.ts and
 printer/runtime.ts. Do not reconstruct an error from its text or
 code. Exercise the projection with the common broker and reject an
 unrelated payload.
+
+## 10. Claiming one report
+
+Bind the checked failure.claim role in emit/adapters/runtime.ts and
+printer/runtime.ts. Its input is the caller's exclusive loan of the
+caught Error. Return the negated previous value of the report's
+`offered` field and set that same field to true before any listener
+runs. Use std::mem::replace on the bool. No other field changes. Do
+not copy or reconstruct the report or give the mark a separate owner.
+Check the first and second claim, the retained text and host detail,
+and failure while offering in an installed program.
