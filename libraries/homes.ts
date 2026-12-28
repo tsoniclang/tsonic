@@ -45,7 +45,7 @@ export function arrayMember(name: string, text: string): Item {
     item.text = text;
     item.facts.add(new Fact("receiver", 0, "escapes", name === "get" || name === "toList" ? "result" : "no", ""));
     if (name === "set") item.facts.add(new Fact("input", 1, "escapes", "no", ""));
-    item.whole("thread", "program");
+    item.whole("thread", "any");
     item.whole("fails", "yes");
     item.whole("requires", "nothing");
     return move(item);

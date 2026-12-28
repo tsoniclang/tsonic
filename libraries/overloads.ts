@@ -49,7 +49,7 @@ export class Group {
         item.link.signature = "32/0():System.Void";
         item.text = "constructor();";
         item.key = "constructor()";
-        item.whole("thread", "program");
+        item.whole("thread", "any");
         item.whole("requires", "nothing");
         item.whole("fails", "no");
         this.add(move(item));
