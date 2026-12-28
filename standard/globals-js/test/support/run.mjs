@@ -122,7 +122,7 @@ console.log(`${names.length - failed.length} of ${names.length} cases passed`);
 process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;
 
 if (clients && process.exitCode === 0) {
-    const reader = resolve(process.env.TSONIC_USES ?? join(root, "../tsonic-js/test/support/uses.mjs"));
+    const reader = resolve(process.env.TSONIC_USES ?? join(root, "../../../tsonic-js/test/support/uses.mjs"));
     const { collectUses } = await import(pathToFileURL(reader));
     const { checkUses } = await import("../architecture/api/scope.mjs");
     checkUses(collectUses(root, clients));

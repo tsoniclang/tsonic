@@ -9,7 +9,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tsoniclang/globals-js.git"
+    "url": "git+https://github.com/tsoniclang/libs.git",
+    "directory": "standard/globals-js"
   },
   "files": [
     "src",
@@ -19,8 +20,8 @@
     "access": "public"
   },
   "scripts": {
-    "check:native": "node test/architecture/native-files.test.mjs",
-    "prepublishOnly": "node test/architecture/native-files.test.mjs --publish",
-    "test": "node test/architecture/native-files.test.mjs && node test/architecture/structure.mjs && node test/architecture/api/scope.mjs && node test/native/subscriptions/kept.mjs && node test/native/fetch/cancellation.mjs && node test/native/streams/lifetime.mjs && node test/native/streams/identity.mjs && node test/native/streams/tee.mjs && node test/support/run.mjs"
+    "check:native": "node test/architecture/native-files.test.mjs && node ../../test/architecture/native-files.test.mjs",
+    "prepublishOnly": "node test/architecture/native-files.test.mjs && node ../../test/architecture/native-files.test.mjs --publish",
+    "test": "node test/architecture/native-files.test.mjs && node ../../test/architecture/native-files.test.mjs && node test/architecture/structure.mjs && node test/architecture/api/scope.mjs && node test/native/subscriptions/kept.mjs && node test/native/fetch/cancellation.mjs && node test/native/streams/lifetime.mjs && node test/native/streams/identity.mjs && node test/native/streams/tee.mjs && node test/support/run.mjs"
   }
 }

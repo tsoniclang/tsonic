@@ -1,31 +1,22 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "../..");
-const compiler = process.env.TSONIC_ROOT ?? join(root, "../tsonic");
-const moduleFile = join(compiler, "test/architecture/native-files.mjs");
-const { checkNativeFiles } = await import(pathToFileURL(moduleFile).href);
+const read = path => JSON.parse(readFileSync(resolve(root, path), "utf8"));
+const library = read("package.json");
+const lock = read("package-lock.json");
+assert.deepEqual(library.files, ["src", "tsonic.json"]);
+assert.deepEqual(Object.keys(lock.packages), [""], "Unexpected dependency in package-lock.json");
 
-const approved = [];
-// Frozen unapproved source. Retire a row with its file. Never add rows here.
-const remaining = [];
-
-checkNativeFiles(root, approved, remaining);
-if (process.argv.includes("--publish")) {
-    const folder = process.cwd();
-    const prefix = relative(root, folder);
-    assert(!prefix.startsWith(".."), "Run from the package being published");
-    const { files } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-    assert(Array.isArray(files) && files.length > 0, "Explicit package contents required");
-    const published = files.map(file => {
-        assert(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:\/[a-zA-Z0-9_.-]+)*$/.test(file)
-            && !file.split("/").some(part => part === "." || part === ".."), "Expected an exact package path");
-        return join(prefix, file);
-    });
-    for (const [path] of remaining) {
-        assert(!published.some(file => path === file || path.startsWith(file + "/")),
-            "Unapproved native file in package " + path);
+for (const manifest of [library, lock, lock.packages[""]]) {
+    for (const key of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies",
+        "bundledDependencies", "bundleDependencies"]) {
+        assert.equal(Object.keys(manifest[key] ?? {}).length, 0, "Unexpected " + key);
     }
+}
+
+for (const entry of readdirSync(resolve(root, "src"), { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) continue;
+    assert(entry.isFile() && /\.(?:ts|mjs|rules\.json)$/.test(entry.name), "Unexpected file " + entry.name);
 }

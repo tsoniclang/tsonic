@@ -17,7 +17,7 @@ for Tsonic 0.3.0.
 | `js:globals` | Timers, performance, observers and Web Crypto |
 | `js:intl` | Locale operations, formatters, collation, plural rules, display names and segmentation |
 
-[Scope](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md) lists every function. [Regular expressions](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/basics/regular-expressions.md) belong to the language and are not part of this library.
+[Scope](docs/scope.md) lists every function. [Regular expressions](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/basics/regular-expressions.md) belong to the language and are not part of this library.
 
 ## Use
 
