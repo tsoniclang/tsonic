@@ -51,18 +51,22 @@ test("the wrapper needs the installed version and the checked factory", () => {
 
 test("a Node failure keeps its checked kind and code through a second read and rethrow", () => {
     const cwd = project(`import { fail } from "./native";
-import { hostFailure as inspect } from "common:host-failure";
+import { hostFailure as inspect, claim } from "common:host-failure";
 import { NotFound } from "common:failure";
 export function main(): void {
     try {
         try { fail(); }
         catch (error) {
-            const first = inspect(error);
+            let caught = move(error);
+            if (!claim(caught)) throw new Error("already offered");
+            const first = inspect(caught);
             if (first === null || !is<NotFound>(first.kind)) throw new Error("missing kind");
-            throw move(error);
+            throw move(caught);
         }
     } catch (error) {
-        const second = inspect(error);
+        let again = move(error);
+        if (claim(again)) throw new Error("lost offer");
+        const second = inspect(again);
         if (second === null) throw new Error("missing detail");
         const code = second.nativeCode;
         if (!is<string>(code) || code !== "ENOENT") throw new Error("wrong code");
@@ -76,6 +80,25 @@ export function main(): void {
     }));
     writeFileSync(join(cwd, "src/native.mjs"), `import { readFileSync } from "node:fs";
 export function fail() { readFileSync(new URL("missing", import.meta.url)); }`);
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});
+
+test("claim alone selects a report for each index failure", () => {
+    const cwd = project(`import { claim } from "common:host-failure";
+function at(index: uint32): int32 {
+    const values: int32[] = [42];
+    return values[index];
+}
+export function main(): void {
+    for (let i: uint32 = 1; i < 3; i += 1) {
+        try { at(i); }
+        catch (error) {
+            let caught = move(error);
+            if (!claim(caught) || claim(caught)) throw move(caught);
+        }
+    }
+}`);
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);
 });
@@ -95,8 +118,8 @@ export function main(): void { unsafe(() => value()); }`);
 
 test("native conversion captures code before text, uses the selected tags and preserves the first place", async () => {
     const { errorFrom } = await import("../../dist/runtime/library.mjs");
-    const { installFailure, failureDetail } = await import("../../dist/runtime/fault.mjs");
-    installFailure((text, place, detail) => ({ text, place, detail }), { NotFound: 42, Other: 3 });
+    const { installFailure, failureDetail, claimFailure } = await import("../../dist/runtime/fault.mjs");
+    installFailure((text, place, detail) => ({ text, place, offered: false, detail }), { NotFound: 42, Other: 3 });
     const native = new Error();
     let code = "ENOENT";
     Object.defineProperties(native, {
@@ -107,6 +130,13 @@ test("native conversion captures code before text, uses the selected tags and pr
     assert.equal(failure.message, "missing\ufffd");
     assert.equal(errorFrom(failure, "other.ts:7:1"), failure);
     assert.equal(failure.report.place, "main.ts:2:5");
+    const report = failure.report;
+    const owner = { failure };
+    assert.equal(claimFailure(owner, "failure"), true);
+    assert.equal(claimFailure([await Promise.resolve(errorFrom(failure))], 0), false);
+    assert.equal(failure.report, report);
+    assert.equal(report.offered, true);
+    assert.equal(report.place, "main.ts:2:5");
     const first = failureDetail(failure);
     assert.equal(first.kind.tag, 42);
     first.kind.tag = 3;

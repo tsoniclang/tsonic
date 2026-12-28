@@ -45,7 +45,9 @@ export function offerReports(program: Program, factory: InstanceId, requests: mu
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
         const effects = program.external(id).rules.effects;
-        if (effects.mayFail || effects.executionMayFail) requests.adapter(id, factory);
+        if (effects.mayFail || effects.executionMayFail || (effects.runtime ?? "") === "failure.claim") {
+            requests.adapter(id, factory);
+        }
     }
     const bodies = new BodyList(program);
     for (let b: uint32 = 0; b < bodies.count; b += 1) {

@@ -28,6 +28,13 @@ export function failureDetail(error) {
     return value == null ? null : { kind: { tag: value.kind.tag, value: {} }, nativeCode: value.nativeCode };
 }
 
+export function claimFailure(base, key) {
+    const report = base[key].report;
+    if (report.offered) return false;
+    report.offered = true;
+    return true;
+}
+
 // Node uses the class name in the uncaught error line.
 export const Failure = class Error extends globalThis.Error {
     constructor(text, place = "", options, code = null) {
