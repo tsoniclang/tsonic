@@ -238,7 +238,7 @@ Check equal values in distinct alternatives, both directions of conversion after
 
 ## 20. A selected failure report and the private Rust service (21)
 
-Use the shared failure report of part 16 §5 throughout a program. Request its factory at the sites in part 24 §2. Close these requests with the other roots. Take the factory and the status decoder from the selected instances. Their common result identifies the report. Verify identity before writing any file. No search by class spelling, assumed type position or path suffix can establish it. Keep private support out of the list of application exports.
+Use the shared failure report of part 16 §5 throughout a program. Request its factory at the sites in part 24 §2. Close these requests with the other roots. Take the factory from the selected instance. Its result identifies the report. Verify identity before writing any file. Status decoding belongs to the checked reader in the service package. No search by class spelling, assumed type position or path suffix can establish it. Keep private support out of the list of application exports.
 
 Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
 
@@ -370,3 +370,40 @@ and traps on the CPU. Never raise a catchable error or substitute a
 default value. This call terminates and cannot acquire a failure handler
 even when called through a function value. Check a corrupted count and
 a reader rejection inside a catch. Neither may reach the catch body.
+
+
+## 24. A common failure report
+
+### 24.1. Selecting the factory
+
+Use shared part 21 §§5–6 and part 24 §2. The installed runtime supplies
+its private import and export. Resolve that import from its wrapper
+with the ordinary provider request. Accept only the exact private
+export at that resolved package instance and module. A public export,
+a name match elsewhere or the first matching class proves nothing.
+Keep the requested source out of application exports.
+
+Before selection, register the resolved instance with Providers at
+each external adapter that can introduce a failure, including
+`failure.host`. Consult delayed failure or close facts only for results
+that have that work. Use BodyList to register the constructor operation
+of a source Error. Selection alone activates those requests. Read each
+reached use by request number and check identity again. Report a missing
+or incompatible provider and a dependency cycle at the requesting use,
+preserving the ordered path. An unreached provider adds no output code.
+
+Require an ordinary, nonfailing, receiverless function taking two read
+strings and one read optional detail and returning an owned record.
+Check the actual field types, access and order. The record contains
+immutable text and place, a mutable offered flag and the same immutable
+optional detail. Its payload has an immutable closed kind and an immutable
+code with exactly the alternatives int32, string and null. Every kind
+is a distinct closed empty value. Resolve ordinals only from the
+matching checked description. Never equate their order with an internal
+tag number. The selected source supplies construction to all users.
+Keep the ordinary report without detail distinct from a present Other
+with a null code.
+
+Check an unused request, private and public names that coincide,
+a second package, a failing factory, wrong field mutability, a missing
+code case, an accidental cycle and two callers of the same implementation.
