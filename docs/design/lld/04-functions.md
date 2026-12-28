@@ -407,6 +407,15 @@ reachable operations or edge work. Omit an empty alternative, negate
 once for a sole false block and retain any effectful test if both
 blocks are empty.
 
+When composing placements, check the actual deferred reads in the CLR
+expression. A copy folded into a comparison can still name the storage
+of the original producer. Before nesting that comparison into Choose,
+require each such root to remain in scope at the choice. Otherwise
+compute the Boolean at its original operation and branch on the saved
+result. For example, in `if (numbers()[1] !== 8)` the read of element 1
+must precede cleanup of the temporary fixed array even when its language
+release has no user hook. The C# storage cleanup can clear that array.
+
 For successive equalities use only part 24 §5
 `chain(program, code, nesting, choice)`. A null answer keeps ordinary
 control. On success read the first Branch.value once and use each
