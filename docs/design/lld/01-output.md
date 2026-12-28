@@ -393,7 +393,7 @@ the closed type. Print and check the same spelling. Never link names by
 substitution in C# or a serialized signature. Refuse a missing owner.
 
 Preserve authored case and spelling in each declaration and use. Escape keywords with @.
-Resolve runtime and CLR scope collisions, including nested payloads. Choose generated pattern locals after source locals. Qualify shared constants through M0.
+Suffix only actual collisions, including conflicts with runtime types, CLR names and nested payloads. Use identity-based names for compiler-created details. Choose generated pattern locals after source locals. Qualify shared constants through M0.
 Keep static readonly values with their closed owner. Use declaration ids even for re-exports.
 A private name never depends on a public spelling being globally unique.
 

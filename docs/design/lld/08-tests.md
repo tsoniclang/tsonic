@@ -534,22 +534,16 @@ restriction to a user's own project or their packages.
 
 ## Hand-written native files
 
-The architecture check enumerates tracked and new sources in this checkout,
-including tests. C is forbidden. Every hand-written C#, Rust or Mojo file
-requires approval from Jeswin, Claude and Ada before adding the file or
-a function. Record the path, purpose, why ets and the target library cannot
-provide it and the three decisions under `approved` in `native.json`.
-That set starts empty. The separate `replace` list contains only files
-present at the 28 December inventory and their line counts. Require an
-exact match to the checkout. Removing a file removes its row. Reducing a
-file lowers its count. Reject new or increased rows against the original
-inventory. Generated output outside the repository is excluded.
+Call the compiler's shared `checkNativeFiles` on tracked files and
+new sources, including tests. C is forbidden. Hand-written C#, Rust or
+Mojo needs approval from Jeswin, Claude and Ada before adding a file or a
+function. State why neither ets nor the target library can supply it.
 
-| Test group | Need and possible replacement |
-| --- | --- |
-| cost baselines in basics, growth, lists, operations and waits | Independent hand-written C# comparison. Compiling ets for both sides loses that comparison. |
-| cost Measure and waits clock | Observe CLR allocations, elapsed time and completed scheduler turns. ets can arrange the samples over approved clock, counter and yield bindings. |
-| support Caller | Exercise the actual exported CLR surface from a foreign caller. An ets caller alone cannot check the C# calling convention. |
-| support CaseProvider | Supply observable external operations and failures. Most logic can move to ets. A CLR delegate or awaitable boundary still needs a foreign caller or platform binding. |
-| Inline project fixtures and runtime probes | Inspect direct CLR calls, generated declarations, aliasing and lifetime. Use ets for language outcomes. Keep only approved foreign boundary observations. |
-| Expected source and diagnostic fragments | Compare output as data. They are never compiled as a second runtime. |
+Keep two independent lists in `test/architecture/native.json`. Every
+`approved` row gives the path, lines, SHA-256 and core decision. It
+starts empty. The literal `remaining` rows give paths, lines and SHA-256
+of the 28 December inventory. These files are unapproved. Only removals
+are permitted until an individual decision. Compare both sets with the
+checkout, including content and file type. Never derive expectations in
+the test. Generated compiler output outside the repository is excluded.
+Do not publish with any remaining native input in the shipped package.
