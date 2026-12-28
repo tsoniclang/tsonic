@@ -65,6 +65,12 @@ function view(): void {
 }
 
 function equal(left: string, right: string, one: int32, flag: boolean): void {
+    let keys = new Map<string, int32>();
+    keys.set(left, 9);
+    keys.set("e\u0301", 5);
+    if (keys.get(right) !== 9 || keys.get("e\u0301") !== 5) throw new Error("hash");
+    keys.set(right, 7);
+    if (keys.count !== 2 || keys.get(left) !== 7) throw new Error("same key");
     if (left !== right || left === "e\u0301" || one !== 1 || flag === false) throw new Error("keys");
 }
 
