@@ -214,6 +214,44 @@ export function named(folder, paths) {
     return files.map((file, position) => executable(found[position]) === file ? names[position] : pathTo(folder, file));
 }
 
+// The installed command and its first build use one description and one resolution of emitted imports.
+export function readLibraries(folder, requests, members, inputs) {
+    const { findAll } = load("../libraries/find.mjs");
+    const found = findAll(requests, inputs);
+    const uses = requests.map(({ names }, position) => ({ library: found[position], names })).filter(row => row.library.found);
+    const modules = uses.length === 0 ? [] : supported(load("../libraries/describe.mjs").describe(folder, uses, members, inputs), support);
+    return { modules, found };
+}
+
+export function libraryLinks(folder, requests, sites, modules) {
+    if (modules.length === 0) return [];
+    const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
+    const selected = new Set(sites.map(site => site.id)), imports = [], files = new Set();
+    for (const row of modules) for (const link of row.links) {
+        if (!selected.has(link.id) || !link.access) continue;
+        if (link.access.source) files.add(link.access.source);
+        else imports.push(link.access.module);
+    }
+    const installed = loadsFrom(folder, imports);
+    const loads = access => {
+        if (!access.source) return installed(access);
+        const { source, types, files } = access;
+        try {
+            return files.size === 1 && files.has(realpathSync(source)) && realpathSync(source.slice(0, -3) + ".d.ts") === types;
+        } catch { return false; }
+    };
+    const dependencies = [...new Set(requests.filter(row => row.instance !== "project" && files.has(row.source)).map(row => row.source))];
+    const locations = new Map();
+    const path = file => {
+        if (!locations.size && dependencies.length) {
+            const names = named(folder, dependencies);
+            dependencies.forEach((source, i) => locations.set(source, names[i]));
+        }
+        return locations.get(file) ?? pathTo(folder, file);
+    };
+    return linkSteps(sites, modules, { loads, path, contentOf });
+}
+
 export class Reader {
     #uses = [];
     #inputs = new Set();
@@ -228,42 +266,15 @@ export class Reader {
     member(name) { this.#members.push(name); }
 
     read(folder) {
-        const { findAll } = load("../libraries/find.mjs");
-        const found = findAll(this.#uses, this.#inputs);
-        const uses = this.#uses.map(({ names }, position) => ({ library: found[position], names })).filter(row => row.library.found);
-        if (uses.length > 0) this.#modules = supported(load("../libraries/describe.mjs").describe(folder, uses, this.#members, this.#inputs), support);
+        const { modules, found } = readLibraries(folder, this.#uses, this.#members, this.#inputs);
+        this.#modules = modules;
         this.#start(answerSteps(this.#modules, found));
     }
 
     site(id, instance, module, name) { this.#sites.push({ id, instance, module, name }); }
 
     link(folder) {
-        if (this.#modules.length === 0) return this.#start([]);
-        const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
-        const selected = new Set(this.#sites.map(site => site.id)), imports = [], files = new Set();
-        for (const row of this.#modules) for (const link of row.links) {
-            if (!selected.has(link.id) || !link.access) continue;
-            if (link.access.source) files.add(link.access.source);
-            else imports.push(link.access.module);
-        }
-        const installed = loadsFrom(folder, imports);
-        const loads = access => {
-            if (!access.source) return installed(access);
-            const { source, types, files } = access;
-            try {
-                return files.size === 1 && files.has(realpathSync(source)) && realpathSync(source.slice(0, -3) + ".d.ts") === types;
-            } catch { return false; }
-        };
-        const dependencies = [...new Set(this.#uses.filter(row => row.instance !== "project" && files.has(row.source)).map(row => row.source))];
-        const locations = new Map();
-        const path = file => {
-            if (!locations.size && dependencies.length) {
-                const names = named(folder, dependencies);
-                dependencies.forEach((source, i) => locations.set(source, names[i]));
-            }
-            return locations.get(file) ?? pathTo(folder, file);
-        };
-        this.#start(linkSteps(this.#sites, this.#modules, { loads, path, contentOf }));
+        this.#start(libraryLinks(folder, this.#uses, this.#sites, this.#modules));
         if (this.#steps.at(-1)?.[0] === "refuse") return;
         for (const input of this.#inputs) this.#steps.push(["inputFile", input]);
     }

@@ -46,6 +46,7 @@ export async function collect(api, application, roots, { source = () => null, li
     api.limitSource(project, 4096, 64 * 1024 * 1024, 4_000_000, 200);
     api.limitAnalysis(project, 512, 500_000_000, 100_000);
     api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
+    if (others) api.nativeEnding(project, ".js");
     const add = ({ instance, module, bytes, named }) => {
         const key = instance + " " + module;
         if (added.has(key)) return;

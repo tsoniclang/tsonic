@@ -1,12 +1,9 @@
 // The first build of the command and the programming interface. The released compiler cannot compile them, so this compiler
 // does it, with the list of files from `command-package`. The command itself builds the same package afterwards.
-import { existsSync, readFileSync } from "node:fs";
-import { isBuiltin } from "node:module";
-import { join } from "node:path";
-import { named, pathTo, planned } from "../command/reader.mjs";
-import { linkSteps } from "../command/steps.mjs";
-import { support, supported } from "../command/support.mjs";
-import { contentOf } from "../libraries/homes.mjs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { libraryLinks, named, pathTo, planned, readLibraries } from "../command/reader.mjs";
 import { commandExports, commandSources, platform, root } from "./command-package.mjs";
 import { accepted, collect, emitted, prepared, providers, position, write } from "./project.mjs";
 
@@ -15,17 +12,65 @@ const { state } = await import(new URL("statements.mjs", import.meta.resolve("@t
 // As in the package that the command builds, so that both have the same modules.
 const program = "project", inside = "src/", node = "@tsonic/node-js", common = "@tsonic/common";
 
-// The names of Node, as the reader describes them. What the reader leaves out is not told to the compiler here. The build
-// by the command itself checks this too.
-export async function described(api, project, rows, installed = join(root, "node_modules", node)) {
-    const { describe, find } = await import("../libraries/describe.mjs");
-    const uses = rows.map(({ instance, specifier, names }) => {
-        const folder = instance === node ? installed : instance === common ? join(root, "node_modules", common) : root;
-        const library = find(specifier, folder);
-        if (!library.found) throw new Error(library.reason);
-        return { library, names };
-    });
-    const modules = supported(describe(root, uses, api.spelledMembers(project)), support);
+// The same installed package source is used for the first build and the reference clients.
+export function installedSources(packages, projectSource = () => null) {
+    const files = new Map(), prefixes = new Map();
+    function dependency(name, from) {
+        const installed = createRequire(join(from, "package.json")).resolve(name + "/tsonic.json");
+        packages.set(name, dirname(installed));
+    }
+    function prefixOf(name, folder) {
+        if (!prefixes.has(name)) prefixes.set(name, JSON.parse(readFileSync(join(folder, "tsonic.json"), "utf8")).name);
+        return prefixes.get(name);
+    }
+    function source(instance, module) {
+        if (!packages.has(instance)) return projectSource(instance, module);
+        const path = join(packages.get(instance), "src", module);
+        if (!existsSync(path)) return null;
+        if (!files.has(path)) {
+            const bytes = readFileSync(path), rules = path.replace(/\.ts$/, ".rules.json");
+            const named = existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null;
+            files.set(path, { instance, module, bytes, named });
+        }
+        return files.get(path);
+    }
+    function selected(instance, specifier) {
+        const folder = packages.get(instance);
+        if (!folder || !specifier.startsWith("./") || !specifier.endsWith(".js")) return undefined;
+        const base = realpathSync(join(folder, "src")), file = realpathSync(join(base, specifier));
+        const path = relative(base, file);
+        if (isAbsolute(path) || path === ".." || path.startsWith(".." + sep)) throw new Error("Outside source folder " + specifier);
+        return file;
+    }
+    function library(instance, specifier) {
+        if (specifier.startsWith("./") && specifier.endsWith(".js")) {
+            const alias = source(instance, specifier.slice(2, -3) + ".ts");
+            const folder = packages.get(instance);
+            if (!folder || !existsSync(join(folder, "src", specifier))) return alias;
+            if (alias) throw new Error("Ambiguous JavaScript source " + specifier);
+            return null;
+        }
+        if (specifier.startsWith("common:") && !packages.has(common)) dependency(common, root);
+        if (specifier.startsWith("platform:") && !packages.has("@tsonic/platform-js")) {
+            dependency("@tsonic/platform-js", packages.get(common) ?? root);
+        }
+        for (const [name, folder] of packages) {
+            const prefix = prefixOf(name, folder);
+            if (specifier === prefix) return source(name, "index.ts");
+            if (prefix.endsWith(":") && specifier.startsWith(prefix)) return source(name, specifier.slice(prefix.length) + ".ts");
+        }
+        return null;
+    }
+    const requests = rows => rows.map(({ instance, specifier, names }) => ({
+        instance, specifier, names, folder: packages.get(instance) ?? root,
+        source: selected(instance, specifier),
+    }));
+    return { source, library, requests };
+}
+
+export function described(api, project, requests) {
+    const { modules, found } = readLibraries(root, requests, api.spelledMembers(project), new Set());
+    for (const library of found) if (!library.found) throw new Error(library.reason);
     for (const row of modules) {
         api.describeModule(project, row.instance, row.module, row.native, row.content);
         for (const item of row.items) {
@@ -36,8 +81,8 @@ export async function described(api, project, rows, installed = join(root, "node
         for (const { name, id } of row.passes) api.passOn(project, name, id);
         state(api, project, row.facts);
     }
-    for (const [position, { instance, specifier }] of rows.entries()) {
-        const home = modules.find(row => row.libraries.includes(uses[position].library));
+    for (const [position, { instance, specifier }] of requests.entries()) {
+        const home = modules.find(row => row.libraries.includes(found[position]));
         api.mapModule(project, instance, specifier, home.instance, home.module);
     }
     return modules;
@@ -75,32 +120,31 @@ main();
 export async function firstCommand(api, directory, place, { exports, further = [], installed = join(root, "node_modules", node) } = {}) {
     const library = join(installed, "src"), nativeOf = module => join(library, module.replace(/ts$/, "mjs"));
     const sources = await commandSources(further), selected = Object.entries(exports ?? await commandExports());
-    const source = (instance, module) => {
-        if (instance === program) {
-            const row = sources.get(module.slice(inside.length));
-            return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), named: row.rules === null ? null : row };
-        }
-        const folder = instance === common ? join(root, "node_modules", common, "src") : library;
-        const bytes = readFileSync(join(folder, module)), rules = join(folder, module.replace(/ts$/, "rules.json"));
-        return { instance, module, bytes, named: existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null };
-    };
-    let modules = [];
+    const packages = new Map([[node, installed]]);
+    const { source, library: imported, requests } = installedSources(packages, (instance, module) => {
+        const row = sources.get(module.slice(inside.length));
+        return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), named: row.rules === null ? null : row };
+    });
+    let modules = [], uses = [];
     const project = await collect(api, false, selected.map(([path]) => source(program, inside + path)), {
-        source,
-        library: (_, specifier) => specifier.startsWith("node:") ? source(node, specifier.slice("node:".length) + ".ts") :
-            specifier.startsWith("common:") ? source(common, specifier.slice("common:".length) + ".ts") : null,
-        others: async (project, rows) => { modules = await described(api, project, rows, installed); },
+        source, library: imported,
+        others: (project, rows) => { uses = requests(rows); modules = described(api, project, uses); },
     });
     const checked = accepted(api, project), choices = api.createChoices(), options = api.createOptions(false);
     for (const [path, names] of selected) for (const name of names) api.selectName(choices, position(api, checked, program, inside + path), name);
     const request = prepared(api, checked, choices), sites = providers(api, request);
     const ownPath = native => native === platform ? planned(place, native) : pathTo(place, native);
-    const used = [...new Set(sites.filter(row => row.instance === node).map(row => row.source))], names = named(place, used.map(nativeOf));
-    for (const site of sites) {
+    const supplied = new Set();
+    for (const row of libraryLinks(place, uses, sites.map(site => ({ ...site, module: site.source })), modules)) {
+        if (row[0] === "function") supplied.add(row[1]);
+        step(api, options, row);
+    }
+    const pending = sites.filter(site => site.runtime == null && !supplied.has(site.id));
+    const used = [...new Set(pending.filter(row => row.instance === node).map(row => row.source))], names = named(place, used.map(nativeOf));
+    for (const site of pending) {
         if (site.instance === program) linkNative(api, options, site, ownPath(sources.get(site.source.slice(inside.length)).native));
         else if (site.instance === node) linkNative(api, options, site, names[used.indexOf(site.source)]);
     }
-    for (const row of linkSteps(sites.map(row => ({ ...row, module: row.source })), modules, { loads: ({ module }) => isBuiltin(module), contentOf })) step(api, options, row);
     const made = emitted(api, request, options);
     await write(directory, made);
     return made.exports;

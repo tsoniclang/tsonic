@@ -1,11 +1,11 @@
 // Reference libraries submit their complete set of clients once. Build the reader in the frontend
 // checkout, where its test modules and the bootstrap compiler have the same version.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
-import { described } from "../../scripts/first-command.mjs";
+import { described, installedSources } from "../../scripts/first-command.mjs";
 import { accepted, collect } from "../../scripts/project.mjs";
 
 export function collectUses(root, clients) {
@@ -20,7 +20,7 @@ export function collectUses(root, clients) {
 // Tsonic in clientUses. Local symbol identity handles aliases and re-exports.
 function hiddenInputs(folder, internal = []) {
     const paths = readdirSync(folder, { recursive: true })
-        .filter(file => file.endsWith(".ts") && !internal.includes(file.slice(0, -3)))
+        .filter(file => file.endsWith(".ts") && !file.endsWith(".d.ts") && !internal.includes(file.slice(0, -3)))
         .map(file => join(folder, file));
     const project = ts.createProgram(paths, {
         target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext,
@@ -83,22 +83,8 @@ async function uses(root, clients) {
     const api = await compileClient("test/cases/uses.tsonic.ts", { roots: ["src/index.ts"] });
     const { name, internal } = JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8"));
     const hidden = hiddenInputs(join(root, "src"), internal);
-    const files = new Map();
-    function source(instance, module) {
-        if (instance !== name) return null;
-        if (!files.has(module)) {
-            const path = join(root, "src", module), bytes = readFileSync(path);
-            const rules = path.replace(/\.ts$/, ".rules.json");
-            const named = existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null;
-            files.set(module, { instance, module, bytes, named });
-        }
-        return files.get(module);
-    }
-    function library(_, key) {
-        if (key === name) return source(name, "index.ts");
-        return name.endsWith(":") && key.startsWith(name) ? source(name, key.slice(name.length) + ".ts") : null;
-    }
-    const others = (project, rows) => described(api, project, rows);
+    const { source, library, requests } = installedSources(new Map([[name, root]]));
+    const others = (project, rows) => described(api, project, requests(rows));
     const found = new Map();
     for (const text of clients) {
         const main = { instance: "client", module: "main.ts", bytes: Buffer.from(text), named: null };
