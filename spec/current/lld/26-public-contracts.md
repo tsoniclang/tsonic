@@ -172,7 +172,7 @@ atomic. A checked `Unsafe` thread claim must justify synchronization
 separately under part 9.
 
 A single-thread cache replaces an integer under its read receiver by
-`unsafe(() => replace(access(this.hits), n))` with no user call inside
+`replace(unsafe(() => access(this.hits)), n)` with no user call inside
 the access. Release the old value outside the access. Refuse
 `function bad(c: UnsafeCell<int32>): mut<int32, c> { return access(c); }`
 at the unacknowledged operation. Ordinary read receivers cannot be cast to
