@@ -3,6 +3,19 @@ import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
+// A field of a source, and the field of the record that it becomes, if it is taken.
+export class SourceField implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly place: uint32 | null;
+    readonly to: TypeId;
+
+    constructor(type: TypeId, place: uint32 | null, to: TypeId) {
+        this.type = type;
+        this.place = place;
+        this.to = to;
+    }
+}
+
 // What a use can do with the place.
 export class Rights implements ImplicitlyCopyable {
     readonly site: NodeId;

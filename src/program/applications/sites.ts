@@ -561,6 +561,16 @@ export class BodyEvidence implements Evidence {
 
     errorType(): TypeId { return this.demand.errorType(); }
     delayed(type: TypeId): boolean { return produces(this.headers.types().kind(type)); }
+    excludesSuspension(type: TypeId): boolean {
+        const types = this.headers.types();
+        const held = this.contents(type);
+        for (let i: uint32 = 0; i < held.count(); i += 1) {
+            const item = held.at(i);
+            if (types.kind(item).same(kindNominal) && types.bounds.excludesSuspension(types.nominalOwner(item))) return true;
+        }
+        return false;
+    }
+
     guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     inside(type: TypeId): TypeId | null {

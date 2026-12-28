@@ -320,6 +320,12 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         while (pending.count() !== 0) {
             const next = pending.pop();
             if (!this.survivors.add(point, this.records.points.site(point), next)) continue;
+            if (this.records.evidence.excludesSuspension(this.body.rows.slots.at(next).type)) {
+                const wait = new Id<OperationRow>(this.records.points.site(point));
+                const site = this.records.span(wait);
+                const related = declaration(this.records, next);
+                this.add(Misuse.plain(issueSUSPEND03, site, related));
+            }
             const backing = this.suppliers.backing(next);
             if (backing !== null) pending.append(backing);
             const parts = this.suppliers.parts(next);

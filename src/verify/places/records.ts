@@ -26,6 +26,8 @@ export class Records {
     readonly scopes: Scopes;
     // Whether the findings count.
     readonly judges: boolean;
+    // The first application when checking a closed generic body.
+    readonly request: Span | null;
     points: Points;
     comparisons: Comparisons;
     lists: Lists;
@@ -38,7 +40,8 @@ export class Records {
     // What stored the results that wait for a finalizer.
     returns: Returns;
 
-    constructor(body: Body, evidence: Evidence, judges: boolean) {
+    constructor(body: Body, evidence: Evidence, judges: boolean, request: Span | null) {
+        this.request = request;
         const subjects = new Subjects(body, evidence, judges);
         this.scopes = new Scopes(body, subjects, evidence.singleUseRoot());
         this.body = body;

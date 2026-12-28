@@ -196,6 +196,11 @@ export class Bindings {
     }
 
     // The unqualified family visible where the base was written. A qualified name has its own binding.
+    cloneReceiver(member: NodeId): boolean {
+        const value = this.pointed(member) ? null : this.rows.values.at(member);
+        return is<CoreDeclaration>(value) && value.isCloneOperation();
+    }
+
     receiverBinding(member: NodeId): Family | null {
         const value = this.pointed(member) ? null : this.rows.values.at(member);
         return is<Family>(value) ? value : null;

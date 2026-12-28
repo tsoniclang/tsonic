@@ -3,7 +3,7 @@ import { Background } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
-import { AbsentConstant, CallableConstant, type Constant, StaticConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, TypeKeyConstant, StaticConstant } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
 import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
@@ -18,7 +18,7 @@ import { keyPassing } from "../../types/relations/keys.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, IdentityRead, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../../typing/rows/expressions.js";
 import { buildArray, Fill, finite, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
@@ -116,6 +116,10 @@ class Expressions {
                 this.push(Visit.value(source, mode));
                 return true;
             }
+        }
+        if (is<IdentityRead>(op)) {
+            this.put(frame.constants.add(new TypeKeyConstant(row.type, op.subject)));
+            return true;
         }
         if (is<StaticRead>(op)) {
             this.put(frame.constants.add(new StaticConstant(row.type, op.term)));

@@ -1,4 +1,5 @@
 import type { Syntax } from "../../syntax/tree/tree.js";
+import { slotClone } from "../../syntax/tokens/operators.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Annotations } from "../inputs/type-syntax.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
@@ -38,11 +39,12 @@ export class Claim {
     }
 }
 
-function preventsClaim(bindings: Bindings, index: uint32, declaration: Aggregate, definition: NodeId): NodeId | null {
+function preventsClaim(bindings: Bindings, index: uint32, declaration: Aggregate, definition: NodeId, hook: boolean): NodeId | null {
     const syntax = bindings.syntax();
     let decorator = declaration.header.decorator === null ? null : declaration.header.decorator.of(definition);
     for (let member = index + 1; decorator === null && member < bindings.count()
         && syntax.belongsTo(member, index); member += 1) {
+        if (hook && bindings.hasDropDecorator(bindings.declarationAt(member))) continue;
         const site = syntax.definition(member);
         const method = syntax.production(site);
         if (is<Routine>(method) && method.modifiers.decorator !== null) decorator = method.modifiers.decorator.of(site);
@@ -90,7 +92,7 @@ function capability(bindings: Bindings, claim: NodeId, reports: mut<Reports>): C
         reports.report(Finding.plain(issueCAP01, syntax.span(name), null));
         return null;
     }
-    if (role !== null && (role.isCapability() || role.isThreadBound())) {
+    if (role !== null && ((role.isCapability() && !role.isNonNull()) || role.isThreadBound() || role.isMustNotSuspend())) {
         if (name.position === claim.position) return role;
         reports.report(Finding.difference(issueSIG04, syntax.span(name), null, "TypeConstructor", "Type"));
         return null;
@@ -161,6 +163,10 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
+            if (role.isMustNotSuspend()) {
+                types.bounds.excludeSuspension(owner);
+                continue;
+            }
             if (role.isThreadBound() || role.threadRequirement() !== null) {
                 if (!threads.record(syntax, role.isThreadBound(), name, reports)) return null;
                 if (role.isThreadBound()) types.bounds.confine(owner);
@@ -172,7 +178,8 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
                 continue;
             }
             const requirement = role.transferRequirement();
-            const decorator = preventsClaim(bindings, index, declaration, definition);
+            const hook = requirement !== null && !requirement.implicit() && bindings.operatorFamily(owner, slotClone) !== null;
+            const decorator = preventsClaim(bindings, index, declaration, definition, hook);
             if (decorator !== null) {
                 if (!reports.report(Finding.plain(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
@@ -211,6 +218,9 @@ export function checkCapabilities(bindings: Bindings, bounds: ThreadBounds, clai
             } else if (!syntax.outlined(definition)) appendRow(demands, demand);
             continue;
         }
+        // The operator contract checks the sole read receiver and owned Self result.
+        if (is<CopyRequirement>(requirement) && !requirement.grant.implicit()
+            && bindings.operatorFamily(bindings.declarationAt(claim.owner), slotClone) !== null) continue;
         const foreign = externalClass(syntax.production(definition));
         const native = foreign && syntax.fileOf(syntax.definition(claim.owner)).parsed.unit().described();
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {

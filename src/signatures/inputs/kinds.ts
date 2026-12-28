@@ -176,6 +176,11 @@ export class Kinds {
             const previous = this.first.insert(place.binder.position, role.id.position, head.position);
             if (previous !== null && !reports.report(Finding.plain(issueBIND01,
                 syntax.span(head), syntax.span(new Id<Node>(previous))))) return false;
+            if (role.isNonNull()) {
+                this.constrained.insert(owner.position, 0, 0);
+                types.bounds.declareNonNull(owner, place.position);
+                continue;
+            }
             if (role.isPlain()) {
                 this.constrained.insert(owner.position, 0, 0);
                 types.bounds.declarePlain(owner, place.position);

@@ -49,6 +49,7 @@ const patternOperation = new Operation("is");
 const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
+const cloneOperation = new Operation("clone");
 const copyOperation = new Operation("copy");
 const replaceOperation = new Operation("replace");
 const character = new Operation("char");
@@ -67,6 +68,9 @@ const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
 const unsafeClaim = new Qualifier("Unsafe");
+const typeIdentity = new Operation("typeid");
+const nonNull = new Qualifier("NonNull");
+const mustNotSuspend = new Qualifier("MustNotSuspend");
 const threadAffinity = new Qualifier("ThreadBound");
 const onceCallable = new Qualifier("once");
 
@@ -102,7 +106,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isLibrary(): boolean { return is<Library>(this.meaning); }
     isIndex(): boolean { return this.denotes(libraryIndex); }
     isPlain(): boolean { return is<PlainCapability>(this.meaning); }
-    isCapability(): boolean { return this.isPlain() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
+    isCapability(): boolean { return this.isPlain() || this.isNonNull() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
 
     arity(): uint32 {
         const meaning = this.meaning;
@@ -146,6 +150,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isShapeOperation(): boolean { return this.operation(shapeOperation); }
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
+    isCloneOperation(): boolean { return this.operation(cloneOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
     isReplaceOperation(): boolean { return this.operation(replaceOperation); }
 
@@ -169,6 +174,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
     isUnsafeClaim(): boolean { return this.qualifier(unsafeClaim); }
+    isTypeIdentity(): boolean { return this.operation(typeIdentity); }
+    isNonNull(): boolean { return this.qualifier(nonNull); }
+    isMustNotSuspend(): boolean { return this.qualifier(mustNotSuspend); }
     isThreadBound(): boolean { return this.qualifier(threadAffinity); }
     isOnce(): boolean { return this.qualifier(onceCallable); }
 
@@ -227,6 +235,7 @@ export class CoreCatalog {
         this.declare(copyable, "lang:capabilities");
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");
+        this.declare(cloneOperation, "lang:ownership");
         this.declare(copyOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
@@ -263,6 +272,9 @@ export class CoreCatalog {
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");
+        this.declare(typeIdentity, "lang:ast");
+        this.declare(nonNull, "lang:capabilities");
+        this.declare(mustNotSuspend, "lang:capabilities");
         this.declare(threadAffinity, "lang:capabilities");
         this.declare(onceCallable, "lang:ownership");
         this.markers();

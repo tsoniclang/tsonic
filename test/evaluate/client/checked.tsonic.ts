@@ -88,6 +88,7 @@ class Answers implements Evidence {
     doubtful(type: TypeId): boolean { return false; }
     conceals(type: TypeId): boolean { return false; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+    excludesSuspension(type: TypeId): boolean { return false; }
     guard(type: TypeId): boolean { return false; }
 
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
