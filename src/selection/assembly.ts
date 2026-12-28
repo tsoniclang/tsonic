@@ -1,3 +1,4 @@
+import { providerCall, providerAdapter } from "./bounded.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Field, ClassLayout } from "@core/storage/layout";
@@ -302,6 +303,7 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
 export function assemblyAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
     const sig = row.signature;
     if (sig.receiver !== link.instance || !sig.content.owned()) return null;
+    if (providerCall(program, row, link)) return providerAdapter(program, layout, row, id, link);
     const actuals = row.application.actuals;
     let args: Name[] = [];
     let names: string[] = [];

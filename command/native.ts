@@ -85,6 +85,9 @@ export function local(program: Program, selection: CSharpSelection, providers: m
         }
         hasExternal = true;
         if (row.rules.described) continue;
+        let linked = false;
+        for (const supplier of names.suppliers) if (supplier.id === row.rules.id) linked = true;
+        if (linked) continue;
         const at = siteOf(program, need.origin);
         output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK",
             `No native binding for ${row.name}. Import the declaring .cs file explicitly.`);

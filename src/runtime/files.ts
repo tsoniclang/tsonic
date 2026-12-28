@@ -44,6 +44,7 @@ export function runtimeFiles(used: Runtime): string[] {
         if (used.textKey) files.add("collections/TextKey.cs");
     }
     if (used.policies || used.managed || used.message || used.tasks || used.records || used.tables || used.shared || used.collections) files.add("collections/Items.cs");
+    if (used.mutex || used.bounded) files.add("sharing/Bounded.cs");
     if (used.shared) {
         files.add("sharing/Count.cs");
         files.add("sharing/Shared.cs");

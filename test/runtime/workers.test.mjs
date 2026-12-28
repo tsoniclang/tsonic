@@ -118,3 +118,55 @@ static class Probe {
     }
 }`);
 });
+
+test("bounded arguments share a single claim and waits preserve guard ownership", () => {
+    run(["collections/Items.cs", "sharing/Count.cs", "sharing/Mutex.cs", "sharing/Bounded.cs", "Fault.cs"], `#nullable enable
+using System;
+using System.Threading;
+namespace Tsonic.Runtime;
+static class Messages { internal const string Reentry = "again"; }
+static class Probe {
+    sealed class Token : global::Tsonic.Native.Owner { public override void Dispose() {} }
+
+    static void Main() {
+        int calls = 0;
+        Action<Token>? invoke = _ => ++calls;
+        var body = new global::Tsonic.Native.ScopeBody<Token>(ref invoke);
+        var copy = body;
+        using var token = new Token();
+        body.Invoke(token);
+        try { copy.Invoke(token); throw new Exception("body twice"); }
+        catch (InvalidOperationException) { }
+        Func<Action>? submit = () => () => ++calls;
+        var job = new global::Tsonic.Native.BoundedJob(ref submit);
+        var duplicate = job;
+        job.Start()();
+        try { duplicate.Start(); throw new Exception("start twice"); }
+        catch (InvalidOperationException) { }
+        if (calls != 2) throw new Exception("claim");
+
+        var mutex = Mutex<int>.Create(0, true);
+        var other = Mutex<int>.Create(1, true);
+        var set = mutex.Borrow().Condition();
+        var bad = other.Lock(7);
+        try { bad.Borrow().Wait(set); throw new Exception("wrong mutex"); }
+        catch (Fault) { }
+        try { other.Lock(7); throw new Exception("unlocked early"); }
+        catch (Fault) { }
+        bad.End();
+
+        var g = mutex.Lock(7);
+        var worker = new Thread(() => {
+            var w = mutex.Lock(7);
+            try { w.Data = 4; set.Signal(); }
+            finally { w.End(); }
+        });
+        worker.Start();
+        while (g.Data != 4) g.Borrow().Wait(set);
+        try { mutex.Lock(7); throw new Exception("lost guard"); }
+        catch (Fault) { }
+        g.End();
+        worker.Join();
+    }
+}`);
+});

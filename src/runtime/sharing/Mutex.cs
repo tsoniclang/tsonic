@@ -4,11 +4,48 @@ using System.Threading;
 
 namespace Tsonic.Runtime;
 
-internal class Protected<T>(T value, bool cross) where T : struct
+internal class Protected<T>(T value, bool cross) : global::Tsonic.Native.Protection where T : struct
 {
     internal T Value = value;
     private readonly Lock? gate = cross ? new Lock() : null;
     private int thread;
+    private long identity;
+
+    global::Tsonic.Native.WaitSet global::Tsonic.Native.Protection.Condition() => new(ref identity);
+
+    // The condition gate closes the interval between releasing protection
+    // and Monitor.Wait. Leave it before reacquiring the mutex.
+    void global::Tsonic.Native.Protection.Wait(global::Tsonic.Native.WaitSet condition)
+    {
+        if (thread != Environment.CurrentManagedThreadId || condition.Identity != Interlocked.Read(ref identity))
+            throw new Fault("The condition requires a guard of its own mutex");
+        bool released = false;
+        try
+        {
+            lock (condition.Gate)
+            {
+                Exit();
+                released = true;
+                Monitor.Wait(condition.Gate);
+            }
+        }
+        finally
+        {
+            if (released) Reenter();
+        }
+    }
+
+    private void Reenter()
+    {
+        ThreadInterruptedException? interruption = null;
+        while (true)
+        {
+            try { gate?.Enter(); break; }
+            catch (ThreadInterruptedException error) { interruption ??= error; }
+        }
+        thread = Environment.CurrentManagedThreadId;
+        if (interruption != null) throw interruption;
+    }
 
     internal Guard<T> Enter(uint site)
     {
@@ -35,6 +72,7 @@ internal readonly struct Mutex<T> where T : struct
     private Mutex(T value, bool cross) => cell = new(value, cross);
     internal static Mutex<T> Create(T value, bool cross) => new(value, cross);
     internal Guard<T> Lock(uint site) => cell.Enter(site);
+    internal global::Tsonic.Native.Mutex<T> Borrow() => new(cell);
 }
 
 internal struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>>
@@ -52,6 +90,7 @@ internal struct Mutex<T, Policy> : StoredValue<Mutex<T, Policy>>
     public static void Release(ref Mutex<T, Policy> value) => value.End();
     internal static Mutex<T, Policy> Create(T value, bool cross) => new() { cell = new(value, cross) };
     internal readonly Guard<T> Lock(uint site) => cell!.Enter(site);
+    internal readonly global::Tsonic.Native.Mutex<T> Borrow() => new(cell!);
 
     internal readonly Mutex<T, Policy> Copy()
     {
@@ -100,6 +139,7 @@ internal struct Guard<T> where T : struct
     private Protected<T>? state;
     internal Guard(Protected<T> state) => this.state = state;
     internal readonly ref T Data => ref state!.Value;
+    internal readonly global::Tsonic.Native.Guard<T> Borrow() => new(state ?? throw new InvalidOperationException("Guard has ended"));
 
     internal Guard<T> Take()
     {

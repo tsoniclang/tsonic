@@ -121,11 +121,40 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
     return lines.join("\n        ");
 }
 
+// Bounded jobs enter ordinary dispatch. Copy the read binding only for the
+// dynamic call. Transfer an owned binding at start, after the provider has
+// reserved a place for the join. Until then the adapter still owns it.
+function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: mut<string[]>): boolean {
+    const form = input.conversion;
+    if (form === "Mutex" || form === "ExclusiveGuard") {
+        inputs.add(`a${i}.Borrow()`);
+        return true;
+    }
+    const callback = input.callback;
+    if (callback === null) return false;
+    if (form === "Fresh") {
+        before.add(`var read${i} = a${i};`);
+        before.add(`global::System.Action<${input.native}>? body${i} = token => D${callback}(read${i}, global::Tsonic.Runtime.Foreign.Create(token));`);
+        inputs.add(`new global::Tsonic.Native.ScopeBody<${input.native}>(ref body${i})`);
+        return true;
+    }
+    if (form !== "Receiver") return false;
+    const unit = "global::Tsonic.Runtime.Unit";
+    const worker = `global::Tsonic.Runtime.Dedicated<${unit}, global::Tsonic.Runtime.PlainItems<${unit}>>`;
+    before.add(`global::System.Func<global::System.Action>? start${i} = () => {`);
+    before.add(`    var job = a${i}.Take();`);
+    before.add(`    return ${worker}.StartScoped(() => { D${callback}(job); return default; }, () => job.End());`);
+    before.add("};");
+    inputs.add(`new global::Tsonic.Native.BoundedJob(ref start${i})`);
+    return true;
+}
+
 function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: mut<string[]>): void {
     let any = false;
     for (const input of row.inputs) if (transfer(input) || input.byReference) any = true;
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
+        if (capability(input, i, inputs, before)) continue;
         if (input.conversion === "Fields") {
             inputs.add(i === 0 && row.access === "instance" ? `fields${i}` : `ref fields${i}`);
             continue;
@@ -251,7 +280,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         const input = row.inputs[i];
         const type = typeName(input.type);
         signature.add(`${input.mode}${type} a${i}`);
-        if (input.type.storage() && input.mode === "") cleanup.add(`a${i}.End();`);
+        if ((input.type.storage() || input.conversion === "Receiver") && input.mode === "") cleanup.add(`a${i}.End();`);
     }
     const result = typeName(row.result.type);
     const call = row.impossible ? "" : row.access.startsWith("instance") ? instance(row, inputs) :

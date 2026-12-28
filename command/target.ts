@@ -59,6 +59,7 @@ export class CSharp implements Target {
         const broker: borrow<BrokerPlan | null> = plan.broker;
         if (broker !== null) options.broker = new BrokerEntries(broker);
         options.events = plan.events;
+        options.nativeSources = this.references.sources.active;
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         if (!readerFiles(options.reader, output)) return;

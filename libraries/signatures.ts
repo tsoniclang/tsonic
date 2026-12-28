@@ -2,7 +2,7 @@ import { Nulls } from "./packages/attributes";
 import { Scope } from "./find";
 import { Spellings } from "./packages/identity";
 import { iteration } from "./iteration";
-import { valueType } from "./interfaces";
+import { providerOwner, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Document } from "./packages/document";
 import { Signature, Type, fieldType } from "./packages/signatures";
@@ -73,6 +73,40 @@ export class Parameters {
         this.outputs = [];
     }
 
+    private bounded(this: mut<Parameters>, item: mut<Item>, scope: Scope, type: Type): boolean {
+        if (!scope.source.project || type.reference || !type.value ||
+            type.definition === 0 || (type.definition & 3) !== 0) return false;
+        const slot = this.text.count;
+        const label = `arg${slot}`;
+        let text = "";
+        if (type.name === "Tsonic.Native.BoundedJob" && type.args.count === 0) {
+            text = "owned<() => void>";
+            item.facts.add(new Fact("input", slot, "region", "receiver", ""));
+            item.link.conversions.add("Receiver");
+            this.labels.add("");
+        } else if (type.name === "Tsonic.Native.ScopeBody\u00601" && type.args.count === 1) {
+            const token: borrow<Type> = type.args[0];
+            if ((token.definition & 3) !== 0 || token.args.count !== 0 ||
+                !providerOwner(scope.source.doc, token.definition >> 2)) throw new Error("Expected a local scope owner");
+            references(item.link, token, scope.names);
+            text = "(s: " + scope.names.name(token.name) + ") => void";
+            item.facts.add(new Fact("input", slot, "region", "fresh", ""));
+            item.link.conversions.add("Fresh");
+            this.labels.add("");
+        } else if (type.args.count === 1 && type.args[0].parameter &&
+            (type.name === "Tsonic.Native.Mutex\u00601" || type.name === "Tsonic.Native.Guard\u00601")) {
+            const arg = type.args[0].name;
+            const guard = type.name === "Tsonic.Native.Guard\u00601";
+            text = guard ? "mut<Guard<" + arg + ">>" : "Mutex<" + arg + ">";
+            if (guard) item.facts.add(new Fact("input", slot, "guard", "exclusive", ""));
+            item.link.conversions.add(guard ? "ExclusiveGuard" : "Mutex");
+            this.labels.add(label);
+        } else return false;
+        this.text.add(label + ": " + text);
+        this.forms.add(text);
+        return true;
+    }
+
     add(this: mut<Parameters>, item: mut<Item>, scope: Scope, type: Type, index: uint32): void {
         const source: borrow<Assembly> = scope.source;
         const method = item.link.method;
@@ -81,6 +115,7 @@ export class Parameters {
         const output = type.reference && (flags & 2) !== 0 && (flags & 1) === 0;
         const name = row === 0 ? `arg${index}` : source.doc.text(8, row, 2);
         let flagsOfType = annotations(source, method, row);
+        if (this.bounded(item, scope, type)) return;
         if (callback(type)) {
             const position = this.text.count;
             const signature = delegate(type, flagsOfType, item, position, scope.names);

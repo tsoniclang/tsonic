@@ -1,7 +1,7 @@
 import { scalar } from "./forms";
 import { fieldType } from "./packages/signatures";
 import { targetFramework } from "./packages/sdk";
-import { base, valueType } from "./interfaces";
+import { base, providerOwner, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Fact, Item, Link } from "./links";
 import { Spellings } from "./packages/identity";
@@ -19,6 +19,13 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
     const suffix = arity === 0 ? "" : "<" + params.join(", ") + ">";
     item.text = "export declare class " + item.name + suffix + " implements ImplicitlyCopyable";
     const row = source.members.names.get(path) ?? 0;
+    if (source.project && providerOwner(source.doc, row)) {
+        item.text = "export declare class " + item.name + suffix;
+        item.whole("category", "owner");
+        item.whole("release", "platform");
+        for (let i: uint32 = 0; i < arity; i += 1) item.facts.add(new Fact("type", i, "takes", "any", ""));
+        return move(item);
+    }
     const enumeration = base(source.doc, row) === "System.Enum";
     item.whole("category", enumeration ? "value" : "handle");
     if (enumeration) item.whole("equality", "yes");

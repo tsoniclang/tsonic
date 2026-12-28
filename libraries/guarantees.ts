@@ -45,7 +45,9 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         return;
     }
     item.whole("fails", "yes");
-    item.whole("reenters", "yes");
+    let reenters = true;
+    for (const conversion of link.conversions) if (conversion === "ExclusiveGuard") reenters = false;
+    item.whole("reenters", reenters ? "yes" : "no");
     const parent = item.link.field === 0 ? item.link.method * 32 : item.link.field * 32 + 1;
     if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");

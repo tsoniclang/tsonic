@@ -138,3 +138,109 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"],
         {cwd, timeout: 60000, stdio: "inherit"});
 });
+
+test("user source supplies a bounded job and a generic wait by SDK identity", () => {
+    const cwd = processApplication();
+    writeFileSync(join(cwd, "src/Other.cs"), `using System;
+using Tsonic.Native;
+namespace Outside;
+
+public static class Router {
+    public static void visit(ScopeBody<Batch> callback) {
+        using var batch = new Batch();
+        callback.Invoke(batch);
+    }
+    public static Bell<T> open<T>(Tsonic.Native.Mutex<T> source) => new(source.Condition());
+}
+
+public sealed class Batch : Owner {
+    private Action join;
+    internal Batch() { }
+    public void submit(BoundedJob work) {
+        if (join != null) throw new InvalidOperationException();
+        join = work.Start();
+    }
+    public override void Dispose() {
+        var run = join;
+        join = null;
+        run?.Invoke();
+    }
+}
+
+public sealed class Bell<T> : Owner {
+    private readonly WaitSet set;
+    internal Bell(WaitSet set) => this.set = set;
+    public void pause(Guard<T> value) => value.Wait(set);
+    public void notify() => set.SignalAll();
+    public override void Dispose() { }
+}`);
+    writeFileSync(join(cwd, "src/provider.ts"), `import { Router as Host, Batch as NativeBatch, Bell as NativeBell } from "./Other.cs";
+import { attr, native } from "lang:attributes";
+import { Guard, Mutex } from "lang:threads";
+import { Sendable, Shareable } from "lang:capabilities";
+import { mut, owned } from "lang:ownership";
+import { Unsafe } from "lang:unsafe";
+
+attr(native({ binds: NativeBatch, category: "owner", release: "platform" }), {
+    submit: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+        { work: native({ region: "receiver" }) }]
+});
+export declare class Batch {
+    submit(work: owned<() => void>): void;
+}
+
+attr(native({ binds: Host.visit, thread: "any", requires: "nothing" }),
+    { callback: native({ region: "fresh" }) });
+export declare function visit(callback: (owner: Batch) => void): void;
+
+attr(native({ binds: NativeBell, category: "owner", release: "platform", types: [{ takes: "any" }] }), {
+    pause: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+        { value: native({ guard: "exclusive", escapes: "no" }) }],
+    notify: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+});
+export declare class Bell<T> implements Unsafe<Sendable>, Unsafe<Shareable> {
+    pause(value: mut<Guard<T>>): void;
+    notify(): void;
+}
+
+attr(native({ binds: Host.open, thread: "any", requires: "nothing", types: [{ takes: "any" }] }),
+    { source: native({ escapes: "no" }) });
+export declare function open<T>(source: Mutex<T>): Bell<T>;`);
+    writeFileSync(join(cwd, "src/main.ts"), `import { open, visit } from "./provider";
+import { Mutex } from "lang:threads";
+class State {
+    ready: boolean;
+    constructor() { this.ready = false; }
+}
+export function main(): void {
+    const m = new Mutex<State>(new State());
+    const bell = open<State>(m);
+    visit(batch => {
+        batch.submit(() => {
+            using guard = m.lock();
+            guard.value.ready = true;
+            bell.notify();
+        });
+        using guard = m.lock();
+        while (!guard.value.ready) bell.pause(guard);
+    });
+    let failed = false;
+    try { visit(batch => { batch.submit(() => { throw new Error("job"); }); }); }
+    catch { failed = true; }
+    if (!failed) throw new Error("join did not report failure");
+    const other = new Mutex<State>(new State());
+    using wrong = other.lock();
+    try { bell.pause(wrong); }
+    catch {
+        wrong.value.ready = true;
+        return;
+    }
+    throw new Error("unrelated guard");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    const code = moduleSource(cwd);
+    assert.match(code, /Outside\.Router\.visit\(/);
+    assert.match(code, /\.StartScoped\(/);
+    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"],
+        {cwd, timeout: 60000, stdio: "inherit"});
+});

@@ -1,6 +1,8 @@
 {
   "approved": [
-    ["src/runtime/sharing/Entry.cs", 144, "e25ea6e2ff3919fa43758f34c250bbecd4d2ac01a1ce496cbcc1c1844e1e0ad5", "Claude and Ada, 28 December 2026, 313 and A-2505. LLD 5a, dedicated completion and pooled job ownership."],
+    ["src/runtime/sharing/Bounded.cs", 93, "882fc58ab45f51c80179fa0df8f082224f65ed0a4f5a2eca4b5240288189f976", "Claude and Ada, 29 December 2026, 340–341 and A-2540. LLD 5a and 6, bounded entry and managed condition capabilities."],
+    ["src/runtime/sharing/Mutex.cs", 163, "a2c2581926dc793c62ea80a5766030e32f851e29cbfc656544e1d2a8f703e18c", "Claude and Ada, 29 December 2026, 340–341 and A-2540. LLD 5a and 6, bounded entry and managed condition capabilities."],
+    ["src/runtime/sharing/Entry.cs", 169, "0d334affddcfdf8a67f929a001733bfadf0485dadaa5a6eeeefc19d789b3632c", "Claude and Ada, 29 December 2026, 340–341 and A-2540. LLD 5a and 6, bounded entry and managed condition capabilities."],
     ["src/runtime/async/Native.cs", 100, "ed90350f7d0b0e1a8226d065aa207508ec98a9e3a561bc671bddb11d615819ce", "Claude and Ada, 28 December 2026, 313 and A-2505. LLD 5a, dedicated completion and pooled job ownership."],
     ["src/runtime/async/Imports.cs", 59, "95c993eef05401b108463540312ef2423b2f9f9c7b0fd75d9f8992c7f89c378e", "Claude and Ada, 28 December 2026, 313 and A-2505. LLD 5a, dedicated completion and pooled job ownership."],
     ["libraries/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
@@ -48,7 +50,6 @@
     ["src/runtime/patterns/PatternSets.cs", 74, "621305ff52077d3281cfc6b1caf6fdf8d68dcdb7f162610ecf7e23306596ae84"],
     ["src/runtime/patterns/PatternSteps.cs", 164, "76966709e598a711a18b64b8bf8a4070b6c7e01bab9b946060643b3dbaf4dd54"],
     ["src/runtime/sharing/Count.cs", 34, "fbdbd78db124e16cb6c9c48061ffdf188b2c9e74fda154ff8b196a071ae68d20"],
-    ["src/runtime/sharing/Mutex.cs", 123, "e9a9302e6633a35fd2c28d056eb1279d8c2be14dfa06c0203b1e3d9973784606"],
     ["src/runtime/sharing/Shared.cs", 91, "7add71498339796bef07dbf03b5339a816c6a59050e47939e8240692a749d0dc"],
     ["src/runtime/sharing/Uncaught.cs", 8, "c9ead2a854552d8cd874c14a563794208b7f022ec5e7211d7d3c1789606fd6bd"],
     ["src/runtime/storage/Binding.cs", 150, "80657439766b681a87436983d758c609d368e9ff0cfe87dbb091b1b1507e216c"],

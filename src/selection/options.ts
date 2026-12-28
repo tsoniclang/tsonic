@@ -15,6 +15,7 @@ export class CSharpOptions {
     names: OutputNames;
     markers: Map<string, string>;
     sites: Map<string, uint32>;
+    nativeSources: boolean;
     test: boolean;
     internalOnly: boolean;
     sourceRoot: string;
@@ -30,6 +31,7 @@ export class CSharpOptions {
         this.names = new OutputNames();
         this.markers = new Map<string, string>();
         this.sites = new Map<string, uint32>();
+        this.nativeSources = false;
         this.test = false;
         this.internalOnly = false;
         this.sourceRoot = "";

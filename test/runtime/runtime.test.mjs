@@ -240,7 +240,7 @@ class Probe
 
 test("last strong claim and guard reentry", () => {
     run(["storage/Allocation.cs", "collections/Items.cs", "sharing/Count.cs", "sharing/Block.cs", "sharing/Shared.cs",
-        "sharing/Mutex.cs", "Fault.cs"], `using System;
+        "sharing/Mutex.cs", "sharing/Bounded.cs", "Fault.cs"], `using System;
 namespace Tsonic.Runtime;
 static class Messages { internal const string Reentry = "again"; }
 class Probe

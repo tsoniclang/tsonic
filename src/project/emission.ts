@@ -121,6 +121,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (issue !== null) return refused(issue);
     selectMembers(selected, tree, selection.main);
     let used = new Runtime();
+    used.bounded = options.nativeSources;
     used.include(tree, types);
     if (selection.main !== null || layout.hosted.count !== 0) used.tasks = true;
     if (layout.widths.has(0)) used.collections = true;

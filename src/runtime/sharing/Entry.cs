@@ -89,6 +89,15 @@ internal sealed class Dedicated<T, Policy> : IDisposable
             return owner;
         });
 
+    internal static Action StartScoped(Func<T> run, Action end) =>
+        Entry<T, Policy>.Start(run, end, static (invoke, _) =>
+        {
+            var owner = new Dedicated<T, Policy>(invoke);
+            Action join = owner.JoinScoped;
+            owner.worker.Start();
+            return join;
+        });
+
     private void Publish(Func<T> run)
     {
         T result = default;
@@ -108,9 +117,25 @@ internal sealed class Dedicated<T, Policy> : IDisposable
         if (error == null) Discard(result);
     }
 
+    // A scoped launch cannot detach, including on an interrupted join.
+    private void JoinScoped()
+    {
+        while (true)
+        {
+            try { worker.Join(); break; }
+            catch (ThreadInterruptedException) { }
+        }
+        Claim();
+    }
+
     internal T Join()
     {
         worker.Join();
+        return Claim();
+    }
+
+    private T Claim()
+    {
         lock (gate)
         {
             if (detached || !completed) throw new InvalidOperationException();

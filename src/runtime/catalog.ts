@@ -15,6 +15,7 @@ export class Runtime {
     textArrays: boolean;
     imports: boolean;
     workers: boolean;
+    bounded: boolean;
     boundary: boolean;
     reader: boolean;
     matcher: boolean;
@@ -61,6 +62,7 @@ export class Runtime {
         this.textArrays = false;
         this.imports = false;
         this.workers = false;
+        this.bounded = false;
         this.boundary = false;
         this.reader = false;
         this.matcher = false;
@@ -302,6 +304,14 @@ export class Runtime {
             if (part !== null) this.type(part);
             if (row.result.scalar.keyword === "global::Tsonic.Runtime.Text" || row.fails) this.boundary = true;
             for (const input of row.inputs) {
+                if (input.conversion === "Fresh" || input.conversion === "Receiver") {
+                    this.bounded = true;
+                    this.foreign = true;
+                    if (input.conversion === "Receiver") {
+                        this.tasks = true;
+                        this.workers = true;
+                    }
+                }
                 if (input.conversion === "ManagedArrays") this.managedArrays = true;
                 if (input.conversion === "Exception") this.message = true;
                 if (input.conversion === "Arrays" || input.conversion === "ByteInput") this.arrays = true;

@@ -61,10 +61,12 @@ function inspect(inputs: Inputs, providers: mut<Providers>, paths: string[]): st
 }
 
 export class Sources {
+    active: boolean;
     generated: string;
     extra: string[];
 
     constructor() {
+        this.active = false;
         this.generated = "";
         this.extra = [];
     }
@@ -73,6 +75,7 @@ export class Sources {
         let active = false;
         for (const use of question.uses) if (use.source !== null) active = true;
         if (!active) return;
+        this.active = true;
         const key = targetFramework + ":" + realpathSync(inputs.project);
         const project = providers.parts.get(key);
         if (project === null) throw new Error("Missing evaluated project for native imports");
@@ -92,6 +95,10 @@ export class Sources {
             providers.source(path);
             this.extra.add(path);
         }
+        // LLD 6. TypeDef identities are local to this SDK compilation.
+        // Do not expose the support types as exports of a source file.
+        const bounded = realpathSync(join(runtime(), "sharing/Bounded.cs"));
+        if (!files.has(bounded)) paths.add(bounded);
         const lines = inspect(inputs, providers, paths);
         const bytes = decode(lines[0], reader.assemblies.remaining);
         reader.assemblies.source(inputs.project, move(bytes));
