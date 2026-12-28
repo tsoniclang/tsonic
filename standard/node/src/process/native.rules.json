@@ -1,0 +1,11 @@
+{
+    "ReadStreamHandle": {"category": "handle", "identity": true},
+    "ReadStreamHandle.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "ReadStreamHandle.stream": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "ReadStreamHandle.decodeWrite": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}]},
+    "ReadStreamHandle.decodeEnd": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "outputStream": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "terminalSize": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "writeDescriptor": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "isTerminal": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+}

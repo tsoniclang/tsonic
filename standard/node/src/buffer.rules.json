@@ -1,0 +1,9 @@
+{
+    "isAsciiBytes": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]},
+    "isUtf8Bytes": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}]},
+    "maxLengthNative": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "stringMaxLengthNative": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "byteLengthText": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "encodeText": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "transcodeBytes": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}, {}, {}]}
+}

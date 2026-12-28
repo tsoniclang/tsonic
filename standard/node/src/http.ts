@@ -1,0 +1,49 @@
+import { AgentSlot } from "./http/handles";
+import { Manager } from "./http/agent";
+import { destroy } from "./http/pool";
+import { methods, statuses } from "./http/tables";
+import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";
+
+export class AgentOptions implements ImplicitlyCopyable {
+    keepAlive: boolean | null;
+    keepAliveMsecs: uint32 | null;
+    maxSockets: uint32 | null;
+    maxTotalSockets: uint32 | null;
+    maxFreeSockets: uint32 | null;
+    timeout: uint32 | null;
+    scheduling: string | null;
+
+    constructor() {
+        this.keepAlive = null;
+        this.keepAliveMsecs = null;
+        this.maxSockets = null;
+        this.maxTotalSockets = null;
+        this.maxFreeSockets = null;
+        this.timeout = null;
+        this.scheduling = null;
+    }
+}
+
+export class Agent implements Copyable {
+    private readonly pool: Shared<Manager>;
+
+    constructor() { this.pool = new Shared<Manager>(new Manager(new AgentOptions(), null)); }
+    constructor(options: AgentOptions) { this.pool = new Shared<Manager>(new Manager(options, null)); }
+    constructor(slot: AgentSlot) { this.pool = copy(slot.value); }
+    select(slot: mut<AgentSlot>): void { slot.value = copy(this.pool); }
+    destroy(): void { destroy(this.pool.value.native); }
+}
+
+export function globalAgent(): Agent { return new Agent(new AgentSlot(new Shared<Manager>(new Manager(false)))); }
+export function METHODS(): string[] { return methods(); }
+export function STATUS_CODES(): Map<uint32, string> { return statuses(); }
+
+export { Headers } from "./http/headers";
+export { ServerOptions, RequestOptions } from "./http/options";
+export { IncomingMessage } from "./http/incoming";
+export { ServerResponse } from "./http/response";
+export { ClientRequest, request, get } from "./http/client";
+export { Server, createServer } from "./http/server";
+
+export function validateHeaderName(name: string): void { validateHeaderNameStrict(name); }
+export function validateHeaderValue(name: string, value: string): void { validateHeaderValueText(name, value); }

@@ -1,0 +1,11 @@
+{
+    "NativeAgent": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeAgent.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "newAgent": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "globalPool": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "idlePool": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "generation": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "track": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "untrack": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "destroy": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

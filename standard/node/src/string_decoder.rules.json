@@ -1,0 +1,6 @@
+{
+    "NativeDecoder": {"category": "owner", "release": "platform"},
+    "NativeDecoder.constructor": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program", "inputs": [{}]},
+    "NativeDecoder.read": {"fails": false, "reenters": false, "requires": "nothing", "thread": "program",
+        "inputs": [{"escapes": "no"}, {}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}
+}

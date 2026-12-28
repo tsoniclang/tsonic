@@ -1,0 +1,99 @@
+import { join, matchesGlob } from "../path";
+
+function excluded(name: string, patterns: string[] | null): boolean {
+    if (patterns !== null) {
+        for (const pattern of patterns) if (matchesGlob(name, pattern)) return true;
+    }
+    return false;
+}
+
+// Paths queued here are relative to the root of the operation.
+export class Walk {
+    private readonly root: string;
+    private readonly recursive: boolean;
+    private readonly pattern: string | null;
+    private readonly depth: uint32;
+    private readonly foldersOnly: boolean;
+    private pending: string[];
+
+    constructor(root: string, recursive: boolean) {
+        this.root = root;
+        this.recursive = recursive;
+        this.pattern = null;
+        this.depth = 0;
+        this.foldersOnly = false;
+        this.pending = [""];
+    }
+
+    constructor(root: string, pattern: string, exclude: string[] | null) {
+        this.root = root;
+        this.recursive = pattern.contains("**");
+        const start = pattern.start.after("./") ?? pattern.start;
+        let end = pattern.end;
+        while (end !== start) {
+            const before = end.previous() ?? start;
+            if ((before.code ?? 0) !== "/".code) break;
+            end = before;
+        }
+        this.foldersOnly = end !== pattern.end;
+        const expression = pattern.slice(start, end);
+        this.pattern = expression;
+        const parts = expression.split("/");
+        let prefix = pattern.startsWith("/") ? "/" : "";
+        let skip = false;
+        for (let index: uint32 = 0; index + 1 < parts.count; index += 1) {
+            const part = parts[index];
+            if (part.contains("*") || part.contains("?") || part.contains("[") || part.contains("{") || part.contains("(")) break;
+            if (!part.isEmpty) prefix = join(prefix, part);
+            if (excluded(prefix, exclude)) {
+                skip = true;
+                break;
+            }
+        }
+        this.depth = parts.count;
+        this.pending = [];
+        if (!skip) this.pending.add(prefix);
+    }
+
+    next(this: mut<Walk>): string | null {
+        if (this.pending.count === 0) return null;
+        const i = this.pending.count - 1;
+        const name = this.pending[i];
+        this.pending.remove(i);
+        return name;
+    }
+
+    path(parent: string): string {
+        if (parent.isEmpty) return this.root;
+        return parent.startsWith("/") ? parent : join(this.root, parent);
+    }
+
+    rootMatch(parent: string): boolean {
+        const pattern = this.pattern;
+        if (pattern === null) return false;
+        return (parent.isEmpty && pattern === "**") || pattern === parent + "/**";
+    }
+
+    matches(name: string): boolean {
+        const pattern = this.pattern;
+        if (pattern === null) return true;
+        return matchesGlob(name, pattern);
+    }
+
+    ignore(message: string): boolean {
+        return this.pattern !== null && (message.startsWith("ENOENT:") || message.startsWith("ENOTDIR:") ||
+            message.startsWith("EACCES:"));
+    }
+
+    include(this: mut<Walk>, parent: string, name: string, kind: uint8, exclude: string[] | null): string | null {
+        const relative = parent.isEmpty || parent === "." ? name :
+            parent === "/" ? "/" + name : parent + "/" + name;
+        if ((this.foldersOnly && kind !== 4) || excluded(relative, exclude)) return null;
+        if (kind === 4 && (this.recursive || relative.split("/").count < this.depth)) {
+            if (this.pattern === null || !name.startsWith(".") || this.pattern.contains("/.")) {
+                this.pending.add(relative);
+            }
+        }
+        return this.matches(relative) ? relative : null;
+    }
+}

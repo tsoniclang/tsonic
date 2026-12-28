@@ -1,0 +1,16 @@
+{
+    "hostGetDefaultHighWaterMark": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "hostSetDefaultHighWaterMark": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    }
+}

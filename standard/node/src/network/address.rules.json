@@ -1,0 +1,12 @@
+{
+    "NativeAddress": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeAddress.constructor": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "addressFamily": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "addressPort": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "addressText": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "unixAddress": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "scopeIndex": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "numericAddress": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "resolveHost": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true}, {}, {}, {}, {}]},
+    "resolveService": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

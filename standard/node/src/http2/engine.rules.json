@@ -1,0 +1,23 @@
+{
+    "NativeSession": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeSession.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeEvent": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeEvent.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeSession": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "nativeSubmit": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "nativeSettings": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeFeed": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "nativeOutput": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeNext": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "eventKind": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "eventStream": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "eventCode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "eventBytes": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "eventFields": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeHeaders": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no"}, {}, {}]},
+    "nativeData": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"keeps": true}, {}]},
+    "nativeConsume": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "nativeReset": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "nativePing": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "nativeGoaway": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

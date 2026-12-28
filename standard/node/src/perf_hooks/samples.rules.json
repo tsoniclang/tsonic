@@ -1,0 +1,16 @@
+{
+    "NativeUsage": {"category": "owner", "release": "platform"},
+    "NativeDelay": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeUsage.active": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "NativeUsage.idle": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "sampleUsage": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "NativeDelay.enable": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.disable": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.reset": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.min": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.max": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.mean": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.stddev": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeDelay.percentile": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

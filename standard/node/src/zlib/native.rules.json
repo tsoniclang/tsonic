@@ -1,0 +1,13 @@
+{
+    "Options": {"category": "owner", "release": "platform"},
+    "NativeCodec": {"category": "owner", "release": "platform"},
+    "Options.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "Options.tune": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}},
+    "Options.framing": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}},
+    "NativeCodec.constructor": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {}, {"keeps": true}]},
+    "NativeCodec.take": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "sync": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {"escapes": "no"}, {}, {"escapes": "no"}]},
+    "task": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true}, {"keeps": true}, {}, {"keeps": true}]},
+    "step": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true}, {"keeps": true}, {}]},
+    "crc32Native": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {}]}
+}

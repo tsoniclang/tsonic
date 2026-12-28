@@ -1,0 +1,134 @@
+{
+    "setTimeoutNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {
+                "keeps": true,
+                "calls": [
+                    "later",
+                    "repeated"
+                ],
+                "accepts": "native"
+            },
+            {},
+            {}
+        ]
+    },
+    "setImmediateNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {
+                "keeps": true,
+                "calls": [
+                    "later"
+                ],
+                "accepts": "native"
+            }
+        ]
+    },
+    "clearTimeoutNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "clearImmediateNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "refreshNativeTimer": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "refTimeoutNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "unrefTimeoutNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "hasRefTimeoutNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "isClosedTimeoutNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "refImmediateNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "unrefImmediateNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "hasRefImmediateNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    },
+    "isClosedImmediateNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [
+            {}
+        ]
+    }
+}

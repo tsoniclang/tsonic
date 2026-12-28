@@ -1,0 +1,13 @@
+{
+    "NativeContext": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeContext.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "tlsContext": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}]},
+    "contextSystem": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "contextAlpn": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}]},
+    "contextCertificates": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "contextKey": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "contextPfx": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {}]},
+    "contextAlgorithms": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}]},
+    "contextTickets": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "setContextTickets": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]}
+}

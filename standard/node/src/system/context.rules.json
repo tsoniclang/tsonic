@@ -1,0 +1,6 @@
+{
+    "workingFolder": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "variable": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "workerIdentity": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "takeWorkerChannel": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}
+}

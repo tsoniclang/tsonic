@@ -1,0 +1,8 @@
+{
+    "NativeTurn": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeTurn.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "uncaught": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}]},
+    "nativeTurn": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true, "calls": ["later"], "accepts": "native"}]},
+    "nativeRefresh": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeCancel": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

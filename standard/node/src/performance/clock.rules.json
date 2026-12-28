@@ -1,0 +1,23 @@
+{
+    "nativeNow": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "nativeTimeOrigin": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "nativeRecord": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}]},
+    "nativeCount": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "nativeDetail": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeName": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeType": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeStart": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeDuration": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeClear": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+    "NativeEntries": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeEntries.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "NativeObserver": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeObserver.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeTimeline": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "nativeObserver": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeRegister": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "calls": ["later"], "accepts": "native"}]},
+    "nativeObserve": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {}, {}]},
+    "nativeTake": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeDisconnect": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeEnd": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

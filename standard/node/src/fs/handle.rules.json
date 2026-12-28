@@ -1,0 +1,19 @@
+{
+    "FileHandleHandle": {"category": "owner", "release": "platform"},
+    "FileHandleHandle.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "FileHandleHandle.open": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "FileHandleHandle.isClosed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.read": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no", "writes": ["contents", "none"]}], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.readAsync": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.write": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {}], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.writeAsync": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true}, {}], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.writeText": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.writeTextAsync": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"keeps": true}, {}], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.statAsync": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.truncateAsync": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.syncAsync": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.closeSync": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.closeAsync": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.closeQuietly": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}},
+    "FileHandleHandle.openTask": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]}
+}

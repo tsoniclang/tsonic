@@ -1,0 +1,9 @@
+{
+    "HashHandle": { "category": "handle", "identity": true },
+    "HmacHandle": { "category": "handle", "identity": true },
+    "CipherHandle": { "category": "handle", "identity": true },
+    "DecipherHandle": { "category": "handle", "identity": true },
+    "SignHandle": { "category": "handle", "identity": true },
+    "VerifyHandle": { "category": "handle", "identity": true },
+    "KeyObjectHandle": { "category": "handle", "identity": true }
+}

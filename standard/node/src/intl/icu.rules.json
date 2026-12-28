@@ -1,0 +1,8 @@
+{
+    "ICU": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "ICU.constructor": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "common": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []},
+    "NativeIntl": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeIntl.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "intl": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}
+}

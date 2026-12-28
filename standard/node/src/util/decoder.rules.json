@@ -1,0 +1,5 @@
+{
+    "LegacyDecoder": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "converter": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "convert": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {}]}
+}

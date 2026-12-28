@@ -1,0 +1,13 @@
+{
+    "Editor": {"category": "handle", "identity": true},
+    "Editor.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "Editor.read": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "Editor.write": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "Editor.output": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "Editor.closed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "Editor.prompt": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "Editor.getPrompt": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "Editor.setPrompt": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "Editor.close": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "Editor.history": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

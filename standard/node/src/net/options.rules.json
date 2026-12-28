@@ -1,0 +1,6 @@
+{
+    "defaultFamily": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "selectFamily": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "defaultLimit": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "setLimit": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

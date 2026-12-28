@@ -1,0 +1,23 @@
+import { StreamOptions, WriteStreamOptions } from "./options";
+import { fileRequest, fileRange, NativeStream } from "../stream/native";
+import { validatePosition } from "./from-native";
+
+function check(path: string, start: int64 | null): void {
+    validatePosition(start);
+    if (path.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: Invalid file stream path");
+}
+
+export function openReadStream(path: string, flags: string, options: StreamOptions): NativeStream {
+    validatePosition(options.end);
+    check(path, options.start);
+    const stream = fileRequest(copy(path), copy(flags), 438, options.autoClose ?? true);
+    fileRange(stream, options.start, options.end, options.highWaterMark ?? 65536);
+    return stream;
+}
+
+export function openWriteStream(path: string, flags: string, options: WriteStreamOptions): NativeStream {
+    check(path, options.start);
+    const stream = fileRequest(copy(path), copy(flags), options.mode ?? 438, options.autoClose ?? true);
+    fileRange(stream, options.start, null, options.highWaterMark ?? 65536);
+    return stream;
+}
