@@ -1625,3 +1625,74 @@ The mapped program uses an unimplemented address declaration in
 `values/address/js.ts` where there is no raw address provider. The package diagnostic takes precedence over that declaration. In `refusals/group.ts`, passing the group to a helper is
 ORIGIN02. In `refusals/job.ts` start the worker in the scope body after
 a helper builds and another returns the job. The group stays local.
+
+## Public value, ownership and service libraries
+
+Apply parts 26 and 16, details/library-surface sections 1 and 3–6, and
+details/library-results. Public names are ordinary exports. The files
+below live in common/src except where another root is given. Public
+operations have the same rights as the independent examples. Registration,
+spelling and a privileged version of a public operation play no role.
+
+* ownership.ts re-exports the place exchange by identity. In
+  ownership/allocation.ts a stable identity holds the counts and one
+  typed Block with its live slot. Alias the control identity, never the
+  Block. ownership/counts.ts owns overflow checks and the last-owner
+  decision. rc.ts uses local interior counts. arc.ts uses atomic counts.
+  Acquire a new count before publishing a handle. The implicit weak
+  count survives the entire last strong end, even on failure. An upgrade
+  races by conditional increment, never by loading a payload first.
+  Admit transfer and shared reads for Arc only under both payload proofs.
+  cell.ts limits raw access to a read of Copy data or one exchange.
+  End displaced contents beyond that access.
+* collections.ts exposes Map, Set and Entry. collections/order.ts owns
+  live insertion order and holes. collections/buckets.ts mixes each
+  scalar and each integer limb, selects a bucket and resolves collisions
+  by key equality. Reserve before publication. Keep the ordered slots
+  in typed storage. Relocate only live entries and retain their order.
+  Unlink before cleanup. On replacement install the incoming value even
+  when the displaced value fails to end. On clear or final end visit all
+  live values then their respective keys, newest entry first. Keep the
+  last failure. collections/cursor.ts advances a read loan of the source,
+  lending its fields independently of cursor state. The JavaScript
+  collection file uses the platform's own Map for key lookup. No platform
+  owns the lifetime or order of a library payload.
+* checked.ts exports one overload per integer input width for each
+  operation and destination. numbers/integer.ts owns input limits and
+  range proofs. Use subtraction and division before a possible overflow.
+  A checked shift compares against shifted bounds. A power squares
+  only if further bits remain. index.ts checks the extent on construction
+  and lends a single element of an array with that extent.
+* atomic.ts exposes the five nominal orders, Atomic and fence. In
+  sync/orders.ts each overload fixes the public instruction's order
+  arguments. The default is sequentially consistent. The default failure
+  order is the read part of the success order. No run-time branch chooses
+  an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
+  sync/lock.ts keeps ownership of the protected allocation through
+  guard end. sync/wait.ts keeps the stable lock identity with each
+  independent wait set. Check identity before relinquishing exclusion.
+  A condition always returns or fails with the guard held.
+* threads.ts, threads/channel.ts, threads/inbox.ts, threads/notice.ts,
+  threads/notice.js.ts and collections/queue.ts keep the channel contract
+  in LLD-channels. A send owns T up to admission. Release only after
+  unlocking. A wait never suspends with a guard. Process slots return
+  Arc. Executor and thread slots return Rc. Use exactly one owner per
+  delivery and per registration in tasks.ts, tasks.rust.ts, tasks.mojo.ts,
+  tasks/subscription.ts, tasks/completion.ts, timers.ts, timers/handles.ts,
+  timers/wait.ts and timers/wait.csharp.ts. The executor files broker.ts,
+  deadlines.ts, loop.ts, posts.ts, timer.ts, turns.ts and wait.ts use local
+  ownership for executor data and atomic ownership only across threads.
+  Use executor/driver.ts for the application entry. io.ts forwards leases
+  to the provider. pointers.ts exposes bounded ranges with explicit
+  access conditions. Keep provider declarations in the corresponding
+  platform-*/src files named by section 8. Native implementations stay
+  with their target. No simulated missing service.
+* test/contracts/classes/cases.json records the executable, refusal,
+  independent implementation and timed pair for each public family.
+  The directory for each case contains use.ts, refused.ts, independent.ts
+  and speed.ts. The independent program imports no distributed package.
+  Match each speed body with the same work, live result and iteration
+  count in the handwritten target files under test/contracts/classes/speed.
+  Include the operation and result in each pairing. Measure separately
+  on the target with the same warmup and alternating order. Timeouts apply
+  to the entire run. No timing claim follows from a successful build.
