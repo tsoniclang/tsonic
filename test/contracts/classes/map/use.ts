@@ -2,7 +2,6 @@ import { Map } from "common:collections";
 import { Rc } from "common:rc";
 import { Cell } from "common:cell";
 import { drop } from "lang:classes";
-import { message } from "common:failure";
 
 function bump(n: mut<uint32>): uint32 { n += 1; return n; }
 
@@ -28,7 +27,7 @@ function ends(): void {
     values.set(2, new Item(log, 4));
     try { values.clear(); }
     catch (e) {
-        if (e.message() === "first" && log.value.get() === 2431 && values.len() === 0) return;
+        if (e.message === "first" && log.value.get() === 2431 && values.len() === 0) return;
     }
     throw new Error("Cleanup after failure");
 }

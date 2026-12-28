@@ -7,7 +7,6 @@ import { Clone } from "lang:capabilities";
 import { Mutex } from "../mutex";
 import { type Endpoint, type Lease, acquire, descriptor, same } from "platform:io";
 import { slot, executor } from "../threads";
-import { message as errorText } from "../failure";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet } from "./wait";
@@ -203,7 +202,7 @@ export function wake(handle: Wake): void { handle.signal(); }
 // host detail. The report has only one owner, so peers get fresh errors.
 function deliver(batch: Ticket[], failure: owned<Error | null>): void {
     if (batch.len() === 0) return;
-    const message = failure === null ? null : failure.errorText();
+    const message = failure === null ? null : failure.message;
     batch[batch.len() - 1].resume(move(failure));
     for (let i = batch.len() - 1; i > 0; i -= 1) {
         if (message === null) batch[i - 1].resume(null);
@@ -230,7 +229,7 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
         // Shutdown alone has no earlier registration or driver failure.
         if (error === null) throw move(secondary);
     } finally {
-        const message = error === null ? "Executor ended" : error.errorText();
+        const message = error === null ? "Executor ended" : error.message;
         for (const entry of notifications) entry.value(new Error(message));
         if (pending.len() > 0) {
             if (error === null) pending[0].resume(new Error(message));
@@ -245,7 +244,7 @@ function reserve(broker: Broker): uint64 {
         let guard = broker.book.lock();
         return guard.value.allocate();
     } catch (error) {
-        retire(broker, new Error(error.errorText()), true);
+        retire(broker, new Error(error.message), true);
         throw move(error);
     }
 }
@@ -257,7 +256,7 @@ function register(broker: Broker, ticket: owned<Ticket>): void {
         armed = guard.value.armed;
         guard.value.add(broker.set(), move(ticket));
     } catch (error) {
-        if (!armed) retire(broker, new Error(error.errorText()), false);
+        if (!armed) retire(broker, new Error(error.message), false);
         throw move(error);
     }
 }
@@ -269,7 +268,7 @@ function withdraw(broker: Broker, id: uint64, port: Endpoint | null, batch: mut<
         const empty: uint64[] = [];
         guard.value.take(broker.set(), id, port, empty.slice(0), batch);
     } catch (error) {
-        retire(broker, new Error(error.errorText()), false);
+        retire(broker, new Error(error.message), false);
         throw move(error);
     }
 }
@@ -394,7 +393,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
         guard.value.take(set, 0, null, tokens.slice(0), batch);
     } catch (error) {
         if (armed) {
-            retire(owner.value, new Error(error.errorText()), false);
+            retire(owner.value, new Error(error.message), false);
             throw move(error);
         }
         retire(owner.value, move(error), false);

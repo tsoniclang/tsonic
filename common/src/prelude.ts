@@ -10,4 +10,3 @@ export {
 export { RegExp, Match, Matches, MatchCursor, literal } from "./pattern";
 export { Map, Set, hash } from "./collections";
 export { Index } from "./index";
-export { message } from "./failure";

@@ -49,8 +49,6 @@ export function fault(error) {
     return code === undefined ? null : new Fault(code);
 }
 
-export function message(error) { return error.message; }
-
 export function claim(error) {
     if (error.report.offered) return false;
     error.report.offered = true;

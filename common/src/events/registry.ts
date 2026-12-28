@@ -1,4 +1,3 @@
-import { message as errorText } from "../failure";
 import { Atomic } from "../atomic";
 import { Mutex } from "../mutex";
 import { Rc, Weak } from "../rc";
@@ -188,7 +187,7 @@ export class Owner implements Clone {
         let report = move(error);
         if (!claim(report)) throw move(report);
         try {
-            if (this.uncaught(report.errorText(), task)) return;
+            if (this.uncaught(report.message, task)) return;
         } catch (failure) {
             let replacement = move(failure);
             claim(replacement);

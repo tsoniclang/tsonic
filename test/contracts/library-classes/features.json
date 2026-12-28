@@ -160,8 +160,8 @@
             "use": "failure/use.ts",
             "refused": {
                 "entry": "failure/refused.ts",
-                "at": "describe()",
-                "reason": "the receiver must be an Error"
+                "at": ".message",
+                "reason": "a string has no error message field"
             },
             "stranger": {
                 "entry": "failure/stranger.ts",

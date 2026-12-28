@@ -1,5 +1,5 @@
 import { HostFailure, hostFailure, stack, Other } from "common:host-failure";
-import { message, NotFound } from "common:failure";
+import { NotFound } from "common:failure";
 
 export function main(): void {
     const detail = new HostFailure(new NotFound(), "ENOENT");
@@ -9,6 +9,6 @@ export function main(): void {
     const trace = stack();
     try { throw new Error("local"); }
     catch (e) {
-        if (hostFailure(e) !== null || e.message() !== "local") throw new Error("Invented host detail");
+        if (hostFailure(e) !== null || e.message !== "local") throw new Error("Invented host detail");
     }
 }

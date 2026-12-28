@@ -1,4 +1,3 @@
-import { message as readMessage } from "platform:diagnostics";
 import {
     NotFound, NotDirectory, PermissionDenied, AlreadyExists,
     IsDirectory, DirectoryNotEmpty, InvalidInput, ReadOnlyFilesystem,
@@ -72,4 +71,3 @@ export function makeReport(text: string, place: string, detail: HostFailure | nu
 }
 
 // Reading a report must leave its delivery state untouched.
-export function message(this: Error): string { return readMessage(this); }

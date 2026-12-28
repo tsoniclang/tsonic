@@ -4,7 +4,6 @@ import {
     find, findLast, parseInt128, parseUint128, parseInt32, parseFloat16, parseBfloat16,
     parseFloat32, parseFloat64
 } from "common:text";
-import { message } from "common:failure";
 
 function positions(): void {
     const text = "a😀b";
@@ -18,7 +17,7 @@ function positions(): void {
     }
     try { text.slice("other".end()); }
     catch (e) {
-        if (e.message() === "The position belongs to another text") return;
+        if (e.message === "The position belongs to another text") return;
         throw move(e);
     }
     throw new Error("Foreign position");

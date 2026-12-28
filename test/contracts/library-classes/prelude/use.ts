@@ -11,5 +11,5 @@ export function main(): void {
     const grammar: RegExp = /,+/;
     if (words.join("") !== "xy" || "x,,y".replaceAll(grammar, "") !== "xy") throw new Error("Text");
     const error = new Error(name);
-    if (error.message() !== "SS") throw new Error("Message");
+    if (error.message !== "SS") throw new Error("Message");
 }

@@ -15,7 +15,6 @@ export declare class Fault {
 attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }));
 export declare function fault(error: Error): Fault | null;
 
-export declare function message(error: Error): string;
 export declare function claim(error: mut<Error>): boolean;
 export declare function damaged(message: string): never;
 export declare function stack(): string;
