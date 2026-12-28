@@ -47,7 +47,7 @@ function outputs(source) {
     }
     for (const entry of readdirSync(join(source, "src"), { recursive: true, withFileTypes: true })) {
         if (entry.isDirectory()) continue;
-        if (!entry.isFile() || !/\.(ts|rules\.json)$/.test(entry.name)) throw Error("Unexpected reader input " + entry.name);
+        if (!entry.isFile() || !/\.ts$/.test(entry.name)) throw Error("Unexpected reader input " + entry.name);
         files.push(relative(source, join(entry.parentPath, entry.name)));
     }
     files.push("tsonic.json");

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { configuration } from "../../../host/scripts/configuration.mjs";
@@ -8,7 +8,6 @@ import { bindings } from "../../../service/selection.mjs";
 const root = resolve(process.argv[2], "src");
 const writer = resolve(process.argv[3]);
 const api = await import(pathToFileURL(join(writer, "dist/index.js")));
-const { nameAll } = await import(pathToFileURL(join(writer, "node_modules/@tsonic/host/bootstrap/statements.mjs")));
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const producer = json(new URL("../../../service/producer/package.json", import.meta.url));
 const { symbols } = configuration({
@@ -21,8 +20,12 @@ function compare() {
         [symbols.entry(key.split(".")), thread]));
     const restricted = new Set();
     for (const file of readdirSync(join(root, "wire"))) {
-        if (!file.endsWith(".rules.json")) continue;
-        for (const rule of Object.values(json(join(root, "wire", file)))) {
+        if (!file.endsWith(".ts")) continue;
+        const text = readFileSync(join(root, "wire", file), "utf8");
+        const markers = [...text.matchAll(/^attr\(native\((\{.*\})\)(?:, \{|\);)$/gm)];
+        assert.equal(markers.length, [...text.matchAll(/^export declare function /gm)].length, file);
+        for (const [, facts] of markers) {
+            const rule = JSON.parse(facts);
             const symbol = rule.foreign?.symbol;
             if (!symbol || [symbols.release, symbols.take, symbols.finish].includes(symbol)) {
                 assert.equal(rule.thread, "any");
@@ -60,12 +63,9 @@ function check(call, expected) {
             "process/native.ts", "worker_threads/native.ts"].includes(module)) {
             api.addRoot(project, "service", module);
         }
-        const path = join(root, module.slice(0, -3) + ".rules.json");
-        if (!existsSync(path)) continue;
-        const rows = Object.entries(json(path)).map(([name, facts]) => ({ name, facts, id: module + "#" + name }));
-        nameAll(api, project, { instance: "service", module }, text, rows);
     }
-    const client = `import { changeDirectory, processNumber } from "service:process";
+    const client = `import { Sendable } from "lang:capabilities";
+import { changeDirectory, processNumber } from "service:process";
 class Work { run(): void { ${call} } }
 function dispatch<T extends Sendable>(value: T): void {}
 export function main(): void { dispatch(new Work()); }`;

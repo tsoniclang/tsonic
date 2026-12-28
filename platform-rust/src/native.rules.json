@@ -1,7 +1,0 @@
-{
-    "prepare": {
-        "requires": {
-            "text": "Spawn the command once. Pass -1 or hold the exclusive close-on-exec duplicate above 3 open through spawn."
-        }
-    }
-}

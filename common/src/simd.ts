@@ -1,3 +1,4 @@
+import { attr, native } from "lang:attributes";
 import { bfloat16 } from "lang:numbers";
 import { ImplicitlyCopyable, Plain } from "lang:capabilities";
 import { operators } from "lang:arithmetic";
@@ -7,19 +8,25 @@ import { ast, TypeReference, TypeAst, BasicType } from "lang:ast";
 
 type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;
 
+attr(native({ runtime: "simd.Packed", category: "value", device: true, types: [{ takes: "any" }] }));
 declare class Packed<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {}
 
+attr(native({ runtime: "simd.pack", device: true, deviceRole: "uniform", fails: false, reenters: false, thread: "any", requires: "nothing", types: [{ takes: "any" }] }), { values: native({ escapes: "no" }) });
 declare function pack<T extends Numeric, N extends comptime<uint32>>(values: T[N]): Packed<T, N>;
+attr(native({ runtime: "simd.lanes", device: true, deviceRole: "uniform", fails: false, reenters: false, thread: "any", requires: "nothing", types: [{ takes: "any" }] }));
 declare function snapshot<T extends Numeric, N extends comptime<uint32>>(value: Packed<T, N>): T[N];
 
+attr(native({ runtime: "simd.load", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "The start lies in the slice or at its end and all N lanes fit in the remaining count." } }), { values: native({ escapes: "no" }) });
 declare function loadPacked<T extends Numeric, N extends comptime<uint32>>(
     values: Slice<T>, start: uint32
 ): T[N];
 
+attr(native({ runtime: "simd.store", fails: false, reenters: false, thread: "any", requires: { text: "The start lies in the slice or at its end and all N lanes fit in the remaining count." }, types: [{ takes: "any" }] }), { values: native({ escapes: "no", writes: ["contents", "none"] }) });
 declare function storePacked<T extends Numeric, N extends comptime<uint32>>(
     value: Packed<T, N>, values: mut<Slice<T>>, start: uint32
 ): void;
 
+attr(native({ runtime: "simd.gather", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Each position is within the slice." } }), { values: native({ escapes: "no" }), positions: native({ escapes: "no" }) });
 declare function gatherPacked<T extends Numeric, N extends comptime<uint32>>(
     values: Slice<T>, positions: uint32[N]
 ): T[N];
@@ -75,6 +82,14 @@ export class Mask<N extends comptime<uint32>> implements Plain, ImplicitlyCopyab
     }
 }
 
+attr({
+    loadAt: native({ requires: { text: "The start lies in the slice or at its end and all N lanes fit in the remaining count." } }),
+    gatherAt: native({ requires: { text: "Each position must be within the source slice." } }),
+    scatterAt: native({ requires: { text: "Each position must be within the destination slice." } }),
+    maskedLoadAt: native({ requires: { text: "For each true lane, start plus its index must be within the source slice." } }),
+    maskedStoreAt: native({ requires: { text: "For each true lane, start plus its index must be within the destination slice." } }),
+    storeAt: native({ requires: { text: "The start lies in the slice or at its end and all N lanes fit in the remaining count." } })
+});
 export class Vector<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {
     private readonly packed: Packed<T, N>;
 

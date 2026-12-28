@@ -1,3 +1,6 @@
+import { attr, native } from "lang:attributes";
+import { Unsafe } from "lang:unsafe";
+import { Sendable, Shareable } from "lang:capabilities";
 import { ImplicitlyCopyable } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
@@ -5,20 +8,30 @@ import { RandomAccess } from "System.IO";
 import { Socket, SocketFlags } from "System.Net.Sockets";
 import { readSome, writeSome, readAt, writeAt, waitReady as hostWait } from "./descriptor";
 
+attr(native({ runtime: "io.standard", fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function standard(fd: int32): Endpoint;
 
 type Resource = Socket | SafeFileHandle;
 
-export declare class Endpoint implements ImplicitlyCopyable {
+attr(native({ runtime: "io.endpoint", category: "handle", identity: true }), {
+    acquire: native({ runtime: "io.acquire", fails: true, reenters: false, thread: "any", requires: "nothing" })
+});
+export declare class Endpoint implements ImplicitlyCopyable, Unsafe<Sendable>, Unsafe<Shareable> {
     acquire(): Lease;
 }
 
-export declare class Lease {
+attr(native({ runtime: "io.lease", category: "owner", release: "platform" }), {
+    descriptor: native({ runtime: "io.descriptor", fails: false, reenters: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+});
+export declare class Lease implements Unsafe<Sendable>, Unsafe<Shareable> {
     descriptor(): int32;
 }
 
+attr(native({ runtime: "io.adopt", fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function adopt(resource: owned<Resource>): Endpoint;
+attr(native({ runtime: "io.file", fails: true, reenters: false, thread: "any", requires: "nothing" }), { lease: native({ escapes: "result" }) });
 export declare function file(lease: Lease): borrow<Resource, lease>;
+attr(native({ runtime: "io.close", fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function close(port: Endpoint): void;
 
 export function acquire(port: Endpoint): Lease { return port.acquire(); }

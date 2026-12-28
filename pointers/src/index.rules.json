@@ -1,3 +1,0 @@
-{
-    "pointer": {"requires": {"text": "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice."}}
-}

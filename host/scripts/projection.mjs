@@ -25,36 +25,40 @@ function operation(row, i) {
     return projection("entry" + i, row.symbol, inputs, initialized, row.thread);
 }
 
-function declaration(row) {
-    const params = row.inputs.map(arg => arg.name + ": " + arg.type);
-    return "export declare function " + row.name + "(" + params.join(", ") + "): " + row.result + ";";
+function inputContract(row, arg) {
+    if (row.runtime) return { escapes: "no" };
+    if (!arg.range) return null;
+    const byteCount = row.inputs.findIndex(value => value.name === arg.count);
+    if (byteCount < 0) throw Error("Unknown byte count " + arg.count);
+    const input = { escapes: "no", byteCount };
+    if (arg.range === "exclusive") input.writes = ["contents", "none"];
+    return input;
 }
 
-function rules(row, archive) {
-    const facts = { fails: row.fails, reenters: row.reenters, thread: row.thread, requires: "nothing" };
+function declaration(row, archive) {
+    const params = row.inputs.map(arg => arg.name + ": " + arg.type);
+    const facts = { fails: row.fails, reenters: row.reenters, thread: row.thread };
     if (row.runtime) {
-        const inputs = row.inputs.map(() => ({ escapes: "no" }));
-        return { ...facts, inputs, runtime: row.runtime, ends: false };
+        facts.runtime = row.runtime;
+        facts.requires = "nothing";
+        facts.ends = false;
+    } else {
+        facts.foreign = { archive, symbol: row.symbol };
+        facts.requires = { text: "Call the matching service with stable, disjoint initialized spans and exact counts." };
     }
-    const inputs = row.inputs.map(arg => {
-        if (!arg.range) return {};
-        const byteCount = row.inputs.findIndex(value => value.name === arg.count);
-        if (byteCount < 0) throw Error("Unknown byte count " + arg.count);
-        const input = { escapes: "no", byteCount };
-        if (arg.range === "exclusive") input.writes = ["contents", "none"];
-        return input;
-    });
-    const requires = { text: "Call the matching service with stable, disjoint initialized spans and exact counts." };
-    const foreign = { archive, symbol: row.symbol };
-    return { ...facts, requires, foreign, inputs };
+    const inputs = [];
+    for (const arg of row.inputs) {
+        const input = inputContract(row, arg);
+        if (input) inputs.push("    " + arg.name + ": native(" + JSON.stringify(input) + ")");
+    }
+    const named = inputs.length ? ", {\n" + inputs.join(",\n") + "\n}" : "";
+    return "attr(native(" + JSON.stringify(facts) + ")" + named + ");\n" +
+        "export declare function " + row.name + "(" + params.join(", ") + "): " + row.result + ";";
 }
 
 function add(files, module, rows, archive) {
-    files.set(module + ".ts", rows.map(declaration).join("\n") + "\n");
-    const table = Object.fromEntries(rows.map(row => [row.name, rules(row, archive)]));
-    files.set(module + ".rules.json", "{\n" +
-        Object.entries(table).map(([name, rule]) => '    "' + name + '": ' + JSON.stringify(rule)).join(",\n") +
-        "\n}\n");
+    const imports = 'import { attr, native } from "lang:attributes";\n\n';
+    files.set(module + ".ts", imports + rows.map(row => declaration(row, archive)).join("\n\n") + "\n");
 }
 
 export function project(files, rows, info, options) {

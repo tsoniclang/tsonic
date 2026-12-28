@@ -1,4 +1,0 @@
-{
-    "unfilled": {"requires": {"text": "Write all elements before reading, copying, exposing or relocating the list."}},
-    "unfilledArray": {"requires": {"text": "Write all elements before reading, copying or exposing the array."}}
-}

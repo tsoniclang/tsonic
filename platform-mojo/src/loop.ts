@@ -36,4 +36,5 @@ export function slot<T>(scope: ExecutorScope, make: owned<() => T>): Shared<T> {
     return executorState<T>(move(make));
 }
 
+attr(native({ runtime: "loop.idle", fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function idle(): int64;

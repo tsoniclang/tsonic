@@ -24,14 +24,6 @@ function parameters(lines, first) {
     assert.fail("Unclosed parameters on line " + (first + 1));
 }
 
-// Only a declared native operation can have compiler-supplied arguments.
-function count(inputs, declared) {
-    if (!declared || inputs.length <= declared.length) return inputs.length;
-    let skip = /^mut \w+\s*:\s*Loop$/.test(inputs[0]) ? 1 : 0;
-    if (inputs.length - skip > declared.length && /^mut \w+\s*:/.test(inputs[skip])) skip++;
-    return inputs.length - skip;
-}
-
 function target(file, name, files) {
     const relative = /^\.+/.exec(name)?.[0].length ?? 0;
     const stem = relative ? posix.join(posix.dirname(file), "../".repeat(relative - 1),
@@ -54,8 +46,6 @@ function checkLibraries(file, clean) {
 }
 
 export function mojo(file, source, files, check) {
-    const base = file.replace(/(?:\/__init__)?\.mojo$/, "");
-    const rules = JSON.parse(files.get(base + ".rules.json") ?? "{}");
     const links = new Set();
     const clean = source.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*$/gm,
         part => part.replace(/[^\n]/g, " "));
@@ -79,8 +69,7 @@ export function mojo(file, source, files, check) {
         let end = last + 1;
         while (end < lines.length && (!raw[end].trim() || raw[end].startsWith(" ".repeat(indent + 1)))) end++;
         while (end > last + 1 && !raw[end - 1].trim()) end--;
-        const binding = name.replace(/\.__init__$/, ".constructor");
-        check(name, first + 1, end - first, count(inputs, rules[binding]?.inputs));
+        check(name, first + 1, end - first, inputs.length);
     }
     return links;
 }

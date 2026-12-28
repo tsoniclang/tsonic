@@ -1,8 +1,0 @@
-{
-    "start": {
-        "runtime": "timer.start",
-        "fails": true, "failslater": true, "failsclose": true,
-        "reenters": false, "thread": "program", "requires": "nothing",
-        "inputs": [{}, {}]
-    }
-}

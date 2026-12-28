@@ -1,3 +1,0 @@
-{
-    "linux": {"runtime": "target.linux", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": []}
-}

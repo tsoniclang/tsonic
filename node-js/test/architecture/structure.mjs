@@ -68,7 +68,7 @@ for (const file of [...named, ...documents]) {
     assert(lines <= 600, file + " has " + lines + " lines, limit 600");
     if (posix.basename(file) === "__init__.mojo") continue;
     if (!groups.has(folder)) groups.set(folder, new Set());
-    groups.get(folder).add(posix.basename(file).replace(/\.(rules\.json|d\.ts|ts|js|mjs|mojo|json|md|out|err|warnings)$/, ""));
+    groups.get(folder).add(posix.basename(file).replace(/\.(d\.ts|ts|js|mjs|mojo|json|md|out|err|warnings)$/, ""));
     if (!file.endsWith(".md")) continue;
     for (const match of source.matchAll(/^### Files of ([a-z0-9_-]+)\n\n((?:- .+\n)+)/gm)) {
         const name = match[1];

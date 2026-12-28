@@ -185,7 +185,6 @@ async function checkNames() {
 }
 
 async function checkClient(output, main, modules, denied = false) {
-    const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
     const project = api.createProject(false);
     api.limitSource(project, 50, 1000000, 200000, 100);
     api.limitAnalysis(project, 1000, 3000000, 1000);
@@ -194,11 +193,6 @@ async function checkClient(output, main, modules, denied = false) {
         if (!path.endsWith(".ts")) continue;
         const module = path.slice(4);
         api.addModule(project, "sample", module, Buffer.from(text));
-        const table = output.shared.get(path.slice(0, -3) + ".rules.json");
-        if (table) {
-            const rows = Object.entries(JSON.parse(table)).map(([name, facts]) => ({ name, facts, id: module + "#" + name }));
-            nameAll(api, project, { instance: "sample", module }, text, rows);
-        }
         api.addRoot(project, "sample", module);
     }
     api.addModule(project, "app", "main.ts", Buffer.from(main));

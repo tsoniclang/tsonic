@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dlopen } from "node:ffi";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { network } from "../../../service/network.mjs";
 import { prepareLibrary, packLibrary } from "../../../host/index.mjs";
 import { configuration } from "../../../host/scripts/configuration.mjs";
@@ -58,8 +56,6 @@ function prepare() {
 
 async function checkPackage(directory) {
     const api = await import(new URL("dist/index.js", host));
-    const build = createRequire(new URL("index.mjs", host)).resolve("@tsonic/host/build");
-    const { nameAll } = await import(new URL("statements.mjs", pathToFileURL(build)));
     const checked = api.createProject(false);
     api.limitSource(checked, 60, 1000000, 200000, 100);
     api.limitAnalysis(checked, 1000, 3000000, 1000);
@@ -70,12 +66,6 @@ async function checkPackage(directory) {
         const module = path + ".ts";
         const text = readFileSync(join(directory, "src", module));
         api.addModule(checked, "sample", module, text);
-        const rules = join(directory, "src", path + ".rules.json");
-        if (existsSync(rules)) {
-            const table = JSON.parse(readFileSync(rules));
-            const rows = Object.entries(table).map(([name, facts]) => ({ name, facts, id: module + "#" + name }));
-            nameAll(api, checked, { instance: "sample", module }, text.toString(), rows);
-        }
         api.addRoot(checked, "sample", module);
     }
     api.addModule(checked, "sample", "check.ts", load(fixture, "check.ts"));

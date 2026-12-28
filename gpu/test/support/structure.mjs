@@ -12,7 +12,7 @@ const ts = createRequire(join(compiler, "package.json"))("typescript");
 const text = path => readFileSync(join(root, path), "utf8");
 const same = (got, expected, why) => assert.deepEqual([...got].sort(), [...expected].sort(), why);
 const paths = source => [...source.matchAll(/`([^`]+)`/g)].map(match => match[1]);
-const stem = path => path.replace(/\.(rules\.json|(?:d\.|js\.|mojo\.)?ts|m?js|mojo)$/, "");
+const stem = path => path.replace(/\.((?:d\.|js\.|mojo\.)?ts|m?js|mojo)$/, "");
 function moduleName(path) {
     const name = stem(path);
     // A separately imported native file may share a basename with a public module.

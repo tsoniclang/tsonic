@@ -47,10 +47,12 @@ function network(source) {
 export function checkReaders(directory, withNetwork) {
     const source = path => readFileSync(join(directory, "src", path), "utf8");
     files(source("fs.ts"));
-    const rules = JSON.parse(source("wire/failure.rules.json"));
-    assert.equal(rules.stop.runtime, "failure.damaged");
-    assert.equal(rules.stop.fails, false);
-    assert.match(source("wire/failure.ts"), /function stop\(message: string\): never;/);
+    const failure = source("wire/failure.ts");
+    const stop = /^attr\(native\((\{.*\})\), \{\n    message: native\(\{"escapes":"no"\}\)\n\}\);\nexport declare function stop\(message: string\): never;/m.exec(failure);
+    assert(stop, "expected the stop contract on its declaration");
+    const facts = JSON.parse(stop[1]);
+    assert.equal(facts.runtime, "failure.damaged");
+    assert.equal(facts.fails, false);
     if (withNetwork) network(source);
     const transfer = source(withNetwork ? "bridge/transfer.ts" : "transfer.ts");
     assert.match(transfer, /if \(status !== 0\) unexpected\(status, reply\);\s*padding\(reply, 4\);\s*return int32\(signed\(reply, 0, 4\)\);/);

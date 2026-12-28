@@ -1,18 +1,28 @@
+import { attr, native } from "lang:attributes";
 import { Plain } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
 import { type Pointer, heapAllocate, freeBlock, copyPrefix } from "platform:pointers";
 export { Pointer } from "platform:pointers";
 
+attr(native({ runtime: "pointer.address", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice." } }), { source: native({ escapes: "no", writes: ["none", "none"] }) });
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
+attr(native({ runtime: "pointer.view", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the initialized prefix readable and unchanged for the loan." } }), { first: native({ escapes: "result" }) });
 declare function view<T extends Plain>(first: Pointer<T>, count: uint32): borrow<Slice<T>, first>;
+attr(native({ runtime: "pointer.edit", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep exclusive access to the live initialized range for the loan." } }), { first: native({ escapes: "result", writes: ["none", "none"] }) });
 declare function edit<T extends Plain>(first: mut<Pointer<T>>, start: uint32, count: uint32): mut<Slice<T>, first>;
 
+attr({
+    release: native({ requires: { text: "Return the first address and count from this allocator once, with no future access." } })
+});
 export interface Allocator<T extends Plain> {
     allocate(count: uint32): Pointer<T>;
     release(first: Pointer<T>, count: uint32): void;
 }
 
+attr({
+    release: native({ requires: { text: "Return the first address and count from this allocator once, with no future access." } })
+});
 export class Heap<T extends Plain> implements Allocator<T> {
     allocate(count: uint32): Pointer<T> {
         return heapAllocate<T>(count);
@@ -23,6 +33,9 @@ export class Heap<T extends Plain> implements Allocator<T> {
     }
 }
 
+attr({
+    constructor: native({ requires: { text: "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds." } })
+});
 export class AllocatedList<T extends Plain, A extends Allocator<T>> {
     private allocator: borrow<A, allocator>;
     private first: Pointer<T>;
@@ -89,6 +102,9 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
     }
 }
 
+attr({
+    constructor: native({ requires: { text: "The allocator supplies exclusive, stable, aligned blocks or throws without invalidating earlier allocations. Release of a valid block succeeds." } })
+});
 export class AllocatedBox<T extends Plain, A extends Allocator<T>> {
     private allocator: borrow<A, allocator>;
     private first: Pointer<T>;
