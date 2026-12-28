@@ -1,3 +1,15 @@
+import {
+    nativeAbortControllerAbort,
+    nativeAbortControllerSignal,
+    nativeAbortListenerRemove,
+    nativeAbortSignalAbort,
+    nativeAbortSignalAborted,
+    nativeAbortSignalAny,
+    nativeAbortSignalOnAbort,
+    nativeAbortSignalReason,
+    nativeAbortSignalTimeout as jsNativeAbortSignalTimeout,
+    nativeCreateAbortController
+} from "./abort/host.js";
 // Owns AbortController, AbortSignal and their native platform bridge declarations.
 import { reportError } from "./subscriptions/report";
 import { EventSubscription, closedSubscriptionHandle, SubscriptionHandle } from "./subscriptions/handle";
@@ -7,19 +19,9 @@ import type {
     NativeAbortSignal
 } from "./abort/handles";
 
-declare function nativeCreateAbortController(): NativeAbortController;
-declare function nativeAbortControllerSignal(controller: NativeAbortController): NativeAbortSignal;
-declare function nativeAbortControllerAbort(controller: NativeAbortController, reason: string): void;
-declare function nativeAbortSignalAbort(reason: string): NativeAbortSignal;
-declare function nativeAbortSignalTimeout(milliseconds: uint32): NativeAbortSignal;
-declare function nativeAbortSignalAny(signals: NativeAbortSignal[]): NativeAbortSignal;
-declare function nativeAbortSignalAborted(signal: NativeAbortSignal): boolean;
-declare function nativeAbortSignalReason(signal: NativeAbortSignal): string | null;
-declare function nativeAbortSignalOnAbort(
-    signal: NativeAbortSignal,
-    listener: owned<() => void>
-): NativeAbortListener;
-declare function nativeAbortListenerRemove(listener: NativeAbortListener): void;
+function nativeAbortSignalTimeout(milliseconds: uint32): NativeAbortSignal {
+    return jsNativeAbortSignalTimeout(float64(milliseconds));
+}
 
 export class AbortController implements Copyable {
     private readonly handle: NativeAbortController;

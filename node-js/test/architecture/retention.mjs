@@ -39,10 +39,10 @@ function* ownedCallbacks(files, path, source) {
     const aliases = new Map([...text.matchAll(/\btype\s+(\w+)(?:\s*<[^;]+?>)?\s*=\s*([^;]+);/g)].map(m => [m[1], m[2]]));
     const imported = new Set();
     for (const m of source.matchAll(/^\s*import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']/gm)) {
-        const target = plain(files.get(join(dirname(path), m[2] + ".ts")) ?? "");
+        const target = plain(files.get(join(dirname(path), m[2].endsWith(".js") ? m[2].slice(0, -3) + ".d.ts" : m[2] + ".ts")) ?? "");
         for (const item of m[1].split(",")) {
             const [origin, name = origin] = item.trim().replace(/^type\s+/, "").split(/\s+as\s+/);
-            if (name && !new RegExp("^\\s*export\\s+(?:declare\\s+)?class\\s+" + origin + "\\b", "m").test(target)) imported.add(name);
+            if (name && !(path.endsWith(".d.ts") && m[2].includes("/node-types/")) && !new RegExp("^\\s*export\\s+(?:declare\\s+)?class\\s+" + origin + "\\b", "m").test(target)) imported.add(name);
         }
     }
     function callback(type, seen = new Set()) {
@@ -58,7 +58,9 @@ function* ownedCallbacks(files, path, source) {
         let index = 0;
         for (const parameter of parameters) {
             if (/^this\s*:/.test(parameter)) continue;
-            const match = parameter.match(/:\s*owned\s*<([\s\S]+)>/);
+            const match = path.endsWith(".d.ts")
+                ? parameter.match(/:\s*([\s\S]+)/)
+                : parameter.match(/:\s*owned\s*<([\s\S]+)>/);
             if (match && callback(match[1])) yield [name, index];
             index++;
         }
@@ -140,14 +142,15 @@ export function checkRetention(folder, synchronous) {
     const failures = [];
     let checked = 0;
     for (const path of readdirSync(folder, { recursive: true })) {
-        if (/\.(ts|mjs)$/.test(path)) files.set(path, readFileSync(join(folder, path), "utf8"));
+        if (/\.(ts|mjs|js)$/.test(path)) files.set(path, readFileSync(join(folder, path), "utf8"));
     }
     for (const [path, source] of files) {
         if (!path.endsWith(".ts")) continue;
         for (const [name, index] of ownedCallbacks(files, path, source)) {
             checked++;
             const key = path + ":" + name + ":" + index;
-            if (reachesKeep(files, path.slice(0, -3) + ".mjs", name, index)) continue;
+            const module = path.endsWith(".d.ts") ? path.slice(0, -5) + ".js" : path.slice(0, -3) + ".mjs";
+            if (reachesKeep(files, module, name, index)) continue;
             if (synchronous.get(key)?.trim()) unused.delete(key);
             else failures.push(key);
         }

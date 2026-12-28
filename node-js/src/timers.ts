@@ -1,18 +1,23 @@
+import {
+    clearImmediateNative,
+    clearTimeoutNative,
+    hasRefImmediateNative,
+    hasRefTimeoutNative,
+    isClosedImmediateNative,
+    isClosedTimeoutNative,
+    refImmediateNative,
+    refTimeoutNative,
+    refreshNativeTimer,
+    setImmediateNative,
+    setTimeoutNative as jsSetTimeoutNative,
+    unrefImmediateNative,
+    unrefTimeoutNative
+} from "./timers/host.js";
 import type { TimeoutHandle, ImmediateHandle } from "./timers/tokens";
 
-declare function setTimeoutNative(callback: owned<() => void>, delay: uint32, repeat: boolean): TimeoutHandle;
-declare function setImmediateNative(callback: owned<() => void>): ImmediateHandle;
-declare function clearTimeoutNative(timer: TimeoutHandle): void;
-declare function clearImmediateNative(immediate: ImmediateHandle): void;
-declare function refreshNativeTimer(timer: TimeoutHandle): void;
-declare function refTimeoutNative(timer: TimeoutHandle): void;
-declare function unrefTimeoutNative(timer: TimeoutHandle): void;
-declare function hasRefTimeoutNative(timer: TimeoutHandle): boolean;
-declare function isClosedTimeoutNative(timer: TimeoutHandle): boolean;
-declare function refImmediateNative(immediate: ImmediateHandle): void;
-declare function unrefImmediateNative(immediate: ImmediateHandle): void;
-declare function hasRefImmediateNative(immediate: ImmediateHandle): boolean;
-declare function isClosedImmediateNative(immediate: ImmediateHandle): boolean;
+function setTimeoutNative(callback: owned<() => void>, delay: uint32, repeat: boolean): TimeoutHandle {
+    return jsSetTimeoutNative(callback, float64(delay), repeat);
+}
 
 export class Timeout {
     private readonly handle: TimeoutHandle;

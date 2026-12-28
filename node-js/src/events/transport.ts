@@ -1,7 +1,5 @@
-export declare class ListenerGroup implements ImplicitlyCopyable {
-    end(): void;
-}
-
+import { ListenerGroup } from "./transport-host.js";
+export { ListenerGroup, observeTask } from "./transport-host.js";
 export class ListenerHold {
     private readonly group: ListenerGroup;
 
@@ -14,5 +12,3 @@ export class ListenerHold {
         this.group.end();
     }
 }
-
-export declare function observeTask(task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;

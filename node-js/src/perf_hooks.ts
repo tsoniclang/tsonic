@@ -1,4 +1,14 @@
 import {
+    HostMeasureOptions,
+    HostUtilizationFields_Object,
+    eventLoopUtilizationSinceNative as jsEventLoopUtilizationSinceNative,
+    monitorEventLoopDelayHandle,
+    observeNode,
+    performanceMarkWithDetailNative,
+    performanceMeasureNative as jsPerformanceMeasureNative,
+    timelineEntries
+} from "./perf_hooks/host.js";
+import {
     PerformanceEntry, MarkOptions, MeasureOptions, PerformanceObserverOptions,
     PerformanceObserverEntryList, EventLoopUtilization, validateMeasureOptions
 } from "./perf_hooks/records";
@@ -29,34 +39,13 @@ import {
 
 type UtilizationFields = { utilization: float64, active: float64, idle: float64 };
 
-declare function timelineEntries(handle: NodePerformance, name: string | null, type: string): NodePerformanceEntry[];
+function performanceMeasureNative(handle: NodePerformance, name: string, options: MeasureOptions): NodePerformanceMeasure {
+    return jsPerformanceMeasureNative(handle, name, sendMeasureOptions(options));
+}
 
-declare function observeNode(
-    observer: NodePerformanceObserver,
-    entryTypes: string[],
-    buffered: boolean | null
-): void;
-
-declare function performanceMarkWithDetailNative(
-    handle: NodePerformance,
-    name: string,
-    detail: string
-): NodePerformanceMark;
-
-declare function performanceMeasureNative(
-    handle: NodePerformance,
-    name: string,
-    options: MeasureOptions
-): NodePerformanceMeasure;
-
-declare function eventLoopUtilizationSinceNative(
-    handle: NodePerformance,
-    utilization: float64,
-    active: float64,
-    idle: float64
-): UtilizationFields;
-
-declare function monitorEventLoopDelayHandle(resolution: float64): NodeHistogram;
+function eventLoopUtilizationSinceNative(handle: NodePerformance, utilization: float64, active: float64, idle: float64): UtilizationFields {
+    return readUtilizationFields(jsEventLoopUtilizationSinceNative(handle, utilization, active, idle));
+}
 
 export class PerformanceObserver {
     private readonly observer: NodePerformanceObserver;
@@ -220,4 +209,23 @@ export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram {
 export function performance(): Performance {
     const handle: PerformanceHandle = { value: nodePerformance() };
     return new Performance(move(handle));
+}
+
+function sendMeasureOptions(item: MeasureOptions): HostMeasureOptions {
+    return new HostMeasureOptions(
+        item.startMark,
+        item.endMark,
+        item.start,
+        item.end,
+        item.duration,
+        item.detail
+    );
+}
+
+function readUtilizationFields(item: HostUtilizationFields_Object): UtilizationFields {
+    return {
+        utilization: item.utilization(),
+        active: item.active(),
+        idle: item.idle()
+    };
 }

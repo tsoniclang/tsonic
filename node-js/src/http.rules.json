@@ -1,5 +1,0 @@
-{
-    "AgentOptions": { "category": "value" },
-    "AgentOptions.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
-    "createAgent": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
-}

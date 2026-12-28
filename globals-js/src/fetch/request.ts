@@ -1,3 +1,18 @@
+import {
+    HostHeaderRecord,
+    HostHeaderRecord_Object,
+    HostRequestBody,
+    HostRequestDetails_Object,
+    HostRequestOptions,
+    nativeRequestClone,
+    nativeRequestCreate as jsNativeRequestCreate,
+    nativeRequestDetails as jsNativeRequestDetails,
+    nativeRequestHasBody,
+    nativeRequestHeaderPairs as jsNativeRequestHeaderPairs,
+    nativeRequestReadAll,
+    nativeRequestReplaceHeaders as jsNativeRequestReplaceHeaders,
+    nativeRequestUsed
+} from "./request-host.js";
 // Owns Request, its platform handle and its construction helpers.
 import { FetchInput } from "./handles";
 import type { AbortSignal } from "../abort";
@@ -41,20 +56,24 @@ type RequestOptions = {
     referrerPolicy: string | null, duplex: string | null, priority: string | null
 };
 type RequestBody = { text: string | null, form: NativeFormData | null };
-declare function nativeRequestCreate(
-    base: NativeRequest | null, url: string, options: RequestOptions, body: RequestBody, bytes: uint8[] | null
-): NativeRequest;
+function nativeRequestCreate(base: NativeRequest | null, url: string, options: RequestOptions, body: RequestBody, bytes: uint8[] | null): NativeRequest {
+    return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body), bytes);
+}
 declare function nativeRequestCreateStream(
     base: NativeRequest | null, url: string, options: RequestOptions,
     sequence: owned<AsyncSequence<uint8[]>>, blobType: string
 ): NativeRequest;
-declare function nativeRequestDetails(request: NativeRequest): RequestDetails;
-declare function nativeRequestHeaderPairs(request: NativeRequest): HeaderRecord[];
-declare function nativeRequestUsed(request: NativeRequest): boolean;
-declare function nativeRequestHasBody(request: NativeRequest): boolean;
-declare function nativeRequestClone(request: NativeRequest): NativeRequest;
-declare function nativeRequestReplaceHeaders(request: NativeRequest, pairs: HeaderRecord[]): void;
-declare function nativeRequestReadAll(request: NativeRequest): Task<uint8[]>;
+function nativeRequestDetails(request: NativeRequest): RequestDetails {
+    return readRequestDetails(jsNativeRequestDetails(request));
+}
+function nativeRequestHeaderPairs(request: NativeRequest): HeaderRecord[] {
+    return readHeaderRecordList(jsNativeRequestHeaderPairs(request));
+}
+
+function nativeRequestReplaceHeaders(request: NativeRequest, pairs: HeaderRecord[]): void {
+    jsNativeRequestReplaceHeaders(request, sendHeaderRecordList(pairs));
+}
+
 declare function nativeRequestTakeSequence(request: NativeRequest): AsyncSequence<uint8[]>;
 
 function requestOptions(init: RequestInit | null): RequestOptions {
@@ -261,4 +280,77 @@ export class Request implements Copyable {
         const signal = linkedSignal(this.signal);
         return new Request(handle, move(signal));
     }
+}
+
+function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
+    return new HostHeaderRecord(
+        item.name,
+        item.value
+    );
+}
+
+function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
+    let result: HostHeaderRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(sendHeaderRecord(item));
+    return move(result);
+}
+
+function sendHeaderRecordListOrNull(item: HeaderRecord[] | null): HostHeaderRecord[] | null {
+    if (item === null) return null;
+    return sendHeaderRecordList(item);
+}
+
+function sendRequestOptions(item: RequestOptions): HostRequestOptions {
+    return new HostRequestOptions(
+        item.method,
+        sendHeaderRecordListOrNull(item.headerPairs),
+        item.redirect,
+        item.mode,
+        item.credentials,
+        item.cache,
+        item.integrity,
+        item.keepalive,
+        item.referrer,
+        item.referrerPolicy,
+        item.duplex,
+        item.priority
+    );
+}
+
+function sendRequestBody(item: RequestBody): HostRequestBody {
+    return new HostRequestBody(
+        item.text,
+        item.form
+    );
+}
+
+function readRequestDetails(item: HostRequestDetails_Object): RequestDetails {
+    return {
+        url: item.url(),
+        method: item.method(),
+        redirect: item.redirect(),
+        mode: item.mode(),
+        credentials: item.credentials(),
+        cache: item.cache(),
+        integrity: item.integrity(),
+        keepalive: item.keepalive(),
+        destination: item.destination(),
+        referrer: item.referrer(),
+        referrerPolicy: item.referrerPolicy()
+    };
+}
+
+function readHeaderRecord(item: HostHeaderRecord_Object): HeaderRecord {
+    return {
+        name: item.name(),
+        value: item.value()
+    };
+}
+
+function readHeaderRecordList(items: HostHeaderRecord_Object[]): HeaderRecord[] {
+    let result: HeaderRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readHeaderRecord(item));
+    return move(result);
 }

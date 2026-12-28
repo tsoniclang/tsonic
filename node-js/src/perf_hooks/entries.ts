@@ -1,3 +1,4 @@
+import { readNodeEntryDetail } from "./entries-host.js";
 import type {
     Performance as NodePerformance,
     IntervalHistogram as NodeHistogram,
@@ -9,8 +10,6 @@ import { PerformanceEntry } from "./records";
 
 export type PerformanceHandle = { value: NodePerformance };
 export type HistogramHandle = { value: NodeHistogram };
-
-declare function readNodeEntryDetail(entry: NodePerformanceEntry): string | null;
 
 function fromNodeEntry(entry: NodePerformanceEntry): PerformanceEntry {
     return new PerformanceEntry(

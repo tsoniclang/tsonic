@@ -1,3 +1,15 @@
+import {
+    HostLegacyParseRecord,
+    HostLegacyParseRecord_Object,
+    HostQueryRecord,
+    HostQueryRecord_Object,
+    decodeAuthComponentNative,
+    fileURLToPathNative,
+    formatLegacyNative as jsFormatLegacyNative,
+    paramsEntriesNative as jsParamsEntriesNative,
+    paramsToStringNative,
+    parseLegacyNative as jsParseLegacyNative
+} from "./url/host.js";
 import type { Address } from "common:url/endpoint";
 import {
     domainToASCII as nodeDomainToASCII,
@@ -23,12 +35,16 @@ import type { LegacyParseRecord, QueryRecord } from "./url/params";
 
 export { HttpUrlOptions, LegacyUrl, QueryEntry } from "./url/parts";
 
-declare function decodeAuthComponentNative(text: string): string;
-declare function fileURLToPathNative(url: string): string;
-declare function paramsEntriesNative(params: NodeURLSearchParams): QueryRecord[];
-declare function paramsToStringNative(params: NodeURLSearchParams): string;
-declare function parseLegacyNative(input: string, parseQueryString: boolean): LegacyParseRecord;
-declare function formatLegacyNative(url: LegacyParseRecord): string;
+function paramsEntriesNative(params: NodeURLSearchParams): QueryRecord[] {
+    return readQueryRecordList(jsParamsEntriesNative(params));
+}
+
+function parseLegacyNative(input: string, parseQueryString: boolean): LegacyParseRecord {
+    return readLegacyParseRecord(jsParseLegacyNative(input, parseQueryString));
+}
+function formatLegacyNative(url: LegacyParseRecord): string {
+    return jsFormatLegacyNative(sendLegacyParseRecord(url));
+}
 
 export class URLSearchParams implements Copyable {
     private readonly native: NodeURLSearchParams;
@@ -342,4 +358,66 @@ function stripHostnameBrackets(hostname: string): string {
     const from = hostname.start.after("[");
     if (from === null) return hostname;
     return hostname.slice(from, hostname.end.previous() ?? hostname.end);
+}
+
+function readQueryRecord(item: HostQueryRecord_Object): QueryRecord {
+    return {
+        name: item.name(),
+        value: item.value()
+    };
+}
+
+function readQueryRecordList(items: HostQueryRecord_Object[]): QueryRecord[] {
+    let result: QueryRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readQueryRecord(item));
+    return move(result);
+}
+
+function readLegacyParseRecord(item: HostLegacyParseRecord_Object): LegacyParseRecord {
+    return {
+        protocol: item.protocol(),
+        slashes: item.slashes(),
+        auth: item.auth(),
+        host: item.host(),
+        port: item.port(),
+        hostname: item.hostname(),
+        hash: item.hash(),
+        search: item.search(),
+        query: readQueryRecordList(item.query()),
+        pathname: item.pathname(),
+        path: item.path(),
+        href: item.href()
+    };
+}
+
+function sendQueryRecord(item: QueryRecord): HostQueryRecord {
+    return new HostQueryRecord(
+        item.name,
+        item.value
+    );
+}
+
+function sendQueryRecordList(items: QueryRecord[]): HostQueryRecord[] {
+    let result: HostQueryRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(sendQueryRecord(item));
+    return move(result);
+}
+
+function sendLegacyParseRecord(item: LegacyParseRecord): HostLegacyParseRecord {
+    return new HostLegacyParseRecord(
+        item.protocol,
+        item.slashes,
+        item.auth,
+        item.host,
+        item.port,
+        item.hostname,
+        item.hash,
+        item.search,
+        sendQueryRecordList(item.query),
+        item.pathname,
+        item.path,
+        item.href
+    );
 }

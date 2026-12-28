@@ -1,3 +1,10 @@
+import {
+    nativeFetchGuardCancel,
+    nativeFetchGuardCreate,
+    nativeFetchGuardFinish,
+    nativeRequestGuard,
+    nativeResponseGuard
+} from "./body-host.js";
 // Owns the cancellation guard holders and guarded body sequence for fetch.
 import type { StreamLifetime } from "../streams/handles";
 import { reportError } from "../subscriptions/report";
@@ -9,12 +16,6 @@ import type {
     NativeRequest,
     NativeResponse
 } from "./handles";
-
-declare function nativeFetchGuardCreate(): NativeFetchGuard;
-declare function nativeRequestGuard(request: NativeRequest): NativeFetchGuard;
-declare function nativeResponseGuard(response: NativeResponse): NativeFetchGuard;
-declare function nativeFetchGuardCancel(guard: NativeFetchGuard, message: string): void;
-declare function nativeFetchGuardFinish(guard: NativeFetchGuard): void;
 
 export function createFetchGuard(): NativeFetchGuard {
     return nativeFetchGuardCreate();

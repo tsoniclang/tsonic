@@ -1,3 +1,25 @@
+import { uint32From } from "common:numbers/exact";
+import {
+    HostAddressFields_Object,
+    HostHeaderSnapshot_Object,
+    HostSettingsSnapshot,
+    closeServer,
+    connectNode as jsConnectNode,
+    createServerNode as jsCreateServerNode,
+    emitServerError,
+    guardServer,
+    listenServer as jsListenServer,
+    observeServer,
+    onServerClose,
+    onServerError,
+    onServerListening,
+    onServerSessionError,
+    onServerStream as jsOnServerStream,
+    onServerTimeout,
+    onSession,
+    serverAddressFields as jsServerAddressFields,
+    waitConnectSession
+} from "./server-host.js";
 import { guardSession } from "./session";
 import { CloseWait } from "../net/closed";
 import { ListenerHold } from "../events/transport";
@@ -21,36 +43,25 @@ import {
     ServerHttp2Stream,
     headersFromNative
 } from "./streams";
-declare function observeServer(source: ServerPlatform, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-declare function createServerNode(
-    settings: SettingsSnapshot | null,
-    peerMaxConcurrentStreams: uint32 | null
-): ServerPlatform;
-declare function connectNode(
-    authority: string,
-    settings: SettingsSnapshot | null,
-    peerMaxConcurrentStreams: uint32 | null
-): SessionPlatform;
 
-declare function waitConnectSession(session: SessionPlatform): Task<void>;
-declare function listenServer(server: ServerPlatform, port: uint32, host: string | null): Task<void>;
-declare function closeServer(server: ServerPlatform): Task<void>;
-declare function serverAddressFields(server: ServerPlatform): AddressFields | null;
-declare function guardServer(server: ServerPlatform): void;
-declare function emitServerError(server: ServerPlatform, error: Error): void;
-declare function onSession(
-    server: ServerPlatform,
-    sink: owned<(session: SessionPlatform) => void>
-): origins<() => void, sink>;
-declare function onServerStream(
-    server: ServerPlatform,
-    sink: owned<(stream: StreamPlatform, headers: HeaderSnapshot) => void>
-): origins<() => void, sink>;
-declare function onServerSessionError(server: ServerPlatform, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-declare function onServerError(server: ServerPlatform, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-declare function onServerTimeout(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
-declare function onServerListening(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
-declare function onServerClose(server: ServerPlatform, sink: owned<() => void>): origins<() => void, sink>;
+function createServerNode(settings: SettingsSnapshot | null, peerMaxConcurrentStreams: uint32 | null): ServerPlatform {
+    return jsCreateServerNode(sendSettingsSnapshotOrNull(settings), sendUint32OrNull(peerMaxConcurrentStreams));
+}
+function connectNode(authority: string, settings: SettingsSnapshot | null, peerMaxConcurrentStreams: uint32 | null): SessionPlatform {
+    return jsConnectNode(authority, sendSettingsSnapshotOrNull(settings), sendUint32OrNull(peerMaxConcurrentStreams));
+}
+
+function listenServer(server: ServerPlatform, port: uint32, host: string | null): Task<void> {
+    return jsListenServer(server, float64(port), host);
+}
+
+function serverAddressFields(server: ServerPlatform): AddressFields | null {
+    return readAddressFieldsOrNull(jsServerAddressFields(server));
+}
+
+function onServerStream(server: ServerPlatform, sink: owned<(stream: StreamPlatform, headers: HeaderSnapshot) => void>): origins<() => void, sink> {
+    return jsOnServerStream(server, (stream, headers) => sink(stream, readHeaderSnapshot(headers)));
+}
 
 async function startListening(
     server: ServerPlatform,
@@ -235,4 +246,45 @@ export async function connectTask(authority: string, options: ClientSessionOptio
     }
     guardSession(native);
     return new ClientHttp2Session(native);
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendSettingsSnapshot(item: SettingsSnapshot): HostSettingsSnapshot {
+    return new HostSettingsSnapshot(
+        sendUint32OrNull(item.headerTableSize),
+        item.enablePush,
+        sendUint32OrNull(item.maxConcurrentStreams),
+        sendUint32OrNull(item.initialWindowSize),
+        sendUint32OrNull(item.maxFrameSize),
+        sendUint32OrNull(item.maxHeaderListSize)
+    );
+}
+
+function sendSettingsSnapshotOrNull(item: SettingsSnapshot | null): HostSettingsSnapshot | null {
+    if (item === null) return null;
+    return sendSettingsSnapshot(item);
+}
+
+function readAddressFields(item: HostAddressFields_Object): AddressFields {
+    return {
+        address: item.address(),
+        family: item.family(),
+        port: uint32From(item.port())
+    };
+}
+
+function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
+    if (item === null) return null;
+    return readAddressFields(item);
+}
+
+function readHeaderSnapshot(item: HostHeaderSnapshot_Object): HeaderSnapshot {
+    return {
+        names: item.names(),
+        values: item.values()
+    };
 }

@@ -1,28 +1,34 @@
+import { BlockListHandle as HostBlockListHandle, blockRules as jsBlockRules } from "./handles-host.js";
+export { ServerHandle, SocketHandle } from "./handles-host.js";
 import type { ListenerGroup } from "../events/transport";
 import type { Server as NodeServer, Socket as NodeSocket } from "net";
 
-export declare class ServerHandle implements ImplicitlyCopyable {
-    holdListeners(): ListenerGroup;
-    constructor(server: NodeServer);
-    native(): NodeServer;
-    isOpen(): boolean;
-    wasClosed(): boolean;
+export class BlockListHandle implements ImplicitlyCopyable {
+    private readonly handle: HostBlockListHandle;
+
+    value(): HostBlockListHandle { return this.handle; }
+
+    constructor() {
+        this.handle = new HostBlockListHandle();
+    }
+
+    addAddress(address: string, type: string): void {
+        this.handle.addAddress(address, type);
+    }
+
+    addSubnet(network: string, prefixLength: int32, type: string): void {
+        this.handle.addSubnet(network, float64(prefixLength), type);
+    }
+
+    addRange(start: string, end: string, type: string): void {
+        this.handle.addRange(start, end, type);
+    }
+
+    check(address: string, type: string): boolean {
+        return this.handle.check(address, type);
+    }
 }
 
-export declare class SocketHandle implements ImplicitlyCopyable {
-    holdListeners(): ListenerGroup;
-    constructor(socket: NodeSocket);
-    native(): NodeSocket;
-    decodeWrite(data: Slice<uint8>): string;
-    decodeEnd(): string;
+export function blockRules(handle: BlockListHandle): string[] {
+    return jsBlockRules(handle.value());
 }
-
-export declare class BlockListHandle implements ImplicitlyCopyable {
-    constructor();
-    addAddress(address: string, type: string): void;
-    addSubnet(network: string, prefixLength: int32, type: string): void;
-    addRange(start: string, end: string, type: string): void;
-    check(address: string, type: string): boolean;
-}
-
-export declare function blockRules(handle: BlockListHandle): string[];

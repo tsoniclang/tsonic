@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { isMainThread, parentPort, workerData } from "node:worker_threads";
-import { onBeforeExitNative, onUncaughtNative, onOutputResize, onUnhandledNative, onWarningNative } from "../../src/process.mjs";
-import { killProcess, onInputError, onOutputDrain, onOutputError, setUserId, writeUmask } from "../../src/process/native.mjs";
-import { spawnProcess } from "../../src/child_process/bindings.mjs";
+import { onBeforeExitNative, onUncaughtNative, onOutputResize, onUnhandledNative, onWarningNative } from "../../src/process/host.js";
+import { killProcess, onInputError, onOutputDrain, onOutputError, setUserId, writeUmask } from "../../src/process/native-host.js";
+import { spawnProcess } from "../../src/child_process/bindings-host.js";
 import { createBroadcastChannel, channelClose, channelPost, createMessageChannel, createWorker, postWorkerMessage,
     onChannelMessage, onPortMessage, onWorkerMessage, parentPortHandle, portPostMessage, workerDataPayload,
-    onChannelMessageError, onPortMessageError, onWorkerMessageError, portClose } from "../../src/worker_threads/platform.mjs";
+    onChannelMessageError, onPortMessageError, onWorkerMessageError, portClose } from "../../src/worker_threads/platform-host.js";
 
 const bytes = Buffer.from([0, 1, 2, 3, 0]).subarray(1, 4);
 function checkBytes(data) {

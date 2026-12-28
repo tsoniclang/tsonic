@@ -1,0 +1,8 @@
+export declare class FSWatcherHandle {
+    private constructor();
+}
+export declare function startWatchNative(path: string, persistent: boolean, recursive: boolean): FSWatcherHandle;
+export declare function watchChanges(handle: FSWatcherHandle, listener: (eventType: string, filename: string | null) => void): () => void;
+export declare function watchErrors(handle: FSWatcherHandle, listener: (error: Error) => void): () => void;
+export declare function closeWatchNative(handle: FSWatcherHandle): void;
+export declare function closedWatchNative(handle: FSWatcherHandle): boolean;

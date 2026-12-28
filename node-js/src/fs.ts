@@ -1,3 +1,23 @@
+import { int64From } from "common:numbers/exact";
+import {
+    HostCopySettings,
+    HostEntryRecord_Object,
+    HostStatFsRecord_Object,
+    HostStatRecord_Object,
+    appendBytesNative,
+    chmodNative as jsChmodNative,
+    cpNative as jsCpNative,
+    globOptionsNative as jsGlobOptionsNative,
+    mkdirNative,
+    readBytesNative,
+    readTextNative,
+    readdirEntriesNative as jsReaddirEntriesNative,
+    readdirNamesNative,
+    statNative as jsStatNative,
+    statfsNative as jsStatfsNative,
+    utimesNative,
+    writeBytesNative
+} from "./fs/host.js";
 import { toDirents, validateLength, validateMode, validatePosition } from "./fs/from-node";
 import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./fs/options";
 import {
@@ -64,19 +84,27 @@ export { Dirent, StatFs, Stats, WatchEvent } from "./fs/stats";
 export { createReadStream, createWriteStream } from "./fs/streams";
 export { FSWatcher, watch } from "./fs/watcher";
 
-declare function statNative(path: string, follow: boolean, throwIfNoEntry: boolean): StatRecord | null;
-declare function readdirNamesNative(path: string, recursive: boolean): string[];
-declare function readdirEntriesNative(path: string, recursive: boolean): EntryRecord[];
-declare function statfsNative(path: string): StatFsRecord;
-declare function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[];
-declare function readBytesNative(path: string): uint8[];
-declare function writeBytesNative(path: string, data: Slice<uint8>): void;
-declare function appendBytesNative(path: string, data: Slice<uint8>): void;
-declare function readTextNative(path: string, encoding: string): string;
-declare function chmodNative(path: string, mode: uint32): void;
-declare function utimesNative(path: string, follow: boolean, atimeSeconds: float64, mtimeSeconds: float64): void;
-declare function cpNative(from: string, to: string, settings: CopySettings): void;
-declare function mkdirNative(path: string, recursive: boolean): string | null;
+function statNative(path: string, follow: boolean, throwIfNoEntry: boolean): StatRecord | null {
+    return readStatRecordOrNull(jsStatNative(path, follow, throwIfNoEntry));
+}
+
+function readdirEntriesNative(path: string, recursive: boolean): EntryRecord[] {
+    return readEntryRecordList(jsReaddirEntriesNative(path, recursive));
+}
+function statfsNative(path: string): StatFsRecord {
+    return readStatFsRecord(jsStatfsNative(path));
+}
+function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[] {
+    return jsGlobOptionsNative(pattern, cwd, exclude);
+}
+
+function chmodNative(path: string, mode: uint32): void {
+    jsChmodNative(path, float64(mode));
+}
+
+function cpNative(from: string, to: string, settings: CopySettings): void {
+    jsCpNative(from, to, sendCopySettings(settings));
+}
 
 export class constants {
     private constructor() {}
@@ -382,4 +410,63 @@ function* direntSequence(path: owned<string>): Sequence<Dirent> {
 
 function openWithFlags(path: string, flags: string, hasMode: boolean, mode: uint32): FileHandle {
     return new FileHandle(FileHandleHandle.open(path, flags, hasMode, mode));
+}
+
+function readStatRecord(item: HostStatRecord_Object): StatRecord {
+    return {
+        size: item.size(),
+        mtimeMs: item.mtimeMs(),
+        file: item.file(),
+        folder: item.folder(),
+        link: item.link()
+    };
+}
+
+function readStatRecordOrNull(item: HostStatRecord_Object | null): StatRecord | null {
+    if (item === null) return null;
+    return readStatRecord(item);
+}
+
+function readEntryRecord(item: HostEntryRecord_Object): EntryRecord {
+    return {
+        name: item.name(),
+        parentPath: item.parentPath(),
+        file: item.file(),
+        folder: item.folder(),
+        link: item.link(),
+        fifo: item.fifo(),
+        socket: item.socket(),
+        blockDevice: item.blockDevice(),
+        characterDevice: item.characterDevice()
+    };
+}
+
+function readEntryRecordList(items: HostEntryRecord_Object[]): EntryRecord[] {
+    let result: EntryRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readEntryRecord(item));
+    return move(result);
+}
+
+function readStatFsRecord(item: HostStatFsRecord_Object): StatFsRecord {
+    return {
+        type: int64From(item.type()),
+        bsize: int64From(item.bsize()),
+        blocks: int64From(item.blocks()),
+        bfree: int64From(item.bfree()),
+        bavail: int64From(item.bavail()),
+        files: int64From(item.files()),
+        ffree: int64From(item.ffree())
+    };
+}
+
+function sendCopySettings(item: CopySettings): HostCopySettings {
+    return new HostCopySettings(
+        item.recursive,
+        item.dereference,
+        item.force,
+        item.errorOnExist,
+        item.preserveTimestamps,
+        item.verbatimSymlinks
+    );
 }

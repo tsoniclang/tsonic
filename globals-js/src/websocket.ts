@@ -1,3 +1,21 @@
+import { int32From, int64From, uint8From } from "common:numbers/exact";
+import {
+    nativeWebSocketBufferedAmount as jsNativeWebSocketBufferedAmount,
+    nativeWebSocketClose,
+    nativeWebSocketCloseWithCode as jsNativeWebSocketCloseWithCode,
+    nativeWebSocketCreate,
+    nativeWebSocketExtensions,
+    nativeWebSocketOnClose as jsNativeWebSocketOnClose,
+    nativeWebSocketOnError,
+    nativeWebSocketOnMessage,
+    nativeWebSocketOnOpen,
+    nativeWebSocketProtocol,
+    nativeWebSocketReadyState as jsNativeWebSocketReadyState,
+    nativeWebSocketRemove,
+    nativeWebSocketSendBytes,
+    nativeWebSocketSendText,
+    nativeWebSocketUrl
+} from "./websocket/host.js";
 // Owns WebSocket and its typed connection snapshots over the platform global.
 import { reportError } from "./subscriptions/report";
 import { EventSubscription, SubscriptionHandle, closedSubscriptionHandle } from "./subscriptions/handle";
@@ -6,37 +24,20 @@ import type {
     NativeWebSocketListener
 } from "./websocket/handles";
 
-declare function nativeWebSocketCreate(url: string, protocols: string[]): NativeWebSocket;
-declare function nativeWebSocketUrl(socket: NativeWebSocket): string;
-declare function nativeWebSocketProtocol(socket: NativeWebSocket): string;
-declare function nativeWebSocketExtensions(socket: NativeWebSocket): string;
-declare function nativeWebSocketReadyState(socket: NativeWebSocket): uint8;
-declare function nativeWebSocketBufferedAmount(socket: NativeWebSocket): int64;
-declare function nativeWebSocketSendText(socket: NativeWebSocket, text: string): void;
-declare function nativeWebSocketSendBytes(socket: NativeWebSocket, data: Slice<uint8>): void;
-declare function nativeWebSocketClose(socket: NativeWebSocket): void;
-declare function nativeWebSocketCloseWithCode(
-    socket: NativeWebSocket,
-    code: int32,
-    reason: string
-): void;
-declare function nativeWebSocketOnOpen(
-    socket: NativeWebSocket,
-    listener: owned<() => void>
-): NativeWebSocketListener;
-declare function nativeWebSocketOnMessage(
-    socket: NativeWebSocket,
-    listener: owned<(isText: boolean, text: string, bytes: Slice<uint8>) => void>
-): NativeWebSocketListener;
-declare function nativeWebSocketOnError(
-    socket: NativeWebSocket,
-    listener: owned<(message: string) => void>
-): NativeWebSocketListener;
-declare function nativeWebSocketOnClose(
-    socket: NativeWebSocket,
-    listener: owned<(code: int32, reason: string, wasClean: boolean) => void>
-): NativeWebSocketListener;
-declare function nativeWebSocketRemove(listener: NativeWebSocketListener): void;
+function nativeWebSocketReadyState(socket: NativeWebSocket): uint8 {
+    return uint8From(jsNativeWebSocketReadyState(socket));
+}
+function nativeWebSocketBufferedAmount(socket: NativeWebSocket): int64 {
+    return int64From(jsNativeWebSocketBufferedAmount(socket));
+}
+
+function nativeWebSocketCloseWithCode(socket: NativeWebSocket, code: int32, reason: string): void {
+    jsNativeWebSocketCloseWithCode(socket, float64(code), reason);
+}
+
+function nativeWebSocketOnClose(socket: NativeWebSocket, listener: owned<(code: int32, reason: string, wasClean: boolean) => void>): NativeWebSocketListener {
+    return jsNativeWebSocketOnClose(socket, (code, reason, wasClean) => listener(int32From(code), reason, wasClean));
+}
 
 export class WebSocketMessage {
     readonly data: string | uint8[];

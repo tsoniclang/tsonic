@@ -1,3 +1,57 @@
+import { int64From } from "common:numbers/exact";
+import {
+    HostNativeReadResult_Object,
+    HostPipeFlags,
+    NativePipeAbort,
+    NativeTransformStream,
+    NativeWritableStream,
+    nativeCompressionStreamCreate,
+    nativeCreatePipeAbort,
+    nativeDecompressionStreamCreate,
+    nativePipeAbortAbort,
+    nativePipeThrough,
+    nativePipeTo as jsNativePipeTo,
+    nativeReadableControllerClose,
+    nativeReadableControllerDesiredSize as jsNativeReadableControllerDesiredSize,
+    nativeReadableControllerEnqueue,
+    nativeReadableControllerError,
+    nativeReadableStreamCancel,
+    nativeReadableStreamCreate,
+    nativeReadableStreamCreateWithStrategy as jsNativeReadableStreamCreateWithStrategy,
+    nativeReadableStreamEmpty,
+    nativeReadableStreamFromBytes,
+    nativeReadableStreamGetReader,
+    nativeReadableStreamLocked,
+    nativeReadableStreamTee,
+    nativeReaderCancel,
+    nativeReaderClosed,
+    nativeReaderRead as jsNativeReaderRead,
+    nativeReaderReleaseLock,
+    nativeTransformControllerDesiredSize as jsNativeTransformControllerDesiredSize,
+    nativeTransformControllerEnqueue,
+    nativeTransformControllerError,
+    nativeTransformControllerTerminate,
+    nativeTransformReadable,
+    nativeTransformStreamCreate,
+    nativeTransformStreamCreateWithStrategies as jsNativeTransformStreamCreateWithStrategies,
+    nativeTransformWritable,
+    nativeWritableControllerError,
+    nativeWritableControllerSignal,
+    nativeWritableStreamAbort,
+    nativeWritableStreamClose,
+    nativeWritableStreamCreate,
+    nativeWritableStreamCreateWithStrategy as jsNativeWritableStreamCreateWithStrategy,
+    nativeWritableStreamEmpty,
+    nativeWritableStreamGetWriter,
+    nativeWritableStreamLocked,
+    nativeWriterAbort,
+    nativeWriterClose,
+    nativeWriterClosed,
+    nativeWriterDesiredSize as jsNativeWriterDesiredSize,
+    nativeWriterReady,
+    nativeWriterReleaseLock,
+    nativeWriterWrite
+} from "./streams/host.js";
 // Owns the byte-oriented web stream globals and their thin native bridge.
 import { AbortSignal } from "./abort";
 import { EventSubscription } from "./subscriptions/handle";
@@ -22,10 +76,6 @@ export {
     WritableStreamSink, TransformStreamTransformer
 } from "./streams/model";
 
-declare class NativeWritableStream implements ImplicitlyCopyable {}
-declare class NativeTransformStream implements ImplicitlyCopyable {}
-declare class NativePipeAbort implements ImplicitlyCopyable {}
-
 type NativeReadResult = { done: boolean, value: uint8[] | null };
 type ReadStart = (controller: NativeReadableStreamDefaultController) => Task<void>;
 type ReadCancel = (reason: string) => Task<void>;
@@ -42,74 +92,44 @@ type TransformStart = (controller: NativeTransformStreamDefaultController) => Ta
 type TransformTransform = (chunk: owned<uint8[]>, controller: NativeTransformStreamDefaultController) => Task<void>;
 type TransformFlush = (controller: NativeTransformStreamDefaultController) => Task<void>;
 
-declare function nativeReadableStreamEmpty(): NativeReadableStream;
-declare function nativeReadableStreamCreate(
-    start: owned<ReadStart | null>, pull: owned<ReadStart | null>, cancel: owned<ReadCancel | null>
-): NativeReadableStream;
-declare function nativeReadableStreamCreateWithStrategy(
-    start: owned<ReadStart | null>, pull: owned<ReadStart | null>, cancel: owned<ReadCancel | null>, highWaterMark: int64
-): NativeReadableStream;
+function nativeReadableStreamCreateWithStrategy(start: owned<ReadStart | null>, pull: owned<ReadStart | null>, cancel: owned<ReadCancel | null>, highWaterMark: int64): NativeReadableStream {
+    return jsNativeReadableStreamCreateWithStrategy(start, pull, cancel, `${highWaterMark}`);
+}
 declare function nativeReadableStreamFromSequence(source: owned<AsyncSequence<uint8[]>>): NativeReadableStream;
-declare function nativeReadableStreamFromBytes(data: owned<uint8[]>): NativeReadableStream;
+
 declare function nativeReadableStreamValues(stream: NativeReadableStream): AsyncSequence<uint8[]>;
-declare function nativeReadableStreamGetReader(stream: NativeReadableStream): NativeReadableStreamDefaultReader;
-declare function nativeReadableStreamLocked(stream: NativeReadableStream): boolean;
-declare function nativeReadableStreamCancel(stream: NativeReadableStream, reason: string): Task<void>;
-declare function nativeReadableStreamTee(stream: NativeReadableStream): NativeReadableStream[];
-declare function nativeReadableControllerEnqueue(controller: NativeReadableStreamDefaultController, chunk: owned<uint8[]>): void;
-declare function nativeReadableControllerClose(controller: NativeReadableStreamDefaultController): void;
-declare function nativeReadableControllerError(controller: NativeReadableStreamDefaultController, message: string): void;
-declare function nativeReadableControllerDesiredSize(controller: NativeReadableStreamDefaultController): int64 | null;
-declare function nativeReaderRead(reader: NativeReadableStreamDefaultReader): Task<NativeReadResult>;
-declare function nativeReaderCancel(reader: NativeReadableStreamDefaultReader, reason: string): Task<void>;
-declare function nativeReaderReleaseLock(reader: NativeReadableStreamDefaultReader): void;
-declare function nativeReaderClosed(reader: NativeReadableStreamDefaultReader): Task<void>;
-declare function nativeWritableStreamEmpty(): NativeWritableStream;
-declare function nativeWritableStreamCreate(
-    write: owned<WriteFn | null>, close: owned<CloseFn | null>, abort: owned<AbortFn | null>
-): NativeWritableStream;
-declare function nativeWritableStreamCreateWithStrategy(
-    write: owned<WriteFn | null>, close: owned<CloseFn | null>, abort: owned<AbortFn | null>, highWaterMark: int64
-): NativeWritableStream;
-declare function nativeWritableStreamGetWriter(stream: NativeWritableStream): NativeWritableStreamDefaultWriter;
-declare function nativeWritableStreamLocked(stream: NativeWritableStream): boolean;
-declare function nativeWritableStreamAbort(stream: NativeWritableStream, reason: string): Task<void>;
-declare function nativeWritableStreamClose(stream: NativeWritableStream): Task<void>;
-declare function nativeWritableControllerError(controller: NativeWritableStreamDefaultController, message: string): void;
-declare function nativeWritableControllerSignal(controller: NativeWritableStreamDefaultController): NativeAbortSignal;
-declare function nativeWriterWrite(writer: NativeWritableStreamDefaultWriter, chunk: owned<uint8[]>): Task<void>;
-declare function nativeWriterClose(writer: NativeWritableStreamDefaultWriter): Task<void>;
-declare function nativeWriterAbort(writer: NativeWritableStreamDefaultWriter, reason: string): Task<void>;
-declare function nativeWriterReleaseLock(writer: NativeWritableStreamDefaultWriter): void;
-declare function nativeWriterClosed(writer: NativeWritableStreamDefaultWriter): Task<void>;
-declare function nativeWriterReady(writer: NativeWritableStreamDefaultWriter): Task<void>;
-declare function nativeWriterDesiredSize(writer: NativeWritableStreamDefaultWriter): int64 | null;
-declare function nativeTransformStreamCreate(
-    start: owned<TransformStart | null>, transform: owned<TransformTransform | null>, flush: owned<TransformFlush | null>
-): NativeTransformStream;
-declare function nativeTransformStreamCreateWithStrategies(
-    start: owned<TransformStart | null>, transform: owned<TransformTransform | null>, flush: owned<TransformFlush | null>,
-    writableHighWaterMark: int64, readableHighWaterMark: int64
-): NativeTransformStream;
-declare function nativeTransformReadable(stream: NativeTransformStream): NativeReadableStream;
-declare function nativeTransformWritable(stream: NativeTransformStream): NativeWritableStream;
-declare function nativePipeThrough(source: NativeReadableStream, transform: NativeTransformStream): void;
-declare function nativeTransformControllerEnqueue(controller: NativeTransformStreamDefaultController, chunk: owned<uint8[]>): void;
-declare function nativeTransformControllerTerminate(controller: NativeTransformStreamDefaultController): void;
-declare function nativeTransformControllerError(controller: NativeTransformStreamDefaultController, message: string): void;
-declare function nativeTransformControllerDesiredSize(controller: NativeTransformStreamDefaultController): int64 | null;
-declare function nativeCompressionStreamCreate(format: string): NativeTransformStream;
-declare function nativeDecompressionStreamCreate(format: string): NativeTransformStream;
-declare function nativeCreatePipeAbort(): NativePipeAbort;
-declare function nativePipeAbortAbort(handle: NativePipeAbort, reason: string): void;
+
+function nativeReadableControllerDesiredSize(controller: NativeReadableStreamDefaultController): int64 | null {
+    return readInt64OrNull(jsNativeReadableControllerDesiredSize(controller));
+}
+async function nativeReaderRead(reader: NativeReadableStreamDefaultReader): Task<NativeReadResult> {
+    const result = await jsNativeReaderRead(reader);
+    return readNativeReadResult(result);
+}
+
+function nativeWritableStreamCreateWithStrategy(write: owned<WriteFn | null>, close: owned<CloseFn | null>, abort: owned<AbortFn | null>, highWaterMark: int64): NativeWritableStream {
+    return jsNativeWritableStreamCreateWithStrategy(write, close, abort, `${highWaterMark}`);
+}
+
+function nativeWriterDesiredSize(writer: NativeWritableStreamDefaultWriter): int64 | null {
+    return readInt64OrNull(jsNativeWriterDesiredSize(writer));
+}
+
+function nativeTransformStreamCreateWithStrategies(start: owned<TransformStart | null>, transform: owned<TransformTransform | null>, flush: owned<TransformFlush | null>, writableHighWaterMark: int64, readableHighWaterMark: int64): NativeTransformStream {
+    return jsNativeTransformStreamCreateWithStrategies(start, transform, flush, `${writableHighWaterMark}`, `${readableHighWaterMark}`);
+}
+
+function nativeTransformControllerDesiredSize(controller: NativeTransformStreamDefaultController): int64 | null {
+    return readInt64OrNull(jsNativeTransformControllerDesiredSize(controller));
+}
+
 type PipeFlags = {
     preventClose: boolean, preventAbort: boolean, preventCancel: boolean
 };
 
-declare function nativePipeTo(
-    source: NativeReadableStream, destination: NativeWritableStream,
-    flags: PipeFlags, abortHandle: NativePipeAbort
-): Task<void>;
+function nativePipeTo(source: NativeReadableStream, destination: NativeWritableStream, flags: PipeFlags, abortHandle: NativePipeAbort): Task<void> {
+    return jsNativePipeTo(source, destination, sendPipeFlags(flags), abortHandle);
+}
 
 export class ReadableStreamDefaultController implements Copyable {
     private readonly handle: NativeReadableStreamDefaultController;
@@ -452,4 +472,24 @@ export class DecompressionStream implements Copyable {
     }
     readable(): ReadableStream { return new ReadableStream(nativeTransformReadable(this.handle)); }
     writable(): WritableStream { return new WritableStream(nativeTransformWritable(this.handle)); }
+}
+
+function readInt64OrNull(item: string | null): int64 | null {
+    if (item === null) return null;
+    return int64From(item);
+}
+
+function readNativeReadResult(item: HostNativeReadResult_Object): NativeReadResult {
+    return {
+        done: item.done(),
+        value: item.value()
+    };
+}
+
+function sendPipeFlags(item: PipeFlags): HostPipeFlags {
+    return new HostPipeFlags(
+        item.preventClose,
+        item.preventAbort,
+        item.preventCancel
+    );
 }

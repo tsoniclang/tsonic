@@ -1,5 +1,0 @@
-{
-    "WorkerHandle": { "category": "handle", "identity": true },
-    "MessagePortHandle": { "category": "handle", "identity": true },
-    "BroadcastChannelHandle": { "category": "handle", "identity": true }
-}

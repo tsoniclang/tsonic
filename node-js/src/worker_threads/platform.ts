@@ -1,3 +1,46 @@
+import { int32From } from "common:numbers/exact";
+import type { EnvironmentEntry } from "../process/environment";
+import {
+    HostEnvironmentEntry,
+    HostPortPair_Object,
+    HostWorkerCreateOptions,
+    HostWorkerLimits_Object,
+    HostWorkerStart_Object,
+    channelPost as jsChannelPost,
+    createMessageChannel as jsCreateMessageChannel,
+    createWorker as jsCreateWorker,
+    currentThreadId as jsCurrentThreadId,
+    onWorkerExit as jsOnWorkerExit,
+    portPostMessage as jsPortPostMessage,
+    postWorkerMessage as jsPostWorkerMessage,
+    terminateWorker as jsTerminateWorker,
+    workerResourceLimits as jsWorkerResourceLimits,
+    workerThreadId as jsWorkerThreadId
+} from "./platform-host.js";
+export {
+    channelClose,
+    channelIsClosed,
+    channelName,
+    createBroadcastChannel,
+    mainThread,
+    onChannelMessage,
+    onChannelMessageError,
+    onPortClose,
+    onPortMessage,
+    onPortMessageError,
+    onWorkerError,
+    onWorkerMessage,
+    onWorkerMessageError,
+    onWorkerOnline,
+    parentPortHandle,
+    portClose,
+    portIsClosed,
+    portStart,
+    workerDataPayload,
+    workerRef,
+    workerThreadName,
+    workerUnref
+} from "./platform-host.js";
 import type {
     BroadcastChannelHandle,
     MessagePortHandle,
@@ -8,81 +51,105 @@ import type {
     WorkerLimits
 } from "./native";
 
-export declare function createWorker(filename: string, options: WorkerCreateOptions,
-    execArgv: string[] | null, argv: string[] | null, workerData: string | uint8[] | null
-): WorkerStart;
-export declare function terminateWorker(handle: WorkerHandle): Task<int32>;
-export declare function postWorkerMessage(
-    handle: WorkerHandle,
-    data: string | uint8[],
-    transferPort: MessagePortHandle | null
-): void;
-export declare function onWorkerMessage(
-    handle: WorkerHandle,
-    listener: owned<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void>
-): origins<() => void, listener>;
-export declare function onWorkerMessageError(
-    handle: WorkerHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
-export declare function onWorkerError(
-    handle: WorkerHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
-export declare function onWorkerExit(
-    handle: WorkerHandle,
-    listener: owned<(code: int32) => void>
-): origins<() => void, listener>;
-export declare function onWorkerOnline(
-    handle: WorkerHandle,
-    listener: owned<() => void>
-): origins<() => void, listener>;
-export declare function workerRef(handle: WorkerHandle): void;
-export declare function workerUnref(handle: WorkerHandle): void;
-export declare function workerThreadId(handle: WorkerHandle): int32;
-export declare function workerResourceLimits(handle: WorkerHandle): WorkerLimits;
-export declare function workerThreadName(handle: WorkerHandle): string | null;
+export function createWorker(filename: string, options: WorkerCreateOptions, execArgv: string[] | null, argv: string[] | null, workerData: string | uint8[] | null): WorkerStart {
+    return readWorkerStart(jsCreateWorker(filename, sendWorkerCreateOptions(options), execArgv, argv, workerData));
+}
+export async function terminateWorker(handle: WorkerHandle): Task<int32> {
+    const result = await jsTerminateWorker(handle);
+    return int32From(result);
+}
+export function postWorkerMessage(handle: WorkerHandle, data: string | uint8[], transferPort: MessagePortHandle | null): void {
+    if (typeof data === "string") jsPostWorkerMessage(handle, data, transferPort);
+    else jsPostWorkerMessage(handle, data, transferPort);
+}
 
-export declare function mainThread(): boolean;
-export declare function currentThreadId(): int32;
-export declare function parentPortHandle(): MessagePortHandle | null;
-export declare function workerDataPayload(): string | uint8[] | null;
+export function onWorkerExit(handle: WorkerHandle, listener: owned<(code: int32) => void>): origins<() => void, listener> {
+    return jsOnWorkerExit(handle, (code) => listener(int32From(code)));
+}
 
-export declare function createMessageChannel(): PortPair;
-export declare function portPostMessage(
-    handle: MessagePortHandle,
-    data: string | uint8[],
-    transferPort: MessagePortHandle | null
-): void;
-export declare function portStart(handle: MessagePortHandle): void;
-export declare function portClose(handle: MessagePortHandle): void;
-export declare function portIsClosed(handle: MessagePortHandle): boolean;
-export declare function onPortMessage(
-    handle: MessagePortHandle,
-    listener: owned<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void>
-): origins<() => void, listener>;
-export declare function onPortMessageError(
-    handle: MessagePortHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
-export declare function onPortClose(
-    handle: MessagePortHandle,
-    listener: owned<() => void>
-): origins<() => void, listener>;
+export function workerThreadId(handle: WorkerHandle): int32 {
+    return int32From(jsWorkerThreadId(handle));
+}
+export function workerResourceLimits(handle: WorkerHandle): WorkerLimits {
+    return readWorkerLimits(jsWorkerResourceLimits(handle));
+}
 
-export declare function createBroadcastChannel(name: string): BroadcastChannelHandle;
-export declare function channelPost(
-    handle: BroadcastChannelHandle,
-    data: string | uint8[]
-): void;
-export declare function channelClose(handle: BroadcastChannelHandle): void;
-export declare function channelIsClosed(handle: BroadcastChannelHandle): boolean;
-export declare function channelName(handle: BroadcastChannelHandle): string;
-export declare function onChannelMessage(
-    handle: BroadcastChannelHandle,
-    listener: owned<(message: owned<string | uint8[]>) => void>
-): origins<() => void, listener>;
-export declare function onChannelMessageError(
-    handle: BroadcastChannelHandle,
-    listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
+export function currentThreadId(): int32 {
+    return int32From(jsCurrentThreadId());
+}
+
+export function createMessageChannel(): PortPair {
+    return readPortPair(jsCreateMessageChannel());
+}
+export function portPostMessage(handle: MessagePortHandle, data: string | uint8[], transferPort: MessagePortHandle | null): void {
+    if (typeof data === "string") jsPortPostMessage(handle, data, transferPort);
+    else jsPortPostMessage(handle, data, transferPort);
+}
+
+export function channelPost(handle: BroadcastChannelHandle, data: string | uint8[]): void {
+    if (typeof data === "string") jsChannelPost(handle, data);
+    else jsChannelPost(handle, data);
+}
+
+function sendEnvironmentEntry(item: EnvironmentEntry): HostEnvironmentEntry {
+    return new HostEnvironmentEntry(
+        item.name,
+        item.value
+    );
+}
+
+function sendEnvironmentEntryList(items: EnvironmentEntry[]): HostEnvironmentEntry[] {
+    let result: HostEnvironmentEntry[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(sendEnvironmentEntry(item));
+    return move(result);
+}
+
+function sendEnvironmentEntryListOrNull(item: EnvironmentEntry[] | null): HostEnvironmentEntry[] | null {
+    if (item === null) return null;
+    return sendEnvironmentEntryList(item);
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendWorkerCreateOptions(item: WorkerCreateOptions): HostWorkerCreateOptions {
+    return new HostWorkerCreateOptions(
+        sendEnvironmentEntryListOrNull(item.env),
+        sendUint32OrNull(item.maxOldGenerationSizeMb),
+        sendUint32OrNull(item.maxYoungGenerationSizeMb),
+        sendUint32OrNull(item.codeRangeSizeMb),
+        sendUint32OrNull(item.stackSizeMb),
+        item.stdin,
+        item.stdout,
+        item.stderr,
+        item.name
+    );
+}
+
+function readWorkerStart(item: HostWorkerStart_Object): WorkerStart {
+    return {
+        handle: item.handle(),
+        stdin: item.stdin(),
+        stdout: item.stdout(),
+        stderr: item.stderr()
+    };
+}
+
+function readWorkerLimits(item: HostWorkerLimits_Object): WorkerLimits {
+    return {
+        maxOldGenerationSizeMb: item.maxOldGenerationSizeMb(),
+        maxYoungGenerationSizeMb: item.maxYoungGenerationSizeMb(),
+        codeRangeSizeMb: item.codeRangeSizeMb(),
+        stackSizeMb: item.stackSizeMb()
+    };
+}
+
+function readPortPair(item: HostPortPair_Object): PortPair {
+    return {
+        port1: item.port1(),
+        port2: item.port2()
+    };
+}

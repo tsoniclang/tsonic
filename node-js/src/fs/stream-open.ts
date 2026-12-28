@@ -1,3 +1,8 @@
+import {
+    HostStreamConfig,
+    readStream as jsReadStream,
+    writeStream as jsWriteStream
+} from "./stream-open-host.js";
 import { NativeStream } from "../stream/platform";
 import { StreamOptions, WriteStreamOptions } from "./options";
 import { validateMode, validatePosition } from "./from-node";
@@ -7,8 +12,12 @@ type StreamConfig = {
     highWaterMark: uint32 | null, autoClose: boolean | null
 };
 
-declare function readStream(path: string, options: StreamConfig): NativeStream;
-declare function writeStream(path: string, options: StreamConfig): NativeStream;
+function readStream(path: string, options: StreamConfig): NativeStream {
+    return jsReadStream(path, sendStreamConfig(options));
+}
+function writeStream(path: string, options: StreamConfig): NativeStream {
+    return jsWriteStream(path, sendStreamConfig(options));
+}
 
 export function openReadStream(path: string, flags: string, options: StreamOptions): NativeStream {
     validatePosition(options.start);
@@ -27,4 +36,25 @@ export function openWriteStream(path: string, flags: string, options: WriteStrea
         flags: flags, start: options.start, end: null, mode: mode,
         highWaterMark: options.highWaterMark, autoClose: options.autoClose
     });
+}
+
+function sendInt64OrNull(item: int64 | null): string | null {
+    if (item === null) return null;
+    return `${item}`;
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendStreamConfig(item: StreamConfig): HostStreamConfig {
+    return new HostStreamConfig(
+        item.flags,
+        sendInt64OrNull(item.start),
+        sendInt64OrNull(item.end),
+        sendUint32OrNull(item.mode),
+        sendUint32OrNull(item.highWaterMark),
+        item.autoClose
+    );
 }

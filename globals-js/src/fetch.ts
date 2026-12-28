@@ -1,3 +1,4 @@
+import { nativeFetch } from "./fetch/host.js";
 // Owns fetch and passes on the fetch family public declarations.
 import { FetchInput } from "./fetch/handles";
 import type { AbortSignal } from "./abort";
@@ -14,8 +15,6 @@ export { FormData } from "./fetch/formdata";
 export { Request } from "./fetch/request";
 export { Response } from "./fetch/response";
 export { HeaderEntry, HeaderPair, FormDataEntry, RequestInit, ResponseInit } from "./fetch/model";
-
-declare function nativeFetch(request: NativeRequest, guard: NativeFetchGuard): Task<NativeResponse>;
 
 class PreparedFetch implements Copyable {
     readonly request: NativeRequest;

@@ -1,3 +1,94 @@
+import { uint32From } from "common:numbers/exact";
+import {
+    HostAddressFields_Object,
+    HostHttpIncomingFields_Object,
+    HostHttpOutgoingFields_Object,
+    HostHttpServerFields_Object,
+    HostHttpStatusCodeEntry_Object,
+    HostRequestFields,
+    NativeAgent,
+    createRequestNative as jsCreateRequestNative,
+    createServerNative as jsCreateServerNative,
+    headerNames,
+    headerValues,
+    listenServer as jsListenServer,
+    messageStream,
+    onRequestInformation as jsOnRequestInformation,
+    outgoing,
+    readIncomingFields as jsReadIncomingFields,
+    readOutgoingFields as jsReadOutgoingFields,
+    readServerFields as jsReadServerFields,
+    responseStatusCode as jsResponseStatusCode,
+    serverAddressFields as jsServerAddressFields,
+    setResponseStatusCode as jsSetResponseStatusCode,
+    setServerHeadersTimeout as jsSetServerHeadersTimeout,
+    setServerKeepAliveTimeout as jsSetServerKeepAliveTimeout,
+    setServerMaxHeadersCount as jsSetServerMaxHeadersCount,
+    setServerMaxRequestsPerSocket as jsSetServerMaxRequestsPerSocket,
+    setServerRequestTimeout as jsSetServerRequestTimeout,
+    setServerTimeout as jsSetServerTimeout,
+    statusCodesNative as jsStatusCodesNative,
+    writeHead as jsWriteHead
+} from "./handles-host.js";
+export {
+    NativeAgent,
+    ServerHandle,
+    abortRequest,
+    addTrailers,
+    appendOutgoingHeader,
+    closeServer,
+    destroyDuplex,
+    destroyIncoming,
+    destroyRequest,
+    destroyResponse,
+    duplexStream,
+    emitRequestError,
+    emitServerError,
+    endOutgoing,
+    finishFailedRequest,
+    finishedMessage,
+    finishedOutgoing,
+    globalAgentInstance,
+    guardResponse,
+    guardServer,
+    headerNames,
+    headerValues,
+    methodsNative,
+    observeRequest,
+    observeServer,
+    onCheckContinue,
+    onCheckExpectation,
+    onClientError,
+    onConnect,
+    onListening,
+    onMessageAborted,
+    onMessageClose,
+    onMessageError,
+    onMessageTimeout,
+    onRequest,
+    onRequestAbort,
+    onRequestClose,
+    onRequestError,
+    onRequestResponse,
+    onRequestTimeout,
+    onRequestUpgrade,
+    onResponseClose,
+    onResponseError,
+    onResponseFinish,
+    onResponseTimeout,
+    onServerClose,
+    onServerError,
+    onServerTimeout,
+    onUpgrade,
+    outgoing,
+    outgoingHeaderValues,
+    removeOutgoingHeader,
+    requestUrlNative,
+    sendBytes,
+    sendText,
+    setOutgoingHeader,
+    writeEarlyHints
+} from "./handles-host.js";
 import type { ListenerGroup } from "../events/transport";
 import type {
     Server as NodeServer,
@@ -30,14 +121,6 @@ export type HttpServerFields = {
     maxHeadersCount: uint32,
     maxRequestsPerSocket: uint32
 };
-
-export declare class ServerHandle implements ImplicitlyCopyable {
-    holdListeners(): ListenerGroup;
-    constructor(server: NodeServer);
-    native(): NodeServer;
-    isOpen(): boolean;
-    wasClosed(): boolean;
-}
 
 export class IncomingMessageHandle implements Copyable {
     readonly reader: StreamReader;
@@ -84,97 +167,148 @@ type RequestFields = {
     timeout: uint32 | null,
     setHost: boolean | null
 };
-export declare function observeRequest(source: NodeClientRequest, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-export declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-export declare class NativeAgent implements ImplicitlyCopyable {
-    destroy(): void;
-}
 
 export class AgentSlot {
     value: NativeAgent;
     constructor(value: NativeAgent) { this.value = value; }
 }
 
-export declare function globalAgentInstance(): NativeAgent;
-export declare function methodsNative(): string[];
-export declare function statusCodesNative(): HttpStatusCodeEntry[];
+export function statusCodesNative(): HttpStatusCodeEntry[] {
+    return readHttpStatusCodeEntryList(jsStatusCodesNative());
+}
 
-export declare function createServerNative(keepAliveTimeout: uint32 | null, headersTimeout: uint32 | null, requestTimeout: uint32 | null): NodeServer;
-export declare function readServerFields(server: NodeServer): HttpServerFields;
-export declare function serverAddressFields(server: NodeServer): AddressFields | null;
-export declare function setServerKeepAliveTimeout(server: NodeServer, value: uint32): void;
-export declare function setServerHeadersTimeout(server: NodeServer, value: uint32): void;
-export declare function setServerRequestTimeout(server: NodeServer, value: uint32): void;
-export declare function setServerTimeout(server: NodeServer, value: uint32): void;
-export declare function setServerMaxHeadersCount(server: NodeServer, value: uint32): void;
-export declare function setServerMaxRequestsPerSocket(server: NodeServer, value: uint32): void;
-export declare function listenServer(server: NodeServer, port: uint32, host: string | null): Task<void>;
-export declare function closeServer(server: NodeServer): Task<void>;
-export declare function guardServer(server: NodeServer): void;
-export declare function emitServerError(server: NodeServer, error: Error): void;
+export function createServerNative(keepAliveTimeout: uint32 | null, headersTimeout: uint32 | null, requestTimeout: uint32 | null): NodeServer {
+    return jsCreateServerNative(sendUint32OrNull(keepAliveTimeout), sendUint32OrNull(headersTimeout), sendUint32OrNull(requestTimeout));
+}
+export function readServerFields(server: NodeServer): HttpServerFields {
+    return readHttpServerFields(jsReadServerFields(server));
+}
+export function serverAddressFields(server: NodeServer): AddressFields | null {
+    return readAddressFieldsOrNull(jsServerAddressFields(server));
+}
+export function setServerKeepAliveTimeout(server: NodeServer, value: uint32): void {
+    jsSetServerKeepAliveTimeout(server, float64(value));
+}
+export function setServerHeadersTimeout(server: NodeServer, value: uint32): void {
+    jsSetServerHeadersTimeout(server, float64(value));
+}
+export function setServerRequestTimeout(server: NodeServer, value: uint32): void {
+    jsSetServerRequestTimeout(server, float64(value));
+}
+export function setServerTimeout(server: NodeServer, value: uint32): void {
+    jsSetServerTimeout(server, float64(value));
+}
+export function setServerMaxHeadersCount(server: NodeServer, value: uint32): void {
+    jsSetServerMaxHeadersCount(server, float64(value));
+}
+export function setServerMaxRequestsPerSocket(server: NodeServer, value: uint32): void {
+    jsSetServerMaxRequestsPerSocket(server, float64(value));
+}
+export function listenServer(server: NodeServer, port: uint32, host: string | null): Task<void> {
+    return jsListenServer(server, float64(port), host);
+}
 
-export declare function onRequest(server: NodeServer, sink: owned<(request: NodeIncomingMessage, response: NodeServerResponse) => void>): origins<() => void, sink>;
-export declare function onCheckContinue(server: NodeServer, sink: owned<(request: NodeIncomingMessage, response: NodeServerResponse) => void>): origins<() => void, sink>;
-export declare function onCheckExpectation(server: NodeServer, sink: owned<(request: NodeIncomingMessage, response: NodeServerResponse) => void>): origins<() => void, sink>;
-export declare function onUpgrade(server: NodeServer, sink: owned<(request: NodeIncomingMessage, socket: NodeDuplex, head: owned<uint8[]>) => void>): origins<() => void, sink>;
-export declare function onConnect(server: NodeServer, sink: owned<(request: NodeIncomingMessage, socket: NodeDuplex, head: owned<uint8[]>) => void>): origins<() => void, sink>;
-export declare function onClientError(server: NodeServer, sink: owned<(error: Error, socket: NodeDuplex) => void>): origins<() => void, sink>;
-export declare function onServerError(server: NodeServer, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-export declare function onListening(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onServerTimeout(server: NodeServer, sink: owned<(socket: NodeDuplex) => void>): origins<() => void, sink>;
-export declare function onServerClose(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
+export function readIncomingFields(message: NodeIncomingMessage): HttpIncomingFields {
+    return readHttpIncomingFields(jsReadIncomingFields(message));
+}
 
-export declare function readIncomingFields(message: NodeIncomingMessage): HttpIncomingFields;
-export declare function headerNames(message: NodeIncomingMessage, trailers: boolean): string[];
-export declare function headerValues(message: NodeIncomingMessage, trailers: boolean, name: string): string[];
-export declare function outgoing(message: NodeClientRequest): NodeOutgoingMessage;
-export declare function outgoing(message: NodeServerResponse): NodeOutgoingMessage;
-export declare function setOutgoingHeader(message: NodeOutgoingMessage, name: string, values: string[]): void;
-export declare function appendOutgoingHeader(message: NodeOutgoingMessage, name: string, value: string): void;
-export declare function removeOutgoingHeader(message: NodeOutgoingMessage, name: string): void;
-export declare function outgoingHeaderValues(message: NodeOutgoingMessage, name: string): string[];
-export declare function writeHead(response: NodeServerResponse, statusCode: uint32, names: string[], values: string[][]): void;
-export declare function writeEarlyHints(response: NodeServerResponse, names: string[], values: string[][]): void;
-export declare function addTrailers(message: NodeOutgoingMessage, names: string[], values: string[][]): void;
-export declare function readOutgoingFields(message: NodeOutgoingMessage): HttpOutgoingFields;
-export declare function responseStatusCode(response: NodeServerResponse): uint32;
-export declare function setResponseStatusCode(response: NodeServerResponse, value: uint32): void;
-export declare function guardResponse(response: NodeServerResponse): void;
-export declare function destroyIncoming(message: NodeIncomingMessage): void;
-export declare function finishFailedRequest(response: NodeServerResponse): void;
-export declare function destroyResponse(response: NodeServerResponse): void;
-declare function messageStream(message: NodeIncomingMessage): NativeStream;
-export declare function finishedMessage(message: NodeIncomingMessage): Task<void>;
-export declare function onMessageAborted(message: NodeIncomingMessage, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onMessageTimeout(message: NodeIncomingMessage, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onMessageError(message: NodeIncomingMessage, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-export declare function onMessageClose(message: NodeIncomingMessage, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onResponseFinish(response: NodeServerResponse, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onResponseTimeout(response: NodeServerResponse, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onResponseError(response: NodeServerResponse, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-export declare function onResponseClose(response: NodeServerResponse, sink: owned<() => void>): origins<() => void, sink>;
+export function writeHead(response: NodeServerResponse, statusCode: uint32, names: string[], values: string[][]): void {
+    jsWriteHead(response, float64(statusCode), names, values);
+}
 
-export declare function createRequestNative(
-    fields: RequestFields,
-    headerNames: string[],
-    headerValues: string[][],
-    agent: NativeAgent
-): NodeClientRequest;
-export declare function requestUrlNative(url: string, method: string | null): NodeClientRequest;
-export declare function destroyRequest(request: NodeClientRequest): void;
-export declare function abortRequest(request: NodeClientRequest): boolean;
-export declare function emitRequestError(request: NodeClientRequest, error: Error): void;
-export declare function onRequestResponse(request: NodeClientRequest, sink: owned<(response: NodeIncomingMessage) => void>): origins<() => void, sink>;
-export declare function onRequestInformation(request: NodeClientRequest, sink: owned<(statusCode: uint32, names: string[], values: string[][]) => void>): origins<() => void, sink>;
-export declare function onRequestUpgrade(request: NodeClientRequest, sink: owned<(response: NodeIncomingMessage, socket: NodeDuplex, head: owned<uint8[]>) => void>): origins<() => void, sink>;
-export declare function onRequestTimeout(request: NodeClientRequest, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onRequestAbort(request: NodeClientRequest, sink: owned<() => void>): origins<() => void, sink>;
-export declare function onRequestError(request: NodeClientRequest, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-export declare function onRequestClose(request: NodeClientRequest, sink: owned<() => void>): origins<() => void, sink>;
+export function readOutgoingFields(message: NodeOutgoingMessage): HttpOutgoingFields {
+    return readHttpOutgoingFields(jsReadOutgoingFields(message));
+}
+export function responseStatusCode(response: NodeServerResponse): uint32 {
+    return uint32From(jsResponseStatusCode(response));
+}
+export function setResponseStatusCode(response: NodeServerResponse, value: uint32): void {
+    jsSetResponseStatusCode(response, float64(value));
+}
 
-export declare function duplexStream(socket: NodeDuplex): NativeStream;
-export declare function destroyDuplex(socket: NodeDuplex): void;
-export declare function sendBytes(stream: NodeOutgoingMessage, data: owned<uint8[]>, end: boolean): Task<void>;
-export declare function sendText(stream: NodeOutgoingMessage, data: string, end: boolean): Task<void>;
-export declare function endOutgoing(stream: NodeOutgoingMessage): Task<void>;
-export declare function finishedOutgoing(stream: NodeOutgoingMessage): Task<void>;
+export function createRequestNative(fields: RequestFields, headerNames: string[], headerValues: string[][], agent: NativeAgent): NodeClientRequest {
+    return jsCreateRequestNative(sendRequestFields(fields), headerNames, headerValues, agent);
+}
+
+export function onRequestInformation(request: NodeClientRequest, sink: owned<(statusCode: uint32, names: string[], values: string[][]) => void>): origins<() => void, sink> {
+    return jsOnRequestInformation(request, (statusCode, names, values) => sink(uint32From(statusCode), names, values));
+}
+
+function readHttpStatusCodeEntry(item: HostHttpStatusCodeEntry_Object): HttpStatusCodeEntry {
+    return {
+        code: uint32From(item.code()),
+        message: item.message()
+    };
+}
+
+function readHttpStatusCodeEntryList(items: HostHttpStatusCodeEntry_Object[]): HttpStatusCodeEntry[] {
+    let result: HttpStatusCodeEntry[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readHttpStatusCodeEntry(item));
+    return move(result);
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function readHttpServerFields(item: HostHttpServerFields_Object): HttpServerFields {
+    return {
+        keepAliveTimeout: uint32From(item.keepAliveTimeout()),
+        headersTimeout: uint32From(item.headersTimeout()),
+        requestTimeout: uint32From(item.requestTimeout()),
+        timeout: uint32From(item.timeout()),
+        maxHeadersCount: uint32From(item.maxHeadersCount()),
+        maxRequestsPerSocket: uint32From(item.maxRequestsPerSocket())
+    };
+}
+
+function readAddressFields(item: HostAddressFields_Object): AddressFields {
+    return {
+        address: item.address(),
+        family: item.family(),
+        port: uint32From(item.port())
+    };
+}
+
+function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
+    if (item === null) return null;
+    return readAddressFields(item);
+}
+
+function readUint32OrNull(item: float64 | null): uint32 | null {
+    if (item === null) return null;
+    return uint32From(item);
+}
+
+function readHttpIncomingFields(item: HostHttpIncomingFields_Object): HttpIncomingFields {
+    return {
+        method: item.method(),
+        url: item.url(),
+        statusCode: readUint32OrNull(item.statusCode()),
+        statusMessage: item.statusMessage(),
+        httpVersion: item.httpVersion(),
+        complete: item.complete(),
+        aborted: item.aborted()
+    };
+}
+
+function readHttpOutgoingFields(item: HostHttpOutgoingFields_Object): HttpOutgoingFields {
+    return {
+        headersSent: item.headersSent(),
+        writableEnded: item.writableEnded()
+    };
+}
+
+function sendRequestFields(item: RequestFields): HostRequestFields {
+    return new HostRequestFields(
+        item.hostname,
+        float64(item.port),
+        item.protocol,
+        item.path,
+        item.method,
+        sendUint32OrNull(item.timeout),
+        item.setHost
+    );
+}

@@ -1,3 +1,22 @@
+import { int32From } from "common:numbers/exact";
+import {
+    HostChunkResult_Object,
+    HostHeaderRecord,
+    HostHeaderRecord_Object,
+    HostResponseDetails_Object,
+    nativeResponseCancel,
+    nativeResponseClone,
+    nativeResponseCreate as jsNativeResponseCreate,
+    nativeResponseCreateBytes as jsNativeResponseCreateBytes,
+    nativeResponseDetails as jsNativeResponseDetails,
+    nativeResponseError,
+    nativeResponseHasBody,
+    nativeResponseHeaderPairs as jsNativeResponseHeaderPairs,
+    nativeResponseReadAll,
+    nativeResponseReadChunk as jsNativeResponseReadChunk,
+    nativeResponseRedirect as jsNativeResponseRedirect,
+    nativeResponseUsed
+} from "./response-host.js";
 // Owns Response, its platform handle and its body consumption methods.
 import { ReadableStream } from "../streams";
 import type {
@@ -22,28 +41,32 @@ type ResponseDetails = {
 };
 type ChunkResult = { done: boolean, value: uint8[] | null };
 
-declare function nativeResponseCreate(
-    bodyText: string | null, bodyForm: NativeFormData | null,
-    status: int32, statusText: string, headerPairs: HeaderRecord[] | null
-): NativeResponse;
-declare function nativeResponseCreateBytes(
-    body: Slice<uint8>, status: int32, statusText: string, headerPairs: HeaderRecord[] | null
-): NativeResponse;
+function nativeResponseCreate(bodyText: string | null, bodyForm: NativeFormData | null, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
+    return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText, sendHeaderRecordListOrNull(headerPairs));
+}
+function nativeResponseCreateBytes(body: Slice<uint8>, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
+    return jsNativeResponseCreateBytes(body, float64(status), statusText, sendHeaderRecordListOrNull(headerPairs));
+}
 declare function nativeResponseCreateStream(
     sequence: owned<AsyncSequence<uint8[]>>, blobType: string,
     status: int32, statusText: string, headerPairs: HeaderRecord[] | null
 ): NativeResponse;
-declare function nativeResponseRedirect(url: string, status: int32): NativeResponse;
-declare function nativeResponseError(): NativeResponse;
-declare function nativeResponseDetails(response: NativeResponse): ResponseDetails;
-declare function nativeResponseHeaderPairs(response: NativeResponse): HeaderRecord[];
-declare function nativeResponseUsed(response: NativeResponse): boolean;
-declare function nativeResponseHasBody(response: NativeResponse): boolean;
-declare function nativeResponseClone(response: NativeResponse): NativeResponse;
-declare function nativeResponseReadAll(response: NativeResponse): Task<uint8[]>;
-declare function nativeResponseReadChunk(response: NativeResponse): Task<ChunkResult>;
+function nativeResponseRedirect(url: string, status: int32): NativeResponse {
+    return jsNativeResponseRedirect(url, float64(status));
+}
+
+function nativeResponseDetails(response: NativeResponse): ResponseDetails {
+    return readResponseDetails(jsNativeResponseDetails(response));
+}
+function nativeResponseHeaderPairs(response: NativeResponse): HeaderRecord[] {
+    return readHeaderRecordList(jsNativeResponseHeaderPairs(response));
+}
+
+async function nativeResponseReadChunk(response: NativeResponse): Task<ChunkResult> {
+    const result = await jsNativeResponseReadChunk(response);
+    return readChunkResult(result);
+}
 declare function nativeResponseTakeSequence(response: NativeResponse): AsyncSequence<uint8[]>;
-declare function nativeResponseCancel(response: NativeResponse): void;
 
 function resolveStatus(status: int32 | null): int32 {
     if (status === null) return 200;
@@ -363,4 +386,55 @@ export class Response {
         nativeResponseCancel(this.handle);
         const hold = replace(this.guard, null);
     }
+}
+
+function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
+    return new HostHeaderRecord(
+        item.name,
+        item.value
+    );
+}
+
+function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
+    let result: HostHeaderRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(sendHeaderRecord(item));
+    return move(result);
+}
+
+function sendHeaderRecordListOrNull(item: HeaderRecord[] | null): HostHeaderRecord[] | null {
+    if (item === null) return null;
+    return sendHeaderRecordList(item);
+}
+
+function readResponseDetails(item: HostResponseDetails_Object): ResponseDetails {
+    return {
+        status: int32From(item.status()),
+        statusText: item.statusText(),
+        ok: item.ok(),
+        url: item.url(),
+        redirected: item.redirected(),
+        type: item.type()
+    };
+}
+
+function readHeaderRecord(item: HostHeaderRecord_Object): HeaderRecord {
+    return {
+        name: item.name(),
+        value: item.value()
+    };
+}
+
+function readHeaderRecordList(items: HostHeaderRecord_Object[]): HeaderRecord[] {
+    let result: HeaderRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readHeaderRecord(item));
+    return move(result);
+}
+
+function readChunkResult(item: HostChunkResult_Object): ChunkResult {
+    return {
+        done: item.done(),
+        value: item.value()
+    };
 }

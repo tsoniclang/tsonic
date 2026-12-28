@@ -1,3 +1,22 @@
+import { int64From } from "common:numbers/exact";
+import {
+    HostCopySettings,
+    HostEntryRecord_Object,
+    HostStatFsRecord_Object,
+    HostStatRecord_Object,
+    appendBytesNative,
+    chmodNative as jsChmodNative,
+    cpNative as jsCpNative,
+    lstatNative as jsLstatNative,
+    mkdirNative,
+    readBytesNative,
+    readTextNative,
+    readdirEntriesNative as jsReaddirEntriesNative,
+    readdirNamesNative,
+    statfsNative as jsStatfsNative,
+    utimesNative,
+    writeBytesNative
+} from "./promises-host.js";
 import { toDirents, validateLength, validateMode } from "./from-node";
 import { CopySettings, copySettings, validateTextEncoding, validateTime } from "./options";
 import { RmOptions as NodeRmOptions } from "fs";
@@ -47,23 +66,26 @@ import {
     type StatRecord
 } from "./from-node";
 
-declare function mkdirNative(path: string, recursive: boolean): Task<string | null>;
-declare function readdirNamesNative(path: string, recursive: boolean): Task<string[]>;
-declare function readdirEntriesNative(path: string, recursive: boolean): Task<EntryRecord[]>;
-declare function statfsNative(path: string): Task<StatFsRecord>;
-declare function lstatNative(path: string, throwIfNoEntry: boolean): Task<StatRecord | null>;
-declare function readBytesNative(path: string): Task<uint8[]>;
-declare function writeBytesNative(path: string, data: owned<uint8[]>): Task<void>;
-declare function appendBytesNative(path: string, data: owned<uint8[]>): Task<void>;
-declare function readTextNative(path: string, encoding: string): Task<string>;
-declare function chmodNative(path: string, mode: uint32): Task<void>;
-declare function utimesNative(
-    path: string,
-    follow: boolean,
-    atimeSeconds: float64,
-    mtimeSeconds: float64
-): Task<void>;
-declare function cpNative(from: string, to: string, settings: CopySettings): Task<void>;
+async function readdirEntriesNative(path: string, recursive: boolean): Task<EntryRecord[]> {
+    const result = await jsReaddirEntriesNative(path, recursive);
+    return readEntryRecordList(result);
+}
+async function statfsNative(path: string): Task<StatFsRecord> {
+    const result = await jsStatfsNative(path);
+    return readStatFsRecord(result);
+}
+async function lstatNative(path: string, throwIfNoEntry: boolean): Task<StatRecord | null> {
+    const result = await jsLstatNative(path, throwIfNoEntry);
+    return readStatRecordOrNull(result);
+}
+
+function chmodNative(path: string, mode: uint32): Task<void> {
+    return jsChmodNative(path, float64(mode));
+}
+
+function cpNative(from: string, to: string, settings: CopySettings): Task<void> {
+    return jsCpNative(from, to, sendCopySettings(settings));
+}
 declare function directoryEntries(path: string): AsyncSequence<EntryRecord>;
 declare function globEntries(pattern: string, cwd: string | null, exclude: owned<string[] | null>): AsyncSequence<string>;
 
@@ -309,3 +331,62 @@ async function openTask(
 }
 
 export { watchAsync as watch } from "./watcher";
+
+function readEntryRecord(item: HostEntryRecord_Object): EntryRecord {
+    return {
+        name: item.name(),
+        parentPath: item.parentPath(),
+        file: item.file(),
+        folder: item.folder(),
+        link: item.link(),
+        fifo: item.fifo(),
+        socket: item.socket(),
+        blockDevice: item.blockDevice(),
+        characterDevice: item.characterDevice()
+    };
+}
+
+function readEntryRecordList(items: HostEntryRecord_Object[]): EntryRecord[] {
+    let result: EntryRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readEntryRecord(item));
+    return move(result);
+}
+
+function readStatFsRecord(item: HostStatFsRecord_Object): StatFsRecord {
+    return {
+        type: int64From(item.type()),
+        bsize: int64From(item.bsize()),
+        blocks: int64From(item.blocks()),
+        bfree: int64From(item.bfree()),
+        bavail: int64From(item.bavail()),
+        files: int64From(item.files()),
+        ffree: int64From(item.ffree())
+    };
+}
+
+function readStatRecord(item: HostStatRecord_Object): StatRecord {
+    return {
+        size: item.size(),
+        mtimeMs: item.mtimeMs(),
+        file: item.file(),
+        folder: item.folder(),
+        link: item.link()
+    };
+}
+
+function readStatRecordOrNull(item: HostStatRecord_Object | null): StatRecord | null {
+    if (item === null) return null;
+    return readStatRecord(item);
+}
+
+function sendCopySettings(item: CopySettings): HostCopySettings {
+    return new HostCopySettings(
+        item.recursive,
+        item.dereference,
+        item.force,
+        item.errorOnExist,
+        item.preserveTimestamps,
+        item.verbatimSymlinks
+    );
+}

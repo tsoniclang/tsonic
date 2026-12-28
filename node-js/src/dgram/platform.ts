@@ -1,52 +1,54 @@
+import { uint32From } from "common:numbers/exact";
+import {
+    HostAddressFields_Object,
+    bindNative as jsBindNative,
+    boundFields as jsBoundFields,
+    connectNative as jsConnectNative,
+    createSocketNative as jsCreateSocketNative,
+    emitSocketError,
+    observeSocket,
+    onCloseNative,
+    onConnectNative,
+    onErrorNative,
+    onListeningNative,
+    onMessageNative as jsOnMessageNative,
+    peerFields as jsPeerFields,
+    sendNative as jsSendNative,
+    setTTLNative as jsSetTTLNative
+} from "./platform-host.js";
+export { closeSocket, disconnectNative, membershipNative, setFlagNative } from "./platform-host.js";
 import type { Socket as NodeDgramSocket } from "dgram";
 import { AddressFields } from "../net/addresses";
 import { EventSubscription } from "../events";
 import { RemoteInfo } from "./state";
 
-declare function observeSocket(source: NodeDgramSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-export declare function createSocketNative(
-    family: string,
-    reuseAddr: boolean | null,
-    ipv6Only: boolean | null,
-    recvBufferSize: uint32 | null,
-    sendBufferSize: uint32 | null
-): NodeDgramSocket;
-export declare function bindNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void>;
-export declare function setTTLNative(socket: NodeDgramSocket, ttl: uint32, multicast: boolean): void;
-export declare function setFlagNative(socket: NodeDgramSocket, enabled: boolean, broadcast: boolean): void;
-export declare function membershipNative(socket: NodeDgramSocket, group: string, local: string | null, add: boolean): void;
-export declare function closeSocket(socket: NodeDgramSocket): Task<void>;
-export declare function sendNative(
-    socket: NodeDgramSocket,
-    message: owned<uint8[]>,
-    port: uint32 | null,
-    address: string | null
-): Task<uint32>;
-export declare function connectNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void>;
-export declare function disconnectNative(socket: NodeDgramSocket): void;
-export declare function boundFields(socket: NodeDgramSocket): AddressFields;
-export declare function peerFields(socket: NodeDgramSocket): AddressFields;
-declare function onMessageNative(
-    socket: NodeDgramSocket,
-    sink: owned<(message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32) => void>
-): origins<() => void, sink>;
-declare function onConnectNative(
-    socket: NodeDgramSocket,
-    sink: owned<() => void>
-): origins<() => void, sink>;
-declare function onListeningNative(
-    socket: NodeDgramSocket,
-    sink: owned<() => void>
-): origins<() => void, sink>;
-declare function onErrorNative(
-    socket: NodeDgramSocket,
-    sink: owned<(error: Error) => void>
-): origins<() => void, sink>;
-declare function onCloseNative(
-    socket: NodeDgramSocket,
-    sink: owned<() => void>
-): origins<() => void, sink>;
-declare function emitSocketError(socket: NodeDgramSocket, error: Error): void;
+export function createSocketNative(family: string, reuseAddr: boolean | null, ipv6Only: boolean | null, recvBufferSize: uint32 | null, sendBufferSize: uint32 | null): NodeDgramSocket {
+    return jsCreateSocketNative(family, reuseAddr, ipv6Only, sendUint32OrNull(recvBufferSize), sendUint32OrNull(sendBufferSize));
+}
+export function bindNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void> {
+    return jsBindNative(socket, float64(port), address);
+}
+export function setTTLNative(socket: NodeDgramSocket, ttl: uint32, multicast: boolean): void {
+    jsSetTTLNative(socket, float64(ttl), multicast);
+}
+
+export async function sendNative(socket: NodeDgramSocket, message: owned<uint8[]>, port: uint32 | null, address: string | null): Task<uint32> {
+    const result = await jsSendNative(socket, message, sendUint32OrNull(port), address);
+    return uint32From(result);
+}
+export function connectNative(socket: NodeDgramSocket, port: uint32, address: string | null): Task<void> {
+    return jsConnectNative(socket, float64(port), address);
+}
+
+export function boundFields(socket: NodeDgramSocket): AddressFields {
+    return readAddressFields(jsBoundFields(socket));
+}
+export function peerFields(socket: NodeDgramSocket): AddressFields {
+    return readAddressFields(jsPeerFields(socket));
+}
+function onMessageNative(socket: NodeDgramSocket, sink: owned<(message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32) => void>): origins<() => void, sink> {
+    return jsOnMessageNative(socket, (message, address, family, port, size) => sink(message, address, family, uint32From(port), uint32From(size)));
+}
 
 function messageSink(
     native: NodeDgramSocket,
@@ -118,4 +120,17 @@ export function listenError(socket: NodeDgramSocket, handler: owned<(error: Erro
 export function listenClose(socket: NodeDgramSocket, handler: owned<() => void>): origins<EventSubscription, handler> {
     const remove = onCloseNative(socket, move(handler));
     return new EventSubscription(move(remove));
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function readAddressFields(item: HostAddressFields_Object): AddressFields {
+    return {
+        address: item.address(),
+        family: item.family(),
+        port: uint32From(item.port())
+    };
 }

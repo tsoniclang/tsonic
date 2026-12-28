@@ -3,9 +3,9 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { createServer as listenTcp } from "node:net";
-import { nativeFetch, nativeFetchGuardCreate, nativeFetchGuardCancel, nativeResponseDetails, nativeResponseClone } from "../../../src/fetch.mjs";
+import { nativeFetch, nativeFetchGuardCreate, nativeFetchGuardCancel, nativeResponseDetails, nativeResponseClone } from "../../../src/fetch/host.js";
 import { wrapRequest } from "../../../src/fetch/platform.mjs";
-import { nativeWebSocketCreate } from "../../../src/websocket.mjs";
+import { nativeWebSocketCreate } from "../../../src/websocket/host.js";
 
 const refused = { message: "ERR_TLS_UNAVAILABLE: TLS is not part of the library" };
 const requests = [];

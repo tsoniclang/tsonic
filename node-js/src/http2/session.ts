@@ -1,3 +1,18 @@
+import { uint32From } from "common:numbers/exact";
+import {
+    HostRequestFlags,
+    HostSettingsSnapshot_Object,
+    localSettings as jsLocalSettings,
+    onSessionClose,
+    onSessionError,
+    onSessionGoaway as jsOnSessionGoaway,
+    onSessionSettings as jsOnSessionSettings,
+    onSessionTimeout,
+    remoteSettings as jsRemoteSettings,
+    requestStream as jsRequestStream,
+    sendPing as jsSendPing
+} from "./session-host.js";
+export { closeSession, guardSession } from "./session-host.js";
 import { EventSubscription } from "../events";
 import { SessionPlatform, StreamPlatform } from "./handles";
 import { SettingsSnapshot } from "./options";
@@ -7,23 +22,25 @@ type RequestFlags = {
     exclusive: boolean | null,
     waitForTrailers: boolean | null
 };
-export declare function guardSession(session: SessionPlatform): void;
-export declare function closeSession(session: SessionPlatform): Task<void>;
-export declare function sendPing(session: SessionPlatform, payload: owned<uint8[] | null>): Task<void>;
-export declare function localSettings(session: SessionPlatform): SettingsSnapshot;
-export declare function remoteSettings(session: SessionPlatform): SettingsSnapshot;
-export declare function requestStream(session: SessionPlatform, names: string[], values: string[][], fields: RequestFlags): StreamPlatform;
-declare function onSessionSettings(
-    session: SessionPlatform,
-    sink: owned<(settings: SettingsSnapshot) => void>
-): origins<() => void, sink>;
-declare function onSessionGoaway(
-    session: SessionPlatform,
-    sink: owned<(errorCode: uint32, lastStreamID: uint32, opaqueData: owned<uint8[]>) => void>
-): origins<() => void, sink>;
-declare function onSessionTimeout(session: SessionPlatform, sink: owned<() => void>): origins<() => void, sink>;
-declare function onSessionError(session: SessionPlatform, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-declare function onSessionClose(session: SessionPlatform, sink: owned<() => void>): origins<() => void, sink>;
+
+export function sendPing(session: SessionPlatform, payload: owned<uint8[] | null>): Task<void> {
+    return jsSendPing(session, payload);
+}
+export function localSettings(session: SessionPlatform): SettingsSnapshot {
+    return readSettingsSnapshot(jsLocalSettings(session));
+}
+export function remoteSettings(session: SessionPlatform): SettingsSnapshot {
+    return readSettingsSnapshot(jsRemoteSettings(session));
+}
+export function requestStream(session: SessionPlatform, names: string[], values: string[][], fields: RequestFlags): StreamPlatform {
+    return jsRequestStream(session, names, values, sendRequestFlags(fields));
+}
+function onSessionSettings(session: SessionPlatform, sink: owned<(settings: SettingsSnapshot) => void>): origins<() => void, sink> {
+    return jsOnSessionSettings(session, (settings) => sink(readSettingsSnapshot(settings)));
+}
+function onSessionGoaway(session: SessionPlatform, sink: owned<(errorCode: uint32, lastStreamID: uint32, opaqueData: owned<uint8[]>) => void>): origins<() => void, sink> {
+    return jsOnSessionGoaway(session, (errorCode, lastStreamID, opaqueData) => sink(uint32From(errorCode), uint32From(lastStreamID), opaqueData));
+}
 
 export function subscribeSessionSettings(
     session: SessionPlatform,
@@ -49,4 +66,28 @@ export function subscribeSessionError(session: SessionPlatform, sink: owned<(err
 
 export function subscribeSessionClose(session: SessionPlatform, sink: owned<() => void>): origins<EventSubscription, sink> {
     return new EventSubscription(onSessionClose(session, move(sink)));
+}
+
+function readUint32OrNull(item: float64 | null): uint32 | null {
+    if (item === null) return null;
+    return uint32From(item);
+}
+
+function readSettingsSnapshot(item: HostSettingsSnapshot_Object): SettingsSnapshot {
+    return {
+        headerTableSize: readUint32OrNull(item.headerTableSize()),
+        enablePush: item.enablePush(),
+        maxConcurrentStreams: readUint32OrNull(item.maxConcurrentStreams()),
+        initialWindowSize: readUint32OrNull(item.initialWindowSize()),
+        maxFrameSize: readUint32OrNull(item.maxFrameSize()),
+        maxHeaderListSize: readUint32OrNull(item.maxHeaderListSize())
+    };
+}
+
+function sendRequestFlags(item: RequestFlags): HostRequestFlags {
+    return new HostRequestFlags(
+        item.endStream,
+        item.exclusive,
+        item.waitForTrailers
+    );
 }

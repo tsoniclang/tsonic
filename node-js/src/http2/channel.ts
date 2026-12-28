@@ -1,3 +1,21 @@
+import { uint32From } from "common:numbers/exact";
+import {
+    HostHeaderSnapshot_Object,
+    closeStreamWithCode as jsCloseStreamWithCode,
+    finishedStream,
+    http2Stream,
+    onStreamClose,
+    onStreamError,
+    onStreamResponse as jsOnStreamResponse,
+    onStreamTimeout,
+    onStreamTrailers as jsOnStreamTrailers,
+    onStreamWantTrailers,
+    setStreamTimeout as jsSetStreamTimeout,
+    streamClosed,
+    streamDestroyed,
+    streamId as jsStreamId
+} from "./channel-host.js";
+export { additionalHeaders, respond, sendTrailers } from "./channel-host.js";
 import { EventSubscription } from "../events";
 import {
     NativePort,
@@ -12,22 +30,22 @@ import { StreamPlatform } from "./handles";
 import { StringDecoder } from "../string_decoder";
 import { HeaderSnapshot } from "../http/headers";
 
-declare function http2Stream(stream: StreamPlatform): NativeStream;
-export declare function respond(stream: StreamPlatform, names: string[], values: string[][], endStream: boolean, waitForTrailers: boolean | null): void;
-export declare function additionalHeaders(stream: StreamPlatform, names: string[], values: string[][]): void;
-export declare function sendTrailers(stream: StreamPlatform, names: string[], values: string[][]): void;
-declare function closeStreamWithCode(stream: StreamPlatform, code: uint32): void;
-declare function setStreamTimeout(stream: StreamPlatform, milliseconds: uint32): void;
-declare function streamId(stream: StreamPlatform): uint32;
-declare function streamClosed(stream: StreamPlatform): boolean;
-declare function streamDestroyed(stream: StreamPlatform): boolean;
-declare function finishedStream(stream: StreamPlatform): Task<void>;
-declare function onStreamResponse(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink>;
-declare function onStreamTrailers(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink>;
-declare function onStreamWantTrailers(stream: StreamPlatform, sink: owned<() => void>): origins<() => void, sink>;
-declare function onStreamTimeout(stream: StreamPlatform, sink: owned<() => void>): origins<() => void, sink>;
-declare function onStreamError(stream: StreamPlatform, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-declare function onStreamClose(stream: StreamPlatform, sink: owned<() => void>): origins<() => void, sink>;
+function closeStreamWithCode(stream: StreamPlatform, code: uint32): void {
+    jsCloseStreamWithCode(stream, float64(code));
+}
+function setStreamTimeout(stream: StreamPlatform, milliseconds: uint32): void {
+    jsSetStreamTimeout(stream, float64(milliseconds));
+}
+function streamId(stream: StreamPlatform): uint32 {
+    return uint32From(jsStreamId(stream));
+}
+
+function onStreamResponse(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
+    return jsOnStreamResponse(stream, (headers) => sink(readHeaderSnapshot(headers)));
+}
+function onStreamTrailers(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
+    return jsOnStreamTrailers(stream, (headers) => sink(readHeaderSnapshot(headers)));
+}
 
 async function* streamValues(
     port: owned<NativePort>,
@@ -155,4 +173,11 @@ export function subscribeStreamError(stream: StreamPlatform, sink: owned<(error:
 
 export function subscribeStreamClose(stream: StreamPlatform, sink: owned<() => void>): origins<EventSubscription, sink> {
     return new EventSubscription(onStreamClose(stream, move(sink)));
+}
+
+function readHeaderSnapshot(item: HostHeaderSnapshot_Object): HeaderSnapshot {
+    return {
+        names: item.names(),
+        values: item.values()
+    };
 }

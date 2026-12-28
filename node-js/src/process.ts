@@ -1,3 +1,17 @@
+import { int32From } from "common:numbers/exact";
+import {
+    emitWarningNative,
+    environmentNames,
+    onBeforeExitNative as jsOnBeforeExitNative,
+    onExitNative as jsOnExitNative,
+    onSignalNative,
+    onUncaughtNative,
+    onUnhandledNative,
+    onWarningNative,
+    readEnvironment,
+    removeEnvironment,
+    setEnvironment
+} from "./process/host.js";
 import {
     abort as nodeAbort,
     arch as nodeArch,
@@ -64,17 +78,12 @@ export {
     CpuUsage
 } from "./process/values";
 
-declare function readEnvironment(name: string): string | null;
-declare function environmentNames(): string[];
-declare function setEnvironment(name: string, value: string): void;
-declare function removeEnvironment(name: string): void;
-declare function onExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener>;
-declare function onBeforeExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener>;
-declare function onUncaughtNative(listener: owned<(message: string, code: string) => void>): origins<() => void, listener>;
-declare function onUnhandledNative(listener: owned<(message: string) => void>): origins<() => void, listener>;
-declare function onSignalNative(signal: string, listener: owned<() => void>): origins<() => void, listener>;
-declare function emitWarningNative(warning: string, isError: boolean, type: string | null, code: string | null, detail: string | null): void;
-declare function onWarningNative(listener: owned<(warning: Error, type: string, code: string | null, detail: string | null) => void>): origins<() => void, listener>;
+function onExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener> {
+    return jsOnExitNative((code) => listener(int32From(code)));
+}
+function onBeforeExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener> {
+    return jsOnBeforeExitNative((code) => listener(int32From(code)));
+}
 
 export class ProcessEnv {
     private readonly handle: ProcessEnvHandle;

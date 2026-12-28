@@ -1,3 +1,62 @@
+import { int64From, uint32From } from "common:numbers/exact";
+import {
+    HostCpuSnapshot_Object,
+    HostMemoryUsageSnapshot_Object,
+    HostResourceUsageSnapshot_Object,
+    HostVersionPair_Object,
+    clearLine as jsClearLine,
+    colorDepth as jsColorDepth,
+    cpuUsageDiffSnapshot as jsCpuUsageDiffSnapshot,
+    cpuUsageSnapshot as jsCpuUsageSnapshot,
+    cursorTo as jsCursorTo,
+    getUserId as jsGetUserId,
+    hasColors as jsHasColors,
+    hrtimeNanoseconds as jsHrtimeNanoseconds,
+    initGroups as jsInitGroups,
+    killProcess as jsKillProcess,
+    memoryUsageSnapshot as jsMemoryUsageSnapshot,
+    moveCursor as jsMoveCursor,
+    resourceUsageSnapshot as jsResourceUsageSnapshot,
+    setGroupIds as jsSetGroupIds,
+    setUserId as jsSetUserId,
+    threadCpuUsageDiffSnapshot as jsThreadCpuUsageDiffSnapshot,
+    threadCpuUsageSnapshot as jsThreadCpuUsageSnapshot,
+    versionsSnapshot as jsVersionsSnapshot,
+    writeExitCode as jsWriteExitCode,
+    writeUmask as jsWriteUmask
+} from "./native-host.js";
+export {
+    ProcessEnvHandle,
+    ReadStreamHandle,
+    availableMemoryBytes,
+    clearScreenDown,
+    constrainedMemoryBytes,
+    getGroupIds,
+    onInputError,
+    onOutputDrain,
+    onOutputError,
+    onOutputResize,
+    processReleaseName,
+    readExitCode,
+    readTitle,
+    readUmask,
+    setGroupNames,
+    setStdinRawMode,
+    signalSupported,
+    stderrColumns,
+    stderrIsTTY,
+    stderrRows,
+    stderrStream,
+    stdinIsRaw,
+    stdinIsTTY,
+    stdoutColumns,
+    stdoutIsTTY,
+    stdoutRows,
+    stdoutStream,
+    writeError,
+    writeOut,
+    writeTitle
+} from "./native-host.js";
 import type { NativeStream } from "../stream/platform";
 
 export type MemoryUsageSnapshot = {
@@ -37,70 +96,80 @@ export type VersionPair = {
     value: string
 };
 
-export declare class ProcessEnvHandle implements ImplicitlyCopyable {
-    constructor();
+export function hrtimeNanoseconds(): int64 {
+    return int64From(jsHrtimeNanoseconds());
+}
+export function memoryUsageSnapshot(): MemoryUsageSnapshot {
+    return readMemoryUsageSnapshot(jsMemoryUsageSnapshot());
+}
+export function cpuUsageSnapshot(): CpuSnapshot {
+    return readCpuSnapshot(jsCpuUsageSnapshot());
+}
+export function cpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot {
+    return readCpuSnapshot(jsCpuUsageDiffSnapshot(`${user}`, `${system}`));
+}
+export function threadCpuUsageSnapshot(): CpuSnapshot {
+    return readCpuSnapshot(jsThreadCpuUsageSnapshot());
+}
+export function threadCpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot {
+    return readCpuSnapshot(jsThreadCpuUsageDiffSnapshot(`${user}`, `${system}`));
+}
+export function resourceUsageSnapshot(): ResourceUsageSnapshot {
+    return readResourceUsageSnapshot(jsResourceUsageSnapshot());
 }
 
-export declare class ReadStreamHandle implements ImplicitlyCopyable {
-    constructor();
-    stream(): NativeStream;
-    decodeWrite(data: Slice<uint8>): string;
-    decodeEnd(): string;
+export function versionsSnapshot(): VersionPair[] {
+    return readVersionPairList(jsVersionsSnapshot());
 }
 
-export declare function stdoutStream(): NativeStream;
-export declare function stderrStream(): NativeStream;
-export declare function stdinIsRaw(): boolean;
-export declare function setStdinRawMode(enabled: boolean): void;
-export declare function signalSupported(signal: string, child: boolean): boolean;
-export declare function writeOut(text: string): void;
-export declare function writeError(text: string): void;
-export declare function stdoutIsTTY(): boolean;
-export declare function stderrIsTTY(): boolean;
-export declare function stdoutColumns(): float64 | null;
-export declare function stdoutRows(): float64 | null;
-export declare function stderrColumns(): float64 | null;
-export declare function stderrRows(): float64 | null;
-export declare function stdinIsTTY(): boolean;
+export function writeExitCode(value: int32 | null): void {
+    jsWriteExitCode(sendInt32OrNull(value));
+}
 
-export declare function onOutputError(isError: boolean, listener: owned<(error: Error) => void>): origins<() => void, listener>;
-export declare function onOutputDrain(isError: boolean, listener: owned<() => void>): origins<() => void, listener>;
-export declare function onOutputResize(isError: boolean, listener: owned<() => void>): origins<() => void, listener>;
-export declare function onInputError(listener: owned<(error: Error) => void>): origins<() => void, listener>;
+export function writeUmask(mask: uint32): float64 {
+    return jsWriteUmask(float64(mask));
+}
+export function killProcess(pid: int32, signal: string): boolean {
+    return jsKillProcess(float64(pid), signal);
+}
 
-export declare function processReleaseName(): string;
-export declare function hrtimeNanoseconds(): int64;
-export declare function memoryUsageSnapshot(): MemoryUsageSnapshot;
-export declare function cpuUsageSnapshot(): CpuSnapshot;
-export declare function cpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot;
-export declare function threadCpuUsageSnapshot(): CpuSnapshot;
-export declare function threadCpuUsageDiffSnapshot(user: int64, system: int64): CpuSnapshot;
-export declare function resourceUsageSnapshot(): ResourceUsageSnapshot;
-export declare function availableMemoryBytes(): float64;
-export declare function constrainedMemoryBytes(): float64;
-export declare function versionsSnapshot(): VersionPair[];
+export function getUserId(kind: int32): float64 {
+    return jsGetUserId(float64(kind));
+}
+export function setUserId(kind: int32, isName: boolean, id: uint32, name: string): void {
+    jsSetUserId(float64(kind), isName, float64(id), name);
+}
 
-export declare function readExitCode(): float64 | null;
-export declare function writeExitCode(value: int32 | null): void;
-export declare function readTitle(): string;
-export declare function writeTitle(title: string): void;
-export declare function readUmask(): float64;
-export declare function writeUmask(mask: uint32): float64;
-export declare function killProcess(pid: int32, signal: string): boolean;
+export function setGroupIds(ids: uint32[]): void {
+    let numbers: float64[] = [];
+    for (const id of ids) numbers.add(float64(id));
+    jsSetGroupIds(numbers);
+}
 
-export declare function getUserId(kind: int32): float64;
-export declare function setUserId(kind: int32, isName: boolean, id: uint32, name: string): void;
-export declare function getGroupIds(): float64[];
-export declare function setGroupIds(ids: uint32[]): void;
-export declare function setGroupNames(names: string[]): void;
-export declare function initGroups(user: string | uint32, group: string | uint32): void;
+export function initGroups(user: string | uint32, group: string | uint32): void {
+    if (typeof user === "string") {
+        if (typeof group === "string") jsInitGroups(user, group);
+        else jsInitGroups(user, float64(group));
+    } else if (typeof group === "string") jsInitGroups(float64(user), group);
+    else jsInitGroups(float64(user), float64(group));
+}
 
-export declare function colorDepth(error: boolean): uint32;
-export declare function hasColors(error: boolean, count: uint32 | null): boolean;
-export declare function clearLine(error: boolean, direction: int32): boolean;
-export declare function clearScreenDown(error: boolean): boolean;
-export declare function cursorTo(error: boolean, x: int32, y: int32 | null): boolean;
-export declare function moveCursor(error: boolean, dx: int32, dy: int32): boolean;
+export function colorDepth(error: boolean): uint32 {
+    return uint32From(jsColorDepth(error));
+}
+export function hasColors(error: boolean, count: uint32 | null): boolean {
+    return jsHasColors(error, sendUint32OrNull(count));
+}
+export function clearLine(error: boolean, direction: int32): boolean {
+    return jsClearLine(error, float64(direction));
+}
+
+export function cursorTo(error: boolean, x: int32, y: int32 | null): boolean {
+    return jsCursorTo(error, float64(x), sendInt32OrNull(y));
+}
+export function moveCursor(error: boolean, dx: int32, dy: int32): boolean {
+    return jsMoveCursor(error, float64(dx), float64(dy));
+}
 
 export function toInt32Value(value: float64, message: string): int32 {
     if (!(value >= -2147483648.0 && value <= 2147483647.0)) {
@@ -144,4 +213,66 @@ export function toNonNegativeInt64(value: float64, message: string): int64 {
         throw new Error(message);
     }
     return converted;
+}
+
+function readMemoryUsageSnapshot(item: HostMemoryUsageSnapshot_Object): MemoryUsageSnapshot {
+    return {
+        rss: item.rss(),
+        heapTotal: item.heapTotal(),
+        heapUsed: item.heapUsed(),
+        external: item.external(),
+        arrayBuffers: item.arrayBuffers()
+    };
+}
+
+function readCpuSnapshot(item: HostCpuSnapshot_Object): CpuSnapshot {
+    return {
+        user: item.user(),
+        system: item.system()
+    };
+}
+
+function readResourceUsageSnapshot(item: HostResourceUsageSnapshot_Object): ResourceUsageSnapshot {
+    return {
+        userCPUTime: item.userCPUTime(),
+        systemCPUTime: item.systemCPUTime(),
+        maxRSS: item.maxRSS(),
+        sharedMemorySize: item.sharedMemorySize(),
+        unsharedDataSize: item.unsharedDataSize(),
+        unsharedStackSize: item.unsharedStackSize(),
+        minorPageFault: item.minorPageFault(),
+        majorPageFault: item.majorPageFault(),
+        swappedOut: item.swappedOut(),
+        fsRead: item.fsRead(),
+        fsWrite: item.fsWrite(),
+        ipcSent: item.ipcSent(),
+        ipcReceived: item.ipcReceived(),
+        signalsCount: item.signalsCount(),
+        voluntaryContextSwitches: item.voluntaryContextSwitches(),
+        involuntaryContextSwitches: item.involuntaryContextSwitches()
+    };
+}
+
+function readVersionPair(item: HostVersionPair_Object): VersionPair {
+    return {
+        name: item.name(),
+        value: item.value()
+    };
+}
+
+function readVersionPairList(items: HostVersionPair_Object[]): VersionPair[] {
+    let result: VersionPair[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readVersionPair(item));
+    return move(result);
+}
+
+function sendInt32OrNull(item: int32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
 }

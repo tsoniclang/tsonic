@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { nativeReadableStreamTee, nativeReadableStreamFromBytes, nativeReadableStreamCreate } from "../../../src/streams.mjs";
+import { nativeReadableStreamTee, nativeReadableStreamFromBytes, nativeReadableStreamCreate } from "../../../src/streams/host.js";
 
 for (const first of [0, 1]) {
     const original = Uint8Array.of(8);

@@ -161,7 +161,7 @@ export function readServerFields(server) {
     };
 }
 
-export { serverAddressFields } from "../net.mjs";
+export { serverAddressFields } from "../net/host.js";
 
 export function setServerKeepAliveTimeout(server, value) {
     server.keepAliveTimeout = value;
@@ -187,7 +187,7 @@ export function setServerMaxRequestsPerSocket(server, value) {
     server.maxRequestsPerSocket = value;
 }
 
-export { listenServer, closeServer } from "../net.mjs";
+export { listenServer, closeServer } from "../net/host.js";
 
 export function guardServer(server) {
     server.on("error", () => {});

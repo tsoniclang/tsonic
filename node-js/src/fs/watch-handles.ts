@@ -1,2 +1,1 @@
-export declare class FSWatcherHandle implements ImplicitlyCopyable {
-}
+export { FSWatcherHandle } from "./watch-host.js";

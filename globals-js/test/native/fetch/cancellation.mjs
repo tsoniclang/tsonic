@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
 import { beginBody, bodyIterable, cancelWrapper, readChunkFrom, wrapRequest, wrapResponse } from "../../../src/fetch/platform.mjs";
 
-import { nativeFetch, nativeFetchGuardCancel, nativeFetchGuardCreate } from "../../../src/fetch.mjs";
+import { nativeFetch, nativeFetchGuardCancel, nativeFetchGuardCreate } from "../../../src/fetch/host.js";
 
 for (const takeReader of [false, true]) {
     let cancelled = 0;

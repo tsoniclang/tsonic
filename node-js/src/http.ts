@@ -1,8 +1,8 @@
+import { HostAgentOptions, createAgent as jsCreateAgent } from "./http/host.js";
 import { NativeAgent, AgentSlot, globalAgentInstance, methodsNative, statusCodesNative } from "./http/handles";
 import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";
 
-export declare class AgentOptions implements ImplicitlyCopyable {
-    constructor();
+export class AgentOptions implements ImplicitlyCopyable {
     keepAlive: boolean | null;
     keepAliveMsecs: uint32 | null;
     maxSockets: uint32 | null;
@@ -10,9 +10,21 @@ export declare class AgentOptions implements ImplicitlyCopyable {
     maxFreeSockets: uint32 | null;
     timeout: uint32 | null;
     scheduling: string | null;
+
+    constructor() {
+        this.keepAlive = null;
+        this.keepAliveMsecs = null;
+        this.maxSockets = null;
+        this.maxTotalSockets = null;
+        this.maxFreeSockets = null;
+        this.timeout = null;
+        this.scheduling = null;
+    }
 }
 
-declare function createAgent(options: AgentOptions): NativeAgent;
+function createAgent(options: AgentOptions): NativeAgent {
+    return jsCreateAgent(sendAgentOptions(options));
+}
 
 export class Agent implements Copyable {
     private readonly nativeAgent: NativeAgent;
@@ -43,3 +55,20 @@ export { Server, createServer } from "./http/server";
 
 export function validateHeaderName(name: string): void { validateHeaderNameStrict(name); }
 export function validateHeaderValue(name: string, value: string): void { validateHeaderValueText(name, value); }
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendAgentOptions(item: AgentOptions): HostAgentOptions {
+    return new HostAgentOptions(
+        item.keepAlive,
+        sendUint32OrNull(item.keepAliveMsecs),
+        sendUint32OrNull(item.maxSockets),
+        sendUint32OrNull(item.maxTotalSockets),
+        sendUint32OrNull(item.maxFreeSockets),
+        sendUint32OrNull(item.timeout),
+        item.scheduling
+    );
+}

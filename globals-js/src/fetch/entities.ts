@@ -1,3 +1,24 @@
+import { int64From } from "common:numbers/exact";
+import {
+    HostHeaderRecord,
+    HostHeaderRecord_Object,
+    nativeBlobCreateBytes,
+    nativeBlobReadBytes,
+    nativeBlobSize as jsNativeBlobSize,
+    nativeBlobSlice as jsNativeBlobSlice,
+    nativeBlobStream,
+    nativeBlobType,
+    nativeHeadersAppend,
+    nativeHeadersClone,
+    nativeHeadersDelete,
+    nativeHeadersEmpty,
+    nativeHeadersEntries as jsNativeHeadersEntries,
+    nativeHeadersFromPairs as jsNativeHeadersFromPairs,
+    nativeHeadersGet,
+    nativeHeadersGetSetCookie,
+    nativeHeadersHas,
+    nativeHeadersSet
+} from "./entities-host.js";
 // Owns Headers, Blob and File over their minimal native operations.
 import type { NativeReadableStream } from "../streams/handles";
 import { FetchInput } from "./handles";
@@ -8,23 +29,21 @@ import { decodeUtf8, encodeUtf8, normalizeMediaType, sliceBounds } from "./valid
 
 export type HeaderRecord = { name: string, value: string };
 
-declare function nativeHeadersEmpty(): NativeHeaders;
-declare function nativeHeadersFromPairs(pairs: HeaderRecord[]): NativeHeaders;
-declare function nativeHeadersClone(headers: NativeHeaders): NativeHeaders;
-declare function nativeHeadersAppend(headers: NativeHeaders, name: string, value: string): void;
-declare function nativeHeadersSet(headers: NativeHeaders, name: string, value: string): void;
-declare function nativeHeadersDelete(headers: NativeHeaders, name: string): void;
-declare function nativeHeadersGet(headers: NativeHeaders, name: string): string | null;
-declare function nativeHeadersHas(headers: NativeHeaders, name: string): boolean;
-declare function nativeHeadersGetSetCookie(headers: NativeHeaders): string[];
-declare function nativeHeadersEntries(headers: NativeHeaders): HeaderRecord[];
+function nativeHeadersFromPairs(pairs: HeaderRecord[]): NativeHeaders {
+    return jsNativeHeadersFromPairs(sendHeaderRecordList(pairs));
+}
 
-declare function nativeBlobCreateBytes(data: Slice<uint8>, mediaType: string): NativeBlob;
-declare function nativeBlobSize(blob: NativeBlob): int64;
-declare function nativeBlobType(blob: NativeBlob): string;
-declare function nativeBlobStream(blob: NativeBlob): NativeReadableStream;
-declare function nativeBlobReadBytes(blob: NativeBlob): uint8[];
-declare function nativeBlobSlice(blob: NativeBlob, start: int64, end: int64, mediaType: string): NativeBlob;
+function nativeHeadersEntries(headers: NativeHeaders): HeaderRecord[] {
+    return readHeaderRecordList(jsNativeHeadersEntries(headers));
+}
+
+function nativeBlobSize(blob: NativeBlob): int64 {
+    return int64From(jsNativeBlobSize(blob));
+}
+
+function nativeBlobSlice(blob: NativeBlob, start: int64, end: int64, mediaType: string): NativeBlob {
+    return jsNativeBlobSlice(blob, `${start}`, `${end}`, mediaType);
+}
 
 export function recordsOf(headers: Headers): HeaderRecord[] {
     const entries = headers.entries();
@@ -229,4 +248,32 @@ export class File implements Copyable {
     blob(): Blob {
         return new Blob(this.handle);
     }
+}
+
+function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
+    return new HostHeaderRecord(
+        item.name,
+        item.value
+    );
+}
+
+function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
+    let result: HostHeaderRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(sendHeaderRecord(item));
+    return move(result);
+}
+
+function readHeaderRecord(item: HostHeaderRecord_Object): HeaderRecord {
+    return {
+        name: item.name(),
+        value: item.value()
+    };
+}
+
+function readHeaderRecordList(items: HostHeaderRecord_Object[]): HeaderRecord[] {
+    let result: HeaderRecord[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readHeaderRecord(item));
+    return move(result);
 }

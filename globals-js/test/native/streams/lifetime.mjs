@@ -4,7 +4,7 @@ import {
     nativeReadableStreamCreate, nativeReadableStreamCreateWithStrategy,
     nativeTransformControllerTerminate, nativeTransformStreamCreate,
     nativeWritableControllerError, nativeWritableStreamCreate
-} from "../../../src/streams.mjs";
+} from "../../../src/streams/host.js";
 
 const log = [];
 function owned(name, callback = () => assert.fail("unexpected " + name)) {

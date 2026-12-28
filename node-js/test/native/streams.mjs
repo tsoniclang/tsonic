@@ -3,12 +3,12 @@ import { errorMonitor, once } from "node:events";
 import { Readable, Writable, getDefaultHighWaterMark, setDefaultHighWaterMark } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { hostGetDefaultHighWaterMark, hostSetDefaultHighWaterMark } from "../../src/stream.mjs";
-import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/native.mjs";
+import { hostAdopt, hostClose, hostEnd, hostWrite, hostTake, hostWait, hostPause, hostEnded } from "../../src/stream/native-host.js";
 import { closeSync, openSync } from "node:fs";
-import { FileHandleHandle } from "../../src/fs/handles.mjs";
-import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch.mjs";
+import { FileHandleHandle } from "../../src/fs/handles-host.js";
+import { watchIterableNative, startWatchNative, watchChanges, watchErrors, closedWatchNative } from "../../src/fs/watch-host.js";
 import { coded, observeTask, writeFailure } from "../../src/events/transport.mjs";
-import { compress } from "../../src/zlib/native.mjs";
+import { compress } from "../../src/zlib/native-host.js";
 
 for (const mode of [false, true]) {
     const saved = getDefaultHighWaterMark(mode);

@@ -1,3 +1,26 @@
+import {
+    HostNativeMeasureOptions,
+    HostNativePerformanceEntry_Object,
+    NativePerformanceObserver,
+    nativePerformanceClearMarks,
+    nativePerformanceClearMeasures,
+    nativePerformanceGetEntries as jsNativePerformanceGetEntries,
+    nativePerformanceGetEntriesByName as jsNativePerformanceGetEntriesByName,
+    nativePerformanceGetEntriesByType as jsNativePerformanceGetEntriesByType,
+    nativePerformanceMark as jsNativePerformanceMark,
+    nativePerformanceMeasure as jsNativePerformanceMeasure,
+    nativePerformanceMeasureByMarks as jsNativePerformanceMeasureByMarks,
+    nativePerformanceMeasureWithOptions as jsNativePerformanceMeasureWithOptions,
+    nativePerformanceNow,
+    nativePerformanceObserverCreate as jsNativePerformanceObserverCreate,
+    nativePerformanceObserverDisconnect,
+    nativePerformanceObserverEnd,
+    nativePerformanceObserverObserveEntryTypes,
+    nativePerformanceObserverObserveType,
+    nativePerformanceObserverSupportedEntryTypes,
+    nativePerformanceObserverTakeRecords as jsNativePerformanceObserverTakeRecords,
+    nativePerformanceTimeOrigin
+} from "./performance/host.js";
 // Owns the performance timeline, entries and observer over platform globals.
 
 type NativePerformanceEntry = {
@@ -7,55 +30,38 @@ type NativePerformanceEntry = {
     duration: float64
 };
 
-declare class NativePerformanceObserver implements ImplicitlyCopyable {}
-
-declare function nativePerformanceNow(): float64;
-declare function nativePerformanceTimeOrigin(): float64;
-declare function nativePerformanceMark(
-    name: string,
-    hasStartTime: boolean,
-    startTime: float64,
-    hasDetail: boolean,
-    detail: string
-): NativePerformanceEntry;
-declare function nativePerformanceMeasure(name: string): NativePerformanceEntry;
-declare function nativePerformanceMeasureByMarks(
-    name: string,
-    start: string,
-    end: string
-): NativePerformanceEntry;
+function nativePerformanceMark(name: string, hasStartTime: boolean, startTime: float64, hasDetail: boolean, detail: string): NativePerformanceEntry {
+    return readNativePerformanceEntry(jsNativePerformanceMark(name, hasStartTime, startTime, hasDetail, detail));
+}
+function nativePerformanceMeasure(name: string): NativePerformanceEntry {
+    return readNativePerformanceEntry(jsNativePerformanceMeasure(name));
+}
+function nativePerformanceMeasureByMarks(name: string, start: string, end: string): NativePerformanceEntry {
+    return readNativePerformanceEntry(jsNativePerformanceMeasureByMarks(name, start, end));
+}
 type NativeMeasureOptions = {
     start: float64 | null, end: float64 | null, duration: float64 | null, detail: string | null
 };
-declare function nativePerformanceMeasureWithOptions(
-    name: string, options: NativeMeasureOptions
-): NativePerformanceEntry;
-declare function nativePerformanceClearMarks(name: string | null): void;
-declare function nativePerformanceClearMeasures(name: string | null): void;
-declare function nativePerformanceGetEntries(): NativePerformanceEntry[];
-declare function nativePerformanceGetEntriesByType(type: string): NativePerformanceEntry[];
-declare function nativePerformanceGetEntriesByName(
-    name: string,
-    type: string | null
-): NativePerformanceEntry[];
-declare function nativePerformanceObserverCreate(
-    callback: owned<(entries: NativePerformanceEntry[]) => void>
-): NativePerformanceObserver;
-declare function nativePerformanceObserverObserveEntryTypes(
-    observer: NativePerformanceObserver,
-    entryTypes: string[]
-): void;
-declare function nativePerformanceObserverObserveType(
-    observer: NativePerformanceObserver,
-    type: string,
-    buffered: boolean
-): void;
-declare function nativePerformanceObserverDisconnect(observer: NativePerformanceObserver): void;
-declare function nativePerformanceObserverEnd(observer: NativePerformanceObserver): void;
-declare function nativePerformanceObserverTakeRecords(
-    observer: NativePerformanceObserver
-): NativePerformanceEntry[];
-declare function nativePerformanceObserverSupportedEntryTypes(): string[];
+function nativePerformanceMeasureWithOptions(name: string, options: NativeMeasureOptions): NativePerformanceEntry {
+    return readNativePerformanceEntry(jsNativePerformanceMeasureWithOptions(name, sendNativeMeasureOptions(options)));
+}
+
+function nativePerformanceGetEntries(): NativePerformanceEntry[] {
+    return readNativePerformanceEntryList(jsNativePerformanceGetEntries());
+}
+function nativePerformanceGetEntriesByType(type: string): NativePerformanceEntry[] {
+    return readNativePerformanceEntryList(jsNativePerformanceGetEntriesByType(type));
+}
+function nativePerformanceGetEntriesByName(name: string, type: string | null): NativePerformanceEntry[] {
+    return readNativePerformanceEntryList(jsNativePerformanceGetEntriesByName(name, type));
+}
+function nativePerformanceObserverCreate(callback: owned<(entries: NativePerformanceEntry[]) => void>): NativePerformanceObserver {
+    return jsNativePerformanceObserverCreate((entries) => callback(readNativePerformanceEntryList(entries)));
+}
+
+function nativePerformanceObserverTakeRecords(observer: NativePerformanceObserver): NativePerformanceEntry[] {
+    return readNativePerformanceEntryList(jsNativePerformanceObserverTakeRecords(observer));
+}
 
 export class PerformanceEntry implements ImplicitlyCopyable {
     readonly name: string;
@@ -307,4 +313,29 @@ export class performance {
     static getEntriesByName(name: string, type: string): PerformanceEntry[] {
         return entriesFromNative(nativePerformanceGetEntriesByName(name, type));
     }
+}
+
+function readNativePerformanceEntry(item: HostNativePerformanceEntry_Object): NativePerformanceEntry {
+    return {
+        name: item.name(),
+        entryType: item.entryType(),
+        startTime: item.startTime(),
+        duration: item.duration()
+    };
+}
+
+function sendNativeMeasureOptions(item: NativeMeasureOptions): HostNativeMeasureOptions {
+    return new HostNativeMeasureOptions(
+        item.start,
+        item.end,
+        item.duration,
+        item.detail
+    );
+}
+
+function readNativePerformanceEntryList(items: HostNativePerformanceEntry_Object[]): NativePerformanceEntry[] {
+    let result: NativePerformanceEntry[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readNativePerformanceEntry(item));
+    return move(result);
 }

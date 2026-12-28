@@ -1,3 +1,17 @@
+import {
+    HostFormMeta_Object,
+    nativeFormDataAppendBlob,
+    nativeFormDataAppendBytes,
+    nativeFormDataAppendText,
+    nativeFormDataBytesAt as jsNativeFormDataBytesAt,
+    nativeFormDataDelete,
+    nativeFormDataEmpty,
+    nativeFormDataEntries as jsNativeFormDataEntries,
+    nativeFormDataSetBlob,
+    nativeFormDataSetBytes,
+    nativeFormDataSetText,
+    nativeParseFormData
+} from "./formdata-host.js";
 // Owns FormData over its native entry handle and form-data parsing.
 import { FetchInput } from "./handles";
 import type { NativeFormData, NativeBlob } from "./handles";
@@ -6,17 +20,12 @@ import { FormDataEntry } from "./model";
 
 type FormMeta = { name: string, text: string | null, fileName: string | null };
 
-declare function nativeFormDataEmpty(): NativeFormData;
-declare function nativeFormDataAppendText(form: NativeFormData, name: string, text: string): void;
-declare function nativeFormDataSetText(form: NativeFormData, name: string, text: string): void;
-declare function nativeFormDataAppendBytes(form: NativeFormData, name: string, data: Slice<uint8>, fileName: string): void;
-declare function nativeFormDataSetBytes(form: NativeFormData, name: string, data: Slice<uint8>, fileName: string): void;
-declare function nativeFormDataAppendBlob(form: NativeFormData, name: string, blob: NativeBlob, fileName: string): void;
-declare function nativeFormDataSetBlob(form: NativeFormData, name: string, blob: NativeBlob, fileName: string): void;
-declare function nativeFormDataDelete(form: NativeFormData, name: string): void;
-declare function nativeFormDataEntries(form: NativeFormData): FormMeta[];
-declare function nativeFormDataBytesAt(form: NativeFormData, index: uint32): uint8[];
-declare function nativeParseFormData(bytes: owned<uint8[]>, contentType: string): Task<NativeFormData>;
+function nativeFormDataEntries(form: NativeFormData): FormMeta[] {
+    return readFormMetaList(jsNativeFormDataEntries(form));
+}
+function nativeFormDataBytesAt(form: NativeFormData, index: uint32): uint8[] {
+    return jsNativeFormDataBytesAt(form, float64(index));
+}
 
 export function nativeFormFromPublic(form: FormData): NativeFormData {
     let target = new FetchInput<NativeFormData>();
@@ -160,4 +169,19 @@ export class FormData implements Copyable {
     forEach(callback: (entry: FormDataEntry) => void): void {
         for (const entry of this.entries()) callback(entry);
     }
+}
+
+function readFormMeta(item: HostFormMeta_Object): FormMeta {
+    return {
+        name: item.name(),
+        text: item.text(),
+        fileName: item.fileName()
+    };
+}
+
+function readFormMetaList(items: HostFormMeta_Object[]): FormMeta[] {
+    let result: FormMeta[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readFormMeta(item));
+    return move(result);
 }

@@ -1,66 +1,60 @@
+import { uint32From } from "common:numbers/exact";
+import {
+    HostParameter_Object,
+    nativeCreateURL,
+    nativeCreateURLSearchParamsEmpty,
+    nativeCreateURLSearchParamsText,
+    nativeCreateURLWithBase,
+    nativeSearchParamsAppend,
+    nativeSearchParamsDelete,
+    nativeSearchParamsEntries as jsNativeSearchParamsEntries,
+    nativeSearchParamsGet,
+    nativeSearchParamsGetAll,
+    nativeSearchParamsHas,
+    nativeSearchParamsKeys,
+    nativeSearchParamsSet,
+    nativeSearchParamsSize as jsNativeSearchParamsSize,
+    nativeSearchParamsSort,
+    nativeSearchParamsToString,
+    nativeSearchParamsValues,
+    nativeURLCanParse,
+    nativeURLCanParseWithBase,
+    nativeURLHash,
+    nativeURLHost,
+    nativeURLHostname,
+    nativeURLHref,
+    nativeURLOrigin,
+    nativeURLPassword,
+    nativeURLPathname,
+    nativeURLPort,
+    nativeURLProtocol,
+    nativeURLSearch,
+    nativeURLSearchParams,
+    nativeURLSetHash,
+    nativeURLSetHost,
+    nativeURLSetHostname,
+    nativeURLSetHref,
+    nativeURLSetPassword,
+    nativeURLSetPathname,
+    nativeURLSetPort,
+    nativeURLSetProtocol,
+    nativeURLSetSearch,
+    nativeURLSetUsername,
+    nativeURLToJSON,
+    nativeURLToString,
+    nativeURLUsername
+} from "./url/host.js";
 import type { Address } from "common:url/endpoint";
 // Owns URL, URLSearchParams and URLSearchParamsEntry over the platform globals.
 import type { NativeURL, NativeURLSearchParams } from "./url/handles";
 
-declare function nativeCreateURL(input: string): NativeURL;
-declare function nativeCreateURLWithBase(input: string, base: string): NativeURL;
-declare function nativeURLCanParse(input: string): boolean;
-declare function nativeURLCanParseWithBase(input: string, base: string): boolean;
-declare function nativeURLSearchParams(url: NativeURL): NativeURLSearchParams;
-
-declare function nativeURLHref(url: NativeURL): string;
-declare function nativeURLSetHref(url: NativeURL, value: string): void;
-declare function nativeURLOrigin(url: NativeURL): string;
-declare function nativeURLProtocol(url: NativeURL): string;
-declare function nativeURLSetProtocol(url: NativeURL, value: string): void;
-declare function nativeURLUsername(url: NativeURL): string;
-declare function nativeURLSetUsername(url: NativeURL, value: string): void;
-declare function nativeURLPassword(url: NativeURL): string;
-declare function nativeURLSetPassword(url: NativeURL, value: string): void;
-declare function nativeURLHost(url: NativeURL): string;
-declare function nativeURLSetHost(url: NativeURL, value: string): void;
-declare function nativeURLHostname(url: NativeURL): string;
-declare function nativeURLSetHostname(url: NativeURL, value: string): void;
-declare function nativeURLPort(url: NativeURL): string;
-declare function nativeURLSetPort(url: NativeURL, value: string): void;
-declare function nativeURLPathname(url: NativeURL): string;
-declare function nativeURLSetPathname(url: NativeURL, value: string): void;
-declare function nativeURLSearch(url: NativeURL): string;
-declare function nativeURLSetSearch(url: NativeURL, value: string): void;
-declare function nativeURLHash(url: NativeURL): string;
-declare function nativeURLSetHash(url: NativeURL, value: string): void;
-declare function nativeURLToString(url: NativeURL): string;
-declare function nativeURLToJSON(url: NativeURL): string;
-
-declare function nativeCreateURLSearchParamsEmpty(): NativeURLSearchParams;
-declare function nativeCreateURLSearchParamsText(text: string): NativeURLSearchParams;
-declare function nativeSearchParamsAppend(
-    params: NativeURLSearchParams,
-    name: string,
-    value: string
-): void;
-declare function nativeSearchParamsDelete(params: NativeURLSearchParams, name: string): void;
-declare function nativeSearchParamsGet(
-    params: NativeURLSearchParams,
-    name: string
-): string | null;
-declare function nativeSearchParamsGetAll(
-    params: NativeURLSearchParams,
-    name: string
-): string[];
-declare function nativeSearchParamsHas(params: NativeURLSearchParams, name: string): boolean;
-declare function nativeSearchParamsSet(
-    params: NativeURLSearchParams,
-    name: string,
-    value: string
-): void;
-declare function nativeSearchParamsSort(params: NativeURLSearchParams): void;
-declare function nativeSearchParamsSize(params: NativeURLSearchParams): uint32;
+function nativeSearchParamsSize(params: NativeURLSearchParams): uint32 {
+    return uint32From(jsNativeSearchParamsSize(params));
+}
 type Parameter = { name: string, value: string };
-declare function nativeSearchParamsEntries(params: NativeURLSearchParams): Parameter[];
-declare function nativeSearchParamsKeys(params: NativeURLSearchParams): string[];
-declare function nativeSearchParamsValues(params: NativeURLSearchParams): string[];
-declare function nativeSearchParamsToString(params: NativeURLSearchParams): string;
+function nativeSearchParamsEntries(params: NativeURLSearchParams): Parameter[] {
+    return readParameterList(jsNativeSearchParamsEntries(params));
+}
 
 export class URL implements Address {
     private readonly handle: NativeURL;
@@ -292,4 +286,18 @@ export class URLSearchParams {
             callback(entry);
         }
     }
+}
+
+function readParameter(item: HostParameter_Object): Parameter {
+    return {
+        name: item.name(),
+        value: item.value()
+    };
+}
+
+function readParameterList(items: HostParameter_Object[]): Parameter[] {
+    let result: Parameter[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readParameter(item));
+    return move(result);
 }

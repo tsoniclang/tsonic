@@ -1,3 +1,48 @@
+import { uint32From } from "common:numbers/exact";
+import {
+    HostAddressFields_Object,
+    HostConnectFields,
+    closeServer,
+    connectNode as jsConnectNode,
+    connectPathNode,
+    connectSocketNode as jsConnectSocketNode,
+    connectSocketPathNode,
+    createServerNode as jsCreateServerNode,
+    destroySocket,
+    emitServerError,
+    emitSocketError,
+    endSocket,
+    finishedSocket,
+    getConnectionsNative as jsGetConnectionsNative,
+    guardConnections,
+    guardServer,
+    observeServer,
+    observeSocket,
+    onConnection,
+    onServerClose,
+    onServerError,
+    onServerListening,
+    onSocketClose,
+    onSocketConnect,
+    onSocketDrain,
+    onSocketError,
+    onSocketTimeout,
+    resetSocket,
+    serverAddressFields as jsServerAddressFields,
+    serverMaxConnections,
+    setServerMaxConnections as jsSetServerMaxConnections,
+    socketBytesRead,
+    socketBytesWritten,
+    socketIsConnected,
+    socketIsDestroyed,
+    socketLocalFields as jsSocketLocalFields,
+    socketRemoteFields as jsSocketRemoteFields,
+    socketStream,
+    waitConnect,
+    waitListening,
+    writeSocketBytes,
+    writeSocketString
+} from "./net/host.js";
 import { CloseWait } from "./net/closed";
 import { ListenerHold } from "./events/transport";
 import {
@@ -31,46 +76,35 @@ type ConnectFields = {
     autoSelectFamily: boolean | null,
     autoSelectFamilyAttemptTimeout: uint32 | null
 };
-declare function observeSocket(source: NodeSocket, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-declare function observeServer(source: NodeServer, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
-declare function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: uint32 | null): NodeServer;
-declare function connectNode(fields: ConnectFields): NodeSocket;
-declare function connectPathNode(path: string): NodeSocket;
-declare function connectSocketNode(socket: NodeSocket, fields: ConnectFields): void;
-declare function connectSocketPathNode(socket: NodeSocket, path: string): void;
-declare function waitConnect(socket: NodeSocket): Task<void>;
-declare function waitListening(server: NodeServer): Task<void>;
-declare function closeServer(server: NodeServer): Task<void>;
-declare function getConnectionsNative(server: NodeServer): Task<uint32>;
-declare function serverMaxConnections(server: NodeServer): float64;
-declare function setServerMaxConnections(server: NodeServer, value: int32): void;
-declare function serverAddressFields(server: NodeServer): AddressFields | null;
-declare function socketRemoteFields(socket: NodeSocket): AddressFields | null;
-declare function socketLocalFields(socket: NodeSocket): AddressFields | null;
-declare function socketIsConnected(socket: NodeSocket): boolean;
-declare function socketIsDestroyed(socket: NodeSocket): boolean;
-declare function socketBytesRead(socket: NodeSocket): float64;
-declare function socketBytesWritten(socket: NodeSocket): float64;
-declare function socketStream(socket: NodeSocket): NativeStream;
-declare function writeSocketBytes(socket: NodeSocket, data: owned<uint8[]>): Task<void>;
-declare function writeSocketString(socket: NodeSocket, data: string): Task<void>;
-declare function endSocket(socket: NodeSocket): Task<void>;
-declare function finishedSocket(socket: NodeSocket): Task<void>;
-declare function onConnection(server: NodeServer, sink: owned<(socket: NodeSocket) => void>): origins<() => void, sink>;
-declare function onServerListening(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
-declare function onServerError(server: NodeServer, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-declare function onServerClose(server: NodeServer, sink: owned<() => void>): origins<() => void, sink>;
-declare function onSocketConnect(socket: NodeSocket, sink: owned<() => void>): origins<() => void, sink>;
-declare function onSocketClose(socket: NodeSocket, sink: owned<(hadError: boolean) => void>): origins<() => void, sink>;
-declare function onSocketError(socket: NodeSocket, sink: owned<(error: Error) => void>): origins<() => void, sink>;
-declare function onSocketTimeout(socket: NodeSocket, sink: owned<() => void>): origins<() => void, sink>;
-declare function onSocketDrain(socket: NodeSocket, sink: owned<() => void>): origins<() => void, sink>;
-declare function guardServer(server: NodeServer): void;
-declare function guardConnections(server: NodeServer): void;
-declare function emitServerError(server: NodeServer, error: Error): void;
-declare function emitSocketError(socket: NodeSocket, error: Error): void;
-declare function destroySocket(socket: NodeSocket): void;
-declare function resetSocket(socket: NodeSocket): void;
+
+function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: uint32 | null): NodeServer {
+    return jsCreateServerNode(allowHalfOpen, pauseOnConnect, keepAlive, sendUint32OrNull(keepAliveInitialDelay));
+}
+function connectNode(fields: ConnectFields): NodeSocket {
+    return jsConnectNode(sendConnectFields(fields));
+}
+
+function connectSocketNode(socket: NodeSocket, fields: ConnectFields): void {
+    jsConnectSocketNode(socket, sendConnectFields(fields));
+}
+
+async function getConnectionsNative(server: NodeServer): Task<uint32> {
+    const result = await jsGetConnectionsNative(server);
+    return uint32From(result);
+}
+
+function setServerMaxConnections(server: NodeServer, value: int32): void {
+    jsSetServerMaxConnections(server, float64(value));
+}
+function serverAddressFields(server: NodeServer): AddressFields | null {
+    return readAddressFieldsOrNull(jsServerAddressFields(server));
+}
+function socketRemoteFields(socket: NodeSocket): AddressFields | null {
+    return readAddressFieldsOrNull(jsSocketRemoteFields(socket));
+}
+function socketLocalFields(socket: NodeSocket): AddressFields | null {
+    return readAddressFieldsOrNull(jsSocketLocalFields(socket));
+}
 
 export class Server {
     private readonly handle: ServerHandle;
@@ -585,4 +619,39 @@ export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32 {
 export function setDefaultAutoSelectFamilyAttemptTimeout(milliseconds: uint32): void {
     if (milliseconds < 1) throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");
     nodeSetDefaultAutoSelectFamilyAttemptTimeout(float64(milliseconds));
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendInt32OrNull(item: int32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendConnectFields(item: ConnectFields): HostConnectFields {
+    return new HostConnectFields(
+        item.host,
+        float64(item.port),
+        item.localAddress,
+        sendUint32OrNull(item.localPort),
+        sendInt32OrNull(item.family),
+        item.autoSelectFamily,
+        sendUint32OrNull(item.autoSelectFamilyAttemptTimeout)
+    );
+}
+
+function readAddressFields(item: HostAddressFields_Object): AddressFields {
+    return {
+        address: item.address(),
+        family: item.family(),
+        port: uint32From(item.port())
+    };
+}
+
+function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
+    if (item === null) return null;
+    return readAddressFields(item);
 }

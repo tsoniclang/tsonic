@@ -1,19 +1,11 @@
+import { watchChanges, watchErrors } from "./watch-host.js";
+export { closeWatchNative, closedWatchNative, startWatchNative } from "./watch-host.js";
 import { EventSubscription } from "../events";
 import { FSWatcherHandle } from "./watch-handles";
 import { WatchEvent } from "./stats";
 
 type WatchRecord = { eventType: string, filename: string | null };
 
-export declare function startWatchNative(path: string, persistent: boolean, recursive: boolean): FSWatcherHandle;
-declare function watchChanges(
-    handle: FSWatcherHandle,
-    listener: owned<(eventType: string, filename: string | null) => void>
-): origins<() => void, listener>;
-declare function watchErrors(
-    handle: FSWatcherHandle, listener: owned<(error: Error) => void>
-): origins<() => void, listener>;
-export declare function closeWatchNative(handle: FSWatcherHandle): void;
-export declare function closedWatchNative(handle: FSWatcherHandle): boolean;
 declare function watchIterableNative(
     path: string, persistent: boolean, recursive: boolean
 ): AsyncSequence<WatchRecord>;

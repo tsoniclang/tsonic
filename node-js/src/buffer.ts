@@ -1,12 +1,25 @@
+import { uint32From, uint64From } from "common:numbers/exact";
+import {
+    byteLengthText as jsByteLengthText,
+    encodeText,
+    isAsciiBytes,
+    isUtf8Bytes,
+    maxLengthNative as jsMaxLengthNative,
+    stringMaxLengthNative as jsStringMaxLengthNative,
+    transcodeBytes
+} from "./buffer/host.js";
 import { joinBytes } from "./text/join";
 import { normalizeEncoding } from "./buffer/encoding";
-declare function byteLengthText(text: string, encoding: string): uint32;
-declare function encodeText(text: string, encoding: string): uint8[];
-declare function transcodeBytes(source: Slice<uint8>, from: string, to: string): uint8[];
-declare function isAsciiBytes(data: Slice<uint8>): boolean;
-declare function isUtf8Bytes(data: Slice<uint8>): boolean;
-declare function maxLengthNative(): uint64;
-declare function stringMaxLengthNative(): uint32;
+function byteLengthText(text: string, encoding: string): uint32 {
+    return uint32From(jsByteLengthText(text, encoding));
+}
+
+function maxLengthNative(): uint64 {
+    return uint64From(jsMaxLengthNative());
+}
+function stringMaxLengthNative(): uint32 {
+    return uint32From(jsStringMaxLengthNative());
+}
 
 export class Buffer {
     private constructor() {}

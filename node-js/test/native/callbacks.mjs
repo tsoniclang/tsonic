@@ -1,13 +1,13 @@
-import { invokeLater } from "../../src/readline/platform.mjs";
-import { watchErrors } from "../../src/fs/watch.mjs";
-import { channelClose, createBroadcastChannel, createMessageChannel, onChannelMessage, onPortMessage, portClose } from "../../src/worker_threads/platform.mjs";
+import { invokeLater } from "../../src/readline/platform-host.js";
+import { watchErrors } from "../../src/fs/watch-host.js";
+import { channelClose, createBroadcastChannel, createMessageChannel, onChannelMessage, onPortMessage, portClose } from "../../src/worker_threads/platform-host.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import { readFileSync } from "node:fs";
 import { setImmediate as turn } from "node:timers/promises";
 import { holdListeners, observeSource, observeTask, subscribe, subscribeFailure } from "../../src/events/transport.mjs";
-import { clearImmediateNative, clearTimeoutNative, setImmediateNative, setTimeoutNative } from "../../src/timers.mjs";
+import { clearImmediateNative, clearTimeoutNative, setImmediateNative, setTimeoutNative } from "../../src/timers/host.js";
 
 // globals-js d0ab7b26c0e638e4f28696019a0bc42532bb388c src/subscriptions/kept.mjs
 const source = readFileSync(new URL("../../src/events/kept.mjs", import.meta.url));

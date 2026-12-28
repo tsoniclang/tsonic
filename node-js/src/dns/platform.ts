@@ -1,3 +1,54 @@
+import {
+    HostAnyAddressFields_Object,
+    HostAnyMxFields_Object,
+    HostAnyNaptrFields_Object,
+    HostAnySoaFields_Object,
+    HostAnySrvFields_Object,
+    HostAnyTxtFields_Object,
+    HostAnyValueFields_Object,
+    HostCaaFields_Object,
+    HostLookupServiceFields_Object,
+    HostTlsaFields_Object,
+    NodeAnyRecord,
+    anyRecordType,
+    createResolverNative as jsCreateResolverNative,
+    lookupAllNative as jsLookupAllNative,
+    lookupOneNative as jsLookupOneNative,
+    lookupServiceNative as jsLookupServiceNative,
+    readAnyARecord as jsReadAnyARecord,
+    readAnyAaaaRecord as jsReadAnyAaaaRecord,
+    readAnyCaaRecord as jsReadAnyCaaRecord,
+    readAnyCnameRecord as jsReadAnyCnameRecord,
+    readAnyMxRecord as jsReadAnyMxRecord,
+    readAnyNaptrRecord as jsReadAnyNaptrRecord,
+    readAnyNsRecord as jsReadAnyNsRecord,
+    readAnyPtrRecord as jsReadAnyPtrRecord,
+    readAnySoaRecord as jsReadAnySoaRecord,
+    readAnySrvRecord as jsReadAnySrvRecord,
+    readAnyTlsaRecord as jsReadAnyTlsaRecord,
+    readAnyTxtRecord as jsReadAnyTxtRecord,
+    resolve4Native,
+    resolve6Native,
+    resolveAnyNative,
+    resolveCaaNative as jsResolveCaaNative,
+    resolveCnameNative,
+    resolveMxNative,
+    resolveNaptrNative,
+    resolveNsNative,
+    resolvePtrNative,
+    resolveSoaNative,
+    resolveSrvNative,
+    resolveTlsaNative as jsResolveTlsaNative,
+    resolveTxtNative,
+    reverseNative
+} from "./platform-host.js";
+export {
+    getServersNative,
+    resolverSetLocalAddressNative,
+    resolverSetServersNative,
+    setOrder,
+    setServersNative
+} from "./platform-host.js";
 import type {
     LookupAddress as NodeLookupAddress,
     MxRecord as NodeMxRecord,
@@ -37,8 +88,6 @@ export type ResolverRef = NodeResolver;
 
 export function defaultOrder(): string { return nodeGetDefaultResultOrder(); }
 
-export declare function setOrder(order: string): void;
-
 type LookupServiceFields = { hostname: string, service: string };
 type CaaFields = { critical: float64, tag: string, value: string };
 type AnyAddressFields = { address: string, ttl: float64 };
@@ -50,43 +99,67 @@ type AnySrvFields = { name: string, port: float64, priority: float64, weight: fl
 type AnyTxtFields = { entries: string[] };
 type TlsaFields = { certUsage: float64, selector: float64, match: float64, data: uint8[] };
 
-declare class NodeAnyRecord implements ImplicitlyCopyable {}
+function lookupOneNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress> {
+    return jsLookupOneNative(hostname, float64(family), sendUint32OrNull(hints), verbatim, order);
+}
+function lookupAllNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress[]> {
+    return jsLookupAllNative(hostname, float64(family), sendUint32OrNull(hints), verbatim, order);
+}
+async function lookupServiceNative(address: string, port: uint32): Task<LookupServiceFields> {
+    const result = await jsLookupServiceNative(address, float64(port));
+    return readLookupServiceFields(result);
+}
 
-declare function lookupOneNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress>;
-declare function lookupAllNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress[]>;
-declare function lookupServiceNative(address: string, port: uint32): Task<LookupServiceFields>;
-declare function resolve4Native(resolver: NodeResolver | null, hostname: string): Task<string[]>;
-declare function resolve6Native(resolver: NodeResolver | null, hostname: string): Task<string[]>;
-declare function resolveCnameNative(resolver: NodeResolver | null, hostname: string): Task<string[]>;
-declare function resolveCaaNative(resolver: NodeResolver | null, hostname: string): Task<CaaFields[]>;
-declare function resolveMxNative(resolver: NodeResolver | null, hostname: string): Task<NodeMxRecord[]>;
-declare function resolveNaptrNative(resolver: NodeResolver | null, hostname: string): Task<NodeNaptrRecord[]>;
-declare function resolveNsNative(resolver: NodeResolver | null, hostname: string): Task<string[]>;
-declare function resolvePtrNative(resolver: NodeResolver | null, hostname: string): Task<string[]>;
-declare function resolveSoaNative(resolver: NodeResolver | null, hostname: string): Task<NodeSoaRecord>;
-declare function resolveSrvNative(resolver: NodeResolver | null, hostname: string): Task<NodeSrvRecord[]>;
-declare function resolveTlsaNative(resolver: NodeResolver | null, hostname: string): Task<TlsaFields[]>;
-declare function resolveTxtNative(resolver: NodeResolver | null, hostname: string): Task<string[][]>;
-declare function resolveAnyNative(resolver: NodeResolver | null, hostname: string): Task<NodeAnyRecord[]>;
-declare function reverseNative(resolver: NodeResolver | null, ip: string): Task<string[]>;
-export declare function getServersNative(): string[];
-export declare function setServersNative(servers: string[]): void;
-export declare function createResolverNative(timeout: int32 | null, tries: uint32 | null): NodeResolver;
-export declare function resolverSetLocalAddressNative(resolver: NodeResolver, ipv4: string, ipv6: string | null): void;
-export declare function resolverSetServersNative(resolver: NodeResolver, servers: string[]): void;
-declare function anyRecordType(record: NodeAnyRecord): string;
-declare function readAnyARecord(record: NodeAnyRecord): AnyAddressFields;
-declare function readAnyAaaaRecord(record: NodeAnyRecord): AnyAddressFields;
-declare function readAnyCnameRecord(record: NodeAnyRecord): AnyValueFields;
-declare function readAnyMxRecord(record: NodeAnyRecord): AnyMxFields;
-declare function readAnyNaptrRecord(record: NodeAnyRecord): AnyNaptrFields;
-declare function readAnyNsRecord(record: NodeAnyRecord): AnyValueFields;
-declare function readAnyPtrRecord(record: NodeAnyRecord): AnyValueFields;
-declare function readAnySoaRecord(record: NodeAnyRecord): AnySoaFields;
-declare function readAnySrvRecord(record: NodeAnyRecord): AnySrvFields;
-declare function readAnyTxtRecord(record: NodeAnyRecord): AnyTxtFields;
-declare function readAnyCaaRecord(record: NodeAnyRecord): CaaFields;
-declare function readAnyTlsaRecord(record: NodeAnyRecord): TlsaFields;
+async function resolveCaaNative(resolver: NodeResolver | null, hostname: string): Task<CaaFields[]> {
+    const result = await jsResolveCaaNative(resolver, hostname);
+    return readCaaFieldsList(result);
+}
+
+async function resolveTlsaNative(resolver: NodeResolver | null, hostname: string): Task<TlsaFields[]> {
+    const result = await jsResolveTlsaNative(resolver, hostname);
+    return readTlsaFieldsList(result);
+}
+
+export function createResolverNative(timeout: int32 | null, tries: uint32 | null): NodeResolver {
+    return jsCreateResolverNative(sendInt32OrNull(timeout), sendUint32OrNull(tries));
+}
+
+function readAnyARecord(record: NodeAnyRecord): AnyAddressFields {
+    return readAnyAddressFields(jsReadAnyARecord(record));
+}
+function readAnyAaaaRecord(record: NodeAnyRecord): AnyAddressFields {
+    return readAnyAddressFields(jsReadAnyAaaaRecord(record));
+}
+function readAnyCnameRecord(record: NodeAnyRecord): AnyValueFields {
+    return readAnyValueFields(jsReadAnyCnameRecord(record));
+}
+function readAnyMxRecord(record: NodeAnyRecord): AnyMxFields {
+    return readAnyMxFields(jsReadAnyMxRecord(record));
+}
+function readAnyNaptrRecord(record: NodeAnyRecord): AnyNaptrFields {
+    return readAnyNaptrFields(jsReadAnyNaptrRecord(record));
+}
+function readAnyNsRecord(record: NodeAnyRecord): AnyValueFields {
+    return readAnyValueFields(jsReadAnyNsRecord(record));
+}
+function readAnyPtrRecord(record: NodeAnyRecord): AnyValueFields {
+    return readAnyValueFields(jsReadAnyPtrRecord(record));
+}
+function readAnySoaRecord(record: NodeAnyRecord): AnySoaFields {
+    return readAnySoaFields(jsReadAnySoaRecord(record));
+}
+function readAnySrvRecord(record: NodeAnyRecord): AnySrvFields {
+    return readAnySrvFields(jsReadAnySrvRecord(record));
+}
+function readAnyTxtRecord(record: NodeAnyRecord): AnyTxtFields {
+    return readAnyTxtFields(jsReadAnyTxtRecord(record));
+}
+function readAnyCaaRecord(record: NodeAnyRecord): CaaFields {
+    return readCaaFields(jsReadAnyCaaRecord(record));
+}
+function readAnyTlsaRecord(record: NodeAnyRecord): TlsaFields {
+    return readTlsaFields(jsReadAnyTlsaRecord(record));
+}
 
 export async function lookupTask(
     hostname: string,
@@ -363,4 +436,110 @@ function toTlsaRecords(found: owned<TlsaFields[]>): TlsaRecord[] {
         }
     }
     return move(result);
+}
+
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function readLookupServiceFields(item: HostLookupServiceFields_Object): LookupServiceFields {
+    return {
+        hostname: item.hostname(),
+        service: item.service()
+    };
+}
+
+function readCaaFields(item: HostCaaFields_Object): CaaFields {
+    return {
+        critical: item.critical(),
+        tag: item.tag(),
+        value: item.value()
+    };
+}
+
+function readCaaFieldsList(items: HostCaaFields_Object[]): CaaFields[] {
+    let result: CaaFields[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readCaaFields(item));
+    return move(result);
+}
+
+function readTlsaFields(item: HostTlsaFields_Object): TlsaFields {
+    return {
+        certUsage: item.certUsage(),
+        selector: item.selector(),
+        match: item.match(),
+        data: item.data()
+    };
+}
+
+function readTlsaFieldsList(items: HostTlsaFields_Object[]): TlsaFields[] {
+    let result: TlsaFields[] = [];
+    result.reserve(items.count);
+    for (const item of items) result.add(readTlsaFields(item));
+    return move(result);
+}
+
+function sendInt32OrNull(item: int32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function readAnyAddressFields(item: HostAnyAddressFields_Object): AnyAddressFields {
+    return {
+        address: item.address(),
+        ttl: item.ttl()
+    };
+}
+
+function readAnyValueFields(item: HostAnyValueFields_Object): AnyValueFields {
+    return {
+        value: item.value()
+    };
+}
+
+function readAnyMxFields(item: HostAnyMxFields_Object): AnyMxFields {
+    return {
+        exchange: item.exchange(),
+        priority: item.priority()
+    };
+}
+
+function readAnyNaptrFields(item: HostAnyNaptrFields_Object): AnyNaptrFields {
+    return {
+        flags: item.flags(),
+        service: item.service(),
+        regexp: item.regexp(),
+        replacement: item.replacement(),
+        order: item.order(),
+        preference: item.preference()
+    };
+}
+
+function readAnySoaFields(item: HostAnySoaFields_Object): AnySoaFields {
+    return {
+        nsname: item.nsname(),
+        hostmaster: item.hostmaster(),
+        serial: item.serial(),
+        refresh: item.refresh(),
+        retry: item.retry(),
+        expire: item.expire(),
+        minttl: item.minttl()
+    };
+}
+
+function readAnySrvFields(item: HostAnySrvFields_Object): AnySrvFields {
+    return {
+        name: item.name(),
+        port: item.port(),
+        priority: item.priority(),
+        weight: item.weight()
+    };
+}
+
+function readAnyTxtFields(item: HostAnyTxtFields_Object): AnyTxtFields {
+    return {
+        entries: item.entries()
+    };
 }

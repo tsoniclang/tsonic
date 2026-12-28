@@ -158,7 +158,14 @@ function types(file, source, check) {
         }
         if (path && ts.isStringLiteralLike(path) && path.text.startsWith(".")) {
             const target = posix.join(posix.dirname(file), path.text);
-            links.add(/\.(js|mjs|ts)$/.test(target) ? target : target + ".ts");
+            if (file.endsWith(".d.ts") && target.startsWith("node-types/") && target.endsWith(".js")) {
+                assert(ts.isImportDeclaration(node) && node.importClause?.isTypeOnly, file + " needs a type import");
+                const name = target.slice("node-types/".length, -3);
+                assert(isBuiltin(name), target + " is not a Node module");
+                const names = hostModules.get(name) ?? new Set();
+                for (const item of node.importClause.namedBindings.elements) names.add((item.propertyName ?? item.name).text);
+                hostModules.set(name, names);
+            } else links.add(/\.(js|mjs|ts)$/.test(target) ? target : target + ".ts");
         }
         ts.forEachChild(node, visit);
     }
@@ -197,7 +204,7 @@ if (manifest.targets.includes("js")) {
     checkDependencies(info, lock);
     const declarations = files("node-types");
     same(declarations, [...hostModules.keys()].map(name => "node-types/" + name + ".d.ts"), "Node declarations");
-    const program = ts.createProgram(declarations.map(name => join(root, name)), {
+    const program = ts.createProgram([...declarations, ...named.filter(file => file.startsWith("src/") && file.endsWith(".d.ts"))].map(name => join(root, name)), {
         strict: true, noEmit: true, types: [], target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.NodeNext, lib: ["lib.esnext.d.ts"],
     });
     const errors = ts.getPreEmitDiagnostics(program);

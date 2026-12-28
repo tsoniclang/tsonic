@@ -1,16 +1,24 @@
+import {
+    nativeCancel,
+    nativeCancelled,
+    nativeHasRef,
+    nativeQueueMicrotask,
+    nativeRef,
+    nativeRefresh,
+    nativeSetImmediate,
+    nativeSetInterval as jsNativeSetInterval,
+    nativeSetTimeout as jsNativeSetTimeout,
+    nativeUnref
+} from "./timers/host.js";
 // Owns the timer API and its native declarations.
 import type { NativeTimer } from "./timers/handles";
 
-declare function nativeSetTimeout(callback: owned<() => void>, milliseconds: uint32): NativeTimer;
-declare function nativeSetInterval(callback: owned<() => void>, milliseconds: uint32): NativeTimer;
-declare function nativeSetImmediate(callback: owned<() => void>): NativeTimer;
-declare function nativeQueueMicrotask(callback: owned<() => void>): void;
-declare function nativeCancel(timer: NativeTimer): void;
-declare function nativeRefresh(timer: NativeTimer): void;
-declare function nativeHasRef(timer: NativeTimer): boolean;
-declare function nativeRef(timer: NativeTimer): void;
-declare function nativeUnref(timer: NativeTimer): void;
-declare function nativeCancelled(timer: NativeTimer): boolean;
+function nativeSetTimeout(callback: owned<() => void>, milliseconds: uint32): NativeTimer {
+    return jsNativeSetTimeout(callback, float64(milliseconds));
+}
+function nativeSetInterval(callback: owned<() => void>, milliseconds: uint32): NativeTimer {
+    return jsNativeSetInterval(callback, float64(milliseconds));
+}
 
 export class Timer implements Copyable {
     private readonly handle: NativeTimer;

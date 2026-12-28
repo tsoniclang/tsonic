@@ -1,3 +1,5 @@
+import { Editor as HostEditor, HostEditorOptions } from "./platform-host.js";
+export { invokeLater, reportUncaught } from "./platform-host.js";
 export { observeTask } from "../events/transport";
 
 export type EditorOptions = {
@@ -9,25 +11,62 @@ export type EditorOptions = {
     tabSize: uint32 | null
 };
 
-export declare class Editor implements ImplicitlyCopyable {
-    constructor(options: EditorOptions);
-    read(data: owned<uint8[] | null>): string[];
-    write(text: string): string[];
-    output(): string;
-    closed(): boolean;
-    prompt(preserveCursor: boolean): void;
-    getPrompt(): string;
-    setPrompt(text: string): void;
-    close(): void;
+export class Editor implements ImplicitlyCopyable {
+    private readonly handle: HostEditor;
+
+    constructor(options: EditorOptions) {
+        this.handle = new HostEditor(sendEditorOptions(options));
+    }
+
+    read(data: owned<uint8[] | null>): string[] {
+        return this.handle.read(data);
+    }
+
+    write(text: string): string[] {
+        return this.handle.write(text);
+    }
+
+    output(): string {
+        return this.handle.output();
+    }
+
+    closed(): boolean {
+        return this.handle.closed();
+    }
+
+    prompt(preserveCursor: boolean): void {
+        this.handle.prompt(preserveCursor);
+    }
+
+    getPrompt(): string {
+        return this.handle.getPrompt();
+    }
+
+    setPrompt(text: string): void {
+        this.handle.setPrompt(text);
+    }
+
+    close(): void {
+        this.handle.close();
+    }
 }
 
 export function createEditor(options: EditorOptions): Editor {
     return new Editor(options);
 }
 
-export declare function invokeLater(
-    callback: owned<(answer: string) => void>,
-    answer: string
-): void;
+function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
 
-export declare function reportUncaught(message: string): void;
+function sendEditorOptions(item: EditorOptions): HostEditorOptions {
+    return new HostEditorOptions(
+        item.prompt,
+        item.terminal,
+        sendUint32OrNull(item.historySize),
+        item.removeHistoryDuplicates,
+        sendUint32OrNull(item.crlfDelay),
+        sendUint32OrNull(item.tabSize)
+    );
+}

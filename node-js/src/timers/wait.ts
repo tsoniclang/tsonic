@@ -1,8 +1,13 @@
-declare class IntervalHandle implements ImplicitlyCopyable {
+import {
+    IntervalHandle,
+    startInterval as jsStartInterval,
+    timeoutWait as jsTimeoutWait
+} from "./wait-host.js";
+export { clearInterval, immediateWait, intervalWait } from "./wait-host.js";
+export function timeoutWait(delay: uint32, ref: boolean): Task<void> {
+    return jsTimeoutWait(float64(delay), ref);
 }
 
-export declare function timeoutWait(delay: uint32, ref: boolean): Task<void>;
-export declare function immediateWait(ref: boolean): Task<void>;
-export declare function startInterval(delay: uint32, ref: boolean): IntervalHandle;
-export declare function intervalWait(handle: IntervalHandle): Task<void>;
-export declare function clearInterval(handle: IntervalHandle): void;
+export function startInterval(delay: uint32, ref: boolean): IntervalHandle {
+    return jsStartInterval(float64(delay), ref);
+}

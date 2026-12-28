@@ -1,14 +1,7 @@
+import { MessagePortHandle, WorkerHandle } from "./platform-host.js";
+export { BroadcastChannelHandle, MessagePortHandle, WorkerHandle } from "./platform-host.js";
 import type { EnvironmentEntry } from "../process/environment";
 import type { NativeStream } from "../stream/platform";
-
-export declare class WorkerHandle implements ImplicitlyCopyable {
-}
-
-export declare class MessagePortHandle implements ImplicitlyCopyable {
-}
-
-export declare class BroadcastChannelHandle implements ImplicitlyCopyable {
-}
 
 export type WorkerCreateOptions = {
     env: EnvironmentEntry[] | null,

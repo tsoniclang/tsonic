@@ -4,20 +4,20 @@ import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createH2Server, connect as connectH2 } from "node:http2";
 import { createServer, Socket } from "node:net";
-import { ServerHandle } from "../../src/net/handles.mjs";
-import { guardConnections } from "../../src/net.mjs";
-import { guardServer as guardH2, connectNode } from "../../src/http2/server.mjs";
-import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/session.mjs";
+import { ServerHandle } from "../../src/net/handles-host.js";
+import { guardConnections } from "../../src/net/host.js";
+import { guardServer as guardH2, connectNode } from "../../src/http2/server-host.js";
+import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/session-host.js";
 import {
     additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
-} from "../../src/http2/channel.mjs";
+} from "../../src/http2/channel-host.js";
 import { bindNative as bindDatagram, onMessageNative, disconnectNative, peerFields, boundFields,
-    closeSocket } from "../../src/dgram/platform.mjs";
-import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2/server.mjs";
-import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/session.mjs";
+    closeSocket } from "../../src/dgram/platform-host.js";
+import { onServerSessionError, onServerTimeout, waitConnectSession } from "../../src/http2/server-host.js";
+import { closeSession, guardSession, onSessionTimeout, onSessionError } from "../../src/http2/session-host.js";
 import { closeServer, listenServer, connectSocketPathNode, endSocket, finishedSocket, onSocketDrain, waitConnect, waitListening,
-    writeSocketString } from "../../src/net.mjs";
-import { onStreamTimeout, onStreamError } from "../../src/http2/channel.mjs";
+    writeSocketString } from "../../src/net/host.js";
+import { onStreamTimeout, onStreamError } from "../../src/http2/channel-host.js";
 
 for (const scheme of ["https", "wss", "HTTPS"]) {
     assert.throws(() => connectNode(scheme + "://localhost:1", null, null), /^Error: ERR_TLS_UNAVAILABLE: TLS is not part of the library$/);
