@@ -438,6 +438,10 @@ are optional once another worker can drain the queue.
 
 ## 12. Machine service bindings
 
+The empty file `src/native/__init__.mojo` marks the Mojo package.
+Check its exact location, zero length and signed digest. It supplies
+no value. Every native body needs a value import from a header.
+
 Use the section 8 companion modules at the ordinary native declaration.
 Source declarations own the closed types, permissions and calling thread.
 The target passes the selected caller executor. The native provider never
