@@ -278,6 +278,21 @@ export class Program {
     at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
     runtimeFunctions(): uint32 { return this.rows.runtimeFunctions(); }
     runtimeFunction(position: uint32): Entry { return this.rows.runtimeFunction(position); }
+
+    // LLD 24 §2. A source instance carries its checked signature and effects.
+    // Distinct paths to the same checked export denote one function.
+    findRuntime(instance: string, module: string, exported: string): InstanceId | null {
+        let found: InstanceId | null = null;
+        for (let i: uint32 = 0; i < this.runtimeFunctions(); i += 1) {
+            const entry = this.runtimeFunction(i);
+            const owner = this.module(entry.root);
+            if (owner.packageInstance !== instance || owner.name !== module || entry.name !== exported) continue;
+            if (found !== null && !found.same(entry.instance)) return null;
+            found = entry.instance;
+        }
+        return found;
+    }
+
     runtimeSource(id: InstanceId): boolean { return this.rows.runtimeSource(id); }
     entry(position: uint32): Entry { return this.rows.entries.at(new Id<Entry>(position)); }
     alias(position: uint32): ExportedAlias { return this.rows.aliases.at(new Id<ExportedAlias>(position)); }

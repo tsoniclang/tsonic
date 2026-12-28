@@ -112,10 +112,12 @@ export class Fillers {
     }
 
     // Whether the temporary only gets a loan for change that a `Borrow` makes. This loan waits for the operation that uses it.
-    waits(slot: SlotId): boolean {
+    waitingLoan(slot: SlotId): Borrow | null {
         const loan = this.loan(slot);
-        return loan !== null && loan.access.mutable();
+        return loan !== null && loan.access.mutable() ? loan : null;
     }
+
+    waits(slot: SlotId): boolean { return this.waitingLoan(slot) !== null; }
 
     // Finds the places that somebody else can change from this operation on, because a loan for change of them begins: a new one
     // that does not wait, one that the operation takes, and one that it writes through.
@@ -124,8 +126,8 @@ export class Fillers {
         if (is<Borrow>(operation) && operation.access.mutable() && !this.waits(operation.result)) this.add(operation.place, places);
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {
             const input = inputs.at(position);
-            const loan = input.taken ? this.loan(input.slot) : null;
-            if (loan !== null && loan.access.mutable()) this.add(loan.place, places);
+            const loan = input.taken ? this.waitingLoan(input.slot) : null;
+            if (loan !== null) this.add(loan.place, places);
         }
         if (!is<Write>(operation)) return;
         const loan = behind(this.rows, operation.place);
@@ -137,8 +139,8 @@ export class Fillers {
         let at = lent;
         for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
             const slot = behind(this.rows, at);
-            const loan = slot === null ? null : this.loan(slot);
-            if (loan === null || !loan.access.mutable()) break;
+            const loan = slot === null ? null : this.waitingLoan(slot);
+            if (loan === null) break;
             at = loan.place;
         }
         places.append(at);

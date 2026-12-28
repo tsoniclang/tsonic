@@ -9,7 +9,6 @@ import { liveQuestion } from "../../../signatures/inputs/runtime.js";
 import { kindBoolean, kindError, kindInt32, kindInt64, kindNominal, kindTask, kindUInt32, kindVoid } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
-import { runtimeFunction } from "./providers.js";
 
 export class BrokerNames {
     readyWhile: string;
@@ -109,7 +108,7 @@ function accepts(program: Program, id: InstanceId, position: uint32): boolean {
 export function runtimeEntry(program: Program, instance: string, module: string, name: string,
     prior: IdList<InstanceKey>): InstanceId | null {
     if (name === "") return null;
-    const id = runtimeFunction(program, instance, module, name);
+    const id = program.findRuntime(instance, module, name);
     if (id === null || program.kernels.deviceOnly(id.position)) return null;
     const source = program.instance(id);
     if (!source.form.same(ordinaryForm) || source.signature.receiver || !source.signature.content.owned()) return null;

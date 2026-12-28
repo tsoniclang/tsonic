@@ -19,7 +19,7 @@ import { ambientValue, missingValue } from "../modules/ambient-names.js";
 import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
 import { astName, referenceName } from "../declarations/ast-source.js";
-import type { CoreCatalog, CoreDeclaration } from "../declarations/core.js";
+import type { CoreDeclaration } from "../declarations/core.js";
 import { type Declaration, type DeclarationId, beside, exported, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
 import { stateLanguage } from "../declarations/language.js";
@@ -551,10 +551,10 @@ export class Bindings {
     }
 }
 
-export function bindProject(syntax: owned<Syntax>, closure: Closure, core: owned<CoreCatalog>, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
     let tree = move(syntax);
-    let declared = new Declarations(tree, move(core));
+    let declared = new Declarations(tree, closure.takeCore());
     if (!declared.collect(tree, reports)) return null;
     const symbols = Links.bind(tree, closure, declared.heads, reports);
     if (symbols === null) return null;

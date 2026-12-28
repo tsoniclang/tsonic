@@ -1,3 +1,4 @@
+import { outsideSlots } from "./outside-slots.mjs";
 import { nativeReleaseTests } from "./native-releases.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -19,6 +20,8 @@ function compile(text, { client = api, native = null, named = [], library = fals
     client.limitSource(project, 10, 1000000, 100000, 100);
     client.limitAnalysis(project, 128, 100000000, 1000);
     client.limitEvaluation(project, 10000, 128, 100000);
+    client.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    client.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     client.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (native !== null) {
         client.addModule(project, "app", "native.ts", Buffer.from(native));
@@ -573,33 +576,4 @@ test("a library slot keeps its external id and its applied signature", () => {
     assert.equal(api.mutableReceiver(program, type, 0), true);
 });
 
-test("outside owners can use every slot but the program receives only reached results", () => {
-    for (const [result, call, enters] of [["Shared<P>", "", false], ["Shared<P>", "r.get();", true],
-        ["Shared<P> | null", "r.get();", true], ["Weak<P>", "r.get();", true]]) {
-        const program = compile(`class P {} interface R { get(): ${result}; }
-export function read(r: R): void { ${call} }`, { library: true });
-        const payload = at(typesOf(program), "P");
-        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), payload), true, result);
-        assert.equal(api.outsideGives(program, payload), enters, result);
-    }
-});
-
-test("the arguments of a slot travel back to the receiver's provider", () => {
-    for (const mode of ["Shared<P>", "mut<Shared<P>>"]) {
-        const program = compile(`class P {} interface R { put(x: ${mode}): void; }
-export function pass(r: R): void { let x = new Shared<P>(new P()); r.put(x); }`, { library: true });
-        const payload = at(typesOf(program), "P");
-        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), payload), true);
-        assert.equal(api.outsideGives(program, payload), mode.startsWith("mut"));
-    }
-});
-
-test("a private interface and its implementation need no outside owners", () => {
-    for (const prefix of ["", "export "]) {
-        const program = compile(`class P {} interface R { get(): Shared<P>; }
-class S implements R { get(): Shared<P> { return new Shared<P>(new P()); } }
-${prefix}function make(): R { return new S(); }
-export function read(): void { make().get(); }`, { library: true });
-        assert.equal(api.cross(api.owners(program, api.selectedEntries(program, null)), at(typesOf(program), "P")), prefix !== "");
-    }
-});
+outsideSlots(() => api, compile, typesOf, at);

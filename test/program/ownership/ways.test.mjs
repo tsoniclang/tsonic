@@ -6,6 +6,7 @@ import { build } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
 import { build as closeBody, compileChecker } from "../../verify/bodies.mjs";
 import { compileClient } from "../build.mjs";
+import { storageTests } from "./projection.mjs";
 
 let api;
 before(async () => { api = await compileClient("test/program/ownership/ways.tsonic.ts", { roots: ["src/index.ts"] }); });
@@ -19,6 +20,8 @@ function compile(source, change = project => project) {
     return program;
 }
 
+storageTests(() => api, compile);
+
 // Count retained end actions over all bodies.
 const retained = (program, all) => range(api.bodyCount(program)).reduce((sum, body) => sum + api.retainedCount(program, body, all), 0);
 
@@ -26,7 +29,7 @@ test("a step whose type has nothing to release is left out, except where the tar
     const plain = compile("class Point { x: int32; constructor(x: int32) { this.x = x; } } export function run(): int32 { const p = new Point(1); return p.x; }");
     assert.equal(retained(plain, false), 0);
     assert.ok(retained(plain, true) > 0);
-    const hook = compile("class Point { x: int32; constructor(x: int32) { this.x = x; } @drop end(this: mut<Point>): void { this.x = 0; } } export function run(): int32 { const p = new Point(1); return p.x; }");
+    const hook = compile("import { drop } from \"lang:classes\"; class Point { x: int32; constructor(x: int32) { this.x = x; } @drop end(this: mut<Point>): void { this.x = 0; } } export function run(): int32 { const p = new Point(1); return p.x; }");
     assert.ok(retained(hook, false) > 0);
 });
 
@@ -51,6 +54,7 @@ test("each function without a body has the one link with its id, and two or none
 
 test("a failing inner end preserves the handler and outer cleanup in both projections", () => {
     const program = compile(`
+import { drop } from "lang:classes";
 class Log { @drop close(this: mut<Log>): void {} }
 export function run(flag: boolean, task: owned<Task<void>>): int32 {
     const outer = new Log();
@@ -70,6 +74,7 @@ test("a failing end after the last field leaves the constructed value to clean u
 class C { a: int32[]; constructor(x: owned<Task<int32>>) { this.a = [1]; } }
 export function f(x: owned<Task<int32>>): void { new C(move(x)); }`;
     const fromLocal = `
+import { Sequence } from "lang:sequences";
 function* g(): Sequence<int32> { try { yield 1; } finally { throw new Error("x"); } }
 class C { a: int32[]; constructor() { const x = g(); this.a = [1]; } }
 export function run(): void { new C(); }`;
@@ -209,6 +214,7 @@ function selected(program, name) {
 test("a cleanup-only handler selects the call that lets an error out", () => {
     const program = compile(`
         function signal(): void { throw new Error("again"); }
+        import { Copyable } from "lang:capabilities";
         function release<T extends Copyable>(x: owned<T>): void {
             try { const held = move(x); } catch { signal(); }
         }
@@ -231,6 +237,7 @@ test("a call before replacing its callable input keeps the first supplier", () =
     const program = compile(`
         function second(): void {}
         function first(): void { throw new Error("first"); }
+        import { ImplicitlyCopyable } from "lang:capabilities";
         function through<T extends ImplicitlyCopyable>(f: owned<() => void>, x: owned<T>): void {
             f();
             f = second;
@@ -384,6 +391,7 @@ export declare function small(): void;
 test("a wait omits a dead storage owner but preserves its logical end at the common exit", () => {
     function trace(tail, hook = "") {
         const program = compile(`
+import { drop } from "lang:classes";
 class Box { n: int32; constructor() { this.n = 1; } ${hook} }
 async function pause(): Task<void> {}
 export async function run(wait: boolean): Task<int32> {
@@ -442,27 +450,7 @@ test("closed bodies with redirected inputs lose access or take an already held l
         2, ["LOCK02", 10007, 10004]);
 });
 
-// Part 28. The ordinary and test decisions are adjacent for each reached bound.
-test("a closed subscript retains just its own acknowledgement through substitution and renumbering", () => {
-    const program = compile(`
-function update<T extends ImplicitlyCopyable>(rows: mut<T[][]>, j: uint32, i: uint32, other: T[], k: uint32): void {
-    unsafe(() => rows[j][i] = other[k]);
-}
-export function run(rows: mut<int32[][]>, j: uint32, i: uint32, other: int32[], k: uint32): void {
-    update<int32>(rows, j, i, other, k);
-}
-export function add(values: mut<int32[]>, i: uint32, n: int32): int32 {
-    unsafe(() => values[i] += n);
-    return values[i];
-}
-`);
-    // j and k stay checked in both modes. Only i is acknowledged.
-    assert.deepEqual(api.elementChecks(program, "update"), [true, true, false, true, true, true]);
-    // The read and write of += share a single bound. A following read has its own.
-    assert.deepEqual(api.elementChecks(program, "add"), [false, true, true, true]);
-});
-
-const logger = "class Log { @drop end(this: mut<Log>): void {} }";
+const logger = "import { drop } from \"lang:classes\"; class Log { @drop end(this: mut<Log>): void {} }";
 
 test("a growing prefix of owners has just one published release per owner", () => {
     for (const n of [3, 6, 12, 24, 48]) {

@@ -47,6 +47,7 @@ export const sources = [
     "program/targets/selection/executor.ts", "program/targets/selection/ends.ts",
     "program/targets/selection/storage.ts",
     "program/targets/control/stays.ts",
+    "program/targets/control/storage.ts",
     "program/targets/control/releases.ts",
     "program/targets/control/regions.ts",
     "program/targets/control/frames.ts",

@@ -231,7 +231,6 @@ export class Subjects {
         }
     }
 
-    // Null for a constant of a module, which is always there.
     // Whether the place is a union with a state, seen as one of its arms.
     payload(id: PlaceId): boolean {
         const steps = this.body.rows.places.at(id).steps;
@@ -244,6 +243,7 @@ export class Subjects {
         return arm;
     }
 
+    // Null for a constant of a module, which is always there.
     target(this: mut<Subjects>, id: PlaceId): Target | null {
         const place: Place = this.body.rows.places.at(id);
         const root = place.root;

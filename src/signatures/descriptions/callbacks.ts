@@ -407,7 +407,17 @@ class Check {
 }
 
 // GPU positions and their grids are checked after all field headers have been collected.
-function component(bindings: Bindings, headers: Headers, type: TypeId, index: uint32, name: string, uniform: boolean): TypeId | null {
+class Component implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly uniform: boolean;
+
+    constructor(name: string, uniform: boolean) {
+        this.name = name;
+        this.uniform = uniform;
+    }
+}
+
+function component(bindings: Bindings, headers: Headers, type: TypeId, index: uint32, expected: Component): TypeId | null {
     if (!headers.types().kind(type).same(kindNominal)) return null;
     const owner = headers.types().nominalOwner(type);
     if (index >= bindings.fieldCount(owner)) return null;
@@ -415,7 +425,7 @@ function component(bindings: Bindings, headers: Headers, type: TypeId, index: ui
     const row = headers.at(field);
     if (!is<FieldHeader>(row) || row.restricted || !row.frozen || !row.access.value()) return null;
     const syntax = bindings.syntax();
-    if (spelling(syntax, bindings.nameNode(field)) !== name || uniformField(syntax, bindings.definition(field)) !== uniform) return null;
+    if (spelling(syntax, bindings.nameNode(field)) !== expected.name || uniformField(syntax, bindings.definition(field)) !== expected.uniform) return null;
     return row.type;
 }
 
@@ -423,37 +433,37 @@ function shape(bindings: Bindings, types: Types, type: TypeId, fields: uint32): 
     return types.kind(type).same(kindNominal) && types.argumentCount(type) === 0 && bindings.fieldCount(types.nominalOwner(type)) === fields;
 }
 
-function coordinate(bindings: Bindings, headers: Headers, type: TypeId, index: uint32, name: string, uniform: boolean): boolean {
-    const value = component(bindings, headers, type, index, name, uniform);
+function coordinate(bindings: Bindings, headers: Headers, type: TypeId, index: uint32, expected: Component): boolean {
+    const value = component(bindings, headers, type, index, expected);
     return value !== null && headers.types().kind(value).same(kindUInt32);
 }
 
 function positionLayout(bindings: Bindings, headers: Headers, type: TypeId): boolean {
-    const global = component(bindings, headers, type, 1, "global", false);
-    const group = component(bindings, headers, type, 2, "group", true);
-    const thread = component(bindings, headers, type, 3, "thread", false);
-    const grid = component(bindings, headers, type, 4, "grid", true);
-    const wave = component(bindings, headers, type, 5, "wave", false);
+    const global = component(bindings, headers, type, 1, new Component("global", false));
+    const group = component(bindings, headers, type, 2, new Component("group", true));
+    const thread = component(bindings, headers, type, 3, new Component("thread", false));
+    const grid = component(bindings, headers, type, 4, new Component("grid", true));
+    const wave = component(bindings, headers, type, 5, new Component("wave", false));
     if (global === null || group === null || thread === null || grid === null || wave === null) return false;
     const types = headers.types();
-    if (!coordinate(bindings, headers, type, 0, "index", false) || !global.same(group) || !thread.same(group)
+    if (!coordinate(bindings, headers, type, 0, new Component("index", false)) || !global.same(group) || !thread.same(group)
         || !shape(bindings, types, global, 3) || !shape(bindings, types, grid, 2) || !shape(bindings, types, wave, 3)) return false;
-    const groups = component(bindings, headers, grid, 0, "groups", false);
-    const threads = component(bindings, headers, grid, 1, "threads", false);
+    const groups = component(bindings, headers, grid, 0, new Component("groups", false));
+    const threads = component(bindings, headers, grid, 1, new Component("threads", false));
     const waveHeader = headers.at(types.nominalOwner(wave));
     if (!is<ClassHeader>(waveHeader) || waveHeader.rule === null || waveHeader.rule.device === null) return false;
     return groups !== null && groups.same(global) && threads !== null && threads.same(global)
         && types.bounds.plainBound(types.nominalOwner(global), null) && types.bounds.plainBound(types.nominalOwner(grid), null)
-        && coordinate(bindings, headers, global, 0, "x", false) && coordinate(bindings, headers, global, 1, "y", false)
-        && coordinate(bindings, headers, global, 2, "z", false) && coordinate(bindings, headers, wave, 0, "lane", false)
-        && coordinate(bindings, headers, wave, 1, "size", true) && coordinate(bindings, headers, wave, 2, "index", false);
+        && coordinate(bindings, headers, global, 0, new Component("x", false)) && coordinate(bindings, headers, global, 1, new Component("y", false))
+        && coordinate(bindings, headers, global, 2, new Component("z", false)) && coordinate(bindings, headers, wave, 0, new Component("lane", false))
+        && coordinate(bindings, headers, wave, 1, new Component("size", true)) && coordinate(bindings, headers, wave, 2, new Component("index", false));
 }
 
 function launchGrid(bindings: Bindings, headers: Headers, signature: TypeId): boolean {
     const types = headers.types();
     const kernel = types.parameterType(signature, 2);
     const position = types.parameterType(kernel, 0);
-    const grid = component(bindings, headers, position, 4, "grid", true);
+    const grid = component(bindings, headers, position, 4, new Component("grid", true));
     return grid !== null && grid.same(types.parameterType(signature, 1));
 }
 

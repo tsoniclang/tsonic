@@ -556,7 +556,7 @@ export function stateText(project: mut<SourceProject>, id: string, position: uin
 export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
-export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null;
 export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean;
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;

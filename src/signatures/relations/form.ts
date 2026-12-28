@@ -415,8 +415,9 @@ class Forms {
             && this.claims(sides, first.self, second.self, bindings.nameNode(right));
     }
 
-    private type(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId, site: NodeId, related: NodeId, visible: boolean): void {
+    private type(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId, site: NodeId, exportedAt: NodeId | null): void {
         if (this.finished.insert(left.position, 0, 0) !== null) return;
+        const related = exportedAt ?? sides.bindings.nameNode(left);
         const first = sides.headers.at(left);
         const second = sides.headers.at(right);
         if (is<AliasHeader>(first)) {
@@ -424,7 +425,7 @@ class Forms {
             if (!fits && !this.reports.stopped()) this.differs(sides, site, related);
             return;
         }
-        if (is<ClassHeader>(first) && is<ClassHeader>(second) && !this.declared(sides, left, right, visible)) {
+        if (is<ClassHeader>(first) && is<ClassHeader>(second) && !this.declared(sides, left, right, exportedAt !== null)) {
             this.differs(sides, site, sides.bindings.nameNode(left));
             return;
         }
@@ -444,7 +445,7 @@ class Forms {
         if (!sides.bindings.syntax().outlined(left.site)) return left.owner.same(right.owner);
         const target = sides.bindings.counterpart(left.owner);
         if (target === null || !target.same(right.owner)) return false;
-        this.type(sides, left.owner, right.owner, site, related, true);
+        this.type(sides, left.owner, right.owner, site, related);
         return true;
     }
 
@@ -530,13 +531,12 @@ class Forms {
 
     // Types that are not exported and that something exported mentions. Comparing them can name others.
     mentioned(this: mut<Forms>, sides: Sides): void {
-        const bindings: borrow<Bindings> = sides.bindings;
         while (this.comparison.named.count() !== 0 && !this.reports.stopped()) {
             const left = this.comparison.named.pop();
             const right = sides.bindings.counterpart(left);
             if (right === null) continue;
             const site = this.place(sides, left, right);
-            this.type(sides, left, right, site, bindings.nameNode(left), false);
+            this.type(sides, left, right, site, null);
         }
     }
 }

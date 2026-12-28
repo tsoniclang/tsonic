@@ -131,13 +131,15 @@ function task(types: Types, type: TypeId): boolean {
     return types.kind(type).same(kindTask) && types.kind(types.argument(type, 0)).same(kindVoid);
 }
 
-class Signature implements ImplicitlyCopyable {
+export class RuntimeSignature implements ImplicitlyCopyable {
+    readonly key: string;
     readonly declaration: DeclarationId;
     readonly type: TypeId;
     readonly result: TypeId;
     readonly arity: uint32;
 
-    constructor(declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
+    constructor(key: string, declaration: DeclarationId, type: TypeId, result: TypeId, arity: uint32) {
+        this.key = key;
         this.declaration = declaration;
         this.type = type;
         this.result = result;
@@ -211,6 +213,25 @@ class Signature implements ImplicitlyCopyable {
         return key === "pointer.edit" && count === 3 && this.input(types, 1, kindUInt32) && this.input(types, 2, kindUInt32);
     }
 
+    private launch(bindings: Bindings, types: Types, count: uint32, item: Item): boolean {
+        const result = this.result;
+        if (count !== 3 || !types.kind(result).same(kindVoid)) return false;
+        const queue = types.parameterType(this.type, 0);
+        if (!types.kind(queue).same(kindNominal)) return false;
+        const rule = ruleOf(bindings, types.nominalOwner(queue));
+        if (rule === null || !rule.handle() || !rule.identity || rule.runtime !== null) return false;
+        const kernel = types.parameterType(this.type, 2);
+        if (!types.kind(kernel).same(kindCallable) || types.parameterCount(kernel) !== 1
+            || !types.parameterAccess(kernel, 0).read() || !types.kind(types.resultType(kernel)).same(kindVoid)
+            || !nominal(bindings, types, types.parameterType(kernel, 0), "gpu.at")) return false;
+        for (let i: uint32 = 0; i < item.count(); i += 1) {
+            const row = item.at(i);
+            const fact = row.fact;
+            if (row.subject.same(subjectInput) && row.position === 2 && is<Accepts>(fact) && fact.kernel) return true;
+        }
+        return false;
+    }
+
     private executor(bindings: Bindings, types: Types, key: string, count: uint32, item: Item): boolean {
         const result = this.result;
         if (slotOperation(key)) {
@@ -238,23 +259,7 @@ class Signature implements ImplicitlyCopyable {
             && detail(types, types.parameterType(this.type, 1), true) && this.input(types, 2, kindString)
             && this.input(types, 3, kindString) && types.kind(result).same(kindNever);
         if (key === "target.linux") return count === 0 && types.kind(result).same(kindBoolean);
-        if (key === "gpu.launch") {
-            if (count !== 3 || !types.kind(result).same(kindVoid)) return false;
-            const queue = types.parameterType(this.type, 0);
-            if (!types.kind(queue).same(kindNominal)) return false;
-            const rule = ruleOf(bindings, types.nominalOwner(queue));
-            if (rule === null || !rule.handle() || !rule.identity || rule.runtime !== null) return false;
-            const kernel = types.parameterType(this.type, 2);
-            if (!types.kind(kernel).same(kindCallable) || types.parameterCount(kernel) !== 1
-                || !types.parameterAccess(kernel, 0).read() || !types.kind(types.resultType(kernel)).same(kindVoid)
-                || !nominal(bindings, types, types.parameterType(kernel, 0), "gpu.at")) return false;
-            for (let i: uint32 = 0; i < item.count(); i += 1) {
-                const row = item.at(i);
-                const fact = row.fact;
-                if (row.subject.same(subjectInput) && row.position === 2 && is<Accepts>(fact) && fact.kernel) return true;
-            }
-            return false;
-        }
+        if (key === "gpu.launch") return this.launch(bindings, types, count, item);
         if (key === "loop.idle") return count === 0 && types.kind(result).same(kindInt64);
         if (key === "diagnostics.stack") return count === 0 && types.kind(result).same(kindString);
         if (count === 0) return false;
@@ -280,7 +285,9 @@ class Signature implements ImplicitlyCopyable {
             && this.input(types, 1, kindBoolean) && task(types, result);
     }
 
-    matches(bindings: Bindings, types: Types, key: string, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
+    matches(bindings: Bindings, types: Types, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
+        const key = this.key;
+        if (!access(key, types, this.type)) return false;
         const count = types.parameterCount(this.type);
         if (owner !== null) {
             if (key === "pointer.cast") return count === 0 && receiver !== null && receiver.read()
@@ -330,9 +337,7 @@ function access(key: string, types: Types, signature: TypeId): boolean {
     return true;
 }
 
-export function runtimeSignature(key: string, bindings: Bindings, declaration: DeclarationId, owner: TypeId | null,
-    receiver: PassingMode | null, signature: TypeId, types: Types, arity: uint32, effects: OperationRule,
-    reenters: boolean | null, item: Item): boolean {
+export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
     const stops = key === "failure.host" || key === "failure.damaged";
     const independent = stops || key === "process.slot" || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
         || key === "io.descriptor" || key === "io.standard" || key === "io.close"
@@ -351,6 +356,5 @@ export function runtimeSignature(key: string, bindings: Bindings, declaration: D
     } else if (device !== null) return false;
     if ((key === "task.spawn" || key === "task.suspend" || key === "timer.start")
         && (!effects.executionMayFail || !effects.closeMayFail)) return false;
-    const shape = new Signature(declaration, signature, types.resultType(signature), arity);
-    return access(key, types, signature) && shape.matches(bindings, types, key, owner, receiver, item);
+    return true;
 }

@@ -10,7 +10,7 @@ import { taskAlias } from "../declarations/core.js";
 import { nameId, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
 import type { Links } from "./links.js";
-import { Targets, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+import { Absence, Targets, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 
 function matched(syntax: Syntax, links: Links, heads: Heads, site: NodeId, typeOnly: boolean): AmbientMatch | null {
     return links.ambient(syntax, heads, syntax.homeOf(site), spelling(syntax, site), typeOnly);
@@ -21,6 +21,20 @@ export function ambientType(syntax: Syntax, links: Links, heads: Heads, site: No
     return is<Targets>(match) ? match.type : null;
 }
 
+export function internalName(syntax: Syntax, site: NodeId): boolean {
+    const source = syntax.language();
+    return (source !== null && syntax.homeOf(site) === source) || syntax.fileOf(site).parsed.unit().described();
+}
+
+export function implicitValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId): ValueBinding | null {
+    const label = spelling(syntax, site);
+    if (label === "undefined") return new Absence();
+    if (label === "string" || internalName(syntax, site)) {
+        const own = heads.language(syntax, label);
+        return own === null ? null : own.value;
+    }
+    return ambientValue(syntax, links, heads, site);
+}
 export function ambientValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId): ValueBinding | null {
     const match = matched(syntax, links, heads, site, false);
     return is<Targets>(match) ? match.value : null;

@@ -104,12 +104,10 @@ export class Apply implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueNUM03, context.bindings.syntax().span(node), null));
             return faulty(context, rows, node);
         }
-        if (is<Wrapping>(target)) {
-            const result = target.apply(context, rows, node, results.pop(), reports);
-            return result === null ? faulty(context, rows, node) : result;
-        }
-        if (is<NewError>(target)) {
-            const result = target.apply(context, rows, node, results.pop(), reports);
+        if (is<Wrapping | NewError>(target)) {
+            const input = results.pop();
+            const result = is<Wrapping>(target) ? target.apply(context, rows, node, input, reports)
+                : target.apply(context, rows, node, input, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
         if (is<ScalarCall | CharacterCall>(target)) {

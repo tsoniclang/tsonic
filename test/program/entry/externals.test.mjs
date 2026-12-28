@@ -1,3 +1,4 @@
+import { platformContracts } from "./platform-contracts.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll, stateFacts } from "../../../bootstrap/statements.mjs";
@@ -15,6 +16,8 @@ function compile(entry, { native, named, refused = [], linux = null, extra = nul
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(native));
     nameAll(api, project, { instance: "app", module: "native.ts" }, native, named);
@@ -461,6 +464,8 @@ test("a native reader offers a loan or the exact raw address at the same input",
         const entry = `import { Address } from "./native.ts";
             import { bind, Record } from "sys";
             export function run(p: Address<uint64>, r: Record): void { ${expression}; }`;
+        api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+        api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
         api.addModule(project, "app", "entry.ts", Buffer.from(entry));
         api.addRoot(project, "app", "entry.ts");
         const text = "export declare class Address<T extends Plain> implements ImplicitlyCopyable { cast<U extends Plain>(): Address<U>; }";
@@ -575,189 +580,4 @@ export declare function enqueue(q: Stream, g: Size, kernel: (at: Position) => vo
     compile(entry, { native: native.replace("lane: uint32", "lane: int32"), named, refused: ["EXTERNAL02"] });
 });
 
-test("failure detail reads one Error and returns an owned optional nominal value", () => {
-    const native = "export class D {}\nexport declare function inspect(error: Error): D | null;";
-    const entry = 'import { inspect } from "./native.ts"; export function run(e: Error): void { const d = inspect(e); }';
-    const facts = { ...whole, runtime: "failure.detail", reenters: false, inputs: [{ escapes: "no" }] };
-    const named = [{ name: "inspect", id: "inspection", facts }];
-    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "failure.detail");
-    for (const invalid of [native.replace("D | null", "D"), native.replace("D | null", "string | null"),
-        native.replace("error: Error", "error: string")]) {
-        compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
-    }
-    for (const invalid of [{ reenters: true }, { fails: true }]) {
-        compile(entry, { native, named: [{ ...named[0], facts: { ...facts, ...invalid } }], refused: ["EXTERNAL02"] });
-    }
-});
-
-test("an uncaught failure transfers its owned report to the listener path", () => {
-    const native = "export declare function uncaught(error: owned<Error>): void;";
-    const entry = 'import { uncaught } from "./native.ts"; export function run(e: owned<Error>): void { uncaught(move(e)); }';
-    const facts = { ...whole, runtime: "task.uncaught", reenters: true, thread: "program", inputs: [{ keeps: true }] };
-    const named = [{ name: "uncaught", id: "offer", facts }];
-    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "task.uncaught");
-    const unused = 'import { uncaught } from "./native.ts"; export function run(): void {}';
-    compile(unused, { native: native.replace("owned<Error>", "Error"),
-        named: [{ ...named[0], facts: { ...facts, inputs: [{ escapes: "no" }] } }], refused: ["EXTERNAL02"] });
-    for (const change of [{ fails: true }, { thread: "any" }, { reenters: false }, { inputs: [{ keeps: false }] }]) {
-        compile(unused, { native, named: [{ ...named[0], facts: { ...facts, ...change } }], refused: ["EXTERNAL02"] });
-    }
-});
-
-test("only exclusive contents access can mark the original report offered", () => {
-    const native = "export declare function claim(error: mut<Error>): boolean;";
-    const entry = 'import { claim } from "./native.ts"; export function take(e: mut<Error>): boolean { return claim(e); }';
-    const inputs = [{ escapes: "no", writes: ["contents", "none"] }];
-    const facts = { ...whole, runtime: "failure.claim", inputs, reenters: false };
-    const named = [{ name: "claim", id: "mark", facts }];
-    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "failure.claim");
-    compile(entry.replace("e: mut<Error>", "e: Error"), { native, named, refused: ["ACCESS01"] });
-    const unused = 'import { claim } from "./native.ts"; export function run(): void {}';
-    for (const change of [{ fails: true }, { thread: "program" }, { reenters: true }, { inputs: [{ escapes: "no" }] },
-        ...["none", "replace"].map(write => ({ inputs: [{ escapes: "no", writes: [write, "none"] }] }))]) {
-        compile(unused, { native, named: [{ ...named[0], facts: { ...facts, ...change } }], refused: ["EXTERNAL02"] });
-    }
-    for (const wrong of [native.replace("boolean", "int32"), native.replace("mut<Error>", "mut<int32>")]) {
-        compile(unused, { native: wrong, named, refused: ["EXTERNAL02"] });
-    }
-    compile(unused, { native: native.replace("mut<Error>", "Error"),
-        named: [{ ...named[0], facts: { ...facts, inputs: [{ escapes: "no" }] } }], refused: ["EXTERNAL02"] });
-});
-
-test("typed failure construction distinguishes an absent code from no detail", () => {
-    const native = "export declare function raise(kind: uint32 | null, code: int32 | string | null, message: string, place: string): never;";
-    const entry = 'import { raise } from "./native.ts"; export function fail(): void { raise(null, null, "test", "origin"); }';
-    const facts = { ...whole, runtime: "failure.host", fails: true, ends: false, reenters: false, inputs: range(4).map(() => ({ escapes: "no" })) };
-    const named = [{ name: "raise", id: "fault", facts }];
-    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "failure.host");
-    for (const invalid of [native.replace("never", "void"), native.replace("int32 | string", "uint32 | string")]) {
-        compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
-    }
-});
-
-test("a program-thread archive entry cannot be reached by a Sendable method", () => {
-    const native = "export declare function use<T extends Sendable>(x: T): void; export declare function local(): void;";
-    const entry = `import { use, local } from "./native.js";
-        class A { work(): void { unsafe(() => local()); } }
-        export function run(a: A): void { use<A>(a); }`;
-    const facts = { ...whole, foreign: { symbol: "local", archive: "host" }, reenters: false,
-        requires: { text: "Use the selected host." }, inputs: [] };
-    for (const thread of ["any", "program"]) {
-        const local = { name: "local", id: "lib#2", facts: { ...facts, thread } };
-        compile(entry, { native, named: [use, local], refused: thread === "any" ? [] : ["SEND01"] });
-    }
-});
-
-test("an unused module signature retains the declaration ids of closed and open native classes", () => {
-    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {}
-        export declare class Calendar implements ImplicitlyCopyable {}
-        export class Local {}
-        export declare function inspect<T extends Plain>(p: Address<T>, when: Calendar, local: Local, n: int32): void;`;
-    const named = [
-        { name: "Address", id: "reader#ptr", facts: { runtime: "pointer.Pointer", category: "handle", identity: true,
-            types: [{ takes: "any" }] } },
-        { name: "Calendar", id: "reader#time", facts: { category: "handle", identity: true } },
-        { name: "inspect", id: "reader#inspect", facts: { ...whole,
-            types: [{ takes: "any" }], inputs: [{}, {}, { escapes: "no" }, {}] } }
-    ];
-    const entry = 'import { inspect } from "./native.ts"; export function run(): void {}';
-    const program = compile(entry, { native, named });
-    assert.equal(api.externalCount(program), 0);
-    const entries = range(api.typeCount(program)).map(i => range(3).map(field => api.classField(program, i, field)).join("/"));
-    for (const expected of ["reader#ptr/pointer.Pointer/open", "reader#time//closed", "local//closed", "none/none/none"])
-        assert.ok(entries.includes(expected), expected);
-});
-
-test("a source declaration cannot bind a platform module by rule", () => {
-    const native = "export declare function root(value: float64): float64;";
-    const foreign = { module: "std.math", name: "sqrt" };
-    const named = [{ name: "root", id: "root", facts: { ...whole, foreign, inputs: [{}] } }];
-    compile('import { root } from "./native"; export function run(): void {}', { native, named, refused: ["IN10"] });
-});
-
-test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
-    const native = "export declare function copy(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32;";
-    const entry = `import { copy } from "./native.ts";
-export function use(): uint32 {
-    const bytes: uint8[] = [1];
-    let output: uint8[] = [0];
-    return unsafe(() => copy(bytes, 1, output, 1));
-}`;
-    const foreign = { symbol: "copy_bytes", archive: "bytes" };
-    const inputs = [{ escapes: "no", byteCount: 1 }, {}, { escapes: "no", writes: ["contents", "none"], byteCount: 3 }, {}];
-    const facts = { ...whole, foreign, reenters: false, requires: { text: "Supply stable disjoint buffers of the exact size." }, inputs };
-    const named = changes => [{ name: "copy", id: "direct", facts: { ...facts, ...changes } }];
-    compile(entry, { native, named: named({ thread: "program" }) });
-    const program = compile(entry, { native, named: named({}) });
-    assert.deepEqual(range(2).map(i => api.foreignLink(program, i)), ["copy_bytes", "bytes"]);
-    assert.deepEqual(range(4).map(i => api.countInput(program, i)), [1, null, 3, null]);
-    const use = 'import { copy } from "./native.ts"; export function run(): void {}';
-    const file = compile(entry, { native, named: named({ foreign: undefined }) });
-    assert.deepEqual(range(4).map(i => api.countInput(file, i)), [1, null, 3, null]);
-    assert.equal(api.foreignLink(file, 0), "");
-    compile(use, { native, named: named({ foreign: undefined, requires: "nothing" }), refused: ["EXTERNAL02", "EXTERNAL02"] });
-    compile(use, { native: native.replace("uint64", "uint32"), named: named({ foreign: undefined }), refused: ["EXTERNAL02"] });
-    for (const changes of [{ runtime: "failure.host" },
-        { fails: true }, { reenters: true }, { requires: "nothing" }, { thread: { input: 0 } }, { thread: undefined },
-        ...[{}, { byteCount: 0 }, { byteCount: 2 }, { byteCount: 4 }].map(row => ({ inputs: [{ escapes: "no", ...row }, ...inputs.slice(1)] }))]) {
-        compile(use, { native, named: named(changes), refused: ["EXTERNAL02"] });
-    }
-    for (const invalid of [native.replace("uint64", "uint32"), native.replace("uint8", "int8"), native.replace("uint32", "string")]) {
-        compile(use, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
-    }
-    for (const change of [{ symbol: "copy bytes" }, { archive: "" }, { abi: "system" }, { archives: { linux: "../bad.a" } }, { archives: { macos: "/bad.a" } }]) {
-        compile(use, { native, named: named({ foreign: { ...foreign, ...change } }), refused: ["IN10"] });
-    }
-    for (const byteCount of [-1, 1.5, 4294967296]) {
-        compile(use, { native, named: named({ inputs: [{ escapes: "no", byteCount }, ...inputs.slice(1)] }), refused: ["IN10"] });
-    }
-});
-
-test("a damaged installation stops outside application failure", () => {
-    const native = "export declare function stop(message: string): never;";
-    const entry = 'import { stop } from "./native.ts"; export function run(): never { return stop("invalid answer"); }';
-    const facts = { ...whole, runtime: "failure.damaged", ends: false, reenters: false, inputs: [{ escapes: "no" }] };
-    const named = [{ name: "stop", id: "damaged", facts }];
-    const program = compile(entry, { native, named });
-    assert.equal(api.runtimeRole(program, 0), "failure.damaged");
-    assert.equal(api.externalEnds(program, 0), false);
-    facts.fails = true;
-    compile(entry, { native, named, refused: ["EXTERNAL02"] });
-});
-
-test("endpoint adoption and a lease projection admit a closed union of nominal payloads", () => {
-    const native = `export declare class File {}
-export declare class Socket {}
-export declare class Token {}
-type Payload = File | Socket | Token;
-export declare class Endpoint implements ImplicitlyCopyable {}
-export declare class Lease {}
-export declare function adopt(file: owned<Payload>): Endpoint;
-export declare function file(lease: Lease): borrow<Payload, lease>;`;
-    const entry = 'import { Endpoint } from "./native.ts"; export function run(): void {}';
-    const owner = { category: "owner", release: "platform" };
-    const rules = {
-        File: owner, Socket: owner, Token: owner,
-        Endpoint: { category: "handle", identity: true, runtime: "io.endpoint" },
-        adopt: { ...whole, runtime: "io.adopt", reenters: false, inputs: [{}] },
-        Lease: { ...owner, runtime: "io.lease" },
-        file: { ...whole, runtime: "io.file", fails: true, reenters: false, inputs: [{ escapes: "result" }] }
-    };
-    const named = Object.entries(rules).map(([name, facts]) => ({ name, id: name, facts }));
-    compile(entry, { native, named });
-    compile(entry, { native: native.replace(" | Token", " | int32"), named, refused: ["EXTERNAL02", "EXTERNAL02"] });
-    compile(entry, { native: native.replace("File | Socket | Token", "File"), named });
-    compile(entry, { native: native.replace("owned<Payload>", "Payload"), named, refused: ["EXTERNAL02"] });
-    compile(entry, { native: native.replace("borrow<Payload, lease>", "Payload"), named, refused: ["EXTERNAL02"] });
-    compile(entry, { native: native.replace("lease: Lease", "lease: File"), named, refused: ["EXTERNAL02"] });
-    const members = native.slice(0, native.indexOf("export declare class Endpoint")) + `
-        export declare class Endpoint implements ImplicitlyCopyable { constructor(file: owned<Payload>); }
-        export declare class Lease { file(): borrow<Payload, this>; }`;
-    const old = named.slice(0, 3).concat([
-        { name: "Endpoint", id: "E", facts: rules.Endpoint },
-        { name: "Endpoint.constructor", id: "a", facts: rules.adopt },
-        { name: "Lease", id: "L", facts: rules.Lease },
-        { name: "Lease.file", id: "b", facts: { ...rules.file, receiver: { escapes: "result" }, inputs: [] } }
-    ]);
-    compile(entry, { native: members, named: old, refused: ["EXTERNAL02", "EXTERNAL02"] });
-});
+platformContracts(() => api, compile, whole, range, use);

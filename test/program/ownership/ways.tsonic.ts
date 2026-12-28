@@ -4,6 +4,10 @@ import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { Action, AfterLoop, Caller, CallerError, Closer, EndRemaining, LoopStep, type Frame, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
 import { neverFails, type Verified } from "../../../src/core/bodies/verified.js";
+import { Fillers } from "../../../src/core/bodies/fillers.js";
+import { BlockWalk } from "../../../src/core/bodies/walk.js";
+import { Call } from "../../../src/core/operations/call.js";
+import { jointActivation, stableArm, wholeBacking } from "../../../src/program/targets/control/storage.js";
 import { Bound } from "../../../src/core/operations/compute.js";
 import { Advance, Element, Entry, Produce } from "../../../src/core/operations/control.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
@@ -24,6 +28,38 @@ import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { TypeRow } from "../../../src/types/rows/type-rows.js";
 
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
+
+export function storageProofs(program: Program): List<string> {
+    let result = createList<string>();
+    const bodies = new BodyList(program);
+    for (let position: uint32 = 0; position < bodies.count; position += 1) {
+        const code = bodies.code(program, position);
+        const fillers = new Fillers(code.body);
+        let walk = new BlockWalk(code.body);
+        while (walk.more()) {
+            const block = walk.next(code.body).block;
+            for (let n: uint32 = 0; n < block.count; n += 1) {
+                const id = code.body.operation(block, n);
+                if (!code.reached(id)) continue;
+                for (let i: uint32 = 0; i < n; i += 1) {
+                    if (stableArm(code, block, i, n)) appendRow(result, "stable");
+                }
+                const op = code.body.row(id).operation;
+                if (!is<Call>(op)) continue;
+                if (jointActivation(code, fillers, id, 0, 0) || jointActivation(code, fillers, id, 0, op.inputs.count)) {
+                    throw new Error("An absent or repeated input cannot have a second grant");
+                }
+                if (jointActivation(code, fillers, id, 0, 1)) appendRow(result, "joint");
+                const uses = code.uses(id);
+                for (let i: uint32 = 0; i < uses.count; i += 1) {
+                    const use = code.use(code.at(uses, i));
+                    if (wholeBacking(code, use) !== null) appendRow(result, "whole");
+                }
+            }
+        }
+    }
+    return move(result);
+}
 
 function kept(code: Verified, all: boolean): List<Retained> {
     let result = createList<Retained>();

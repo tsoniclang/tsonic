@@ -312,11 +312,7 @@ export class Discovery {
         else if (!paths.answered(id)) this.waiting.append(id);
     }
 
-    // Puts the files in the order of their keys and gives each root and each import its file.
-    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, core: CoreCatalog, closure: mut<Closure>, items: owned<Items>,
-        reports: mut<Reports>): Syntax | null {
-        const count = rowCount(this.files);
-        if (count !== this.modules.count()) throw new Error("Unfinished discovery");
+    private defaults(this: mut<Discovery>, count: uint32): void {
         // A written empty list already has a package entry. Give the default only to the others.
         for (let i: uint32 = 0; i < count; i += 1) {
             const key = this.file(i).unit().key();
@@ -325,7 +321,34 @@ export class Discovery {
             this.language.request(defaultImports);
             appendRow(this.ambients, new AmbientRequest(null, key.instance, defaultImports, new Span(key, 0, 0)));
         }
-        this.language.prepare(core, catalog.count());
+    }
+
+    private rootsInOrder(ranks: Uint32Vector, closure: mut<Closure>): void {
+        const count = rowCount(this.files);
+        // The numbers of a program follow from the order of its roots, so the order in which the caller names them does not count.
+        let chosen = zeros(count);
+        for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
+            const position = ranks.at(this.visits.at(this.roots.at(index).position) - 1);
+            chosen.replace(position, 1);
+        }
+        // Admission made both sets disjoint. An ordinary import of the same module shares this file.
+        for (let index: uint32 = 0; index < this.providers.count(); index += 1) {
+            const position = ranks.at(this.visits.at(this.providers.at(index).position) - 1);
+            chosen.replace(position, 2);
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            if (chosen.at(position) === 1) closure.roots.append(position);
+            if (chosen.at(position) === 2) closure.providers.append(position);
+        }
+    }
+
+    // Puts the files in the order of their keys and gives each root and each import its file.
+    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, closure: mut<Closure>, items: owned<Items>,
+        reports: mut<Reports>): Syntax | null {
+        const count = rowCount(this.files);
+        if (count !== this.modules.count()) throw new Error("Unfinished discovery");
+        this.defaults(count);
+        this.language.prepare(closure.core(), catalog.count());
         const open = !reports.hasErrors();
         const order = new OrderedPositions(count, (first, second) => compareUnits(this.file(first).unit(), this.file(second).unit()));
         let ranks = new Uint32Vector(count);
@@ -370,21 +393,7 @@ export class Discovery {
             const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
             closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, file, catalog.restricted(target)));
         }
-        // The numbers of a program follow from the order of its roots, so the order in which the caller names them does not count.
-        let chosen = zeros(count);
-        for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
-            const position = ranks.at(this.visits.at(this.roots.at(index).position) - 1);
-            chosen.replace(position, 1);
-        }
-        // Admission made both sets disjoint. An ordinary import of the same module shares this file.
-        for (let index: uint32 = 0; index < this.providers.count(); index += 1) {
-            const position = ranks.at(this.visits.at(this.providers.at(index).position) - 1);
-            chosen.replace(position, 2);
-        }
-        for (let position: uint32 = 0; position < count; position += 1) {
-            if (chosen.at(position) === 1) closure.roots.append(position);
-            if (chosen.at(position) === 2) closure.providers.append(position);
-        }
+        this.rootsInOrder(ranks, closure);
         let files = ordered(this.files, order);
         this.language.append(files, closure);
         if (!passNames(files, closure, reports)) return null;

@@ -1,13 +1,14 @@
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import { Possible } from "../../../core/bodies/release.js";
+import { Install, Possible } from "../../../core/bodies/release.js";
 import type { Use, Verified } from "../../../core/bodies/verified.js";
 import { Call } from "../../../core/operations/call.js";
 import { Arithmetic, Compare, Convert, Not, Test, Unary } from "../../../core/operations/compute.js";
+import { Scope } from "../../../core/operations/control.js";
 import type { Operation, OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
-import { ArmStep, FieldStep, type PlaceId } from "../../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type PlaceId } from "../../../core/storage/place.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { is, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
@@ -58,25 +59,45 @@ function clean(code: Verified, id: OperationId): boolean {
     const starts = code.starts(id);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const answer = code.answer(code.at(starts, i));
-        if (is<Possible>(answer) && code.route(answer.route).first !== null) return false;
+        if (!is<Possible>(answer)) continue;
+        const first = code.route(answer.route).first;
+        if (first === null) continue;
+        const action = code.action(first);
+        const work = action.work;
+        if (!is<Install>(work) || !work.write.same(id) || action.then !== null) return false;
     }
     return true;
 }
 
+// Lowering can wrap a single field assignment in its own statement scope.
+// Inspect the actual exit of each wrapper before looking through it.
+function statement(code: Verified, block: Block, position: uint32): OperationId | null {
+    let id = code.body.operation(block, position);
+    while (code.reached(id)) {
+        const op = code.body.row(id).operation;
+        if (!is<Scope>(op)) return id;
+        if (op.body.count !== 1 || !clean(code, id)) return null;
+        id = code.body.operation(op.body, 0);
+    }
+    return null;
+}
+
 export function stableArm(code: Verified, block: Block, first: uint32, last: uint32): boolean {
     if (first >= last || last >= block.count) return false;
-    const start = code.body.operation(block, first);
-    if (!code.reached(start)) return false;
+    const start = statement(code, block, first);
+    if (start === null || !clean(code, start)) return false;
     const op = code.body.row(start).operation;
     const source = access(op);
     if (source === null) return false;
     const root = code.body.place(source).root;
     if (!is<Id<Slot>>(root) || !code.body.slot(root).content.owned()) return false;
+    const initial = filled(code.body, op);
+    if (initial !== null && initial.same(root)) return false;
     const type = arm(code, source, root, is<Write>(op));
     if (type === null) return false;
-    for (let i = first; i <= last; i += 1) {
-        const id = code.body.operation(block, i);
-        if (!code.reached(id) || (i < last && !clean(code, id))) return false;
+    for (let i = first + 1; i <= last; i += 1) {
+        const id = statement(code, block, i);
+        if (id === null || !clean(code, id)) return false;
         const next = code.body.row(id).operation;
         const result = filled(code.body, next);
         if (result !== null && result.same(root)) return false;
@@ -89,6 +110,19 @@ export function stableArm(code: Verified, block: Block, first: uint32, last: uin
     return true;
 }
 
+function immediate(code: Verified, fillers: Fillers, slot: SlotId): boolean {
+    const loan = fillers.waitingLoan(slot);
+    if (loan === null) return false;
+    const place = code.body.place(loan.place);
+    const root = place.root;
+    if (!is<Id<Slot>>(root) || !code.body.slot(root).content.owned()) return false;
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        const step = code.body.step(code.body.at(place.steps, i));
+        if (!is<FieldStep | ArmStep | ElementStep>(step)) return false;
+    }
+    return true;
+}
+
 // This answers only when the two immediate arguments become active.
 // It never changes when either address is formed or when either loan ends.
 export function jointActivation(code: Verified, fillers: Fillers, call: OperationId, left: uint32, right: uint32): boolean {
@@ -97,5 +131,5 @@ export function jointActivation(code: Verified, fillers: Fillers, call: Operatio
     if (!is<Call>(op) || left >= op.inputs.count || right >= op.inputs.count) return false;
     const a = code.body.taken(code.body.at(op.inputs, left));
     const b = code.body.taken(code.body.at(op.inputs, right));
-    return is<Id<Slot>>(a) && is<Id<Slot>>(b) && !a.same(b) && fillers.waits(a) && fillers.waits(b);
+    return is<Id<Slot>>(a) && is<Id<Slot>>(b) && !a.same(b) && immediate(code, fillers, a) && immediate(code, fillers, b);
 }

@@ -10,7 +10,6 @@ import { type borrow, move, type owned, type uint32 } from "../../../platform/co
 import { kindAbsence, kindBoolean, kindInt32, kindString, kindUnion } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
-import { runtimeFunction } from "./providers.js";
 import { optionalPayload } from "../../types/type-contents.js";
 
 export class FailurePlan {
@@ -105,7 +104,7 @@ function checked(program: Program, id: InstanceId): FailurePlan | null {
 }
 
 export function failurePlan(program: Program, instance: string, module: string, exported: string): FailurePlan | null {
-    const found = runtimeFunction(program, instance, module, exported);
+    const found = program.findRuntime(instance, module, exported);
     if (found === null) return null;
     return checked(program, found);
 }

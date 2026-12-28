@@ -6,7 +6,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { CallRule, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
+import { CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, ByteCount, ForeignFact, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, Residual, RuntimeRole, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
@@ -17,7 +17,7 @@ import type { Item } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { runtimeSignature, slotOperation } from "./runtime.js";
+import { RuntimeSignature, runtimeEffects, slotOperation } from "./runtime.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUInt64, kindUInt8, kindFloat16, kindBFloat16, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
@@ -199,18 +199,18 @@ class Stated {
     called(input: boolean): CallRule {
         const calls = this.calls;
         const accepts = this.accepts;
-        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null, false, false);
+        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, new CallTiming(false, false), null, false, false);
         const stated = calls !== null || accepts !== null;
-        if (calls === null) return new CallRule(stated, false, false, "nothing says when and where it calls a function that it gets: calls is missing", false, false);
+        if (calls === null) return new CallRule(stated, new CallTiming(false, false), "nothing says when and where it calls a function that it gets: calls is missing", false, false);
         if (calls.foreign) {
             const native = accepts !== null && accepts.errors && !accepts.passes && !accepts.kernel;
             const allowed = input && native && !calls.repeated && !calls.overlapping;
             const reason = allowed ? null : "a call on another thread requires a single owned input with native failure handling";
-            return new CallRule(true, calls.later, calls.overlapping, reason, false, allowed);
+            return new CallRule(true, new CallTiming(calls.later, calls.overlapping), reason, false, allowed);
         }
-        if (accepts !== null && accepts.kernel) return new CallRule(true, false, false, null, true, false);
+        if (accepts !== null && accepts.kernel) return new CallRule(true, new CallTiming(false, false), null, true, false);
         const errors = accepts !== null && accepts.errors;
-        return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet", false, false);
+        return new CallRule(true, new CallTiming(calls.later, calls.overlapping), errors ? null : "a function that must not fail is not supported yet", false, false);
     }
 }
 
@@ -475,6 +475,38 @@ function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types
     return true;
 }
 
+function operationEffects(whole: Whole, ends: boolean | null, independent: boolean, requires: Requires, link: ForeignLink | null): OperationRule {
+    const unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
+        : null;
+    const condition = requires.condition;
+    const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
+    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link, whole.fixed);
+    const failures = new Failures(whole.fails, whole.execution, whole.close);
+    const platform = new OperationPlatform(device, whole.runtime, whole.noResultCalls);
+    return new OperationRule(failures, ends, independent, support, platform);
+}
+
+function acceptsInput(types: Types, input: Input, item: Item, whole: Whole, residual: boolean): ParameterRule | null {
+    const slot = input.position;
+    if (slot === null) throw new Error("Missing input position");
+    let stated = new Stated(item, subjectInput, slot);
+    const calls = stated.calls;
+    if (!linkedInput(types, input, stated, whole.link.stated(), residual) || (whole.device && calls !== null && calls.later)) return null;
+    const accepted = rule(types, input, move(stated));
+    const runtime = whole.runtime;
+    if (accepted === null || runtime === null) return move(accepted);
+    if (accepted.condition !== null || accepted.limited()) return null;
+    if (input.access.owned() && accepted.retained !== (!slotOperation(runtime) && (runtime !== "task.suspend" || slot !== 0))) return null;
+    if (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store" || runtime === "failure.claim")
+        || accepted.normal.whole() || accepted.failure.changes())) return null;
+    return move(accepted);
+}
+
+function invalidContract(reports: mut<Reports>, site: Span): ExternalRules | null {
+    reports.report(Finding.plain(issueEXTERNAL02, site, null));
+    return null;
+}
+
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
     const node = bindings.definition(head.declaration);
@@ -501,35 +533,19 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         || (whole.link.stated() && (link === null || !foreignSignature(whole, head, types, arity)))
         || !fixedMember(whole, bindings, head, types, item)
         || !markerSignature(item, head, types, arity) || !deviceRule(whole, head, types, arity)
-        || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
-        reports.report(Finding.plain(issueEXTERNAL02, site, null));
-        return null;
-    }
+        || (whole.ends !== null && ends !== null && whole.ends !== ends)) return invalidContract(reports, site);
     let rules = createList<ParameterRule>();
-    const unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
-        : null;
     let valid = true;
-    const runtime = whole.runtime ?? "";
     const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
     const receiver = receiverRule(head, types, item, whole.fails, copied);
-    if (receiver === null && head.receiver !== null) {
-        reports.report(Finding.plain(issueEXTERNAL02, site, null));
-        return null;
-    }
+    if (receiver === null && head.receiver !== null) return invalidContract(reports, site);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        let stated = new Stated(item, subjectInput, slot);
         const type = types.parameterType(signature, slot);
         const plain = supportsCopy(types, type, implicitCopy, reports, site);
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
-        const calls = stated.calls;
-        const fits = linkedInput(types, input, stated, link !== null, is<Residual>(requires.condition));
-        const accepted = rule(types, input, move(stated));
-        if (!fits || accepted === null || (whole.device && calls !== null && calls.later)
-            || (whole.runtime !== null && (accepted.condition !== null || accepted.limited()
-                || (input.access.owned() && accepted.retained !== (!slotOperation(runtime) && (runtime !== "task.suspend" || slot !== 0)))
-                || (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store" || runtime === "failure.claim")
-                    || accepted.normal.whole() || accepted.failure.changes()))))) {
+        const accepted = acceptsInput(types, input, item, whole, is<Residual>(requires.condition));
+        if (accepted === null) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
@@ -537,16 +553,11 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     }
     const places = placeRules(item, whole.noResultCalls, reports, site);
     if (!valid || places === null) return null;
-    const condition = requires.condition;
-    const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
-    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link, whole.fixed);
-    const failures = new Failures(whole.fails, whole.execution, whole.close);
-    const effects = new OperationRule(failures, ends, independent, support, device, whole.runtime, whole.noResultCalls);
+    const effects = operationEffects(whole, ends, independent, requires, link);
     const key = whole.runtime;
-    if (key !== null && (whole.thread !== null || !runtimeSignature(key, bindings, head.declaration, head.owner, head.receiver,
-        signature, types, arity, effects, whole.reenters, item))) {
-        reports.report(Finding.plain(issueEXTERNAL02, site, null));
-        return null;
+    if (key !== null) {
+        const shape = new RuntimeSignature(key, head.declaration, signature, result, arity);
+        if (whole.thread !== null || !runtimeEffects(key, effects, whole.reenters) || !shape.matches(bindings, types, head.owner, head.receiver, item)) return invalidContract(reports, site);
     }
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), new InputRules(move(rules), move(places)));
 }

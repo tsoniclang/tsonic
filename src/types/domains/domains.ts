@@ -68,23 +68,23 @@ export const kindUnknown = new Kind(libraryUnknown);
 
 export const kindBoolean = new Kind(new Builtin(31));
 export const kindString = new Kind(new Builtin(32));
-export const kindNever = new Kind(new Builtin(33));
-export const kindAbsence = new Kind(new Builtin(34));
-export const kindVoid = new Kind(new Builtin(35));
+export const kindChar = new Kind(new Builtin(33));
+export const kindNever = new Kind(new Builtin(34));
+export const kindAbsence = new Kind(new Builtin(35));
+export const kindVoid = new Kind(new Builtin(36));
 // One entry of a map or a set, or none. Only the compiler has values of this type.
-export const kindEntry = new Kind(new Builtin(36));
-export const kindSelf = new Kind(new Builtin(37));
-export const kindTypeConstructor = new Kind(new Builtin(38));
-export const kindStaticValue = new Kind(new Builtin(39));
-export const kindCallable = new Kind(new Builtin(40));
-export const kindUnion = new Kind(new Builtin(41));
-export const kindRecord = new Kind(new Builtin(42));
-export const kindNominal = new Kind(new Builtin(43));
-export const kindInterface = new Kind(new Builtin(44));
-export const kindWildcard = new Kind(new Builtin(45));
-export const kindVariable = new Kind(new Builtin(46));
-export const kindApplication = new Kind(new Builtin(47));
-export const kindChar = new Kind(new Builtin(48));
+export const kindEntry = new Kind(new Builtin(37));
+export const kindSelf = new Kind(new Builtin(38));
+export const kindTypeConstructor = new Kind(new Builtin(39));
+export const kindStaticValue = new Kind(new Builtin(40));
+export const kindCallable = new Kind(new Builtin(41));
+export const kindUnion = new Kind(new Builtin(42));
+export const kindRecord = new Kind(new Builtin(43));
+export const kindNominal = new Kind(new Builtin(44));
+export const kindInterface = new Kind(new Builtin(45));
+export const kindWildcard = new Kind(new Builtin(46));
+export const kindVariable = new Kind(new Builtin(47));
+export const kindApplication = new Kind(new Builtin(48));
 
 export function numeric(kind: Kind): NumericDomain | null { return kind.domain(); }
 

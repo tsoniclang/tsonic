@@ -18,6 +18,16 @@ export class Passing implements ImplicitlyCopyable {
     }
 }
 
+export class CallTiming implements ImplicitlyCopyable {
+    readonly later: boolean;
+    readonly overlapping: boolean;
+
+    constructor(later: boolean, overlapping: boolean) {
+        this.later = later;
+        this.overlapping = overlapping;
+    }
+}
+
 // The calls of the functions that the operation gets through an input.
 export class CallRule implements ImplicitlyCopyable {
     // Somebody has said something about them.
@@ -32,12 +42,12 @@ export class CallRule implements ImplicitlyCopyable {
     readonly kernel: boolean;
     readonly foreign: boolean;
 
-    constructor(stated: boolean, later: boolean, overlapping: boolean, refusal: string | null, kernel: boolean, foreign: boolean) {
+    constructor(stated: boolean, timing: CallTiming, refusal: string | null, kernel: boolean, foreign: boolean) {
         this.foreign = foreign;
         this.kernel = kernel;
         this.stated = stated;
-        this.later = later;
-        this.overlapping = overlapping;
+        this.later = timing.later;
+        this.overlapping = timing.overlapping;
         this.refusal = refusal;
     }
 }
@@ -148,6 +158,18 @@ export class Failures implements ImplicitlyCopyable {
     }
 }
 
+export class OperationPlatform implements ImplicitlyCopyable {
+    readonly device: DeviceOperation | null;
+    readonly runtime: string | null;
+    readonly noResultCalls: boolean;
+
+    constructor(device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean) {
+        this.device = device;
+        this.runtime = runtime;
+        this.noResultCalls = noResultCalls;
+    }
+}
+
 export class OperationRule implements ImplicitlyCopyable {
     readonly mayFail: boolean;
     readonly executionMayFail: boolean;
@@ -168,13 +190,12 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly fixed: boolean;
     readonly noResultCalls: boolean;
 
-    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport,
-        device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean) {
-        this.runtime = runtime;
+    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport, platform: OperationPlatform) {
+        this.runtime = platform.runtime;
         this.foreign = support.foreign;
         this.fixed = support.fixed;
-        this.noResultCalls = noResultCalls;
-        this.device = device;
+        this.noResultCalls = platform.noResultCalls;
+        this.device = platform.device;
         this.mayFail = failures.entry;
         this.executionMayFail = failures.execution ?? true;
         this.closeMayFail = failures.close ?? true;
@@ -187,7 +208,9 @@ export class OperationRule implements ImplicitlyCopyable {
 
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
-        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason, this.foreign, this.fixed), this.device, this.runtime, this.noResultCalls);
+        const support = new OperationSupport(this.condition, reason, this.foreign, this.fixed);
+        const platform = new OperationPlatform(this.device, this.runtime, this.noResultCalls);
+        return new OperationRule(failure, ends, this.independent, support, platform);
     }
 }
 
@@ -220,7 +243,7 @@ export class InputRules {
             const row: PlaceRule = rowAt(this.places, index);
             if (row.number === number) return row.calls;
         }
-        return new CallRule(false, false, false, "nothing says how a function that its result gets is called", false, false);
+        return new CallRule(false, new CallTiming(false, false), "nothing says how a function that its result gets is called", false, false);
     }
 
     copied(): InputRules {

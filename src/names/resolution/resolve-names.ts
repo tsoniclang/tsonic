@@ -18,7 +18,7 @@ import { Identifier } from "../../syntax/nodes/production.js";
 import { Block, CaseTest, ForEach, ForLoop, Handler } from "../../syntax/nodes/statement.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { ArrayType, NegativeArgument, GroupedType, TypeApplication, TypeParameter, TypeSequence } from "../../syntax/nodes/type-syntax.js";
-import { ambientType, ambientValue, missingValue, unknownName } from "../modules/ambient-names.js";
+import { ambientType, implicitValue, internalName, missingValue, unknownName } from "../modules/ambient-names.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { nameId, spelling, type Declaration, type DeclarationId, pointed } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
@@ -72,23 +72,11 @@ export class Resolver {
         this.patternEnd = 0;
     }
 
-    private internal(site: NodeId): boolean {
-        const source = this.syntax.language();
-        return (source !== null && this.syntax.homeOf(site) === source) || this.syntax.fileOf(site).parsed.unit().described();
-    }
-
     private moduleValue(site: NodeId): ValueBinding | null {
         const name = nameId(this.syntax, site);
         const value = this.links.value(this.declared.heads, name, false);
-        if (value !== null) return value;
-        if (this.links.broken(name, false) || this.links.importedType(name) !== null) return null;
-        const label = spelling(this.syntax, site);
-        if (label === "undefined") return new Absence();
-        if (label === "string" || this.internal(site)) {
-            const own = this.declared.heads.language(this.syntax, label);
-            return own === null ? null : own.value;
-        }
-        return ambientValue(this.syntax, this.links, this.declared.heads, site);
+        if (value !== null || this.links.broken(name, false) || this.links.importedType(name) !== null) return value;
+        return implicitValue(this.syntax, this.links, this.declared.heads, site);
     }
 
     private operator(this: mut<Resolver>, method: DeclarationId, site: NodeId): boolean {
@@ -287,7 +275,7 @@ export class Resolver {
         const name = nameId(this.syntax, site);
         const known = this.rows.inputs.variable(this.syntax, owner, name) ?? this.links.type(this.declared.heads, name);
         if (known !== null || this.links.broken(name, false)) return known;
-        if (!this.internal(site)) {
+        if (!internalName(this.syntax, site)) {
             return ambientType(this.syntax, this.links, this.declared.heads, site);
         }
         const own = this.declared.heads.language(this.syntax, spelling(this.syntax, site));
