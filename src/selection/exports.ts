@@ -1,3 +1,4 @@
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -15,9 +16,13 @@ import type { TypeRow } from "@types/rows/type-rows";
 import { ProviderIssue } from "@program/targets/selection/cycles";
 import { providerProblem, ReportRequests } from "./report.js";
 
-export function selectForOutput(program: Program, entries: List<Choice>, source: FailurePlan | null): Selection | Refusal {
-    if (source === null) return selectExports(program, entries);
-    const reports = new ReportRequests(program, source.factory);
+export function selectForOutput(program: Program, entries: List<Choice>, source: FailurePlan | null, executor: ExecutorPlan | null): Selection | Refusal {
+    if (source === null) {
+        if (executor !== null) return new Refusal("MOJO_LINK", "A common executor requires the checked failure provider", null);
+        return selectExports(program, entries);
+    }
+    let reports = new ReportRequests(program, source.factory);
+    if (executor !== null) reports.providers.executor(executor);
     const result = selectWithProviders(program, entries, reports.providers);
     if (is<ProviderIssue>(result)) return providerProblem(program, result);
     if (is<SelectionIssue>(result)) return exportIssue(program, entries, result);

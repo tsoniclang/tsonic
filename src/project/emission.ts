@@ -1,3 +1,4 @@
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents, WeakPart } from "@program/types/type-contents";
@@ -126,13 +127,13 @@ function definitions(program: Program, contents: TypeContents, names: OutputName
 }
 
 export function emitProject(program: Program, options: MojoOptions): MojoEmission {
-    const selection = selectForOutput(program, options.entries, options.report);
+    const selection = selectForOutput(program, options.entries, options.report, null);
     if (is<Refusal>(selection)) return refused(selection);
     const order = new OutputOrder(program, selection);
-    return emitSelected(program, order, options, options.report);
+    return emitSelected(program, order, options, options.report, null);
 }
 
-export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null): MojoEmission {
+export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null, executor: ExecutorPlan | null): MojoEmission {
     const selection: borrow<Selection> = order.selection;
     const entries: borrow<List<Entry>> = selection.entries;
     const functions = selectLinks(program, order, options.links);
@@ -140,11 +141,9 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     const layout = new Layout(program, selection, functions.calls());
     const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) return refused(invalid);
-    let names = new OutputNames(program, order, layout, move(functions), entries);
-    const factory = names.report;
-    if (factory !== null && (report === null || !report.factory.same(factory))) {
-        return refused(new Refusal("MOJO_LINK", "Inconsistent selected failure provider", null));
-    }
+    // The provider table is shared with the executor. The report request is checked during selection.
+    const factory = report !== null && selection.index.body(selection.bodies.instance(report.factory)) ? report.factory : null;
+    let names = new OutputNames(program, order, layout, move(functions), entries, factory, executor);
     const problem = checkAttributes(program, layout, names, selection.attributes);
     if (problem !== null) return refused(problem);
     prepareFrames(program, layout, names, options.test);

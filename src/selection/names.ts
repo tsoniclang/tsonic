@@ -1,3 +1,4 @@
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
@@ -27,6 +28,7 @@ export class OutputNames {
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
     readonly report: InstanceId | null;
+    readonly executor: borrow<ExecutorPlan | null, executor>;
     readonly constructors: Constructors;
     readonly closures: ClosureNames;
     readonly callables: Callables;
@@ -38,8 +40,10 @@ export class OutputNames {
     private hosts: List<string>;
     private constants: List<string | null>;
 
-    constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>, entries: List<Entry>) {
-        this.report = order.selection.providers.count() === 0 ? null : order.selection.providers.at(0).source;
+    constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>, entries: List<Entry>,
+        report: InstanceId | null, executor: ExecutorPlan | null) {
+        this.report = report;
+        this.executor = executor;
         this.functions = move(functions);
         this.instances = createList<string | null>();
         this.constants = createList<string | null>();

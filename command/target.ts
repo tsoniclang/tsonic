@@ -44,7 +44,7 @@ export class Mojo implements Target {
         const cpu = arch();
         if (system === "linux" && cpu === "x64") plan.system("linux");
         else if (system === "darwin" && cpu === "arm64") plan.system("macos");
-        plan.runtime("@tsonic/mojo");
+        plan.requestExecutor("@tsonic/mojo");
         readExports(own, plan);
     }
 
@@ -60,13 +60,13 @@ export class Mojo implements Target {
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);
         if (output.refusals.count > 0) return;
-        const selection = selectForOutput(program, options.entries, plan.failure);
+        const selection = selectForOutput(program, options.entries, plan.failure, plan.executor);
         if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
         const order = new OutputOrder(program, selection);
         supplied(options, this.reader);
         const archives = link(program, order, plan, options, output);
         if (output.refusals.count > 0) return;
-        const emission = emitSelected(program, order, options, plan.failure);
+        const emission = emitSelected(program, order, options, plan.failure, plan.executor);
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;
