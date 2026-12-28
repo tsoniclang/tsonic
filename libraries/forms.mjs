@@ -111,7 +111,10 @@ export class Forms {
             const form = list(primitive(arrays.get(name), "number"), input, name === "Uint8Array" ? "bytes" : name);
             return { ...form, kind: name === "Uint8Array" ? "bytes" : "list" };
         }
-        if (!symbol) reject("unresolved type " + name);
+        if (!symbol?.declarations?.length) {
+            if (name === "Error") return { text: "Error", kind: "error", convert: { kind: "error" }, copy: false };
+            reject("unresolved type " + name);
+        }
         return this.object(one(plainSymbol(this.checker, symbol)), at, input);
     }
 

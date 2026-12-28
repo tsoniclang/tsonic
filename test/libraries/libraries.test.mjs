@@ -50,3 +50,15 @@ test("inputs that can be left out, and any number of inputs", context => {
     const answer = sample(context, "export declare function f(a: string, b?: number): void; export declare function g(...all: string[]): string;", ["f", "g"]);
     assert.deepEqual(short(answer), ["function f(a: string): void;", "function f(a: string, b: float64): void;", "function g(...all: Slice<string>): string;"]);
 });
+
+test("the native Error conversion applies to callback arguments and direct results", context => {
+    const answer = sample(context, "export function watch(listener: (error: Error) => void): Error;", ["watch"]);
+    const [call] = answer.links;
+    assert.equal(call.inputs[0].inputs[0].kind, "error");
+    assert.equal(call.result.kind, "error");
+});
+
+test("a local class named Error retains its own identity", context => {
+    const answer = sample(context, "declare class Error { value: number; } export function get(): Error;", ["get"]);
+    assert.equal(answer.links.find(link => link.name === "get").result.kind, "same");
+});
