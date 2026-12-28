@@ -14,6 +14,8 @@ import { Pin, Unpin, Write } from "../../core/operations/transfer.js";
 import { type Verified, usePut } from "../../core/bodies/verified.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, exchangeRow, type List } from "../../platform/list.js";
+import type { Program } from "../rows/program.js";
+import { observedPresence } from "./presence.js";
 import { LateReads } from "./late-reads.js";
 import { Moment, type Original, Sources, type ReadRule } from "./read-rule.js";
 import { lentSlots, SlotAccess, SlotNumbers } from "./slot-access.js";
@@ -404,6 +406,9 @@ export class Nesting {
 
     at(site: Site): At | null { return this.answers.at(site); }
     via(run: Run<OperationRow>, index: uint32): OperationId { return this.answers.pool.at(run, index); }
+    presence(program: Program, code: Verified, id: OperationId): OperationId | null {
+        return observedPresence(program, code, this.access, id);
+    }
     spares(id: OperationId): boolean { return this.access.spares(id); }
 }
 

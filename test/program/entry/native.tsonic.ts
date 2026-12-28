@@ -1,6 +1,9 @@
 import { ProviderIssue } from "../../../src/program/targets/selection/cycles.js";
 import { Providers } from "../../../src/program/targets/selection/providers.js";
 import { selectWithProviders } from "../../../src/program/targets/selection/selection.js";
+import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
+import { wholeEnd } from "../../../src/program/targets/control/releases.js";
+import { Test } from "../../../src/core/operations/compute.js";
 import { chain } from "../../../src/program/reads/chain.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -16,7 +19,7 @@ import type { InterfaceLayout, Requirement } from "../../../src/core/storage/lay
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
-import { AfterLoop, type FlagChange, type LivePlace, LoopBody, LoopStep, Next, Possible, type Start, type StartId } from "../../../src/core/bodies/release.js";
+import { type Action, RunEnd, AfterLoop, type FlagChange, type LivePlace, LoopBody, LoopStep, Next, Possible, type Start, type StartId } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
 import type { Borrow } from "../../../src/core/operations/transfer.js";
@@ -314,12 +317,11 @@ export function sourceProvider(program: Program, run: uint32, helper: uint32, cy
     const contract = new Id<ExternalKey>(0);
     const source = new Id<InstanceKey>(helper);
     let providers = new Providers();
-    providers.provide(contract, source);
     const first = program.instance(new Id<InstanceKey>(run)).code.nextReached(0);
     const nested = program.instance(source).code.nextReached(0);
     if (first === null || nested === null) throw new Error("Missing body");
-    const ask = providers.operation(run, first, contract);
-    if (cycle) providers.operation(helper, nested, contract);
+    const ask = providers.operation(run, first, source);
+    if (cycle) providers.operation(helper, nested, source);
     const result = selectWithProviders(program, choices, providers);
     if (is<SelectionIssue>(result)) return result.reason;
     if (is<ProviderIssue>(result)) return result.reason;
@@ -327,7 +329,7 @@ export function sourceProvider(program: Program, run: uint32, helper: uint32, cy
     const use = result.providers.get(ask);
     if (use === null) return "Missing use";
     const selected = use.source;
-    if (selected === null || !selected.same(source)) return "Wrong source";
+    if (!selected.same(source)) return "Wrong source";
     return "Selected";
 }
 
@@ -351,7 +353,7 @@ export function privateProvider(program: Program, cycle: boolean): string {
     if (is<SelectionIssue>(result)) return result.reason;
     if (!result.index.body(source.position) || result.index.body(unused.instance.position)) return "Wrong demand";
     const use = result.providers.get(request);
-    if (use === null || use.source === null || !use.source.same(source)) return "Missing source";
+    if (use === null || !use.source.same(source)) return "Missing source";
     return program.classLayout(program.instance(source).signature.result) === null ? "Missing layout" : "Selected";
 }
 
@@ -492,4 +494,38 @@ export function headerCount(program: Program, body: uint32, delayed: boolean): u
         count += 1;
     }
     return count;
+}
+
+export function searches(program: Program, body: uint32, delayed: boolean): string {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    const placement = nesting(code, delayed ? late : ordered);
+    let result = createText();
+    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        const test = placement.presence(program, code, new Id<OperationRow>(i));
+        if (test === null) continue;
+        const op = code.body.row(test).operation;
+        appendText(result, is<Test>(op) ? "T" : is<Call>(op) ? "M" : "?");
+    }
+    return finishText(result);
+}
+
+export function endsOf(program: Program, body: uint32, name: string): string {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    let result = createText();
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const id = new Id<Action>(i);
+        const work = code.action(id).work;
+        const slot = wholeEnd(code, id);
+        if (!is<RunEnd>(work)) {
+            if (slot !== null) throw new Error("Grant on a different action");
+            continue;
+        }
+        const place = code.body.place(code.release(work.step).place);
+        if (!is<Id<Slot>>(place.root)) continue;
+        const shown = code.body.slot(place.root).name;
+        if (shown === null || shown.text === null || shown.text !== name) continue;
+        if (slot !== null && !slot.same(place.root)) throw new Error("Wrong owner");
+        appendText(result, slot === null ? "-" : "+");
+    }
+    return finishText(result);
 }

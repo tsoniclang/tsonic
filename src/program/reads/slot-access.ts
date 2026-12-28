@@ -61,6 +61,8 @@ export class SlotAccess {
     order: SlotNumbers;
     writes: SlotNumbers;
     kept: SlotNumbers;
+    // Original sole observer, encoded with zero for none or more than one.
+    private observers: SlotNumbers;
     private spared: Uint32Vector;
 
     constructor(code: Verified) {
@@ -69,6 +71,7 @@ export class SlotAccess {
         this.order = new SlotNumbers(n);
         this.writes = new SlotNumbers(n);
         this.kept = new SlotNumbers(n);
+        this.observers = new SlotNumbers(n);
         this.spared = zeros(code.body.rows.operations.count());
         for (let i: uint32 = 0; i < code.useCount(); i += 1) {
             const use = code.use(new Id<Use>(i));
@@ -82,6 +85,7 @@ export class SlotAccess {
                 if (whole(code.body, use.subject) !== null) this.writes.add(root);
                 else this.kept.set(root, 1);
             } else {
+                this.observers.set(root, this.reads.at(root) === 0 ? site.position + 1 : 0);
                 this.reads.add(root);
                 // Only a sole read asks for its order. Each erased occurrence
                 // cancels its own contribution irrespective of arena order.
@@ -145,6 +149,12 @@ export class SlotAccess {
                 if (left === 0 && producer !== 0) pending.append(new Id<OperationRow>(producer - 1));
             }
         }
+    }
+
+    observer(slot: SlotId): OperationId | null {
+        const position = this.observers.at(slot);
+        if (position === 0 || !this.sole(slot) || this.writes.at(slot) !== 1) return null;
+        return new Id<OperationRow>(position - 1);
     }
 
     sole(slot: SlotId): boolean { return this.reads.at(slot) === 1 && this.kept.at(slot) === 0; }

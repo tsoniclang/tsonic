@@ -197,7 +197,7 @@ allow("program/targets/control/ready", "ready ReadyTasks Immediate");
 allow("program/targets/control/stays", "Stays");
 allow("program/targets/control/regions", "Region");
 allow("program/targets/control/cases", "Case");
-allow("program/targets/control/releases", "Projection project Retained");
+allow("program/targets/control/releases", "Projection project Retained wholeEnd");
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/supply", "Supply");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
@@ -222,7 +222,7 @@ const fields = new Map([
     ["Providers", words("operation adapter")],
     ["ProviderPlan", words("count at get")],
     ["Chain", words("count at otherwise")],
-    ["Nesting", words("at via spares")],
+    ["Nesting", words("at via spares presence")],
     ["Stays", words("body inside holders outline")],
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],

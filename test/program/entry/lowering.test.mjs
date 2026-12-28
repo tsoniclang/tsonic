@@ -15,6 +15,10 @@ function compile(text, external = null) {
     api.limitEvaluation(project, 10000, 128, 100000);
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (external !== null) {
+        if (external.provider) {
+            api.addModule(project, "runtime", "source.ts", Buffer.from(external.provider));
+            api.addProvider(project, "runtime", "source.ts");
+        }
         api.addModule(project, "app", "native.ts", Buffer.from(external.text));
         nameAll(api, project, { instance: "app", module: "native.ts" }, external.text, external.named);
     }
@@ -125,9 +129,9 @@ test("source provisions add checked recursive code without publishing another en
     const program = compile(`
         import { leaf } from "./native.js";
         export function run(): int32 { return 42; }
-        export function helper(x: int32): int32 { if (x === 1) return helper(0); return x; }
         export function other(x: int32): int32 { return leaf(x); }
     `, {
+        provider: "export function helper(x: int32): int32 { if (x === 1) return helper(0); return x; }",
         text: "export declare function leaf(x: int32): int32;",
         named: [{ id: "native#leaf", name: "leaf", facts: {
             fails: false, thread: "any", requires: "nothing", inputs: [{}],
@@ -136,7 +140,7 @@ test("source provisions add checked recursive code without publishing another en
     const run = body(program, "run"), helper = body(program, "helper");
     assert.equal(api.sourceProvider(program, run, helper, false), "Selected");
     assert.equal(api.sourceProvider(program, run, helper, true), "Cycle");
-    assert.equal(api.sourceProvider(program, run, run, false), "Incompatible");
+    assert.equal(api.sourceProvider(program, run, run, false), "Missing");
 });
 
 test("a private source factory supplies the checked layout without publishing another entry", () => {
@@ -477,4 +481,44 @@ test("the false path cannot bypass the end of a temporary in the condition", () 
             while (more(new Check(n))) n -= 1;
         }`);
     for (const delayed of [false, true]) assert.equal(api.headerCount(program, body(program, "run"), delayed), 0);
+});
+
+test("a complete infallible end has a grant only at the actual whole action", () => {
+    const program = compile(`
+class Light { constructor() {} @drop close(this: mut<Light>): void {} }
+export function run(stop: boolean): void {
+    const simple = new Light();
+    let parts: { a: Light, b: Light } = { a: new Light(), b: new Light() };
+    const moved = move(parts.a);
+    parts.a = new Light();
+    parts.b = new Light();
+    if (stop) return;
+    throw new Error("leave");
+}`);
+    const ends = name => api.endsOf(program, body(program, "run"), name);
+    assert.match(ends("simple"), /^\++$/);
+    // Replacement ends only b. After repairing a, the exit can end the complete record.
+    assert.match(ends("parts"), /-/);
+    assert.match(ends("parts"), /\+/);
+    assert.match(ends("moved"), /^\++$/);
+});
+
+test("one observation permits presence without granting a new evaluation order", () => {
+    const program = compile(`
+export function first(s: string, t: string): boolean { return s.find(t) !== null; }
+export function last(s: string): boolean { const p = s.findLast(""); return p === null; }
+export function used(s: string): boolean { const p = s.find("a"); return p !== null && p === s.start; }
+export function checked(s: string, t: string): boolean { return s.find("x", t.end) === null; }
+export function twice(s: string): boolean { const p = s.findLast("b"); return p === null || p === s.end; }
+export function has(m: Map<string, int32>, k: string): boolean { return m.has(k); }
+export function member(s: Set<int32>): boolean { return s.has(7); }
+export function lookup(m: Map<string, int32>, k: string): int32 { return m[k]; }
+export function ignored(s: string): void { s.find("x"); }
+`);
+    for (const delayed of [false, true]) {
+        for (const [name, expected] of Object.entries({ first: "T", last: "T", used: "", checked: "", twice: "",
+            has: "M", member: "M", lookup: "", ignored: "" })) {
+            assert.equal(api.searches(program, body(program, name), delayed), expected, name);
+        }
+    }
 });

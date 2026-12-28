@@ -1,7 +1,10 @@
 import type { IdList } from "../../../base/identity/list.js";
-import type { ActionId, Flag, FlagChange, FlagId, StartId } from "../../../core/bodies/release.js";
+import { type ActionId, Always, type Flag, type FlagChange, type FlagId, Impossible, RunEnd, type StartId } from "../../../core/bodies/release.js";
+import { wholeSlot } from "../../../core/bodies/fillers.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import type { SlotId } from "../../../core/storage/slot.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
-import type { borrow, uint32 } from "../../../platform/core.js";
+import { type borrow, is, type uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
@@ -10,6 +13,20 @@ import { Flags } from "./flags.js";
 import { Regions, type Region } from "./regions.js";
 
 export type { Retained };
+
+// A complete owner step already proves presence at this point, including after a repair.
+// Keep it at its place in the route. A different occurrence needs its own answer.
+export function wholeEnd(code: Verified, id: ActionId): SlotId | null {
+    const action = code.action(id);
+    const work = action.work;
+    if (!is<RunEnd>(work) || !is<Impossible>(action.failure)) return null;
+    const end = code.release(work.step);
+    if (!is<Always>(end.when)) return null;
+    const slot = wholeSlot(code.body, end.place);
+    if (slot === null) return null;
+    const row = code.body.slot(slot);
+    return row.content.owned() && row.type.same(end.type) ? slot : null;
+}
 
 // All indices are the body's original ids. Even a start without work has
 // its own answer, read with Verified.answer. No route is selected here.
