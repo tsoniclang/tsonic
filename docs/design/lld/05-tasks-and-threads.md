@@ -476,18 +476,21 @@ for void. In tree/item.ts and printer/struct.ts represent the name
 of the associated type explicitly. Existing element traits use T.
 
 1. Move the input and operation into separate fields in argument
-   order. Pass the work once to Loop.work. Feed its Pending to the
-   same selected answer frame and completion bridge as an ordinary
-   native pending call in emit/adapters/foreign.ts. Keep the call
-   site. No local wait or second pool.
+   order. In emit/adapters/local.ts give the constructed Work value,
+   the checked task type and source site to nativeTask of lowering
+   §34.8. The common bridge alone submits the work and publishes
+   completion before posting through the selected port. Bypass the
+   native Pending and its inbox. No local wait or second pool.
 2. The consuming run method moves the input into one call through
-   the operation. End the operation on success and failure. Convert
+   the operation. End the operation on success and failure.
+   If the checked callable requires a loop, construct it locally
+   on the worker and end it on both paths. Convert
    a caught Failure to the worker error using its original text.
    The pending receiver attributes a native error to the wait site
    under §9. Never pass the owner's loop to another thread.
 3. An order dropped before run ends the operation then the input.
    Only generate explicit ends where the closed value needs them.
-   A dequeued order leaves no second owner. The existing sender
+   A dequeued order leaves no second owner. The common bridge
    owns a late result until delivery or discard. Require a native
    destruction path for an unobserved result and for cancellation
    before run. Diagnose an unrepresentable end at selection.

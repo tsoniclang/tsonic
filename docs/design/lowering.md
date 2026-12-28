@@ -1458,9 +1458,10 @@ Writer calls in `emit/adapters/mixed.ts`
 
 - `backgroundTask(link, loop, task): ExpressionId` builds the transfer
   call and returns the cancellation ticket expression.
-- `nativeTask(link, loop, result, pending, place): ExpressionId`
-  takes the closed Task type id, the owned `Pending[T]` expression
-  produced by `loop.work` and its source location. The result
+- `nativeTask(link, loop, result, work, place): ExpressionId`
+  takes the closed Task type id, the owned concrete `Work` expression
+  of part 5 §13 and its source location. Submit only after installing
+  the typed reply cell and the checked post path. The result
   expression owns one mixed handle.
 - `callbackWithKey(link, type, number, key): ExpressionId` in
   `emit/types/dispatch.ts` supplies the checked callback. The
