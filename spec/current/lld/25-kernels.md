@@ -27,11 +27,11 @@ build the host program without starting a kernel. See [Target support](#target-s
 
 ## From the call to its body
 
-> **Proposal pending Jeswin's decision.** Admission of a field of a program record in an outside class requires a separate decision.
+> **Proposed extension.** A program record field in an outside class depends on the proposed field rule in [part 14](14-descriptions.md).
 
 A source declaration with `runtime: "gpu.launch"` has three read inputs and a void result. Use a local identity handle for the queue. The grid holds group and thread triples of unsigned 32-bit coordinates. The last input is a nonescaping synchronous function of one read position and void result, with the kernel facts below. Require the program thread, possible entry failure, no reentry and no residual condition. Check physical limits again before submission.
 
-The position has role `gpu.at`. It is a device value with implicit copy and no host constructor. Its ordered readonly fields are the uint32 index, global, group and thread triples, the same grid type and a wave value with uint32 lane, size and index. The group, grid and wave size are uniform. Check the actual types and fields after all headers are available. Preserve the role independently of the local type name.
+The position has role `gpu.at`. It is a device value with implicit copy and no host constructor. Its ordered readonly fields are the uint32 index, global, group and thread triples, the same grid type and a wave value with uint32 fields `lane`, `size` and `index`. The group, grid and wave size are uniform. Check the actual types and fields after all headers are available. Preserve the role independently of the local type name.
 
 Keep the concrete kernel, encoder, submission and first-error record inside the checked launch. Derive capture modes from the verified plan. Validate device identity, overlap and room capacity before enqueue. Submit exactly once for each nonempty launch. Never expose the device-only views, forge a position or accept a capture mode from source.
 

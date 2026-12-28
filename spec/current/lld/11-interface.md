@@ -17,7 +17,7 @@ File names are relative to `src` and omit `.ts`.
 | public/issue | `IssueRow` | checking an input |
 | public/diagnostic | `DiagnosticRow`, `SiteRow`, `TextRow`, `ApplicationRow` | choosing or sorting findings |
 | public/limit | `LimitRow`, `TrailRow` | charging |
-| public/program | `ModuleRow`, `EntryRow` | anything else about a program |
+| public/program | `ModuleRow`, `EntryRow` and the shared failure selection for the command under part 24 | target-specific interpretations of the program |
 | public/wanted | `Wanted`, `WantedRow` | collecting |
 
 `index.ts` holds all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before.

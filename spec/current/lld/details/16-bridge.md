@@ -2,7 +2,7 @@
 
 [Part 16 §5](../16-our-libraries.md#5-common-source) describes one customer. [Part 14](../14-descriptions.md#foreign-calls) owns the language contract.
 
-> **Draft pending Jeswin's decision.** The command name, configuration and choice of export settings below are proposals. The design describes the required behavior of the author tool. No compiler option recognizes its output.
+> **Proposed interface.** The command name, configuration and choice of export settings below are proposals. The design describes the required behavior of the author tool. No compiler option recognizes its output.
 
 ## Author and consumer
 

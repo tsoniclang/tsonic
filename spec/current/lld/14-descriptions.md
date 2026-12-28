@@ -97,7 +97,7 @@ A test compares the selected with the full description: the same program has the
 
 Preserve the receiver separately from numbered inputs through verification. Apply the declared normal and failure writes, retention and invocation effects to the designated place at the applicable cut. Missing required facts reject admission.
 
-> **Proposal pending Jeswin's decision.** An outside class may use explicitly declared program value fields when the program proves both Plain layout and implicit copy. Such a field has no owned resource or loan and can be copied independently by the target.
+> **Proposed extension.** An outside class may use explicitly declared program value fields when the program proves both Plain layout and implicit copy. Such a field has no owned resource or loan and can be copied independently by the target.
 
 **Runtime operations.** Any library can bind a declaration without a body by stating `"runtime": "task.suspend"`, for example, in its ordinary rules row. The interface supplies the same text with `stateFact(project, id, "whole", 0, "runtime", "task.suspend")`. Use the closed set in [part 16 §5](16-our-libraries.md#5-common-source). The operation identifies the runtime behavior. The source name identifies the declaration only. A package name, prefix, path, instance or choice of local name supplies no fact.
 
