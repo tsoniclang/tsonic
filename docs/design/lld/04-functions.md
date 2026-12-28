@@ -160,12 +160,9 @@ when the source class is defined in Tsonic. Use the checked failure plan
 to identify those types. In `selection/members` resolve the home,
 private worker and callable path once per selected instance. `project/emission`
 passes the table to `layout/layout`. The rows are ordinary data in `tree/routine`.
-Locality includes crate ownership. Pass the selected report to the same
-decision. Under `selection/report` its report, detail and nominal kinds
-belong to the runtime crate. Match their checked identities, including
-the alternatives of the detail's kind. Leave their source routines in
-the generating module. Check every runtime re-export for a misplaced
-inherent implementation in `test/selection/report.test.mjs`.
+Use `selection/report` to match those runtime identities. Check every
+runtime re-export for a misplaced inherent implementation in
+`test/selection/report.test.mjs`.
 Use `new` for a constructor, the source identifier for other members and the
 ordinary Rust escaping rules. A collision within a closed owner needs a
 disambiguator from the selected instance identity. Keep generated Clone calls
