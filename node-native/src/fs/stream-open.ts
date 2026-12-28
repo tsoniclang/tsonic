@@ -1,3 +1,4 @@
+import { getDefaultHighWaterMark } from "../stream";
 import { StreamOptions, WriteStreamOptions } from "./options";
 import { fileRequest, fileRange, NativeStream } from "../stream/native";
 import { validatePosition } from "./from-native";
@@ -11,13 +12,13 @@ export function openReadStream(path: string, flags: string, options: StreamOptio
     validatePosition(options.end);
     check(path, options.start);
     const stream = fileRequest(copy(path), copy(flags), 438, options.autoClose ?? true);
-    fileRange(stream, options.start, options.end, options.highWaterMark ?? 65536);
+    fileRange(stream, options.start, options.end, options.highWaterMark ?? getDefaultHighWaterMark(false));
     return stream;
 }
 
 export function openWriteStream(path: string, flags: string, options: WriteStreamOptions): NativeStream {
     check(path, options.start);
     const stream = fileRequest(copy(path), copy(flags), options.mode ?? 438, options.autoClose ?? true);
-    fileRange(stream, options.start, null, options.highWaterMark ?? 65536);
+    fileRange(stream, options.start, null, options.highWaterMark ?? getDefaultHighWaterMark(false));
     return stream;
 }
