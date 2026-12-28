@@ -323,8 +323,11 @@ generated service types. No synthetic declaration.
 ## 10. Checked endpoint lifetime
 
 The representation of §3 lives inside the runtime. Declare io.endpoint
-as an opaque identity handle. Its checked io.adopt constructor consumes
-one Socket or SafeFileHandle. Check the exact
+as an opaque identity handle. Use free functions for both operations
+involving native resources. The checked io.adopt consumes one Socket or
+SafeFileHandle and returns the endpoint. The checked io.file takes a
+lease and lends its resource from that input. Expose neither native
+type on a member of Endpoint or Lease. Check the exact
 closed resource union in both adoption and io.file. No Stream, numeric
 descriptor or arbitrary disposable value qualifies. io.acquire claims a
 live lease before observation. io.file lends the closed resource through

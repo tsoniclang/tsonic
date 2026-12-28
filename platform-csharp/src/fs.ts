@@ -1,5 +1,5 @@
 import { File, FileInfo, FileAccess, FileMode, FileOptions, FileShare, RandomAccess, UnixFileMode } from "System.IO";
-import { file as handle, Endpoint } from "./io";
+import { handle, Endpoint } from "./io";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { adopt } from "./transfer";
 import { open as hostOpen } from "service:transfer";
