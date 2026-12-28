@@ -6,9 +6,9 @@
         "fails": true,
         "reenters": false,
         "thread": "any",
-        "requires": "A supported signed millisecond value",
+        "requires": "nothing",
         "reason": "Only the host knows the current regional time zone, its historical transitions and the active name.",
-        "behavior": "Return seconds east of UTC and the short zone name. For wall milliseconds use the earlier offset at overlap and the pre-gap offset for skipped local times.",
+        "behavior": "Fail on unrepresentable input. Return seconds east of UTC and the short zone name. For wall milliseconds use the earlier offset at overlap and the pre-gap offset for skipped local times.",
         "demand": "common/src/date/zone.ts#zone"
     }
 }
