@@ -284,6 +284,13 @@ or a result with loan origins. A plain noncapturing item stores its
 function pointer in the same type. Keep task and sequence adapters
 on their checked calling convention.
 
+Keep a single indirect dispatcher for ordinary calls and pattern
+replacement. The latter supplies the saved callback and the matched
+value to the same call convention. Adapt its result at that boundary.
+Keep typed construction and typed environment parameters independent
+of the existing external representation. A typed path must never
+enter the external representation's access scope.
+
 Cover the stored constructor, execution, cleanup and mixed producers in
 `test/output/deliveries.test.mjs`.
 
