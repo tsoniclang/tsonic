@@ -361,7 +361,7 @@ export class Forms {
         const j: borrow<Json> = this.doc.json;
         const path = j.get(type, "resolved_path");
         const name = nativePath(this.doc, path);
-        if (name === "std::io::error::Error" || name === "std::io::Error") return "io";
+        if (name === "core::io::error::Error" || name === "std::io::error::Error" || name === "std::io::Error") return "io";
         if (name === "alloc::string::String") return "display";
         const item = this.doc.item(j.field(path, "id"));
         let mode = "name";

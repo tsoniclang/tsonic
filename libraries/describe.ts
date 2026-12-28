@@ -80,7 +80,10 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
     const doc = new Document(new Json(move(rows), offset));
     if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
     const homes = new Homes(doc, root);
-    for (let i: uint32 = 0; i < result.count; i += 1) inModule(result[i], doc, homes, requested);
+    for (let i: uint32 = 0; i < result.count; i += 1) {
+        inModule(result[i], doc, homes, requested);
+        if (result[i].error.isEmpty) wrappers(result[i], reader.wrapperHomes);
+    }
     return move(result);
 }
 
@@ -105,7 +108,6 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
     }
     markers(lib, requested);
     collect(lib, doc, homes, requested);
-    wrappers(lib);
 }
 
 export class Reader {
@@ -122,6 +124,10 @@ export class Reader {
 
     private ids: Map<string, uint32>;
     private links: Link[];
+    wrapperHomes: Map<string, string>;
+    private inspected: Set<string>;
+    private definitions: Map<string, string>;
+    private exposed: Map<string, string>;
 
     constructor() {
         this.tools = new Tools();
@@ -131,6 +137,58 @@ export class Reader {
         this.described = new Set<string>();
         this.ids = new Map<string, uint32>();
         this.links = [];
+        this.wrapperHomes = new Map<string, string>();
+        this.inspected = new Set<string>();
+        this.definitions = new Map<string, string>();
+        this.exposed = new Map<string, string>();
+    }
+
+    private index(this: mut<Reader>, folder: string, root: string): string {
+        if (this.inspected.has(root)) return "";
+        let rows = documentation(folder, root);
+        let lib = new Library(root);
+        const offset = header(lib, rows);
+        if (offset === 0) return lib.error;
+        for (let i: uint32 = 7; i < offset; i += 1) this.files.add(rows[i]);
+        const doc = new Document(new Json(move(rows), offset));
+        if (doc.version !== "60") return "Invalid rustdoc version for " + root;
+        const homes = new Homes(doc, root);
+        homes.definitions(doc, this.definitions);
+        this.inspected.add(root);
+        return "";
+    }
+
+    private forwards(this: mut<Reader>, folder: string, lib: mut<Library>): void {
+        for (let i: uint32 = 0; i < lib.forwards.count; i += 1) {
+            const module = lib.forwards[i].module;
+            const issue = this.index(folder, module.split("::")[0]);
+            const path = module + "::" + lib.forwards[i].target;
+            const resolved = this.definitions.get(path);
+            if (!issue.isEmpty || resolved === null || resolved.isEmpty) {
+                lib.code = "RUST_LINK";
+                lib.error = issue.isEmpty ? "No unique public Rust home for " + path : issue;
+                return;
+            }
+            const visible = lib.forwards[i].exposed;
+            if (!this.exposed.has(resolved)) this.exposed.set(resolved, visible);
+            const next = new Forward(lib.forwards[i].name, resolved, lib.forwards[i].exported, visible);
+            lib.forwards[i] = move(next);
+        }
+    }
+
+    private linked(item: Item): Link {
+        let link = item.link.copy();
+        const parts = item.path.split("::");
+        let path = parts[0];
+        for (let i: uint32 = 1; i < parts.count; i += 1) {
+            path += "::" + parts[i];
+            const exposed = this.exposed.get(path);
+            if (exposed !== null && (link.path === path || link.path.startsWith(path + "::"))) {
+                link.path = link.path.replaceAll(path, exposed);
+                break;
+            }
+        }
+        return move(link);
     }
 
     read(this: mut<Reader>, folder: string, specifier: string): Library {
@@ -148,6 +206,7 @@ export class Reader {
             lib = selected(folder, destination, requested, this);
             this.remember(lib);
         }
+        if (lib.error.isEmpty) this.forwards(folder, lib);
         for (const item of lib.items) {
             if (!item.field.isEmpty && !item.link.receiver && item.reason.isEmpty) {
                 const owner = this.ids.get(item.owner);
@@ -156,7 +215,7 @@ export class Reader {
             }
             if (this.ids.has(item.id)) { continue; }
             this.ids.set(item.id, this.links.count);
-            this.links.add(item.link.copy());
+            this.links.add(this.linked(item));
         }
         return move(lib);
     }
@@ -218,7 +277,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
                 const marker = new Marker(lib.instance, home.path, true);
                 lib.add(marker.describe(name));
             } else if (home.item === 0 && homes.redirects.has(home.path)) {
-                lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", true));
+                lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", true, home.path));
             } else if (repeated.has(name)) {
                 let item = new Item(lib.instance, name, home.path, "");
                 item.reason = "multiple Rust items have this spelling";
@@ -246,7 +305,7 @@ function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Se
         const name = spelling(home.name);
         if (!types.has(home.path)) { continue; }
         if (home.item === 0 && homes.redirects.has(home.path) && written.add(name)) {
-            lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", false));
+            lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", false, home.path));
         }
         if (!namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path || !written.add(name)) { continue; }
         let row = reference(home, lib, homes, false);

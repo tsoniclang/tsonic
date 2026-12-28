@@ -174,7 +174,9 @@ export class Forward {
     readonly target: string;
     readonly exported: boolean;
 
-    constructor(name: string, path: string, exported: boolean) {
+    readonly exposed: string;
+    constructor(name: string, path: string, exported: boolean, exposed: string) {
+        this.exposed = exposed;
         let parts = path.split("::");
         this.target = parts.pop() ?? "";
         this.module = parts.join("::");

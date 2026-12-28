@@ -3,7 +3,7 @@ import { Document } from "./document";
 import { Forms, Form, inputText, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
-import { Fact, Item, Library } from "./links";
+import { Fact, Item, Library, Reference } from "./links";
 import { overload } from "./overloads";
 import { nativePath, spelling } from "./signatures";
 
@@ -393,7 +393,7 @@ function payloadFields(lib: mut<Library>, forms: Forms, row: uint32, owner: stri
     }
 }
 
-export function wrappers(lib: mut<Library>): void {
+export function wrappers(lib: mut<Library>, homes: mut<Map<string, string>>): void {
     for (const path of ["alloc::boxed::Box", "alloc::rc::Rc", "alloc::sync::Arc", "alloc::borrow::Cow"]) {
         const name = wrapperName(path);
         let used = false;
@@ -401,6 +401,13 @@ export function wrappers(lib: mut<Library>): void {
             if (item.text.contains(name + "<")) { used = true; break; }
         }
         if (!used) { continue; }
+        const key = lib.instance + "::" + path;
+        const owner = homes.get(key);
+        if (owner !== null && owner !== lib.module) {
+            lib.references.add(new Reference(owner, name, key, false));
+            continue;
+        }
+        homes.set(key, lib.module);
         let item = new Item(lib.instance, name, path, "");
         item.type = true;
         item.text = "export declare class " + name + "<T>";

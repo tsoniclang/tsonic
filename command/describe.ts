@@ -142,22 +142,62 @@ class Sources {
         return null;
     }
 
+    // A dependent signature has no form if one of its requirements has
+    // no form. Carry this to its users before answering the compiler.
+    private omitted(): Map<string, string> {
+        let unavailable = new Map<string, string>();
+        let users = new Map<string, string[]>();
+        let work: string[] = [];
+        for (const lib of this.modules) {
+            for (const gap of lib.omissions) {
+                unavailable.set(gap.id, gap.reason);
+                work.add(gap.id);
+            }
+            for (const item of lib.items) {
+                for (const path of item.dependencies) {
+                    const id = lib.instance + "::" + path;
+                    if (!users.has(id)) users.set(id, []);
+                    users[id].add(item.id);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < work.count; i += 1) {
+            const key = work[i];
+            if (!users.has(key)) continue;
+            for (const id of users[key]) {
+                if (unavailable.has(id)) continue;
+                unavailable.set(id, unavailable[key]);
+                work.add(id);
+            }
+        }
+        return move(unavailable);
+    }
+
     write(question: Question, answer: mut<Answer>): void {
+        const omissions = this.omitted();
         let sent = new Set<uint32>();
         for (const request of this.queue) {
             const index = request.index;
             if (index === null || !sent.add(index)) continue;
             const lib: borrow<Library> = this.modules[index];
             answer.module(lib.instance, lib.module, lib.module, lib.content);
-            for (const item of lib.items) declare(answer, item);
+            for (const item of lib.items) {
+                if (!item.owner.isEmpty && omissions.has(item.owner)) continue;
+                const issue = omissions.get(item.id);
+                if (issue === null) declare(answer, item);
+                else answer.omit(item.id, item.owner.isEmpty ? null : item.owner, item.name, issue);
+            }
             for (const omitted of lib.omissions) {
+                if (!omitted.owner.isEmpty && omissions.has(omitted.owner)) continue;
                 answer.omit(omitted.id, omitted.owner.isEmpty ? null : omitted.owner, omitted.name, omitted.reason);
             }
-            for (const row of lib.references) reference(answer, row.name, row.id, row.exported);
+            for (const row of lib.references) {
+                if (!omissions.has(row.id)) reference(answer, row.name, row.id, row.exported);
+            }
             for (const row of lib.forwards) {
                 const id = this.forwarded(request.folder, row.module, row.target);
                 if (id === null) return answer.refuse("RUST_LINK", "Unresolved crate export " + row.module + "::" + row.target);
-                reference(answer, row.name, id, row.exported);
+                if (!omissions.has(id)) reference(answer, row.name, id, row.exported);
             }
         }
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {

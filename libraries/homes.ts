@@ -61,6 +61,19 @@ export class Homes {
         }
     }
 
+    // A path in another crate's rustdoc is an identity, not necessarily
+    // a module the caller can import. Only public traversal grants a home.
+    definitions(doc: Document, result: mut<Map<string, string>>): void {
+        for (const entry of this.entries) {
+            if (entry.item === 0 || (this.paths.get(entry.item) ?? "") !== entry.path) continue;
+            const id = doc.json.field(entry.item, "id");
+            const path = doc.canonical(id);
+            if (path.isEmpty) continue;
+            const known = result.get(path);
+            result.set(path, known === null || known === entry.path ? entry.path : "");
+        }
+    }
+
     private visit(this: mut<Homes>, doc: Document, parent: uint32, module: string, seen: mut<Set<uint32>>): void {
         const j: borrow<Json> = doc.json;
         for (const ref of j.children(j.get(doc.inner(parent), "items"))) {
