@@ -178,6 +178,10 @@ export declare function raise(kind: uint32 | null, code: int32 | string | null, 
 
 The kind is the ordinal in the single checked host kind description for this build. Validate before construction. A null kind with a null code means no detail. An explicit Other remains a host detail. Preserve a present zero or empty string. A code without a kind or an invalid ordinal is a boundary error, never a guessed kind. Construct the original error report with `offered` false, the given message and place and the exact optional detail. Raise it by the ordinary failure route of part 8. Preserve it through rethrow and task delivery. The caller need not import the implementation of the report or parse a message.
 
+### Reading failure detail
+
+Bind `declare function hostFailure(e: Error): HostFailure | null` by `runtime` equal to `failure.detail`. Require one read input with `escapes` equal to `no`, an owned optional nominal result, `thread` equal to `any`, `requires` equal to `nothing` and both `fails` and `reenters` false. Return the original report’s optional detail without changing its offered flag or consuming the error. A missing detail stays absent. Keep a present Other and any zero or empty code.
+
 ### Damaged installation
 
 A reader that detects an impossible answer from its matching generated boundary must stop before using the payload. Bind `declare function stop(message: string): never` with `runtime` equal to `failure.damaged`, `thread` equal to `any`, `requires` equal to `nothing`, `fails`, `ends` and `reenters` all false and the one read input declaring `escapes` equal to `no`. Report the text and terminate the program outside catchable failure. Preserve the caller's original failure contract. A valid application error uses the ordinary failure path, even if its message resembles a boundary error. Never use this operation to implement a missing case, an invalid user argument or a recoverable native error.
