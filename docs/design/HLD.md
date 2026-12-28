@@ -17,8 +17,10 @@ The user controls the SDK project and invokes restore, compilation,
 publication and execution. The command prints the next build command.
 The [measurements](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md) record the original platform trials.
 
-Tsonic owns native lists, texts, objects and capture environments.
-Each closed type has one storage policy for the selected program.
+Use .NET values, arrays and object references. Let the collector move them.
+Each closed type has one storage policy in the selected program. The
+shared compiler decides which uses own a value and when ownership ends.
+Only observable cleanup requires a release operation.
 
 ## 2. Direction and owners
 
@@ -38,8 +40,8 @@ while NativeAOT publication retains the IL checks.
 The target uses the same source collection, compiler and command as the other
 targets. There is no stage that calls the TypeScript checker or translates a
 JavaScript program. The C# compiler is the only producer of managed code.
-There is no second IL generator. C# can express the loans measured in
-section 2 of the trials when the owner supplies a stable location.
+There is no second IL generator. A loan can name a movable location. The CLR tracks a direct byref.
+A retained loan identifies its managed backing and evaluated path.
 
 For a CLR caller, [public signatures](lld/01-output.md#public-clr-signatures-for-030)
 use export identities and public names from the selection.
@@ -80,7 +82,7 @@ Refuse an unavailable platform capability at its use before writing files.
 
 For `for (const x of xs) use(x)`, `request(loop)` supplies the traversal.
 An Element uses a C# `for` and a reference into xs. For `s=s+part()`,
-`prefix(write)` permits growing a unique buffer at Replace only with
+`prefix(write)` allows appending at Replace only with
 `canGive`. Without permission emit Copy and Join as supplied.
 
 ## 4. Native forms and necessary differences
@@ -88,13 +90,13 @@ An Element uses a C# `for` and a reference into xs. For `s=s+part()`,
 | Area | Choice and reason |
 | --- | --- |
 | Calls | Static closed C# methods and direct calls where known. Type numbers and switches only for closed sets with different environments or suppliers. At the boundary use delegates and CLR interfaces where their lifetimes are representable. |
-| Values | Primitive CLR widths, in-place structs, explicit discriminants and typed payloads. A default object representation or boxed union would lose stable writable payload locations and add allocation. Use bits for bfloat16 where the SDK has no exact primitive. |
-| Storage | Use `NativeMemory` for addressable payloads, one native representation inside and outside containers and rooted handles only at the managed boundary. The GC still owns ordinary .NET objects, exceptions and async machinery. A raw address into movable memory cannot survive collection. |
+| Values | Primitive CLR widths, in-place structs, explicit discriminants and typed payloads. Use distinct fields for union arms and a managed link for identity, large values or recursion. Preserve independent mutable copies. Use bits for bfloat16 where the SDK has no exact primitive. |
+| Storage | Managed arrays with logical counts, managed objects for reference identities and retained cells, ordinary references to CLR objects. Captures use the same locations as their defining activation. |
 | Errors | C# exceptions and protected regions. Filter out internal close signals. Keep pending exits where a source finalizer can replace a return, which a direct C# `finally` cannot express. Every release runs in the verified order. |
 | Iteration | Use C# iterators where their deferred entry, legal yield sites and disposal match. A producer with suspension in a handler or an interruptible wait needs the protocol of part 5. |
 | Tasks | Native .NET 11 runtime async. A thread-owned dispatcher resumes waits on their owner. Dispatch close to the paused frame and execute its route. Background hands its task to that thread. Keep nested tasks and results with a `then` method as values. |
 | Shared state | Use the crossing and exposure facts to choose local or synchronized storage. Last-owner cleanup and weak upgrade stay explicit. |
-| Text, maps and patterns | Use UTF-16 blocks, scalar positions and ordered live entries. Apply shared part 0, Results and Language faults and part 24 Unicode data. |
+| Text, maps and patterns | Use immutable UTF-16 ranges, scalar positions and ordered live entries. Apply shared part 0, Results and Language faults and part 24 Unicode data. |
 | GPU | No C# device provider. Use [part 9](lld/09-kernels.md) for reached execution. |
 
 ### Observable differences
@@ -120,24 +122,21 @@ no permission to substitute another behavior at run time.
 
 ## 5. Evidence and conditions for revisiting a choice
 
-The Linux x64 trials used SDK 11.0.100. The mixed program took a median
-491 ms with native storage and 655 ms in the corresponding managed form.
-The difference from the best ordinary C# at 571 ms was inside the trial's
-noise threshold. A separate large heap trial ran once. The native form
-had fewer long stops and a large final release. Moving a list of 100 texts
-into a .NET library took 981 ns versus 56.6 ns in the managed trial. Page
-retention, releases on foreign threads and repeated string conversion are
-material costs. These numbers justify investigating native storage. They
-do not prove a production allocator or a speed ratio on another platform.
+The original trials compared hand-written layouts and included an
+allocator that did not ship. They cannot establish the cost of a compiled
+program. Keep the NativeAOT comparisons against ordinary C# and measure
+the generated command itself. Report time, space, allocation and pauses
+on the same machine and toolchain. Preserve failed comparisons. A missed
+budget requires investigation and a decision by the project owner.
 
-Start with direct allocation and deterministic freeing. Introduce no pool
-unless measurement of actual generated programs justifies a separate design
-covering remote frees, bounded retained pages and thread retirement. Never
-ship the trial pool that can strand blocks on foreign threads. Compare
-the chosen design against idiomatic C# at the library boundary as well as
-in a closed program. Revisit a custom representation when a platform type
-meets the same semantics, lifetime and performance requirements. Recheck
-the SDK pin, runtime async, generator restrictions, and native publishing with each toolchain upgrade.
+Use the platform representation directly wherever it preserves the
+language contract. A mutable list needs addressable elements, a map needs
+stable insertion order and a text slice must share its input. A text
+append can reserve an unpublished tail without modifying any published
+range. A logical count remains only for observable last-owner events,
+including a reachable weak upgrade. Finalizers never run language ends.
+Recheck the SDK pin, runtime async, generator restrictions and native
+publication with each toolchain upgrade.
 
 ## 6. Organization and release
 
@@ -165,20 +164,30 @@ package operations to CLR metadata, checks and native adapters. A C#
 `unsafe` block grants no language permission. The command supplies the
 project context. Editor types grant no rights.
 
-## 8. Native storage and safety
+## 8. Managed storage and safety
 
-Use a checked CLR operation wherever it preserves lifetime, cost, order
-and errors. A generated struct is storage. For `let y=copy(x)` emit
-`var y=x.Copy();` if fields have claims. For `take(move(x))` emit
-`Take(Detach(ref x));`. A plain bit transfer never creates a second
-responsibility. Keep one representation per closed type. Public forms
-and provider adapters convert at the boundary.
+Ordinary output, including the selected runtime, compiles with unsafe
+blocks disabled. The target uses no unchecked alias conversion, manual
+allocator, function pointer or GC handle for storage. Keep OS and C
+library interop inside the providing package. Explicit raw-memory
+libraries and the operations acknowledged by a source unsafe expression
+have only their declared permissions. Each retained unchecked operation
+requires a documented precondition, evidence at the use and a bounded
+lifetime. A provider's project settings do not propagate to the caller.
 
-For `edit(n)` prefer `F(ref n)` while the reference stays managed.
-If a capture can store a pointer to an array element, pin its actual
-origin for the entire synchronous use, including reentry and cleanup.
-Neither keeping a handle alive nor copying the element preserves that
-address and its write-through semantics. Part 3 defines the proof.
+For `edit(n)` pass the actual `ref`. If a loan is kept in a field,
+closure, result or suspended frame, retain the managed origin and the
+evaluated positions needed to project it. Access the original location,
+including across movement, reentry and cleanup. Never substitute delayed
+writeback for an alias. A caller's byref alone cannot be captured in a
+managed object. Part 3 covers this boundary and the closed choice of
+locations. Neither storage selection nor projection adds an access right.
+
+For `take(move(x))` transfer one obligation and vacate its source.
+An independent mutable copy must stay independent. Elide storage-only
+work. Retain every checked hook, guard, close, failure and last-owner
+transition, including those inside containers and erased environments.
+Deep cleanup uses a managed work list.
 
 For `try{return f()}finally{g()}` one native `try … finally` suffices
 only if it implements every checked transfer, including loss of a held
