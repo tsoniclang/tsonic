@@ -121,3 +121,13 @@ order followed by one Boolean byte. Keep negative seconds and preserve
 the exact special pair `[0, -1]` for the current time. The provider
 validates both pairs under the common rule and takes one clock observation
 for both requests for the current time. Do not round through a float.
+
+## 7. Reachable operations
+
+Keep only the individually named system operations with a Mojo or C#
+caller. The private service roots remain concrete checked functions.
+Each maps to one actual Rust operation. Consumer policy and status
+interpretation stay outside those roots. Verify that the exported
+names in `test/rename.mjs` equal the complete set in §§2, 4 and 6.
+A directory or signal table, bit decoder or file combination supplies
+no reason for a separate private export.
