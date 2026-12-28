@@ -515,3 +515,24 @@ ranges beyond the numeric set. Reject it for a numeric function.
 Check a declaration admitting Float32 and Float64. A declaration also
 admitting Int32 must fail for a floating-only function even when every
 reached application uses Float64.
+
+## 18. A static member without value inputs
+
+A unique public struct can supply a static call even when no value
+of that struct has an ordinary projection. Use the same defining
+module and member identity as for other methods. The installed
+document must give a default for every parameter of the struct.
+An inferred parameter without a default does not qualify. Never copy
+a default expression into the output.
+
+Expose a public static method with no arguments and no method type
+parameters using its projected result and ordinary failure and safety
+rules. Reject ambiguous zero-argument calls. Preserve the existing
+value checks for constructors, instance methods and returned handles.
+An owner admitted only to name static calls supplies none of those.
+The call uses the native type name and method without an object.
+Mojo evaluates the defaults of that type.
+
+Check a real query of the target architecture. Check that omitting
+an acknowledgement still fails when the method supplies no warranty
+and that a type requiring an argument is not silently specialized.
