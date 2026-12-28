@@ -1012,3 +1012,27 @@ Check both choices after a real wait, including an empty unchosen
 input, two fields of one owner, a forwarding call that swaps the
 owners and ordinary calls to the same function. Check the saved
 field and the absence of stored addresses as well as the values.
+
+## 34. Driving one coroutine from the common executor
+
+### 34.1. Select the private driver
+
+Shared parts 9, 21 and 24 give the installed compiler a checked
+executor plan. Request the executor through the installed Mojo
+wrapper. This request includes the broker and the failure factory.
+Register the plan with the same provider selection as failure
+reports before walking bodies. Check the failure factory by its
+own requests. The first provider need not be a failure provider.
+
+Use the five instance ids from the plan as private roots. Keep the
+callback and port types from that same plan for the adapter. Apply
+normal body selection, dependency order, naming, linking, release
+and failure rules. A private root gives no public entry, symbol
+alias or native requirement of its own. Generated code uses the
+selected instance and type names. It never searches for an export
+by spelling. The direct compiler interface without a wrapper has
+no installed driver to request.
+
+Check a program with no explicit call to the loop. Its selected
+driver and dependencies must reach Mojo even when application
+code names none of them. Check the public entry list separately.
