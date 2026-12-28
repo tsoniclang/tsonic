@@ -307,7 +307,7 @@ In date.ts convert signed milliseconds to floor seconds. For an instant
 use the host's reentrant local time conversion with one initialized
 record. Use its actual offset and its abbreviation for that instant.
 Keep any returned view within its lifetime. Format the zone abbreviation
-with a literal prefix. Pass the UTF-8 bytes of _%Z to CString.new
+with a literal prefix. Pass the UTF-8 bytes of _%Z to the new CString constructor
 without a terminator. An empty abbreviation differs from an insufficient
 buffer. For a wall clock evaluate the possible offsets on either side
 of the local transition. Check each by converting the candidate instant
