@@ -6,11 +6,11 @@
         {
           "name": "nested-tasks-still-need-two-waits",
           "source": [
-            "async function inner(): Promise<int32> { return 7; }",
-            "async function outer(): Task<Promise<int32>> { return inner(); }",
+            "async function inner(): Task<int32> { return 7; }",
+            "async function outer(): Task<Task<int32>> { return inner(); }",
             "export async function run(): Task<int32> {",
             "    const pair: Task<Task<int32>> = outer();",
-            "    const item: Promise<int32> = await move(pair);",
+            "    const item: Task<int32> = await move(pair);",
             "    return await move(item);",
             "}"
           ],
