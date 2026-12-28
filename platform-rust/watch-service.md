@@ -27,6 +27,10 @@ The ordinary provider builds the Endpoint with the existing File
 adoption. The descriptor bridge returns the accepted number directly.
 Neither path duplicates it or changes ownership on a mismatch.
 
+Read each vars_os pair through its two named fields first and second.
+Keep both strings alive until their UTF-8 views are joined. The
+directory and environment readers return owned text.
+
 ## Machine requests
 
 Share the three empty request classes and MachineQuery from a single

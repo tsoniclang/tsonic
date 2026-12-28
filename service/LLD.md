@@ -216,8 +216,8 @@ deterministic conversion tests for their independent edge cases.
 ## Worker channel ownership
 
 Keep channelFiles and receiveFiles inside platform-rust. Their native
-File values never cross the library boundary. Select channelPair and
-receiveHandles from worker_threads/native and from bridge/rights. The
+File values never cross the library boundary. Select channelPair,
+sendHandles and receiveHandles from worker_threads/native and from bridge/rights. The
 former publishes two Endpoint tokens or an optional packet with a count
 and a list of guarded Endpoint tokens. The latter transfers two fresh
 descriptor numbers or a fixed optional packet of count, used and 253
@@ -227,8 +227,13 @@ transfer consumer module. Forward only checked operations.
 
 Use a private channel pair for each form. Check no pending entry, the
 exact byte count, an empty handle set and all unused numbers. Deliver
-bytes by ordinary file or endpoint writes without invoking an unverified
-rights sender. A result carrying an unpublished set requires both take
+bytes by ordinary file or endpoint writes. Exercise both senders with
+a borrowed handle and an offset byte view. Keep the handle and channel
+leased for the send. Read the byte through the other end and check the
+received duplicate remains usable after its source closes. The fixed
+descriptor packet transfers only its used prefix. For tokens, test that
+the received key is invisible until finish and cannot be used after
+discard. A result carrying an unpublished set requires both take
 and finish. Close both endpoints even on failure. Do not transfer native
 File owners or treat a failed status as a descriptor.
 
@@ -302,6 +307,10 @@ WatchRecord or null and use the same optional tag.
 Select system/context directly for workingFolder, environment and
 adoptParent. The transfer reader also exports adoptParent with the
 number result. Use the same common contract thread for both forms.
+The private bridge/transfer watchPort borrows the new WatchState and
+supplies the readiness number. Assemble WatchTransfer in transfer.ts.
+Only this public reader takes the path, name and recursive flag. If
+cloning fails, the local state drops before the failure propagates.
 Test rejection without losing the original descriptor. Use an inherited
 local stream with a matching parent to test successful adoption. Test
 both watch forms in a fresh directory, including an initially empty
