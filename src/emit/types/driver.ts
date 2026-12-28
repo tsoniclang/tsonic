@@ -12,10 +12,9 @@ import { intrinsicBool, intrinsicInt32 } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, If, Raise, Return, type Statement, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
 import { Outcome, type Parameter, type Type } from "../../tree/type.js";
-import { refusedError } from "../adapters/executor.js";
-import { binary, type ExpressionId, integer, invoke, member, method0, method1, reference, truth } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, member, method1, reference, truth } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { add } from "../releases/stepped.js";
 import { driverFunction } from "./dispatch.js";
@@ -60,7 +59,6 @@ export function writeDriver(link: mut<Link>, driver: Driver, type: Id<Type>, fre
     const run = plan.run;
     const poll = plan.resumeType;
     const close = plan.endType;
-    const listener = plan.offerType;
     let inputs = new IdList<Parameter>();
     const loop = loopParameter(link, inputs);
     let body = new IdList<Statement>();
@@ -75,7 +73,6 @@ export function writeDriver(link: mut<Link>, driver: Driver, type: Id<Type>, fre
 
     let drive = new IdList<Expression>();
     const owner = target(link, run, loop, drive);
-    drive.append(driverFunction(link, listener));
     const status = invoke(link.tree, owner, drive);
     const code = link.tree.bindings.add(new Binding("status"));
     const number = link.plain(intrinsicInt32);
@@ -84,12 +81,6 @@ export function writeDriver(link: mut<Link>, driver: Driver, type: Id<Type>, fre
     const zero = integer(link.tree, 0);
     const failed = binary(link.tree, operatorNotEqual, result, zero);
     let refusal = new IdList<Statement>();
-    const pending = refusedError(link, loop);
-    const error = method0(link.tree, pending, "take");
-    let rejected = new IdList<Statement>();
-    add(link, rejected, new Raise(error));
-    const stop = link.tree.block(rejected);
-    add(link, refusal, new If(pending, stop, null));
     const finalStatus = member(link.tree, loop, "status");
     add(link, refusal, new Assign(finalStatus, result));
     const failure = link.tree.block(refusal);

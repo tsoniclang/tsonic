@@ -29,7 +29,6 @@ import { callbackAction, callbackReceiver, type CallbackTable, nativeCode, nativ
 import { endObject, environmentType, objectName } from "./environment.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, load, member, reference, take, text,
     typeValue } from "../frame/expression.js";
-import { offerError } from "../adapters/executor.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -136,7 +135,7 @@ class Dispatch {
         const entry = this.link.names.driver;
         const plan: borrow<ExecutorPlan | null> = this.link.names.executor;
         if (entry === null || plan === null) return;
-        if (!type.same(plan.resumeType) && !type.same(plan.endType) && !type.same(plan.offerType)) return;
+        if (!type.same(plan.resumeType) && !type.same(plan.endType)) return;
         const number = driverNumber(this.link, type);
         const loop = this.loop;
         if (loop === null) throw new Error("The executor callback requires its owning loop");
@@ -146,12 +145,8 @@ class Dispatch {
             const callee = reference(this.link.tree, binding);
             const step = invoke1(this.link.tree, callee, loop);
             body.append(this.link.tree.addStatement(new Return(step)));
-        } else if (type.same(plan.endType)) {
-            body.append(this.link.tree.addStatement(new Return(null)));
         } else {
-            const error = reference(this.link.tree, this.names.at(0));
-            const task = reference(this.link.tree, this.names.at(1));
-            offerError(this.link, loop, error, task, body);
+            body.append(this.link.tree.addStatement(new Return(null)));
         }
         this.branch(number, true, body);
     }

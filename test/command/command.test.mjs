@@ -859,3 +859,19 @@ export function main(): void {
     const result = builtBy(at);
     assert.equal(result.code, 0, result.errors);
 });
+
+test("the idle role selects the broker function without a separate native counter", () => {
+    const at = placed("idle-broker", "test/command/hello", []);
+    writeFileSync(join(at, "src/timing.ts"), "export declare function count(): int64;\n");
+    writeFileSync(join(at, "src/timing.rules.json"), JSON.stringify({
+        count: { runtime: "loop.idle", fails: true, reenters: false, thread: "program", requires: "nothing", inputs: [] }
+    }));
+    writeFileSync(join(at, "src/main.ts"), `import { count } from "./timing";
+export function main(): void { if (count() !== 73) throw new Error("counter"); }
+`);
+    const result = builtBy(at);
+    assert.equal(result.code, 0, result.errors);
+    const main = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
+    assert.match(main, /elapsed\(/);
+    assert.doesNotMatch(main, /measureidle|idletime|drive_main/);
+});

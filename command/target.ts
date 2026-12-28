@@ -4,6 +4,7 @@ import type { ModuleKey } from "@source/project";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { BrokerPlan } from "@program/targets/selection/wait";
 import { Output } from "@command/output/output";
 import { shown } from "@command/package/sources";
 import { Answer } from "@command/project/answer";
@@ -66,13 +67,15 @@ export class Mojo implements Target {
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);
         if (output.refusals.count > 0) return;
-        const selection = selectForOutput(program, options.entries, plan.failure, plan.executor);
+        const broker: borrow<BrokerPlan | null> = plan.broker;
+        const idle = broker === null ? null : broker.idle;
+        const selection = selectForOutput(program, options.entries, plan.failure, plan.executor, idle);
         if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
         const order = new OutputOrder(program, selection);
         supplied(options, this.reader, modules);
         const archives = link(program, order, plan, options, output);
         if (output.refusals.count > 0) return;
-        const emission = emitSelected(program, order, options, plan.failure, plan.executor);
+        const emission = emitSelected(program, order, options, plan.failure, plan.executor, idle);
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;

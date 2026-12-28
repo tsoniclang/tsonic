@@ -29,6 +29,7 @@ export class OutputNames {
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
     readonly report: InstanceId | null;
+    readonly idle: InstanceId | null;
     readonly driver: Driver | null;
     readonly executor: borrow<ExecutorPlan | null, executor>;
     readonly constructors: Constructors;
@@ -43,8 +44,9 @@ export class OutputNames {
     private constants: List<string | null>;
 
     constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>, entries: List<Entry>,
-        report: InstanceId | null, executor: ExecutorPlan | null) {
+        report: InstanceId | null, executor: ExecutorPlan | null, idle: InstanceId | null) {
         this.report = report;
+        this.idle = idle;
         this.executor = executor;
         this.functions = move(functions);
         this.instances = createList<string | null>();
@@ -77,7 +79,7 @@ export class OutputNames {
         this.callables = new Callables(program, order, layout.bodies);
         this.variants = new HostInstances(program, order.selection.kernels);
         this.frames = new FrameNames(program, order, layout, names, this.variants);
-        this.driver = executor === null ? null : entryDriver(program, names);
+        this.driver = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run)) ? entryDriver(program, names) : null;
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {

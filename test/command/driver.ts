@@ -23,4 +23,5 @@ export function submit(resume: owned<() => boolean>, end: owned<() => void>, mai
 export function halt(ticket: uint64): void {}
 export function inbox(): Port { return new Port(); }
 export function publish(port: Port, ticket: uint64): void {}
-export function drain(offer: owned<(error: Error, task: boolean) => boolean>): int32 { return 0; }
+export function elapsed(): int64 { return 73; }
+export function drain(): int32 { return 0; }

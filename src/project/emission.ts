@@ -1,3 +1,4 @@
+import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
@@ -127,13 +128,13 @@ function definitions(program: Program, contents: TypeContents, names: OutputName
 }
 
 export function emitProject(program: Program, options: MojoOptions): MojoEmission {
-    const selection = selectForOutput(program, options.entries, options.report, null);
+    const selection = selectForOutput(program, options.entries, options.report, null, null);
     if (is<Refusal>(selection)) return refused(selection);
     const order = new OutputOrder(program, selection);
-    return emitSelected(program, order, options, options.report, null);
+    return emitSelected(program, order, options, options.report, null, null);
 }
 
-export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null, executor: ExecutorPlan | null): MojoEmission {
+export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null, executor: ExecutorPlan | null, idle: InstanceId | null): MojoEmission {
     const selection: borrow<Selection> = order.selection;
     const entries: borrow<List<Entry>> = selection.entries;
     const functions = selectLinks(program, order, options.links);
@@ -143,7 +144,8 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (invalid !== null) return refused(invalid);
     // The provider table is shared with the executor. The report request is checked during selection.
     const factory = report !== null && selection.index.body(selection.bodies.instance(report.factory)) ? report.factory : null;
-    let names = new OutputNames(program, order, layout, move(functions), entries, factory, executor);
+    const counter = idle !== null && selection.index.body(selection.bodies.instance(idle)) ? idle : null;
+    let names = new OutputNames(program, order, layout, move(functions), entries, factory, executor, counter);
     const problem = checkAttributes(program, layout, names, selection.attributes);
     if (problem !== null) return refused(problem);
     prepareFrames(program, layout, names, options.test);

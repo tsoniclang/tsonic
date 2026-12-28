@@ -5,10 +5,10 @@ import type { ExternalId } from "@core/storage/key";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeFailure, runtimeIdletime, runtimeMakefailure, runtimeMeasureidle } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeMakefailure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
-import { intrinsicError, intrinsicInt, intrinsicInt64, intrinsicStaticString, intrinsicString } from "../../tree/intrinsic.js";
+import { intrinsicError, intrinsicInt, intrinsicStaticString, intrinsicString } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { IntegerLiteral } from "../../tree/literal.js";
 import { operatorEqual, operatorFloorDivide, operatorGreater, operatorOr } from "../../tree/operator.js";
@@ -20,7 +20,7 @@ import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke3, 
 import type { Link } from "../frame/link.js";
 import { inputForm, loopParameter, valueType } from "../types/typing.js";
 import { executorSlot } from "./executor.js";
-import { runtimeCall, runtimeCall2 } from "./apply.js";
+import { runtimeCall2 } from "./apply.js";
 
 function specialized(link: mut<Link>, module: string, name: string, element: Id<Type>): ExpressionId {
     let types = new IdList<Type>();
@@ -119,13 +119,6 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         body.append(link.tree.addStatement(new Return(yes)));
     } else if (role === "loop.slot" && loop !== null) {
         executorSlot(link, id, loop, names.at(0), names.at(1), body);
-    } else if (role === "loop.idle" && loop !== null) {
-        const start = runtimeCall(link, runtimeMeasureidle, loop);
-        body.append(link.tree.addStatement(new Evaluate(start, true)));
-        const now = runtimeCall(link, runtimeIdletime, loop);
-        const value = link.tree.expressions.add(intrinsicInt64);
-        const elapsed = invoke1(link.tree, value, now);
-        body.append(link.tree.addStatement(new Return(elapsed)));
     } else pointer(link, id, role, names, body);
     const result = link.program.types.kind(signature.result).same(kindVoid) ? null : valueType(link, signature.result);
     const error = fails ? link.runtimeType(runtimeFailure) : null;
@@ -137,6 +130,13 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
 }
 
 export function localCall(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, role: string, given: IdList<Expression>, place: ExpressionId): ExpressionId {
+    if (role === "loop.idle") {
+        const idle = link.names.idle;
+        if (idle === null || loop === null) throw new Error("A selected idle call needs its broker and executor");
+        const name = link.instance(idle);
+        const target = reference(link.tree, name);
+        return link.layout.looped(link.layout.bodies.instance(idle)) ? invoke1(link.tree, target, loop) : invoke0(link.tree, target);
+    }
     if (role === "diagnostics.stack") {
         const error = link.tree.expressions.add(intrinsicError);
         const message = text(link.tree, "");

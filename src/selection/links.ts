@@ -90,7 +90,7 @@ function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "loop.slot") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
-    if (role === "loop.idle") return new RuntimeLink(role, new Needs(false, true, null));
+    if (role === "loop.idle") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return new RuntimeLink(role, nothing);
     if (role === "failure.damaged" || role === "failure.detail" || role === "failure.claim") return new RuntimeLink(role, nothing);
     if (role === "target.linux" || role === "pointer.address" || role === "pointer.cast" || role === "pointer.read"

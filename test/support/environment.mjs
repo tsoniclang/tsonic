@@ -67,7 +67,7 @@ function privateRuntime(folder) {
     const failure = { module: "private:report", factory: "problem" };
     const broker = {
         module: "private:driver", readyWhile: "interested", handle: "handle", wake: "signal",
-        wait: "poll", cancel: "forget", shutdown: "close"
+        wait: "poll", cancel: "forget", shutdown: "close", idle: "elapsed"
     };
     const executor = {
         module: "private:driver", enter: "submit", stop: "halt", port: "inbox", post: "publish", run: "drain"

@@ -1,9 +1,9 @@
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { FailurePlan } from "@program/targets/selection/failure";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
+import type { ClosureKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import type { Origin } from "@core/storage/origin";
 import { type borrow, is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -16,13 +16,20 @@ import type { TypeRow } from "@types/rows/type-rows";
 import { ProviderIssue } from "@program/targets/selection/cycles";
 import { providerProblem, ReportRequests } from "./report.js";
 
-export function selectForOutput(program: Program, entries: List<Choice>, source: FailurePlan | null, executor: ExecutorPlan | null): Selection | Refusal {
+export function selectForOutput(program: Program, entries: List<Choice>, source: FailurePlan | null, executor: ExecutorPlan | null, idle: InstanceId | null): Selection | Refusal {
     if (source === null) {
         if (executor !== null) return new Refusal("MOJO_LINK", "A common executor requires the checked failure provider", null);
         return selectExports(program, entries);
     }
     let reports = new ReportRequests(program, source.factory);
     if (executor !== null) reports.providers.executor(executor);
+    if (idle !== null) {
+        for (let i: uint32 = 0; i < program.externals(); i += 1) {
+            const id = new Id<ExternalKey>(i);
+            const role = program.external(id).rules.effects.runtime;
+            if (role !== null && role === "loop.idle") reports.providers.adapter(id, idle);
+        }
+    }
     const result = selectWithProviders(program, entries, reports.providers);
     if (is<ProviderIssue>(result)) return providerProblem(program, result);
     if (is<SelectionIssue>(result)) return exportIssue(program, entries, result);
