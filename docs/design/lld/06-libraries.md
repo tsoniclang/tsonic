@@ -315,52 +315,33 @@ Use the runtime tagged value for `builtUnknown`. Store numeric bits inline and b
 | a native Deque retaining a numbered owner with a hook after a pop, or a sequence whose close can fail. Require MOJO_LINK at the use and no output in both cases. | lifetimes |
 | an installed npm package of Tsonic with its own native files, missing and incompatible native versions together, and only the reached dependencies | command |
 
-## 13. Private Rust services
+## 13. Selected archive calls
 
-Keep the package and version in the checked export description. The
-Rust service is written in ets and compiled for the calling target's
-architecture. It shares its implementation with the Rust platform
-provider. A native symbol alone supplies no evidence of a typed call.
+Use shared part 14 §4, Linking a symbol from an archive. The ordinary
+typed declaration carries the symbol, system calling convention, selected
+package-relative archive and any byte-count input positions. The shared
+checker owns the declaration restrictions and caller acknowledgement.
+A checked reader in the provider owns status dispatch, ranges, failure
+take and release under shared part 16 §5. It is an ordinary program body
+and participates in normal reachability. Neither the callee name nor a
+particular host operation chooses an implementation.
 
-1. The command checks the supplied operation, parameter order, result,
-   effect, lifetime, thread and precondition facts against the actual
-   export. Preserve the identity of the private package. Never satisfy a
-   host import from an unrelated installed module. Reject a missing or
-   inconsistent description at the use. Require the service only for a
-   selected call. Keep an ordinary program independent of the archive.
-2. The shared selection owns the dependency from the external to its
-   checked ets adapter. Pass the request number to the writer. Resolve
-   it in the returned selection. Never choose the first function whose
-   name matches. The operation and all helper bodies participate in
-   ordinary reachability, dependency and cycle checks.
-3. For a reached call to `host:fs.rename` from `@tsonic/platform-host`
-   0.3.0, link the absolute path to `libtsonic_host.a` returned by the
-   Rust service build. Require the platform calling convention and the
-   fixed symbol `tsonic_host_fs_rename_v1`. There is no direct C library
-   call, dynamic search by filename or fallback to a different service.
-4. In the generated adapter take the two input strings by read loan.
-   Evaluate the operands once in source order. Use their UTF-8 byte
-   addresses and unsigned 64-bit byte counts in source, target order.
-   A string owns one contiguous initialized range. The two loans keep
-   their owners alive and unchanged until return. The ranges may coincide
-   because neither can be written. An empty range requires no dereference.
-   Do not append a zero or interpret an embedded zero as a terminator.
-   The Rust export reads only within the ranges. It retains no address,
-   transfers no ownership, calls no user code and catches panic on its
-   own side. This justifies exactly the isolated foreign invocation.
-5. Return `UInt64`. Zero completes the void operation. Otherwise call
-   the selected private decoder in `platform:host-status` with the
-   status and the call's source place. That ordinary ets body owns the
-   stable number mapping. It supplies the failure kind and optional
-   original signed code to common text creation and report construction.
-   No compiler parses display text, copies an error across threads by
-   address or treats a numeric zero as absence. The Rust call exposes
-   no uninitialized output and needs no cleanup of returned storage.
+The command checks only reached dependencies. Resolve the selected
+target archive under the actual declaring package, including the real
+path after links. Require the target architecture and the exact exported
+symbol. Reject conflicting providers and a missing or unsupported target
+at the use. Associate the verified archive with the external identity
+before emission. Include each selected archive once as a distinct
+linker argument in the build command and as a build dependency.
+Keep a program without these calls independent of the service.
 
-Check successful replacement, identical names, embedded zero, a missing
-entry, unequal filesystems, existing directories, links and Unicode in
-the common cases. Inspect builds without a service for absent imports
-and link inputs. Exercise unknown status kinds and both signed limits.
+[Lowering §23](../lowering.md#23-system-calls-from-checked-archive-declarations)
+defines the projection. Check a declaration with a different public
+name, a second package instance, a missing symbol, a wrong architecture,
+an unavailable operating system, duplicate suppliers, scalar widths,
+empty and nonempty ranges, a count mismatch, an indirect call and a
+failed operation followed by another call. Verify one evaluation per
+argument, including the count, even on rejection.
 
 ## 14. Path arguments and owned handles
 
@@ -415,8 +396,7 @@ C layout. Apply the same rules to every library.
 
 The table distinguishes what the module reader accepts today from the
 proof needed for a C projection. A required proof describes an admission
-condition. It does not supply a binding. There is no general C declaration
-reader today. Keep an unsupported form out of the description with its
+condition. It does not supply a binding. Section 13 admits only the checked scalar and byte-range form. Keep an unsupported form out of the description with its
 reason. A false fact or conflicting link is an error. Every remaining
 caller obligation requires `unsafe` at the use. It cannot repair a
 missing layout, lifetime, error boundary or call convention.

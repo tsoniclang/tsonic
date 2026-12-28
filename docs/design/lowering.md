@@ -242,7 +242,7 @@ Use the shared failure report of part 16 §5 throughout a program. Request its f
 
 Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
 
-Only a reached and checked host operation can require its Rust archive. For the individually approved `host:fs.rename`, the call borrows two text values and returns an unsigned status. Supply the source place of the original call to the selected decoder only on failure. Follow [part 6 §13](lld/06-libraries.md#13-private-rust-services) for the facts, lifetime and link. Supply no other system call through this approval.
+Use the ordinary reachable reader and [part 6 §13](lld/06-libraries.md#13-selected-archive-calls). Status interpretation stays in that reader. Only the checked failure.host operation constructs a host failure. No operation-specific symbol or status type belongs to this target.
 
 ## 21. Text path arguments and owned native handles (21)
 
@@ -319,3 +319,37 @@ duplicate provision, unavailable roles, function values, the inactive
 OS branch, signed offsets, empty storage, aliased write input, fixed
 aggregates and unsupported layouts. Check resulting Mojo and the
 shared command together. A successful source read is insufficient.
+
+
+## 23. System calls from checked archive declarations
+
+### 23.1. A call to the checked symbol
+
+Use a distinct selected archive binding for the reached external.
+Require the link verified under [part 6 §13](lld/06-libraries.md#13-selected-archive-calls).
+A runtime operation and a named module binding cannot supply this call.
+Keep the shared declaration as the only authority for the symbol, result,
+input types and the count for each span. Require system ABI and a fixed
+argument list. An archive function never unwinds, reenters or retains
+an address. The result is an ordinary fixed-width scalar or void.
+The generated reader handles a status exactly as it handles any other
+integer value. The writer never infers a status from its width.
+
+For each distinct used external in a module generate one private typed
+function. Pass the original operands to it once, in order. Direct calls
+and function values use the same projection. Fix every scalar width at
+the parameter boundary, including literal arguments. Project a byte
+slice as a span of the same access and origin. Before obtaining any
+address, compare its actual length converted to UInt64 with its paired
+argument. A mismatch violates the boundary. Stop with a diagnostic
+even in an optimized build. Never substitute a truncated length.
+
+Use the static text parameter of std.ffi.external_call for the checked
+symbol and the exact native result type, including NoneType for void.
+Use Span.as_ref (std/collections/span.mojo lines 791–803) only as an
+argument to that one call. It preserves the origin and access of the
+span. Never load through an empty address. The provider must ignore it
+for zero length. Keep the owners live and the mutable loans exclusive
+until return. No pointer escapes and no copy or added byte is needed.
+This is the single declared C call of exception 21. An unsupported
+projection is a source refusal before writing any output.
