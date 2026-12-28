@@ -1707,13 +1707,18 @@ A device kernel retains its separate by-value ABI.
 * **15.** Whole slots keep a single state of presence. A take makes
   the slot vacant. A present unit value is distinct from vacancy.
   An explicitly ended item must be taken by its checked release
-  before destruction of the slot. Partially constructed storage still
-  needs its field plan.
+  before destruction of the slot. For native destruction take a
+  present item and end it first. In either case explicitly retire
+  the empty optional before replacing its storage or ending the slot.
+  Partially constructed storage still needs its field plan.
 * **21.** Resolve each selected native operation by its own checked
   declaration. Require the archive and system proof for a C symbol
   and a linked trait per callable device input. Runtime roles never
-  supply either proof. Keep foreign and device entries separate
-  from the closed host optimizations.
+  supply either proof. Apply the cancelled-work and undelivered-result
+  end requirements only to a present thread or pool creation role.
+  Store the worker result and the final delivery error separately.
+  Keep foreign and device entries separate from the closed host
+  optimizations.
 * **Pool, part 5 §13.** Count active workers and outstanding starts
   together under the pool lock. If a refused start cancels the last
   reservation, detach the entire unclaimed suffix while still holding
