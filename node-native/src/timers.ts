@@ -1,88 +1,32 @@
-import {
-    setTimeoutNative, setImmediateNative, clearTimeoutNative, clearImmediateNative, refreshNativeTimer,
-    refTimeoutNative, unrefTimeoutNative, hasRefTimeoutNative, isClosedTimeoutNative, refImmediateNative,
-    unrefImmediateNative, hasRefImmediateNative, isClosedImmediateNative
-} from "platform:timers";
-import type { TimeoutHandle, ImmediateHandle } from "./timers/tokens";
+import { TimerHandle } from "./timers/tokens";
 
 export class Timeout {
-    private readonly handle: TimeoutHandle;
+    private readonly handle: TimerHandle;
 
-    constructor(handle: owned<TimeoutHandle>) {
+    constructor(handle: owned<TimerHandle>) {
         this.handle = move(handle);
     }
 
-    close(): void {
-        if (isClosedTimeoutNative(this.handle)) {
-            return;
-        }
-        clearTimeoutNative(this.handle);
-    }
-
-    refresh(): void {
-        if (!isClosedTimeoutNative(this.handle)) refreshNativeTimer(this.handle);
-    }
-
-    ref(): void {
-        if (!isClosedTimeoutNative(this.handle)) {
-            refTimeoutNative(this.handle);
-        }
-    }
-
-    unref(): void {
-        if (!isClosedTimeoutNative(this.handle)) {
-            unrefTimeoutNative(this.handle);
-        }
-    }
-
-    hasRef(): boolean {
-        if (isClosedTimeoutNative(this.handle)) {
-            return false;
-        }
-        return hasRefTimeoutNative(this.handle);
-    }
-
-    isClosed(): boolean {
-        return isClosedTimeoutNative(this.handle);
-    }
+    close(): void { this.handle.close(); }
+    refresh(): void { this.handle.refresh(); }
+    ref(): void { this.handle.ref(); }
+    unref(): void { this.handle.unref(); }
+    hasRef(): boolean { return this.handle.hasRef(); }
+    isClosed(): boolean { return this.handle.isClosed(); }
 }
 
 export class Immediate {
-    private readonly handle: ImmediateHandle;
+    private readonly handle: TimerHandle;
 
-    constructor(handle: owned<ImmediateHandle>) {
+    constructor(handle: owned<TimerHandle>) {
         this.handle = move(handle);
     }
 
-    close(): void {
-        if (isClosedImmediateNative(this.handle)) {
-            return;
-        }
-        clearImmediateNative(this.handle);
-    }
-
-    ref(): void {
-        if (!isClosedImmediateNative(this.handle)) {
-            refImmediateNative(this.handle);
-        }
-    }
-
-    unref(): void {
-        if (!isClosedImmediateNative(this.handle)) {
-            unrefImmediateNative(this.handle);
-        }
-    }
-
-    hasRef(): boolean {
-        if (isClosedImmediateNative(this.handle)) {
-            return false;
-        }
-        return hasRefImmediateNative(this.handle);
-    }
-
-    isClosed(): boolean {
-        return isClosedImmediateNative(this.handle);
-    }
+    close(): void { this.handle.close(); }
+    ref(): void { this.handle.ref(); }
+    unref(): void { this.handle.unref(); }
+    hasRef(): boolean { return this.handle.hasRef(); }
+    isClosed(): boolean { return this.handle.isClosed(); }
 }
 
 export function clearImmediate(immediate: Immediate): void {
@@ -98,16 +42,16 @@ export function clearTimeout(timeout: Timeout): void {
 }
 
 export function setImmediate(callback: owned<() => void>): Immediate {
-    const handle = setImmediateNative(move(callback));
+    const handle = new TimerHandle(move(callback), 0, false, true);
     return new Immediate(move(handle));
 }
 
 export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timeout {
-    const handle = setTimeoutNative(move(callback), milliseconds, true);
+    const handle = new TimerHandle(move(callback), milliseconds, true, false);
     return new Timeout(move(handle));
 }
 
 export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timeout {
-    const handle = setTimeoutNative(move(callback), milliseconds, false);
+    const handle = new TimerHandle(move(callback), milliseconds, false, false);
     return new Timeout(move(handle));
 }
