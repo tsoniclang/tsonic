@@ -91,13 +91,13 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const fillers = new Fillers(body);
     const uses = new Uses(fillers, instance.code, program, layout, bodyId);
     const manual = manualSlots(instance.code, layout, uses);
+    const references = form.waits || form.yields ? null : uses.references(program, instance.code, instance.signature, manual);
     const locals = layout.rounds.locals(bodyId, instance.code, uses.stays.outline);
     const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
-        const reference = !form.waits && !form.yields && mode.read() && pointer(program, slot.type, mode, layout)
-            && uses.reference(program, instance.code, instance.signature, i);
+        const reference = references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
         const local = uses.localFrame(i);
         const type = uses.measured(i) ? new Type("u32", null, null, null) :
             local === 0 ? contentType(tree, forms, slot.type, mode, reference) : new Type("_", null, null, null);

@@ -90,7 +90,7 @@ export function run(xs: owned<int32[]>): uint32 {
     assert.match(rust, /: &mut Vec<i32>/);
 });
 
-test("fixed projections preserve addresses and slice accesses check once each", () => {
+test("fixed projections and slices use the original indexed place and check each dynamic bound once", () => {
     for (const type of ["int32[4]", "Slice<int32>", "int32[2][4]"]) {
         const item = type === "int32[2][4]" ? "a[0][1]" : "a[1]";
         const { project, diagnostic } = emit(
@@ -99,7 +99,8 @@ test("fixed projections preserve addresses and slice accesses check once each", 
         const text = project.files.map(file => file.text).join("\n");
         assert.doesNotMatch(text, /\.as_(mut_)?ptr\(\)/);
         if (type === "Slice<int32>") {
-            assert.deepEqual(text.match(/slice::check|\.add\(/g), ["slice::check", ".add(", "slice::check", ".add("]);
+            assert.deepEqual(text.match(/slice::check|\[1u32 as usize\]/g),
+                ["slice::check", "[1u32 as usize]", "slice::check", "[1u32 as usize]"]);
             assert.doesNotMatch(text, /\.get(_mut)?\(/);
             checkClient(project, `let mut xs = [0, 1, 0];
         assert_eq!(library::change(&mut xs)?, 4);
@@ -107,10 +108,13 @@ test("fixed projections preserve addresses and slice accesses check once each", 
         assert_eq!(xs, [0, 4, 0]);`);
             continue;
         }
-        for (const access of ["const", "mut"]) {
-            assert.ok(text.includes("&raw " + access), text);
-        }
-        assert.match(text, /\.cast::<i32>\(\)\.add\(/);
+        assert.doesNotMatch(text, /&raw|\.add\(|get_unchecked|unsafe \{/);
+        const nested = type === "int32[2][4]";
+        const access = nested ? "[0u32 as usize][1u32 as usize]" : "[1u32 as usize]";
+        assert.equal(text.split(access).length, 3, text);
+        checkClient(project, `let mut xs = ${nested ? "[[0; 4]; 2]" : "[0; 4]"};
+            assert_eq!(library::change(&mut xs), 4);
+            assert_eq!(xs${nested ? "[0][1]" : "[1]"}, 4);`);
     }
 });
 
@@ -171,7 +175,7 @@ export function run(i: uint32): int32 {
     const text = project.files.map(file => file.text).join("\n");
     const check = text.indexOf("slice::check(");
     const call = text.indexOf("::f", check);
-    const store = text.indexOf(".as_mut_ptr().add(", call);
+    const store = text.indexOf(" as usize] = ", call);
     assert.ok(check >= 0 && check < call && call < store, text);
 });
 
@@ -200,7 +204,7 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
-    assert.match(code, /slice::check[\s\S]*return Err[\s\S]*\.add\([\s\S]*unreachable!\(\)/);
+    assert.match(code, /slice::check[\s\S]*return Err[\s\S]*\[0u32 as usize\][\s\S]*unreachable!\(\)/);
     checkClient(project, `assert_eq!(library::read(&vec![]).unwrap_err().place(), "main.ts:1:51");`);
 });
 

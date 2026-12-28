@@ -407,3 +407,30 @@ test("atomic cells use std booleans and the exact signed and unsigned widths", (
     checkClient(project, types.map((type, i) => type === "boolean" ? "assert!(library::change0(false, true));" :
         `assert_eq!(library::change${i}(0, 1), 1);`).join("\n"));
 });
+
+test("two retained sibling references update their own fields without borrowing the entire owner", () => {
+    const { project, body } = example(`
+        type Pair = { x: int32, y: int32 };
+        function both(a: mut<Pair>): int32 {
+            let p: mut<int32> = a.x;
+            let q: mut<int32> = a.y;
+            p += 3;
+            q += 1;
+            return a.x + a.y;
+        }
+        export function siblings(): int32 {
+            let a: Pair = { x: 1, y: 2 };
+            const n = both(a);
+            return n * 100 + a.x * 10 + a.y;
+        }
+        export function local(x: int32): int32 {
+            let n: int32 = x;
+            let p: mut<int32> = n;
+            p = 5;
+            return n;
+        }`);
+    assert.match(body, /&mut .*\.field0/);
+    assert.match(body, /&mut .*\.field1/);
+    assert.doesNotMatch(body, /&raw|\*mut |unsafe \{/);
+    checkClient(project, "assert_eq!(library::siblings(), 743); assert_eq!(library::local(3), 5);");
+});

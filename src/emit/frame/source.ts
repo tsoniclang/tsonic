@@ -23,7 +23,7 @@ import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
 import { Callee, usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
-import { InputSlot, isLocal, type Slot } from "@core/storage/slot";
+import { InputSlot, isLocal, isTemporary, type Slot } from "@core/storage/slot";
 import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
@@ -308,16 +308,22 @@ export class Uses {
             const form = program.instance(call.target).form;
             if (form.waits || form.yields) return null;
         } else return null;
-        const path = code.body.place(is<Borrow>(row) ? row.place : row.place);
+        const root = this.plainRoot(code, is<Borrow>(row) ? row.place : row.place);
+        if (root !== null && is<InputSlot>(code.body.slot(root).role) && !this.fillers.original(root)) return null;
+        return root;
+    }
+
+    private plainRoot(code: Verified, id: PlaceId): Id<Slot> | null {
+        const path = code.body.place(id);
         const root = path.root;
         if (!is<Id<Slot>>(root)) return null;
         const slot = code.body.slot(root);
         const input = is<InputSlot>(slot.role);
         if (!input && !isLocal(slot)) return null;
-        if (input && !this.fillers.original(root)) return null;
         let first: uint32 = 0;
         if (!slot.content.owned()) {
-            if (!input || path.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(path.steps, 0)))) return null;
+            if (input ? !this.fillers.original(root) : this.fillers.lent(root) === null) return null;
+            if (path.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(path.steps, 0)))) return null;
             first = 1;
         }
         for (let i = first; i < path.steps.count; i += 1) {
@@ -330,30 +336,41 @@ export class Uses {
 
     original(position: uint32): boolean { return this.slots.loans.at(position) !== 0; }
 
-    private loan(position: uint32): PlaceId | null {
-        const origin = this.slots.loans.at(position);
-        if (origin !== 0) return new Id<Place>(origin - 1);
-        const slot = new Id<Slot>(position);
-        const loan = this.fillers.loan(slot);
-        if (loan === null) return null;
-        return loan.place;
+    // A reservation may wait through other operands. Only take a mutable
+    // reference here for a direct transfer into a single-source local.
+    private delivered(slot: Id<Slot>, loan: Borrow): boolean {
+        const id = this.fillers.source(loan.result);
+        const write = this.fillers.source(slot);
+        if (id === null || write === null) return false;
+        const from = this.stays.outline.spot(id);
+        const to = this.stays.outline.spot(write);
+        return from.block === to.block && from.position + 1 === to.position;
     }
 
-    // A shared input reference outlives the whole body. Only plain fields
-    // preserve this origin without going through another address.
-    reference(program: Program, code: Verified, signature: CallSignature, position: uint32): boolean {
-        const id = this.loan(position);
-        if (id === null) return false;
-        const path = code.body.place(id);
-        const root = path.root;
-        if (!is<Id<Slot>>(root) || path.steps.count === 0) return false;
-        const input = code.body.slot(root);
-        const role = input.role;
-        if (!is<InputSlot>(role) || !input.content.read() || !this.fillers.original(root) || lendsInput(program, signature, role.position)) return false;
-        for (let i: uint32 = 0; i < path.steps.count; i += 1) {
-            const step = code.body.step(code.body.at(path.steps, i));
-            if (i === 0 ? !is<TargetStep>(step) : !is<FieldStep>(step)) return false;
+    references(program: Program, code: Verified, signature: CallSignature, manual: Uint32Vector): Uint32Vector {
+        let references = zeros(code.body.slotCount());
+        for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+            if (manual.at(i) !== 0) continue;
+            const slot = new Id<Slot>(i);
+            const target = code.body.slot(slot);
+            const origin = this.slots.loans.at(i);
+            if (target.content.owned() && origin === 0) continue;
+            if (!isLocal(target) && !isTemporary(target)) continue;
+            const loan = this.fillers.lent(slot);
+            const id = origin !== 0 ? new Id<Place>(origin - 1) : loan === null ? null : loan.place;
+            if (id === null) continue;
+            const root = this.plainRoot(code, id);
+            if (root === null || manual.at(root.position) !== 0) continue;
+            const parent = code.body.slot(root);
+            const role = parent.role;
+            if (is<InputSlot>(role) && lendsInput(program, signature, role.position)) continue;
+            if (!parent.content.owned() && !is<InputSlot>(role)) continue;
+            if (loan !== null && loan.access.mutable()) {
+                if (!isLocal(target) || !this.delivered(slot, loan) || manual.at(loan.result.position) !== 0) continue;
+                references.replace(loan.result.position, 1);
+            }
+            references.replace(i, 1);
         }
-        return true;
+        return move(references);
     }
 }

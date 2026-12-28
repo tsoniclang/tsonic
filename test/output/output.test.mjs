@@ -52,12 +52,13 @@ test("list growth, bounds and element reads preserve operation order", () => {
         assert_eq!(library::last(2).unwrap_err().place(), "main.ts:1:81");`);
 });
 
-test("change through a local raw loan keeps references at the input boundary", () => {
+test("change through a stored local keeps a mutable reference to the input", () => {
     const { project, diagnostic } = emit("export function set(a: mut<int32>): void { let p: mut<int32> = a; p = 5; }");
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /: &mut i32/);
-    assert.match(code, /: \*mut i32/);
+    assert.doesNotMatch(code, /: \*mut i32|&raw|unsafe \{/);
+    checkClient(project, "let mut x = 1; library::set(&mut x); assert_eq!(x, 5);");
 });
 
 test("constructors initialize storage before moving the result", () => {
