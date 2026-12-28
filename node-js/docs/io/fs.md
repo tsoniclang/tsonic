@@ -437,10 +437,10 @@ away and rejected operations on a closed handle.
 - `src/fs/from-node.mjs`, `src/fs/from-node.ts`
 - `src/fs/handles-host.js`, `src/fs/handles-host.d.ts`, `src/fs/handles.ts`
 - `src/fs/options.ts`
-- `src/fs/promises-host.js`, `src/fs/promises-host.d.ts`, `src/fs/promises.ts`
+- `src/fs/promises-host.js`, `src/fs/promises-host.d.ts`, `src/fs/promises.ts`, `src/fs/promises.mjs`, `src/fs/promises.rules.json`
 - `src/fs/stats.ts`
 - `src/fs/stream-open-host.js`, `src/fs/stream-open-host.d.ts`, `src/fs/stream-open.ts`
 - `src/fs/streams.ts`
 - `src/fs/watcher.ts`
 - `src/fs/watch-handles.ts`
-- `src/fs/watch-host.js`, `src/fs/watch-host.d.ts`, `src/fs/watch.ts`
+- `src/fs/watch-host.js`, `src/fs/watch-host.d.ts`, `src/fs/watch.ts`, `src/fs/watch.mjs`, `src/fs/watch.rules.json`

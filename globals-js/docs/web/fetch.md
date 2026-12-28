@@ -459,8 +459,8 @@ adapter supplies its handle reports that internal error.
 - `src/fetch/model.ts`
 - `src/fetch/platform.mjs`
 - `src/fetch/transport.mjs`
-- `src/fetch/request-host.js`, `src/fetch/request-host.d.ts`, `src/fetch/request.ts`
-- `src/fetch/response-host.js`, `src/fetch/response-host.d.ts`, `src/fetch/response.ts`
+- `src/fetch/request-host.js`, `src/fetch/request-host.d.ts`, `src/fetch/request.ts`, `src/fetch/request.mjs`, `src/fetch/request.rules.json`
+- `src/fetch/response-host.js`, `src/fetch/response-host.d.ts`, `src/fetch/response.ts`, `src/fetch/response.mjs`, `src/fetch/response.rules.json`
 - `src/fetch/validation.ts`
 
 ### Files of native-fetch
