@@ -1421,6 +1421,54 @@ its consumers and promises modules, and node:perf_hooks with the
 installed libraries. Check emission, native compilation and exit
 for all seven together.
 
+#### Adapter contract
+
+Select the common driver when any of `task.suspend`, `task.background`
+or `task.spawn` is reached. Start it also for a synchronous main.
+For this path `valueType` of each checked `Task<T>` is the move-only
+`tsonic_types.SubscriptionTask(answer_key: UInt64, ticket: UInt64,
+kind: UInt32)`. Zero kind is a subscription. Other kinds identify
+typed result stores. Ticket zero means the result is already stored.
+`release(deinit self, mut loop: Loop) raises Failure` consumes the
+owner. No caller uses `leave` or accesses a native address.
+
+The following generated operations belong to this adapter.
+`background_task(mut loop: Loop, var task: SubscriptionTask)
+raises Failure -> UInt64` transfers the handle to one checked
+`enter(resume, end, False, False)`. The returned ticket is the
+cancellation right. The void end callback supplied to the caller
+captures only that number and calls checked `stop(ticket)` on the
+owner. Stopping, releasing the callback and completing the task
+are three different operations. An ordinary Background transfer
+discards the number. A background poll takes the answer or installs
+its own waiter. Background end takes and releases any remaining
+handle. The common executor reports a failing poll or end.
+
+`enter(resume, end, True, False)` owns the entry. Invoke `run()`
+once, after admission. All callbacks, including those from
+synchronous main, use this executor. Only the owner takes a native
+completion. The native side publishes the typed outcome before
+`post(port, ticket)`. No second ready queue, borrowed frame or
+invocation of user code on the posting thread. Use the worker
+claim of §34.7. Closing removes the wait before cancel. Reject a
+missing post path at selection. The old inbox alone cannot wake
+the common port.
+
+Writer calls in `emit/adapters/mixed.ts`
+
+- `backgroundTask(link, loop, task): ExpressionId` builds the transfer
+  call and returns the cancellation ticket expression.
+- `nativeTask(link, loop, result, pending, place): ExpressionId`
+  takes the closed Task type id, the owned `Pending[T]` expression
+  produced by `loop.work` and its source location. The result
+  expression owns one mixed handle.
+- `callbackWithKey(link, type, number, key): ExpressionId` in
+  `emit/types/dispatch.ts` supplies the checked callback. The
+  additional capture field is `answer_key: UInt64`. The entry uses
+  the first number after the ordinary suppliers. The next number
+  is reserved for the background stop callback. Other generated
+  actions follow. No user callback acquires a stop right.
+
 ## 35. Mixed functions and tasks (16)
 
 ### 35.1. Function alternatives without captures
