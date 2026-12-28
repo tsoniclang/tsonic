@@ -823,3 +823,22 @@ Propagate creation, clone and installation errors unchanged. Set busy
 after install succeeds. Hand the file and previous disposition straight
 to SignalSource. Its final release restores before clearing busy, as
 before. Check the shared Sendable and Shareable obligations unchanged.
+
+### S2.7. Account records with bounded text
+
+In system/accounts.ts give each lookup a single initialized record
+in fixed storage. Pass the element itself by mutable loan and a
+null-initialized optional Pointer output of its exact type. On ERANGE
+discard the attempt before growing the byte list. On any other error
+propagate its code. Reject a null result as missing and a different
+address as an invalid reply. Compare against the address of that same
+element. Read fields only from the owned record.
+
+Keep the successful buffer live and stationary through all text copies.
+For each non-null character address compare it with addresses of bytes
+inside the buffer. Never subtract unrelated pointers or dereference
+the returned address. At the matching index use CStr.from_bytes_until_nul
+on the bounded suffix and require UTF-8. Refuse absence of a terminator,
+an outside pointer or missing name or directory. Preserve the existing
+null or empty shell rule. Check numeric and named lookup, retry, a
+missing account, mismatch and the first and last possible terminator.
