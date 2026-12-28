@@ -10,7 +10,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       emit/
         body.ts
         control/
-          branches.ts
+          control.ts
           finalizer.ts
           jump.ts
           iteration.ts
@@ -38,7 +38,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           stepped.ts
         slots/
           accessor.ts
-          append.ts
+          placement.ts
           lending.ts
           places.ts
           retained.ts
@@ -362,8 +362,8 @@ supply required runtime files. Identical input gives identical output.
 The typed C# tree contains no checked operations. Slots and closed signatures
 give operand and result types. Operator kinds fix precedence. Arguments
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving
-and filling declarations. Collect the targets of emitted jumps to print
-only used labels. A return in a local consumer is not a goto.
+and filling declarations. Build typed blocks and choose transfers by
+part 4 §8. A return in a local consumer stays a return.
 The C# compiler checks label visibility, uniqueness and protected
 regions when building the generated units. Test every jump form there.
 

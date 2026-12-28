@@ -35,8 +35,8 @@ is needed only for a program that uses patterns.
 
 ## 3. Instances
 
-Write one ordinary static method per reached instance. Use explicit
-receiver first for a method, then the already ordered parameters. Use the
+Write one method per reached instance. Use the value member form of §5
+or pass the explicit receiver first, then the ordered parameters. Use the
 same signature for all call sites of this instance. Include the capture
 environment for an arrow. Map the checked receiver access and each slot
 independently by [part 3](03-loans-and-releases.md). A by-value struct copy
@@ -51,8 +51,9 @@ uses only selected suppliers, including constants and host adapters.
 An impossible identity signals a compiler invariant failure. A known
 target still consumes the prepared inputs once.
 
-For a saved function or interface, form its closed row once, including
-adapter and environment choices. Keep the row through loan and range
+Before building a call, use ValueTarget.known or the closed alternatives
+of the selected program, including adapters, environments and deliveries.
+Choose the target once. Keep the signature through loan and range
 selection so a retained receiver still reaches the original place. When
 the row has just one supplier and Outside.gives is false, call that
 supplier at the use. Pass the saved environment only for a capture.
@@ -64,9 +65,12 @@ A callback registered for the same type does not make local calls indirect.
 
 ## 4. Order of reading
 
-Emit `reached` in checked order. Use part 24's placement view as in part 2.
+Visit `reached` in checked order, first to select forms and then to
+construct each node once. Part 2 §2 selects homes and expression sites.
+A producer assigned to a consumer supplies its expression exactly there.
 Keep temporaries without proof. Preserve addresses, claims, fault sites
-and transfers at the indicated points.
+and transfers at the indicated points. Never inspect a previous
+assignment to decide what a later operand means.
 For `use(a+b,fail())` guard `var t=Join(a,b);` through handoff. If one
 operand needs a name, also name earlier effectful operands in order.
 A pending return is different. `return f()` can emit `return F();` only
@@ -82,7 +86,8 @@ call on success or failure. The allowed reads of a waiting loan still see
 the original value. Short circuiting, optional operations, default
 arguments and spread follow their lowered calls and constructions.
 For `switch(next()){case 1:return x;default:return y;}` use
-`var n=Next(); if(n==1)return x; return y;`. A native switch must
+`switch (Next()) { case 1: return x; default: return y; }` when the
+checked choice supplies a legal constant case. A native switch must
 preserve all comparisons, effects, order and exits. There is no shared
 case threshold. Do not reschedule expressions to put declarations first.
 
@@ -157,6 +162,26 @@ a completed change follows FailedEnd. A later result end is separate.
 | `SlotTarget` | Use the slot index of the first input's delivery. Pass the concrete receiver or the explicit first argument according to that method. |
 | `ValueTarget` | Hold the saved function with the supplied access through invocation. Calling it never consumes its owner. End a computed callee at its checked end. KnownCallable selects the instance, closure with its environment or external adapter directly. Otherwise use the closed callable alternatives. |
 | `BuiltInTarget` | Dispatch by operation and closed type. For replace value use the declared type of the place. Parts 2 and 3 own collection, numeric, position, text, replacement, error and storage behavior. Section 13 owns patterns, part 5 shared primitives and part 6 the nonthrowing `unknown` operations. |
+
+### Local checks and propagated failures
+
+Set two independent facts at the operation. `fails(id)` and its checked
+starts determine which failure routes are possible. The selected CLR
+operation says whether it performs a local check requiring a site.
+A call may propagate a failure without performing any local check.
+For example, a caller of `parse(s)` must keep its failed route, while
+the bounds check inside parse reports the index operation's own origin.
+
+Select the check from the operation kind, policy, subject, input count
+and checked mode before constructing the expression. Use Bound.check,
+the specified arithmetic and conversion rules, position comparison,
+Find's absence mode and the built-in identity with its input contract.
+A fallible built-in can fail through a callback or release alone.
+Do not give that failure a new site. A host conversion has the site
+specified by part 6. Keep the check site on the typed operation even
+when the result is nested. A leaf carries the site it needs or none.
+Neither the helper spelling nor a count of printed arguments can decide
+this. A missing required site is an internal error.
 
 ### Native dispatch for built-ins
 
@@ -253,28 +278,54 @@ syntactic loop. For `try{return make()}finally{work()}` apply part 3 once. Do no
 generate `return Make();` before resolving a possible lost result.
 A CLR finally cannot contain a jump to the caller's continuation.
 
+### Structure from checked regions
+
+The routine owns a root block and typed statements. A block holds
+ordered statement identities. An If owns its test and true and optional
+false blocks. A Switch owns one subject, ordered constant arms and
+a default block. While, Do and For own their test, body and step as
+applicable. Protected nodes own their body, handlers, finalizer and
+the checked continuation when it needs explicit state. The same holds
+for release guards, waits and traversals with more than one outcome.
+Each child has one parent. Leaf storage may be indexed for access by
+identity. No second list encodes nesting with delimiters, placeholders,
+relative offsets or a later search for pairs of braces.
+
+Start from Body blocks and the Outline of the selected Verified body.
+For each reached operation, select its form from the operation, its
+ordered uses, starts, answers, projection and enclosing context before
+constructing that statement. Visit child blocks in execution order.
+Attach every edge's work to its own child, including empty source
+blocks with actions. Construct Protect and scope handlers directly
+from their regions. Bind a finalizer's pending reason and resume the
+supplied route after the finalizer. Never jump out of a CLR finally.
+Use statement identities for paired waits and traversal sites.
+
+Carry enclosing loop and switch identities and the current loop phase.
+After the edge work, fall through only to the actual next destination.
+Use break for the nearest breakable construct and continue for the
+innermost loop when it reaches exactly the chosen test or step.
+An inner switch can hide a loop's break. A statement step may need
+its own entry. Allocate a label only when an actual crossing needs it,
+including outer transfers and a protected result handoff. For example,
+`while (p) { if (q) break; work(); }` has no labels. An exit from
+a nested loop to the outer step runs each intervening release once.
+
 ### Final scalar choice
 
-Use the completed C# statements in printer/module. For a synchronous
-scalar result, a single final if with two arms can return from each
-arm. Its continuation must consist solely of returning the prepared
-scalar, optionally preceded by one plain copy between scalar locals.
-Print that same continuation at the end of each arm. Keep every
-assignment, source position and call in order. Only one copy executes.
-For `return p ? f() : g()` this gives `if (p) { x=F(); return x; }
-else { x=G(); return x; }`. It avoids the extra join that can keep the
-JIT from treating the short arm as a base case.
-
-Require one if, else and end, with only assignments and source lines
-outside the continuation. Exclude captured storage, address results,
-bindings, physical installation and cleanup. In particular a finally,
-a jump, a second choice or a wait keeps the ordinary statement order.
-Do not search source expressions or move an operand to a different use.
+Before constructing a final Choose in a synchronous scalar method,
+inspect its checked successor. A return of the prepared scalar,
+possibly through one plain local copy, can be the continuation of
+both arms. Require an exclusive join, no other work on either route,
+and no binding, capture, installation, cleanup, wait or address result.
+Build that continuation at each arm end, keeping source positions
+and evaluation order. For `return p ? f() : g()` only the selected
+call executes. Other continuations stay at their shared destination.
 
 Automatic inline hints belong to printer/attribute. Leave annotated
 methods alone. Keep a one-choice plain union constructor visible to
 the caller's tag test when it contains only assignments without calls,
-control braces, source lines, returns and unreachable sentinels.
+a single choice, source lines, returns and unreachable sentinels.
 For a final scalar choice with scalar value inputs request inlining
 when the method calls itself directly, calls nothing else and has
 at most sixteen assignments before distributing the continuation.
@@ -292,10 +343,10 @@ Compare recursive calls against hand C# with the ordinary calls limit.
 
 ### Generated control flow diagnostics
 
-Collect the jump targets of each routine before printing. Emit only
-referenced labels, keeping the interruption save and restore operations
-even when a label is absent. Omit a redundant unreachable sentinel after
-a terminal statement. C# can still prove an arm unreachable by constant
+The printer visits children in order. Emit the labels requested by
+crossing transfers. Preserve interruption save and restore even without
+a jump. Use the selected block's completion to avoid adding an unreachable
+sentinel after a terminal statement. C# can still prove an arm unreachable by constant
 folding or find an unused temporary after simplification. Limit CS0162
 and CS0219 suppression to the generated method file. Do not modify the
 application project or suppress diagnostics in a provider.
@@ -306,19 +357,22 @@ files. Keep diagnostics for user and supplier fields enabled.
 
 ### Choosing CLR branches
 
-`emit/control/branches.ts` uses the completed statement tree, including
-edge work. It can combine adjacent integral equality tests on one
-unchanged slot into a switch. Require distinct constants, no evaluation
-between tests and one transfer out of every selected arm. Preserve the
-default path and every assignment to the common result. Keep an if when
-a branch changes its subject before another comparison. A known predicate
-selects only its feasible arm. Keep all operations that made the predicate.
+Use Choose and the checked destinations, never the shape of emitted
+code. Select the sole possible edge when proved. Keep the evaluation
+and failure of its test and all actions on that edge. Empty means no
+reachable operations or edge work. Omit an empty alternative, negate
+once for a sole false block and retain any effectful test if both
+blocks are empty.
 
-A certified loop guard can absorb scalar temporary reads and the final
-comparison at the original test, without changing operand order. Only
-elide the temporary if no other code observes it. Preserve the initial
-entry, step and exit of every other jump. If a branch crosses a protected
-region, preserve the checked cleanup before reaching its destination.
+For constant integral equality cases on one unchanged saved subject,
+walk successive checked false blocks before emission. Require distinct
+CLR case constants, the same operand and equality domain, no intervening
+effect, release or write, and a representable exit for each arm.
+Keep the original default. Use break at the common join. Never replace
+an outer break by a switch break. A changed subject, an ordered case
+expression or different edge work requires ordered tests. For example,
+`if (n==1) a(); else if (n==3) b(); else c();` admits a switch.
+`if (n==1) a(); else if (n==next()) b();` keeps the second test.
 
 ## 9. Loops over values
 
@@ -327,8 +381,9 @@ Only its scope, choice, exit and phase can supply a while or do guard.
 Consume the expression at the original leading or trailing test. Retain
 the step on continue and the checked exit on break. Keep an explicit
 test and transfer when the CLR needs statements to preserve evaluation,
-cleanup or fault mapping. An empty printed else is omitted only after
-all actions on the false edge have been emitted and found empty.
+cleanup or fault mapping. Select a structured loop with an explicit
+test and break in its body if the test needs statements. A continue
+that requires a separate statement step enters that step exactly once.
 
 `emit/control/iteration.ts` writes the loop from the checked operation.
 `request(loop)` selects the traversal. Null uses the ordinary
@@ -500,6 +555,14 @@ for split. Take only the whole match range as the separator. Check that
 `"a,b".split(/(,)/)` gives just `["a","b"]`, with no captured comma.
 
 ## 14. Tests
+
+Check both tree and execution for an empty edge with cleanup, a constant
+test with a failing producer, a changed switch subject, a nested break,
+continue through finally, a trailing test, a retained interface loan,
+a callback sharing a sole target and a mixed call. Check failure sites
+for a primitive check, a propagated failure and a callback failure.
+An arm with work cannot disappear. Every branch child must have one
+parent and every explicit label must have an incoming crossing.
 
 Use [part 8](08-tests.md#2-groups) for evaluation order, calls, control flow, iteration and pattern results.
 

@@ -2,9 +2,8 @@
 
 [Forms in C#](../lowering.md) selects the representation. This part defines its obligations.
 
-Use managed memory for values, elements, text and identity. Part 3
-specifies which places need a retained managed origin. Only the
-checked program grants ownership and release rights.
+Use managed memory throughout. Part 3 specifies retained locations.
+Only the checked program grants ownership and release rights.
 
 ## 1. Files
 
@@ -19,33 +18,23 @@ Layout determines size, shape, boxing, unions and views. The modules in src/emit
 
 ## 2. The form of each type
 
-Index demanded layouts by closed `TypeId`. Reserve each identity before
-its dependencies. Take inline edges only from part 24 `selection.contents`.
-Choose physical indirection, then size, offsets, alignment, stride, empty
-storage and the implementation of permitted copy and end operations.
-Use checked size arithmetic before allocating or addressing. Empty values
-have distinct cells when their identity matters. The CLR tracks
-every field containing a managed reference. Record layout by the order in
-`recordLayout` and class layout by the order in `classLayout`. Expression
-order is independent of field order.
+Reserve each demanded closed TypeId before its dependencies. Use only part 24
+selection.contents for inline edges. Choose indirection before size, offsets,
+alignment, stride, empty storage and permitted copy and end operations.
+Check sizes before allocation or addressing. Give empty values distinct cells
+where identity matters. The CLR tracks every field with a managed reference.
+Use recordLayout and classLayout order independently of evaluation order.
 
-Use the selection’s labelled parts, release groups, exposure, crossing, loan and end
-marks. Only propagate private storage needs along owning edges. Use its
-activeType on the whole constant and optionalPayload on the closed type
-in layouts, callbacks and both CLR boundaries. Do not inspect union arms to recover either answer.
-Use the supplied places and supports for projections. For a value
-class Node containing children of type Node[] use
-`struct Node { public ListHeader<Node> Children; }`. Array references cut
-inline recursion. Storage grants no copies, finish or thread permissions.
-Read TypeEvidence for copy and thread rights. Use the selection's Finish
-mark. ClassForm.reference governs
-identity. Respect compares, fixed, encoded and the device fields at their
-respective native boundaries.
+Use the selected labelled parts, release groups, exposure, crossing, loan and
+end marks. Propagate private storage needs only along owning edges. Use activeType
+on whole constants and optionalPayload on closed types in layouts, callbacks and
+both CLR boundaries. Never reconstruct those facts. Project by places and supports.
+For Node containing Node[], apply §12 even when its closed storage contains an array.
+Only TypeEvidence grants copy and thread rights. Use the selected Finish mark and
+ClassForm.reference for identity. Respect compares, fixed, encoded and device fields.
 
-Dispatch ClosedType by part 0, Declarations, values and entry points. Primitive uses section 2,
-StaticValue contributes argument bits only. Class and Record use layouts.
-InterfaceType and Function use part 4. Union uses section 4. Library uses
-the closed arguments and these native families.
+For ClosedType use §2 for Primitive, bits only for StaticValue, layouts for Class and Record,
+part 4 for InterfaceType and Function, §4 for Union and closed families below for Library.
 
 | LibraryFamily | Native form |
 | --- | --- |
@@ -70,6 +59,20 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 | `void`, `never` | No data. A path returning normally from a verified nonreturning operation violates its contract. |
 | `Error` | Immutable message and originating operation for a fault. Part 3 preserves both during transfer. |
 | `Unknown` | Tag and payload under Unknown storage. The inner absence tag can occur in a present wrapper. |
+
+### Operand placement
+
+Before construction, use Nesting.at(Site(operation, order)) on each Verified.uses
+entry, including callee, receiver and place. Require the exact producer, a grant
+here and one eligible use. Respect original reads and intervening evaluations.
+Each value has one home, its slot, the checked destination of part 3 §6 or the
+expression at that use. Verify each selected producer has exactly one consumer.
+
+For `f(a+b,c)` build the sum at its input only when the grant, failure boundary
+and CLR evaluation order agree. In `f(a[i],change(a))` check and read before the
+change. Keep storage for a retained place, repeated read, required mutable input,
+pending claim or different exit work. Preserve take, clear and installation at
+the checked handoff. An omitted slot has no assignment, declaration or end.
 
 ## 3. Classes and records
 
@@ -108,21 +111,19 @@ Indirect storage gives a value record no identity.
 
 ## 4. Absence and unions
 
-Use one tag per closed alternative in a union. Reserve the zero-initialized
-state for absence where present. A pure null has no payload. Never encode
-absence by sacrificing a valid value, including zero, a present null in
-`Unknown`, or an empty sequence. Closed alternatives that collapse to one
-type use that type. For simple optional scalars a native presence bit and
-value are enough. Convert a CLR nullable by its presence bit. For other
-alternatives store the tag and a typed field for each data arm. Do not
-overlap fields. Apply §12 to their total. An absent arm has no data
-field. A value use of its unit yields zero. A read loan needing a unit
-can use a shared readonly zero. Only the active arm may be projected.
-When an owned union temporary immediately transfers
-to the same typed result at a synchronous return, install its producer
-directly in the result slot. Keep the checked destination and every observable cleanup. The
-root owns that result until the last successful exit. A move clears the old storage ownership even when the
-tag remains meaningful for an enclosing value.
+Reserve zero for absence where present. Preserve every valid value including zero,
+a present null in Unknown and an empty sequence. Collapse one closed arm to its
+type. Select T? for a simple optional scalar before constructing expressions.
+Read HasValue and only the proven payload. Require support across the connected
+representation, including calls and storage. A mutable arm location or a
+non-nullable generic constraint can require a tag and separate typed fields.
+For general sums use one tag per closed alternative, no overlapping fields and
+§12 for size. Absence has no payload. Its unit reads as zero or a shared readonly
+zero for a loan. Project only the active arm.
+
+For immediate synchronous transfer to a result of the same type, install the owned
+union producer there. Keep every observable cleanup and result ownership through the
+last successful exit. Vacate the old owner even if an enclosing value needs its tag.
 
 Use Test's closed arms even when none match. For `let y:U=x` read the
 answer of `conversion(id)` for Widen, including the possible arms, payload, absence and access. Translate
@@ -134,8 +135,7 @@ values have separate data and dispatch identity, described in
 [part 4](04-functions.md). TypeEvidence, ClassForm and EndKind have
 separate uses. Never infer their answers from the absence of GC references.
 
-A stored frame cannot hold a CLR byref. A borrowed union descriptor has
-no whole union cell. Give owned Widen its own storage for the conversion.
+Keep CLR byrefs out of frames. A union loan has no whole cell. An owned Widen has its own storage.
 
 A union end selects the active payload by tag. Zero owns no payload.
 Clear the old payload when taking or ending the whole union, so that
