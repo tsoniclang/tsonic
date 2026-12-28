@@ -403,8 +403,34 @@ for equal inputs, a difference at each end, and an empty input.
 Read the compiled traversal. Neither this barrier nor one release
 build provides a guarantee on timing.
 
-## Thread operations
+## 11. Thread operations
 
-The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
-join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses the Mojo runtime’s common pthread entry for each dedicated start. A pooled job runs on the executor worker pool.
+Use the checked external declarations in `src/threads.ts` through
+[common:threads](../common/README.md#running-work-on-another-thread).
+The marker on each declaration supplies the platform contract.
+The ordinary dedicated handle, start and consuming join use the
+[shared contract](../common/LLD-tasks.md#writer-contract). A pooled
+job runs on the executor worker pool.
+
+Shared LLD 14 §4 binds the following contracts by ordinary module
+and export. Use `src/threads.mojo` for the provider and `src/__init__.mojo`
+for its package. Mojo LLD 5 §14 defines the calling conventions.
+The operations can run on any thread.
+
+* `scope` borrows a synchronous body for one fresh `Group`. Only the
+  invoking thread registers jobs. `Group.spawn` takes the owned job
+  with its loans intact. Reserve the join slot before starting the
+  existing dedicated worker. On refusal there is nothing to join in
+  that slot. On success store its one join right. On both exits of
+  the body join every accepted job in order before releasing the
+  environment. The first worker failure in registration order takes
+  precedence over a body failure.
+* `condition` borrows a mutex and returns a fresh, sendable and
+  shareable `Condition`. It delegates to the runtime wait set beside
+  the mutex and keeps no payload. Only `wait` gets the exclusive guard
+  grant. Return the same locked guard even on failure. `signal` and
+  `signalAll` wake current waiters without transferring the mutex.
+  The declaration has no public constructor.
+
+Check a payload reached only through a loan, independent predicates
+on one lock, wrong-guard failure and both exits of a scoped body.
