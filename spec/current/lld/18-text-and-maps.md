@@ -25,7 +25,8 @@ Text, maps and sets share the rules below. See [target coverage](../../../docs/h
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
 | `string.fromCode(c)`, `string.fromBytes(data)` | a text, or `null` if the input is not valid. Bytes are UTF-8. `data` is a `Slice<uint8>`, so a whole list or a part of one fits. |
 | `a.toBytes()` | a `uint8[]` in UTF-8 |
-| `a.byteCount`, `a.characterCount` | counts; they read the text |
+| `a.byteCount` | number of UTF-8 bytes, equal to `a.toBytes().length` |
+| `a.characterCount` | number of Unicode scalar values |
 
 **Text results.** The [steps](program/checked-program.md#steps-of-built-in-calls), [text and pattern rules](program/checked-program.md#language-faults) and [results in part 0](program/checked-program.md#results) apply equally to evaluation and native code. They cover empty input, Unicode, search, joining, parsing and the spelling of numbers.
 
@@ -58,9 +59,11 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 | `p.code` | `uint32 \| null` |
 | `text.slice(p)`, `text.slice(p, q)` | the part from `p`, up to but not including `q` |
 | `p === q`, `p < q` | places in equal texts |
+| `text.offset8(p)`, `text.at8(n)` | the number of UTF-8 bytes before the place, and back |
 | `text.offset16(p)`, `text.at16(n)` | the number in UTF-16 for a tool that needs it, and back |
 
-- Only `at16` accepts a number for a position. Use the [results in part 0](program/checked-program.md#results) for search, scalar steps and UTF-16 boundaries.
+- Only `at8` and `at16` accept a number for a position. Use the [results in part 0](program/checked-program.md#results) for search, scalar steps and boundaries in the chosen encoding.
+- The offset is a `uint32` from zero. A number inside a character or beyond the end gives `null`. The exact end is valid, including zero for empty text. For `"a😀b"` the `b` begins at 5 in UTF-8 and 3 in UTF-16. On a target that already uses the requested units, validate the boundary and use the offset directly. Otherwise count the prefix without making a copy or a table.
 - Apply the [text value check](program/checked-program.md#language-faults). For example, the end of `"é"` cannot be used in `"abc"`.
 - `p.code`, `p.next()` and `p.after(b)` use the position’s own text and need no foreign-position check.
 - **The check stays at each use,** also where a person can see that the position belongs to the text ([reason](24-native-targets.md#10-what-is-not-answered)).
@@ -138,7 +141,7 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **`"a".code`** is a constant. The text has to be known in the checked body: a literal, or a `const` of the body with one. A constant of a module is not known there. Otherwise, and with another number of characters, the report is TEXT01.
 
-**Evaluation.** The compiler does all operations of this part. `evaluate/operations/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/operations/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/operations/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in units of the platform that runs the compiler. `offset16` and `at16` convert it. It cannot be a constant of a module, because its number would differ between platforms.
+**Evaluation.** The compiler does all operations of this part. `evaluate/operations/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/operations/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/operations/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in units of the platform that runs the compiler. `offset8`, `at8`, `offset16` and `at16` convert it. It cannot be a constant of a module, because its number would differ between platforms.
 
 **A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/relations/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
 
@@ -191,11 +194,12 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 | `builtStart`, `builtEnd` | T | P |
 | `builtFind`, `builtFindLast` | T, T, and for the first also P | P or `null` |
 | `builtSlice` | T, P, P or nothing | T |
+| `builtOffset8`, `builtAt8` | T, P; T, N | N; P or `null` |
 | `builtOffset16`, `builtAt16` | T, P; T, N | N; P or `null` |
 | `builtAfter` | P, T | P or `null` |
 | `builtNext`, `builtPrevious`, `builtCode` | P | P or `null`, P or `null`, N or `null` |
 
-- `find` with a start, `slice` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/domains/operators`.
+- `find` with a start, `slice`, `offset8` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/domains/operators`.
 - `Join { result, parts }` takes its parts by copy, in order. A part is a text, a number or a truth value. It cannot fail.
 
 ## 7. What a backend does for maps and sets

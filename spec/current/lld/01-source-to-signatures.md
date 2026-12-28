@@ -96,7 +96,7 @@ A place is converted where it leaves. Each pass that gives places away makes the
 | of a wanted module | `Collection.open`. The rows are sorted by their places, so it has the `Units` of one file at a time, and makes none for a file without a row. A target asks after each answer, and the files that are answered cost nothing again |
 | of a node of a program, and the lines of its modules | program/assembly/compile gives `Syntax.offsets()` to both functions of program/applications/sites |
 
-The place of an entry of `autoImport` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
+The place of an entry of `autoImport` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset8`, `at8`, `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
 
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. The logical path identifies the module within its package. Resolve relative imports from the physical file path under the source folder. Display the diagnostic path to the user. The key stays the same for every spelling of an import.
 

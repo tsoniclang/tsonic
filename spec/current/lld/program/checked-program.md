@@ -510,6 +510,8 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | `builtFind` | read text, read part, read from? | Check supplied position. Give first matching position or null. | failed on foreign position with third input |
 | `builtFindLast` | read text, read part | Search backwards. Give last matching position or null. | none |
 | `builtSlice` | read text, read first, read last? | Check each position against the text value, then their order. Give the half-open interval, defaulting last to the end. | failed on foreign or reversed bounds |
+| `builtOffset8` | read text, read position | Check equality of the text values. Give UTF-8 byte offset. | failed on foreign position |
+| `builtAt8` | read text, own offset | Give position at a UTF-8 boundary including the end or null. | none |
 | `builtOffset16` | read text, read position | Check equality of the text values. Give UTF-16 offset. | failed on foreign position |
 | `builtAt16` | read text, own offset | Give position at a valid boundary or null. | none |
 | `builtAfter` | read position, read text | Read at position and test prefix. Give following position or null. | none |
