@@ -278,6 +278,13 @@ fixed enum members require no new JavaScript binding. Keep the existing
 attribute check for every selected subject, including parameters of
 methods and constructors. A library marker still fails at its site.
 
+Command and programmatic test inputs use the same default imports as
+applications. Each example names the other language modules it uses,
+including `lang:threads` for atomics and mutexes and `lang:arithmetic`
+for checked expressions. A test of an unbound operation gives its input
+type a body so that the operation alone needs a provider. Check the
+demand location and the unused case separately.
+
 Represent `kindChar` (48) with a distinct plain scalar shape whose
 JavaScript form is number. Its value is one Unicode scalar. Store it
 in four bytes in plain memory. Constants use the low word. Zero-filled
