@@ -1,6 +1,0 @@
-{
-    "NativeBlob": {
-        "declaration": "declare class NativeBlob implements ImplicitlyCopyable { private constructor(); }",
-        "rules": {"NativeBlob": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeBlob.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}

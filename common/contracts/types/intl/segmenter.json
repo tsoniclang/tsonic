@@ -1,6 +1,0 @@
-{
-    "NativeSegments": {
-        "declaration": "declare class NativeSegments implements ImplicitlyCopyable { private constructor(); }",
-        "rules": {"NativeSegments": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeSegments.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}

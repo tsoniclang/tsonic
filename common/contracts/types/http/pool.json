@@ -1,6 +1,0 @@
-{
-    "NativeAgent": {
-        "declaration": "declare class NativeAgent implements ImplicitlyCopyable { private constructor(); }",
-        "rules": {"NativeAgent": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeAgent.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}

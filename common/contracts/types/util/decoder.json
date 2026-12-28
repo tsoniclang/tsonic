@@ -1,6 +1,0 @@
-{
-    "LegacyDecoder": {
-        "declaration": "declare class LegacyDecoder implements ImplicitlyCopyable { }",
-        "rules": {"LegacyDecoder": {"category": "handle", "identity": true, "sendable": false, "shareable": false}}
-    }
-}

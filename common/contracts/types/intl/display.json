@@ -1,6 +1,0 @@
-{
-    "NativeNames": {
-        "declaration": "declare class NativeNames implements ImplicitlyCopyable { private constructor(); }",
-        "rules": {"NativeNames": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "NativeNames.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
-    }
-}
