@@ -242,7 +242,10 @@ For an ordinary private arrow use shared part 24 §2
 `Selection.environmentFree(type)`. When proved, emit a Rust `fn` type
 alias. Write the function item or the zero-capture arrow's routine
 directly. Only an infallible entry in a fallible table needs an adapter
-that returns `Ok`. Preserve the original callee and argument order at
+that returns `Ok`. A static of this pointer type has a constant Rust
+initializer even for the zero-capture adapter. Use the same physical
+type when naming it and reading it. Neither lazy construction nor
+a fixed wrapper is needed for the pointer. Preserve the original callee and argument order at
 a call through the value. Invoke the pointer directly, including inside
 a pattern replacement. Keep R2's separate answer for the call result.
 
