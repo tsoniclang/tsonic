@@ -126,7 +126,7 @@ both generic and nongeneric IList and a local type beside a namesake.
 Keep overloads for omitted trailing defaults. For a `params` array,
 provide individual overloads for zero through eight trailing arguments
 as an initial reader policy, and a list form for any count. Test the
-boundary and overload collisions before fixing that expansion limit. Include inherited members and `asBase()`. Map properties
+boundary and overload collisions before fixing that expansion limit. Include inherited members. Map properties
 to read and write overloads, indexers to `get` and `set`, extensions to
 functions with receiver first, operators to supported operators or named
 methods. A constant without a known value or a changing static property is
@@ -152,20 +152,17 @@ Walk the declared base first. For an interface also visit the inherited
 interfaces named by its InterfaceImpl rows. Visit each identity once
 within the reader budget. Keep declarations on the most specific owner
 and retain the declaring link for each inherited member. Never import a
-constructed base until its substitutions are known. The asBase operation
-widens the same handle to its immediate declared base. Its link records
-the actual parent and projection must check the result against that link.
-
-A direct non-generic reference base includes System.Object. Keep the
+constructed base until its substitutions are known. Never invent a member to
+widen a reference. When an operation requires a base reference, a
+library can supply a typed CLR function that does the operation.
+Keep the System.Object
 object handle distinct from Unknown and never box an unapproved handle.
 When exactly one present by-value parameter has type System.Object, add
 one description accepting the non-null Object handle in that position.
 Keep the same member token, retention, thread, condition and failure
 facts. Leave all other slots unchanged. Never expand combinations or
 derive a handle from Unknown. A null literal and an omitted parameter
-continue to use the original description. For example, SetSocketOption
-can take a MulticastOption widened by asBase without making that class
-shareable or marking the call non-retaining.
+continue to use the original description.
 For CLR enum values only, supply the part 14 equality fact. Native ==
 and != compare underlying bits including aliases and unnamed values
 without calls, retention or failure. Expose the inherited Enum.ToString
