@@ -12,7 +12,7 @@ export function products(a: Slice<float32>, b: Slice<float32>, checked: boolean)
     if (total !== 114688) throw new Error("dot result");
 
     let output: float32[] = [];
-    for (let i: uint32 = 0; i < a.count; i += 1) output.add(0);
+    for (let i: uint32 = 0; i < a.len(); i += 1) output.push(0);
     const next = now();
     for (let k = 0; k < 8; k += 1) handAdd(a, b, output, checked);
     report(kind + "add", now() - next);
@@ -21,8 +21,8 @@ export function products(a: Slice<float32>, b: Slice<float32>, checked: boolean)
 
 export function integers(a: Slice<int16>, operation: uint32, name: string): int16[] {
     let output: int16[] = [];
-    output.reserve(a.count);
-    for (let i: uint32 = 0; i < a.count; i += 1) output.add(0);
+    output.reserve(a.len());
+    for (let i: uint32 = 0; i < a.len(); i += 1) output.push(0);
     const start = now();
     for (let k = 0; k < 8; k += 1) handLanes(a, output, operation);
     report("hand-" + name, now() - start);
