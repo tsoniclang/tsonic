@@ -141,7 +141,11 @@ Never run cleanup on an inactive arm.
 For `let a:int32[2]=[1,2]` and `unfilledArray<int32,2>()` use the same
 closed carrier and stride. Only the initialized range differs. Keep the
 same layout in every module, access and provider conversion. A copied
-public `int[]` is a checked boundary conversion, never an internal layout.
+public `int[]` is a checked boundary conversion even when the internal
+backing has the same CLR array type. A type parameter for a closed
+extent carries its constant directly. Never infer extent from byte sizes.
+A by-value inline provider conversion uses the closed width and a safe
+element loop. The array remains the sole backing in ordinary code.
 Part 10 covers empty claims and unfilled payload bytes.
 
 * `T[N]` has a closed unsigned extent carried by the generated type.
@@ -207,6 +211,14 @@ field and set the tag after the field is ready. A move-only arm
 cannot be copied and the scalar path needs no field operations.
 
 ## 7. Text and positions
+
+There is no special copy or release policy for text or positions.
+Use the plain element policy. A caught Fault directly retains its
+immutable text. An error value holds that Fault, with no finalizer.
+Managed pattern programs and their capture tables keep ordinary references.
+Unknown keeps the source domain tag and managed value, with a separate
+case for a foreign object. None of these representations owns raw storage
+or requires a release to keep an object reachable.
 
 A plain string needs no descriptor. For a retained range or growing text
 keep a well-formed UTF-16 range with a start and a length. The backing

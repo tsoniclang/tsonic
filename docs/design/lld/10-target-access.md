@@ -54,7 +54,7 @@ Read text as a literal and scalar from its bits.
 | `inline` | Emit `MethodImpl(MethodImplOptions.AggressiveInlining)` on the designated method. It requests inlining. The optimizer controls actual substitution. |
 | `deprecated` | Keep shared use diagnostics. Encode supported obsolescence metadata on the exposed declaration. Use an escaped single-line comment with the subject and message for parameters, structural aliases and their members. Never attach metadata to unrelated identical layouts. |
 | `align` | Prove the requested alignment at each placement and stride from CLR guarantees. Packing cannot increase base alignment. Report an unsupported request such as 64 on a managed class at the marker with the missing guarantee. Never silently weaken it. Only an existing raw-memory library placement of a reference-free type may use its provider's proven alignment. |
-| `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. Emit a separate UnmanagedCallersOnly entry using the C calling convention. Require a selected library function, synchronous and nonfailing, taking boolean, integer or float32/64 values and returning one such value or void. A boolean crosses as a byte, nonzero for true on input and exactly zero or one on output. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
+| `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. A C callback entry requires individual approval and a separate provider boundary. Refuse the marker until that proof exists. Require a selected library function, synchronous and nonfailing, taking boolean, integer or float32/64 values and returning one such value or void. A boolean crosses as a byte, nonzero for true on input and exactly zero or one on output. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
 Place field-only metadata on the actual typed field in its managed
@@ -148,7 +148,9 @@ allocation. For exhaustion or overflow use part 0, Level and assumptions.
 Only declared provider failures use the ordinary failure route.
 
 The memory package owns its explicit raw operations. Use managed array
-results for ordinary lists and fixed storage. Unfilled elements stay
+results for ordinary lists and fixed storage. Use Memory for a retained
+managed interval and Span for a call-only range. A package adapter
+must never return an address to be freed by ordinary generated code. Unfilled elements stay
 unreadable until initialized and any managed reference starts clear.
 Check the extent before exposing a result. Use the same conversion for
 all suppliers with that contract. Do not infer the adapter by name.

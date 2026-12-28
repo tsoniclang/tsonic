@@ -166,7 +166,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           Position.cs
           Search.cs
           Text.cs
-          TextItems.cs
           Unicode.cs
       selection/
         diagnostic.ts
