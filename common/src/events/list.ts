@@ -41,6 +41,10 @@ export class List<F> {
 
     add(this: mut<List<F>>, id: uint64, handler: owned<F>, once: boolean, first: boolean, maximum: uint32): boolean {
         const item = new Shared<Entry<F>>(new Entry<F>(id, move(handler), once));
+        return this.publish(move(item), first, maximum);
+    }
+
+    private publish(this: mut<List<F>>, item: owned<Shared<Entry<F>>>, first: boolean, maximum: uint32): boolean {
         this.saved = null;
         if (first) this.entries.insert(0, move(item));
         else this.entries.add(move(item));
@@ -50,8 +54,10 @@ export class List<F> {
     }
 
     append(this: mut<List<F>>, handler: owned<F>): uint64 {
+        const item = new Shared<Entry<F>>(new Entry<F>(0, move(handler), false));
         const id = this.allocate();
-        this.add(id, move(handler), false, false, 0);
+        item.value.id.store(id);
+        this.publish(move(item), false, 0);
         return id;
     }
 

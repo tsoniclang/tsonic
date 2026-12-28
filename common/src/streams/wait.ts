@@ -1,65 +1,48 @@
-import { NativeSignal, nativeSignal, nativeWait, nativeWake } from "../events/wake";
+import { Wake } from "../events/wake";
+import { List, Entry } from "../events/list";
 
-class Tickets {
-    pending: NativeSignal[];
+type Tickets = Shared<Mutex<List<Wake>>>;
 
-    constructor() { this.pending = []; }
-}
-
-function enter(tickets: Shared<Mutex<Tickets>>, signal: NativeSignal): void {
+function enter(tickets: Tickets, signal: Wake): uint64 {
     using guard = tickets.value.lock();
-    guard.value.pending.add(signal);
+    return guard.value.append(copy(signal));
 }
 
-function leave(tickets: Shared<Mutex<Tickets>>, signal: NativeSignal): void {
+function leave(tickets: Tickets, id: uint64): void {
     using guard = tickets.value.lock();
-    let index: uint32 = 0;
-    while (index < guard.value.pending.count) {
-        if (guard.value.pending[index] === signal) {
-            guard.value.pending.remove(index);
-            return;
-        }
-        index += 1;
-    }
+    guard.value.remove(id);
 }
 
-async function waitFor(
-    first: owned<Shared<Mutex<Tickets>>>, second: owned<Shared<Mutex<Tickets>> | null>, signal: NativeSignal
-): Task<void> {
+async function waitFor(first: owned<Tickets>, second: owned<Tickets | null>, signal: owned<Wake>): Task<void> {
+    const id = enter(first, signal);
+    let other: uint64 = 0;
     try {
-        await nativeWait(signal);
+        if (second !== null) other = enter(second, signal);
+        await signal.wait();
     } finally {
-        leave(first, signal);
-        if (second !== null) leave(second, signal);
+        leave(first, id);
+        if (second !== null && other !== 0) leave(second, other);
     }
 }
 
 export class Waiters implements Copyable {
-    private readonly tickets: Shared<Mutex<Tickets>>;
+    private readonly tickets: Tickets;
 
-    constructor() { this.tickets = new Shared<Mutex<Tickets>>(new Mutex<Tickets>(new Tickets())); }
+    constructor() { this.tickets = new Shared<Mutex<List<Wake>>>(new Mutex<List<Wake>>(new List<Wake>())); }
 
-    next(): Task<void> { return this.next(nativeSignal()); }
+    next(): Task<void> { return waitFor(copy(this.tickets), null, new Wake()); }
 
-    next(signal: NativeSignal): Task<void> {
-        enter(this.tickets, signal);
-        return waitFor(copy(this.tickets), null, signal);
-    }
+    next(signal: Wake): Task<void> { return waitFor(copy(this.tickets), null, copy(signal)); }
 
-    either(other: Waiters): Task<void> {
-        const signal = nativeSignal();
-        enter(this.tickets, signal);
-        enter(other.tickets, signal);
-        return waitFor(copy(this.tickets), copy(other.tickets), signal);
-    }
+    either(other: Waiters): Task<void> { return waitFor(copy(this.tickets), copy(other.tickets), new Wake()); }
 
     wake(): void {
-        let pending: NativeSignal[] = [];
+        let pending: Shared<Entry<Wake>>[] = [];
         {
             using guard = this.tickets.value.lock();
-            pending = replace(guard.value.pending, []);
+            pending = guard.value.drain();
         }
-        for (const signal of pending) nativeWake(signal);
+        for (const entry of pending) entry.value.handler.wake();
     }
 }
 
