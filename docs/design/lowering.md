@@ -486,3 +486,26 @@ requests in §23.2 and for output. If the shared command refuses an
 archive or the installation, do not emit a build command. Test the
 installed wrapper with the service fixture, including an unused symbol,
 a missing archive and a private factory with the wrong module.
+
+## 25. Text from ordered parts (26)
+
+Use the standard variadic String constructor for a Join. The argument
+order is the order of the source parts. Each argument has one read
+and one conversion. Keep saved operands where shared placement requires
+them. Use the ordinary string or literal directly. Use integers at their
+checked width, including the least signed and greatest unsigned values.
+Select the lowercase literals for a boolean with one conditional read.
+Render a float once with the existing width-specific operation before
+handing it to the constructor. The native boolean and floating spellings
+are not the language contract.
+
+When a proven append needs one converted suffix, use the same rule.
+Evaluate all possibly overlapping or effectful suffixes before the first
+mutation. For a replacement that reads its own target, preserve the
+ordinary saved value before assigning. A constructor that has already
+produced an owned string retains no loan of its parts. No private byte
+allocation, size pass or write through a pointer is needed.
+
+Check mixed literals, Unicode, both booleans, limits of the integer
+widths, negative zero and a changed source used twice. Also check a
+failed later operand, append to self and a field of a receiver.
