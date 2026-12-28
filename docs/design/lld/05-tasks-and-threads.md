@@ -460,49 +460,62 @@ End a losing delivery once. A listener sees the offered flag set before
 entry. An error escaping that listener also has the flag set. An ordinary
 catch does not set it. Rethrow preserves the flag and the detail.
 
-## 13. Blocking work and background owners
+## 13. Thread jobs and background owners
 
-Select task.spawn and task.background from the checked runtime role
-in selection/links.ts. Both consume their arguments and use the
-calling loop. Use the closed signature from shared part 24. No
-library or source name selects a transfer. The scheduler and the
-bridge to the common executor belong to lowering §34.
+Select `task.spawn`, `thread.spawn`, `thread.join`, `thread.handle`
+and `task.background` from the checked roles in selection/links.ts.
+Use the closed signature from shared parts 16 and 24. Only the task
+operations use the caller's executor. A dedicated job can run from
+a synchronous main. Select scheduler state only for pooled work or
+other operations that independently require it. Lowering §34 owns
+the common executor bridge.
 
-For task.spawn, emit/adapters/worker.ts emits one concrete Work
-implementation per closed external in a module. Use the runtime
-task module through runtime/files.ts and runtime/catalog.ts.
-The associated type is Result, the value inside Task, with NoneType
-for void. In tree/item.ts and printer/struct.ts represent the name
-of the associated type explicitly. Existing element traits use T.
+Both starts take one owned consuming zero-argument function. Follow
+the invocation mode of the *original* closure build from shared part 6.
+An owned capture of a consuming arrow starts present. At entry transfer
+it from its field into the body. The checked moves and ends in that
+body now account for it on every exit. Release only still present
+fields when ending the environment, including on a stepped end.
+A discarded, uncalled function still owns everything. A repeatable
+supplier keeps its own capture discipline even at a consuming input.
 
-The module-local struct is BlockingWork_N where N is the external
-position. Its Work trait comes from tsonic_runtime.task. The writer
-passes the owned constructor invocation to nativeTask. In worker.ts,
-workType(link, work) returns its concrete Id<Type> from the constructor
-binding. Use that binding even if the printer renames the struct.
-The fields are input of the closed input type and operation of the
-closed callable type. The method run(deinit self) raises Error returns
-the associated Result directly, including NoneType() on void success.
-There is no optional envelope. A thrown Error owns the message of
-the caught Failure. The bridge converts the error at the call site.
+In emit/adapters/worker.ts emit one concrete transfer per closed
+start. It owns one operation. Run it at most once, with a worker-local
+loop only if required. End the prepared callable and local loop before
+publishing, also on failure. Its zero-call destructor ends the operation.
+Return an Outcome of the result (NoneType for void) or the original
+Failure including place and offered flag. Keep the constructor binding
+as the identity of the job. For a result requiring an explicit end,
+pair its value with the closed release function in a movable owner.
+Delivery takes the value and suppresses that end. Losing delivery ends
+the value exactly once. At selection require an independent nonthrowing
+end for a discarded order or result. Do not drop a release plan.
 
-1. Move the input and operation into separate fields in argument
-   order. In emit/adapters/local.ts give the constructed Work value,
-   the checked task type and source site to nativeTask of lowering
-   §34.8. The common bridge alone submits the work and publishes
-   completion before posting through the selected port. Bypass the
-   native Pending and its inbox. No local wait or second pool.
-2. The consuming run method moves the input into one call through
-   the operation. End the operation on success and failure.
-   If the checked callable requires a loop, construct it locally
-   on the worker and end it on both paths. Never pass the owner's loop to another thread.
-3. An order dropped before run ends the operation then the input.
-   Only generate explicit ends where the closed value needs them.
-   A dequeued order leaves no second owner. The common bridge
-   owns a late result until delivery or discard. Require a native
-   destruction path for an unobserved result and for cancellation
-   before run. Diagnose an unrepresentable end at selection.
-   No silent loss of a user end or a failure.
+1. For `task.spawn`, pass the transfer, task type and place to nativeTask.
+   Emit the cell and submission through emit/adapters/publication.ts.
+   Consume the work before publishing and posting. Only the common
+   executor claims the result. Use the same outcome representation
+   when taking a published value and when closing its cell.
+2. For `thread.spawn`, pass the transfer and place to the pool module's
+   dedicated start. The returned Thread owns one share of a completion
+   and the worker owns the other. Use atomic Shared, Lock and Condition.
+   Hold the lock only to publish or take the outcome and to signal or
+   wait for readiness. Check readiness again after every wake. Join
+   consumes the handle. Open the outcome outside the lock. Dropping the
+   handle does not cancel work. The last share retires an untaken result
+   or failure, whichever side leaves first.
+3. In runtime/async/pool.mojo one private start function owns the
+   pthread create and detach calls. Pack the same typed FinishedJob
+   format for a pool worker and a dedicated job. An accepted thread
+   takes and frees its allocation before running. On creation refusal
+   destroy that allocation with its matching typed end, undo the
+   pool reservation or fail the dedicated start synchronously. Never
+   retry an accepted job. A detach failure violates the native contract
+   and cannot be reported as a refused start. No Rust callback.
+
+In the library requirement and signature readers (part 6 §§2–3),
+obtain the numeric code of a literal character through an explicit
+`char` conversion. Keep cursor reads on their checked character path.
 
 For task.background the common executor takes the owned void task
 as an independent frame and returns its ticket. In emit/adapters/local.ts
