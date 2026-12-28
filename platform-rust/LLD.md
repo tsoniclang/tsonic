@@ -648,3 +648,15 @@ an owned @finish operation because sigaction can fail. A throwing @drop
 would violate language part 8. A failed restore leaves the permanent
 slot busy. Verify both the handover and the explicit finish at the
 runtime boundary.
+
+### S2.1. Descriptor and account imports
+
+Select poll with an explicit system branch before checking the count
+type. Pass nfds_t as uint64 on Linux and uint32 on Darwin. Each
+setgroups call takes the slice beginning at zero. Both calls preserve
+the empty list. Keep all passwd and group pointer outputs in the
+dedicated system/accounts module. Import this module last in process.ts
+and os.ts. Only accountNumber and accountDetails need the lookups.
+Selection of other operations must not require the private pointer
+projections. Verify this in the target reader independently of import
+order. Do not invent an account result when projection is unavailable.
