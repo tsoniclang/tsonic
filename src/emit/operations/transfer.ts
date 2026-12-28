@@ -1,5 +1,5 @@
 import { fieldWidth } from "../values/number.js";
-import { readPassing } from "@types/rows/type-rows";
+import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { FieldStep, type Place, TargetStep } from "@core/storage/place";
 import { detached } from "../slots/space.js";
 import type { Constant } from "@core/storage/constant";
@@ -62,17 +62,9 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         const target = nativeOwner(program, path.type) && held(code, path) ? tree.expressions.add(new Field(variable, "0")) : variable;
         return new Assign(result, tree.expressions.add(new Address(target, loan.mutable(), reference)));
     }
-    const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
-        const slot = code.body.slot(row.result);
-        if (!slot.content.owned() || kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) {
-            return new Assign(result, variable);
-        }
-        if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(path.type))) {
-            return new Assign(result, copyUnion(tree, frame, program, path.type, variable));
-        }
-        if (frame.layout.bitwise(path.type)) return new Assign(result, variable);
-        return new Assign(result, tree.expressions.add(new Cloned(variable)));
+        const owned = code.body.slot(row.result).content.owned();
+        return new Assign(result, owned ? copied(tree, frame, program, path.type, variable) : variable);
     }
     const root = path.root;
     const selected = tree.expressions.at(variable);
@@ -94,6 +86,16 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, detached(tree, frame, code, row.place, read));
     }
     return new Assign(result, variable);
+}
+
+function copied(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId, variable: Id<Expression>): Id<Expression> {
+    const kind = program.types.kind(type);
+    if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) return variable;
+    if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(type))) {
+        return copyUnion(tree, frame, program, type, variable);
+    }
+    if (frame.layout.bitwise(type)) return variable;
+    return tree.expressions.add(new Cloned(variable));
 }
 
 function initialized(tree: mut<Tree>, target: Id<Expression>, value: Id<Expression>): Initialize {
