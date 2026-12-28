@@ -471,30 +471,28 @@ support. No claim of one notification per write.
 
 ## P1. Launch, signal and collect one child
 
-Use the Plan of common/src/process/launch.ts by ownership. Keep file,
-arguments, optional cwd, search path, ordered environment, the three
-standard modes, detached flag and optional worker link. The supplied
-environment may contain duplicate names. Command's environment map
-would lose that information. Use posix_spawn with two terminated
-vectors of live CString loans. Keep all preparation in the parent.
-Never run Tsonic after fork before exec. Use the exact file for a name
-containing a slash. Otherwise search the supplied path relative to the
-child cwd, including empty components. Continue past missing components
-and retain an access denial over a final absence. Return the startup
-code with every owner absent on a failed launch.
+Use std::process::Command with the Plan of common/src/process/launch.ts.
+Keep the file, arguments, optional cwd, three standard modes, detached
+flag and optional worker link. Clear the inherited environment. Install
+the supplied entries in order into Command's map. Repeated keys retain
+their final value and native enumeration may be sorted. Search with
+Command using the resulting PATH. Do not rewrite the environment to
+insert a default PATH. The current plan supplies no user or group fields.
 
-Use standard library pipes. Keep only the parent end nonblocking.
-For a pipe or worker channel duplicate the child source close-on-exec
-above descriptors 0 through 3, then request dup2 through the file
-actions. Keep the duplicate alive until spawn returns. Inherit leaves
-the standard stream intact. Ignore opens /dev/null in the required
-direction. Preserve the exact stdout and stderr assignments. Only with
-a supplied channel add TSONIC_PARENT_PID and TSONIC_PARENT_FD for the
-calling process and descriptor 3. Add chdir as a file action and use
-the session flag for a detached child. Darwin defines that flag as
-0x0400 in [sys/spawn.h](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/spawn.h).
-Destroy initialized actions and attributes on every exit. Use the
-returned spawn error number directly.
+Use standard library pipes. Keep only the parent end nonblocking. Move
+the opposite end into Stdio. Inherit and null use their Stdio operations.
+Only with a channel, duplicate it close-on-exec above descriptors 0 to
+3, retain the owner across spawn, and append TSONIC_PARENT_PID and
+TSONIC_PARENT_FD for the calling process and descriptor 3. Use a single
+[pre_exec](https://doc.rust-lang.org/std/os/unix/process/trait.CommandExt.html#tymethod.pre_exec)
+only for detaching or passing a channel. Capture only integer and boolean
+values. Call setsid if detached and dup2 for the channel. On failure
+return the native I/O error directly. This path must have no allocation,
+formatting, lock, Tsonic runtime entry or cleanup after fork. Refuse to
+link if the callback conversion cannot establish that property. Close
+all local pipe ends on failed spawn. Keep the native failure message.
+Projection of its original number into the public startup code remains
+open until the typed failure fact is available.
 
 Publish pid, the three optional parent endpoints, an exit endpoint
 and a shared Handle only together. On Linux use a pidfd for read
@@ -517,4 +515,4 @@ Check missing and denied executables, cwd and path order, duplicates,
 null bytes, each stream mode, session separation, channel inheritance,
 exit before registration, concurrent signal and collection, abandonment,
 pipe and monitor exhaustion and collection after an exit signal.
-The writer needs the call-local CString vector and target-only imports.
+The writer needs target-only imports and the direct native error return.
