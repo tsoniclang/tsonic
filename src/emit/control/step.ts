@@ -115,7 +115,7 @@ function eligible(source: Source): boolean {
     const value = initial.value;
     if (!is<Id<Constant>>(value)) return false;
     const zero = source.program.value(value);
-    if (!is<ScalarConstant>(zero) || zero.value.bits.low !== 0) return false;
+    if (!is<ScalarConstant>(zero) || zero.value.bits.word3 !== 0) return false;
     const index = wholeSlot(body, initial.place);
     if (index === null || !isLocal(source.slot(index)) || !source.slot(index).type.same(source.slot(limit).type)) return false;
     return counted(source, order.at(2), loop, index, limit);

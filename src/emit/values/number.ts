@@ -1,38 +1,63 @@
+import type { Link } from "../frame/link.js";
 import type { Arithmetic, Convert, Unary } from "@core/operations/compute";
-import type { IdList } from "@base/identity/list";
-import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, type NumericDomain } from "@names/declarations/standard";
+import { IdList } from "@base/identity/list";
+import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt32, type NumericDomain } from "@names/declarations/standard";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive,
     opPower, opRemainder, opShiftRight, opShiftRightUnsigned, opSubtract, shift } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
-import { within } from "@types/domains/numbers";
+import { NumericBits } from "@platform/bits";
+import { signedInteger, within } from "@types/domains/numbers";
 import { modeChecked, type Relation, relationEqual, relationGreater, relationGreaterEqual,
     relationLess, relationLessEqual } from "@types/domains/operators";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { wide, width } from "../../layout/model/shape.js";
-import { runtimeConversion, runtimeDivisor, runtimeExactPower, runtimeExactPowerWide, runtimeOverflow, runtimePower,
+import { runtimeRequire128, runtimeConversion, runtimeDivisor, runtimeExactPower, runtimeExactPowerWide, runtimeOverflow, runtimePower,
     runtimePowerWide, runtimeRoundBFloat, runtimeRound32, runtimeShift } from "../../runtime/catalog.js";
 import { intrinsicAsIntN, intrinsicAsUintN, intrinsicBigInt, intrinsicF16round, intrinsicFround, intrinsicImul, intrinsicNumber,
     intrinsicTrunc } from "../../tree/intrinsic.js";
 import type { Expression } from "../../tree/expression.js";
-import { FloatLiteral, IntegerLiteral, WideLiteral } from "../../tree/literal.js";
+import { FloatLiteral, IntegerLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
 import { type BinaryOperator, operatorAdd, operatorAnd, operatorBitAnd, operatorBitOr, operatorBitXor, operatorComplement, operatorDivide,
     operatorEqual, operatorGreater, operatorGreaterEqual, operatorLess, operatorLessEqual, operatorMultiply, operatorNegate, operatorNot,
     operatorNotEqual, operatorPower, operatorRemainder, operatorShiftLeft, operatorShiftRight, operatorShiftUnsigned,
     operatorSubtract } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
-import { binary, type ExpressionId, integer, intrinsic1, intrinsic2, invoke1, invoke2, reference, unary } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, intrinsic1, intrinsic2, invoke1, reference, unary } from "../frame/expression.js";
 import type { FaultSite, Frame } from "../frame/frame.js";
 
 export function signed(domain: NumericDomain): boolean {
-    return domain.same(domainInt8) || domain.same(domainInt16) || domain.same(domainInt32) || domain.same(domainInt64);
+    return signedInteger(domain);
+}
+
+export function require128(link: mut<Link>, domain: NumericDomain, value: ExpressionId): ExpressionId {
+    let inputs = new IdList<Expression>();
+    inputs.append(value);
+    inputs.append(link.tree.expressions.add(new TruthLiteral(signed(domain))));
+    return link.invoke(runtimeRequire128, inputs);
+}
+
+// The high pair supplies the sign. Shift before joining the low pair.
+export function wideLiteral(tree: mut<Tree>, domain: NumericDomain, bits: NumericBits): ExpressionId {
+    const large = width(domain) === 128;
+    const low = tree.expressions.add(new WideLiteral(bits.word2, bits.word3, !large && signed(domain)));
+    if (!large || (bits.word0 === 0 && bits.word1 === 0)) return low;
+    const high = tree.expressions.add(new WideLiteral(bits.word0, bits.word1, signed(domain)));
+    const count = tree.expressions.add(new WideLiteral(0, 64, false));
+    const shifted = binary(tree, operatorShiftLeft, high, count);
+    return binary(tree, operatorBitOr, shifted, low);
 }
 
 // Appends the smallest and the largest number of an integer type.
 export function appendLimits(tree: mut<Tree>, domain: NumericDomain, inputs: mut<IdList<Expression>>): void {
     const negative = signed(domain);
     if (wide(domain)) {
-        inputs.append(tree.expressions.add(new WideLiteral(negative ? 0x8000_0000 : 0, 0, negative)));
-        inputs.append(tree.expressions.add(new WideLiteral(negative ? 0x7fff_ffff : 0xffff_ffff, 0xffff_ffff, negative)));
+        const sign: uint32 = negative ? 0x8000_0000 : 0;
+        const all: uint32 = 0xffff_ffff;
+        const large = width(domain) === 128;
+        const min = large ? new NumericBits(sign, 0, 0, 0) : new NumericBits(0, 0, sign, 0);
+        const max = large ? new NumericBits(all - sign, all, all, all) : new NumericBits(0, 0, all - sign, all);
+        inputs.append(wideLiteral(tree, domain, min));
+        inputs.append(wideLiteral(tree, domain, max));
         return;
     }
     const all: uint32 = 0xffff_ffff >> (32 - width(domain));
@@ -138,7 +163,7 @@ function zeroSign(tree: mut<Tree>, value: ExpressionId): ExpressionId {
 function unsignedBits(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId): ExpressionId {
     const bits = width(domain);
     if (bits === 32) return value;
-    if (bits === 64) {
+    if (wide(domain)) {
         const count = integer(tree, bits);
         return intrinsic2(tree, intrinsicAsUintN, count, value);
     }
@@ -194,9 +219,11 @@ function raised(frame: mut<Frame>, operation: Arithmetic, base: ExpressionId, ex
     const checked = operation.policy.same(modeChecked);
     const exact = large ? runtimeExactPowerWide : runtimeExactPower;
     const low = large ? runtimePowerWide : runtimePower;
-    const name = frame.link.runtime(checked ? exact : low);
-    const callee = reference(frame.link.tree, name);
-    const value = invoke2(frame.link.tree, callee, base, exponent);
+    let inputs = new IdList<Expression>();
+    inputs.append(base);
+    inputs.append(exponent);
+    if (large) inputs.append(integer(frame.link.tree, width(domain)));
+    const value = frame.link.invoke(checked ? exact : low, inputs);
     if (checked) return check(frame, domain, value, site);
     return domain.same(domainInt32) ? value : wrap(frame.link.tree, domain, value);
 }
@@ -286,8 +313,9 @@ function truncate(frame: mut<Frame>, to: NumericDomain, value: ExpressionId, sit
     }
     if (site === null) return intrinsic1(frame.link.tree, intrinsicBigInt, whole);
     const kept = frame.keep(whole, null);
-    const lower = signed(to) ? power(frame.link.tree, 63, true) : integer(frame.link.tree, 0);
-    const upper = power(frame.link.tree, signed(to) ? 63 : 64, false);
+    const magnitude = signed(to) ? width(to) - 1 : width(to);
+    const lower = signed(to) ? power(frame.link.tree, magnitude, true) : integer(frame.link.tree, 0);
+    const upper = power(frame.link.tree, magnitude, false);
     const above = binary(frame.link.tree, operatorGreaterEqual, kept, lower);
     const below = binary(frame.link.tree, operatorLess, kept, upper);
     const inside = binary(frame.link.tree, operatorAnd, above, below);

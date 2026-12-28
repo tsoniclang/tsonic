@@ -10,12 +10,12 @@ export function power(base, exponent) {
     return result;
 }
 
-// The low 64 bits, without a sign.
-export function powerWide(base, exponent) {
+// Reduce each product to the domain width before the next multiplication.
+export function powerWide(base, exponent, width) {
     let result = 1n;
     for (let factor = base, rest = exponent; rest !== 0; rest >>>= 1) {
-        if ((rest & 1) !== 0) result = BigInt.asUintN(64, result * factor);
-        factor = BigInt.asUintN(64, factor * factor);
+        if ((rest & 1) !== 0) result = BigInt.asUintN(width, result * factor);
+        if (rest > 1) factor = BigInt.asUintN(width, factor * factor);
     }
     return result;
 }
@@ -30,7 +30,7 @@ export function exactPower(base, exponent) {
     return result;
 }
 
-// From the exponent 64 on only 0, 1 and -1 have a result of 64 bits, and it depends on whether the exponent is odd.
-export function exactPowerWide(base, exponent) {
-    return base ** BigInt(exponent < 64 ? exponent : 64 + exponent % 2);
+// Beyond the width only zero and units can fit. Preserve parity for negative bases.
+export function exactPowerWide(base, exponent, width) {
+    return base ** BigInt(exponent < width ? exponent : width + exponent % 2);
 }

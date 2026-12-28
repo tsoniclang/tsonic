@@ -1,0 +1,70 @@
+{
+  "rule": "JS 2 `2.1 and `9. A worker lock uses the packed class offsets and stride and leaves padding untouched",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
+    "main.ts": "import { attr, packed, align } from \"lang:attributes\";\nimport { Plain } from \"lang:capabilities\";\nattr(packed(2), align(8));\nclass Account implements Plain {\n    tag: uint8;\n    balance: uint128;\n    tail: uint8;\n    constructor(initial: uint128) {\n        this.tag = 31;\n        this.balance = initial;\n        this.tail = 97;\n    }\n}\n\nexport function open(initial: uint128): Mutex<Account> {\n    return new Mutex<Account>(new Account(initial));\n}\n\nexport function pay(account: Mutex<Account>, amount: uint128): void {\n    using guard = account.lock();\n    guard.value.balance -= amount;\n}\n\nexport function available(account: Mutex<Account>): uint128 {\n    using guard = account.lock();\n    return guard.value.balance;\n}\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\nconst initial = 0x123456789abcdef0fedcba9876543210n;\nconst account = api.open(initial);\nconst data = account.data;\nassert.equal(data.byteLength, 24);\nassert.equal(data.getBigUint64(2, true), BigInt.asUintN(64, initial));\nassert.equal(data.getBigUint64(10, true), initial >> 64n);\nconst gaps = [1, 19, 20, 21, 22, 23];\nfor (const at of gaps) data.setUint8(at, 165);\nconst amount = (1n << 64n) + 5n;\napi.pay(account, amount);\nassert.equal(api.available(account), initial - amount);\nassert.equal(data.getUint8(0), 31);\nassert.equal(data.getUint8(18), 97);\nfor (const at of gaps) assert.equal(data.getUint8(at), 165);\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"open\",\"pay\",\"available\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "launch1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "NodeWorker",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "open",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "pay",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "available",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

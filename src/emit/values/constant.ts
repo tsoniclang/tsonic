@@ -6,7 +6,7 @@ import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, typ
 import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { domainFloat32, NumericDomain } from "@names/declarations/standard";
-import { NumericBits } from "@platform/bits";
+import type { NumericBits } from "@platform/bits";
 import { widen16 } from "@types/domains/numbers";
 import { floating, kindBoolean } from "@types/domains/domains";
 import { OpenNumber } from "@types/builtins/open-numbers";
@@ -17,24 +17,26 @@ import type { Layout } from "../../layout/layout.js";
 import { ArrayShape, ObjectShape, ListShape, UnionShape, wide, width } from "../../layout/model/shape.js";
 import { runtimeChange } from "../../runtime/catalog.js";
 import { type Expression, FieldValue } from "../../tree/expression.js";
-import { FloatLiteral, IntegerLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
+import { FloatLiteral, IntegerLiteral, TruthLiteral } from "../../tree/literal.js";
 import { ConstantItem } from "../../tree/module.js";
 import type { Tree } from "../../tree/tree.js";
 import { arrayOf, zeroArray } from "./array.js";
 import { type ExpressionId, integer, list, nothing, object, reference, text } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { signed } from "./number.js";
+import { signed, wideLiteral } from "./number.js";
 import { inUnion } from "./union.js";
 
 const deepest: uint32 = 256;
 
-function number(tree: mut<Tree>, domain: NumericDomain, high: uint32, low: uint32): ExpressionId {
+function number(tree: mut<Tree>, domain: NumericDomain, pattern: NumericBits): ExpressionId {
+    const high = pattern.word2;
+    const low = pattern.word3;
     if (floating(domain) && width(domain) === 16) {
-        const expanded = widen16(new NumericBits(high, low), domain);
-        return tree.expressions.add(new FloatLiteral(0, expanded.low, true));
+        const expanded = widen16(pattern, domain);
+        return tree.expressions.add(new FloatLiteral(0, expanded.word3, true));
     }
     if (floating(domain)) return tree.expressions.add(new FloatLiteral(high, low, domain.same(domainFloat32)));
-    if (wide(domain)) return tree.expressions.add(new WideLiteral(high, low, signed(domain)));
+    if (wide(domain)) return wideLiteral(tree, domain, pattern);
     const bits = width(domain);
     let mask: uint32 = 0xffff_ffff;
     if (bits === 8) mask = 0xff;
@@ -46,10 +48,10 @@ function number(tree: mut<Tree>, domain: NumericDomain, high: uint32, low: uint3
 
 export function scalar(tree: mut<Tree>, value: Scalar): ExpressionId {
     const subject = value.kind.domain();
-    if (subject !== null) return number(tree, subject, value.bits.high, value.bits.low);
-    if (value.kind.same(kindBoolean)) return tree.expressions.add(new TruthLiteral(value.bits.low !== 0));
+    if (subject !== null) return number(tree, subject, value.bits);
+    if (value.kind.same(kindBoolean)) return tree.expressions.add(new TruthLiteral(value.bits.word3 !== 0));
     // A character or index uses the low word of the scalar.
-    return integer(tree, value.bits.low);
+    return integer(tree, value.bits.word3);
 }
 
 // The type of a constant that can have an object of its own.

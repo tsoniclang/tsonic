@@ -1,3 +1,4 @@
+import type { NumericBits } from "@platform/bits";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { ModuleConstantKey } from "@core/storage/key";
@@ -7,7 +8,7 @@ import { Escaped, Produced, Refused } from "@evaluate/state/outcome";
 import { type Cell, type ObjectId, ObjectMark } from "@evaluate/state/value";
 import { run } from "@evaluate/control/run";
 import { Evaluation } from "@program/evaluation/evaluation";
-import { Error, type ImplicitlyCopyable, is, move, type owned, type uint32 } from "@platform/core";
+import { Error, is, move, type owned, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { Scalar } from "@types/domains/value";
 import type { JavaScriptRequest } from "../../src/selection/request.js";
@@ -51,18 +52,12 @@ export function evaluateEntry(request: JavaScriptRequest, position: uint32): Ans
     return new Answer(entry.name, move(machine), object(outcome.value), null, account.usedSteps());
 }
 
-class Bits implements ImplicitlyCopyable {
-    readonly high: uint32;
-    readonly low: uint32;
-    constructor(high: uint32, low: uint32) { this.high = high; this.low = low; }
-}
-
 // No index means the scalar field itself. An index selects a cell of an array field.
-export function eventBits(answer: Answer, field: uint32, index: uint32 | null): Bits {
+export function eventBits(answer: Answer, field: uint32, index: uint32 | null): NumericBits {
     const log = answer.log;
     if (log === null) throw new Error("No returned log");
     const part = answer.machine.memory.read(log, field);
     const value = index === null ? part.value : answer.machine.memory.read(object(part), index).value;
     if (!is<Scalar>(value)) throw new Error("Expected a scalar in the log");
-    return new Bits(value.bits.high, value.bits.low);
+    return value.bits;
 }

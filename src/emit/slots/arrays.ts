@@ -39,7 +39,7 @@ function number(source: Source, id: Id<Constant>): uint32 | null {
     const value = source.program.value(id);
     if (!is<ScalarConstant>(value)) return null;
     const domain = value.value.kind.domain();
-    return domain !== null && domain.same(domainUInt32) ? value.value.bits.low : null;
+    return domain !== null && domain.same(domainUInt32) ? value.value.bits.word3 : null;
 }
 
 export function direct(source: Source, place: PlaceId, owner: SlotId): boolean {
@@ -87,7 +87,7 @@ export function unitAdvance(source: Source, loop: Loop, index: SlotId, domain: N
     const by = add.right;
     if (!is<Id<Place>>(previous) || !direct(source, previous, get.result) || !is<Id<Constant>>(by)) return false;
     const one = source.program.value(by);
-    if (!is<ScalarConstant>(one) || one.value.bits.low !== 1) return false;
+    if (!is<ScalarConstant>(one) || one.value.bits.word3 !== 1) return false;
     if (!is<Write>(put) || !direct(source, put.place, index)) return false;
     const value = put.value;
     return is<Id<Slot>>(value) && value.same(add.result);

@@ -27,6 +27,7 @@ export type { RuntimeFile, RuntimeFunction };
 
 const faultFile = new RuntimeFile("fault.mjs", null, null);
 const roundFile = new RuntimeFile("round.mjs", null, null);
+const wideFile = new RuntimeFile("wide.mjs", null, null);
 const powerFile = new RuntimeFile("power.mjs", null, null);
 const arrayFile = new RuntimeFile("array.mjs", null, null);
 const releaseFile = new RuntimeFile("release.mjs", null, null);
@@ -97,6 +98,9 @@ export const runtimeRoundBFloat = new RuntimeFunction(roundFile, "roundBFloat");
 export const runtimePackBFloat = new RuntimeFunction(roundFile, "packBFloat");
 export const runtimeExpandBFloat = new RuntimeFunction(roundFile, "expandBFloat");
 export const runtimeRound32 = new RuntimeFunction(roundFile, "round32");
+export const runtimeRequire128 = new RuntimeFunction(wideFile, "require128");
+export const runtimeLoad128 = new RuntimeFunction(wideFile, "load128");
+export const runtimeStore128 = new RuntimeFunction(wideFile, "store128");
 export const runtimePower = new RuntimeFunction(powerFile, "power");
 export const runtimePowerWide = new RuntimeFunction(powerFile, "powerWide");
 export const runtimeExactPower = new RuntimeFunction(powerFile, "exactPower");

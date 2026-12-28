@@ -149,10 +149,10 @@ export function readInteger(text, low, high) {
     return value < low || value > high ? null : value + 0;
 }
 
-// The same for 64 bits, with limits and result as bigint.
+// The same for 64 and 128 bits, with limits and result as bigint.
 export function readWide(text, low, high) {
     const found = /^([+-]?)0*([0-9]+)$/.exec(text);
-    if (found === null || found[2].length > 20) return null;
+    if (found === null || found[2].length > 39) return null;
     const value = found[1] === "-" ? -BigInt(found[2]) : BigInt(found[2]);
     return value < low || value > high ? null : value;
 }

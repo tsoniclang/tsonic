@@ -1,3 +1,5 @@
+import { widthOf } from "@types/domains/numbers";
+import { require128 } from "../values/number.js";
 import { kindTask } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
@@ -88,7 +90,10 @@ function functionChanges(link: Link, types: Closed, way: Passage): boolean {
 // Whether a value can be different after the conversion.
 function changes(link: Link, types: Closed, way: Passage): boolean {
     const kind = kindOf(link, way);
-    if (kind.same(convertSame)) return false;
+    if (kind.same(convertSame)) {
+        const domain = types.program.types.kind(way.type).domain();
+        return way.taking && domain !== null && widthOf(domain) === 128;
+    }
     if (kind.same(convertText) || kind.same(convertError) || kind.same(convertUnknown)) return way.taking;
     if (kind.same(convertNull)) return way.taking || enclosed(types, way.type) || changes(link, types, inner(link, types, way));
     if (kind.same(convertUnion)) return unionChanges(link, types, way);
@@ -386,6 +391,11 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
 export function converted(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
     if (!changes(link, types, way)) return value;
     const kind = kindOf(link, way);
+    if (kind.same(convertSame)) {
+        const domain = types.program.types.kind(way.type).domain();
+        if (domain === null) throw new Error("Missing integer domain");
+        return require128(link, domain, value);
+    }
     if (kind.same(convertFunction) || kind.same(convertRest)) return between(link, types, way, value);
     if (kind.same(convertUnion)) return chosen(link, types, way, value);
     if (kind.same(convertNull) || kind.same(convertUndefined)) return optional(link, types, way, value);

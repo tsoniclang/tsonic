@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { ClassType, InterfaceType, LibraryType, Primitive, RecordType, Signature, type Type, type TypeId, type TypeRow, UnionType } from "@types/rows/type-rows";
 import { widthOf } from "@types/domains/numbers";
-import { domainInt64, domainUInt64, domainUInt8, type Library, libraryArray, libraryIndex, libraryList, libraryMap,
+import { domainInt64, domainUInt64, domainInt128, domainUInt128, domainUInt8, type Library, libraryArray, libraryIndex, libraryList, libraryMap,
     libraryMatch, libraryPosition, libraryRegExp, librarySet, librarySlice,
     libraryUnknown, NumericDomain } from "@names/declarations/standard";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
@@ -175,7 +175,9 @@ function plainForm(kind: Kind): Form {
     return kind.same(kindString) ? formString : formObject;
 }
 
-export function wide(domain: NumericDomain): boolean { return domain.same(domainInt64) || domain.same(domainUInt64); }
+export function wide(domain: NumericDomain): boolean {
+    return domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainInt128) || domain.same(domainUInt128);
+}
 
 // The number of bits.
 export function width(domain: NumericDomain): uint32 {

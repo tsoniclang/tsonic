@@ -31,7 +31,7 @@ function evaluate(client, request, index) {
     if (fault !== null) return { name, steps, value: "escaped: " + fault };
     const view = new DataView(new ArrayBuffer(8));
     function scalar(field, position = null) {
-        const { high, low } = client.eventBits(answer, field, position);
+        const { word2: high, word3: low } = client.eventBits(answer, field, position);
         if (field === 4 || field === 6) {
             view.setUint32(0, high);
             view.setUint32(4, low);

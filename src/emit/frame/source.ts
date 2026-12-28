@@ -32,7 +32,7 @@ import { replaceable } from "../../layout/model/shape.js";
 import { FaultSite } from "./frame.js";
 import { inputSlot } from "../../layout/model/input.js";
 
-// A nested 64-bit result can wait for its enclosing sum to reduce it.
+// A nested bigint result can wait for its enclosing sum to reduce it.
 function reducesLater(code: Verified, consumer: OperationId, producer: OperationId): boolean {
     const outer = code.body.row(consumer).operation;
     if (!is<Arithmetic>(outer) || !wide(outer.domain) || !outer.policy.same(modeWrapping)) return false;

@@ -127,7 +127,7 @@ export function linkNothing(options: mut<JavaScriptOptions>, name: string): void
 export function linkNumber(options: mut<JavaScriptOptions>, name: string, value: float64): void {
     let codec = createFloatCodec();
     const bits = packFloat(codec, value, false);
-    options.links.field(name, false, new FloatLiteral(bits.high, bits.low, false));
+    options.links.field(name, false, new FloatLiteral(bits.word2, bits.word3, false));
 }
 
 export function emitJavaScript(request: JavaScriptRequest, options: JavaScriptOptions): JavaScriptEmission {

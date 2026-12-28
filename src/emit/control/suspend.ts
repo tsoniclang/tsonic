@@ -1,3 +1,5 @@
+import { widthOf } from "@types/domains/numbers";
+import { require128 } from "../values/number.js";
 import type { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { IdList } from "@base/identity/list";
@@ -10,7 +12,7 @@ import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@plat
 import { operatorAwait } from "../../tree/operator.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Anonymous, Arrow, Assign, type Expression, Unary, YieldValue } from "../../tree/expression.js";
+import { Anonymous, Arrow, Assign, Element, type Expression, Unary, YieldValue } from "../../tree/expression.js";
 import { asyncGeneratorRoutine, asyncRoutine, generatorRoutine, plainRoutine, Routine, type RoutineForm } from "../../tree/routine.js";
 import { Constant, Evaluate, Return, type Statement } from "../../tree/statement.js";
 import { initialClose } from "./closing.js";
@@ -45,7 +47,20 @@ export function atEntry(link: mut<Link>, source: Source, routine: Routine): Rout
     for (let i: uint32 = 0; i < inputs.count && at < params.count; i += 1) {
         const slot = source.code.body.at(inputs, i);
         const input = source.slot(slot);
-        if (input.content.owned() && source.program.types.kind(input.type).same(kindTask)) {
+        const kind = source.program.types.kind(input.type);
+        const domain = kind.domain();
+        if (domain !== null && widthOf(domain) === 128) {
+            const binding = link.tree.bindings.item(params, at);
+            let value = reference(link.tree, binding);
+            if (source.addressed(slot)) {
+                const key = link.tree.bindings.item(params, at + 1);
+                const index = reference(link.tree, key);
+                value = link.tree.expressions.add(new Element(value, index));
+            }
+            const checked = require128(link, domain, value);
+            rows.append(link.tree.addStatement(new Evaluate(checked)));
+        }
+        if (input.content.owned() && kind.same(kindTask)) {
             const name = link.tree.bindings.item(params, at);
             const value = reference(link.tree, name);
             const observed = link.invoke1(runtimeObserved, value);

@@ -4,12 +4,12 @@ import { domainBFloat16, type NumericDomain } from "@names/declarations/standard
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { floating } from "@types/domains/domains";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { armBytes } from "../../layout/model/memory.js";
 import { ArrayShape, ObjectShape, formBoolean, formNull, NumberShape, PlainShape, type Shape, UnionShape, wide, width } from "../../layout/model/shape.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeExpandBFloat, runtimePackBFloat } from "../../runtime/catalog.js";
+import { runtimeLoad128, runtimeStore128, runtimeExpandBFloat, runtimePackBFloat } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Element, type Expression, FieldValue } from "../../tree/expression.js";
@@ -81,6 +81,15 @@ function delegate(tree: mut<Tree>, at: Access, own: Id<Binding>, value: Expressi
     return invoke(tree, callee, inputs);
 }
 
+function transfer128(link: mut<Link>, at: Access, domain: NumericDomain, value: ExpressionId | null): ExpressionId {
+    let inputs = new IdList<Expression>();
+    inputs.append(reference(link.tree, at.view));
+    inputs.append(at.position(link.tree));
+    inputs.append(link.tree.expressions.add(new TruthLiteral(signed(domain))));
+    if (value !== null) inputs.append(value);
+    return link.invoke(value === null ? runtimeLoad128 : runtimeStore128, inputs);
+}
+
 // The value of a type without parts, or null. An index is a number of 4 bytes.
 function plainName(shape: Shape): string | null {
     if (is<NumberShape>(shape)) return accessor(shape.domain);
@@ -90,6 +99,7 @@ function plainName(shape: Shape): string | null {
 
 function loaded(link: mut<Link>, layout: Layout, type: TypeId, at: Access): ExpressionId {
     const shape = layout.shapes.at(type);
+    if (is<NumberShape>(shape) && width(shape.domain) === 128) return transfer128(link, at, shape.domain, null);
     if (layout.shapes.form(type).same(formNull)) return nothing(link.tree);
     const name = plainName(shape);
     if (name === null) {
@@ -105,6 +115,7 @@ function loaded(link: mut<Link>, layout: Layout, type: TypeId, at: Access): Expr
 
 function storing(link: mut<Link>, layout: Layout, type: TypeId, at: Access, value: ExpressionId): ExpressionId {
     const shape = layout.shapes.at(type);
+    if (is<NumberShape>(shape) && width(shape.domain) === 128) return transfer128(link, at, shape.domain, value);
     if (is<NumberShape>(shape) && shape.domain.same(domainBFloat16)) {
         const bits = link.invoke1(runtimePackBFloat, value);
         return access(link.tree, at, "Uint16", bits);
@@ -182,14 +193,18 @@ function storeArray(link: mut<Link>, layout: Layout, shape: ArrayShape, at: Acce
     return link.tree.block(statements);
 }
 
-function loadClass(link: mut<Link>, types: Closed, shape: ObjectShape, at: Access): Block {
+function loadClass(link: mut<Link>, types: Closed, type: TypeId, at: Access): Block {
     let fields = new IdList<FieldValue>();
+    const layout = types.program.fieldsOf(type);
+    if (layout === null) throw new Error("Missing shared class fields");
+    const plan = types.program.packed(type);
     let bytes: uint32 = 0;
-    for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const field = types.program.field(types.program.at(shape.fields, position));
+    for (let position: uint32 = 0; position < layout.count; position += 1) {
+        const field = types.program.field(types.program.at(layout, position));
+        if (plan !== null) bytes = plan.field(position).offset.word3;
         const value = loaded(link, types.layout, field.type, at.at(bytes));
         fields.append(link.tree.fields.add(new FieldValue(field.name, value)));
-        bytes += types.layout.memory.size(field.type);
+        if (plan === null) bytes += types.layout.memory.size(field.type);
     }
     let statements = new IdList<Statement>();
     const result = object(link.tree, fields);
@@ -197,17 +212,21 @@ function loadClass(link: mut<Link>, types: Closed, shape: ObjectShape, at: Acces
     return link.tree.block(statements);
 }
 
-function storeClass(link: mut<Link>, types: Closed, shape: ObjectShape, at: Access, value: ExpressionId): Block {
+function storeClass(link: mut<Link>, types: Closed, type: TypeId, at: Access, value: ExpressionId): Block {
     let statements = new IdList<Statement>();
+    const layout = types.program.fieldsOf(type);
+    if (layout === null) throw new Error("Missing shared class fields");
+    const plan = types.program.packed(type);
     let bytes: uint32 = 0;
-    for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
-        const field = types.program.field(types.program.at(shape.fields, position));
+    for (let position: uint32 = 0; position < layout.count; position += 1) {
+        const field = types.program.field(types.program.at(layout, position));
+        if (plan !== null) bytes = plan.field(position).offset.word3;
         if (!types.layout.shapes.form(field.type).same(formNull)) {
             const part = member(link.tree, value, field.name);
             const write = storing(link, types.layout, field.type, at.at(bytes), part);
             evaluate(link.tree, statements, write);
         }
-        bytes += types.layout.memory.size(field.type);
+        if (plan === null) bytes += types.layout.memory.size(field.type);
     }
     return link.tree.block(statements);
 }
@@ -291,7 +310,7 @@ export function writeLoad(link: mut<Link>, program: Program, layout: Layout, typ
     const at = new Access(inputs.at(0), inputs.at(1), 0);
     const shape = layout.shapes.at(type);
     let body: Block | null = null;
-    if (is<ObjectShape>(shape)) body = loadClass(link, types, shape, at);
+    if (is<ObjectShape>(shape)) body = loadClass(link, types, type, at);
     else if (is<ArrayShape>(shape)) body = loadArray(link, layout, shape, at);
     else if (is<UnionShape>(shape)) body = loadUnion(link, types, type, at);
     else body = simply(link, layout, type, at, null);
@@ -310,7 +329,7 @@ export function writeStore(link: mut<Link>, program: Program, layout: Layout, ty
     const value = reference(link.tree, inputs.at(2));
     const shape = layout.shapes.at(type);
     let body: Block | null = null;
-    if (is<ObjectShape>(shape)) body = storeClass(link, types, shape, at, value);
+    if (is<ObjectShape>(shape)) body = storeClass(link, types, type, at, value);
     else if (is<ArrayShape>(shape)) body = storeArray(link, layout, shape, at, value);
     else if (is<UnionShape>(shape)) body = storeUnion(link, types, type, at, value);
     else body = simply(link, layout, type, at, value);

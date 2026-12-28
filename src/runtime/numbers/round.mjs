@@ -7,7 +7,8 @@ function roundWide(value, limit) {
     const high = magnitude / unit;
     const twice = (magnitude % unit) * 2n;
     const up = twice > unit || (twice === unit && (high & 1n) !== 0n);
-    const result = Number((up ? high + 1n : high) * unit);
+    const rounded = (up ? high + 1n : high) * unit;
+    const result = rounded >= (1n << 128n) ? Infinity : Number(rounded);
     return value < 0n ? -result : result;
 }
 
