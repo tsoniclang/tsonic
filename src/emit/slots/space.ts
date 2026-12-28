@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
+import { wholeSlot } from "@core/bodies/fillers";
 import { Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Test } from "@core/operations/compute";
@@ -12,7 +13,7 @@ import type { Operation, OperationId, OperationRow } from "@core/operations/oper
 import { ArmStep, type Place, type PlaceId } from "@core/storage/place";
 import { type Action, type ActionId, Always, EndRemaining, Lose, RunEnd, type ScopeExit, Select,
     type Work, Possible, type Start } from "@core/bodies/release";
-import type { Slot, SlotId } from "@core/storage/slot";
+import { isTemporary, type Slot, type SlotId } from "@core/storage/slot";
 import { Move, Write } from "@core/operations/transfer";
 import { Value } from "@core/bodies/ways";
 import { appendRow, createList, type List } from "@platform/list";
@@ -62,12 +63,7 @@ export class Spaces {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             if (is<Call>(operation) && !code.completes(id)) endless = true;
-            // §34.10. An exit from the loop can empty the owner while
-            // another path borrows it again on the next iteration.
-            if (is<Advance>(operation) && is<Element>(operation.item)) {
-                const row = code.body.slot(operation.source);
-                if (row.content.owned() && source.manual(row.type)) this.requireCell(operation.source);
-            }
+            if (is<Advance>(operation) && is<Element>(operation.item)) this.traversal(source, operation.source);
             if (is<Test>(operation)) this.tested(source, operation.place);
             if (is<Move>(operation)) this.part(code.body, operation.place);
             this.absence(source, operation);
@@ -79,6 +75,18 @@ export class Spaces {
         if (object !== null) this.marks.replace(object.position, 0);
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
             this.release(code, source.layout.releasing, code.action(new Id<Action>(position)).work, object);
+        }
+    }
+
+    // §34.11. A loop over a call result keeps a loan. A handler
+    // can empty the temporary behind it on the way out of the loop.
+    private traversal(this: mut<Spaces>, source: Source, slot: SlotId): void {
+        const loan = source.fillers.lent(slot);
+        const owner = loan === null ? slot : wholeSlot(source.code.body, loan.place);
+        if (owner === null) return;
+        const row = source.slot(owner);
+        if (row.content.owned() && (loan === null || isTemporary(row)) && source.layout.releasing.requiresPlan(row.type)) {
+            this.requireCell(owner);
         }
     }
 

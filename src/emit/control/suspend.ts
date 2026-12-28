@@ -275,6 +275,7 @@ export function progress(frame: mut<Frame>, source: Source, loop: OperationId, w
     if (is<Entry>(operation.item)) view = member(frame.link.tree, view, "keys");
     if (is<Scalar>(operation.item)) view = method0(frame.link.tree, view, "as_bytes");
     if (!waits && is<Element>(operation.item) && !source.slot(operation.source).content.mutable()
+        && source.program.copies(source.program.types.argument(source.slot(operation.source).type, 0))
         && quiet(source, projection, request, wayEnded) && quiet(source, projection, source.code.body.operation(operation.end, 0), wayLeft)) {
         const name = itemName(source, request);
         const binding = frame.link.tree.bindings.add(new Binding(name));

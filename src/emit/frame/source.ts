@@ -21,7 +21,7 @@ import { type Action, RunEnd } from "@core/bodies/release";
 import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Pin } from "@core/operations/transfer";
 import type { Verified } from "@core/bodies/verified";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { guard } from "@program/reads/guard";
 import { LoopBody } from "@core/bodies/release";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
@@ -78,6 +78,7 @@ export class Source {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly code: borrow<Verified, code>;
+    readonly fillers: origins<Fillers, code>;
     readonly handlers: Handlers;
     // The number of the body in `BodyList`, and whether the loop of the thread is its first input.
     readonly body: uint32;
@@ -116,7 +117,8 @@ export class Source {
         this.looped = layout.looped(body);
         this.running = false;
         this.form = layout.bodies.form(program, body);
-        this.tasks = this.form.waits ? producers(program, layout, code) : zeros(0);
+        this.fillers = new Fillers(code.body);
+        this.tasks = this.form.waits ? producers(program, layout, code, this.fillers) : zeros(0);
         this.object = this.form.receiver;
         this.placements = new Placements(code);
         this.names = zeros(count);
@@ -128,7 +130,6 @@ export class Source {
         this.pins = zeros(count);
         this.nulls = zeros(count);
         this.localRecords = zeros(0);
-        const fillers = new Fillers(code.body);
         this.visits = false;
         this.requests = zeros(0);
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) this.end(new Id<Action>(position));
@@ -155,9 +156,9 @@ export class Source {
             const back = returnedTo(operation);
             if (back !== null) this.kept.replace(back.position, 1);
             if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
-            else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
+            else if (is<Borrow>(operation) && this.fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
-        if (this.suspends()) nameCrossings(code, fillers, this.names, this.kept);
+        if (this.suspends()) nameCrossings(code, this.fillers, this.names, this.kept);
     }
 
     returnPositions(this: mut<Source>): void {
@@ -326,9 +327,8 @@ export class Source {
 }
 
 // Only a call with a known frame type can deliver and free its frame directly.
-function producers(program: Program, layout: Layout, code: Verified): Uint32Vector {
+function producers(program: Program, layout: Layout, code: Verified, fillers: Fillers): Uint32Vector {
     const rows: borrow<Body> = code.body;
-    const fillers = new Fillers(rows);
     let tasks = zeros(rows.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = rows.row(id).operation;
