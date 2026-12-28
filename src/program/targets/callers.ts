@@ -303,9 +303,11 @@ export class Callers {
             if (contents.starts(signature.result)) this.starts.replace(node, 1);
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
                 const input = program.input(program.at(signature.inputs, position));
-                // This checked factory can only be called here or discarded.
-                // Its value and release nodes already include unknown suppliers.
-                if (factory && position === 0) this.value(input.type, node);
+                // Both the synchronous factory and a checked single transfer call the supplied
+                // function or discard it. The value and release nodes include unknown suppliers.
+                const transfer = external.rules.input(position).calls.foreign && input.content.owned()
+                    && program.types.kind(input.type).same(kindCallable);
+                if ((factory && position === 0) || transfer) this.value(input.type, node);
                 else if (contents.calls(input.type)) this.unknown.replace(node, 1);
                 if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), node);
             }

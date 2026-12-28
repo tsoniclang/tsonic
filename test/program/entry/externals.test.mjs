@@ -287,6 +287,23 @@ export function run(pid: int32): void {
     const results = range(api.externalCount(program)).filter(i => api.externalName(program, i) === "spawn")
         .map(i => api.resultText(program, i));
     assert.deepEqual(results, ["Handle<int32>", "Handle<boolean>"]);
+    assert.equal(api.startsTask(program), false);
+});
+
+test("a single foreign callback reaches its supplied body and keeps unknown suppliers conservative", () => {
+    const native = "export declare function apply(work: owned<() => int32>): void;";
+    const input = { keeps: true, accepts: "native", calls: ["during", "later", "foreign"] };
+    const named = [{ name: "apply", id: "apply", facts: { ...whole, reenters: true, fails: true, inputs: [input] } }];
+    const entry = `import { apply } from "./native.ts";
+export function run(pid: int32): int32 {
+    try { apply(move((): int32 => pid)); }
+    catch { return -1; }
+    return pid;
+}`;
+    const check = (source, expected) => assert.equal(api.startsTask(compile(source, { native, named })), expected);
+    check(entry, false);
+    check(entry.replace("pid: int32", "pid: int32, other: owned<() => int32>"), true);
+    check(entry.replace("=> pid", "=> { const task = tick(); return pid; }") + " async function tick(): Task<void> {}", true);
 });
 
 test("the checked runtime role survives a local name and rejects incompatible declarations", () => {
