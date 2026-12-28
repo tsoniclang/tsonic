@@ -1,4 +1,4 @@
-import { emitError, watchSource } from "../events/transport";
+import { emitError } from "../events/transport";
 import { prematureCloseMessage } from "../stream/state";
 import { nativeFeed, nativeOutput } from "./engine";
 import { SessionPlatform, destroySession, setSessionTimeout } from "./handles";
@@ -68,8 +68,8 @@ export function start(owner: SessionPlatform): void {
         accepted(owner, registry);
     }
     if (owner.value.closed.load()) return;
-    watchSource(receive(copy(owner)));
-    if (!owner.value.closed.load()) watchSource(send(copy(owner)));
+    receive(copy(owner));
+    if (!owner.value.closed.load()) send(copy(owner));
 }
 
 export async function handshake(owner: owned<SessionPlatform>): Task<void> {

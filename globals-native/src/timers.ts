@@ -1,43 +1,10 @@
-import {
-    nativeSetTimeout, nativeSetInterval, nativeSetImmediate, nativeQueueMicrotask, nativeCancel, nativeRefresh,
-    nativeHasRef, nativeRef, nativeUnref, nativeCancelled
-} from "platform:timers";
-import type { NativeTimer } from "./timers/handles";
-
-export class Timer implements ImplicitlyCopyable {
-    private readonly handle: NativeTimer;
-
-    constructor(handle: NativeTimer) {
-        this.handle = handle;
-    }
-
-    cancel(): void {
-        nativeCancel(this.handle);
-    }
-
-    refresh(): void {
-        nativeRefresh(this.handle);
-    }
-
-    hasRef(): boolean {
-        return nativeHasRef(this.handle);
-    }
-
-    ref(): void {
-        nativeRef(this.handle);
-    }
-
-    unref(): void {
-        nativeUnref(this.handle);
-    }
-
-    cancelled(): boolean {
-        return nativeCancelled(this.handle);
-    }
-}
+import { TimerHandle } from "common:timers";
+import { Timer } from "./timers/handles";
+export { Timer } from "./timers/handles";
+export { queueMicrotask } from "common:timers";
 
 export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timer {
-    return new Timer(nativeSetTimeout(move(callback), milliseconds));
+    return new Timer(new TimerHandle(move(callback), milliseconds, false));
 }
 
 export function clearTimeout(timer: Timer | null): void {
@@ -45,7 +12,7 @@ export function clearTimeout(timer: Timer | null): void {
 }
 
 export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timer {
-    return new Timer(nativeSetInterval(move(callback), milliseconds));
+    return new Timer(new TimerHandle(move(callback), milliseconds, true));
 }
 
 export function clearInterval(timer: Timer | null): void {
@@ -53,13 +20,9 @@ export function clearInterval(timer: Timer | null): void {
 }
 
 export function setImmediate(callback: owned<() => void>): Timer {
-    return new Timer(nativeSetImmediate(move(callback)));
+    return new Timer(new TimerHandle(move(callback), 0, false));
 }
 
 export function clearImmediate(timer: Timer | null): void {
     if (timer !== null) timer.cancel();
-}
-
-export function queueMicrotask(callback: owned<() => void>): void {
-    nativeQueueMicrotask(move(callback));
 }

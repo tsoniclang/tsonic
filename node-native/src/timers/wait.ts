@@ -1,8 +1,8 @@
-import { timeoutWait } from "platform:timers/wait";
+import { timeoutWait } from "common:timers";
 import { Ticks } from "common:timers/handles";
-import { Wake } from "../events/wake";
+import { Wake } from "common:events/wake";
 import { Timeout, setInterval } from "../timers";
-export { timeoutWait } from "platform:timers/wait";
+export { timeoutWait } from "common:timers";
 
 export function immediateWait(referenced: boolean): Task<void> {
     return timeoutWait(0, referenced);
@@ -30,7 +30,9 @@ export function startInterval(delay: uint32, referenced: boolean): IntervalHandl
 }
 
 export async function intervalWait(handle: IntervalHandle): Task<void> {
-    while (!handle.ticks.take()) await handle.ready.wait();
+    const ticks = copy(handle.ticks);
+    const ready = copy(handle.ready);
+    while (!ticks.take()) await ready.wait();
 }
 
 export function clearInterval(handle: IntervalHandle): void {

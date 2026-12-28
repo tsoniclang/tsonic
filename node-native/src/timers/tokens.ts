@@ -1,39 +1,30 @@
-import { Registration } from "common:timers/handles";
-import { NativeTimer } from "platform:timers/handles";
-import {
-    nativeSetTimeout, nativeSetInterval, nativeSetImmediate, nativeRefresh,
-    nativeHasRef, nativeRef, nativeUnref, nativeCancel
-} from "platform:timers";
+import { TimerHandle } from "common:timers";
 
-export class TimerHandle {
-    private readonly token: NativeTimer;
-    private readonly life: Registration;
+export class Timeout {
+    private readonly handle: TimerHandle;
 
-    constructor(callback: owned<() => void>, delay: uint32, repeat: boolean, immediate: boolean) {
-        const life = new Registration();
-        this.life = copy(life);
-        const run = move((): void => { life.invoke(repeat, callback); });
-        if (immediate) this.token = nativeSetImmediate(move(run));
-        else if (repeat) this.token = nativeSetInterval(move(run), delay);
-        else this.token = nativeSetTimeout(move(run), delay);
+    constructor(handle: owned<TimerHandle>) {
+        this.handle = move(handle);
     }
 
-    close(): void {
-        if (this.life.cancel()) nativeCancel(this.token);
+    close(): void { this.handle.close(); }
+    refresh(): void { this.handle.refresh(); }
+    ref(): void { this.handle.ref(); }
+    unref(): void { this.handle.unref(); }
+    hasRef(): boolean { return this.handle.hasRef(); }
+    isClosed(): boolean { return this.handle.isClosed(); }
+}
+
+export class Immediate {
+    private readonly handle: TimerHandle;
+
+    constructor(handle: owned<TimerHandle>) {
+        this.handle = move(handle);
     }
 
-    refresh(): void {
-        if (!this.life.closed()) nativeRefresh(this.token);
-    }
-
-    ref(): void {
-        if (!this.life.closed()) nativeRef(this.token);
-    }
-
-    unref(): void {
-        if (!this.life.closed()) nativeUnref(this.token);
-    }
-
-    hasRef(): boolean { return !this.life.closed() && nativeHasRef(this.token); }
-    isClosed(): boolean { return this.life.closed(); }
+    close(): void { this.handle.close(); }
+    ref(): void { this.handle.ref(); }
+    unref(): void { this.handle.unref(); }
+    hasRef(): boolean { return this.handle.hasRef(); }
+    isClosed(): boolean { return this.handle.isClosed(); }
 }

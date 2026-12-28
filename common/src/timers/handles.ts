@@ -18,6 +18,8 @@ export class Registration implements Copyable {
         return true;
     }
 
+    retire(): void { this.active.value.store(false); }
+
     invoke(repeat: boolean, callback: () => void): void {
         if (this.closed()) return;
         if (!repeat) this.active.value.store(false);

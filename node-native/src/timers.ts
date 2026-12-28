@@ -1,33 +1,6 @@
-import { TimerHandle } from "./timers/tokens";
-
-export class Timeout {
-    private readonly handle: TimerHandle;
-
-    constructor(handle: owned<TimerHandle>) {
-        this.handle = move(handle);
-    }
-
-    close(): void { this.handle.close(); }
-    refresh(): void { this.handle.refresh(); }
-    ref(): void { this.handle.ref(); }
-    unref(): void { this.handle.unref(); }
-    hasRef(): boolean { return this.handle.hasRef(); }
-    isClosed(): boolean { return this.handle.isClosed(); }
-}
-
-export class Immediate {
-    private readonly handle: TimerHandle;
-
-    constructor(handle: owned<TimerHandle>) {
-        this.handle = move(handle);
-    }
-
-    close(): void { this.handle.close(); }
-    ref(): void { this.handle.ref(); }
-    unref(): void { this.handle.unref(); }
-    hasRef(): boolean { return this.handle.hasRef(); }
-    isClosed(): boolean { return this.handle.isClosed(); }
-}
+import { TimerHandle } from "common:timers";
+import { Timeout, Immediate } from "./timers/tokens";
+export { Timeout, Immediate } from "./timers/tokens";
 
 export function clearImmediate(immediate: Immediate): void {
     immediate.close();
@@ -42,16 +15,16 @@ export function clearTimeout(timeout: Timeout): void {
 }
 
 export function setImmediate(callback: owned<() => void>): Immediate {
-    const handle = new TimerHandle(move(callback), 0, false, true);
+    const handle = new TimerHandle(move(callback), 0, false);
     return new Immediate(move(handle));
 }
 
 export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timeout {
-    const handle = new TimerHandle(move(callback), milliseconds, true, false);
+    const handle = new TimerHandle(move(callback), milliseconds, true);
     return new Timeout(move(handle));
 }
 
 export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timeout {
-    const handle = new TimerHandle(move(callback), milliseconds, false, false);
+    const handle = new TimerHandle(move(callback), milliseconds, false);
     return new Timeout(move(handle));
 }

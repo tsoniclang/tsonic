@@ -1,3 +1,14 @@
-export { NativeTimer } from "platform:timers/handles";
+import { TimerHandle } from "common:timers";
 
-// The opaque platform timer handle shared by the timer wrappers.
+export class Timer implements Copyable {
+    private readonly handle: TimerHandle;
+
+    constructor(handle: owned<TimerHandle>) { this.handle = move(handle); }
+
+    cancel(): void { this.handle.close(); }
+    refresh(): void { this.handle.refresh(); }
+    hasRef(): boolean { return this.handle.hasRef(); }
+    ref(): void { this.handle.ref(); }
+    unref(): void { this.handle.unref(); }
+    cancelled(): boolean { return this.handle.cancelled(); }
+}
