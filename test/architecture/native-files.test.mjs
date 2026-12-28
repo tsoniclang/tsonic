@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkTargetFiles } from "./target-files.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const compiler = process.env.TSONIC_ROOT ?? join(root, "../tsonic");
@@ -45,6 +46,8 @@ const remaining = [
     ["simd/test/native/probe.rs", 46, "3206b98782039583ed0296aa08f6de77c72f6d7616208efdea6ff15640b6a54b"],
 ];
 
+// LLD 16. Each row names a path, core team decision, measurements and shared tests.
+checkTargetFiles(root, []);
 checkNativeFiles(root, approved, remaining);
 if (process.argv.includes("--publish")) {
     const folder = process.cwd();
