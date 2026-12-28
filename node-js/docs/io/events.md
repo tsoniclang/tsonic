@@ -102,13 +102,10 @@ and `sequence.ts`.
 
 ### Waking a task
 
-`src/events/wake.ts` is private to the package. Its native operations
-live in `src/events/wake.mjs` and `src/events/wake.rules.json`. The
-private names NativeSignal, nativeSignal, nativeWait and nativeWake
-are exported only within this private module. The shared Mojo
-network and streams implementations import the same four names.
-Only the private factory creates a signal. JavaScript uses a promise
-for one wait. The portable Wake owns the early signal and single-waiter policy.
+`src/events/wake.ts` forwards Wake from `common:events/wake`.
+The common completion cell holds one waiter or one latched signal.
+Use the runtime suspension operation for registration and detachment.
+No JavaScript promise wrapper holds a second registration.
 
 ```ts
 export class Wake implements Copyable {
@@ -120,9 +117,8 @@ export class Wake implements Copyable {
 
 One outstanding wait is allowed. A second fails with ERR_INVALID_STATE.
 One or several calls to wake before wait satisfy exactly the next wait.
-After a wait settles the signal is reusable. Its guard detaches only
-its own outstanding waiter. A late close cannot remove a newer waiter.
-Dropping a JavaScript promise cannot remove a registration. The common
+After a wait settles the signal is reusable. Detach by generation.
+A late close cannot remove a newer waiter. The common
 client verifies removal after both one-shot waiters have received a word. Event payloads and ordering remain in the caller's Tsonic storage.
 Test wake before and after wait, two wakes, overlapping waits, close and reuse.
 
@@ -223,4 +219,4 @@ inside the first. Only the next dispatch can reach that listener.
 - `src/events.ts`
 - `src/events/kept.mjs`, `src/events/warning.ts`
 - `src/events/transport.mjs`, `src/events/transport.rules.json`, `src/events/transport.ts`
-- `src/events/wake.mjs`, `src/events/wake.rules.json`, `src/events/wake.ts`
+- `src/events/wake.ts`

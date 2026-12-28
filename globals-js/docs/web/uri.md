@@ -25,11 +25,8 @@ pair produces one scalar. An isolated surrogate fails with `URI malformed`
 because Tsonic text contains only scalar values.
 
 
-**JavaScript implementation.** The native operations for whole URIs
-and legacy escapes invoke their platform functions on the program thread.
-They do not retain inputs or call the program. The encoder accepts scalar
-text and can fail at the host output limit. Decoding and unescaping report the errors
-above. The two component operations use Tsonic. They share the conversion
+**Implementation.** Use `common:text/uri` for whole URIs and legacy escapes.
+Preserve reserved escape spelling and reject malformed UTF-8. The two component operations use Tsonic. They share the conversion
 of result bytes to text. The encoder produces ASCII and the decoder
 can produce invalid UTF-8, which this conversion rejects. Check reserved characters,
 invalid escapes, paired and isolated surrogates, and component round trips.
@@ -40,4 +37,4 @@ invalid escapes, paired and isolated surrogates, and component round trips.
 - `contract/cases/uri/decode.out`, `contract/cases/uri/decode.ts`
 - `contract/cases/uri/encode.out`, `contract/cases/uri/encode.ts`
 - `src/uri/component.ts`
-- `src/uri.mjs`, `src/uri.rules.json`, `src/uri.ts`
+- `src/uri.ts`

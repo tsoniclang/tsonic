@@ -36,8 +36,9 @@ platform abort objects, URL parser, timers and the event loop, performance
 clock and entries, Web Crypto and random source, Intl formatters, platform
 local-time conversion and Math. Event dispatch and cleanup are Tsonic.
 Event, abort and WebSocket listener failures go through
-`subscriptions/report.mjs`, which uses `nextTick` from Node's `node:process`
-to throw after dispatch. No work starts at import. A Tsonic task on JavaScript is a native Promise. Native byte values are Uint8Array,
+`subscriptions/report.ts`. Move the original report into
+`common:tasks.uncaught` and let the runtime schedule delivery.
+Keep the callback dispatch loop intact. No work starts at import. A Tsonic task on JavaScript is a native Promise. Native byte values are Uint8Array,
 and native 64-bit integers are bigint.
 
 `js:globals` forwards whole URI and component operations from `js:uri`,

@@ -10,9 +10,9 @@ export function isFinite(value: float64): boolean;
 ```
 
 On JavaScript, `parseFloat` reads the longest decimal or infinity prefix after leading
-whitespace. An overflow gives infinity. A NaN result gives null. The
-native call uses the host parser on the program thread. It cannot throw
-for a typed string, call the program or retain an input.
+whitespace. An overflow gives infinity. A missing prefix gives null.
+Use `common:numbers/prefix` for both prefix grammars. Retain the sign
+of zero. An exponent without digits contributes no characters.
 
 On JavaScript, `parseInt` reads a signed integer in radix 2 through 36. Radix zero
 or an omitted radix recognizes a hexadecimal prefix, otherwise decimal.
@@ -32,4 +32,4 @@ range ends and overflow, negative zero mapped to integer zero, decimal prefixes,
 ### Files of number
 
 - `contract/cases/number/parsing.out`, `contract/cases/number/parsing.ts`
-- `src/number.mjs`, `src/number.rules.json`, `src/number.ts`
+- `src/number.ts`

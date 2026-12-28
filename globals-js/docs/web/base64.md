@@ -5,15 +5,15 @@ export function atob(data: string): string;
 export function btoa(data: string): string;
 ```
 
-`atob` applies the host's forgiving Base64 decoder, including whitespace
-handling, and yields Latin-1 text. `btoa` converts Latin-1 text to
-Base64. Invalid encoded text and an input above U+00FF respectively
-fail with `ERR_INVALID_CHARACTER`. The URL-safe alphabet is outside
-these functions. The native calls run on the program thread, retain
-nothing and never invoke program callbacks. Check empty inputs, whitespace,
+`atob` uses the standard alphabet of `common:text/base64`. Accept ASCII
+white space and omitted padding. Reject the URL alphabet and bad padding.
+Return one Latin-1 character per byte. For `btoa` require each input
+scalar to fit in a byte and encode the resulting list with padding.
+Keep `ERR_INVALID_CHARACTER` and the separate messages for invalid
+Base64 and a scalar above U+00FF. Retain no inputs. Check empty inputs, whitespace,
 the top of the byte range and both error paths.
 
 ### Files of base64
 
 - `contract/cases/base64/latin1.out`, `contract/cases/base64/latin1.ts`
-- `src/base64.mjs`, `src/base64.rules.json`, `src/base64.ts`
+- `src/base64.ts`

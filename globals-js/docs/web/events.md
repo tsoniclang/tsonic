@@ -189,7 +189,7 @@ inside the first. Only the next dispatch can reach that listener.
 - `contract/cases/subscriptions/signal.out`, `contract/cases/subscriptions/signal.ts`
 - `src/subscriptions/handle.ts`
 - `src/subscriptions/kept.mjs`
-- `src/subscriptions/report.mjs`, `src/subscriptions/report.rules.json`, `src/subscriptions/report.ts`
+- `src/subscriptions/report.ts`
 
 ### Files of events
 

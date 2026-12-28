@@ -439,6 +439,21 @@ The zone operation accepts the complete signed millisecond type with the compile
 
 Use the compiler-provided common:tasks.suspend(register, detach). The only completion cell is common:tasks/completion. Store at most one owned resume callback and a generation there. Reject a concurrent wait. A wake without a waiter latches one signal. A registered waiter takes the latch or leaves its callback in the cell. Take and invoke a callback only after unlocking. Choose the next waiter number before suspension, after rejecting an outstanding wait. Give the runtime both owned callbacks at entry. Registration runs synchronously. The separate detach callback holds a weak reference and removes only the matching registration. A late close cannot cancel a newer wait. Use Copyable with explicit copies of shared owners. Expose the same cell as Wake and NativeSignal in common:events/wake. The three signal functions call that cell. Keep the program slot outside the cell. Waiters register by id in the shared ordered list. A wait on either of two lists shares a cell and removes both entries when it returns or closes. No platform rows for suspension.
 
+### Web text and numeric prefixes
+
+Use one Tsonic implementation of the whole URI operations in `common:text/uri`
+for both globals packages. Keep the component operations at their existing
+entries. Preserve the spelling of escapes for reserved delimiters. Validate
+UTF-8 strictly and join valid escaped UTF-16 pairs for legacy unescape.
+An isolated half fails. Use `common:numbers/prefix` for the signed prefix,
+radix, fraction, exponent and infinity grammar. Keep the unsigned accumulator
+and the asymmetric int64 limit. Roll back an incomplete exponent. Convert
+only a validated decimal with the language parser and preserve signed zero.
+Delegate the JavaScript Base64 alphabet, padding and white space checks to
+`common:text/base64`. The public wrappers own the Latin-1 mapping and the
+diagnostic text. No native declarations, retention or callbacks. Check the
+installed cases for malformed input, prefixes, ranges and non-ASCII text.
+
 ### Public readline
 
 Use common:readline/editor.Editor for the node:readline interface and promises. It owns incremental UTF-8 decoding, two scalar lists for editing, saved input, bounded history, escape parsing, prompt and output. Keep terminal input, writing and asynchronous delivery in their existing owners. Pass all time through platform:clock.now(false) in common. A CR emits one line. Suppress a following LF within the configured delay of at least 100 ms, including a split across input chunks. Flush unfinished UTF-8 and a nonempty line once at EOF. Ignore input after close. Only terminal mode interprets escape sequences and editing keys. History drops adjacent repeats and optionally older duplicates. Navigation restores the saved edit. Render the prompt and text once per changed run. Count columns up to the cursor, ignoring ANSI control sequences, applying tab stops and using Unicode 17 scalar widths. Use zero columns for nonspacing and enclosing marks, format controls and control codes, two for wide or fullwidth and one otherwise. Obtain width intervals from the [Unicode Character Database](https://www.unicode.org/Public/17.0.0/ucd/). Test split scalars, CR timing, terminal editing, history, cursor placement, EOF and closure. No native editor.
