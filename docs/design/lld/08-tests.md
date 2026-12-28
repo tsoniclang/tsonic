@@ -61,11 +61,11 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/libraries/node-types.test.mjs | every Node declaration of the provider, including members, through the reader and frontend | test/libraries/node-types/ contains the extra declarations used only in reader fixtures |
 | test/libraries/npm.test.mjs | programs that use functions of Node and of packages, compiled and run | |
 | test/libraries/shapes.test.mjs | the ways in which packages write their exports, each one called by a program | |
-| test/libraries/choices.test.mjs | classes with type parameters, described for the types that a package names | |
+| test/libraries/basics.test.mjs | basic declarations and unsupported forms at imports | |
 | test/libraries/typings.test.mjs | ways to write a type that well-known packages use, each one called by a program | |
 | test/libraries/callbacks.test.mjs | the same for functions that a package gets and gives | |
 | test/libraries/foreign.test.mjs, test/output/emit/adapters/native-values.test.mjs | native files and their rules, and the form of each value there, including nested arrays | |
-| test/libraries/libraries.test.mjs | the forms, the choice of signatures, the names, Node's modules and the packages in `libraries/packages` | |
+| test/libraries/libraries.test.mjs | the forms, single signatures, the names, Node's modules and the packages in `libraries/packages` | |
 | test/libraries/library-rest.test.mjs | programs that call functions with any number of values: single ones, none, a list and a part of one | |
 | test/output/emit/adapters/library-links.test.mjs | the links of the packages and of Node's modules, carried out on Node | |
 | test/programs/programs.test.mjs, with `programs/` | the command and its clients against [whole programs](#8-whole-programs) | portable language cases |
@@ -87,7 +87,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | `test/cost/operations` | `test/cost/operations/hand.js` |
 | `test/cost/waits` | `test/cost/waits/clock.mjs`, `test/cost/waits/hand.js` |
 | `test/evaluate` | `test/evaluate/bodies.mjs`, `test/evaluate/evaluate.test.mjs`, `test/evaluate/evaluation.mjs`, `test/evaluate/session.ts` |
-| `test/libraries` | `test/libraries/callbacks.test.mjs`, `test/libraries/carry.mjs`, `test/libraries/choices.test.mjs`, `test/libraries/describe.test.mjs`, `test/libraries/foreign.test.mjs`, `test/libraries/libraries.test.mjs`, `test/libraries/library-rest.test.mjs`, `test/libraries/node-types.test.mjs`, `test/libraries/npm.test.mjs`, `test/libraries/projects.mjs`, `test/libraries/shapes.test.mjs`, `test/libraries/typings.test.mjs` |
+| `test/libraries` | `test/libraries/callbacks.test.mjs`, `test/libraries/carry.mjs`, `test/libraries/basics.test.mjs`, `test/libraries/describe.test.mjs`, `test/libraries/foreign.test.mjs`, `test/libraries/libraries.test.mjs`, `test/libraries/library-rest.test.mjs`, `test/libraries/node-types.test.mjs`, `test/libraries/npm.test.mjs`, `test/libraries/projects.mjs`, `test/libraries/shapes.test.mjs`, `test/libraries/typings.test.mjs` |
 | `test/libraries/packages/page` | `test/libraries/packages/page/package.json` |
 | `test/libraries/packages/page/lib` | `test/libraries/packages/page/lib/index.d.ts`, `test/libraries/packages/page/lib/index.js` |
 | `test/libraries/packages/texts` | `test/libraries/packages/texts/index.d.ts`, `test/libraries/packages/texts/index.js`, `test/libraries/packages/texts/package.json` |
