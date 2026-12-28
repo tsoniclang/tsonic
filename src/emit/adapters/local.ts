@@ -13,10 +13,10 @@ import { FunctionItem } from "../../tree/item.js";
 import { IntegerLiteral } from "../../tree/literal.js";
 import { operatorEqual, operatorFloorDivide, operatorGreater, operatorOr } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, Raise, Return, type Statement } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Raise, Return, type Statement } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke3, method0, method1, named,
-    reference, text, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke3, member, method0, method1, named,
+    reference, text, truth, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, loopParameter, valueType } from "../types/typing.js";
 import { executorSlot } from "./executor.js";
@@ -106,7 +106,18 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         names.append(reference(link.tree, place));
     }
     let body = new IdList<Statement>();
-    if (role === "loop.slot" && loop !== null) {
+    if (role === "failure.claim") {
+        // §24.6. The caller owns this report through the whole update.
+        const marked = member(link.tree, names.at(0), "offered");
+        let already = new IdList<Statement>();
+        const no = truth(link.tree, false);
+        already.append(link.tree.addStatement(new Return(no)));
+        const stop = link.tree.block(already);
+        body.append(link.tree.addStatement(new If(marked, stop, null)));
+        const yes = truth(link.tree, true);
+        body.append(link.tree.addStatement(new Assign(marked, yes)));
+        body.append(link.tree.addStatement(new Return(yes)));
+    } else if (role === "loop.slot" && loop !== null) {
         executorSlot(link, id, loop, names.at(0), names.at(1), body);
     } else if (role === "loop.idle" && loop !== null) {
         const start = runtimeCall(link, runtimeMeasureidle, loop);

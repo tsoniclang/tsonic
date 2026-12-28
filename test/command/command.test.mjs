@@ -834,3 +834,28 @@ export function main(): void {
     assert.notEqual(invalid.code, 0);
     assert.match(invalid.errors, /roots\.ts:1:\d+ MOJO_LINK/);
 });
+
+test("claim marks a complete caught failure once and the mark survives a rethrow", () => {
+    const at = placed("claim-report", "test/command/hello", []);
+    writeFileSync(join(at, "src/offers.ts"), "export declare function mark(report: mut<Error>): boolean;\n");
+    writeFileSync(join(at, "src/offers.rules.json"), JSON.stringify({
+        mark: { runtime: "failure.claim", fails: false, reenters: false, thread: "any",
+            requires: "nothing", inputs: [{ escapes: "no", writes: ["contents", "none"] }] }
+    }));
+    writeFileSync(join(at, "src/main.ts"), `import { mark } from "./offers";
+function first(problem: owned<Error>): void {
+    let report = move(problem);
+    if (!mark(report)) throw new Error("already claimed");
+    throw move(report);
+}
+export function main(): void {
+    try { first(new Error("saved")); }
+    catch (failure) {
+        let report = move(failure);
+        if (mark(report) || report.message !== "saved") throw new Error("lost report");
+    }
+}
+`);
+    const result = builtBy(at);
+    assert.equal(result.code, 0, result.errors);
+});
