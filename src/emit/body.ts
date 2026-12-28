@@ -41,7 +41,7 @@ import { unary, binary, invokeMember, type ExpressionId, integer, member, object
 import { Frame } from "./frame/frame.js";
 import type { Homes } from "./slots/homes.js";
 import { takeApart } from "./operations/parts.js";
-import { operand, slotValue, Stored, taken } from "./values/place.js";
+import { operand, Stored, taken } from "./values/place.js";
 import { Plan } from "./slots/plan.js";
 import type { Region } from "@program/targets/control/regions";
 import { assign, give, hold, keyName } from "./slots/result.js";
@@ -178,7 +178,7 @@ class Writer {
         for (let position: uint32 = 0; position < inputs.count; position += 1) {
             const slot = inputSlot(source.code, source.code.use(source.code.at(inputs, position)));
             if (slot === null) continue;
-            if (!source.nested(slot)) continue;
+            if (!source.nested(slot) && !this.homes.returned(slot)) continue;
             count += 1;
             if (source.addressed(slot)) count += 1;
         }
@@ -554,13 +554,11 @@ class Writer {
             if (!end) this.frame.statement(new Return(null));
             return;
         }
-        const direct = this.homes.returned(result) && !this.source.nested(result);
+        const direct = this.homes.returned(result) || this.source.nested(result);
         const out = this.out;
-        let key: ExpressionId | null = null;
-        if (direct && out !== null) key = this.frame.pop();
-        let value = direct ? this.frame.pop() : slotValue(this.frame, this.source, result);
-        if (!direct && out !== null) key = this.source.nested(result) ? this.frame.next() : this.frame.storage.key(result);
-        if (out !== null && key !== null) {
+        let value = direct ? this.frame.next() : this.frame.storage.home(result);
+        if (out !== null) {
+            const key = direct ? this.frame.next() : this.frame.storage.key(result);
             // The base is computed before the key.
             value = this.frame.keep(value, null);
             const array = reference(this.frame.link.tree, out);

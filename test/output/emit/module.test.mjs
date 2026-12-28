@@ -159,3 +159,14 @@ test("bounds and overflow share one named import and keep their separate failure
     assert.throws(() => api.read([], 0));
     assert.throws(() => api.read([2147483647], 0));
 });
+
+test("a direct return crosses the scope of a live local cell", async () => {
+    const { api } = await run(`
+        export function read(n:int32):int32 {
+            const cell=new Atomic<int32>(n);
+            if(cell.load()===0) return -1;
+            return cell.load();
+        }
+    `);
+    assert.deepEqual([api.read(0),api.read(2)], [-1,2]);
+});
