@@ -34,8 +34,8 @@ pub fn lock<'a, T>(mutex: &'a Mutex<T>, site: &'static str) -> Result<Guard<'a, 
 }
 
 impl<T> Guard<'_, T> {
-    pub fn payload(&self) -> *const T { &*self.value }
-    pub fn payload_mut(&mut self) -> *mut T { &mut *self.value }
+    pub fn payload(&self) -> &T { &self.value }
+    pub fn payload_mut(&mut self) -> &mut T { &mut self.value }
 }
 
 impl<T> Drop for Guard<'_, T> {
@@ -58,10 +58,10 @@ fn reentry_fails_without_deadlock_and_release_unlocks() {
     let mutex = new(1);
     let mut first = lock(&mutex, "first").unwrap();
     assert!(lock(&mutex, "again").is_err());
-    unsafe { *first.payload_mut() += 1; }
+    *first.payload_mut() += 1;
     first.release();
     let second = lock(&mutex, "second").unwrap();
-    assert_eq!(unsafe { *second.payload() }, 2);
+    assert_eq!(*second.payload(), 2);
 }
 
 impl<T: crate::TryRelease> crate::TryRelease for Mutex<T> {

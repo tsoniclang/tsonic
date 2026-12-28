@@ -188,6 +188,11 @@ pub fn find<K: Eq + Hash, V>(map: &Map<K, V>, key: &K) -> u32 {
 }
 
 #[inline]
+pub fn contains_key<K: Eq + Hash, V>(map: &Map<K, V>, key: &K) -> bool {
+    found(find(map, key))
+}
+
+#[inline]
 pub fn require<K: Eq + Hash, V>(map: &Map<K, V>, key: &K, site: &'static str) -> Result<u32, Failure> {
     let index = find(map, key);
     if found(index) { Ok(index) } else { Err(fault::missingkey(site)) }
@@ -204,18 +209,14 @@ pub fn entries<K, V>(map: &Map<K, V>) -> impl Iterator<Item = (u32, &K, &V)> {
     })
 }
 
-/// # Safety
-/// The map is live and the selected entry remains present throughout the loan.
 #[inline]
-pub unsafe fn key<K, V>(map: *const Map<K, V>, index: u32) -> *const K {
-    &raw const unsafe { &*map }.entry(index).key
+pub fn key<K, V>(map: &Map<K, V>, index: u32) -> &K {
+    &map.entry(index).key
 }
 
-/// # Safety
-/// The map is live and the selected entry remains present throughout the loan.
 #[inline]
-pub unsafe fn value<K, V>(map: *const Map<K, V>, index: u32) -> *const V {
-    &raw const unsafe { &*map }.entry(index).value
+pub fn value<K, V>(map: &Map<K, V>, index: u32) -> &V {
+    &map.entry(index).value
 }
 
 /// # Safety
