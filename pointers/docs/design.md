@@ -177,33 +177,41 @@ step reads or writes the pointee. No provider needs T's representation.
 
 ### One bounded view
 
-A `MappedRegion` in common holds the original `Pointer<uint8>` and a
-`uint64` byte length. Its constructor requires a live stationary range
-of that length and a mapping owner that outlives all uses. A region
-borrows no managed object and takes no release responsibility. Its
-pointer keeps the region thread-bound.
+A `MappedRegion` in common holds the original virtual `address: uint64`
+and `byteLength: uint64`. It implements `ThreadBound` because the two
+numbers alone do not establish permission for another thread to access
+the device. The constructor requires a live stationary mapping that
+permits address recovery throughout all derived uses. The caller holds
+the resource. The region neither pins managed storage nor releases the
+mapping. Refuse zero and, for a nonempty range, reject
+`byteLength - 1 > uint64.max - address`. A last byte at the maximum
+address is valid. The exclusive end need never be formed.
 
-For `at<T extends Plain>(offset: uint64): Pointer<T>`, use the selected
-storage layout of T. Check offset against length first, then check size
-against `length - offset`. A nonempty T can end at the last byte but
-cannot start one past it. Reject an address calculation that would wrap
-or exceed the displacement allowed by the pointer operation. Check the
-natural alignment of the resulting address, including the original base.
-For example, a base two bytes past an aligned word plus two more bytes
-can be aligned. An offset divisible by four alone proves nothing.
-Throw before any invalid pointer calculation. Derive the result from
-the original byte pointer and cast it, keeping provenance. An accepted
-range grants no permission to read or write until the caller also meets
-the condition of the selected access.
+Use two private platform functions with a Plain type argument and
+uint64 result. Bind each to an ordinary import. The compiler already
+selects the closed element type. Never export these helpers from common
+or the pointers package.
 
-These checks require source queries for the actual pointer address and
-the size and natural alignment of T. Do not guess them from primitive
-names, manufacture a reference, probe memory or add platform helpers
-for the region. Until those queries exist the region cannot be exposed
-with this contract.
+| Provider | Size in bytes | Natural alignment in bytes |
+| --- | --- | --- |
+| Rust | `std::mem::size_of::<T>()` | `std::mem::align_of::<T>()` |
+| Mojo 1.3 | `std.sys.size_of[T]()` | `std.sys.align_of[T]()` |
+| .NET 11 | `Unsafe.SizeOf<T>()` | Size of a sequential struct containing a byte followed by T, minus `Unsafe.SizeOf<T>()`. The difference includes the leading byte and padding before T. |
 
-Cover the null address, one live external mapping, first and last valid
-words, a short tail, a one-past offset, an offset near the uint64 limit
-and both cases of alignment with a displaced base. Use a byte list for
-the bounded example. It needs no driver or hardware. Check device code
-only with a real mapping owner.
+For `at<T extends Plain>(offset: uint64): Pointer<T>`, first reject
+`offset > byteLength`. Reject `size > byteLength - offset`. A nonempty
+T may end at the last byte but cannot start one past it. Use checked
+addition for `address + offset`, including for zero-sized types. Require
+the sum to be divisible by the natural alignment of T. For example, a
+base two bytes past an aligned word plus two more bytes can be aligned.
+An offset divisible by four alone proves nothing. Throw before forming
+an invalid pointer. After all checks call `pointerAt<T>` on the sum.
+The caller must still meet the condition of each access.
+
+Use the register handbook program with a byte list and a Rust file
+exposing its address. Keep the list stationary through the last use.
+Never return the address of a managed view from a call that only pins
+it for the call. Cover zero, the last valid word, a short tail, a
+one-past offset, an offset near the uint64 limit and both cases of
+alignment with a displaced base. Check device code only with a real
+mapping owner.
