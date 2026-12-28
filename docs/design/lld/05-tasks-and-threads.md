@@ -535,10 +535,10 @@ Without descriptor interests the executor may sleep on its queue
 monitor until work or the first deadline. For descriptor waits use the
 installed wait provider selected by the shared command. Hold a single
 nonblocking close-on-exec wake pair for that executor. Register the
-reader with each snapshot. Publish work under the queue lock before
+reader in the provider. Publish work under the queue lock before
 signalling a sleeping executor. Coalesce pending wakes. Drop the lock
-for the wait only after marking the executor asleep. Drain the wake
-reader, reset the mark and recheck the queue under that lock. Never
+for the wait only after marking the executor asleep. The provider
+drains the reader. Reset the mark and recheck the queue under lock. Never
 run a user callback under the lock.
 
 Keep a registration for each direction and lease. An immutable ticket
@@ -559,31 +559,31 @@ including preservation of the first byte on retry.
 
 ### Realizing the wait
 
-Compile the descriptor part of Events only with io.ready. The writer
-binds the installed provider once per loop, on first use. Its CLR
-boundary opens a wake pair, supplies the reader, signals and drains,
-waits on borrowed numbers with direction bits and a timeout, and
-closes. Interruptions return to the deadline calculation. Other
-reported wait failures go to all affected live tickets. A failed
-wakeup that could leave the executor asleep is fatal. The wake and
-drain operations cannot call user code or block.
+Request plan.executor for the installed compiler. Only a reachable
+io.ready requires the wait roots. Use plan.wait's set type and exact
+open, change, sleep, wake and close instance identities. Use ordinary
+selected calls with read arguments. Retain the owned set on the
+executor from first use through close and consume the returned token
+list before ending its storage. Never bind by function name. Report
+missing selection before emission. Include the descriptor part of
+Events only with io.ready.
 
-Index zero of a poll batch is the wake reader. The executor owns a
-dense list of interests. Cache a snapshot of descriptor, direction
-and ticket per position until membership changes. Moving the last
-entry into a hole changes only the list. A freshly allocated ticket
-is the stable identity and generation together. A snapshot always
-refers to its original tickets. Validate every index and remove
-reported interests before dispatch. A repeated index does nothing.
-Drain queued work before sleeping again. An executor that still has
-ordinary ready work checks readiness without sleeping once per batch.
-The events lock protects the sleep transition and the coalesced wake,
-never the blocking poll. Signals after publication observe that state.
+A registration owns one lease. The executor groups tickets by fd and
+direction. Give each live group a fresh nonzero UInt64 on membership
+change. Submit the two directions together. Zero removes a direction.
+The installed provider owns the OS interest table and the wake pair.
+Only wake may run on another thread. A full pair already signals.
+Failure to signal a sleeping executor is fatal. Check readiness with
+zero timeout once per ordinary ready batch. Sleep otherwise until the
+first deadline. An interrupted sleep returns to the deadline check.
+Zero in the answer denotes a drained wake. Ignore retired generations
+and duplicate tokens. Remove each reported group before queuing its
+tickets. The whole answer precedes any resumption.
 
-Close and lease admission serialize on the endpoint. A readiness lease
-also installs a revocation callback. On close transfer that collection
-out of the lock, then notify each ticket. The first of readiness,
-revocation or task cancellation wins. The executor detaches the
-interest before releasing the lease through ordinary registration
-retirement. Only that executor mutates the interest list. A stale
-notification can neither post twice nor touch a subsequent lease.
+On exhaustion or failed change or sleep, retire the set before
+releasing any affected lease. Deliver failure to pending tickets and
+reopen lazily. Close and lease admission serialize on the endpoint.
+Transfer revocation callbacks out of the lock before calling them.
+The first of readiness, revocation and cancellation wins. The executor
+alone detaches a registration, then releases its lease. A stale report
+can neither post twice nor touch a subsequent lease.
