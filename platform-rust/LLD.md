@@ -402,3 +402,23 @@ exits. Distinguish missing interfaces from permission failures.
 Receive at most 65536 bytes, one beyond the largest ordinary UDP
 payload. Treat a full buffer as truncation. Check that all native record
 sizes fit the option or address length before making the call.
+
+## 14. Explicit raw addresses
+
+Use the one opaque nominal runtime type `pointer.Pointer` and its
+closed operations `pointer.offset`, `pointer.read`, `pointer.write`,
+`pointer.heapAllocate`, `pointer.freeBlock` and `pointer.copyPrefix`.
+The three loan bridges remain with common. Check [pointer design
+§§2–4](../pointers/docs/design.md) and the exact six rows, including
+the conditions of the receiver methods. Reject any missing role or
+incompatible identity before generating code. The writer owns the
+closed Rust element layout. No allocator callback or container policy
+belongs in the writer. Never expose these operations through the host.
+
+Use the layout of T for displacement and allocation. Check the array
+layout before allocation. Preserve pointer provenance, support zero
+length and zero-sized elements with a non-dereferenced aligned sentinel,
+and keep address operations outside the ordinary safe module tree.
+Test address stability, empty ranges, initialized prefix copies, a
+failed growth and an aliasing replacement against the cases in §6 of
+the pointer design. Check that the handle is neither Send nor Sync.
