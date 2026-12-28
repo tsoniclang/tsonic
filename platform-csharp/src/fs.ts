@@ -11,3 +11,8 @@ export function rename(source: string, target: string): void {
     }
     File.Move(source, target);
 }
+
+export function writeText(path: string, data: string, append: boolean): void {
+    if (append) File.AppendAllText(path, data);
+    else File.WriteAllText(path, data);
+}
