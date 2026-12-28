@@ -156,6 +156,11 @@ Part 0, Where targets may differ, governs Rust. Round separately, use native pow
 
 Close immediately on the owning thread. Use the iterator close error on collision. Capture a foreign message at delivery to program code, under part 0, Foreign results. See parts 4–6.
 
+A consuming call transfers the prepared owner once. The worker receives
+one such job. A dedicated thread has one join right and detaches on
+drop. A pooled job returns a task and resumes on its submitting loop.
+See [part 5 §16](lld/05-tasks-and-threads.md#16-consuming-calls-threads-and-pooled-jobs).
+
 ## 7. Target access
 
 Use part 0 attributes, contracts and Bound with part 24's selected kernel plan. Never run a macro to interpret a row.

@@ -144,7 +144,7 @@ Three places need care:
 | `Slice<T>`, `mut<Slice<T>>` | `x: &[T]`, `x: &mut [T]` | a part, or the whole |
 | any of these, in an async function or a generator | [part 5](05-tasks-and-threads.md#4-await) | |
 
-- InstanceId calls the named function. SlotTarget uses the receiver trait slot. ExternalId enters part 6. BuiltInTarget uses section 2. ValueTarget borrows its prepared callee through invocation. A known instance, closure or external can call its adapter directly. Null uses the dynamic table. Preserve the callee owner and its scheduled end in all cases.
+- InstanceId calls the named function. SlotTarget uses the receiver trait slot. ExternalId enters part 6. BuiltInTarget uses section 2. ValueTarget borrows a repeatable callee through invocation and takes a consuming one by value under part 5 §16. A known instance, closure or external can call its adapter directly. Null uses the dynamic table. Preserve the callee owner and its scheduled end in all cases.
 - The physical order of the inputs is that of `Call.inputs`. The receiver is the first one.
 - **Inputs that lend to the result** use native lifetimes where expressible. Preserve the actual receiver and contributing fields. Reborrow from the original backing for the approved interval. Only erase when necessary under part 3. The declared ABI and callers must agree.
 - **Result.** Use `T` or `Result<T,Failure>` according to the checked effect. For `borrow<X,x>` with a single external input use `fn get(x:&X)->&X`. Preserve independent origins on aggregates.
@@ -192,7 +192,7 @@ constructor failure and member spelling in the output tests.
 
 ## 6. Function values
 
-A function value has two words: the address of its environment, and the address of a table with its code. `runtime/storage/function` has both types:
+A function value with an erased environment has two words: the address of its environment, and the address of a table with its code. `runtime/storage/function` has both types:
 
     pub struct Function<F: 'static> { environment: *mut (), code: &'static Code<F> }
     pub struct Code<F: 'static> { pub call: F, pub release: unsafe fn(*mut (), Option<&mut Steps>) -> Result<(), Failure> }

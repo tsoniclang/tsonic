@@ -531,61 +531,56 @@ before the caller resumes the task. Check the value through the copy
 and close another such task before waiting. Run both debug and
 release binaries to exercise both first resume and first close.
 
-## 16. Blocking work on the common loop
+## 16. Consuming calls, threads and pooled jobs
 
-For an application with a reached task.spawn, shared part 9 selects
-both current and worker. In project/emission.ts keep the private paths
-and their failure bits with the other driver entries in tree/item.ts.
-Use the checked second input type of each reached provision in
-layout/environment.ts and layout/layout.ts. Its stored arrow of part 4
-must also be Send. Carry that bound through tree/type.ts to both
-stored constructors and their boxed trait objects in printer/types.ts.
-Apply the same layout at every producer and consumer of the type.
-Rust checks the actual input, captured fields, result and failure for
-transfer. There is no assertion about an erased address.
+Use part 6 of the shared design for invocation and part 9 for transfer.
+In layout and tree keep callableOnce separate from the native callback
+time contract. Carry threadQualified through storage, including the Send
+and Sync bounds of erased functions and interfaces. A threadBound
+owner cannot supply either guarantee. Preserve the checked type at every
+producer and consumer. Rust also checks the concrete job, result and
+failure at the handoff. No assertion on an erased address proves transfer.
 
-Use the pool of §9 through submit, without installing a private loop.
-In emit/adapters/runtime.ts and tree/expression.ts preserve the input
-and result release policies and the operation's selected failure bit.
-In printer/runtime.ts pass the invocation and the two end operations
-as plain functions. In printer/frame.ts generate the following join
-only for the selected worker entry.
+In emit/operations take a consuming callee into the checked preparation
+slot before evaluating further arguments. Its planned end releases the
+environment on preparation failure. Invoke by value. For an owned capture
+environment use the typed binding of part 4 with a consuming receiver
+and FnOnce. In emit/routine move the fields into the body capture slots.
+Their checked moves and exits end just the remainder, including on failure.
+A job never called ends its whole environment through TryRelease.
+A repeatable supplier retains its own body contract and ends after its
+one call. Neither supplier leaves a second owner at the caller.
 
-1. Transfer the owned input and operation into one shared, locked
-   cell. Submit a job holding that cell. On failure take and end both
-   owners in reverse order. Return the start error subject to those
-   ends. Never expose a task on rejected submission.
-2. The worker takes the pair once. If closing has already taken it,
-   return. Run the operation on the owned input. End the operation
-   even on failure. If this end fails after success, end the displaced
-   result. Preserve the complete failure or value. Publish it before
-   taking the wake right. Wake only after unlocking.
-3. The owner registers the join with §13. This queued frame owns
-   only the cell and end operations. Submission has already occurred.
-   Take a completed answer immediately. For a pending poll obtain the
-   running ticket through current and install its wake right. Mark the
-   running frame through worker before yielding pending. The queued
-   turn and any later post both use the ordinary common loop. Never
-   block the owner waiting for a thread.
-4. On closing, withdraw the right and retire the cell in one critical
-   section. End any unstarted pair or completed value on the owner.
-   Discard an unobserved execution failure. A running worker that
-   loses the race ends its late transferable value once. A stale post
-   cannot reenter the retired frame. Keep calls, ends and posts outside
-   the lock. An adapter failure retires the same cell.
+In emit/adapters/runtime and printer/runtime use the checked runtime
+roles. Both starts take the one nullary job at input zero. Preserve its
+failure bit and the result end operation, including for unit. A refused
+start takes back and ends the unstarted job once before raising the
+start error subject to cleanup. Never retry. Keep invocation, release
+and wake outside locks.
 
-In test/command/host-graph.test.mjs check success, worker failure,
-a pending close and the private entries. Keep the worker source separate
-from the suspension source. Check that receive calls two distinct
-selected entries, current before publishing the waker and worker
-after unlocking and before Pending. Follow the emitted module path
-to the worker declaration and check propagation against its return
-type. Private names may change. Run installed console, DNS
-and filesystem promise calls against the same driver.
+* thread.spawn uses std::thread::Builder and a shared locked optional
+  job so a refused spawn can recover it. The worker takes it once.
+  thread.handle owns the JoinHandle of a Result carrying the original
+  Failure or a runtime Owned result. Dropping the handle detaches.
+  Owned releases an unclaimed result on either side of completion.
+  thread.join consumes the handle without an executor. Only a successful
+  join can transfer the unique Owned result into the caller's checked
+  result slot. This is the sole transfer at this boundary. Native panic
+  stays a panic.
+* task.spawn uses §9 submit and the §13 join frame in printer/frame.
+  Keep the private current and worker paths and failure bits in
+  project/emission and tree/item. The worker takes the queued job under
+  the cell lock. Publish its complete answer before taking the wake
+  right. On a pending poll obtain the current ticket, install the wake
+  right and mark the running frame through worker after unlocking.
+  Never block the owner waiting for that thread. Closing or adapter
+  failure retires the cell and withdraws the right together. Release
+  an unstarted job or completed result on the owner. The running worker
+  ends a late value once. Discard unobserved errors. Stale posts cannot
+  resume a retired frame.
 
-Keep the closed worker call policies together in tree/type.ts. Use
-the same end function argument in printer/runtime.ts for ordinary
-task construction in printer/code.ts, a rejected input and a late
-result. The two native visibility changes are public submit in
-runtime/async/pool.rs and its re-export in runtime/async/wait.rs.
-Keep the exact native inventory in test/architecture/native.test.mjs.
+Check transfers, preparation failure and the end of remaining captures.
+Exercise dedicated and pooled success, unit, failure and abandonment.
+In test/command/host-graph.test.mjs keep the worker and suspension
+sources separate. Check the two private entries in their poll order,
+including propagation according to the selected return types.
