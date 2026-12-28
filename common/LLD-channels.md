@@ -153,3 +153,17 @@ a posted wait during retirement. Check nullable and move-only jobs.
 Check scope aliases, retry after recursion, shutdown and late
 notifications. Keep a blocking-only program separate from the
 JavaScript async case.
+
+### Selecting the waiter on JavaScript
+
+The private notification module selects the blocking support with the
+task notification. Each native direction owns one condition for the
+channel mutex. Take a share of that condition only in a blocking call.
+The JavaScript direction holds no wait set. Its first request for a
+blocking wait needs the ordinary condition provider and gives JS_PROVIDER.
+No blocking waiter can register there, so an async enqueue, dequeue or
+close only posts local notices. Creating a channel must not construct a
+condition on that target. Even an unused scoped job body cannot make a
+reached, unsupported scope call available. Check an async-only program
+with both directions blocked in turn and a separate program reaching
+blocking receive.
