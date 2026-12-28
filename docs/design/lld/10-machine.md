@@ -76,8 +76,9 @@ second load. Use one synchronization discipline for every access to a word.
 | Resize | On shrink detach the suffix before ending it in reverse. On growth use a representation copy for a null clone, otherwise call exactly the closed clone instance once per new element. Commit each successful result immediately. A failed clone leaves that prefix intact and follows the call's failure route after temporary cleanup. |
 | Part, PartToChange | Lend a read or mutable Span. Defaults are zero and length. With two bounds check order before extent. Keep the existing split operation. |
 
-For detached parts finish every remaining end after a failure and preserve the
-first failure. Use the selected FailedEnd route. Empty elements still count.
+For detached parts finish every remaining end after a failure. Each failing
+end replaces the pending error under part 8. The last failure reaches the
+selected FailedEnd route. Empty elements still count.
 Carried loans follow the result slot through every move and exchange.
 
 | Other actions | Mojo action |
