@@ -88,7 +88,7 @@ Run the same generator with a throwing inner finalizer and an enclosing catch tw
 - Batch cases in a crate with separate modules for types and functions. Print one line per call.
 - **A case that Rust refuses** is taken out with its first error, and the others are built again. So one run shows every failure. The messages of `rustc --error-format json` name the module.
 - **No list of exceptions.** The shared pending list is empty. Every callable case must run. After the answers match, pass exactly the original shared called rows to `checkForms`. Keep Rust-only controls out of the form inventory. A compiler failure, warning, unexpected refusal or incorrect result fails the run.
-- **The boundary module** has a native file in Rust. `support/boundary/links.mjs` supplies the bindings for `support/boundary/native.rs`.
+- **The boundary module** has a native file in Rust. `support/boundary/links.mjs` supplies the bindings for `support/boundary/native.rs`. Keep the callback type directly at its thread-local slot. An isolated case that needs only the other operations must build without an unused alias.
 - **A pending task.** `later` of the shared adapter is `wait::sleep(0)`, which needs a later turn.
 - Check ready waits inline, immediate disposal and close error precedence under part 0, Where targets may differ.
 - **No lost block.** `support/heap.rs` compares live blocks and bytes before and after each call, including
