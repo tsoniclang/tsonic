@@ -10,18 +10,18 @@ import { moduleSource } from "../support/project.mjs";
 function workers() {
     const cwd = processApplication();
     writeFileSync(join(cwd, "src/worker.ts"), `import { once } from "lang:ownership";
-import { Sendable } from "lang:capabilities";
+import { Send } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
 import { attr, native } from "lang:attributes";
 attr(native({runtime:"thread.handle", category:"owner", release:"platform", types:[{takes:"any"}]}), {
     join: native({runtime:"thread.join", thread:"any", requires:"nothing", fails:true, reenters:false})
 });
-export declare class Thread<T extends Sendable> implements Unsafe<Sendable> {
+export declare class Thread<T extends Send> implements Unsafe<Send> {
     join(this: owned<Thread<T>>): T;
 }
 attr(native({runtime:"thread.spawn", thread:"any", requires:"nothing", fails:true, reenters:false, types:[{takes:"any"}]}),
     {job: native({keeps:true, calls:["during","later","foreign"], accepts:"native"})});
-export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Thread<T>;`);
+export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;`);
     return cwd;
 }
 
@@ -31,7 +31,7 @@ import { drop } from "lang:classes";
 import { Shared } from "lang:sharing";
 import { Atomic } from "lang:threads";
 import { once } from "lang:ownership";
-import { ThreadBound, Sendable } from "lang:capabilities";
+import { ThreadBound, Send } from "lang:capabilities";
 
 class Local implements ThreadBound { read(): int32 { return 21; } }
 interface Shape { area(): int32; }
@@ -67,7 +67,7 @@ function preparation(): void {
     if (counter.value.load() !== 3) throw new Error("result");
 }
 async function seed(): Task<int32> { return 2; }
-function inspect(shape: owned<Shape & Sendable>): int32 { return shape.area(); }
+function inspect(shape: owned<Shape & Send>): int32 { return shape.area(); }
 function nothing(): void {}
 export async function main(): Task<void> {
     preparation();
@@ -75,9 +75,9 @@ export async function main(): Task<void> {
     const answer = move(worker).join();
     if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
     const n = await seed();
-    const shape: Shape & Sendable = new Square();
+    const shape: Shape & Send = new Square();
     if (await pooled<int32>(() => inspect(move(shape))) !== n * n) throw new Error("interface");
-    const job: (() => void) & Sendable = nothing;
+    const job: (() => void) & Send = nothing;
     const done = spawn<void>(move(job));
     move(done).join();
     await pooled<void>(() => {});
@@ -179,7 +179,7 @@ public sealed class Bell<T> : Owner {
     writeFileSync(join(cwd, "src/provider.ts"), `import { Router as Host, Batch as NativeBatch, Bell as NativeBell } from "./Other.cs";
 import { attr, native } from "lang:attributes";
 import { Guard, Mutex } from "lang:threads";
-import { Sendable, Shareable } from "lang:capabilities";
+import { Send, Sync } from "lang:capabilities";
 import { mut, owned } from "lang:ownership";
 import { Unsafe } from "lang:unsafe";
 
@@ -200,7 +200,7 @@ attr(native({ binds: NativeBell, category: "owner", release: "platform", types: 
         { value: native({ guard: "exclusive", escapes: "no" }) }],
     notify: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } })
 });
-export declare class Bell<T> implements Unsafe<Sendable>, Unsafe<Shareable> {
+export declare class Bell<T> implements Unsafe<Send>, Unsafe<Sync> {
     pause(value: mut<Guard<T>>): void;
     notify(): void;
 }

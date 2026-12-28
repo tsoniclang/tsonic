@@ -44,7 +44,7 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
     let params: string[] = [];
     for (let i: uint32 = 0; i < arity; i += 1) { params.add(`T${i}`); }
     const suffix = arity === 0 ? "" : "<" + params.join(", ") + ">";
-    item.text = "export declare class " + item.name + suffix + " implements ImplicitlyCopyable";
+    item.text = "export declare class " + item.name + suffix + " implements Copy";
     const row = source.members.names.get(path) ?? 0;
     contents(item, source, row, arity);
     if (source.project && providerOwner(source.doc, row)) {
@@ -66,7 +66,7 @@ export function arrayHead(): Item {
     item.type = true;
     item.name = "ClrArray";
     item.id = targetFramework + "::System.Array::ClrArray";
-    item.text = "export declare class ClrArray<T> implements ImplicitlyCopyable";
+    item.text = "export declare class ClrArray<T> implements Copy";
     item.whole("category", "handle");
     item.whole("identity", "yes");
     item.facts.add(new Fact("type", 0, "storage", "stored", ""));

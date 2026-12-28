@@ -56,7 +56,7 @@ export function main(): void {
 }`);
     writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
-export declare class Stamp implements ImplicitlyCopyable {}`);
+export declare class Stamp implements Copy {}`);
     const supplier = body => writeFileSync(join(cwd, "src/stamp.cs"), `public static class stamp { ${body} }`);
     supplier("public readonly struct Stamp(long bits) { public long Read() => bits; }");
     invoke(cwd, "build", 0);
@@ -332,7 +332,7 @@ test("a static SDK import supplies a nested provider type", () => {
         '<ItemGroup><Using Include="stamp" Static="true"/></ItemGroup></Project>'));
     writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
-export declare class Stamp implements ImplicitlyCopyable {}`);
+export declare class Stamp implements Copy {}`);
     writeFileSync(join(cwd, "src/stamp.cs"), "public static class stamp { public struct Stamp { public int value; } }");
     writeFileSync(join(cwd, "src/main.ts"), `import type { Stamp } from "./stamp";
 import { attr, native } from "lang:attributes";
@@ -383,7 +383,7 @@ public static partial class index {
     writeFileSync(join(a,"src/index.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"handle",identity:true}),
     {constructor:native({thread:"program", requires:"nothing", fails:false, reenters:false})});
-export declare class Ticket implements ImplicitlyCopyable { private constructor(); }
+export declare class Ticket implements Copy { private constructor(); }
 attr(native({thread:"program", requires:"nothing", fails:false, reenters:false}));
 export declare function issue(): Ticket;`);
     writeFileSync(join(b,"src/index.ts"), `import type { Ticket } from "alpha:index";
@@ -425,7 +425,7 @@ public static class stamp { public struct Stamp { public int value; } }
     writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>", references.join("\n") + "</ItemGroup>"));
     writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
-export declare class Stamp implements ImplicitlyCopyable {}`);
+export declare class Stamp implements Copy {}`);
     writeFileSync(join(cwd,"src/stamp.cs"), "// stamp.Stamp comes from the referenced assembly.");
     writeFileSync(join(cwd,"src/main.ts"), `import type { Stamp } from "./stamp";
 import { attr, native } from "lang:attributes";

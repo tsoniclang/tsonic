@@ -29,7 +29,7 @@ export function main(): void {
     writeFileSync(join(cwd, "src/point.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}), {constructor:native({thread:"any",requires:"nothing"}),
     sum:native({thread:"any",requires:"nothing",receiver:{escapes:"no"}})});
-export declare class Point implements ImplicitlyCopyable {
+export declare class Point implements Copy {
     x: int32;
     y: int32;
     constructor(x: int32, y: int32);
@@ -88,7 +88,7 @@ export async function main(): Task<void> {
 }`);
     writeFileSync(join(cwd, "src/entries.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"handle",identity:true}), {constructor:native({thread:"program",requires:"nothing",fails:false})});
-export declare class Entry implements ImplicitlyCopyable { private constructor(); }
+export declare class Entry implements Copy { private constructor(); }
 attr(native({thread:"program", requires:"nothing", fails:false}));
 export declare function read(): Task<Entry[]>;
 attr(native({thread:"program", requires:"nothing", fails:false}));
@@ -214,12 +214,12 @@ export function main(): void {
 }`);
     writeFileSync(join(cwd, "src/pairs.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}));
-export declare class Point implements ImplicitlyCopyable {
+export declare class Point implements Copy {
     readonly x: int32;
     readonly y: int32;
 }
 attr(native({category:"value"}));
-export declare class Pair implements ImplicitlyCopyable {
+export declare class Pair implements Copy {
     readonly a: Point;
     readonly b: Point;
 }
@@ -380,12 +380,12 @@ test("narrowed union loans lend the receiver and retain an argument without Orig
     application(cwd);
     mkdirSync(join(cwd,"src"));
     writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
-    writeFileSync(join(cwd,"src/main.ts"), `class A implements ImplicitlyCopyable {
+    writeFileSync(join(cwd,"src/main.ts"), `class A implements Copy {
     readonly name: string;
     constructor(value: string) { this.name = value; }
     same(other: A): boolean { return this.name === other.name; }
 }
-class Kind implements ImplicitlyCopyable {
+class Kind implements Copy {
     readonly subject: A | boolean;
     constructor(subject: A | boolean) { this.subject = subject; }
     same(other: Kind): boolean {
@@ -420,7 +420,7 @@ export function main(): void {
 }`);
     writeFileSync(join(cwd,"src/point.ts"), `import { attr, native } from "lang:attributes";
 attr(native({category:"value"}), {constructor:native({thread:"any",requires:"nothing"})});
-export declare class Point implements ImplicitlyCopyable {
+export declare class Point implements Copy {
     x: int32;
     private holds: int32;
     constructor(x: int32);

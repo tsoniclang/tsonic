@@ -16,14 +16,14 @@ export function processApplication() {
 import { attr, native } from "lang:attributes";
 import { once } from "lang:ownership";
 import { Shared } from "lang:sharing";
-import { Sendable, Shareable } from "lang:capabilities";
+import { Send, Sync } from "lang:capabilities";
 ${slot}
-export declare function keep<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+export declare function keep<T extends Send & Sync>(create: owned<() => T>): Shared<T>;
 ${slot}
-export declare function other<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+export declare function other<T extends Send & Sync>(create: owned<() => T>): Shared<T>;
 attr(native({runtime:"task.spawn", thread:"any", requires:"nothing", reenters:false, fails:true,
     failslater:true, failsclose:true, types:[{takes:"any"}]}),
     {job: native({keeps:true, calls:["during","later","foreign"], accepts:"native"})});
-export declare function pooled<T extends Sendable>(job: owned<once<() => T> & Sendable>): Task<T>;`);
+export declare function pooled<T extends Send>(job: owned<once<() => T> & Send>): Task<T>;`);
     return cwd;
 }

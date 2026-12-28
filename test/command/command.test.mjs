@@ -184,9 +184,9 @@ export function main(): void {
 });`;
     writeFileSync(join(cwd,"src/answer.ts"), `import { attr, native } from "lang:attributes";
 ${read}
-export declare class Left implements ImplicitlyCopyable { static read(): int32; }
+export declare class Left implements Copy { static read(): int32; }
 ${read}
-export declare class Right implements ImplicitlyCopyable { static read(): int32; }`);
+export declare class Right implements Copy { static read(): int32; }`);
     writeFileSync(join(cwd,"src/answer.cs"), `public static class answer {
     public struct Left { public static int read() => 1; }
     public struct Right { public static int read() => 2; }
@@ -456,7 +456,7 @@ export function main(): void { const small = new Small(7); if (small.n !== 7) th
     const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
     assert.match(types, /private ulong alignment;/);
     writeFileSync(file, `attr(align(64));
-class Row implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }
+class Row implements Clone { n: int32; constructor(n: int32) { this.n = n; } }
 export function main(): void { const row = new Row(7); }`);
     assert.match(invoke(cwd, "build", 1), /CSHARP_ATTRIBUTE.*cannot guarantee 64-byte alignment/);
 });

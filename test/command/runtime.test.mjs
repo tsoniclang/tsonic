@@ -306,7 +306,7 @@ attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:
     change:native({runtime:"pointer.cast", thread:"any", requires:"nothing", reenters:false,
         fails:false, types:[{takes:"any"}], receiver:{}})
 });
-export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+export declare class Address<T extends Plain> implements Copy {
     change<U extends Plain>(): Address<U>;
 }`);
     writeFileSync(join(cwd, "src/main.ts"), `import { Address } from "./address";

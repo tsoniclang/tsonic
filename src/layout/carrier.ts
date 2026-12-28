@@ -1,4 +1,5 @@
 // LLD 11 §§1–2. Use only the element of the published closed carrier.
+import type { ImplicitlyCopyable } from "@platform/core";
 import { type Carrier, Block, UnsafeCell } from "@types/rows/carrier";
 import { type Kind, kindBoolean, kindNominal } from "@types/domains/domains";
 import { atomicElement } from "@types/builtins/orders";

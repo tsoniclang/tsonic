@@ -96,7 +96,7 @@ sibling work after acceptance. Check the final status and stderr.
 ## Consuming worker entry
 
 Implement shared part 16 and common LLD-tasks at reached runtime keys.
-Both starts take the single owned, nullary, consuming Sendable job at
+Both starts take the single owned, nullary, consuming Send job at
 input zero. Invoke its selected dispatch with the saved binding. The
 signature gives the closed payload. Use Unit for void, returning it
 after the call. Select the same item type and release policy as Task

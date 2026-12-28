@@ -29,7 +29,7 @@ export declare function uncaught(error: owned<Error>): void;
 const registry = `
 import { Environment } from "System";
 import { File } from "System.IO";
-export class Registry implements ImplicitlyCopyable {}
+export class Registry implements Copy {}
 export function registry(): Registry { return new Registry(); }
 export function dispatch(error: owned<Error>, task: boolean): void {
     const mode = Environment.GetEnvironmentVariable("OFFER_MODE") ?? "";

@@ -1,4 +1,5 @@
 // LLD 11 §4. Selection owns reachability. Driver ids are local to that selection.
+import type { ImplicitlyCopyable } from "@platform/core";
 import { type Driver, validDriverIds } from "@program/rows/driver";
 import type { ExternalRules } from "@source/external";
 import type { ExternalId, InstanceId } from "@core/storage/key";

@@ -418,7 +418,7 @@ start a .NET `Thread` with a verified transferable input. Give each such
 entry its own dispatcher. Transfer ownership at the declared boundary and
 propagate join results only where their type and contract allow. Thread
 identity uses the live thread, independent of managed task ids. Never infer
-`Sendable` or `Shareable` from reference layout.
+`Send` or `Sync` from reference layout.
 
 * Use the selected program's `hasDuty` for the shared or mutex type,
   including weak visibility and selected hidden deliveries. Include

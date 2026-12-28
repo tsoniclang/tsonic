@@ -61,7 +61,7 @@ test("closed pointer operations preserve physical values and isolate the compile
     assert.match(compile(cwd, 1), /CS0227/);
 });
 
-const declarations = `import { Plain, ImplicitlyCopyable } from "lang:capabilities";
+const declarations = `import { Plain, Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
 attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}), {
     cast:native({runtime:"pointer.cast", types:[{takes:"any"}], fails:false, reenters:false,
@@ -74,7 +74,7 @@ attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:
         requires:{text:"Hold exclusive access to one aligned, live element and supply its complete value."}}),
         {value:native({escapes:"no"})}]
 });
-export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
+export declare class Pointer<T extends Plain> implements Copy {
     cast<U extends Plain>(): Pointer<U>;
     offset(delta: int64): Pointer<T>;
     read(): T;

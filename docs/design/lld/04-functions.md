@@ -69,7 +69,7 @@ once. Propagate the source's possible bodies, native suppliers or deliveries
 along these directed conversions until the sets stop growing. A single
 source payload here requires neither a union tag nor a new environment.
 
-`Shape & Sendable` and `(() => void) & Sendable` use the underlying
+`Shape & Send` and `(() => void) & Send` use the underlying
 interface and callable representation. Retain the selected suppliers,
 origins and modes for the destination, including changes of qualification.
 Program.threadQualified supplies the retained guarantee. Program.threadBound

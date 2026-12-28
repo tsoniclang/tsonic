@@ -4,9 +4,9 @@ import { join } from "node:path";
 // The test application has no imports from the command's private dependency.
 // The runtime uses unrelated names. The address provider is a private wrapper import.
 const failure = `
-export class Missing implements ImplicitlyCopyable {}
-export class Taken implements ImplicitlyCopyable {}
-export class Detail implements ImplicitlyCopyable {
+export class Missing implements Copy {}
+export class Taken implements Copy {}
+export class Detail implements Copy {
     readonly kind: Taken | Missing;
     readonly nativeCode: int32 | string | null;
     constructor(kind: Taken | Missing, code: int32 | string | null) {
@@ -31,13 +31,13 @@ export function make(text: string, place: string, detail: Detail | null): Report
 }`;
 
 const events = `
-export class Registry implements ImplicitlyCopyable {}
+export class Registry implements Copy {}
 export function registry(): Registry { return new Registry(); }
 export function dispatch(error: owned<Error>, task: boolean): void { throw move(error); }`;
 
 const broker = `
-export class Port implements ImplicitlyCopyable {}
-export class Handle implements Copyable {
+export class Port implements Copy {}
+export class Handle implements Clone {
     readonly cell: Shared<Mutex<uint64>>;
     constructor() { this.cell = new Shared<Mutex<uint64>>(new Mutex<uint64>(0)); }
 }
@@ -58,9 +58,9 @@ function installAddress(compiler) {
     writeFileSync(join(folder, "package.json"), JSON.stringify({ name: "@tsonic/common", version: "1.0.0" }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: "common:", targets: ["csharp"] }));
     writeFileSync(join(folder, "src/address.ts"), `import { attr, native } from "lang:attributes";
-import { ImplicitlyCopyable, Plain, ThreadBound } from "lang:capabilities";
+import { Copy, Plain, ThreadBound } from "lang:capabilities";
 attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}));
-export declare class Location<T extends Plain> implements ImplicitlyCopyable, ThreadBound {}
+export declare class Location<T extends Plain> implements Copy, ThreadBound {}
 `);
 }
 
@@ -95,14 +95,14 @@ type Resource = Socket | SafeFileHandle;
 attr(native({runtime:"io.endpoint", category:"handle", identity:true}), {
     acquire: native({runtime:"io.acquire", thread:"any", requires:"nothing", reenters:false, fails:true, receiver:{}})
 });
-export declare class Endpoint implements ImplicitlyCopyable, Unsafe<Sendable>, Unsafe<Shareable> {
+export declare class Endpoint implements Copy, Unsafe<Send>, Unsafe<Sync> {
     acquire(): Lease;
 }
 attr(native({runtime:"io.lease", category:"owner", release:"platform"}), {
     descriptor: native({runtime:"io.descriptor", thread:"any", requires:"nothing", reenters:false,
         fails:false, receiver:{escapes:"no"}})
 });
-export declare class Lease implements Unsafe<Sendable>, Unsafe<Shareable> {
+export declare class Lease implements Unsafe<Send>, Unsafe<Sync> {
     descriptor(): int32;
 }
 attr(native({runtime:"io.adopt", thread:"any", requires:"nothing", reenters:false, fails:false}));
@@ -118,6 +118,6 @@ export function endpointApplication(cwd, invalid = false) {
     const text = invalid ? endpointTypes.replace("borrow<Resource,", "borrow<Socket,") : endpointTypes;
     writeFileSync(join(cwd, "package.json"), JSON.stringify({private:true, dependencies:{"runtime-support":"1.0.0"}}));
     writeFileSync(join(lib, "io.ts"), text);
-    writeFileSync(join(lib, "table.ts"), broker.replace("export class Port implements ImplicitlyCopyable {}",
+    writeFileSync(join(lib, "table.ts"), broker.replace("export class Port implements Copy {}",
         'import { Endpoint as Port } from "./io";'));
 }

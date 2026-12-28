@@ -79,7 +79,7 @@ export function replaceWord(xs: mut<Slice<string>>): void { xs[0] = "after"; }`)
 });
 
 test("reads of scalars and small records become CLR values", () => {
-    const cwd = library(["bit","pair"], `class Pair implements ImplicitlyCopyable {
+    const cwd = library(["bit","pair"], `class Pair implements Copy {
     x: int32;
     y: int32;
     constructor(x:int32, y:int32) { this.x = x; this.y = y; }
@@ -245,7 +245,7 @@ test("foreign cursor input names the array alternative", () => {
 test("module and class collisions qualify every declaration and closed application", () => {
     const cwd = library(["score"], `import type { Row } from "./shape";
 export type { Row } from "./shape";
-export class Cell<T extends Copyable> {
+export class Cell<T extends Clone> {
     value:T;
     constructor(value:owned<T>){ this.value=move(value); }
 }
@@ -282,7 +282,7 @@ export function read(v:Point):int32 { return v.x; }`);
 
 test("single owner handles move once and exclude callback and concurrent moves", () => {
     const cwd = library(["make","read","hold","write","transfer","fail"], `import { mark, pause } from "./Events";
-class Token<T extends Copyable> {
+class Token<T extends Clone> {
     value:T;
     constructor(value:owned<T>){ this.value=move(value); }
     @drop dispose(this:mut<Token<T>>):void { mark(); }
@@ -427,7 +427,7 @@ export function run(n:int32):int32 {
 
 test("private state stays inaccessible and owned fields release with their enclosing class", () => {
     const cwd = library(["make","add","item","read","update"], `
-export class Counter implements Copyable {
+export class Counter implements Clone {
     private n:int32;
     constructor(n:int32){this.n=n;}
     next(this:mut<Counter>):int32 { this.n+=1; return this.n; }

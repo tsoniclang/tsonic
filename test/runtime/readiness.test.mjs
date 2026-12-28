@@ -12,7 +12,7 @@ import { endpointApplication } from "../support/executor.mjs";
 const table = `import { keep } from "./lib";
 import { Atomic } from "lang:threads";
 import { Shared } from "lang:sharing";
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { Endpoint as Port } from "./io";
 import { attr, native } from "lang:attributes";
 type Resume = (error: owned<Error | null>) => void;
@@ -29,7 +29,7 @@ class State {
     readonly phase: Atomic<int32>;
     constructor() { this.phase = new Atomic<int32>(0); }
 }
-export class Handle implements Copyable {
+export class Handle implements Clone {
     readonly state: Shared<State>;
     constructor() { this.state = keep<State>(() => new State()); }
 }
