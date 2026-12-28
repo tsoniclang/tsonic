@@ -135,14 +135,14 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let symbols = new Symbols(tree, types);
     const report = reportSource(program, symbols, tree.adapters, options.reports);
     if (!report.isEmpty) project.files.add(new CSharpFile("generated/Report.cs", report));
-    if (!storage(project, layout, types, tree)) return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
+    if (!storage(project, layout, types, tree, used.pointerIdentity)) return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     const support = providers(project, symbols, tree, used, options);
     if (support !== null) return refused(support);
     if (selection.main !== null) project.files.add(startModule(symbols.method(selection.main), selection.waits));
     bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
     writeParts(program, options, project, parts);
-    if (layout.rawAddress || types.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths, layout.rawAddress)));
+    if (layout.rawAddress || types.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths, layout.rawAddress, table.addressed.elements.count !== 0, used.pointerIdentity)));
     if (selection.main === null && !options.internalOnly) {
         const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
         publish(project, space, exports, layout.hosted, api);
@@ -151,13 +151,13 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     return new CSharpEmission(move(project), null);
 }
 
-function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], tree: Tree): boolean {
+function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], tree: Tree, compare: boolean): boolean {
     if (!layout.rawAddress) return true;
     const rows = plainRows(layout, types, tree.adapters);
     if (rows === null) return false;
     if (rows.count === 0) return true;
     project.files.add(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
-    const raw = rawSource(tree.adapters, rows);
+    const raw = rawSource(tree.adapters, rows, compare);
     if (!raw.isEmpty) project.files.add(new CSharpFile("generated/RawStorage.cs", raw));
     return true;
 }

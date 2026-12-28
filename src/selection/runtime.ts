@@ -48,7 +48,7 @@ function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adap
 }
 
 function supports(key: string): boolean {
-    return key === "pointer.cast" || key === "pointer.heapAllocate" || key === "pointer.freeBlock"
+    return key === "pointer.address" || key === "pointer.cast" || key === "pointer.heapAllocate" || key === "pointer.freeBlock"
         || key === "pointer.copyPrefix" || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write"
         || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
         || key === "io.close" || key === "io.descriptor" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
@@ -70,6 +70,7 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
     const result = new Transport(returned, output, 0, output.keyword);
     let adapter = new Adapter(id, key, result, effects.mayFail, effects.executionMayFail);
     adapter.access = "runtime";
+    if (key.startsWith("pointer.")) adapter.managedPointer = layout.shapes.table.addressed.elements.count !== 0;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
         const type = layout.select(program, input.type);

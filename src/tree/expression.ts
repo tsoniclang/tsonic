@@ -59,6 +59,7 @@ export class Binary {
     readonly operator: string;
     right: Operand;
     readonly cast: Type | null;
+    pointerIdentity: boolean;
     text: boolean;
     position: boolean;
     exact: boolean;
@@ -70,6 +71,7 @@ export class Binary {
         this.cast = cast;
         this.exact = false;
         this.position = false;
+        this.pointerIdentity = false;
         this.text = false;
     }
 }

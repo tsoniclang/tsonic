@@ -80,6 +80,7 @@ export class Adapter {
     readonly executionMayFail: boolean;
     image: string;
     access: string;
+    managedPointer: boolean;
     exclusive: boolean;
     elementPolicy: string;
     packType: string;
@@ -94,6 +95,7 @@ export class Adapter {
         this.executionMayFail = executionMayFail;
         this.image = "";
         this.access = "method";
+        this.managedPointer = false;
         this.exclusive = false;
         this.elementPolicy = "";
         this.packType = "";

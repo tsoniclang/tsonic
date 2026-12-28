@@ -56,6 +56,7 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
         if (count === null) return null;
         row.count = count;
         row.inline = !type.inlineStorage.isEmpty;
+        if (layout.shapes.table.addressed.inline.has(key) && !row.inline) return null;
         row.children.add(layout.shapes.program.types.argument(id, 0).position);
     } else {
         const index = indices.get(key);
@@ -63,6 +64,7 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
         const item: borrow<Struct> = types[index];
         const fields = fieldRun(layout.shapes.program, id);
         if (item.names.count !== fields.count || item.alignment > 8) return null;
+        if (layout.shapes.table.addressed.inline.has(key) && (item.type.separate || item.alignment > 1)) return null;
         row.alignment = item.alignment;
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = fieldAt(layout.shapes.program, id, i);

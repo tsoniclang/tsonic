@@ -289,7 +289,8 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
     const view = kind.same(kindSlice) && !backing;
     const text = part.keyword === "Text";
     const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
-    const storage = count !== null && shapes.table.placement.at(type.position) === 0 && fits(shapes, element, count) ? `V${count}<${part.keyword}>` : "";
+    const storage = count !== null && shapes.table.placement.at(type.position) === 0 &&
+        (shapes.table.addressed.inline.has(type.position) || fits(shapes, element, count)) ? `V${count}<${part.keyword}>` : "";
     const tracked = shapes.selected.hasDuty(element) || shapes.table.platformEnd.at(element.position) !== 0 ||
         (part.storage() && (part.inlineStorage.isEmpty || part.ownsElements()));
     const block = storage.isEmpty ? `ListBlock<${part.keyword}, ${policy(part)}>` :

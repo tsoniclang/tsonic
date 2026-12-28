@@ -6,6 +6,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
 export class Runtime {
+    pointerIdentity: boolean;
     managed: boolean;
     place: boolean;
     foreign: boolean;
@@ -50,6 +51,7 @@ export class Runtime {
     small: boolean;
 
     constructor() {
+        this.pointerIdentity = false;
         this.managed = false;
         this.place = false;
         this.foreign = false;
@@ -201,6 +203,7 @@ export class Runtime {
         if (is<Literal>(value)) this.type(value.type);
         if (is<NumericCall>(value) && value.method.name !== "Pow") this.numbers = true;
         if (is<Binary>(value)) {
+            if (value.pointerIdentity) this.pointerIdentity = true;
             if (value.exact) this.numbers = true;
             this.operand(value.left);
             this.operand(value.right);

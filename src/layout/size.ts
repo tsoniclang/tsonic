@@ -1,3 +1,4 @@
+import { Addressed } from "./address.js";
 import { storage, type StorageUses } from "@program/targets/selection/storage";
 import type { LoanNodes } from "@program/loans/nodes";
 import { CaptureSlot, isResult, type Slot } from "@core/storage/slot";
@@ -101,7 +102,7 @@ function recursiveContainer(program: Program, selected: Selection, type: TypeId)
 
 // A saved slice needs a backing array from the creation of its origin.
 // The shared loan edges already connect views, fields and direct calls.
-function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>): void {
+function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>, addressed: Addressed): void {
     const nodes: borrow<LoanNodes> = selected.loans.nodes;
     let origins = zeros(nodes.count());
     let arrays = new Map<uint32, uint32>();
@@ -116,6 +117,7 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
             const node = nodes.slot(b, slot);
             if (kind.same(kindArray)) arrays.set(node, entry.type.position);
             if (!kind.same(kindSlice)) continue;
+            if (addressed.elements.has(program.types.argument(entry.type, 0).position)) origins.replace(node, 1);
             if (form.waits || form.yields || is<CaptureSlot>(entry.role) || isResult(entry)) origins.replace(node, 1);
             for (let edge = selected.loans.firstFrom(node); edge !== 0; edge = selected.loans.nextFrom(edge)) {
                 if (selected.loans.edge(edge - 1).to >= nodes.outside) origins.replace(node, 1);
@@ -130,6 +132,7 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
 // physical payload of an identity object can itself need backing even
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
+    readonly addressed: Addressed;
     readonly uses: StorageUses;
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;
@@ -141,7 +144,8 @@ export class ShapeTable {
         this.uses = storage(program, selected);
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
-        lastingRows(program, selected, flags);
+        this.addressed = new Addressed(program, selected);
+        lastingRows(program, selected, flags, this.addressed);
         let pending: Measure[] = [];
         let sizes = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -157,6 +161,8 @@ export class ShapeTable {
             const kind = program.types.kind(type);
             if (ownStruct(program, type) || kind.same(kindUnion) || kind.same(kindArray)) measure(program, type, flags, sizes, pending);
         }
+        // Size-based indirection would break the physical stride.
+        for (const id of this.addressed.inline) if (flags.at(id) === 2) flags.replace(id, 0);
         selected.contents.owned().spread(platform);
         this.platformEnd = move(platform);
         this.placement = move(flags);

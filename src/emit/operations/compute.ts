@@ -1,3 +1,4 @@
+import type { ClassLayout } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
 import { wholeSlot } from "@core/bodies/fillers";
 import type { Place, PlaceId, Operand } from "@core/storage/place";
@@ -45,6 +46,10 @@ export function compute(shapes: Shapes, rows: Body, row: Operation, copies: Map<
         if (op === null || left === null || right === null) return null;
         let comparisonValue = new Binary(move(left), op, move(right), null);
         const subject = row.subject;
+        if ((op === "same" || op === "different") && is<Id<Place>>(row.left)) {
+            const type: borrow<ClassLayout | null> = shapes.program.classLayout(rows.place(row.left).type);
+            comparisonValue.pointerIdentity = type !== null && (type.form.runtime ?? "") === "pointer.Pointer";
+        }
         comparisonValue.position = is<PlainSubject>(subject) && subject.same(comparePosition);
         comparisonValue.text = is<PlainSubject>(subject) && subject.same(compareText);
         return new Assign(row.result.position, move(comparisonValue));
