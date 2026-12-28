@@ -4,7 +4,7 @@ import type { Body } from "@core/bodies/body";
 import { Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { Test } from "@core/operations/compute";
-import { BreakExit, ContinueExit, Leave, Loop, Protect } from "@core/operations/control";
+import { Advance, BreakExit, ContinueExit, Element, Leave, Loop, Protect } from "@core/operations/control";
 import { Edge, wayClosed, wayLeft } from "@core/bodies/edge";
 import type { Outline } from "@program/rows/outline";
 import type { Constant } from "@core/storage/constant";
@@ -62,6 +62,12 @@ export class Spaces {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             if (is<Call>(operation) && !code.completes(id)) endless = true;
+            // §34.10. An exit from the loop can empty the owner while
+            // another path borrows it again on the next iteration.
+            if (is<Advance>(operation) && is<Element>(operation.item)) {
+                const row = code.body.slot(operation.source);
+                if (row.content.owned() && source.manual(row.type)) this.requireCell(operation.source);
+            }
             if (is<Test>(operation)) this.tested(source, operation.place);
             if (is<Move>(operation)) this.part(code.body, operation.place);
             this.absence(source, operation);
