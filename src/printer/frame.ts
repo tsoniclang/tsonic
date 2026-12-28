@@ -152,14 +152,11 @@ export function printDriver(out: mut<Writer>, row: Driver): void {
     out.text("    pub(super) fn stop(ticket: u64) -> Result<(), Failure> {\n        ");
     driverResult(out, row.entries.stop, "(ticket)");
     out.text("\n    }\n");
-    out.text("    pub(super) fn run(offer: impl Fn(&Failure, bool) -> Result<bool, Failure> + 'static) -> Result<i32, Failure> {\n");
-    out.text("        let listener = ");
-    out.text(row.offer);
-    out.text("::new(offer);\n        ");
-    driverResult(out, row.entries.run, "(listener)");
-    out.text("\\n    }\\n");
+    out.text("    pub(super) fn run() -> Result<i32, Failure> {\n        ");
+    driverResult(out, row.entries.run, "()");
+    out.text("\n    }\n");
     if (out.driver) application(out);
-    out.text("}\\n");
+    out.text("}\n");
 }
 
 // The common loop is itself an executor-local owner. It exists before
@@ -177,8 +174,7 @@ function application(out: mut<Writer>): void {
     out.text("    fn report(error: &Failure) { let _ = writeln!(std::io::stderr(), \"{}\", error); }\n");
     out.text("    pub(super) fn application(entry: impl Future<Output = Delivery<()>> + 'static) -> ExitCode {\n");
     out.text("        ENDS.set(Some(Vec::new()));\n");
-    out.text("        let result = enter(entry, Ok, Ok, true, false).and_then(|_| run(|error, _| {\n");
-    out.text("            report(error);\n            Ok(false)\n        }));\n");
+    out.text("        let result = enter(entry, Ok, Ok, true, false).and_then(|_| run());\n");
     out.text("        let mut status = match result { Ok(code) => ExitCode::from(code as u8),\n");
     out.text("            Err(error) => { report(&error); ExitCode::FAILURE }\n        };\n");
     out.text("        while let Some(end) = ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.pop(), None => None }) {\n");

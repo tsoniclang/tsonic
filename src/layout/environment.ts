@@ -70,7 +70,6 @@ export class Environments {
     driver(this: mut<Environments>, program: Program, selected: Selection, plan: ExecutorPlan): void {
         this.include(program, selected, plan.resumeType);
         this.include(program, selected, plan.endType);
-        this.include(program, selected, plan.offerType);
     }
 
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId): void {
