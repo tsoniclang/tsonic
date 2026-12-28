@@ -3,7 +3,7 @@
 // Design: LLD 07 section 4, LLD 06 section 6.
 import { Answer, OmittedInput } from "@command/project/answer";
 import { Question } from "@command/project/question";
-import { DescribedFunction, DescribedModule, DescribedOmission, Descriptions, NotFound, Reader } from "../libraries/describe";
+import { DescribedFunction, DescribedHandle, DescribedModule, DescribedOmission, Descriptions, NotFound, Reader } from "../libraries/describe";
 import { Installation } from "../libraries/find";
 import { requirements } from "../libraries/requirements";
 import { has } from "../libraries/homes";
@@ -53,7 +53,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
 function module(row: DescribedModule, answer: mut<Answer>): void {
     answer.module(row.instance, row.module, row.module, row.identity.content);
     for (const entry of row.handles) {
-        const handle = entry.value;
+        const handle: borrow<DescribedHandle> = entry.value;
         const id = handle.link.id;
         const native = `${row.module}.${handle.link.name}`;
         answer.type(id, handle.name, native, `export declare class ${handle.name}`);

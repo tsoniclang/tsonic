@@ -260,7 +260,7 @@ function handleOf(home: DocModule, name: string): borrow<DocStruct | null, home>
     for (const row of home.functions) if (row.name === name) return null;
     let found: uint32 | null = null;
     for (let i: uint32 = 0; i < home.structs.count; i += 1) {
-        const row = home.structs[i];
+        const row: borrow<DocStruct> = home.structs[i];
         if (row.name !== name) continue;
         if (found !== null || row.fields.count !== 0 || row.parameters.count !== 0 || !row.movable || !row.deinitable) return null;
         found = i;

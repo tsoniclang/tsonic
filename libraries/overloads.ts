@@ -1,7 +1,7 @@
 // What one overload of Mojo is in Tsonic: a function for each number of inputs and each type of numbers, or the reason why it has none.
 // Not here: which modules and names are read (`describe`), the form of a single type (`forms`).
 // Design: LLD 06 sections 5 and 14.
-import { DocFunction, DocParameter } from "./document";
+import { DocFunction, DocInput, DocParameter } from "./document";
 import { Omission, floats, inputForm, resultForm, wholeNumbers } from "./forms";
 import { freeName } from "./homes";
 import { TypeText, typeText } from "./signatures";
@@ -53,7 +53,7 @@ function paths(row: DocFunction, standard: boolean, count: uint32): boolean {
         if (!pathBound(parameter, standard)) return false;
         let seen = false;
         for (let i: uint32 = 0; i < count; i += 1) {
-            const input = row.inputs[i];
+            const input: borrow<DocInput> = row.inputs[i];
             if (input.type !== parameter.name) continue;
             if (input.convention !== "imm") return false;
             seen = true;
@@ -96,7 +96,7 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
     let conversions: string[] = [];
     let changes: boolean[] = [];
     for (let position: uint32 = 0; position < count; position += 1) {
-        const input = row.inputs[position];
+        const input: borrow<DocInput> = row.inputs[position];
         if (position === 0 && !call.owner.isEmpty) {
             const name = freeName(call.owner);
             const mode = input.convention;
