@@ -589,6 +589,10 @@ At a completed call, project each bound of the callable in the receiver and call
 
 ## [9. Bounds of numeric types](details/05-numeric-bounds.md#9-bounds-of-numeric-types)
 
+Use [finite coverage](details/05-numeric-bounds.md#coverage-of-an-open-call)
+for ordinary overloads over scalar alternatives. Numeric operators and
+literal conversion still require their normal domains.
+
 ### Closed aliases of a library
 
 After the headers are complete, publish an exported type alias of a library root when its target is a closed type. An alias that [leads to an AST](22-ast.md#7-where-an-ast-can-be) stays available to Tsonic imports only. Use the resolved export, including a renamed or forwarded export. Keep the root, exported spelling, closed type and written origin. A type parameter still awaiting substitution gives no closed alias. An alias neither creates a new type nor causes an instance to be reached. The same closed type can have several names. Selection and native spelling follow [part 24](24-native-targets.md#15-public-type-names).

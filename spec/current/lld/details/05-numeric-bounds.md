@@ -4,15 +4,15 @@
 
 [GENERICS.md](../../GENERICS.md#bounds-of-numeric-types) has the rules. This section says who keeps which fact.
 
-**The set.** `types/builtins/open-numbers` has `NumberSet`, one bit for each of the fourteen numeric types in the order of the rules. `types/formation/bounds` keeps one for a parameter, beside its claims and its shape. A set contains another one if it has all its bits. The first bit that is set is the first member that a finding names.
+**The set.** `types/builtins/open-numbers` has `ScalarSet`, one bit for each of the fourteen numeric types in catalog order, then boolean and string. Use one bit set throughout, taking the numeric subset for arithmetic. `types/formation/bounds` keeps one for a parameter, beside its claims and its shape. A set contains another one if it has all its bits. The first bit that is set is the first member that a finding names.
 
-**Forming it.** In the bound of a type parameter, and in an entry of [`typefn<[…]>`](../../GENERICS.md#bounds-for-the-arguments-of-a-type-constructor), the parser takes `|` after a type. `signatures/inputs/kinds` lets a union and an alias pass. `signatures/inputs/numeric-bounds` reads the sets before any type is formed: a union of at least two numeric types that is the only bound of its parameter. The layouts come later and have to know that such a parameter has no loan inside (`signatures/inputs/loan-contents`, `signatures/inputs/origins`), and no type can be formed without the layouts. So it expands the aliases itself, over the written types. For each alias it has a frame with the node of the arguments and the frame in which they stand. A type parameter for a type constructor, as in `F<X>`, is followed to the name that was given for it. The order of the aliases (`names/resolution/type-order`) shows one that names itself, and nothing is expanded there. `signatures/contracts/contracts` collects the claims later. It leaves a parameter with a set alone, takes a record as a shape and an interface as a claim, and reports every other union as KIND01, also one of numeric types that stands beside another bound.
+**Forming it.** In the bound of a type parameter, and in an entry of [`typefn<[…]>`](../../GENERICS.md#bounds-for-the-arguments-of-a-type-constructor), the parser takes `|` after a type. `signatures/inputs/kinds` lets a union and an alias pass. `signatures/inputs/numeric-bounds` reads the sets before any type is formed: a union of at least two permitted scalar types that is the only bound of its parameter. The layouts come later and have to know that such a parameter has no loan inside (`signatures/inputs/loan-contents`, `signatures/inputs/origins`), and no type can be formed without the layouts. So it expands the aliases itself, over the written types. For each alias it has a frame with the node of the arguments and the frame in which they stand. A type parameter for a type constructor, as in `F<X>`, is followed to the name that was given for it. The order of the aliases (`names/resolution/type-order`) shows one that names itself, and nothing is expanded there. `signatures/contracts/contracts` collects the claims later. It leaves a parameter with a set alone, takes a record as a shape and an interface as a claim, and reports every other union as KIND01, also one of numeric types that stands beside another bound.
 
 **Checking an application.** A written application, a call and a construction ask the same question: is the argument a member, or a parameter whose set is contained? Otherwise it is BOUND01 at the argument, related to the bound. `signatures/contracts/interfaces` compares the set of a method with the one of its requirement, and `signatures/relations/form` compares two forms of a module.
 
 **What else follows from the set.** A parameter with a set can be copied implicitly, has no cleanup, can be sent and shared, and has no loan inside. These answers come from the same functions that give them for other types, so no caller asks for a set to find them out.
 
-**Operations.** Typing asks each member whether it has the operator, and stores one `OpenOperation { form, type, checked }`. `form` is the operator, the relation, or the numeric type that a conversion goes to. `type` is the parameter. Core has one operation for all of them, `OpenCompute`. Substitution replaces it with the ordinary operation of the closed type, through the one function `OpenOperation.close`. A union of two parameters or of a parameter and a closed type never gets there, because both operands need the same type.
+**Operations.** Typing asks each member whether it has the operator, and stores one `OpenOperation { form, type }`. `form` is the operator, the relation, or the numeric type that a conversion goes to. `type` is the parameter. Core has one operation for all of them, `OpenCompute`. Substitution replaces it with the ordinary operation of the closed type, through the one function `OpenOperation.close`. A union of two parameters or of a parameter and a closed type never gets there, because both operands need the same type.
 
 **Failure.** `fails` in a definition is the answer for unknown operands, joined over all members. Only a known count of a shift is used. `instances/checks` asks again with the closed operation and with what the instance knows about its operands, and clears the field if it cannot fail. It never sets it.
 
@@ -46,3 +46,34 @@ half(float32(3));                                                       // Arith
 **In a `switch`.** The members of the set are the arms of `T` ([part 20](../20-records-and-patterns.md#a-switch)).
 
 **No target sees it.** `OpenCompute` and `OpenNumber` are closed before an instance is verified. One that is left is an error of the compiler.
+
+### Coverage of an open call
+
+An overload use can be proved by a finite scalar domain. Resolve the
+lexical family and infer any ordinary equations first. For each remaining
+finite parameter, use its distinct admissible members in declaration
+order. Repeated occurrences share a choice. Independent parameters range
+over the product of their sets. Preserve all equalities established by
+inference and intersect with facts on the current path. In particular
+`f(x, x)` for a single K never requires a mixed pair.
+
+For each reachable combination apply normal applicability and specificity.
+Demand one winner. Reject a gap or tie at the open call even in an unused
+template. Report the first failing substitution and related candidates.
+Require one expressible open result, including passing mode, receiver
+rights, argument transfers, origins and outstanding duties. Join possible
+failure, retention, callback and thread effects under the ordinary open
+call rules. Reject incompatible transfers or origins. A function with a
+weaker bound cannot borrow a stronger assumption from a caller.
+
+Reuse identical candidate sets and existing trial results. Partition by
+the discriminating arguments only, count trials under the ordinary limit
+and diagnose exhaustion. At closure specialize exactly the recorded
+winner, recheck the closed signature and retain its actual effects. No
+dispatch table, dynamic type test or boxing is emitted.
+
+Test `describe(x: string)` and `describe(x: boolean)` returning the same
+type with `T extends string | boolean`. A call on T selects just one body
+in each instance. Remove one overload, introduce a tie, vary the mode or
+substitute an actual union to obtain refusals. Repeat with an alias and
+an unrelated user package. There is no distinguished hash operation.

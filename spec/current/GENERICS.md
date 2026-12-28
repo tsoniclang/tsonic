@@ -60,7 +60,17 @@ function sum<T extends int32 | float64>(values: Slice<T>): T {
 }
 ```
 
-A bound can be a union of at least two different numeric types. Expand aliases
+The numeric rule is a case of a finite scalar bound. Write at least two
+distinct alternatives from the fourteen numeric types, `boolean` and
+`string`. A single application admits exactly one of the alternatives.
+A stored union of them is a different type. No runtime tag is added.
+Apply literal, numeric conversion and operator rules only where all
+members support them. An integer literal cannot be a generic string
+or boolean. An admitted set proves Plain only if each member is Plain.
+[Part 5](lld/details/05-numeric-bounds.md#coverage-of-an-open-call)
+owns overload coverage and the diagnostic for an incomplete set.
+
+Expand aliases
 and remove equal members first. What is a bound by shape or an interface after
 that stays one. Every other union as a bound is an error, and so is such a
 union together with another bound (KIND01). A bound has no parentheses.
@@ -85,7 +95,7 @@ union together with another bound (KIND01). A bound has no parentheses.
    `1.0` are not. The count of a shift is not beside a `T` in this sense: it
    is a `uint32`. With `T extends int8 | int16`, `x << 1` is right and `x << 8`
    is refused. A value that has a type already, such as `int32(1)`, is no `T`.
-5. `D(x)` is allowed for every numeric type `D`. `T(x)` does not exist. A `T`
+5. For a wholly numeric set `D(x)` is allowed for every numeric type `D`. `T(x)` does not exist. A `T`
    does not become a value of the union of its members.
 6. `is<A>(x)` is answered in the instance and gives an `x` of type `T` no other
    type. If the type of `x` is a union that has a `T` in it, such as
@@ -232,7 +242,7 @@ interface Scale<F extends typefn<[int32 | float64]>> { }
 
 - `typefn<[Ordered, _]>` is a bound with one entry for each argument. An entry
   is an interface, a shape or a capability, several of these with `&`, or a
-  union of [numeric types](#bounds-of-numeric-types). `_` is an entry without
+  union of [scalar alternatives](#bounds-of-numeric-types). `_` is an entry without
   a bound. If no entry has one, the form is `typefn<N>`, and
   `typefn<[_]>` is KIND01, as are an empty list, `comptime` and `typefn` in
   an entry, and one that names a type parameter or `this`. An entry is about

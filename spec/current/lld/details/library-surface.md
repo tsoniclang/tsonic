@@ -187,6 +187,11 @@ integer types as a bound. Use exact equality with hash consistency.
 The library rejects a key outside this bound by ordinary generics.
 
 ```ts
+type Integers = int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128;
+type Key = string | boolean | Integers;
+function hash(text: string): uint32;
+function hash(bit: boolean): uint32;
+function hash<I extends Integers>(value: I): uint32;
 type Entry<K, V> = { key: borrow<K>, value: borrow<V> };
 class Map<K extends Key, V> {
     constructor();
@@ -213,6 +218,24 @@ class Set<K extends Key> {
     [operators.iterate](this: Set<K>): origins<Keys<K>, this>;
 }
 ```
+
+Use [finite overload coverage](05-numeric-bounds.md#coverage-of-an-open-call)
+in `collections/buckets.ts` for `hash(key)`. Check equality with `===`
+on two operands of the same K. Hash a string by iterating scalar values
+once, without constructing encoded bytes. Hash false and true as separate
+integer inputs. For integers select a width-specific body and mix each
+32-bit limb in order from low to high, including all four limbs of a
+128-bit input. Use unsigned conversions at the original width before
+shifting. No shift by the width, narrowing before extraction, dynamic
+type switch or wrapper allocation. The chosen hash must be constant for
+equal keys in the same table. Compare keys after any hash match.
+
+For `Map<Point,V>`, a float, an unconstrained parameter or an actual
+union, give BOUND01 with the exact allowed alternatives at the argument.
+Use the bound declaration's explanatory text to suggest extracting a
+text or integer key from a record. This hint is package documentation,
+never a test for a type called Map. A second package implements the
+same three overloads and the same key bound without registration.
 
 Each cursor stores a read loan `source`. Its `[operators.next]` takes
 an exclusive receiver and gives `origins<Entry<K,V> | null, this.source>`
