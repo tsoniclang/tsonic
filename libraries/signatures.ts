@@ -344,7 +344,8 @@ function genericParameters(source: Assembly, method: uint32, count: uint32): str
         for (let i: uint32 = 1; i <= doc.count(44); i += 1) {
             if (doc.get(44, i, 0) === row) constraints += 1;
         }
-        if (constraints !== (plain ? 1 : 0)) throw new Error("Generic constraint requires a closed proof");
+        const expected: uint32 = plain ? 1 : 0;
+        if (constraints !== expected) throw new Error("Generic constraint requires a closed proof");
         names.add(`M${doc.get(42, row, 0)}` + (plain ? " extends Plain" : ""));
     }
     if (names.count !== count) { throw new Error("Invalid generic arity"); }
