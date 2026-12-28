@@ -2,71 +2,32 @@
 
 ## 1. Language operations
 
-Use the [common catalogue](../common/contracts/floor.json) and the
-[common design](../common/LLD.md). For a built-in operation use its checked
-language form directly. No provider function, external rule or Rust export
-is necessary for an operation the compiler already supplies.
+Use the [common catalogue](../common/contracts/floor.json). A built-in
+operation is already available to every ets program. Its checks belong
+in the shared suite. Do not add a target supplier or duplicate case.
 
-| Operation | Form | Executable case |
-| --- | --- | --- |
-| new, reserve, push | Empty list, `reserve(total)`, `add` with transfer | `test/storage.ts` checks count, order, a smaller reservation and the last end of each owner. |
-| pop | Remove the last element by checked index. Use index zero when empty to get the ordinary failed bound. | A stored null succeeds. A subsequent empty removal fails without changing the count. |
-| view | `slice(start, end)` lends the half-open range. | Read a middle range and an empty ending range. Reject reversed and long ranges. |
-| replace | Exchange one checked place with a staged value. | Observe the old owner before its end and the new owner in the original place. |
-| equal | Native language equality for keys | Compare equal text from different constructions, distinct normalization, integers and both truth values. |
-| step | Read `position.code` and advance with `position.next()` on the original text. | `test/positions.ts` checks end, embedded zero, one four-byte scalar and a combining mark. |
-| part | `text.slice(first, last)` | Check an empty suffix, a middle range, reversed bounds and a position from another text. |
-| load, store | `Atomic<T>` operations | `test/sharing.ts` checks updates through two references to the same cell and the Boolean domain. |
-| newMutex, lock, unlock | `new Mutex<T>`, `using` and implicit release | Check the first value, visibility after ordinary and failing exits, refusal of reentry and reacquisition. |
+## 2. Shared operations
 
-Each case is an ets application with a `main` and no native test driver.
-Build it with the Mojo target and run its output. Check reservation in
-the output too, since a source program cannot observe the capacity.
-The catalogue check alone does not test the implementation.
+The shared code owns text building, key equality, hashing policy, file
+traversal, path validation, encoding and decoding. The private provider
+depends on the same version of `@tsonic/common` as its caller.
 
-## 2. Keys, words and shared changes
+## 3. File services
 
-Use the same hash and key equality at insertion and lookup. Colliding
-hashes still need the equality check. Exercise distinct equal strings and
-unequal normalizations through the same table in `test/storage.ts`.
-Keep the target's hash private. Do not introduce a second user hash.
+`src/fs.ts` exposes the required native services of [the private Rust
+package](../host/LLD.md). Resolve each checked signature independently.
+Keep one ordinary provider at the platform boundary. The Rust side owns
+the implementation. Do not retry, interpret messages or turn an error
+into an absent value here. The shared client alone chooses where
+NotFound means absence.
 
-The common scalar builder can run unchanged in Mojo. It checks
-`string.fromCode` before changing its parts. Finish transfers the owner.
-Check an empty finish and invalid input between valid appends. The
-language atomic comparison returns the value found on both paths.
-Check evaluation order, failure of the last input before any exchange,
-success, mismatch, unchanged replacement and the Boolean domain in
-`test/sharing.ts`. A separate load followed by a store would lose a race.
-
-## 3. File bindings
-
-The package pins the same `@tsonic/common` version as its caller. Read
-the [operation contracts](../common/contracts/fs.json) in their declared
-order. Keep `src/fs.ts` as the blocking entry. Use the Mojo standard
-library's `std.os.path.exists` for `pathExists`. The native reader must
-verify a nonthrowing path query for text. No failure of a different
-operation is mapped to a Boolean by this rule.
-
-For `rename` use the checked [Rust export](../host/LLD.md#2-filesystem-rename).
-`tsonic_host_fs_rename_v1` returns zero on success. The generated caller
-passes a nonzero status and the original source place to `src/host-status.ts`
-on failure. That checked ets function returns the same private report as
-`common:failure.makeReport`. The operation does not return native text.
-
-Take the high word of the unsigned status. Bit 31 marks a missing code.
-On the remaining 31 bits, values 1 through 14 mean NotFound, NotDirectory,
-PermissionDenied, AlreadyExists, IsDirectory, DirectoryNotEmpty, InvalidInput,
-ReadOnlyFilesystem, CrossesDevices, TooManyLinks, Busy, NameTooLong, NoSpace
-and Other, respectively. All unrecognized kinds also mean Other. Convert
-the low word to a signed 32-bit value only when the code is present. These
-are fixed protocol numbers. Never cast an enum ordinal across the boundary.
-
-Make one owned `HostFailure`. Call the common `failureText` before constructing
-the report. Preserve the supplied place and the false initial offered bit.
-Keep the same detail for the language error. Check a present zero, both
-signed limits, an unknown kind, absent code, a plain error and two successive
-observations in `test/host-status.ts`. No file call is needed for those cases.
+The generated caller checks the unsigned status first, then calls the
+common service decoder with a nonzero status and the original source
+place. Both service consumers use one definition for the numbers,
+missing-code flag and construction of the host failure. A success
+admits only a result of the [declared shape](../host/LLD.md#5-complete-results).
+The common decoder owns byte validation. No target-specific copy of
+either wire format or its cases belongs here.
 
 ## 4. Local filesystem operations
 
@@ -81,87 +42,35 @@ the message, read process error state later or invent an integer.
 
 * Open `std.io.file` handles in binary read, write or append mode. Read all
   bytes or write the whole borrowed span. A finally block consumes the
-  handle with one close, including on failure. An open that fails yields
-  no handle. Encode a write of text once as UTF-8.
-* Read text by passing the single completed byte result and the validated
-  encoding to `common:buffer.decodeBytes`.
-* For `copyContents` call the selected Rust operation. Both files must be
-  open before comparing their identities and truncating the target. No
-  path check before a separate open can establish that they differ.
-* For `makeFolder` without parents call `mkdir` once, even if the name
-  exists. With parents, collect missing components using `dirname`,
-  then create in ancestor order. Tolerate an intervening creation only
-  for an existing directory. Return the first name actually created.
-* For `makeTemporary` choose a starting offset in the six-character
-  alphanumeric space. Try exclusive `mkdir` with private mode 0700.
-  Only a name collision advances to another suffix. Never return an
-  existing directory. Exhaustion propagates the final collision.
-* Use `realpath` for canonical names, `symlink(target, path)` and
-  `link(path, destination)` for links, `unlink` for files and `rmdir`
-  for empty directories. Preserve a relative link target verbatim.
-  Use the same checked enumeration for names alone and names with kinds.
-  Neither includes the two dot entries.
+  handle with one close, including on failure. A failed open yields none.
+  Keep a whole operation only while the platform offers it directly.
+* For `copyContents` use the Rust supplier. Compare identities of the
+  two opened files before truncation. Use the same handles for copying.
+* Use one exclusive `mkdir`. The public client handles parents, random
+  suffixes, mode selection and collisions. The primitive takes a path
+  and the requested mode. The exact common creation signature is open.
+* Use `realpath` for canonical names, `symlink` and `link` for links,
+  `unlink` for files and `rmdir` for empty directories. Leave non-native
+  combinations of operations and permissions to the shared client.
 
-Check empty files, binary zero, append, Unicode, identity by hard and
-symbolic link, a missing parent, repeated creation, a file in the chain,
-an occupied directory, two temporary names and an unresolved link.
+## 5. Metadata and clock
 
-## 5. Metadata and mutation through Rust
+Preserve the exact order and widths of the native metadata. Return
+the full observation. Never obtain a second one for a projected field.
+In `src/clock.ts` use `std.time.monotonic` in nanoseconds for all deadlines.
 
-Use the [service operations](../host/LLD.md#4-file-metadata-and-mutations)
-from `src/fs.ts`. Retain the common nominal identity of `DirectoryPage`.
-Keep the order and widths of all inputs and outputs. Select each export
-independently. The writer needs its checked transfer description before
-emitting any native call. Do not project a result from a failed response.
+## 6. Directory pages
 
-`statOptional` shares `statNumbers`. Only a non-required lookup with typed
-NotFound detail becomes null. Propagate NotDirectory, an unrelated failure
-and every required failure with the same report. The normal case returns
-the metadata unchanged. Keep the same host detail on rethrow.
+Use a single checked listing. The shared client takes names from that
+page when it does not need kinds. Never return text containing a
+substitution for an invalid name. It may identify a different file.
 
-Use `common:text/builder` for scalar assembly and `std.time.monotonic` for
-`now` in `src/clock.ts`. Convert the nanosecond count to its unsigned
-64-bit representation once. Use the same clock origin for all deadlines.
-Never use a calendar timestamp to measure a wait.
+## 7. Checks
 
-## 6. Shared tree traversal and complete file results
-
-The shared client supplies the operations to `common:fs/tree`. Keep all
-policy, traversal and conversion to a CopyEntry there. Provide a single
-`int64[8]` observation in the order specified by the [shared layout](../common/LLD.md#file-delivery-and-stat-layout).
-Keep both device and inode bits intact. Do not convert either identity through
-a floating-point value. Keep the same result type on the optional path.
-The client handles all task forms through its common worker submission.
-
-Use the [service result rules](../host/LLD.md#5-complete-results).
-Reject incomplete bytes, lengths beyond the remaining bytes, invalid
-kind bytes and invalid UTF-8 before handing out a page. In
-`src/file-results.ts` read every little-endian length before moving
-the cursor. Do not narrow until a comparison with the remaining length
-proves it fits. Build names and kinds from the same entry. Transfer
-the two lists once to `common:fs/types.DirectoryPage`. For a stored
-link the entire payload is its text. Never normalize or add a zero.
-Keep task submission above the blocking provider in the shared client.
-
-In `test/file-results.ts` exercise two entries in order, a multibyte
-name, an empty page, a short header, a name longer than the payload,
-a length that does not fit a list, an unknown kind byte and malformed
-text. Perform the status check before selecting either result reader.
-
-## 7. Exact observations and transfers
-
-The file name used in another operation must be the one the directory
-returned. A native list of already converted strings does not establish
-that invalid input bytes were rejected. Use `directoryPage` once for
-`listFolder`. Transfer the names via `takeNames`. The page releases the
-unused kinds. Do not decode a name with replacement characters, issue a
-second listing or silently skip an unrepresentable entry.
-
-In the floor cases distinguish absence from every expected value. Read
-a position code or map entry once. Fail on absence before comparing the
-present number. Check absence at the end position separately. Rethrow
-an unexpected failure by transferring the same error, including any
-detail and place. Neither a second lookup nor a copied error is needed.
+Run the common file and builtin cases on this target. Include failed
+open and close, invalid names, a missing file, links, identity through
+a link, millisecond and negative timestamps and repeated inspection of
+the same host error. No parallel target case is necessary.
 
 ## 8. Exact times
 
@@ -219,3 +128,13 @@ corresponding provider exists. Keep policies and state in common.
 Check argument order, present empty and absent variables, retained
 account fields, forbidden key bytes, missing users and the shared
 child cases with the completed group.
+
+## 10. Provider boundary
+
+Keep the platform operations that need a native call in this package.
+Transfer canonical status and directory decoding, fixed formats,
+file combinations and language cases to their shared owners. Keep
+an explicit declaration when the private service requires a concrete
+checked function as export or when the operation adapts a native type.
+The host selection must still cover every active consumer on either
+platform. Check the export set in the host test.
