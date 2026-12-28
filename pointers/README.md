@@ -39,8 +39,8 @@ export function example(): uint32 {
     const heap = new Heap<uint32>();
     let values = unsafe(() => new AllocatedList<uint32, Heap<uint32>>(heap));
     values.reserve(8);
-    values.add(20);
-    values.add(21);
+    values.push(20);
+    values.push(21);
     let tail: mut<Slice<uint32>> = values.slice(1);
     tail[0] += 1;
     const first = values.slice()[0];

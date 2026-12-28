@@ -22,7 +22,7 @@ one with its original count. A failed allocation leaves the owner intact.
 ## 2. Address and range
 
 Use the selected platform's one opaque `Pointer<T extends Plain>`.
-It has identity, implements ImplicitlyCopyable and permits neither
+It has identity, implements Copy and permits neither
 sending nor sharing across threads. Never expose a representation field
 or an integer constructor. The package exports that same type.
 
