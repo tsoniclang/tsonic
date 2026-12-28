@@ -1,6 +1,7 @@
 import { File, FileInfo, FileAccess, FileMode, FileOptions, FileShare, RandomAccess, UnixFileMode } from "System.IO";
 import { file as handle, Endpoint } from "./io";
-import { open as hostOpen, statFile as hostStatFile } from "service:fs";
+import { open as hostOpen } from "service:fs";
+import { statFile as hostStatFile } from "service:descriptor";
 
 export {
     statNumbers, removeFile, removeFolder, accessPath, changeOwner, changeTimes,
