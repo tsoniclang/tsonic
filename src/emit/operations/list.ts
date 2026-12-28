@@ -1,16 +1,13 @@
-import { Id } from "@base/identity/id";
+import type { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
-import type { BuiltInTarget, Call } from "@core/operations/call";
-import { kindArray, kindList, kindSlice } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { Bound, through } from "@core/operations/compute";
 import { Split } from "@core/operations/split";
 import type { OperationId } from "@core/operations/operation";
-import { is, type uint32, type mut } from "@platform/core";
+import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert,
-    builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import { Method, VerifiedAccess, Address, Load, Variable, Builtin, type Expression, TextValue } from "../../tree/expression.js";
 import { Evaluate, Pair } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -25,52 +22,6 @@ export function countOf(tree: mut<Tree>, value: Id<Expression>): Id<Expression> 
     count.append(value);
     const values = tree.expressions.run(count);
     return tree.expressions.add(new Builtin("tsonic_runtime::list::count", values, false));
-}
-
-export function listMethod(tree: mut<Tree>, program: Program, target: BuiltInTarget, args: IdList<Expression>, policy: uint32): Id<Expression> | null {
-    const op = target.operation;
-    const kind = program.types.kind(target.type);
-    if (op.same(builtCount) && (kind.same(kindList) || kind.same(kindSlice))) {
-        const value = args.at(0);
-        const length = tree.expressions.add(new Method(value, "len"));
-        return countOf(tree, length);
-    }
-    if (!kind.same(kindList)) return null;
-    if (!op.same(builtPop) && !(policy === 0 && op.same(builtClear))) return null;
-    const items = args.at(0);
-    return tree.expressions.add(new Method(items, op.same(builtPop) ? "pop" : "clear"));
-}
-
-export function listFunction(program: Program, code: Verified, row: Call, target: BuiltInTarget, policy: uint32): string | null {
-    const op = target.operation;
-    const kind = program.types.kind(target.type);
-    if (kind.same(kindList) || kind.same(kindArray) || kind.same(kindSlice)) {
-        if (op.same(builtExchange)) return "tsonic_runtime::list::exchange";
-        if (op.same(builtPart) || op.same(builtPartToChange)) {
-            const change = op.same(builtPartToChange);
-            if (row.inputs.count === 1) return change ? "tsonic_runtime::slice::whole_mut" : "tsonic_runtime::slice::whole";
-            if (row.inputs.count === 2) return change ? "tsonic_runtime::slice::from_mut" : "tsonic_runtime::slice::from";
-            return change ? "tsonic_runtime::slice::part_mut" : "tsonic_runtime::slice::part";
-        }
-    }
-    if (!kind.same(kindList)) return null;
-    if (op.same(builtAdd)) return "tsonic_runtime::list::add";
-    if (op.same(builtInsert)) return "tsonic_runtime::list::insert";
-    if (op.same(builtRemove)) return "tsonic_runtime::list::remove";
-    if (op.same(builtReserve)) return "tsonic_runtime::list::reserve";
-    if (op.same(builtAppend)) return "tsonic_runtime::list::spread_slice";
-    if (op.same(builtAppendOwned)) {
-        const last = code.body.taken(code.body.at(row.inputs, 2));
-        if (!is<Id<Slot>>(last)) return null;
-        const source = program.types.kind(code.body.slot(last).type);
-        return source.same(kindArray) ? "tsonic_runtime::list::spread_array" : "tsonic_runtime::list::spread_list";
-    }
-    if (policy === 2 && op.same(builtClear)) return "tsonic_runtime::list::clear_try";
-    if (policy !== 0 && op.same(builtClear)) return "tsonic_runtime::list::clear_releasing";
-    if (policy === 2 && op.same(builtResize)) return "tsonic_runtime::list::resize_try";
-    if (policy !== 0 && op.same(builtResize)) return "tsonic_runtime::list::resize_releasing";
-    if (op.same(builtResize)) return "tsonic_runtime::list::resize";
-    return null;
 }
 
 export function bound(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Evaluate | null {

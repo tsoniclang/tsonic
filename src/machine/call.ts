@@ -1,10 +1,11 @@
 import type { Layout } from "../layout/layout.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor } from "./driver.js";
-import type { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
+import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
-import { Append, cloneOf, ErrorAction, NativeError, ListAction, MachineTarget, Pop, Resize } from "@core/operations/machine";
+import { Append, AppendOwned, cloneOf, ErrorAction, NativeError, ListAction, MachineTarget, Pop, Resize } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -33,7 +34,19 @@ function lower(program: Program, ending: Ending, target: MachineTarget, id: Oper
     const carrier = program.types.carrier(target.type);
     const type = carrier === null ? (is<ListAction>(op) ? program.types.argument(target.type, 0) : target.type) : carrier.element;
     const policy: uint32 = layout.ends(type) && !layout.drops(program, type) ? (layout.releasing.throws(type) ? 2 : 1) : 0;
-    const element = new Element(carrier, program.types.kind(type), pointerClass(program, type), policy, policy !== 0 && layout.releaseExecutor(type) !== null);
+    // AppendOwned distinguishes the supplying array from a supplying list.
+    // Other typed operations select their representation by element.
+    let kind = program.types.kind(type);
+    if (is<ListAction>(op) && is<AppendOwned>(op.action)) {
+        const body = ending.code.body;
+        const call = body.row(id).operation;
+        if (!is<Call>(call)) return null;
+        const source = body.taken(body.at(call.inputs, 2));
+        if (!is<Id<Slot>>(source)) return null;
+        kind = program.types.kind(body.slot(source).type);
+    }
+    const executor = policy !== 0 && layout.releaseExecutor(type) !== null;
+    const element = new Element(carrier, kind, pointerClass(program, type), policy, executor);
     const place = placeText(program, ending.code.body.row(id).origin);
     return instruction(target, inputs, element, place, growth);
 }

@@ -4,6 +4,7 @@ import {
     ListAction, Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve,
     SliceAction, PartToChange, ScalarUnit, CharCode, Code8, FromCode, ErrorAction, NativeError
 } from "@core/operations/machine";
+import { kindArray } from "@types/domains/domains";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { endCall, endTail } from "../printer/step.js";
 import { order } from "../emit/values/shared.js";
@@ -107,6 +108,14 @@ function shrink(out: mut<Writer>, row: Instruction): void {
 
 function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boolean): void {
     const clone = row.growth;
+    if (clone === null && !row.element.executor) {
+        const policy = row.element.policy;
+        out.text("tsonic_runtime::list::");
+        out.text(policy === 2 ? "resize_try" : policy === 1 ? "resize_releasing" : "resize");
+        argumentsTo(out, tree, row, false);
+        if (policy === 2 && propagate) out.text("?");
+        return;
+    }
     const fallible = row.element.policy === 2 || (clone !== null && clone.fails);
     out.text("{ let (ts0_items, ts0_n, ts0_value) = ");
     argumentsTo(out, tree, row, false);
@@ -116,7 +125,7 @@ function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boole
     shrink(out, row);
     out.text(" } } else { tsonic_runtime::list::reserve(ts0_items, ts0_n); while ts0_items.len() < ts0_n as usize { ");
     out.text("let ts0_next = ");
-    if (clone === null) out.text("*ts0_value");
+    if (clone === null) out.text("(*ts0_value).clone()");
     else {
         if (clone.fails) out.text("match ");
         routinePath(out, clone.routine);
@@ -151,7 +160,9 @@ function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, pr
     if (is<Push>(a)) out.text("tsonic_runtime::list::add");
     else if (is<Insert>(a)) out.text("tsonic_runtime::list::insert");
     else if (is<Append>(a)) out.text("tsonic_runtime::list::spread_slice");
-    else if (is<AppendOwned>(a)) out.text("tsonic_runtime::list::spread_list");
+    else if (is<AppendOwned>(a)) {
+        out.text(row.element.kind.same(kindArray) ? "tsonic_runtime::list::spread_array" : "tsonic_runtime::list::spread_list");
+    }
     else if (is<Remove>(a)) out.text("tsonic_runtime::list::remove");
     else if (is<Swap>(a)) out.text("tsonic_runtime::list::exchange");
     else if (is<Clear>(a)) {

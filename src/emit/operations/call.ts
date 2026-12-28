@@ -19,12 +19,12 @@ import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtFound, builtStart, builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
+import { builtFound, builtStart, builtByteCount, builtIsEmpty, builtContains, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction, textMethod, walkMethod } from "../values/text.js";
 import { mapFunction } from "./map.js";
-import { listFunction, listMethod, sliceBase } from "./list.js";
+import { sliceBase } from "./list.js";
 import { builtRegExp, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
@@ -152,8 +152,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
             const slot = code.body.slot(input);
-            if (i === 0 && ((is<BuiltInTarget>(target) && (target.operation.same(builtPart) || target.operation.same(builtPartToChange))) ||
-                (is<MachineTarget>(target) && is<SliceAction>(target.operation)))) {
+            if (i === 0 && is<MachineTarget>(target) && is<SliceAction>(target.operation)) {
                 args.append(sliceBase(tree, program, slot, value));
             } else if (!waits && frame.uses.walks.source(input) === null && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.dereference(value);
@@ -239,8 +238,8 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         const slot = row.result;
         if (slot === null) return new Evaluate(call);
         const op = target.operation;
-        if (op.same(builtPop) || op.same(builtGet) || op.same(builtTake) || op.same(builtReplace)) {
-            const element = program.types.argument(target.type, op.same(builtPop) ? 0 : 1);
+        if (op.same(builtGet) || op.same(builtTake) || op.same(builtReplace)) {
+            const element = program.types.argument(target.type, 1);
             const output = code.body.slot(slot).type;
             return new Assign(frame.name(slot), lift(tree, new Forms(program, frame.layout), element, output, call));
         }
@@ -258,8 +257,6 @@ function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     const policy = ending.inputs.at(id.position);
     const atomic = atomicCall(tree, program, target, args);
     if (atomic !== null) return atomic;
-    const direct = listMethod(tree, program, target, args, policy);
-    if (direct !== null) return direct;
     const result = row.result;
     const step = walkMethod(tree, ending.frame, code, row, args);
     if (step !== null) return step;
@@ -270,8 +267,7 @@ function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     const path = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
     const text = result !== null && ending.frame.uses.measured(result.position) ? "tsonic_runtime::position::slice_byte_count" : path;
     const resource = text === null ? sharedFunction(target.operation, policy !== 0, policy === 2) : text;
-    const other = resource === null ? mapFunction(program, target, policy) : resource;
-    const name = other === null ? listFunction(program, code, row, target, policy) : other;
+    const name = resource === null ? mapFunction(program, target, policy) : resource;
     if (name === null) return null;
     const fails = target.operation.fails(row.inputs.count);
     if (fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));

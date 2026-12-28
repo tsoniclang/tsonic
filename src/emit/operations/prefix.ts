@@ -2,13 +2,13 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Direct, Arm, type Verified } from "@core/bodies/verified";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import { Copy, type Write } from "@core/operations/transfer";
 import type { Slot } from "@core/storage/slot";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { builtAdd, builtPart } from "@types/builtins/operations";
+import { ListAction, MachineTarget, Part, Push, SliceAction } from "@core/operations/machine";
 import type { Outline } from "@program/rows/outline";
 import type { Run } from "../../tree/run.js";
 import { kindChar, kindBoolean, kindIndex, kindList, kindUnion } from "@types/domains/domains";
@@ -40,9 +40,10 @@ function fixed(code: Verified, write: OperationId, outline: Outline, program: Pr
         const fill = code.body.row(row.step).operation;
         if (!is<Call>(fill) || row.canGive) continue;
         const target = fill.target;
-        if (!is<BuiltInTarget>(target)) return false;
-        if (target.operation.same(builtPart)) continue;
-        if (!target.operation.same(builtAdd) || code.fails(row.step) || row.sources.count !== 1) return false;
+        if (!is<MachineTarget>(target)) return false;
+        const op = target.operation;
+        if (is<SliceAction>(op) && is<Part>(op.action)) continue;
+        if (!is<ListAction>(op) || !is<Push>(op.action) || code.fails(row.step) || row.sources.count !== 1) return false;
     }
     return true;
 }
@@ -54,7 +55,9 @@ function scalarFills(tree: mut<Tree>, code: Verified, write: OperationId, next: 
         const fill = code.body.row(row.step).operation;
         if (!is<Call>(fill)) continue;
         const target = fill.target;
-        if (!is<BuiltInTarget>(target) || !target.operation.same(builtAdd)) continue;
+        if (!is<MachineTarget>(target)) continue;
+        const op = target.operation;
+        if (!is<ListAction>(op) || !is<Push>(op.action)) continue;
         const before = code.source(code.at(row.sources, 0));
         if (!is<Direct>(before)) throw new Error("Expected a straight list suffix");
         next.replace(before.step.position, row.step.position + 1);

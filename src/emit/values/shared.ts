@@ -1,4 +1,4 @@
-import { type BuiltIn, builtReplaceValue, builtShared, builtAtomic, builtMutex, builtLock, builtLoad, builtStore, builtCompareExchange, builtAtomicExchange, builtFetchAdd,
+import { type BuiltIn, builtShared, builtAtomic, builtMutex, builtLock, builtLoad, builtStore, builtCompareExchange, builtAtomicExchange, builtFetchAdd,
     builtUpgrade, builtWeaken } from "@types/builtins/operations";
 
 import { type MemoryOrder, relaxed, acquire, release, acquireRelease, sequential } from "@types/builtins/orders";
@@ -58,7 +58,6 @@ export function atomicCall(tree: mut<Tree>, program: Program, target: BuiltInTar
 }
 
 export function sharedFunction(op: BuiltIn, releasing: boolean, fails: boolean): string | null {
-    if (op.same(builtReplaceValue)) return "core::mem::replace";
     if (op.same(builtShared) && fails) return "tsonic_runtime::shared::new_try";
     if (op.same(builtShared)) return releasing ? "tsonic_runtime::shared::new_releasing" : "tsonic_runtime::shared::new";
     if (op.same(builtWeaken)) return "tsonic_runtime::shared::weaken";
