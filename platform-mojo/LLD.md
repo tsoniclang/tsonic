@@ -76,6 +76,27 @@ existing directories, hard and symbolic links, directories passed to
 unlink, nonempty directories passed to rmdir, denied operations, a
 failed directory change and both termination forms in child processes.
 
+### 3.1. Written declarations for paths and terminal detection
+
+Use shared parts 14 and 16 to bind the six free functions to their
+installed `std.os` names. Keep them local to the platform package.
+Do not change the facts of an ordinary import.
+
+In Mojo 1.3.0, `std/os/os.mojo` lines 384, 408, 448, 483 and 544
+accept path arguments through PathLike. Select the ordinary String
+form. The call uses a local path string and its C string view only
+during the synchronous operation. Nothing retains a pointer, writes
+to the input or calls back. Keep the IOError result path, one
+attempt and the public order for link arguments. Supply the mode
+explicitly to mkdir. Its Int projection is int64 on supported CPUs.
+
+The terminal inquiry at line 598 takes an Int by value, raises
+nothing, stores nothing and consumes no descriptor. The caller
+checks for a negative number before converting it to int64. A
+false answer needs no service request. These declarations make no
+cross-thread promise. Check a directory, both sorts of links,
+removal of a missing file and terminal and nonterminal descriptors.
+
 ## 4. Local runtime operations
 
 The checked `runtime` fact in part 16 §5 chooses the operation for any
