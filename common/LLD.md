@@ -1337,3 +1337,30 @@ CRC32 directly. Read Web stream, URL, timer and socket members on their
 handles. Test these calls through installed clients, including partial
 buffers, pending operations and errors. Keep native tests for the
 remaining ownership and event boundaries.
+
+### One declaration per JavaScript operation
+
+Keep all public choices in Tsonic. In host declarations use one
+signature per name. Only absence may add null or undefined to a
+type. Use the same rule for fields and callbacks.
+
+* The file system passes bytes for append and write. Encode the
+  text overload as UTF-8. The direct readdir returns names. A
+  separate host call sets withFileTypes and returns actual Dirent
+  handles. Validate a link type in Tsonic before passing a string.
+* Server.listen takes a numeric port and optional host. Use a
+  separate host operation for a socket path. Use one setPriority
+  declaration with an optional second number. Distinguish outgoing
+  HTTP requests and responses by separate conversion names.
+* Keep shell enablement separate from a shell path. Preserve false,
+  true, absent and an explicit path. For initgroups pass a name or an
+  id separately for each of the user and extra group. Zero is an id.
+* Use an explicit worker payload with a text field and a byte field
+  for registration, sends, receipts and initial data. A present string
+  denotes text, including empty text. Otherwise the payload contains
+  bytes, including empty bytes. Null payload means no data. Keep the
+  Node message and transfer list unchanged. Give each consumer an
+  independent byte range. Keep the listener alive through delivery.
+* Where a host class accepts distinct input types for one operation,
+  use separate named entries. For example send text and bytes through
+  separate WebSocket operations. Do not add an overload to the reader.
