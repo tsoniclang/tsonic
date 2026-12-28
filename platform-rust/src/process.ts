@@ -1,3 +1,4 @@
+import { getuid, geteuid, getgid, getegid } from "libc";
 import { args_os, current_exe, set_current_dir } from "std::env";
 import { abort, exit, id } from "std::process";
 import { parent_id } from "std::os::unix::process";
@@ -26,4 +27,9 @@ export function finishProgram(code: int32): never { return exit(code); }
 
 export function processNumber(parent: boolean): int32 {
     return int32(parent ? parent_id() : id());
+}
+
+export function identityNumber(user: boolean, effective: boolean): uint32 {
+    if (user) return effective ? unsafe(() => geteuid()) : unsafe(() => getuid());
+    return effective ? unsafe(() => getegid()) : unsafe(() => getgid());
 }

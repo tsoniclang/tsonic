@@ -19,8 +19,11 @@ memory.rules.json beside it. Both execute on the calling thread, retain
 nothing and invoke no callbacks. A list construction can fail. Fixed
 construction has the failure contract of an ordinary fixed array.
 
-Each target selects the private declaration by the resolved package instance,
-module and checked closed signature. Use the writer's existing list and
+Declare the runtime roles memory.list and memory.array respectively.
+Every package can supply these facts. Require the checked closed signature,
+bounds and caller conditions. Test a renamed binding and reject a weaker
+condition. Package and local names carry no authority.
+Use the writer's existing list and
 fixed-array layouts. Determine the element representation from T and the
 fixed extent from N. Pass no kind code, second copy of N or target layout
 through the package API. Neither operation needs a platform request.

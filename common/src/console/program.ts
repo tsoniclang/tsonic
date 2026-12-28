@@ -11,8 +11,6 @@ export function defaultState(): ConsoleState {
 
 export function traceText(message: string | null): string {
     const heading = message === null ? "Trace" : "Trace: " + message;
-    let lines: string[] = [heading];
-    const frames = stack();
-    for (const frame of frames) lines.add("    at " + frame);
-    return lines.join("\n");
+    const display = stack();
+    return display === "" ? heading : heading + "\n" + display;
 }

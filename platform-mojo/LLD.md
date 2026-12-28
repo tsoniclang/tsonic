@@ -58,3 +58,31 @@ For the joint run include an empty argument, quoted paths, both hosts,
 existing directories, hard and symbolic links, directories passed to
 unlink, nonempty directories passed to rmdir, denied operations, a
 failed directory change and both termination forms in child processes.
+
+## 4. Local runtime operations
+
+The checked `runtime` fact in part 16 §5 chooses the operation for any
+library. Keep the contract's modes, failure times and executor affinity.
+Each declaration has no body. There is no second scheduler.
+
+| Module and key | Result and responsibility |
+| --- | --- |
+| loop.slot | One Shared<T> per closed nominal T and executor. Call the owned factory only during first creation. Reject recursive initialization and roll back on failure. Never invoke a callback through the returned state. |
+| loop.idle | Count actual time spent waiting in the same monotonic nanoseconds as the executor. Never add overlapping waits. |
+| timer.start | Start one referenced or unreferenced alarm. Zero still yields. Closing cancels it. |
+| diagnostics.stack | Return the complete native stack display in one string. An empty display is valid. |
+| io.endpoint | One opaque shared identity, with revocation and outstanding registration lifetime under part 16. |
+| io.ready | Wait for one direction. Closing cancels the interest. Stale turns cannot deliver a result. |
+| io.reference | Change only whether the interest keeps the executor alive. |
+
+Use the processor's own stack. A backtrace of the Rust service would
+observe the wrong execution. The optional trace on a Mojo Error also
+is available only in some builds. Preserve the entire available text.
+
+Service endpoints carry a slot and a turn. Only an outstanding poll
+registration may borrow their descriptor. The generated provider owns
+the transfer of a service endpoint and its retirement. Never turn its
+slot into a RawFileDescriptor. The standard channels borrow process
+descriptors. Retiring a channel cancels its registrations without
+closing the process descriptor. Check descriptor reuse, retirement with
+a live read, cancellation and independent executors in the joint run.

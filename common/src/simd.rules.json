@@ -1,4 +1,10 @@
 {
+    "Packed": {"runtime": "simd.Packed", "category": "value", "device": true, "types": [{"takes": "any"}]},
+    "pack": {"runtime": "simd.pack", "device": true, "deviceRole": "uniform", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}], "types": [{"takes": "any"}]},
+    "snapshot": {"runtime": "simd.lanes", "device": true, "deviceRole": "uniform", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}], "types": [{"takes": "any"}]},
+    "loadPacked": {"runtime": "simd.load", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."}, "inputs": [{"escapes": "no"}, {}]},
+    "storePacked": {"runtime": "simd.store", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."}, "inputs": [{}, {"escapes": "no", "writes": ["contents", "none"]}, {}], "types": [{"takes": "any"}]},
+    "gatherPacked": {"runtime": "simd.gather", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Each position is within the slice."}, "inputs": [{"escapes": "no"}, {"escapes": "no"}]},
     "Vector.loadAt": {"requires": {"text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."}},
     "Vector.gatherAt": {"requires": {"text": "Each position must be within the source slice."}},
     "Vector.scatterAt": {"requires": {"text": "Each position must be within the destination slice."}},

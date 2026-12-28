@@ -1,0 +1,3 @@
+{
+    "stack": {"runtime": "diagnostics.stack", "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}
+}
