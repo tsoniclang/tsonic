@@ -3,7 +3,8 @@ import type { At } from "./device";
 import {
     NativeQueue, Limits, allQueues, deviceLimits, done, empty, firstQueue, newQueue, room, supports, upload, writeTo
 } from "./memory";
-import { each, eachPlane, eachSpace, run } from "./native";
+import { run } from "./native";
+import { automatic, validate } from "./launch";
 import { Mark, Steps, mark, after, record, replay } from "./schedule";
 import type { Grid } from "./shape";
 import { Staging, staging } from "./transfer";
@@ -89,18 +90,20 @@ export class Gpu implements ImplicitlyCopyable {
     }
 
     each(count: uint32, kernel: (at: At) => void): void {
-        each(this.native, count, kernel);
+        this.eachSpace(count, 1, 1, kernel);
     }
 
     eachPlane(width: uint32, height: uint32, kernel: (at: At) => void): void {
-        eachPlane(this.native, width, height, kernel);
+        this.eachSpace(width, height, 1, kernel);
     }
 
     eachSpace(width: uint32, height: uint32, depth: uint32, kernel: (at: At) => void): void {
-        eachSpace(this.native, width, height, depth, kernel);
+        if (width === 0 || height === 0 || depth === 0) return;
+        this.run(automatic(width, height, depth, this.limits), kernel);
     }
 
     run(grid: Grid, kernel: (at: At) => void): void {
+        validate(grid, this.limits);
         run(this.native, grid, kernel);
     }
 }
