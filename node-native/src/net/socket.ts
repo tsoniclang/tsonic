@@ -1,7 +1,6 @@
 import { dispatch, Listeners, emitError, emitUncaught } from "../events/transport";
-import { Connection } from "../network/connection";
-import { socketName, socketReset, socketNoDelay, socketKeepAlive } from "../network/socket";
-import { addressFamily } from "../network/address";
+import { Connection } from "common:network/connection";
+import { socketName, configure, ResetOnClose, KeepAlive, NoDelay } from "common:network/socket";
 import { Timeout, setTimeout } from "../timers";
 import { getDefaultHighWaterMark } from "../stream";
 import { StringDecoder } from "../string_decoder";
@@ -103,17 +102,17 @@ export class Wire {
     address(peer: boolean): AddressInfo | null {
         if (!this.online.load()) return null;
         const address = socketName(this.connection.socket(), peer);
-        if (addressFamily(address) === 0) return null;
+        if (address.family === 0) return null;
         return info(address);
     }
 
     reset(): void {
         if (!this.online.load()) return;
         const socket = this.connection.socket();
-        if (addressFamily(socketName(socket, false)) === 0) {
+        if (socketName(socket, false).family === 0) {
             throw new Error("ERR_INVALID_HANDLE_TYPE: Cannot reset a local socket");
         }
-        socketReset(socket);
+        configure(socket, new ResetOnClose());
     }
 }
 
@@ -231,7 +230,7 @@ async function dial(
     try {
         await wire.value.connection.connect(destination.addresses(), destination.limit, destination.local);
         const socket = wire.value.connection.socket();
-        if (addressFamily(socketName(socket, false)) !== 0) socketNoDelay(socket, true);
+        if (socketName(socket, false).family !== 0) configure(socket, new NoDelay(true));
         wire.value.online.store(true);
     } catch (error) {
         fail(owner, wire, error);
@@ -373,11 +372,11 @@ export class SocketHandle implements Copyable {
     }
     noDelay(value: boolean): void {
         const wire = this.wire();
-        if (wire.value.online.load()) socketNoDelay(wire.value.connection.socket(), value);
+        if (wire.value.online.load()) configure(wire.value.connection.socket(), new NoDelay(value));
     }
     keepAlive(enable: boolean, delay: uint32): void {
         const wire = this.wire();
-        if (wire.value.online.load()) socketKeepAlive(wire.value.connection.socket(), enable, delay);
+        if (wire.value.online.load()) configure(wire.value.connection.socket(), new KeepAlive(enable, delay));
     }
 }
 

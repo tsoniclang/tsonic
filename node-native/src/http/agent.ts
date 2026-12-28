@@ -1,5 +1,5 @@
-import { Connection } from "../network/connection";
-import { NativeSocket, socketKeepAlive, socketNoDelay } from "../network/socket";
+import { Connection } from "common:network/connection";
+import { Port, configure, NoDelay, KeepAlive } from "common:network/socket";
 import { makeRoom } from "../network/context";
 import { checkout, store } from "../network/pool";
 import { Waiters } from "../streams/wait";
@@ -87,7 +87,7 @@ export class Destination {
 
 class State {
     current: Connection | null;
-    socket: NativeSocket | null;
+    socket: Port | null;
     reserved: boolean;
     released: boolean;
     version: uint64;
@@ -127,7 +127,7 @@ export class Lease {
         using guard = this.state.lock();
         guard.value.noDelay = enabled;
         const socket = guard.value.socket;
-        if (socket !== null) socketNoDelay(socket, enabled);
+        if (socket !== null) configure(socket, new NoDelay(enabled));
     }
 
     keepAlive(enabled: boolean, delay: uint32): void {
@@ -135,7 +135,7 @@ export class Lease {
         guard.value.keep = enabled;
         guard.value.delay = delay;
         const socket = guard.value.socket;
-        if (socket !== null) socketKeepAlive(socket, enabled, delay);
+        if (socket !== null) configure(socket, new KeepAlive(enabled, delay));
     }
 
     begin(count: uint32): Connection | null {
@@ -157,14 +157,14 @@ export class Lease {
         return move(wire);
     }
 
-    connected(socket: NativeSocket): void {
+    connected(socket: Port): void {
         const native = this.manager.value.native;
         using guard = this.state.lock();
         if (guard.value.released || generation(native) !== guard.value.version) {
             throw new Error("ECONNRESET: Request closed");
         }
-        socketNoDelay(socket, guard.value.noDelay);
-        socketKeepAlive(socket, guard.value.keep, guard.value.delay);
+        configure(socket, new NoDelay(guard.value.noDelay));
+        configure(socket, new KeepAlive(guard.value.keep, guard.value.delay));
         track(native, socket);
         guard.value.socket = socket;
     }

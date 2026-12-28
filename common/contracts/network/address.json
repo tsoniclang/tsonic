@@ -1,0 +1,34 @@
+{
+    "scopeIndex": {
+        "inputs": [{"name": "zone", "type": "string", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "A named IPv6 zone denotes a current OS interface index.",
+        "demand": "common/src/network/address.ts#scopeIndex"
+    },
+    "resolveHost": {
+        "inputs": [{"name": "host", "type": "string", "mode": "owned", "escapes": false, "keeps": true}, {"name": "port", "type": "uint16", "mode": "read", "escapes": false}, {"name": "family", "type": "int32", "mode": "read", "escapes": false}, {"name": "datagram", "type": "boolean", "mode": "read", "escapes": false}, {"name": "flags", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Task<Address[]>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "System lookup applies host configuration, search policy, address ordering and hints beyond DNS.",
+        "demand": "common/src/network/address.ts#resolveHost",
+        "failslater": true
+    },
+    "resolveService": {
+        "inputs": [{"name": "address", "type": "Address", "mode": "owned", "escapes": false, "keeps": true}],
+        "result": "Task<string[2]>",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "lookupService needs both system reverse names and service database entries.",
+        "demand": "common/src/network/address.ts#resolveService",
+        "failslater": true
+    }
+}

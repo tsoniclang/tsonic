@@ -1,5 +1,5 @@
-import { NativeAddress, addressFamily, lookup } from "./address";
-import { NativeSocket, connectTo, socketOpen, socketIdle, socketClose, socketBind, socketEnd, discard, readFrom, writeTo } from "./socket";
+import { Address, lookup } from "./address";
+import { Port, connectTo, openSocket, socketIdle, closeSocket, bindSocket, endWriting, discard, readFrom, writeTo } from "./socket";
 import { Waiters } from "../streams/wait";
 import { Turns, interruptible, within } from "./turns";
 
@@ -7,7 +7,7 @@ export const defaultAttemptLimit: uint32 = 500;
 const closeLimit: uint32 = 2_000;
 
 class Link {
-    socket: NativeSocket | null;
+    socket: Port | null;
     received: uint64;
     written: uint64;
     opening: boolean;
@@ -50,7 +50,7 @@ class Channel {
         guard.value.opening = true;
     }
 
-    attach(socket: NativeSocket): void {
+    attach(socket: Port): void {
         this.check();
         using guard = this.state.lock();
         guard.value.socket = socket;
@@ -72,7 +72,7 @@ class Channel {
         guard.value.received += uint64(count);
     }
 
-    transport(): NativeSocket {
+    transport(): Port {
         this.check();
         using guard = this.state.lock();
         const socket = guard.value.socket;
@@ -86,16 +86,21 @@ class Channel {
         return socketIdle(this.transport());
     }
 
-    release(closeSocket: boolean): void {
-        if (this.closed.value.load()) return;
-        this.closed.value.store(true);
-        {
-            using guard = this.state.lock();
-            const socket = guard.value.socket;
-            if (closeSocket && socket !== null) socketClose(socket);
-            guard.value.ready = false;
-            guard.value.socket = null;
-        }
+    private remove(): Port | null {
+        using guard = this.state.lock();
+        guard.value.ready = false;
+        return replace(guard.value.socket, null);
+    }
+
+    forget(socket: Port): void {
+        using guard = this.state.lock();
+        if (guard.value.socket === socket) guard.value.socket = null;
+    }
+
+    release(dispose: boolean): void {
+        if (this.closed.value.compareExchange(false, true)) return;
+        const socket = this.remove();
+        if (dispose && socket !== null) closeSocket(socket);
         this.changed.wake();
     }
 
@@ -103,38 +108,41 @@ class Channel {
 }
 
 async function attempt(
-    channel: owned<Shared<Channel>>, address: NativeAddress, limit: uint32 | null, local: NativeAddress | null
-): Task<NativeSocket | null> {
-    const socket = socketOpen(addressFamily(address), false);
+    channel: owned<Shared<Channel>>, address: Address, limit: uint32 | null, local: Address | null
+): Task<Port | null> {
+    const socket = openSocket(address.family, false);
     let connected = false;
     try {
         channel.value.attach(socket);
-        if (local !== null) socketBind(socket, local);
+        if (local !== null) bindSocket(socket, local);
         const pending = connectTo(socket, address);
         if (limit === null) await move(pending);
         else if (!await within(move(pending), limit)) return null;
         connected = true;
         return socket;
     } finally {
-        if (!connected) socketClose(socket);
+        if (!connected) {
+            channel.value.forget(socket);
+            closeSocket(socket);
+        }
     }
 }
 
 async function open(
-    channel: owned<Shared<Channel>>, found: owned<Task<NativeAddress[]>>,
-    limit: uint32, local: NativeAddress | null
+    channel: owned<Shared<Channel>>, found: owned<Task<Address[]>>,
+    limit: uint32, local: Address | null
 ): Task<void> {
     channel.value.start();
     let ready = false;
     try {
-        const addresses = await interruptible<NativeAddress[]>(move(found), copy(channel.value.changed), copy(channel.value.closed));
+        const addresses = await interruptible<Address[]>(move(found), copy(channel.value.changed), copy(channel.value.closed));
         let index: uint32 = 0;
         while (index < addresses.count) {
             channel.value.check();
             const address = addresses[index];
             index += 1;
             const last = index === addresses.count;
-            let socket: NativeSocket | null = null;
+            let socket: Port | null = null;
             try {
                 socket = await attempt(copy(channel), address, last ? null : limit, local);
             } catch (error) {
@@ -152,7 +160,7 @@ async function open(
     }
 }
 
-async function accept(channel: owned<Shared<Channel>>, socket: NativeSocket): Task<void> {
+async function accept(channel: owned<Shared<Channel>>, socket: Port): Task<void> {
     channel.value.start();
     let ready = false;
     try {
@@ -203,8 +211,8 @@ async function write(channel: owned<Shared<Channel>>, bytes: owned<uint8[]>, kee
     }
 }
 
-function shutdown(channel: Shared<Channel>, closing: boolean): void {
-    socketEnd(channel.value.transport(), closing);
+function shutdown(channel: Shared<Channel>): void {
+    endWriting(channel.value.transport());
     channel.value.retired.value.store(true);
 }
 
@@ -214,7 +222,7 @@ async function end(channel: owned<Shared<Channel>>): Task<void> {
     try {
         const wait = channel.value.writer.wait(ticket);
         if (wait !== null) await move(wait);
-        if (!channel.value.retired.value.load()) shutdown(channel, false);
+        if (!channel.value.retired.value.load()) shutdown(channel);
         done = true;
     } finally {
         channel.value.writer.leave(ticket);
@@ -224,7 +232,7 @@ async function end(channel: owned<Shared<Channel>>): Task<void> {
 
 async function drain(channel: owned<Shared<Channel>>): Task<void> {
     const socket = channel.value.transport();
-    shutdown(channel, true);
+    shutdown(channel);
     const ticket = channel.value.reader.join();
     try {
         const wait = channel.value.reader.wait(ticket);
@@ -258,17 +266,17 @@ export class Connection implements Copyable {
         return this.connect(lookup(host, port, 0, false, 0), defaultAttemptLimit);
     }
 
-    connect(found: owned<Task<NativeAddress[]>>, limit: uint32): Task<void> {
+    connect(found: owned<Task<Address[]>>, limit: uint32): Task<void> {
         return this.connect(move(found), limit, null);
     }
 
     connect(
-        found: owned<Task<NativeAddress[]>>, limit: uint32, local: NativeAddress | null
+        found: owned<Task<Address[]>>, limit: uint32, local: Address | null
     ): Task<void> {
         return open(copy(this.channel), move(found), limit, local);
     }
 
-    accept(socket: NativeSocket): Task<void> {
+    accept(socket: Port): Task<void> {
         return accept(copy(this.channel), socket);
     }
 
@@ -284,7 +292,7 @@ export class Connection implements Copyable {
 
     idle(): boolean { return this.channel.value.idle(); }
 
-    detach(): NativeSocket | null {
+    detach(): Port | null {
         if (!this.idle()) {
             this.abort();
             return null;
@@ -294,7 +302,7 @@ export class Connection implements Copyable {
         return socket;
     }
 
-    static restore(socket: NativeSocket): Connection {
+    static restore(socket: Port): Connection {
         const result = new Connection();
         result.channel.value.start();
         result.channel.value.attach(socket);
@@ -302,7 +310,7 @@ export class Connection implements Copyable {
         return move(result);
     }
 
-    socket(): NativeSocket { return this.channel.value.transport(); }
+    socket(): Port { return this.channel.value.transport(); }
 
     read(count: uint32): Task<uint8[] | null> { return read(copy(this.channel), count); }
     write(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), false); }

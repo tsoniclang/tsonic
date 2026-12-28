@@ -1,53 +1,36 @@
-import { defaultFamily, defaultLimit } from "platform:net/options";
 import { AddressInfo, ConnectOptions, checkPort } from "./addresses";
-import { NativeAddress, addressFamily, addressPort, addressText, literal, lookup, unixAddress } from "../network/address";
-import { defaultAttemptLimit } from "../network/connection";
+import { Address, unixAddress, literal, lookup } from "common:network/address";
+import { defaultFamily, defaultTimeout, timeout } from "common:network/settings";
 
-export { defaultFamily, selectFamily, setLimit } from "platform:net/options";
-
-export function defaultTimeout(): uint32 {
-    return defaultLimit() ?? defaultAttemptLimit;
+export function info(address: Address): AddressInfo {
+    const family = address.family;
+    return new AddressInfo(address.text, family === 0 ? "" : family === 4 ? "IPv4" : "IPv6",
+        uint32(address.port));
 }
 
-export function timeout(limit: uint32): uint32 {
-    if (limit === 0) throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");
-    return limit < 10 ? 10 : limit;
-}
-
-export function info(address: NativeAddress): AddressInfo {
-    const family = addressFamily(address);
-    return new AddressInfo(addressText(address), family === 0 ? "" : family === 4 ? "IPv4" : "IPv6",
-        uint32(addressPort(address)));
-}
-
-export function pathAddress(path: string): NativeAddress {
-    if (path.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: A socket path must not be empty");
-    return unixAddress(path);
-}
-
-async function single(address: NativeAddress): Task<NativeAddress[]> {
+async function single(address: Address): Task<Address[]> {
     return [address];
 }
 
-async function resolve(host: string, port: uint16, family: int32, automatic: boolean): Task<NativeAddress[]> {
+async function resolve(host: string, port: uint16, family: int32, automatic: boolean): Task<Address[]> {
     const addresses = await lookup(host, port, family, false, 0);
     if (!automatic && addresses.count > 1) return [addresses[0]];
     return move(addresses);
 }
 
 export class Destination {
-    private readonly path: NativeAddress | null;
+    private readonly path: Address | null;
     private readonly host: string;
     private readonly port: uint16;
     private readonly family: int32;
     private readonly automatic: boolean;
     readonly limit: uint32;
-    readonly local: NativeAddress | null;
+    readonly local: Address | null;
 
     constructor(path: string) {
         this.local = null;
         this.limit = defaultTimeout();
-        this.path = pathAddress(path);
+        this.path = unixAddress(path);
         this.host = "";
         this.port = 0;
         this.family = 0;
@@ -74,7 +57,7 @@ export class Destination {
         this.family = family;
     }
 
-    addresses(): Task<NativeAddress[]> {
+    addresses(): Task<Address[]> {
         const path = this.path;
         if (path !== null) return single(path);
         return resolve(this.host, this.port, this.family, this.automatic);

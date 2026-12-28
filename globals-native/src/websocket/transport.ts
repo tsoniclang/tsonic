@@ -2,7 +2,7 @@ import { URL } from "../url";
 import { Endpoint } from "../url/endpoint";
 import { crypto } from "../crypto";
 import { encodeBytes } from "../text/base64";
-import { Connection } from "../network/connection";
+import { Connection } from "common:network/connection";
 import { token, trimOWS } from "common:network/headers";
 import { Header, Request, request } from "../network/http";
 

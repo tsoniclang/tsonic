@@ -1,4 +1,4 @@
-import { Connection } from "../network/connection";
+import { Connection } from "common:network/connection";
 import { Timer, setTimeout, clearTimeout } from "../timers";
 import { Waiters } from "../streams/wait";
 import { reportError } from "../subscriptions/report";

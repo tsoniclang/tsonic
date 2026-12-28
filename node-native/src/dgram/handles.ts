@@ -1,6 +1,6 @@
 import { Listeners } from "../events/transport";
-import { NativeSocket, socketClose } from "../network/socket";
-import { Turns } from "../network/turns";
+import { Port, closeSocket } from "common:network/socket";
+import { Turns } from "common:network/turns";
 import { RemoteInfo } from "./state";
 
 export type Message = (message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>;
@@ -11,7 +11,7 @@ export class Endpoint {
     readonly onlyV6: boolean;
     readonly receiveSize: uint32 | null;
     readonly sendSize: uint32 | null;
-    readonly socket: Mutex<NativeSocket | null>;
+    readonly socket: Mutex<Port | null>;
     readonly closed: Atomic<boolean>;
     readonly binding: Turns;
     readonly writing: Turns;
@@ -29,7 +29,7 @@ export class Endpoint {
         this.onlyV6 = onlyV6;
         this.receiveSize = receiveSize;
         this.sendSize = sendSize;
-        this.socket = new Mutex<NativeSocket | null>(null);
+        this.socket = new Mutex<Port | null>(null);
         this.closed = new Atomic<boolean>(false);
         this.binding = new Turns();
         this.writing = new Turns();
@@ -42,23 +42,27 @@ export class Endpoint {
         this.errors = new Listeners<(error: Error) => void>();
     }
 
-    current(): NativeSocket | null {
+    current(): Port | null {
         if (this.closed.load()) throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
         using guard = this.socket.lock();
         return guard.value;
     }
 
-    bound(): NativeSocket {
+    bound(): Port {
         const socket = this.current();
         if (socket === null) throw new Error("EBADF: Bad file descriptor");
         return socket;
     }
 
+    private remove(): Port | null {
+        using guard = this.socket.lock();
+        return replace(guard.value, null);
+    }
+
     stop(): void {
         this.closed.store(true);
-        using guard = this.socket.lock();
-        const socket = replace(guard.value, null);
-        if (socket !== null) socketClose(socket);
+        const socket = this.remove();
+        if (socket !== null) closeSocket(socket);
     }
 
     @drop

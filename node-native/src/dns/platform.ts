@@ -1,4 +1,4 @@
-import { lookup, addressFamily, addressText, resolveService, literal } from "../network/address";
+import { lookup, service } from "common:network/address";
 import { LookupAddress, LookupServiceResult } from "./records";
 import { currentResolver, defaultOrder, resolverSetServersNative } from "./native";
 
@@ -36,13 +36,13 @@ export async function lookupAllTask(
     let result: LookupAddress[] = [];
     const addresses = await lookup(hostname, 0, family ?? 0, false, int32(flags));
     for (const address of addresses) {
-        const type = addressFamily(address);
-        if (first === 0 || type === first) result.add(new LookupAddress(addressText(address), type));
+        const type = address.family;
+        if (first === 0 || type === first) result.add(new LookupAddress(address.text, type));
     }
     if (first !== 0) {
         for (const address of addresses) {
-            const type = addressFamily(address);
-            if (type !== first) result.add(new LookupAddress(addressText(address), type));
+            const type = address.family;
+            if (type !== first) result.add(new LookupAddress(address.text, type));
         }
     }
     return move(result);
@@ -57,9 +57,6 @@ export async function lookupTask(
 }
 
 export async function serviceTask(address: string, port: uint32): Task<LookupServiceResult> {
-    if (port > 65535) throw new Error("ERR_SOCKET_BAD_PORT: Invalid service port");
-    const value = literal(address, uint16(port));
-    if (value === null) throw new Error("ERR_INVALID_ARG_VALUE: Expected an IP address");
-    const fields = await resolveService(value);
+    const fields = await service(address, port);
     return new LookupServiceResult(fields[0], fields[1]);
 }

@@ -1,8 +1,8 @@
-import { socketNoDelay } from "./socket";
-import { Connection } from "./connection";
+import { socketNoDelay } from "common:network/socket";
+import { Connection } from "common:network/connection";
 import { Header, Head } from "common:network/headers";
 import { Decoder, fieldLimit } from "common:network/framing";
-import { outgoing, send } from "./write";
+import { outgoing, send } from "common:network/write";
 import { Progress, Body } from "./body";
 
 export { Header, Head } from "common:network/headers";

@@ -1,7 +1,7 @@
 import { decode, verified } from "./content";
 import { AbortSignal } from "../abort";
 import { EventSubscription } from "../events";
-import { Connection } from "../network/connection";
+import { Connection } from "common:network/connection";
 import { Body, Header, Request as Message, request } from "../network/http";
 import { ReadableStream } from "../streams";
 import type { StreamLifetime } from "../streams/read";

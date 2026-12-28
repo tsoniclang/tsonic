@@ -1,8 +1,7 @@
 import { Buffer } from "../buffer";
 import { emitError, Listeners, dispatch, watchSource } from "../events/transport";
-import {
-    NativePacket, NativeSocket, packetAddress, packetData, socketClosed, socketDelay, socketReadable, socketReceive
-} from "../network/socket";
+import { Port, waitPort, receivePacket, Packet } from "common:network/socket";
+import { delay } from "common:network/turns";
 import { info } from "../net/options";
 import { Endpoint } from "./handles";
 import { RemoteInfo } from "./state";
@@ -13,13 +12,13 @@ export function notify(list: Listeners<() => void>): void {
     }
 }
 
-function deliverPacket(owner: Weak<Endpoint>, packet: NativePacket): void {
+function deliverPacket(owner: Weak<Endpoint>, packet: owned<Packet>): void {
     const endpoint = owner.upgrade();
     if (endpoint === null || endpoint.value.closed.load()) return;
     const entries = endpoint.value.messages.snapshot();
     if (entries.count === 0) return;
-    const source = info(packetAddress(packet));
-    let received = packetData(packet);
+    const source = info(packet.source);
+    let received = replace(packet.bytes, []);
     const size = received.count;
     for (let i: uint32 = 0; i < entries.count; i += 1) {
         if (entries[i].value.id.load() === 0) continue;
@@ -40,31 +39,36 @@ function report(owner: Weak<Endpoint>, error: Error): void {
     if (endpoint !== null) emitError(endpoint.value.errors, error);
 }
 
-async function receive(owner: owned<Weak<Endpoint>>, socket: NativeSocket): Task<void> {
+function active(owner: Weak<Endpoint>, socket: Port): boolean {
+    const endpoint = owner.upgrade();
+    return endpoint !== null && !endpoint.value.closed.load() && endpoint.value.current() === socket;
+}
+
+async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
     let count: uint32 = 0;
-    while (!socketClosed(socket)) {
+    while (active(owner, socket)) {
         try {
-            const packet = socketReceive(socket);
+            const packet = receivePacket(socket);
             if (packet === null) {
                 count = 0;
-                await socketReadable(socket);
+                await waitPort(socket, false);
                 continue;
             }
-            deliverPacket(owner, packet);
+            deliverPacket(owner, move(packet));
         } catch (error) {
-            if (socketClosed(socket)) return;
+            if (!active(owner, socket)) return;
             if (!error.message.startsWith("ECONNREFUSED:")) throw move(error);
             report(owner, error);
         }
         count += 1;
-        if (count === 32 && !socketClosed(socket)) {
+        if (count === 32 && active(owner, socket)) {
             count = 0;
-            await socketDelay(0);
+            await delay(0);
         }
     }
 }
 
-export function receiving(endpoint: Shared<Endpoint>, socket: NativeSocket): void {
+export function receiving(endpoint: Shared<Endpoint>, socket: Port): void {
     const source = endpoint.weak();
     watchSource(dispatch(receive(copy(source), socket), move((error: Error): void => {
         report(source, error);
