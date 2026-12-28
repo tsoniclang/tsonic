@@ -48,7 +48,7 @@ function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adap
 }
 
 function supports(key: string): boolean {
-    return key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
+    return key === "pointer.cast" || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
         || key === "io.ready" || key === "io.close" || key === "io.reference" || key === "io.descriptor" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
         || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot" || key === "process.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"

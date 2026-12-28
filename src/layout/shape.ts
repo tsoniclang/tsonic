@@ -192,6 +192,9 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     if (row === null) return null;
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
+    if ((row.form.runtime ?? "") === "pointer.Pointer" && item !== null) {
+        return new Type(`RawAddress<${item.keyword}>`);
+    }
     if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || is<Cleanup>(program.cleanup(arg))) return null;
     const owner = shapes.owners.get(program.site(row.origin).module.position);
     if (owner === null) return null;

@@ -2,8 +2,15 @@ import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
 
-export function printTypes(declarations: Struct[], widths: Set<uint32>): string {
+export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddress: boolean): string {
     let lines: string[] = ["namespace Tsonic.Generated;", "#pragma warning disable CS0649"];
+    if (rawAddress) {
+        lines.add("internal readonly struct RawAddress<T>(global::System.IntPtr address)");
+        lines.add("{");
+        lines.add("    internal readonly global::System.IntPtr Address = address;");
+        lines.add("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
+        lines.add("}");
+    }
     for (const width of widths) {
         if (width !== 0) {
             lines.add(`[global::System.Runtime.CompilerServices.InlineArray(${width})]`);

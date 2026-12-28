@@ -304,3 +304,46 @@ export function main(): void {
     assert.match(moduleSource(cwd), /Exception\.Detail/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
 });
+
+test("pointer casts preserve every address bit without raw access or a native dependency", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "typed cast "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "package.json"), '{"private":true}');
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(join(cwd, "src/address.ts"), `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+        change<U extends Plain>(): Address<U>;
+    }`);
+    const types = [{takes: "any"}];
+    writeFileSync(join(cwd, "src/address.rules.json"), JSON.stringify({
+        Address: {runtime: "pointer.Pointer", category: "handle", identity: true, types, sendable: false, shareable: false},
+        "Address.change": {...local, runtime: "pointer.cast", thread: "any", fails: false, types, receiver: {}, inputs: []}
+    }));
+    writeFileSync(join(cwd, "src/main.ts"), `import { Address } from "./address";
+function bytes(p: Address<uint32>): Address<uint8> { return p.change<uint8>(); }
+function check(p: Address<uint32> | null): void {
+    if (p !== null && bytes(p).change<uint32>() !== p) throw new Error("address");
+}
+export function main(): void { check(null); }`);
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    const source = moduleSource(cwd);
+    assert.match(source, /RawAddress<byte> N\d+\(in RawAddress<uint> a0\)/);
+    assert.match(source, /return new\(a0\.Address\);/);
+    assert.equal(existsSync(join(cwd, "out/csharp/generated/ForeignCalls.cs")), false);
+    writeFileSync(join(cwd, "Probe.cs"), `using Tsonic.Generated;
+class Probe {
+    static void Main() {
+        foreach (nint address in new nint[] { 0, 1, -1, nint.MinValue, nint.MaxValue }) {
+            var p = new RawAddress<uint>(address);
+            if (M0.bytes(p).Address != address) throw new System.Exception();
+            if (!p.Same(new RawAddress<uint>(address)) || p.Same(new RawAddress<uint>(~address)))
+                throw new System.Exception();
+        }
+        System.Console.WriteLine("address check passed");
+    }
+}`);
+    const result = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-p:StartupObject=Probe",
+        "-p:AllowUnsafeBlocks=false", "--disable-build-servers"], {cwd, timeout: 60000, encoding: "utf8"});
+    assert.match(result, /address check passed/);
+});

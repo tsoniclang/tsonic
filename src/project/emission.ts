@@ -138,7 +138,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
     writeParts(program, options, project, parts);
-    if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
+    if (layout.rawAddress || types.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths, layout.rawAddress)));
     if (main === null && !options.internalOnly) {
         const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
         publish(project, space, exports, layout.hosted, api);
