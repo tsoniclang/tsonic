@@ -140,3 +140,7 @@ pointer and foreign-call support.
 
 The cost ceiling is 1.10 times the current time for each moved class. SA
 fixtures establish no performance result.
+
+For a fresh job input, use the shared launch wrapper only when the job
+needs an executor. Pass the job unchanged otherwise. The child never
+inherits the parent's executor or ends thread slots between pool jobs.
