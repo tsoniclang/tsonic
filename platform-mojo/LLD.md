@@ -20,6 +20,41 @@ Check each declaration and its transitive source separately before
 admitting its safety and thread facts under Mojo LLD 6 §6. Leave any
 unestablished fact at its existing conservative setting. The package
 needs no hand-written Mojo, wrapper rules or target-side approximation.
-Do not use std.random.random_float64 for the unit sample. Mojo 1.3.0
-documents a race on its global state. Leave this operation open until
-an independent or synchronized source is available.
+The only random source is in common, Public values §3. No random
+operation belongs to this module.
+
+## 3. Direct observations and file operations
+
+| Demand | Mojo 1.3.0 operation | Rule |
+| --- | --- | --- |
+| system/host.linux | std.sys.info.CompilationTarget.is_linux | The selected CPU target determines the OS. |
+| os.targetArchitecture | std.sys.info.CompilationTarget.is_x86 | On the supported x86-64 and AArch64 hosts return x86_64 or aarch64. The common layer owns public spelling. |
+| process.programArguments | std.sys.arg.argv | Copy the immutable launch span in order, including argument zero. Keep no reference to the span. |
+| process.changeDirectory | std.os.chdir | Use the validated path and preserve failure. |
+| process.abortProgram | std.os.abort | Mojo ends abnormally by a target trap. It does not promise SIGABRT. |
+| process.finishProgram | std.sys.terminate.exit | Pass the selected signed status to the system after event delivery. |
+| fs.createDirectory | std.os.mkdir | One component and one attempt with the supplied mode. Never precheck existence. |
+| fs.removeFile | std.os.unlink | The library calls unlink. It cannot remove a directory. |
+| fs.removeFolder | std.os.rmdir | Remove an empty directory only. |
+| fs.createLink | std.os.symlink or std.os.link | Existing target first and new name second. |
+
+Use the private selected modules with the same names as the contract
+files. All paths have passed common validation. The platform borrows
+strings only to call the named operation. Never retain a caller buffer.
+Propagate IOError at its origin. Map its available kind and use an
+absent code when the API exposes none. No caller may infer a numeric
+code from text. No catch and retry through another provider. Keep the
+standard evidence and three build modes open until reviewed.
+
+The OS plus architecture pair is the target, independent of the kernel
+name. Do not implement the processor allowance with num_logical_cores.
+The system thread count does not account for affinity. Do not use the
+fixed-buffer cwd or the unprotected environment pointer. Clock readings
+require signed nanoseconds and checked failure. Host requests use the
+common service review. No package here imports common, carries a
+machine-local pointer or declares an unchecked system call.
+
+For the joint run include an empty argument, quoted paths, both hosts,
+existing directories, hard and symbolic links, directories passed to
+unlink, nonempty directories passed to rmdir, denied operations, a
+failed directory change and both termination forms in child processes.
