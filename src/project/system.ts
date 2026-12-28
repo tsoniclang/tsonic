@@ -9,17 +9,18 @@ import { ModuleValues, nameAt } from "../names/declarations/outline.js";
 import type { Discovery } from "../names/modules/discovery.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
-import { ForeignFact, RuntimeRole } from "../source/facts.js";
+import { RuntimeRole } from "../source/facts.js";
 import type { ModuleKey } from "../source/project.js";
 import type { ParsedFile } from "../syntax/events/file.js";
 import { Siblings } from "../syntax/nodes/children.js";
 import { Link, ModuleList, Routine } from "../syntax/nodes/declaration.js";
-import { Binary, Call, Member, Unary } from "../syntax/nodes/expression.js";
+import { Binary, Call, Unary } from "../syntax/nodes/expression.js";
 import { Identifier } from "../syntax/nodes/production.js";
 import { Block, Branch, Evaluation, Return } from "../syntax/nodes/statement.js";
 import { moduleImport, ordinaryLink } from "../syntax/tokens/declaration-roles.js";
 import { falseLiteral, type Primitive, primitiveBooleanType, trueLiteral } from "../syntax/tokens/leaves.js";
 import { binaryLogicalAnd, binaryLogicalOr, evaluateThrow, unaryLogicalNot } from "../syntax/tokens/operation-roles.js";
+import { fieldOf, Platform } from "./platform.js";
 import type { Admitted } from "./input.js";
 import type { ProjectInput } from "./input-data.js";
 
@@ -190,14 +191,6 @@ function select(file: mut<ParsedFile>, uses: Uint32Vector, linux: boolean): void
     }
 }
 
-function hasModuleRequests(input: ProjectInput): boolean {
-    for (let i: uint32 = 0; i < rowCount(input.statements); i += 1) {
-        const row = rowAt(input.statements, i).row;
-        if (row !== null && is<ForeignFact>(row.fact) && row.fact.name === "foreignModule") return true;
-    }
-    return false;
-}
-
 // Only the selector knows which references disappear. Keep the local words
 // until ordinary binding can answer what they denote, including through aliases.
 function referenced(file: ParsedFile, values: ModuleValues): Uint32Vector {
@@ -209,13 +202,7 @@ function referenced(file: ParsedFile, values: ModuleValues): Uint32Vector {
         if (!is<Identifier>(row)) continue;
         names.append(at);
         names.append(row.name.position);
-        const parent = file.rows.production(at - 1);
-        let member: uint32 = 0;
-        if (is<Member>(parent) && parent.receiver.offset === 1) {
-            const field = file.rows.production(at - 1 + parent.name.offset);
-            if (is<Identifier>(field)) member = field.name.position + 1;
-        }
-        names.append(member);
+        names.append(fieldOf(file, at));
     }
     return move(names);
 }
@@ -232,7 +219,7 @@ function choose(file: mut<ParsedFile>, uses: Uint32Vector, linux: boolean, names
 
 export function selectSystem(discovery: mut<Discovery>, admitted: Admitted, input: ProjectInput, linux: boolean, reports: mut<Reports>): void {
     let queries = new Queries(input, admitted);
-    const requests = hasModuleRequests(input);
+    let platform = new Platform(input, admitted);
     for (let i: uint32 = 0; i < discovery.fileCount(); i += 1) {
         const file = discovery.file(i);
         if (!reports.admitWork(chargeResolution, file.count(), file.rows.span(0))) return;
@@ -244,8 +231,9 @@ export function selectSystem(discovery: mut<Discovery>, admitted: Admitted, inpu
         const file = discovery.file(i);
         const values = new ModuleValues(file);
         const uses = values.uses(file, known);
-        const names = requests ? referenced(file, values) : null;
+        const names = platform.needed() ? referenced(file, values) : null;
         choose(discovery.selectFile(i), uses, linux, names);
     }
+    platform.select(discovery, admitted);
     discovery.activeUses(admitted.paths);
 }

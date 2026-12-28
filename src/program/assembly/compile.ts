@@ -150,7 +150,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return move(bodies);
     if (!demand.contracts(headers, reports)) return move(bodies);
     if (!bodies.finish(0, headers, demand, rows, reports)) return move(bodies);
-    publishRequests(bindings, headers, roots.providers, rows);
+    publishRequests(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) return move(bodies);
     if (reports.hasErrors() || reports.stopped()) return move(bodies);
     return new Start(main, move(places));

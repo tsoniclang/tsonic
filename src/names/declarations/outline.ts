@@ -91,6 +91,11 @@ export class Outline {
     constructor(file: ParsedFile) {
         this.used = new TextIndex(0xffff_ffff);
         for (let node: uint32 = 0; node < file.count(); node += 1) {
+            if (file.inactive.lookup(node, 0) !== null) {
+                const width = file.rows.width(node);
+                node += width - 1;
+                continue;
+            }
             const data = file.rows.production(node);
             // A list without a path passes on what the file has, so it uses its names.
             if (is<ModuleList>(data) && data.path === null) this.list(file, node, data);

@@ -456,6 +456,21 @@ function linkedInput(types: Types, input: Input, stated: Stated, linked: boolean
 }
 
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
+// A discarded platform signature still has a source binding and complete rule syntax.
+export function inactiveContract(bindings: Bindings, id: DeclarationId, count: uint32, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    const node = bindings.definition(id);
+    const position = syntax.items.placed(node.position);
+    if (position === null) return reports.report(Finding.plain(issueEXTERNAL01, syntax.span(node), null));
+    const item = syntax.items.at(position);
+    if (!reports.admitWork(chargeHeaders, item.count(), syntax.span(node))) return false;
+    const whole = new Whole(item);
+    const link = whole.link.checked();
+    if (is<ModuleLink>(link) && whole.runtime === null && whole.requires !== null && whole.independent !== null &&
+        placed(item, count, typeParameterCount(syntax, node), false)) return true;
+    return reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), null));
+}
+
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
     const node = bindings.definition(head.declaration);

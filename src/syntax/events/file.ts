@@ -1,3 +1,4 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Units } from "../../base/text/units.js";
@@ -14,12 +15,14 @@ export class ParsedFile {
     rows: FileTree;
     // Pairs of local word and optional member (one-based) discarded by a fixed system choice.
     removedNames: Uint32Vector;
+    inactive: PairIndex;
     private readonly cursor: SourceCursor;
 
     constructor(rows: owned<FileTree>, cursor: owned<SourceCursor>) {
         if (cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
         this.rows = move(rows);
         this.removedNames = new Uint32Vector(0xffff_ffff);
+        this.inactive = new PairIndex();
         this.cursor = move(cursor);
     }
 

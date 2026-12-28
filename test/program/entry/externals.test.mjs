@@ -653,6 +653,28 @@ test("only a fixed system choice can remove the last use of a platform request",
     compile(branch, { native, named: wrong, linux: false, refused: ["EXTERNAL02"] });
 });
 
+test("an inactive platform declaration does not request a system-only native record", () => {
+    const native = `import type { kevent } from "libc";
+        export declare function linux(): boolean;
+        export declare function kevent_(events: Slice<kevent>): int32;`;
+    const entry = `import { linux, kevent_ as poll } from "./native.ts";
+        import type { kevent } from "libc";
+        export function run(): void {
+            if (!linux()) {
+                const rows: kevent[] = [];
+                poll(rows.slice(0));
+            }
+        }`;
+    const named = [
+        { name: "linux", id: "host", facts: { ...whole, runtime: "target.linux", reenters: false } },
+        { name: "kevent_", id: "queue", facts: { ...whole, foreign: { module: "libc", name: "kevent" },
+            inputs: [{ escapes: "no" }] } }
+    ];
+    const program = compile(entry, { native, named, linux: true });
+    assert.equal(api.requestCount(program), 0);
+    assert.equal(api.externalCount(program), 0);
+});
+
 test("an unused module signature retains the declaration ids of closed and open native classes", () => {
     const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {}
         export declare class Calendar implements ImplicitlyCopyable {}

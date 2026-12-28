@@ -18,7 +18,7 @@ import { parameters, takesRest } from "../../names/bindings/inputs.js";
 import { type ThreadClaim } from "../types/threads.js";
 import { checkCallbacks } from "../descriptions/callbacks.js";
 import { checkClass, checkContents, ruleOf } from "../types/categories.js";
-import { contractOf, ExternalHead } from "../inputs/external.js";
+import { contractOf, ExternalHead, inactiveContract } from "../inputs/external.js";
 import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { checkConstructors } from "../relations/constructor-bounds.js";
@@ -116,6 +116,10 @@ export class HeaderTasks {
             const id = bindings.declarationAt(position);
             const definition = bindings.definition(id);
             const data = syntax.production(definition);
+            if (is<Routine>(data) && syntax.inactive(definition)) {
+                if (!inactiveContract(bindings, id, data.parameters.inputs.count, reports)) return false;
+                continue;
+            }
             if (is<Field>(data)) {
                 this.signatures.annotations.loans.authorize(bindings, data.annotation.of(definition), true);
             }
@@ -146,6 +150,7 @@ export class HeaderTasks {
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
+            if (syntax.inactive(bindings.definition(id))) continue;
             if (is<TypeAlias>(syntax.production(bindings.definition(id))) || !bindings.whole(id).same(id)) continue;
             if (!this.inputs.declaration(bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
