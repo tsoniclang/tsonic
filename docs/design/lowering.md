@@ -55,7 +55,7 @@ An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, ge
 | Union | `int32 &#124; null` | `int?` | exact nullable | tag and separate typed fields for general sums | `Row &#124; Ticket` requires arm identity. Use indirection on recursive edges. |
 | Record | `type Row={points:int32}` | `struct Row` | value layout | typed holder for recursive edge | a struct cannot directly contain itself |
 | Class | `new Ticket(n)` | `class Ticket` for identity, struct for value | ClassForm.reference | typed holder where value recursion requires it | recursive storage and independent copy need separate decisions |
-| InterfaceType | `x:Shape` | `IShape` | reference receiver | typed dispatch carrier | boxing a mutable struct on each call loses `x.move()` updates |
+| InterfaceType | `x:Shape` | `Shape` | reference receiver | typed dispatch carrier | boxing a mutable struct on each call loses `x.move()` updates |
 
 ### How storage is selected
 
@@ -82,7 +82,7 @@ The checked operation and its operands select each row. No backend search for ne
 | Move | `move(x)` | `y=x` | sole transfer | clear live obligation on checked vacate | `move(ticket).close()` must not close twice |
 | Copy | `copy(x)` | `y=x` | independent bits or immutable sharing | typed copy or acquire | modifying a copied list leaves the source intact |
 | Borrow | `const q:mut<int32>=x` | `ref int q=ref x` | local | A3 for longer interval | `await f()` cannot keep a CLR ref |
-| Write | `x=f()` | `x=F()` | no observable old end | evaluate RHS then follow replacement plan | a failing RHS must leave x alive |
+| Write | `x=f()` | `x=f()` | no observable old end | evaluate RHS then follow replacement plan | a failing RHS must leave x alive |
 | Pin | `f(a[i],g())` | evaluate first location | checked hold starts | save owner and evaluated index | g must not precede selection of i |
 | Unpin | `f(a[i],g())` | no code | checked hold ends | — | the checker enforces stability |
 | Arithmetic | `x+y` | `x+y` | identical policy and width | narrow cast, checked site or guarded division only when outcomes differ | byte addition promotes. int.MinValue / -1 must honor source policy. |
@@ -95,25 +95,25 @@ The checked operation and its operands select each row. No backend search for ne
 | Find | `m.get(k)` | `TryGetValue(k,out var v)` | copies on hit | entry index with misses or fails | a lent map value needs the entry, missing and zero differ |
 | Begin | `new Ticket(n)` | `new Ticket(n)` | ordinary construction | allocate storage and start prefix | if field two fails, field one may need cleanup |
 | Complete | `new Ticket(n)` | constructor return | object complete | mark complete only for visible end | an incomplete object cannot run whole-object finish |
-| ArrayBuild | `[a(),b()]` | `[A(),B()]` | no observable partial cleanup | store ordered prefix | if B fails, an owned A may need finish |
-| ArrayFill | `a:int32[3]` | `new int[3]` | CLR default equals source zero | initialize typed zeros | zero text must read as empty |
+| ArrayBuild | `[a(),b()]` | `[a(),b()]` | no observable partial cleanup | store ordered prefix | if B fails, an owned A may need finish |
+| ArrayFill | `a:int32[3]` | `default(V3<int>)` | CLR default equals source zero | initialize typed zeros | zero text must read as empty |
 | ClosureBuild | `()=>x` | `()=>x` | normal capture | A3 environment | source moves into a closure may transfer finish |
-| InterfaceBuild | `const a:Shape=c` | `IShape a=c` | stable managed receiver | preserve typed receiver and witness | mutating c through a must reach the checked storage |
+| InterfaceBuild | `const a:Shape=c` | `Shape a=c` | stable managed receiver | preserve typed receiver and witness | mutating c through a must reach the checked storage |
 | Widen | `const v:int32 &#124; null=n` | `int? v=n` | same nullable | map source arm to target arm | a wider union can renumber the active arm |
 | Join | `s+t` | `s+t` | two plain strings | `Text.Append(s,t)` for growing prefixes, typed formatting for numbers | locale-sensitive formatting changes a decimal point. Repeated append recopies the prefix. |
 | Unpack | `const {x,y}=p` | `var x=p.x; var y=p.y;` | all fields are bare transfers | transfer each live obligation when parts have visible ends | whole-object finish after destructuring would consume moved fields twice |
 | UnpackList | `const [x,y]=xs` | read by index | known length | checked count and nullable missing elements | [1] supplies an absent y |
 | Split | `split(a,i)` | `(a[..i],a[i..])` | range views | two checked halves over owner | array range syntax would copy the data |
-| Call | `f(x,g())` | `F(x,G())` | checked target, same order | save evaluated inputs at checked transfer points | G can fail before F takes ownership |
-| Instance target | `sum(rows,key)` | `Sum(rows,key)` | concrete body | pass ref or place per A3 | an aliased row cannot be copied |
+| Call | `f(x,g())` | `f(x,g())` | checked target, same order | save evaluated inputs at checked transfer points | g can fail before f takes ownership |
+| Instance target | `sum(rows,key)` | `sum(rows,key)` | concrete body | pass ref or place per A3 | an aliased row cannot be copied |
 | External target | `spawn("echo",args)` | managed binding | checked external signature | package adapter | encoding, ownership and errors must follow the binding. Apply the safety rules to any native part. |
-| SlotTarget | `shape.area()` | `shape.Area()` | interface slot | invoke typed witness | value receiver mutation must persist |
+| SlotTarget | `shape.area()` | `shape.area()` | interface slot | invoke typed witness | value receiver mutation must persist |
 | ValueTarget | `credit(n)` | `credit(n)` | checked function value | pass capture context | a captured caller ref cannot escape |
 | BuiltInTarget | `xs.add(n)` | `xs.Add(n)` | same collection rules | checked helper | adding may invalidate an element address in a resizable array |
-| Scope | `{let t=f();}` | `{var t=F();}` | ordinary block | A4 checked exits | t can require finish |
-| Choose | `if(b) f(); else g();` | `if(b) F(); else G();` | checked choice | spill a common result | only the selected call may run |
-| Loop | `for(const x of xs) f(x);` | `foreach(var x in xs) F(x);` | A4 | typed cursor or step | mutation may need an element ref |
-| Protect | `try{f()}catch(e){g()}` | `try { F(); } catch(Fault e){ G(); }` | same handler coverage | follow checked destination | failure from finish alone can enter catch |
+| Scope | `{let t=f();}` | `{var t=f();}` | ordinary block | A4 checked exits | t can require finish |
+| Choose | `if(b) f(); else g();` | `if(b) f(); else g();` | checked choice | spill a common result | only the selected call may run |
+| Loop | `for(const x of xs) f(x);` | `foreach(var x in xs) f(x);` | A4 | typed cursor or step | mutation may need an element ref |
+| Protect | `try{f()}catch(e){g()}` | `try { f(); } catch(Fault e){ g(); }` | same handler coverage | follow checked destination | failure from finish alone can enter catch |
 | Leave | `return x` | `return x;` | checked exit | A4 | pending finish may replace this exit |
 | Start | `function* f(){yield n;}` | lazy iterator | no owned pre-start end | cursor holding inputs before first request | closing before first yield must release inputs without entering f |
 | Background | `work();` for detached call | managed thread dispatch | checked delivery to thread | thread owns result and failure | discarding a failed Task loses the thread failure route |
@@ -199,8 +199,8 @@ Read BuiltInTarget.operation, the selected type and ordered inputs. The checked 
 | builtMatches | `re.findAll(s)` | `re.EnumerateMatches(s)` | ephemeral enumeration with equivalent engine | `pattern.FindAll(s)` | a returned producer keeps its text alive, advances empty matches by one scalar and closes once |
 | builtSwap | `s.replace(re, t)` | `re.Replace(s,t,1)` | first match and same replacement grammar | `pattern.ReplaceFirst(s,t)` | literal replacement must not interpret $1 as an unintended group reference |
 | builtSwapAll | `s.replaceAll(re, t)` | `re.Replace(s,t)` | same engine and replacement grammar | `pattern.ReplaceAll(s,t)` | nonoverlapping scan must advance zero-width matches by a scalar |
-| builtRewrite | `s.replace(re, f)` | `re.Replace(s,m=>F(m),1)` | callback and engine match | `pattern.Rewrite(s,f)` | provide source ranges to the callback and preserve its failure |
-| builtRewriteAll | `s.replaceAll(re, f)` | `re.Replace(s,m=>F(m))` | callback and engine match | `pattern.RewriteAll(s,f)` | stop before the next match when a callback fails |
+| builtRewrite | `s.replace(re, f)` | `re.Replace(s,m=>f(m),1)` | callback and engine match | `pattern.Rewrite(s,f)` | provide source ranges to the callback and preserve its failure |
+| builtRewriteAll | `s.replaceAll(re, f)` | `re.Replace(s,m=>f(m))` | callback and engine match | `pattern.RewriteAll(s,f)` | stop before the next match when a callback fails |
 | builtDivide | `s.split(re)` | `re.Split(s)` | no captures or edge rules that change the result | `pattern.Divide(s)` | Regex.Split includes captured separators. Skip empty boundary matches per language rule. |
 | builtMatchText | `hit.text` | `m.Value` | materialized full match | `s.AsMemory(m.Index,m.Length)` | a lent match must retain its original range |
 | builtMatchStart | `hit.start` | `m.Index` | local offset only | `new Position(s,m.Index)` | offset alone loses the source for subsequent comparisons |
@@ -222,14 +222,14 @@ Read BuiltInTarget.operation, the selected type and ordered inputs. The checked 
 
 | in the checked program | you write | usual form | when | lower form | reason |
 |---|---|---|---|---|---|
-| Call loan | `bump(a[i])` | `Bump(ref a[i])` or `in` | ends at call, checked access mode | evaluate base and i once | `bump(a[next()])` must call next once |
+| Call loan | `bump(a[i])` | `bump(ref a[i])` or `in` | ends at call, checked access mode | evaluate base and i once | `bump(a[next()])` must call next once |
 | Local loan | `const q:mut<int32>=p` | `ref int q=ref p` | scoped interval, one source | conditional ref or assign on edges | `k?a:b` needs the selected alias, no dummy address |
 | Field loan | `this.n=n` with `n:mut<int32>` | direct field when captured owner is known | checked path through holder | `ref int Value=>ref rows[i].points` | record inside a list must stay writable after compaction |
 | Function capture | `()=>{n+=1;}` | `()=>n++` | owned local | managed place captured once | C# CS1628 for a captured ref parameter |
 | Suspended loan | `q+=await f()` | load through owner on resumption | interval crosses wait | save array and index, reacquire ref at use | CS9217 for a ref across await. Preserve old operand evaluation. |
 | Result loan | `first(x:int32,y:int32):borrow<int32,x>{return x;}` | `return ref x` | direct eligible result | return caller's managed place, select by checked result path | `const q=first(x,y)` kept over a wait needs its owner |
 | Two element edits | `a.exchange(i,j)` | two array refs | approved checked operation | check i then j before first write | equal indices and failure of j must preserve a |
-| Exported alias | `export function bump(n:mut<int32>){n+=1;}` | `Bump(ref int n)` | ends in call | typed holder for retained alias, CSHARP_EXPORT if prohibited | a returned closure cannot own a caller stack ref. Copy-back hides reentry. |
+| Exported alias | `export function bump(n:mut<int32>){n+=1;}` | `bump(ref int n)` | ends in call | typed holder for retained alias, CSHARP_EXPORT if prohibited | a returned closure cannot own a caller stack ref. Copy-back hides reentry. |
 
 Checked loan sources, the checked intervals and result bindings select these rows. A choice of roots is a closed tagged place. A same-call callback can use a stack-only context supplied the real ref at invocation. A projected index never replays a lookup or a check on a changed container.
 
@@ -240,14 +240,14 @@ Prefer structured loops. The checked nesting, target and step determine whether 
 | in the checked program | you write | usual form | when | lower form | reason |
 |---|---|---|---|---|---|
 | Value loop | `for(const r of rows)` | `foreach(var r in rows)` | sequential, stable elements, copyable | `for(int i=0;i<count;i++)` with ref | updating a record needs the actual element |
-| Conditional loop | `while(b()) f();` | `while(B()) F();` | single test | `while(true){var b=B(); if(!b) break; F();}` | test temporary can require release before F |
+| Conditional loop | `while(b()) f();` | `while(b()) f();` | single test | `while(true){var b=b(); if(!b) break; f();}` | test temporary can require release before f |
 | Step loop | `for(let i=0;i<n;i++)` | `for(int i=0;i<n;i++)` | step fits header | explicit step at checked edge | `continue` must still execute a multi-statement step |
-| ReturnExit | `return f()` | `return F();` | no pending replacement | save result across finish | a failed finish can require ending returned ownership |
+| ReturnExit | `return f()` | `return f();` | no pending replacement | save result across finish | a failed finish can require ending returned ownership |
 | BreakExit | `break` | `break;` | nearest loop | branch to checked outer exit | a named outer break skips two loops |
 | ContinueExit | `continue` | `continue;` | nearest matching step | branch to named step | an outer continue must step the outer loop only |
 | ThrowExit | `throw e` | `throw e;` | checked error | attach checked failure site | an error raised from cleanup can enter another handler |
-| Handler | `catch(e){g(e)}` | `catch(Fault e){G(e);}` | checked protected region | route pending failure | an inner finish can fail while leaving the body |
-| Finalizer | `finally{g()}` | `finally { G(); }` | CLR replacement rules match | pending exit and explicit dispatch | C# forbids a return from finally |
+| Handler | `catch(e){g(e)}` | `catch(Fault e){g(e);}` | checked protected region | route pending failure | an inner finish can fail while leaving the body |
+| Finalizer | `finally{g()}` | `finally { g(); }` | CLR replacement rules match | pending exit and explicit dispatch | C# forbids a return from finally |
 | No visible end | `const a=[1,2]` | no statement | no checked observable end reachable | — | GC reclaims storage |
 | Visible end | `move(ticket).close()` | `ticket.Close();` | explicit transfer | guard conditional obligation | moving in one branch precludes an unconditional second finish |
 | Several ends | `let a=f(); let b=g();` | nested try/finally | same checked sequence and failure | typed pending frames | deep lists of owners must end in the checked order even when one end fails |
@@ -258,15 +258,32 @@ Use these forms whenever the checked facts permit them. Spelling is derived from
 
 | in the checked program | you write | usual form | when | lower form | reason |
 |---|---|---|---|---|---|
-| Operand | `return f(g(x))` | `return F(G(x));` | single next use, same checked order, no intervening effect, cleanup or suspension | local for an earlier evaluated operand | `let a=f(); g(); return a;` must call F first |
+| Operand | `return f(g(x))` | `return f(g(x));` | single next use, same checked order, no intervening effect, cleanup or suspension | local for an earlier evaluated operand | `let a=f(); g(); return a;` must call f first |
 | Single binding | `let total:int32=0` | `int total=0;` | source slot | separate temporaries only for simultaneous live versions | `[a,b]=[b,a]` needs old values |
 | Type | `class Ticket` | `Ticket` | name available | stable suffix | two imports of Ticket can collide |
-| Function name | `function sum()` | `Sum()` | internal free name | disambiguate specializations | `sum` and `Sum` can both exist |
+| Function name | `function sum()` | `sum()` | internal free name | disambiguate specializations | separate sum specializations can have the same CLR signature |
 | Field | `points:int32` | `int points;` | free field name | escape keyword | `event` needs `@event` |
-| Local | `let credit=f` | `var credit=F;` | free name | scoped suffix | C# prohibits some inner shadowing |
+| Local | `let credit=f` | `var credit=f;` | free name | scoped suffix | C# prohibits some inner shadowing |
 | Constant | `let n:int32=3` | `int n=3;` | exact literal | typed bit conversion only for exceptional bit patterns | NaN payloads can be lost on printing |
 | Text literal | `let s="ab"` | `Text s="ab";` | literal range | escaped UTF-16 units when required | a quote or newline would break ordinary syntax |
-| Declaration order | `const a=f(); const b=g(a);` | source order | available checked declarations | ordered initialization method | G must follow F even across modules |
+| Declaration order | `const a=f(); const b=g(a);` | source order | available checked declarations | ordered initialization method | g must follow f even across modules |
+
+Preserve authored names and case on every declaration and reference,
+including parameters, methods and interfaces. Escape reserved words with
+@. Add a suffix only for a collision in the actual CLR declaration space.
+Resolve imported CLR identifiers with their original spelling.
+
+## Review cases for emitted source
+
+| Case | Program | Required output and check |
+|---|---|---|
+| R1 | `new Ticket(i).read()` | A constructor and a method on Ticket. Use the real receiver. Never lose a write to a copy. Preserve prefix cleanup on failure. |
+| R5 | `switch(n){case 1: f(); break; default: g();}` | A C# switch over a single evaluation. Preserve fallthrough, ordered effectful case tests and nested exits. Use tests where labels cannot express the comparison. |
+| R6 | `if(ok) run(); if(false) stop();` | No empty else or constant branch. Keep all effects of a known test and every live cleanup. |
+| R7 | `let n:int32=3;` | Print 3. Use the suffix or cast needed by the CLR type. Preserve extremes, signed zero, nonfinite values and payloads. |
+| R10 | `function id(x:int32){return x;}` | A fault-free output has no site table, empty switch or unused fault support. Keep sites of all remaining failures. |
+| R11 | `const f=()=>3;` | A callable without a visible end has no release step. A captured obligation still runs in checked order. |
+| R12 | `interface Shape {area():int32}` | Keep Shape and area. Check case-sensitive near collisions, keyword escapes and references after specialization. |
 
 ## Checked selections
 

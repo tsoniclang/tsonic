@@ -390,8 +390,8 @@ Resolve native types, including nested arguments, when constructing
 the closed type. Print and check the same spelling. Never link names by
 substitution in C# or a serialized signature. Refuse a missing owner.
 
-Prefer checked source names for private declarations. Use a stable suffix for
-collisions and an identity-based name for unnamed implementation details.
+Preserve authored case and spelling in each declaration and use. Escape keywords with @.
+Suffix only real collisions. Use identity-based names for compiler-created details.
 Keep static readonly values with their closed owner. Use declaration ids even for re-exports.
 A private name never depends on a public spelling being globally unique.
 
@@ -439,7 +439,7 @@ traces. Capture the language message independently of debug symbols.
 Use `Tsonic.Exports.Package` followed by each package name scalar encoded
 as an underscore and decimal digits. For unnamed libraries use the fixed
 `Tsonic.Exports.Unnamed` in the owning assembly. Never hash code or entry lists.
-Use the file stem with an initial capital for the module class. On a module
+Use the file stem for the generated module class. On a module
 collision or a method matching its class name use Module and the encoded module path. Only for a path shared by
 distinct packages add a double underscore and the encoded instance. Escape keywords. Refuse incompatible fixed names with CSHARP_EXPORT.
 Include part 5’s Host in this namespace only where required.
