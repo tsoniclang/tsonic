@@ -601,7 +601,7 @@ resource queries. Other native classes require their own justification.
 
 ## S4. Signal subscriptions
 
-The sole handwritten module is `platform-rust/src/signal.rs`. Its two
+The sole handwritten module is `platform-rust/src/native.rs`. Its two
 crate functions install and restore a disposition. The C handler can
 interrupt any thread. Save and restore errno. Use a checked slot lookup,
 an acquire load and one nonblocking one-byte write. Never allocate, lock,
@@ -668,13 +668,20 @@ fails before any observation or mutation of the OS.
 ### S4.2. Resolve the signal module
 
 Use the ordinary sibling native file rule of Rust part 6. Import
-`../signal` from process/signals.ts. Declare install and restore in
-src/signal.ts and describe both in src/signal.rules.json. Install
+`../native` from process/signals.ts. Declare install and restore in
+src/native.ts and describe both in src/native.rules.json. Install
 takes two int32 values and returns the previous libc sigaction.
 Restore reads that record for the call only. Both operations may fail
 with their native OS error. Neither re-enters Tsonic. The serialized
 caller owns the checks and lifetimes of §S4. Make only these two entries
 pub for rustdoc. Keep the handler private and its bytes unchanged.
+
+Make src/native.rs the library root of the platform_rust crate. Its
+Cargo.toml selects the 2024 edition and libc 0.2. Ship the manifest
+and the offline Cargo.lock with the package. The companion TS and
+rules share the native stem. Check the same 46 lines and approved
+digest at the crate root. No extra native module. Check offline build,
+the package inventory and selection of both functions by the writer.
 
 ### S2.3. Operation selection and nullable OS errors
 
@@ -735,7 +742,7 @@ projection by the reader. No truncated record or unchecked alias.
 
 Keep the signal slot's UnixStream pair together for the process.
 Set both ends nonblocking before publication. Clone the reader with
-try_clone. Pass only the writer descriptor to install. Keep signal.rs
+try_clone. Pass only the writer descriptor to install. Keep native.rs
 unchanged. Read pending bytes up to WouldBlock before installation,
 retry EINTR and propagate every other failure. Keep both permanent
 ends live, including on restore failure. Convert an owned stream
