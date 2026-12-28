@@ -159,7 +159,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(itemName(arm), optional)));
     }
-    if (!read && link.layout.releasing.requiresPlan(type) && link.layout.demand.release(type)) {
+    if (!read && link.layout.releasing.requiresPlan(type) && link.layout.steps.at(type) === null && link.layout.demand.release(type)) {
         const release = releaseFields(link, type);
         methods.append(link.tree.methods.add(release));
     }

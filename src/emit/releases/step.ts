@@ -22,13 +22,14 @@ import { Evaluate, Handler, If, Inferred, jumpBreak, Protect, Return, type State
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { negated } from "../control/control.js";
-import { containerRelease, hooked, released, releaseProducer, stepRelease } from "./ending.js";
+import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, take, typeValue } from "../frame/expression.js";
 import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
 import { still } from "../slots/moved.js";
 import { add, call, Step } from "./stepped.js";
 import { armType, loopParameter, valueType } from "../types/typing.js";
+import { fieldChoice, itemName } from "../values/fields.js";
 import { armBranch } from "../types/variant.js";
 
 const runner = "runsteps";
@@ -128,19 +129,31 @@ function arms(step: mut<Step>): IdList<Statement> {
         const arm = step.link.program.types.member(step.type, position - 1);
         if (step.link.layout.bitsOnly(arm)) continue;
         const union = step.place();
-        const words = member(step.link.tree, union, "words");
-        const inside = armType(step.link, arm);
         let one = new IdList<Statement>();
-        if (step.link.layout.releasing.has(arm)) {
-            const list = step.list();
-            const deferred = applied2(step.link, runtimeDeferarm, inside, words, list);
-            call(step.link, one, deferred);
-            const place = applied(step.link, runtimeUnionarm, inside, words);
-            if (step.link.layout.boxes.has(arm)) step.each(one, runtimeStepbox, place, arm);
-            else step.end(one, arm, place);
+        if (fieldChoice(step.link, step.type)) {
+            const field = member(step.link.tree, union, itemName(arm));
+            if (step.link.layout.steps.at(arm) !== null) {
+                const place = method0(step.link.tree, field, "value");
+                step.end(one, arm, place);
+            } else {
+                const value = method0(step.link.tree, field, "take");
+                const end = ending(step.link, arm, value, step.loop);
+                add(step.link, one, end);
+            }
         } else {
-            const drop = applied(step.link, runtimeDroparm, inside, words);
-            call(step.link, one, drop);
+            const words = member(step.link.tree, union, "words");
+            const inside = armType(step.link, arm);
+            if (step.link.layout.releasing.has(arm)) {
+                const list = step.list();
+                const deferred = applied2(step.link, runtimeDeferarm, inside, words, list);
+                call(step.link, one, deferred);
+                const place = applied(step.link, runtimeUnionarm, inside, words);
+                if (step.link.layout.boxes.has(arm)) step.each(one, runtimeStepbox, place, arm);
+                else step.end(one, arm, place);
+            } else {
+                const drop = applied(step.link, runtimeDroparm, inside, words);
+                call(step.link, one, drop);
+            }
         }
         const tag = member(step.link.tree, union, "tag");
         const yes = step.link.tree.block(one);

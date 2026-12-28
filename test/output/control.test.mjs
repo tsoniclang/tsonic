@@ -722,3 +722,32 @@ export function main(): void {
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(runOutput(files, "planned-alternatives"), "");
 });
+
+test("typed union children keep reverse release order through a list", () => {
+    const source = `
+import { record as note, notes } from "./boundary";
+class Branch {
+    id: int32;
+    children: (Branch | string | null)[];
+    constructor(id: int32, children: owned<(Branch | string | null)[]>) {
+        this.id = id;
+        this.children = move(children);
+    }
+    @drop end(this: mut<Branch>): void { note(this.id); }
+}
+function visit(root: owned<Branch | string | null>): void {
+    if (!is<Branch>(root) || root.id !== 1) throw new Error("root");
+}
+export function main(): void {
+    visit(new Branch(1, [new Branch(2, []), null, "text", new Branch(3, [new Branch(4, [])])]));
+    const events = notes();
+    if (events.count !== 4 || events[0] !== 1 || events[1] !== 3 ||
+        events[2] !== 4 || events[3] !== 2) throw new Error("order");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /item_\d+: Optional\[Branch\]/);
+    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:deferarm|droparm|unionarm)\b/);
+    assert.equal(runOutput(files, "union-children"), "");
+});
