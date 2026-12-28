@@ -64,10 +64,11 @@ Each provider project selects runtime assets by the program RID and copies them 
 
 ## 3. New packages
 
-The command target name is `csharp`. Its providerSuffix() returns
-`native`. The shared command uses that suffix for the editor paths
-to @tsonic/node-native and @tsonic/globals-native. It does not change
-the compiler name, output directory or CLR file extension.
+The command target name is `csharp`. Shared part 21 §§8 and 12 own
+editor paths. Read the import names of compatible direct installations
+in order. Resolve declarations before source, then include the wildcard
+fallback. With no installed library this fallback is the only path.
+Staging selects runtime.platform. The target supplies no package suffix.
 
 Use a project folder with npm. Install the launcher once and each backend
 separately. Install the .NET 11 SDK and the native compiler, linker and
@@ -228,6 +229,19 @@ Regenerate after changing project inputs. For example, after replacing
 an assembly behind `File.ReadAllText(path)`, check and generate again.
 The SDK consumes the user's project directly. Shared part 13 B8 requires
 a record of the checked inputs in the manifest.
+
+### Isolated raw storage projection
+
+Only if part 10 §6 selects a raw primitive, include the exact generated
+unit as a separate compiler input. The existing Tsonic.targets also carries
+the isolated compilation when no package image is required. Verify the
+unit against its emitted SHA-256 before compiling it. Use the SDK Csc task
+with the platform references, no project sources, no default response
+file and unsafe support only on that task. Reference its result locally.
+Keep the application, runtime, providers and foreign imports compiled
+under their ordinary settings. Do not set a project-wide unsafe switch.
+Verify a client still rejects an unsafe source and a changed unit before
+running a program. Exercise an ordinary application without this target.
 
 ## 5. Manifest
 
@@ -402,3 +416,27 @@ errors are launcher errors before Tsonic checks source.
 Follow [HLD §9](../HLD.md#9-dependencies) on both Linux x64 and Apple
 silicon. Inventory the exact provider projects and their assets before
 publication. A missing platform operation has no implicit binary fallback.
+
+### Installed executor requests (shared 21 §6 and 24 §2)
+
+Request plan.executor("@tsonic/csharp") during configure. The shared
+command owns installed identity, version, private export lookup and
+signature validation. Leave system unset for the portable backend. Pass
+the checked wait plan through target options for this program only.
+A direct writer supplies the same checked plan for a program using
+io.ready. An unused plan adds no code or native dependency.
+
+Register open, change, sleep, wake and close from that plan on every
+external with the checked io.ready role. Close application and provider
+demand together with selectWithProviders. Do not add public exports.
+Preserve every selected request and its requesting site in a failure,
+including the edge closing a cycle. Refuse a selected readiness adapter
+without a checked plan. Bind only activated identities. The generated
+set holder uses the selected open result type, passes it by read, and
+ends owned storage even on close failure. Sleep transfers the owned
+UInt64 list directly to Events. A provider may rename any export.
+Only the descriptor runtime and the generated holder require one
+another. No handwritten platform bridge or implicit search is involved.
+
+Check an unused installation, renamed provider, incomplete selection,
+cycle, close after failed change and a real wake through both packages.

@@ -10,6 +10,19 @@ test("the ordinary printer and runtime have no native access sites", () => {
     assert.deepEqual(remaining(), []);
 });
 
+test("only the checked lease may access a borrowed descriptor", () => {
+    const file = "runtime/storage/Endpoint.cs";
+    const source = readFileSync(new URL("../../src/" + file, import.meta.url), "utf8");
+    inspectOutput(file, source);
+    assert.throws(() => inspectOutput("generated/Endpoint.cs", source), /forbidden/);
+    for (const name of ["DangerousAddRef", "DangerousGetHandle", "DangerousRelease"]) {
+        const call = "handle." + name + "();";
+        assert.throws(() => inspectManaged("M0.cs", call), /forbidden/);
+        assert.throws(() => inspectOutput(file, source + call), /altered/);
+        assert.throws(() => inspectOutput(file, source.replace(name, "Other")), /altered/);
+    }
+});
+
 test("ordinary output rejects raw C# and library access even when the compiler allows it", () => {
     const reject = [
         "unsafe { }", "fixed (int* p = &n) {}", "delegate *<int> f;",
@@ -60,4 +73,23 @@ test("native files require core approval or an unchanged replacement entry", asy
     const { checkNativeFiles } = await import(source);
     const inputs = JSON.parse(readFileSync(new URL("./native.json", import.meta.url), "utf8"));
     checkNativeFiles(root, inputs.approved, inputs.remaining);
+});
+
+test("only the selected package image may declare an exact foreign call", () => {
+    const library = "libts_" + "b".repeat(64) + ".so";
+    const source = [
+        "namespace Tsonic.Generated;", "internal static partial class M0", "{",
+        "    [global::System.Runtime.InteropServices.DefaultDllImportSearchPaths(global::System.Runtime.InteropServices.DllImportSearchPath.AssemblyDirectory)]",
+        `    [global::System.Runtime.InteropServices.DllImport("${library}", EntryPoint = "read_bytes", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`,
+        "    private static extern uint Foreign9(in byte a0, ulong a1, ref byte a2);",
+        "}", ""
+    ].join("\n");
+    const file = "generated/ForeignCalls.cs";
+    inspectOutput(file, source);
+    inspectOutput(file, source.replace(".so", ".dylib"));
+    assert.throws(() => inspectOutput("generated/M0.cs", source), /forbidden/);
+    for (const [from,to] of [[library,"libc"], ["Winapi","Cdecl"], ["read_bytes","a.b"], ["ref byte","ref int"],
+        ["uint","nint"], ["a2","a3"], ["true","false"], ["AssemblyDirectory","System32"], ["}", "void More() {}\n}"]]) {
+        assert.throws(() => inspectOutput(file, source.replace(from, to)), /forbidden/);
+    }
 });

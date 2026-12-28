@@ -161,6 +161,40 @@ where a provider owns nontrivial elements. Never take their addresses.
 
 The pointer package owns physical address arithmetic and any native
 element operations. Use its typed handle for an explicit raw allocation.
+For the checked pointer.Pointer role, use a readonly RawAddress<T> with
+one System.IntPtr field. Keep the closed Plain element type on the CLR
+handle. Identity compares the two addresses. The pointer.cast adapter
+takes the receiver by in and constructs the result with its address
+unchanged, even at zero. No pointer arithmetic, element access, pin,
+allocation or integer conversion is involved. The caller gains no proof
+for a subsequent access. Include this handle only when selected.
+
+### Plain element layout
+
+Use the checked element type, including every fixed extent. The element
+size belongs to that closed type. A CLR buffer, a separately backed record
+and their administrative fields can never be the bytes of the element.
+A numeric leaf has its CLR width and natural alignment. Preserve the bit
+representation of small floats. A fixed array consists of its elements
+at their stride. A record uses the checked field order. Round each field
+offset up to its alignment and the final stride up to the largest alignment,
+including any stronger supported alignment on that record. An empty product
+or zero extent consumes one byte of stride to distinguish successive elements.
+Use checked native-width arithmetic. For zero count do no size calculation.
+A cast and identity comparison do not demand a layout.
+
+Select each layout once per closed element. Read or write the numeric leaves.
+Construct or inspect the existing CLR value using its normal record fields
+and its fixed extent, including the inline and backed cases. A load always
+builds independent storage. No padding contains an object or a release claim.
+Do not copy the managed backing, its length or its live count into a native
+block. Compute a displacement and a prefix byte count from the same stride.
+Keep the source complete before a store. The caller owns the proof of
+disjointness for a raw prefix transfer. An unknown physical representation
+is a selection failure, never a guessed word size or a managed bit copy.
+
+### Managed storage and allocators
+
 For a pointer into managed storage carry its actual backing and index.
 Reproject per access. Never export an untracked interior address.
 The package owns offset, extent, alignment and overlapping copy proofs.
@@ -213,8 +247,20 @@ buffer is insufficient. Never manufacture function pointers at a call.
 
 ## 6. Approval boundary
 
-The signed list in part 8 permits no C# unsafe context. A native address
-or special alignment requested explicitly by the program needs a proved
-safe managed representation or a separate decision by core. Never route
-that case through an unchecked helper. Package ownership alone grants
-no permission to use an unapproved operation.
+Ordinary code, foreign projections under shared part 14, cast and
+identity stay under the zero-unsafe rule in part 8. The separate core
+decision for shared part 30 admits only these generated operations for
+selected explicit storage uses. No handwritten implementation is admitted.
+
+| Selected role | Projection and proof |
+| --- | --- |
+| heapAllocate | Zero gives the zero sentinel. Otherwise check native count times stride before NativeMemory.Alloc. The checked layout needs at most the natural alignment of a 64-bit numeric leaf on supported targets. Translate overflow and unavailable storage to a checked fault. |
+| freeBlock | Skip the sentinel. The caller promises the original typed block and count once, with no further access. Use NativeMemory.Free of that original base. |
+| offset | Check signed displacement times stride and address addition before use. Zero preserves the original address. The explicit obligation covers one live allocation through one past its end. |
+| read | Only numeric leaf loads with the CLR unmanaged constraint. The caller proves lifetime, alignment, complete initialization and no conflict. |
+| write | Read the input before replacing each numeric leaf. Plain has no managed claim. Require a complete source and exclusive, live, aligned target. |
+| copyPrefix | Check byte count as for allocation. Skip zero. Use NativeMemory.Copy in source to target order only under the explicit initialized, disjoint, sufficient-storage obligation. |
+
+No operation here accepts a movable interior address. Unknown alignment
+must fail selection. Arithmetic violations in a nonfailing unsafe operation
+are broken caller conditions. Never wrap and access a different address.

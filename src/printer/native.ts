@@ -1,8 +1,11 @@
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
+import { printForeign } from "./foreign.js";
+import { printRuntime } from "./runtime.js";
 import { typeName } from "./types.js";
 
 export function converted(input: Transport, name: string): string {
+    if (input.conversion === "ClrScalar") return `checked((${input.spelling})${name})`;
     if (input.conversion.startsWith("Projection")) return `${input.conversion}.Export(${name})`;
     if (input.conversion === "PublicError") {
         if (input.armIndex === 0) return `${name}.Export()`;
@@ -37,6 +40,7 @@ export function converted(input: Transport, name: string): string {
 }
 
 export function returned(output: Transport, call: string): string {
+    if (output.conversion === "ClrScalar") return `checked((${output.scalar.keyword})${call})`;
     if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
     if (output.conversion === "PublicError") {
         if (output.armIndex === 0) return `ErrorValue.Import(${call} ?? throw new global::System.ArgumentNullException())`;
@@ -168,10 +172,16 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
 function instance(row: Adapter, inputs: string[]): string {
     const name = row.name;
     const first = inputs[0];
+    if (row.access === "instance:base") return `((${row.result.spelling})${first})`;
     if (row.access === "instance:read" || row.access === "instance:field") return `${first}.${name}`;
     if (row.access === "instance:write") return `${first}.${name} = ${inputs[1]}`;
-    if (row.access === "instance:array:get") return `${first}[${inputs[1]}]`;
-    if (row.access === "instance:array:set") return `${first}[${inputs[1]}] = ${inputs[2]}`;
+    if (row.access === "instance:index:get" || row.access === "instance:array:get") {
+        return `${first}[${inputs.slice(1).join(", ")}]`;
+    }
+    if (row.access === "instance:index:set" || row.access === "instance:array:set") {
+        const last = inputs.count - 1;
+        return `${first}[${inputs.slice(1, last).join(", ")}] = ${inputs[last]}`;
+    }
     if (row.access === "instance:array:length") return `${first}.Length`;
     if (row.access === "instance:array:toList") return first;
     let args: string[] = [];
@@ -221,6 +231,11 @@ function callResult(symbols: Symbols, row: Adapter, call: string): string {
 }
 
 export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
+    if (row.access === "foreign") return printForeign(lines, row);
+    if (row.access === "runtime") {
+        printRuntime(lines, row);
+        return;
+    }
     let signature: string[] = [];
     let inputs: string[] = [];
     let cleanup: string[] = [];
@@ -241,6 +256,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     }
     const result = typeName(row.result.type);
     const call = row.impossible ? "" : row.access.startsWith("instance") ? instance(row, inputs) :
+        row.access === "enum" ? `((${row.name})${inputs[0]})` :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
     const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? callResult(symbols, row, call) : collect(symbols, row, call, before);

@@ -2,7 +2,7 @@ import { Document } from "./document";
 import { Members } from "./members";
 import { Attributes } from "./attributes";
 import { forwards } from "./forwards";
-import { assembly, Spellings } from "./identity";
+import { assembly, TypeNames } from "./identity";
 import { content } from "./digest";
 import { image } from "./assets";
 
@@ -43,12 +43,12 @@ export class Stamp implements ImplicitlyCopyable {
 
 export class Assemblies {
     rows: Assembly[];
-    spellings: Spellings;
+    spellings: TypeNames;
     remaining: uint32;
     work: uint32;
     constructor(bytes: uint32, work: uint32) {
         this.rows = [];
-        this.spellings = new Spellings();
+        this.spellings = new TypeNames();
         this.remaining = bytes;
         this.work = work;
     }

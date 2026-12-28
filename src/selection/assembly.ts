@@ -1,6 +1,6 @@
 import { optionalPayload } from "@program/types/type-contents";
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { clrHandle, fieldAt, fieldRun } from "../layout/class.js";
+import { clrHandle, fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
@@ -27,10 +27,10 @@ function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     const scalar = transport(program, type);
     if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "Text" ? "string" : scalar.keyword);
     const row: borrow<ClassLayout | null> = program.classLayout(type);
-    if (row === null || !clrHandle(program, type)) return null;
+    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) return null;
     const key = row.form.external;
     if (key === null) return null;
-    const owner = layout.declarations.get(key);
+    const owner = layout.shapes.declarations.get(key);
     if (owner === null) return null;
     if (key === "net11.0::System.Array::ClrArray") {
         const part = clrName(program, layout, program.types.argument(type, 0));
@@ -66,6 +66,15 @@ function constructed(owner: string, args: Name[]): Name | null {
 
 function field(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     const part = optionalPayload(program, id) ?? id;
+    if (opaqueValue(program, part)) {
+        let result = outcome(program, layout, id, access);
+        const native = clrName(program, layout, part);
+        if (native !== null && result !== null) {
+            result.native = part.same(id) ? native.signature : "System.Nullable\u00601<" + native.signature + ">";
+            result.spelling = native.spelling;
+        }
+        return move(result);
+    }
     if (!clrHandle(program, part) && !program.types.kind(part).same(kindUnknown)) return outcome(program, layout, id, access);
     if (access.mutable() && !part.same(id)) return null;
     const name = clrName(program, layout, part);
@@ -248,13 +257,26 @@ function matches(link: Supplier, args: Name[], owners: Name[], types: mut<string
     return closed === prefix + "System.Threading.Tasks.ValueTask" + result.native.split("System.Threading.Tasks.Task")[1];
 }
 
+// Only a closed scalar lane can reverse the shared source spelling.
+// Preserve the real type in the signature check as well as in the call.
+function scalarForm(value: mut<Transport>, form: string): boolean {
+    if (form !== "System.IntPtr" && form !== "System.UIntPtr" && form !== "System.Char") return true;
+    const projected = form === "System.Char" ? "System.UInt16" : form === "System.IntPtr" ? "System.Int64" : "System.UInt64";
+    if (value.native !== projected || value.mode === "ref " || !value.conversion.isEmpty) return false;
+    value.native = form;
+    value.spelling = form === "System.Char" ? "char" : form === "System.IntPtr" ? "nint" : "nuint";
+    value.conversion = "ClrScalar";
+    return true;
+}
+
 function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Supplier, adapter: mut<Adapter>): boolean {
     const sig = row.signature;
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
         let value = field(program, layout, input.type, input.content);
         if (value === null || value.scalar.keyword === "Foreign") return false;
-        if (link.expansion === "list" && i + 1 === sig.inputs.count) {
+        const vector = input.content.owned() && value.conversion === "Arrays" && value.type.block;
+        if (vector || (link.expansion === "list" && i + 1 === sig.inputs.count)) {
             if (!program.types.kind(input.type).same(kindList)) return false;
             const part = clrName(program, layout, program.types.argument(input.type, 0));
             if (part === null) return false;
@@ -262,8 +284,12 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
             value.spelling = part.spelling;
         } else if (value.type.block) return false;
         if (value.mode === "ref " && value.scalar.keyword === "Managed" && !(link.exclusive && i === 0)) return false;
-        if (link.instance && i === 0 && value.scalar.keyword !== "Managed") return false;
-        for (const slot of link.byReference) if (slot === i) value.byReference = true;
+        if (link.instance && i === 0 && value.scalar.keyword !== "Managed" && !opaqueValue(program, input.type)) return false;
+        if (i < link.forms.count) {
+            const form = link.forms[i];
+            value.byReference = form.startsWith("in:");
+            if (!scalarForm(value, value.byReference ? form.split(":")[1] : form)) return false;
+        }
         adapter.inputs.add(value);
     }
     return true;
@@ -288,13 +314,16 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         result = new Transport(product, product, 0, product.keyword);
     }
     if (result === null || result.scalar.keyword === "Foreign" || result.extent !== null) return null;
+    if (link.outputs.count === 0 && !scalarForm(result, link.resultForm)) return null;
     const owners = containing(program, layout, row.application.owner);
     if (owners === null) return null;
     const owner = constructed(link.owner, owners);
     if (owner === null && !link.instance) return null;
     const method = names.count === 0 ? link.name : `${link.name}<${names.join(", ")}>`;
     let name = method;
-    if (owner !== null && !link.instance) name = link.access === "constructor" ? "new " + owner.spelling : owner.spelling + "." + method;
+    if (owner !== null && !link.instance) {
+        name = link.access === "enum" ? owner.spelling : link.access === "constructor" ? "new " + owner.spelling : owner.spelling + "." + method;
+    }
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     adapter.exclusive = link.exclusive;
     adapter.access = link.access === "constructor" ? "method" : link.instance ? "instance:" + link.access : link.access;

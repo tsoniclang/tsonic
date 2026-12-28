@@ -58,6 +58,7 @@ export class Item {
     key: string;
     forms: string[];
     rank: uint32;
+    vectors: boolean;
     type: boolean;
     facts: Fact[];
     link: Link;
@@ -71,6 +72,7 @@ export class Item {
         this.key = "";
         this.forms = [];
         this.rank = 0;
+        this.vectors = false;
         this.type = false;
         this.facts = [];
         this.reason = "";

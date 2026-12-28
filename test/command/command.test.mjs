@@ -1,3 +1,4 @@
+import { installExecutor } from "../support/executor.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -26,6 +27,8 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     }
     assert.equal(existsSync(join(cwd, "app.csproj")), false);
     assert.equal(existsSync(join(cwd, "tsconfig.csharp.json")), false);
+    installExecutor(cwd);
+    assert.deepEqual(JSON.parse(readFileSync(join(cwd,"tsconfig.json"), "utf8")).compilerOptions.paths, {"*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]});
     const source = join(cwd, "src/main.ts");
     writeFileSync(source, "export function main(): void {}");
     assert.match(invoke(cwd, "build", 1), /dotnet new console/);
@@ -43,12 +46,12 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
     assert.ok(manifest.files.every(path => path.endsWith(".cs")));
     const before = moduleSource(cwd);
-    assert.match(before, /internal static void F[0-9]+\(\)/);
+    assert.match(before, /internal static void main\(\)/);
     writeFileSync(source, "export function main(): void { missing(); }");
     const report = invoke(cwd, "check", 1);
     assert.match(report, /main\.ts/);
     assert.doesNotMatch(report, /CSHARP_/);
-    writeFileSync(source, "export async function main(): Promise<void> {}");
+    writeFileSync(source, "export async function main(): Task<void> {}");
     invoke(cwd, "build", 0);
     const asyncSource = moduleSource(cwd);
     assert.notEqual(asyncSource, before);

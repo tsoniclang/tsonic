@@ -1,4 +1,9 @@
+import type { FailurePlan } from "@program/targets/selection/failure";
+import { Reports } from "../src/selection/reports";
+import type { BrokerPlan } from "@program/targets/selection/wait";
+import { BrokerEntries } from "../src/selection/executor";
 import { internalCode } from "../src/selection/diagnostic";
+import { rawDigest } from "./raw";
 import { manifestText } from "./manifest";
 import type { InputBytes } from "@platform/input";
 import type { Program } from "@program/rows/program";
@@ -23,6 +28,7 @@ import { CSharpProject, emitProject } from "../src/project/emission";
 import { program as identity, runtime } from "../libraries/tool";
 import { join, relative } from "node:path";
 import { input } from "../libraries/bytes";
+import { imageTargets } from "./images";
 import { buildLine } from "./build";
 import { References } from "./describe";
 import { configure } from "./settings";
@@ -34,7 +40,6 @@ export class CSharp implements Target {
     constructor() { this.references = new References(); this.classLibrary = false; }
 
     name(): string { return "csharp"; }
-    providerSuffix(): string { return "native"; }
     program(): string { return identity(); }
     ending(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
@@ -48,6 +53,10 @@ export class CSharp implements Target {
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
         if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) return;
         let options = createOptions();
+        const failure: borrow<FailurePlan | null> = plan.failure;
+        if (failure !== null) options.reports = new Reports(failure);
+        const broker: borrow<BrokerPlan | null> = plan.broker;
+        if (broker !== null) options.broker = new BrokerEntries(broker);
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         if (!readerFiles(options.reader, output)) return;
@@ -91,18 +100,22 @@ export class CSharp implements Target {
         const project: borrow<CSharpProject | null> = emission.project;
         if (project === null) return;
         checks.operations(program, project);
-        if (checks.check(program, options.names, this.references.providers, output)) write(project, this.references, output);
+        if (!checks.check(program, options.names, this.references.providers, output)) return;
+        const digest = rawDigest(project);
+        const targets = options.names.images.count !== 0 || digest !== null;
+        if (targets) imageTargets(options.names.images, digest, output);
+        write(project, this.references, output, targets ? join(plan.output, "Tsonic.targets") : null);
     }
 
     setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }
     handbook(): string { return "csharp"; }
 }
 
-function write(project: CSharpProject, refs: References, output: mut<Output>): void {
+function write(project: CSharpProject, refs: References, output: mut<Output>, targets: string | null): void {
     for (const file of project.files) output.text(file.path, file.text);
     for (const name of project.runtime) output.copy("runtime/" + name, join(runtime(), name));
     output.text("manifest.json", manifestText(project, refs, identity()));
-    output.next(buildLine());
+    output.next(buildLine(targets));
 }
 
 function report(refused: Refusal, output: mut<Output>): void {

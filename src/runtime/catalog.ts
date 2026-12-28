@@ -21,6 +21,9 @@ export class Runtime {
     matches: boolean;
     patterns: Map<uint32, PatternLiteral>;
     tasks: boolean;
+    processSlots: boolean;
+    endpoints: boolean;
+    alarms: boolean;
     sequences: boolean;
     pending: boolean;
     records: boolean;
@@ -62,6 +65,9 @@ export class Runtime {
         this.matches = false;
         this.patterns = new Map<uint32, PatternLiteral>();
         this.tasks = false;
+        this.processSlots = false;
+        this.endpoints = false;
+        this.alarms = false;
         this.sequences = false;
         this.pending = false;
         this.records = false;
@@ -261,7 +267,17 @@ export class Runtime {
                 this.type(item.transport.scalar);
                 if (item.transport.scalar.keyword === "Text") this.boundary = true;
             }
-            if (row.result.type.runner !== "" && row.result.type.item === "") {
+            if (row.access === "runtime") {
+                if (row.name === "process.slot") this.processSlots = true;
+                if (row.name.startsWith("io.")) {
+                    this.endpoints = true;
+                    this.managed = true;
+                    this.addresses = true;
+                }
+                if (row.name.startsWith("loop.") || row.name.startsWith("task.") || row.name === "timer.start") this.tasks = true;
+                if (row.name === "timer.start") this.alarms = true;
+                if (row.name === "task.spawn") this.imports = true;
+            } else if (row.result.type.runner !== "" && row.result.type.item === "") {
                 this.imports = true;
                 this.boundary = true;
             }

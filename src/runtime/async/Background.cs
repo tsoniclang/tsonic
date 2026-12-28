@@ -1,9 +1,11 @@
 #nullable enable
+using System;
+
 namespace Tsonic.Generated;
 
 internal static class Background
 {
-    internal static void Start(Flow work)
+    internal static Action Start(Flow work)
     {
         var loop = work.Dispatcher;
         loop.Background.Add(work);
@@ -14,5 +16,12 @@ internal static class Background
             catch (Fault error) { loop.Reject(error); }
             finally { loop.Background.Remove(work); }
         });
+        return () =>
+        {
+            if (Loop.Current != loop) throw new Fault("Stop on a different executor");
+            if (!loop.Background.Remove(work)) return;
+            work.Recipient = null;
+            work.Close();
+        };
     }
 }

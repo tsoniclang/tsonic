@@ -1,0 +1,132 @@
+import { application, moduleSource } from "../support/project.mjs";
+import { inspectOutput } from "../architecture/managed.mjs";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import test from "node:test";
+
+function program(source) {
+    const cwd = mkdtempSync(join(tmpdir(), "plain storage "));
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "package.json"), '{"private":true}');
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(join(cwd, "src/main.ts"), source);
+    writeFileSync(join(cwd, "src/pointers.ts"), declarations);
+    writeFileSync(join(cwd, "src/pointers.rules.json"), JSON.stringify(roles));
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    moduleSource(cwd);
+    return cwd;
+}
+
+function compile(cwd, expected) {
+    const target = join(cwd, "out/csharp/Tsonic.targets");
+    const args = ["build", "--disable-build-servers", "-c", "Release", "-p:AllowUnsafeBlocks=false",
+        "-p:UseSharedCompilation=false", "-p:CustomAfterMicrosoftCommonTargets=" + target];
+    const result = spawnSync("dotnet", args, {cwd, timeout: 60000, encoding: "utf8"});
+    assert.equal(result.status, expected, result.stdout + result.stderr);
+    return result.stdout + result.stderr;
+}
+
+test("unreached raw specializations select no raw unit or compiler switch", () => {
+    const cwd = program(`import { heapAllocate, freeBlock, copyPrefix } from "./pointers";
+function dead<T extends Plain>(): void {
+    const block = heapAllocate<T>(3);
+    unsafe(() => freeBlock<T>(block, 3));
+}
+function dropped(): void { dead<uint16>(); }
+export function main(): void {}`);
+    assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
+    assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);
+});
+
+test("closed pointer operations preserve physical values and isolate the compiler switch", () => {
+    const cwd = program(client);
+    const name = "generated/RawStorage.cs";
+    const file = join(cwd, "out/csharp", name);
+    const raw = readFileSync(file, "utf8");
+    const changed = raw.replace("*(T*)address", "*((T*)address + 1)");
+    assert.notEqual(changed, raw);
+    assert.throws(() => inspectOutput(name, changed), /forbidden/);
+    assert.throws(() => inspectOutput(name, raw + raw), /forbidden/);
+    assert.throws(() => inspectOutput("generated/Other.cs", raw), /forbidden/);
+    compile(cwd, 0);
+    execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd, timeout: 30000});
+    writeFileSync(file, changed);
+    assert.match(compile(cwd, 1), /Changed generated storage operations/);
+    writeFileSync(file, raw);
+    writeFileSync(join(cwd, "Other.cs"), raw.replaceAll("RawStorage", "Other"));
+    assert.match(compile(cwd, 1), /CS0227/);
+});
+
+const declarations = `export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
+    cast<U extends Plain>(): Pointer<U>;
+    offset(delta: int64): Pointer<T>;
+    read(): T;
+    write(value: T): void;
+}
+
+export declare function heapAllocate<T extends Plain>(count: uint32): Pointer<T>;
+export declare function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
+export declare function copyPrefix<T extends Plain>(target: Pointer<T>, source: Pointer<T>, count: uint32): void;`;
+
+const roles = {
+    "Pointer": {"runtime": "pointer.Pointer", "category": "handle", "identity": true, "sendable": false, "shareable": false, "types": [{"takes": "any"}]},
+    "heapAllocate": {"runtime": "pointer.heapAllocate", "types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "freeBlock": {"runtime": "pointer.freeBlock", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Return the original heap allocation once with its exact count and no future access."}, "inputs": [{}, {}]},
+    "copyPrefix": {"runtime": "pointer.copyPrefix", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}, "inputs": [{}, {}, {}]},
+    "Pointer.cast": {"runtime": "pointer.cast", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "receiver": {}, "inputs": []},
+    "Pointer.offset": {"runtime": "pointer.offset", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Use a representable element displacement within one live allocation or one element past its end."}, "receiver": {}, "inputs": [{}]},
+    "Pointer.read": {"runtime": "pointer.read", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Read one aligned, live, initialized element without conflicting access."}, "receiver": {}, "inputs": []},
+    "Pointer.write": {"runtime": "pointer.write", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Hold exclusive access to one aligned, live element and supply its complete value."}, "receiver": {}, "inputs": [{"escapes": "no"}]}
+};
+
+const client = `import { Pointer, heapAllocate, freeBlock, copyPrefix } from "./pointers";
+type Pair = { x: int32; y: uint8 };
+type Page = { x: int32; flags: uint8[512] };
+function test(): void {
+    const p = heapAllocate<uint32>(3);
+    const q = heapAllocate<uint32>(3);
+    try {
+        const tail = unsafe(() => p.offset(2));
+        const mid = unsafe(() => tail.offset(-1));
+        unsafe(() => p.write(0x12345678));
+        unsafe(() => mid.write(42));
+        unsafe(() => tail.write(99));
+        unsafe(() => copyPrefix<uint32>(q, p, 3));
+        const next = unsafe(() => q.offset(1));
+        if (unsafe(() => q.read()) !== 0x12345678 || unsafe(() => next.read()) !== 42) throw new Error("copy");
+        if (unsafe(() => q.cast<uint8>().read()) !== 0x78) throw new Error("bytes");
+    } finally {
+        unsafe(() => freeBlock<uint32>(q, 3));
+        unsafe(() => freeBlock<uint32>(p, 3));
+    }
+}
+function products(): void {
+    const p = heapAllocate<Pair>(2);
+    const q = heapAllocate<Page>(2);
+    try {
+        const pair: Pair = {x: 4, y: 1};
+        const second = unsafe(() => p.offset(1));
+        unsafe(() => second.write(pair));
+        if (unsafe(() => second.read()).x !== 4) throw new Error("pair");
+        let values: uint8[512] = [${Array(512).fill(0).join(", ")}];
+        values[511] = 97;
+        const page: Page = {x: 28, flags: move(values)};
+        const item = unsafe(() => q.offset(1));
+        unsafe(() => item.write(page));
+        const r = unsafe(() => item.read());
+        if (r.x !== 28 || r.flags[511] !== 97) throw new Error("page");
+    } finally {
+        unsafe(() => freeBlock<Pair>(p, 2));
+        unsafe(() => freeBlock<Page>(q, 2));
+    }
+}
+export function main(): void {
+    const zero = heapAllocate<int32>(0);
+    unsafe(() => copyPrefix<int32>(zero, zero, 0));
+    unsafe(() => freeBlock<int32>(zero, 0));
+    test(); products();
+}`;

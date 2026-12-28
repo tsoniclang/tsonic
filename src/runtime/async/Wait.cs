@@ -11,6 +11,8 @@ internal abstract class Gate : ICriticalNotifyCompletion
     protected bool closing;
     protected Fault? failure;
     internal Gate? Parent { get; private set; }
+    internal virtual bool Referenced => true;
+    internal virtual Flow? Child => null;
     protected virtual Flow? TakeOutstanding() => null;
     protected Gate(Flow owner) => this.owner = owner;
     protected abstract void Register();
@@ -66,6 +68,7 @@ internal sealed class Wait<T, Policy> : Gate
 {
     private readonly Execution<T, Policy> child;
     private readonly bool pending;
+    internal override Flow Child => child;
     protected override Flow TakeOutstanding() => child;
 
     internal Wait(Flow owner, Execution<T, Policy> child) : base(owner)

@@ -9,6 +9,7 @@ export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.place) files.add("storage/Place.cs");
     if (used.managed) files.add("storage/Managed.cs");
+    if (used.endpoints) files.add("storage/Endpoint.cs");
     if (used.foreign) files.add("storage/Foreign.cs");
     arrays(used, files);
     tasks(used, files);
@@ -59,6 +60,7 @@ export function runtimeFiles(used: Runtime): string[] {
 }
 
 function tasks(used: Runtime, files: mut<string[]>): void {
+    if (used.alarms) files.add("async/Alarm.cs");
     if (used.imports) {
         files.add("async/Imports.cs");
         files.add("async/Native.cs");
@@ -70,7 +72,9 @@ function tasks(used: Runtime, files: mut<string[]>): void {
     if (used.tasks) {
         files.add("async/Closed.cs");
         files.add("async/Events.cs");
+        files.add("async/Slots.cs");
         files.add("async/Loop.cs");
+        files.add("async/Registration.cs");
         files.add("async/Wait.cs");
         files.add("async/Outcome.cs");
         files.add("async/Task.cs");

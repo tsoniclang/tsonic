@@ -78,6 +78,7 @@ export class Adapter {
     readonly result: Transport;
     readonly fails: boolean;
     readonly executionMayFail: boolean;
+    image: string;
     access: string;
     exclusive: boolean;
     elementPolicy: string;
@@ -91,6 +92,7 @@ export class Adapter {
         this.result = result;
         this.fails = fails;
         this.executionMayFail = executionMayFail;
+        this.image = "";
         this.access = "method";
         this.exclusive = false;
         this.elementPolicy = "";

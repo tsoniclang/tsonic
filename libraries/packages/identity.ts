@@ -29,18 +29,22 @@ export function qualified(doc: Document, table: uint32, row: uint32): string {
 
 // The stem includes the namespace. A suffix belongs only to a family
 // containing several different CLR arities, even across references.
-export class Spellings {
+export class TypeNames {
+    private paths: Map<string, uint32>;
     private first: Map<string, string>;
     private multiple: Set<string>;
     private generic: Map<string, string>;
 
     constructor() {
+        this.paths = new Map<string, uint32>();
         this.first = new Map<string, string>();
         this.multiple = new Set<string>();
         this.generic = new Map<string, string>();
     }
 
-    add(this: mut<Spellings>, path: string): void {
+    add(this: mut<TypeNames>, path: string): void {
+        const position = this.paths.count;
+        if (!this.paths.has(path)) this.paths.set(path, position);
         const parts = path.split("\u0060");
         const generic = parts.count === 2 && uint32.parse(parts[1]) !== null;
         const stem = generic ? parts[0] : path;
@@ -62,13 +66,31 @@ export class Spellings {
         return match;
     }
 
-    name(path: string): string {
+    name(space: string, path: string): string {
         const parts = path.split("\u0060");
         const generic = parts.count === 2 && uint32.parse(parts[1]) !== null;
         const stem = generic ? parts[0] : path;
         const full = generic && this.multiple.has(stem) ? stem + "_" + parts[1] : stem;
         if (this.resolve(full) !== path) throw new Error("Projected spelling collides for " + full);
         const names = full.split(".");
-        return names[names.count - 1];
+        const name = names[names.count - 1];
+        if (space + "." + name === full) return name;
+        const position = this.paths.get(path);
+        if (position === null) throw new Error("Missing referenced type " + path);
+        let alias = `__clr${position}`;
+        while (this.first.has(space + "." + alias) || this.generic.has(space + "." + alias)) alias += "_";
+        return alias;
     }
+}
+
+// Only a type's private name depends on the module mentioning it.
+// The identity carried by the reference and the link never changes.
+export class Spellings {
+    private readonly index: borrow<TypeNames, index>;
+    private readonly space: string;
+    constructor(index: TypeNames, space: string) {
+        this.index = index;
+        this.space = space;
+    }
+    name(path: string): string { return this.index.name(this.space, path); }
 }

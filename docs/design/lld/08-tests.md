@@ -453,13 +453,32 @@ and comments in emitted C#. Check qualified, escaped, aliased and static
 imports. Include negative controls for each forbidden family. A package
 decision never widens this ordinary-output boundary.
 
-Require zero forbidden sites in templates and generated output.
+Require zero forbidden sites in ordinary templates and generated output.
+The core decision for part 10 §6 is restricted to a separate compiler
+projection for explicit raw storage. At its exact path check the entire
+generated unit including operation order, signatures and bodies. Admit
+only the selected allocation, release, copy, load and store templates.
+Check the printer and the isolated build task independently. Mutate a
+site, add an extra method, change the source path and add handwritten
+unsafe application code. All must fail. Cast, identity, unused imports
+and unreachable closed operations must require no such unit or flag.
 Recheck ordinary projects with compiler unsafe support disabled.
 The signed C# row in 12-lowering/unsafe-exceptions.md has no unsafe
 exception. Pin this empty set in the test and verify the external row
 when the coordination document is mounted. The attribute in part 10
 does not use an unsafe context. Match it only at the exact printer
 site and on its isolated scalar bridge.
+
+Part 6 §17 permits the managed import attribute only for a checked
+package call. Limit it to one exact printer template and the complete
+generated/ForeignCalls.cs declaration file. Require an assembly-directory
+search, a generated library basename with its full digest, a validated C
+identifier, exact system calling convention, fixed-width scalar results
+or void and only numeric, in byte or ref byte inputs. Reject any additional
+code, widened parameter, other path or unapproved attribute. The call
+wrapper remains in ordinary checked output. Exercise the producer image
+with a scalar, a ticket and a restored error. Compile without unsafe
+blocks. This does not add any unchecked C# operation.
 Inspect helper sources, project switches and the C# implementations
 of libs, globals-csharp and node-csharp. Resolve the same provider roots
 as the project checks. Record each pending line with its relative file,
@@ -547,3 +566,14 @@ are permitted until an individual decision. Compare both sets with the
 checkout, including content and file type. Never derive expectations in
 the test. Generated compiler output outside the repository is excluded.
 Do not publish with any remaining native input in the shipped package.
+
+### Unix descriptor access
+
+Reserve SafeHandle.DangerousAddRef, DangerousGetHandle and
+DangerousRelease to the exact four lease operations of part 6. Check
+their order and multiplicity in storage/Endpoint.cs. For emitted output
+admit only the unchanged runtime file at its own path. Check altered
+copies and extra calls even in that file. All other templates, providers
+and emitted files are subject to the full name check. The name check
+does not prove lifetime. Check that acquisition fails after close and
+that both file and socket survive through the last admitted lease.

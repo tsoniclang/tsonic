@@ -17,7 +17,6 @@ import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, han
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
-    declarations: Map<string, string>;
     readonly frames: Frames;
     readonly releasing: Releasing;
     readonly sourceRoot: string;
@@ -31,13 +30,13 @@ export class Layout {
     hosted: Set<uint32>;
     structs: TypeId[];
     widths: Set<uint32>;
+    rawAddress: boolean;
 
     constructor(shapes: Shapes, test: boolean, sourceRoot: string) {
         this.shapes = shapes;
         const program: borrow<Program> = shapes.program;
         this.sourceRoot = sourceRoot;
         this.test = test;
-        this.declarations = new Map<string, string>();
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -56,6 +55,7 @@ export class Layout {
         this.hosted = new Set<uint32>();
         this.structs = [];
         this.widths = new Set<uint32>();
+        this.rawAddress = false;
     }
 
     private container(this: mut<Layout>, program: Program, type: TypeId): boolean {
@@ -133,6 +133,8 @@ export class Layout {
         }
         const arg = program.types.argument(type, 0);
         if (this.select(program, arg) === null) return null;
+        const row: borrow<ClassLayout | null> = program.classLayout(type);
+        if (row !== null && (row.form.runtime ?? "") === "pointer.Pointer") this.rawAddress = true;
         const width = inlineCount(program, type);
         if (width !== null) {
             if (plainType(program.types.kind(arg)) === null) return null;

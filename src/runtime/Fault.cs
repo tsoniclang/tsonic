@@ -3,7 +3,7 @@ using System;
 
 namespace Tsonic.Generated;
 
-internal sealed class Fault : Exception
+internal sealed partial class Fault : Exception
 {
     internal readonly record struct Site(uint Body, uint Operation, string Path, uint Line, uint Column);
     internal Site? Origin { get; private init; }

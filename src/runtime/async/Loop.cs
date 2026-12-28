@@ -79,6 +79,45 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
         if (!Offer(error, true)) throw error;
     }
 
+    private bool Required()
+    {
+        if (Publications.Count != 0) return true;
+        while (Background.Count != 0)
+        {
+            foreach (var work in Background)
+            {
+                var gate = work.Current;
+                while (gate?.Child is Flow child) gate = child.Current;
+                if (gate is not Registration { HasQuestion: true }) return true;
+            }
+            if (Ask() is bool answer) return answer;
+        }
+        return false;
+    }
+
+    // A live question can change the set. Do not hold an iterator over a call.
+    private bool? Ask()
+    {
+        var pending = new List<Flow>(Background);
+        foreach (var work in pending)
+        {
+            if (!Background.Contains(work)) continue;
+            var gate = work.Current;
+            while (gate?.Child is Flow child) gate = child.Current;
+            if (gate == null || gate.Referenced && Background.Contains(work)) return true;
+        }
+        if (Publications.Count != 0) return true;
+        int remaining = 0;
+        foreach (var work in pending)
+            if (Background.Contains(work)) remaining++;
+        return remaining == Background.Count ? false : null;
+    }
+
+    internal void Report(Fault error)
+    {
+        if (!Offer(error, false)) throw error;
+    }
+
     private void Drain(Action entry)
     {
         bool first = true, notified = false;
@@ -88,7 +127,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
             {
                 if (first) { first = false; entry(); }
                 if (shuttingDown) return;
-                bool required = Background.Count != 0 || Publications.Count != 0;
+                bool required = Required();
                 if (exiting && !required) return;
                 if (Events.Next(required))
                 {
@@ -138,6 +177,7 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
             throw new InvalidOperationException("Restore the Host.Run synchronization context before calling this entry");
     }
     internal readonly Events Events = new();
+    internal readonly Slots Slots = new();
     internal readonly Dictionary<Flow, Action> Publications = new();
     internal readonly HashSet<Flow> Background = new();
 
@@ -178,7 +218,11 @@ internal sealed class Loop : SynchronizationContext, IServiceProvider
             finally
             {
                 try { CloseRemaining(); }
-                finally { Events.Finish(); }
+                finally
+                {
+                    try { Events.Finish(); }
+                    finally { Slots.Close(); }
+                }
             }
         }
     }

@@ -8,9 +8,10 @@ namespace Tsonic.Generated;
 
 // Only the dispatch thread consumes actions. An event racing the end of
 // the loop either enters the final drain or retains its disposal duty.
-internal sealed class Events
+internal sealed partial class Events
 {
     private readonly Queue<Action> ready = new();
+    private readonly Queue<Action> microtasks = new();
     private bool stopped;
     private bool ending;
     private int operations;
@@ -34,7 +35,7 @@ internal sealed class Events
         lock (ready)
         {
             if (operations == 0) throw new InvalidOperationException("Unmatched operation");
-            if (--operations == 0) Monitor.Pulse(ready);
+            if (--operations == 0) Pulse();
         }
     }
 
@@ -50,8 +51,55 @@ internal sealed class Events
             if (stopped || external && ending) return false;
             if (reopen) batch = -1;
             ready.Enqueue(resume);
-            Monitor.Pulse(ready);
+            Pulse();
             return true;
+        }
+    }
+
+    internal void Microtask(Action callback)
+    {
+        lock (ready)
+        {
+            if (stopped || ending) throw new Fault("Dispatcher ended");
+            microtasks.Enqueue(callback);
+            Pulse();
+        }
+    }
+
+    private bool installed, sleeping, signalled;
+
+    private void Pulse()
+    {
+        if (sleeping && !signalled)
+        {
+            signalled = true;
+            WakeDescriptors();
+        }
+        Monitor.Pulse(ready);
+    }
+
+    partial void OpenDescriptors(ref bool installed);
+    partial void WakeDescriptors();
+    partial void CloseDescriptors();
+    partial void WaitDescriptors(int timeout, uint depth, ref bool polled);
+    partial void Expire(ref int timeout);
+
+    private bool Poll(int timeout)
+    {
+        if (!installed) return false;
+        uint depth = (uint)ready.Count;
+        sleeping = timeout != 0;
+        Monitor.Exit(ready);
+        try
+        {
+            bool polled = false;
+            WaitDescriptors(timeout, depth, ref polled);
+            return polled;
+        }
+        finally
+        {
+            Monitor.Enter(ready);
+            sleeping = signalled = false;
         }
     }
 
@@ -60,9 +108,22 @@ internal sealed class Events
         Action resume;
         lock (ready)
         {
+            if (!installed) OpenDescriptors(ref installed);
             if (required || operations != 0) batch = -1;
             while (true)
             {
+                int timeout = Timeout.Infinite;
+                Expire(ref timeout);
+                if (microtasks.Count != 0)
+                {
+                    resume = microtasks.Dequeue();
+                    break;
+                }
+                if (ready.Count != 0)
+                {
+                    if (Poll(0)) Expire(ref timeout);
+                    if (microtasks.Count != 0) continue;
+                }
                 if (!required && operations == 0)
                 {
                     // Capture pending reports once. A repeating source cannot
@@ -71,12 +132,16 @@ internal sealed class Events
                     if (batch == 0) return false;
                     --batch;
                 }
-                if (ready.Count != 0) break;
+                if (ready.Count != 0)
+                {
+                    resume = ready.Dequeue();
+                    break;
+                }
                 long start = Stopwatch.GetTimestamp();
-                Monitor.Wait(ready);
+                if (!Poll(timeout) && ready.Count == 0 && microtasks.Count == 0 &&
+                    (required || operations != 0)) Monitor.Wait(ready, timeout);
                 Interlocked.Add(ref waited, Stopwatch.GetTimestamp() - start);
             }
-            resume = ready.Dequeue();
         }
         resume();
         return true;
@@ -85,6 +150,23 @@ internal sealed class Events
     internal void Finish()
     {
         lock (ready) stopped = true;
-        while (ready.TryDequeue(out var resume)) resume();
+        Exception? first = null;
+        try
+        {
+            while (microtasks.TryDequeue(out var next) || ready.TryDequeue(out next))
+            {
+                try { next(); }
+                catch (Exception error) when (error is not OutOfMemoryException)
+                {
+                    first ??= error;
+                }
+            }
+        }
+        finally
+        {
+            try { CloseDescriptors(); }
+            catch (Exception error) when (error is not OutOfMemoryException) { first ??= error; }
+        }
+        if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(first);
     }
 }

@@ -7,7 +7,8 @@ export class Supplier {
     tuple: string[];
     outputs: string[];
     positions: uint32[];
-    byReference: uint32[];
+    forms: string[];
+    resultForm: string;
     expansion: string;
     readonly id: string;
     readonly name: string;
@@ -24,7 +25,8 @@ export class Supplier {
         this.tuple = [];
         this.outputs = [];
         this.positions = [];
-        this.byReference = [];
+        this.forms = [];
+        this.resultForm = "";
         this.expansion = "";
         this.id = id;
         this.name = name;
@@ -41,10 +43,12 @@ export class Supplier {
 }
 
 export class OutputNames {
+    images: Map<uint32, string>;
     declarations: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {
+        this.images = new Map<uint32, string>();
         this.declarations = new Map<string, string>();
         this.owners = new Map<uint32, string>();
         this.suppliers = [];

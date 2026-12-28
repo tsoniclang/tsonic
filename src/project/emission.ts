@@ -1,4 +1,12 @@
+import { plainRows } from "../layout/plain.js";
+import { rawSource } from "../printer/pointer.js";
+import { plainSource } from "../printer/plain.js";
+import type { Struct } from "../tree/item.js";
+import { reportSource } from "../printer/reports.js";
+import { processCells } from "../printer/runtime.js";
+import { installedBroker } from "../printer/executor.js";
 import { retained } from "../emit/slots/retained.js";
+import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import type { Tree } from "../tree/tree.js";
@@ -86,8 +94,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const selected: borrow<Selection> = selection.selected;
     const links = selectLinks(program, selected, options.names);
     if (is<Refusal>(links)) return refused(links);
-    const table = prepareShapes(program, selected, options.names.owners);
-    const shapes = new Shapes(program, table, selected, options.names.owners);
+    const table = prepareShapes(program, selected, options.names.owners, options.names.declarations);
+    const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
     const space = "Tsonic.Exports." + (options.identity.isEmpty ? "Unnamed" : "Package" + encoded(options.identity));
     let exports: Publication[] | Refusal = selection.main === null && !options.internalOnly ? publications(shapes, selected.entries, space) : [];
     if (is<Refusal>(exports)) return refused(exports);
@@ -124,21 +132,52 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
-    const main = selection.main;
     let symbols = new Symbols(tree, types);
-    if (main !== null) project.files.add(startModule(symbols.method(main), selection.waits));
-    const stubs = nativeSymbols(symbols, tree.methods);
-    if (!stubs.isEmpty) project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
+    const report = reportSource(program, symbols, tree.adapters, options.reports);
+    if (!report.isEmpty) project.files.add(new CSharpFile("generated/Report.cs", report));
+    if (!storage(project, layout, types, tree)) return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
+    const support = providers(project, symbols, tree, used, options);
+    if (support !== null) return refused(support);
+    if (selection.main !== null) project.files.add(startModule(symbols.method(selection.main), selection.waits));
+    bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
     writeParts(program, options, project, parts);
-    if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
-    if (main === null && !options.internalOnly) {
+    if (layout.rawAddress || types.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths, layout.rawAddress)));
+    if (selection.main === null && !options.internalOnly) {
         const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
         publish(project, space, exports, layout.hosted, api);
     }
-    // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
+}
+
+function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], tree: Tree): boolean {
+    if (!layout.rawAddress) return true;
+    const rows = plainRows(layout, types, tree.adapters);
+    if (rows === null) return false;
+    if (rows.count === 0) return true;
+    project.files.add(new CSharpFile("generated/RawLayouts.cs", plainSource(rows)));
+    const raw = rawSource(tree.adapters, rows);
+    if (!raw.isEmpty) project.files.add(new CSharpFile("generated/RawStorage.cs", raw));
+    return true;
+}
+
+function providers(project: mut<CSharpProject>, symbols: Symbols, tree: Tree, used: Runtime, options: CSharpOptions): Refusal | null {
+    if (used.processSlots) project.files.add(new CSharpFile("generated/ProcessCells.cs", processCells(tree.adapters)));
+    const broker = options.broker;
+    if (broker !== null) {
+        const binding = installedBroker(symbols, tree, broker);
+        if (binding === null) return internal("selected broker identities", null);
+        if (!binding.isEmpty) project.files.add(new CSharpFile("generated/Broker.cs", binding));
+    }
+    return null;
+}
+
+function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): void {
+    const stubs = nativeSymbols(symbols, tree.methods);
+    if (!stubs.isEmpty) project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
+    const imports = foreignCalls(tree.adapters);
+    if (!imports.isEmpty) project.files.add(new CSharpFile("generated/ForeignCalls.cs", imports));
 }
 
 function publish(project: mut<CSharpProject>, space: string, exports: Publication[], hosted: Set<uint32>, api: string): void {

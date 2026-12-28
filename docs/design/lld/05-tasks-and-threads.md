@@ -480,3 +480,84 @@ Direct exit terminates immediately. Seal admission before shutdown.
 ## 12. Tests
 
 [Part 8](08-tests.md#10-combinations-and-lifetimes) covers suspensions, early close and delivery.
+
+## 13. Operations selected by checked runtime keys
+
+Use [part 6 §16](06-bindings.md#16-runtime-operations). All tasks use
+the current Loop, its Events queue and the existing Flow ownership rules.
+An invocation captures the owning executor. No global work queue or
+second scheduler. Release captured values in the reverse of acquisition
+on every exit including registration failure.
+
+* task.suspend gives register a revocable resume function. The first
+  resume posts one delivery on the owner. It never runs the continuation
+  inline. A failed registration wins over queued delivery. Revoke the
+  ticket and end the callbacks without invoking detach or the predicate
+  on that path. After successful registration invoke detach exactly
+  once before delivery or on close. Ignore stale resumes.
+  Preserve registration and cleanup failures under the normal rules.
+* task.background transfers the same Flow into the existing background
+  listener. A returned stop function targets just that live work. Calling
+  it closes once. Discarding it does nothing. Completed failures go to
+  Loop.Reject. task.uncaught and task.microtask use this listener and the
+  existing owner queue respectively.
+* task.spawn moves the input and operation into one worker. Deliver the
+  answer to one dispatcher recipient. Closing the wait revokes delivery
+  without waiting for the worker. End a late output once with its policy.
+* loop.slot stores an owned shared value per closed nominal type in
+  the current Loop. Guard creation, undo a failed creation, give each
+  caller a copy and release all installed values in reverse order on
+  executor retirement. Reject recursive initialization of the same key.
+  loop.idle reads accumulated dispatcher wait nanoseconds.
+* process.slot has one static cell per checked closed payload type in
+  the generated program. Aliases use the same field even across sites.
+  Distinct types sharing a CLR representation keep distinct fields.
+  Generate one dedicated object gate and publication flag per cell.
+  Reject recursive entry with Monitor.IsEntered. On failure undo the
+  locked LazyInitializer attempt. On success publish the fully
+  formed Shared value, copy it for each caller and keep one strong
+  process owner across executor shutdown. End the caller's factory
+  once even on the fast path. Check contention, retry, recursion,
+  aliases, two types and calls from independent executors.
+* timer.start registers one delay, including a later turn for zero.
+  The reference flag controls loop lifetime. Closing revokes the alarm.
+* diagnostics.stack reads Environment.StackTrace without interpretation.
+
+Exercise synchronous and late resume, registration and detach failure,
+early close, abandoned and repeated stop, successful and failed workers,
+late answers, slot isolation and retry, timer reference and revocation,
+and endpoint retirement. Open bindings require the shared checked keys.
+
+### Suspension liveness
+
+Implement shared part 9 §6. Two-input suspend counts as referenced
+throughout its pending lifetime. With a third input keep the owned
+synchronous Boolean predicate in the registration. Re-evaluate on the
+owner outside the queue guard before deciding whether to wait. Recheck
+the ticket and queued work after the call. A thrown predicate offers a
+failure on that same ticket. Never call it after a signal or in detach.
+End its ownership on registration failure, completion or close exactly
+once. A false result withdraws just that contribution, with no change to
+the subscription or to an independent caller awaiting the result.
+Use the six shared liveness traces. Include both transitions during a
+wait, a query failure and an owner-thread check.
+
+### The executor wait (shared part 9 §6)
+
+Each Events owns one ordered set of live timer registrations. Use
+absolute monotonic ticks from Stopwatch, rounded up from milliseconds,
+with registration order for ties. Zero still queues a later turn.
+Remove a cancelled timer immediately. On each turn take all due
+tickets before the next sleep. Round the remaining duration up to
+milliseconds and bound each sleep by Int32.MaxValue. Recompute from
+the same deadline after each wake or interruption. This includes
+UInt32.MaxValue as a finite delay. Never allocate a Timer per task.
+
+The common broker owns descriptor wait policy, tickets, generations,
+readiness delivery and fairness. Use the [executor boundary](05a-executor-boundary.md)
+for the exact handoff. Never run a continuation while holding the CLR
+queue monitor. After quiescence drain posted callbacks, preserving the
+first failure, then retire the broker. Check timer order, zero and maximum
+delays, early cancellation, worker posts racing sleep, both directions,
+reuse, a full wake pipe and a simultaneous deadline. Check files, pipes,
+watches, children and sockets, including the first byte on retry.

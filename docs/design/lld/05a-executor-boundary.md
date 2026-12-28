@@ -1,0 +1,66 @@
+# 5a. Executor boundary
+
+Part 5 §13 specifies behaviour. Shared parts 9 §6, 21 §6 and 24 §2
+own the signatures, installation and checked identities. Approval of
+this projection does not grant approval to add native source files.
+
+## 1. Broker selection
+
+Call plan.requestBroker once for the installed C# wrapper. The CLR
+retains scheduling. Do not request the common scheduling loop. Keep plan.broker's checked endpoint and
+wake handle types and its six instance identities. Select the single
+registration body readyWhile(port, writing, referenced). The two-input
+ready calls it like any other source caller. Anchor the other five
+requests at a reached operation of that body through the shared provider
+mechanism. An unreachable registration needs no broker output. Test
+each caller alone and together. Require every selected identity
+before emission. Never identify a method by spelling or use the
+underlying driver as another executor provider.
+
+The shared broker alone holds the directional tickets, leases,
+generations, retirement logic and polling budget. The queue needs no
+list of descriptors. Emit a typed call for each operation. Bind the
+wake handle using the actual returned storage and end its owner after
+the last possible signal. The installed wrapper may rename all six
+exports. Test both renamed and unrelated source operations.
+
+## 2. CLR scheduling and resource lifetime
+
+Obtain handle on the owner and publish it under the queue monitor.
+After microtasks and timer expiry, give wait the exact remaining
+milliseconds and depth of ready callbacks. Set the sleeping mark
+before unlocking. Call wait outside the monitor and reacquire it on
+both exits. A post publishes work first and signals the sleeping handle
+once. Clear the mark on return. Recheck queued work, including work
+that arrived while wait reported false, before a Monitor.Wait fallback.
+A true result requires a fresh check of work and deadlines. Only
+wake may run away from the owner. No wake may outlive shutdown.
+
+Acquire a lease under endpoint admission. Close seals that endpoint
+before reporting cancellation to the owner. Invoke cancel on the exact
+endpoint, never its descriptor. Release the lease only after removing
+the registration. SafeHandle delays physical disposal but cannot signal
+logical close. Never call the broker under the resource lock. Check
+admission racing close, two owners of different waits, failed registration,
+late wake, and shutdown with pending reports. Drain posted callbacks even
+on failure. Call shutdown once at quiescence and release the wake handle.
+
+## 3. Process slots
+
+Keep the field per closed source type. Two source types can share a CLR
+representation. A process field cannot live in an executor-local table.
+Use the locked LazyInitializer.EnsureInitialized form with an initialized
+flag and an eagerly created dedicated object gate. Reject entry when the
+current thread already holds that gate. The monitor can otherwise admit
+the same factory recursively. Leave the cell unpublished on a thrown
+factory and allow retry. Copy the permanent strong result for each caller
+and end its factory even if a value was already published. Check the same
+alias, recursion, contention, failed attempt and independent-loop cases.
+
+Lazy with serialized creation would cache a thrown factory. PublicationOnly
+allows racing factories. A common mutex still needs one shared process root
+and a way to reject recursive initialization. Neither the policy nor the
+closed type identity requires a new handwritten C# class. Select the
+generated fields only on reachable process.slot uses. Test a failed
+creator while eight workers contend. Require one successful creation
+and an independent claim observed by each caller and a later alias.
