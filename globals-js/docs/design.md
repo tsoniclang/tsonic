@@ -56,7 +56,7 @@ The test column names installed clients, grouped by module.
 | tests | platform | Host clients, generated controls and their fixtures | — | `test/platform`, `test/platform/javascript`, `test/platform/crypto` | — | `docs/design.md` | `test/platform` |
 | tests | peers | Live HTTP and WebSocket peers | — | `test/network` | — | `docs/design.md` | `test/network` |
 | tests | native-subscriptions | Lifetime of retained callbacks | subscriptions | `test/native/subscriptions` | — | `docs/web/events.md` | `test/native/subscriptions` |
-| tests | native-fetch | Cancellation through a reader or the original body | fetch | `test/native/fetch` | — | `docs/web/fetch.md` | `test/native/fetch` |
+| tests | native-fetch | Cancellation and refusal before transport | fetch, websocket | `test/native/fetch` | — | `docs/web/fetch.md` | `test/native/fetch` |
 | tests | native-streams | Byte identity, tee order and cancellation | streams | `test/native/streams` | — | `docs/web/streams.md` | `test/native/streams` |
 | tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
 
