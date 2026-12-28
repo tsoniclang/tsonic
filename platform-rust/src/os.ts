@@ -1,5 +1,4 @@
 import { linux } from "./system/host";
-import { Account, lookup } from "./system/accounts";
 import { Interfaces, snapshot } from "./system/interfaces";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
@@ -15,6 +14,7 @@ import {
 } from "libc";
 import { ARCH } from "std::env::consts";
 import { available_parallelism } from "std::thread";
+import { Account, lookup } from "./system/accounts";
 
 export class ReadCapacity implements ImplicitlyCopyable {}
 export class ReadBootTime implements ImplicitlyCopyable {}

@@ -70,9 +70,12 @@ export function wait<T>(items: Slice<T>, numberOf: (item: T) => int32, writing: 
     const count = rows.count;
     while (true) {
         // poll receives exactly count initialized rows. Only revents changes.
-        const result = linux()
-            ? unsafe(() => poll(rows.slice(0), uint64(count), timeout))
-            : unsafe(() => poll(rows.slice(0), count, timeout));
+        let result: int32;
+        if (linux()) {
+            result = unsafe(() => poll(rows.slice(0), uint64(count), timeout));
+        } else {
+            result = unsafe(() => poll(rows.slice(0), count, timeout));
+        }
         if (result >= 0) break;
         const error = IoError.last_os_error();
         const code = error.raw_os_error();

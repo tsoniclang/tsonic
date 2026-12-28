@@ -1,7 +1,6 @@
 import { Endpoint } from "./io";
 import { SignalSource } from "./process/signals";
 import { EINVAL } from "libc";
-import { resolve } from "./system/accounts";
 import { read_to_string } from "std::fs";
 import { umask } from "libc";
 import { linux } from "./system/host";
@@ -19,6 +18,7 @@ import { CString } from "std::ffi";
 import { args_os, current_exe, set_current_dir } from "std::env";
 import { abort, exit, id } from "std::process";
 import { parent_id } from "std::os::unix::process";
+import { resolve } from "./system/accounts";
 
 export type Resources = { user: int64, system: int64, counters: int64[14] | null };
 export type TaskInfo = { epochMicros: int64, virtual: int64, resident: int64 };
@@ -81,10 +81,10 @@ export function groupNumbers(): uint32[] {
 
 export function setSupplementary(groups: uint32[]): void {
     if (linux()) {
-        if (unsafe(() => setgroups(uint64(groups.count), groups.slice())) !== 0) throw IoError.last_os_error();
+        if (unsafe(() => setgroups(uint64(groups.count), groups.slice(0))) !== 0) throw IoError.last_os_error();
     } else {
         if (groups.count > 2147483647) throw new Error("Too many supplementary groups");
-        if (unsafe(() => setgroups(int32(groups.count), groups.slice())) !== 0) throw IoError.last_os_error();
+        if (unsafe(() => setgroups(int32(groups.count), groups.slice(0))) !== 0) throw IoError.last_os_error();
     }
 }
 
