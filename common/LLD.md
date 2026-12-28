@@ -1732,10 +1732,20 @@ spelling and a privileged version of a public operation play no role.
   platform:loop Executor. Its enter callback receives this executor as
   the implicit receiver-bound argument. Invoke main once and drain the
   caller's loop. Keep a pending async main live until delivery. Preserve
-  the first main error through shutdown. Close executor slots and then
-  end thread slots on both exits. A detached process root survives both.
-  Leave worker selection to the closed callback effect. io.ts forwards leases
-  to the provider. pointers.ts exposes bounded ranges with explicit
+  the first main error through shutdown. Close executor slots on both
+  exits. Only actual thread exit retires thread slots, after the last
+  executor on that thread. A pool worker can run several launches.
+  A detached process root survives both. The job inputs of start and
+  pooled select a fresh executor only for a closed callback requiring
+  one. Pass a plain job directly. Keep this choice in the compiler's
+  adapter for the declared input effect.
+  process/terminal.ts owns rawMode. Take one TerminalState per executor
+  with slot(executor, terminalState). Lend its value to updateRawMode
+  for each read or change. Retirement of that state restores the terminal.
+  Keep terminal queries independent. Provider files process/native.ts
+  expose the factory and operation. The service retirement binding uses
+  the factory's thread rule in common/contracts/process/native.json.
+  io.ts forwards leases to the provider. pointers.ts exposes bounded ranges with explicit
   access conditions. platform:volatile owns mapped addresses, width,
   alignment and volatile access. platform:words owns only fences.
   Keep provider declarations in the corresponding
