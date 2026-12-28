@@ -399,6 +399,11 @@ export function nestedArrows(program: Program): List<uint32> {
 
 // For every reached producer, verify that a proposed loop requests the
 // exact value made at the call, including a transfer through a named local.
+export function entryStarts(program: Program, selection: Selection, entry: uint32): boolean {
+    const callers = new Callers(program, selection);
+    return callers.startsTask().body(selection.bodies.instance(program.entry(entry).instance));
+}
+
 export function traversals(program: Program, running: boolean): List<boolean> {
     const bodies = new BodyList(program);
     const frames = new Frames(program, bodies);

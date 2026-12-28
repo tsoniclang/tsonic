@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
 import { compileClient } from "../build.mjs";
+import { traversalTests } from "./traversals.mjs";
 import { endTests } from "./ends.mjs";
 
 let api;
@@ -566,53 +567,4 @@ test("entry and first demand point to the exporting value in each root", () => {
     api.selectedOrigin(compile({ "entry.ts": main }, ["entry.ts"], {}, {}, 1000, true), 0);
 });
 
-test("a synchronous external sequence has a single traversal without a local frame", () => {
-    const native = "export declare function source(): Sequence<int32>;";
-    const facts = { fails: true, failslater: true, failsclose: true, thread: "any", requires: "nothing", reenters: false, inputs: [] };
-    const named = { "native.ts": [{ name: "source", id: "outside", facts }] };
-    for (const [body, expected, running = expected] of [
-        ["function run(): void { for (const n of source()) { break; } }", true],
-        ["function run(): void { const xs = source(); for (const n of move(xs)) throw new Error(\"item\"); }", true],
-        ["function run(c: boolean): void { const xs = source(); if (c) { for (const n of move(xs)) {} } else { for (const n of move(xs)) {} } }", false],
-        ["function run(): Sequence<int32> { return source(); }", false],
-        ["function* run(): Sequence<int32> { yield* source(); }", false, true],
-        ["async function run(): Task<void> { for (const n of source()) await tick(); }", false],
-    ]) {
-        const text = `import { source } from "./native"; async function tick(): Task<void> {} export ${body}`;
-        const program = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named);
-        assert.deepEqual([...api.traversals(program, false)], [expected], body);
-        assert.deepEqual([...api.traversals(program, true)], [running], body);
-    }
-});
-
-test("a local traversal needs containment only when placing a frame", () => {
-    const check = (body, expected, producer = "yield 1;", running) => {
-        const program = compile({ "entry.ts": `
-function* items(): Sequence<int32> { ${producer} }
-async function tick(): Task<void> {}
-class Ticket { constructor() {} @drop release(this: mut<Ticket>): void {} }
-export ${body}` });
-        assert.deepEqual([...api.traversals(program, false)], expected, body);
-        if (running) assert.deepEqual([...api.traversals(program, true)], running, body);
-    };
-    const fails = 'try { yield 1; } finally { throw new Error("close"); }';
-    const loop = "for (const n of items())";
-    check(`function run(): void { ${loop} {} }`, [true]);
-    check("function run(): void { const xs = items(); for (const n of move(xs)) { break; } }", [true], "yield 1; yield 2;");
-    check(`function run(): Ticket { ${loop} return new Ticket(); return new Ticket(); }`, [true], fails);
-    check(`function run(): void { ${loop} throw new Error("body"); }`, [true], fails);
-    check(`function run(): void { outer: ${loop} for (const m of items()) { break outer; } }`, [true, true], fails);
-    check(`function run(): void { outer: ${loop} for (const m of items()) { continue outer; } }`, [true, true], fails);
-    check("function run(c: boolean): void { const xs = items(); if (c) { for (const n of move(xs)) {} } else { for (const n of move(xs)) {} } }", [false]);
-    check(`async function run(): Task<void> { ${loop} { try {} finally { await tick(); } } }`, [false]);
-    check(`async function run(): Task<void> { ${loop} {} await tick(); }`, [true]);
-    check(`function* run(): Sequence<int32> { ${loop} yield n; }`, [false], fails, [true]);
-    check("function* run(): Sequence<int32> { yield* items(); }", [false], fails, [true]);
-    check("function* run(n: owned<int32>): Sequence<int32> { if (n > 0) yield* run(n - 1); else yield 0; }", [false], fails, [true]);
-    check("function* run(stop: owned<boolean>): Sequence<int32> { const xs = items(); yield 1; if (stop) return; yield* move(xs); }",
-        [false], fails, [true]);
-    check("function* run(c: owned<boolean>): Sequence<int32> { const xs = items(); if (c) yield* move(xs); else yield* move(xs); }",
-        [false], fails, [false]);
-    check("function* run(): Sequence<int32> { const xs = items(); yield 1; }", [false], fails, [false]);
-    check("function run(): Sequence<int32> { return items(); }", [false]);
-});
+traversalTests(() => api, compile);

@@ -1,5 +1,6 @@
 import { Circles } from "../../../base/order/circles.js";
 import { Graph } from "../../../base/order/graph.js";
+import type { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -72,8 +73,7 @@ function crossing(code: Verified): Uint32Vector {
 }
 
 // Whether each slot that has the value has it from this call only, and has nothing in it while the body waits for something else.
-function placed(stays: Stays, fillers: Fillers, live: Uint32Vector | null, slot: SlotId, maker: OperationId): boolean {
-    const holders = stays.holders(slot);
+function placed(stays: Stays, fillers: Fillers, live: Uint32Vector | null, holders: IdList<Slot>, maker: OperationId): boolean {
     for (let position: uint32 = 0; position < holders.count(); position += 1) {
         const holder = holders.at(position);
         const source = makerOf(stays.body(), fillers, holder);
@@ -152,6 +152,18 @@ class Placements {
         this.rounds = new PairIndex();
     }
 
+    walk(start: uint32, loop: OperationId, running: boolean): boolean {
+        const round = this.rounds.lookup(start, loop.position);
+        return round !== null && (round === 0 || running);
+    }
+
+    traversal(start: uint32, call: OperationId, running: boolean): OperationId | null {
+        const position = this.loops.at(start + call.position);
+        if (position === 0) return null;
+        const loop = new Id<OperationRow>(position - 1);
+        return this.walk(start, loop, running) ? loop : null;
+    }
+
     // Count requests even if one of their rounds is ineligible. Two loops
     // on disjoint branches still leave the maker with no single traversal.
     traversals(this: mut<Placements>, code: Verified, stays: Stays, fillers: Fillers, start: uint32, producer: boolean): void {
@@ -180,9 +192,20 @@ class Placements {
     }
 }
 
-// Marks the calls of a body whose callee can have its frame there. The operations of the body begin at `start`.
-function place(program: Program, bodies: BodyList, body: uint32, start: uint32, placements: mut<Placements>): void {
+// Callers needs only the local holders of granted native traversals. Frames needs all
+// the placements together for containment cycles. Both use the same grant below.
+export function nativeWalks(program: Program, bodies: BodyList, body: uint32): Uint32Vector {
+    let placements = new Placements();
+    return place(program, bodies, body, placements, true);
+}
+
+function place(program: Program, bodies: BodyList, body: uint32, placements: mut<Placements>, nativeOnly: boolean): Uint32Vector {
     const code = bodies.code(program, body);
+    let native = zeros(nativeOnly ? code.body.slotCount() : 0);
+    const start = placements.inner.count();
+    const allOperations = code.body.operationCount();
+    placements.inner.extend(start + allOperations);
+    placements.loops.extend(start + allOperations);
     const rows: borrow<Body> = code.body;
     let calls = new Uint32Vector(0xffff_ffff);
     let consumes = false;
@@ -190,9 +213,10 @@ function place(program: Program, bodies: BodyList, body: uint32, start: uint32, 
         const operation = rows.row(id).operation;
         if (is<Advance>(operation) && is<Produce>(operation.item) && !operation.item.waits) consumes = true;
         if (!is<Call>(operation) || operation.result === null) continue;
+        if (nativeOnly && !is<Id<ExternalKey>>(operation.target)) continue;
         if (frameBody(program, bodies, operation) !== null || program.types.kind(rows.slot(operation.result).type).same(kindSequence)) calls.append(id.position);
     }
-    if (calls.count() === 0 && !consumes) return;
+    if (calls.count() === 0 && (!consumes || nativeOnly)) return move(native);
     const stays = new Stays(code);
     const fillers = new Fillers(rows);
     // Count requests first, then keep only those whose maker and every holder qualify.
@@ -200,7 +224,7 @@ function place(program: Program, bodies: BodyList, body: uint32, start: uint32, 
         const form = bodies.form(program, body);
         placements.traversals(code, stays, fillers, start, form.yields && !form.waits);
     }
-    const live = crossing(code);
+    const live = nativeOnly ? null : crossing(code);
     for (let position: uint32 = 0; position < calls.count(); position += 1) {
         const id = new Id<OperationRow>(calls.at(position));
         const call = rows.row(id).operation;
@@ -209,12 +233,17 @@ function place(program: Program, bodies: BodyList, body: uint32, start: uint32, 
         const result = rows.slot(call.result);
         const external = is<Id<ExternalKey>>(call.target) && result.content.owned() && program.types.kind(result.type).same(kindSequence);
         const task = callee !== null && !bodies.form(program, callee).yields;
-        if ((callee === null && !external) || !stays.inside(program, id) || !placed(stays, fillers, task ? live : null, call.result, id)) {
+        const holders = stays.holders(call.result);
+        if ((callee === null && !external) || !stays.inside(program, id) || !placed(stays, fillers, task ? live : null, holders, id)) {
             placements.loops.replace(start + id.position, 0);
             continue;
         }
         if (callee !== null) placements.inner.replace(start + id.position, callee + 1);
+        if (external && nativeOnly && placements.traversal(start, id, false) !== null) {
+            for (let i: uint32 = 0; i < holders.count(); i += 1) native.replace(holders.at(i).position, 1);
+        }
     }
+    return move(native);
 }
 
 // Which calls of an async function or a generator can have the frame of what they call in that of the caller.
@@ -232,11 +261,7 @@ export class Frames {
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const start = placements.inner.count();
             starts.append(start);
-            const code = bodies.code(program, body);
-            const allOperations = code.body.operationCount();
-            placements.inner.extend(start + allOperations);
-            placements.loops.extend(start + allOperations);
-            place(program, bodies, body, start, placements);
+            place(program, bodies, body, placements, false);
             for (let position = start; position < placements.inner.count(); position += 1) {
                 const callee = placements.inner.at(position);
                 if (callee !== 0) graph.connect(body, callee - 1);
@@ -267,8 +292,7 @@ export class Frames {
     // The target knows whether this enclosing producer is running with a
     // consumer. A handle already started by requests still uses requests.
     walk(body: uint32, loop: OperationId, running: boolean): boolean {
-        const round = this.placements.rounds.lookup(this.offset(body, loop), loop.position);
-        return round !== null && (round === 0 || running);
+        return this.placements.walk(this.offset(body, loop), loop, running);
     }
 
     relay(body: uint32, loop: OperationId): OperationId | null {
@@ -279,12 +303,10 @@ export class Frames {
     // A running producer can call itself without placing a frame in itself.
     // Both forms need the same local maker and single request.
     traversal(body: uint32, call: OperationId, running: boolean): OperationId | null {
-        const index = this.offset(body, call) + call.position;
-        const position = this.placements.loops.at(index);
+        const start = this.offset(body, call);
         // An external sequence has no program frame. Only local producers can form a frame cycle.
-        if (position === 0 || (!running && this.placements.inner.at(index) !== 0 && !this.inside(body, call))) return null;
-        const loop = new Id<OperationRow>(position - 1);
-        return this.walk(body, loop, running) ? loop : null;
+        if (!running && this.placements.inner.at(start + call.position) !== 0 && !this.inside(body, call)) return null;
+        return this.placements.traversal(start, call, running);
     }
 
     // The group of bodies whose frames would contain each other, or null.

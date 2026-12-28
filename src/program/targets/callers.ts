@@ -10,13 +10,16 @@ import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../core/storage/layout.js";
 import type { Operation } from "../../core/operations/operation.js";
 import type { Taken } from "../../core/storage/place.js";
-import { type Action, RunEnd } from "../../core/bodies/release.js";
+import { wholeSlot } from "../../core/bodies/fillers.js";
+import { Value } from "../../core/bodies/ways.js";
+import { type Action, Lose, RunEnd, type Work } from "../../core/bodies/release.js";
 import { endType } from "../../core/bodies/uses.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { nativeWalks } from "./control/frames.js";
 import type { Selection } from "./selection/selection.js";
 import type { DemandIndex } from "../rows/demand.js";
 import { BodyList } from "../rows/body-list.js";
@@ -74,6 +77,15 @@ export class Reached {
     requirement(id: Id<Requirement>): boolean { return this.marks.at(this.nodes.requirement(id)) !== 0; }
 }
 
+// A grant describes the complete holder, never a field or other value of its type.
+function nativeEnd(code: Verified, work: Work, walks: Uint32Vector): boolean {
+    if (is<RunEnd>(work)) {
+        const slot = wholeSlot(code.body, code.release(work.step).place);
+        return slot !== null && walks.at(slot.position) !== 0;
+    }
+    return is<Lose>(work) && is<Value>(work.result) && walks.at(work.result.slot.position) !== 0;
+}
+
 // Who calls and releases what in the whole program. An edge goes from what is used to who uses it.
 export class Callers {
     private readonly nodes: Nodes;
@@ -110,13 +122,18 @@ export class Callers {
             if (selected !== null && !selected.body(body)) continue;
             const code = bodies.code(program, body);
             const rows: borrow<Body> = code.body;
+            let walks: Uint32Vector | null = null;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = rows.row(id).operation;
-                this.operation(program, rows, body, operation);
+                if (is<Advance>(operation) && is<Produce>(operation.item)) {
+                    if (walks === null) walks = nativeWalks(program, bodies, body);
+                    if (!operation.item.waits && walks.at(operation.source.position) !== 0) this.graph.connect(this.nodes.native, body);
+                    else this.unknown.replace(body, 1);
+                } else this.operation(program, rows, body, operation);
                 if (is<ClosureBuild>(operation)) this.arrow(rows, bodies, operation);
                 this.read(program, operands, rows, body, operation);
             }
-            this.released(program, bodies, code, body);
+            this.released(program, bodies, code, body, walks);
         }
     }
 
@@ -252,12 +269,14 @@ export class Callers {
         }
     }
 
-    private released(this: mut<Callers>, program: Program, bodies: BodyList, code: Verified, body: uint32): void {
+    private released(this: mut<Callers>, program: Program, bodies: BodyList, code: Verified, body: uint32, walks: Uint32Vector | null): void {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const work = code.action(new Id<Action>(i)).work;
             if (is<RunEnd>(work) && code.release(work.step).plain) continue;
             const type = endType(code.body, code.facts, work);
-            if (type !== null) this.graph.connect(this.nodes.release(type), body);
+            if (type === null) continue;
+            if (walks !== null && nativeEnd(code, work, walks)) this.graph.connect(this.nodes.native, body);
+            else this.graph.connect(this.nodes.release(type), body);
         }
         const form = bodies.form(program, body);
         if (!form.waits) return;
@@ -271,7 +290,6 @@ export class Callers {
         if (is<Call>(operation)) this.call(program, rows, body, operation);
         else if (is<Background>(operation)) this.starts.replace(body, 1);
         else if (is<Await>(operation)) this.unknown.replace(body, 1);
-        else if (is<Advance>(operation) && is<Produce>(operation.item)) this.unknown.replace(body, 1);
         else if (is<Yield>(operation)) {
             // An item that nobody took.
             const value = operation.value;

@@ -12,6 +12,7 @@ import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../
 import { type Cleanup, type InterfaceLayout, partType } from "../../../src/core/storage/layout.js";
 import type { Operation, OperationId, OperationRow } from "../../../src/core/operations/operation.js";
 import type { PlaceId, Taken } from "../../../src/core/storage/place.js";
+import { suspends } from "../../../src/core/bodies/walk.js";
 import { type Release } from "../../../src/core/bodies/release.js";
 import type { CallSignature } from "../../../src/core/storage/signature.js";
 import { isResult, type Slot, type SlotId } from "../../../src/core/storage/slot.js";
@@ -146,6 +147,44 @@ class SlowOutside {
 }
 
 // Whether running a body can start a task: a search from the body along what it calls and releases.
+// Search from one holder through each possible native producer independently.
+function nativeWalk(program: Program, code: Verified, slot: SlotId | null): boolean {
+    if (slot === null || !program.types.kind(code.body.slot(slot).type).same(kindSequence)) return false;
+    const outline = new Outline(code.body);
+    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        const maker = new Id<OperationRow>(i);
+        const call = code.body.row(maker).operation;
+        if (!is<Call>(call) || !is<Id<ExternalKey>>(call.target) || call.result === null) continue;
+        const result = code.body.slot(call.result);
+        if (!result.content.owned() || !program.types.kind(result.type).same(kindSequence)) continue;
+        if (!staysInside(program, code, outline, maker)) continue;
+        const holders = reachedSlots(code, call.result, false);
+        if (!holds(holders, slot)) continue;
+        const fillers = new Fillers(code.body);
+        for (let j: uint32 = 0; j < holders.count(); j += 1) {
+            if (holders.at(j) !== 0 && fillers.source(new Id<Slot>(j)) === null) return false;
+        }
+        let loop: OperationId | null = null;
+        for (let j: uint32 = 0; j < code.body.operationCount(); j += 1) {
+            const id = new Id<OperationRow>(j);
+            if (!code.reached(id) || !is<Loop>(code.body.row(id).operation)) continue;
+            const request = code.request(id);
+            if (request === null || !code.reached(request)) continue;
+            const step = code.body.row(request).operation;
+            if (!is<Advance>(step) || !is<Produce>(step.item) || !holds(holders, step.source)) continue;
+            if (loop !== null || step.item.waits) return false;
+            loop = id;
+        }
+        if (loop === null) return false;
+        for (let j: uint32 = 0; j < code.body.operationCount(); j += 1) {
+            const id = new Id<OperationRow>(j);
+            if (code.reached(id) && suspends(code.body.row(id).operation) && outline.contains(loop, id)) return false;
+        }
+        return true;
+    }
+    return false;
+}
+
 class SlowSearch {
     private seenBodies: Uint32Vector;
     private seenTypes: Uint32Vector;
@@ -169,14 +208,19 @@ class SlowSearch {
         const code = bodies.code(program, body);
         for (let position: uint32 = 0; position < code.releaseCount(); position += 1) {
             const step = code.release(new Id<Release>(position));
-            if (!step.plain && this.release(program, step.type)) return true;
+            if (step.plain) continue;
+            if (nativeWalk(program, code, wholeSlot(code.body, step.place))) {
+                if (this.nativeRelease(program)) return true;
+            } else if (this.release(program, step.type)) return true;
         }
         const rows: borrow<BodyRows> = code.body.rows;
         for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
             const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
             if (!code.reached(new Id<OperationRow>(position))) continue;
             if (is<Await | Background>(operation)) return true;
-            if (is<Advance>(operation) && is<Produce>(operation.item)) return true;
+            if (is<Advance>(operation) && is<Produce>(operation.item)) {
+                if (!nativeWalk(program, code, operation.source) || this.nativeRelease(program)) return true;
+            }
             if (is<Yield>(operation)) {
                 const value = operation.value;
                 if (is<Id<Slot>>(value) && rows.slots.at(value).content.owned() && this.release(program, rows.slots.at(value).type)) return true;
