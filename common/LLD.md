@@ -467,3 +467,9 @@ Leave node:crypto, js:crypto and js:intl and their own submodules unchanged whil
 #### Alarm ownership
 
 The callback field derives only from the owned callback constructor input. A copied registration contributes no callback origin. Move each owned callback to its final alarm before arming and retain it there across waits. The revocable stop function is independent of the task input. Transfer it only after successful registration. An interval consumes the common Wake directly. No subscription, mutex guard or caller loan crosses a wait. Revoke retired waits without reaching a newer generation.
+
+### Web compression streams and response bodies
+
+Use the single incremental engine of [Compression](LLD-compression.md) above common:streams/input. The Web constructor accepts gzip, deflate or deflate-raw. Reject other formats before acquiring the stream. Reject trailing data. A response additionally accepts Brotli decoding and chained gzip members. Use raw DEFLATE for a deflate response only if the first byte excludes a zlib wrapper. A pending response decoder belongs to its body. Neither surface has a platform codec or a second cursor.
+
+The two transform callbacks own copies of one shared codec reference. Submit owned bytes once per write and an empty final input once at flush. Hold the guard only for a synchronous codec operation. Drain one bounded chunk at a time. Await readable demand before enqueueing that chunk. This allows an exhausted input or empty flush to return without waiting for an extra read. Never pull another output while the current one is blocked. On cancellation release the pending chunk and propagate the first failure to both ends. Keep ContentDecoder.put and next for the asynchronous response sequence. Check a split header, two outputs for one input, a truncated trailer, a rejected second member, response concatenation and cancellation under pressure.
