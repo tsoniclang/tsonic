@@ -262,7 +262,9 @@ The kind is the ordinal in the single checked host kind description for this bui
 
 ### Reading failure detail
 
-Bind `declare function hostFailure(e: Error): HostFailure | null` by `runtime` equal to `failure.detail`. Require one read input with `escapes` equal to `no`, an owned optional nominal result, `thread` equal to `any`, `requires` equal to `nothing` and both `fails` and `reenters` false. Return the original report’s optional detail without changing its offered flag or consuming the error. A missing detail stays absent. Keep a present Other and any zero or empty code.
+The library projects the optional detail from its ordinary error payload.
+The projection borrows the carrier and returns the preserved detail or
+absence. It cannot claim the failure or replace its identity.
 
 ### Offering a failure
 
@@ -270,7 +272,9 @@ Bind `declare function claim(error: mut<Error>): boolean` to `failure.claim`. Re
 
 ### Damaged installation
 
-A reader that detects an impossible answer from its matching generated boundary must stop before using the payload. Bind `declare function stop(message: string): never` with `runtime` equal to `failure.damaged`, `thread` equal to `any`, `requires` equal to `nothing`, `fails`, `ends` and `reenters` all false and the one read input declaring `escapes` equal to `no`. Report the text and terminate the program outside catchable failure. Preserve the caller's original failure contract. A valid application error uses the ordinary failure path, even if its message resembles a boundary error. Never use this operation to implement a missing case, an invalid user argument or a recoverable native error.
+A provider detecting an impossible result stops before observing it.
+Use a terminal native call with a diagnostic. No catchable replacement
+value and no compiler runtime role are involved.
 
 ### Native projections
 
@@ -405,6 +409,25 @@ for a loan explicitly named as a result origin. Other loans require a bound on
 escape. No absent origin proves nonretention. Supply `takes` when the generic
 parameter domain does not prove the provider accepts every allowed argument.
 
+**Reader evidence for safety conditions.** For each operation, receiver
+and input keep four exclusive states until source and reader have been
+compared. A missing fact is Unknown. A proved absence is None. A known
+obligation without prose, such as a raw unsafe declaration, is Required.
+An explicit condition is Stated with its checked predicate or nonempty
+text. Never encode Required with an empty string.
+
+| Reader | Authored binding at the same position |
+| --- | --- |
+| Unknown | No inference of safety. An authored `nothing` cannot discharge missing evidence. Keep the ordinary conservative unsafe premise or refuse a missing mandatory fact. |
+| None | May retain `nothing` or impose a stronger condition. |
+| Required | Require nonblank authored condition text. Refuse an omitted condition, whitespace or `nothing` with EXTERNAL02 before reachability. A direct native call without a binding retains an unchecked premise. |
+| Stated | Preserve the explicit checked condition, including its exact reader text. A weaker or different replacement fails EXTERNAL02. |
+
+Read `stateRequires` with a separate Required variant. No input or
+operation with explicit blank text is valid. Publish the resulting
+condition once, after this comparison and before any call. A raw
+acknowledgement at a caller cannot repair an invalid binding.
+
 An omitted `requires` on an authored external operation adds an unchecked
 safety premise at the use. Only an explicit `"nothing"` or a discharged
 condition permits a safe call. Keep possible failure, reentry and retention
@@ -536,7 +559,24 @@ There is no native guard parameter fact.
 
 - So every rule about storage, loans, threads, completion and release asks the same as for a class of the program, and there is no second way to say it. An empty `Deque<T>` contains `T` as a full one does.
 - `T[]` says that the values lie behind a pointer, so a `Node` can have a field `Deque<Node>`. `T` says that they lie in the value itself. That is the careful form.
-- Each type parameter of an owner has to stand in a field. So nothing is forgotten. A handle has no fields.
+- Account for every non-static type parameter by position, including
+  through indirect fields. For a described representation with hidden
+  storage the reader can supply `stored` (an owned content edge),
+  `pending` (a result held through delivery or disposal), or `absent`
+  for that position. Visible fields already supply the corresponding
+  edges. Reject missing, duplicate, contradictory or out-of-range
+  evidence with EXTERNAL02 at the declaration. Never infer absence from
+  an empty list of visible fields.
+- A reader may prove `absent` only when no field, hidden payload,
+  retained callback, in-flight operation or final release holds or uses
+  an instance of that argument. Type identity, bounds, signature use
+  and declared thread conditions remain. A condition variable retaining
+  only a lock id may meet this rule. A job handle retaining its result
+  until join or detach needs `pending`, even while no result is ready.
+  Include pending values in release, lifetime, suspension, exposure and
+  transfer proofs through settlement. A void completion carries no value.
+  A Block of T always stores T for these purposes. Ordinary authored
+  classes use their actual fields. No runtime role supplies an exception.
 - No program can use a private field. Its name is free, as long as no member has it. If the class has constructors, the origin of a loan follows from their inputs, as in every class. Without one it needs no name.
 - In `Program` the fields of an owner say what it contains. They are no layout: the category says that the form belongs to the target.
 

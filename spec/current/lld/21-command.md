@@ -245,52 +245,15 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 `Plan` records the package folder, output folder, entries with their logical modules and the source root of each installation for `output.link`. The collector gives the reader the checked `Use.source` during description. Emit from that answer. Never derive a native filename from a Tsonic module.
 
-A target can request a private module with `plan.provider(wrapper, specifier)` in `configure`. Give the installed backend package name and the import as written from that package. For example the Mojo wrapper can ask for `common:failure`. In `emit`, `plan.providers` records the resolved `instance` and logical `module` of each request. Match these against the module of the private export in [part 24](24-native-targets.md#runtime-providers). Keep these requests out of the application's settings, entry choices and visible dependencies.
-
-**Failure provider.** The backend calls `plan.runtime(wrapper)` for its installed compiler package in `configure`. Resolve that installation once. The wrapper specifies its target and a direct, exact runtime dependency in its own package.json. For example,
-
-```json
-{
-    "name": "@example/compiler",
-    "dependencies": {"@example/support": "1.0.0"},
-    "tsonic": {
-        "target": "mojo",
-        "runtime": {
-            "package": "@example/support",
-            "failure": {"module": "acme:failure", "factory": "makeReport"}
-        }
-    }
-}
-```
-
-Require the actual wrapper identity and target, the exact installed runtime name and version, and resolution of the private import to that same installation. Use the ordinary provider collection once, even if another request names the module. Pass the resolved instance, logical module and export to [the shared failure check](24-native-targets.md#runtime-providers). Publish its answer as `plan.failure` before emission. A backend without a request has null. Reject an invalid installation, absent or ambiguous export or incompatible factory as FILE05. A runtime request reserves a checked candidate. Only reached requests insert calls and dependencies. Supply no independent list of kind names or numbers.
-
-**Declaring package.** During output `plan.packageFolder(instance)` gives the exact folder of the package instance already selected by collection. Use this root to resolve a native module from the package that declared the link. The instance must be known. The source folder, the project folder and an inferred parent of a native path cannot substitute for that root.
-
-**Event provider.** A target with its own executor can call `plan.requestOffer(wrapper)`. Use the same verified installation and failure provider. Resolve `runtime.events` with `module`, `eventOwner` and `offer` as ordinary private provider names. Require a [checked entry](24-native-targets.md#runtime-providers) and publish `plan.events` before output. Leave it null without a request. Stage `"events": { "module": "common:events/program", "eventOwner": "eventOwner", "offer": "offer" }` for C#. A request for this entry alone does not demand the broker or driver.
-
-**Executor provider.** Call `plan.requestBroker(wrapper)` for the [readiness broker](09-concurrency.md#6-threads) alone or `plan.requestExecutor(wrapper)` for the broker and common loop together. Both include the failure request once. Reserve all requested modules through the same verified installation. Configuration reserves candidates even for library builds. Only [selection](24-native-targets.md#runtime-providers) can make the driver reachable. Resolve only a requested provider. Reject a missing, ambiguous or incompatible requested provider with FILE05. See [provider selection](24-native-targets.md#runtime-providers).
-
-Stage every compiler wrapper with its own target key and the matching direct dependency on `@tsonic/common` at the release version. Set `runtime.package` to that package, `runtime.platform` to its direct supplier for this target, and `runtime.failure` to `{"module":"common:failure","factory":"makeReport"}`. Stage this additional entry for Rust, Mojo and C#.
-
-```json
-"broker": {
-    "module": "common:executor/broker",
-    "readyWhile": "readyWhile", "handle": "handle", "wake": "wake",
-    "wait": "wait", "cancel": "cancel", "shutdown": "shutdown", "idle": "idle"
-}
-```
-
-For Rust and Mojo also stage this entry in the same wrapper's `package.json` under `tsonic.runtime`.
-
-```json
-"executor": {
-    "module": "common:executor/loop", "enter": "enter", "stop": "stop",
-    "port": "port", "post": "post", "run": "run",
-    "current": "current", "subscribe": "subscribe", "cancel": "cancel",
-    "microtask": "microtask", "uncaught": "uncaught", "worker": "worker"
-}
-```
+**Driver inputs.** Give `plan.driver(slot, specifier, exported)` for
+each selected launcher binding of the [writer interface](program/writers.md#entry-and-executor).
+The installation maps each slot to an ordinary module and exported
+declaration under the same package rules as project code. Resolve from
+the requesting instance. A replacement installation can supply all slots.
+Do not collect an implicit list of symbols by service. Bind the application
+entry as a checked function argument to the driver wrapper at construction
+and specialize it for the application signature. No library root acquires
+a main function. Demand only reached operations as in part 24.
 
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A following `relate(start)` gives the related offset in the same source for that refusal. Report it with the existing related place of the finding. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
@@ -315,7 +278,10 @@ Register the table of each instance before emission. The writer requests `output
 
 Mark the public shared modules of multi-target libraries for the [form check](13-modules.md#4-the-file-of-a-module). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
 
-Before the first question, resolve each requested wrapper as the launcher does from the project. Protect its link and real folder from replacement by the output. Resolve the specifier from the wrapper's direct installed dependencies with the same target, name, path and internal access rules as a source import. Share the package and source tables with ordinary imports. A missing wrapper or unresolved private import is FILE05. Keep a refusal from the library reader if one was given. Add the module and its form once, and use [`addProvider`](11-interface.md#3-input) instead of adding an application import or entry. Its ordinary imports participate in every following round.
+Resolve driver inputs with the same selected target and package
+identities as ordinary imports. Protect the installation from replacement
+by the output. Register each export with `addDriver` before the first
+question and collect transitive ordinary imports once.
 
 The package of the command is the instance `project`. One round answers every open row of `wantedModules` in order:
 

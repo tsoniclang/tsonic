@@ -10,18 +10,11 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | --- | --- | --- |
 | program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
 | program/reads/chain | Prove a common observation and distinct alternatives of consecutive choices | Native case labels or jumps |
-| program/reads/text-walks | Prove the stable text of a connected set of local position holders | Native offset representation and access to another text |
-| program/reads/presence | Prove that a search result is observed only by one presence test | Choosing a native search |
 | program/reads/guard | Identify a checked loop guard at its original phase | Choosing native loop syntax |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
 | program/targets/selection/storage | Group whole list positions and propagate their storage needs | Choosing a native representation |
 | program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
-| program/targets/selection/providers | Resolve requested support against closed contracts of this program | Inferring effects from target code |
-| program/targets/selection/failure | Resolve the selected factory and its checked kind order once | Choosing a runtime installation or reaching a call |
-| program/targets/selection/wait | Check the broker signatures and endpoint and wake identities in the selected installation | Performing the wait |
-| program/targets/selection/executor | Check the loop entries, port and callback types for the generated driver | Running the loop or generating adapter bodies |
-| program/targets/selection/cycles | Follow runtime requests through ordinary demand and return the first cycle | Forbidding ordinary recursion |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
 | program/targets/selection/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |
 | program/targets/selection/ends | Prove environment-free function types and settle their effect on release work in the selected output | Erasing explicit native storage or changing the verified program |
@@ -32,7 +25,6 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/supply | Match external demands with available links | Loading a package |
 | program/targets/refusal | Attribute a refusal to the selected source site | Language checking |
 | program/targets/releasing | Combine end facts with the storage work of a writer | Choosing the checked end |
-| program/targets/shared-owners | Derive exposure and possible thread crossings for selected payloads | Choosing physical counts |
 | program/targets/control/releases | Project the verified starts and their actions for a writer | Deciding control |
 | program/targets/control/exits | Mark retained actions and outgoing work for each projection | Inventing additional transfers |
 | program/targets/control/flags | Retain observed flags and their changes | Deciding occupancy |
@@ -51,7 +43,7 @@ These are internal interfaces between shared and the writers. They are not a pub
 | `types` and `core` | Only the identifiers, enums, operation, operand, signature, checked body, result and storage row types of part 0, the closed type forms of part 1, the tests on those forms and the operation constants of part 0. `Types.open` excludes open forms before layout and `Types.applied` guards the argument queries. `types/domains/integers.whole` spells checked integer bits in their given domain. Use `externalOfTarget` to read a known external operation. Read a row only through its body or Program. No construction of a verified row. |
 | `program/rows` | Program and the return types of the queries of part 0 sections 6 and 7. A read-only projection of those fields. No mutation of the source tables. |
 | `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess, the [placement view](program/construction-and-queries.md#placement-at-one-use) and the loop guard and ordered choices of section 5. Read ordered operation and action uses. They cannot grant a loan or add a destination. |
-| `program/targets/releasing`, `program/targets/shared-owners` | Construct `Releasing(program, selected, own)` and `SharedOwners(program, selected)` for the same selection. Read has, throws, hookThrows, group and reached, cross respectively. |
+| `program/targets/releasing` | Compute storage ends for one selection by `Releasing(program, selected, own)`. |
 | `program/targets` | The read-only kernel plan of part 25 for selected launches and the selection and facts below and their projections. Only a selected program supplies checked results. The writer supplies entries, marked external uses, storage needs and its available links. |
 | Shared queries for loans, names and target access | LoanFlow, LoanSources, the projection and crossing queries of part 0, selected public names, checked attributes and the operations allowed by parts 27 to 30. No target invokes verification, typing, lowering, instance creation or the evaluator to replace an answer. |
 | Writing source text | Shared output buffers, escaping, Unicode data, pattern reader, manifest and source location utilities. They consume text or the rows above. They cannot inspect bodies by another route. |
@@ -70,7 +62,9 @@ Use immutable records and runs. No public constructors for program facts. The si
       → Selection | SelectionIssue(position: uint32?, reason)
     Selection { entries: List<Entry>, demand: List<Demand>, index: DemandIndex, contents: TypeContents,
                 bodies: BodyList, outside: Outside, loans: LoanFlow, names: TypeNames, kernels: part 25 plan,
-                attributes: List<uint32> }
+                attributes: List<uint32>, dispatch: Dispatch, failures: Failures, ends: SelectedEnds,
+                driver: Driver }
+    Selection.needsExecutor(body: uint32) → boolean
     Selection.hasDuty(type: TypeId) → boolean
     Selection.environmentFree(type: TypeId) → boolean
     Selection.indirectCaller(body: uint32) → boolean
@@ -184,7 +178,6 @@ The received and supplied sets of `Outside` also answer whether a function type 
 
 For `Releasing(program, selected, own)`, give one native storage bit per type. For `has(type)` start with that storage and the same direct visible ends as TypeContents. For `throws(type)` start with the direct failure causes. Remove the environment seed of each proved environment-free function. Spread each property through owned parts to their containers, excluding edges into those absent environments. Explicit storage of the function value still propagates out to its owners. Keep hooks, other fields, tasks and other independent causes. The presence of a cleanup plan alone does not require native work. Keep `hookThrows(type)`, `group(type)` and the original TypeContents unchanged. Use the action’s failure answer for a particular end. Two suppliers of the same task type can differ on close.
 
-`SharedOwners(program, selected)` follows the exposure edges from selected external applications and library entries. `reached(type)` tests exposure. `cross(payload)` tests whether a Shared or Weak of the payload is exposed. Neither query grants a transfer.
 
 Something is reached by one of two questions exactly if one of the answers says so, so a backend that has one object for both asks both.
 
@@ -213,47 +206,17 @@ Test separate and combined roots, known functions, arrows, external boundaries, 
 
 ### Runtime providers
 
-Select one provision for each reached runtime operation at its closed arguments and delivery mode. Use checked identities. A provision is a direct native operation, a verified Tsonic instance or a mechanical adapter with typed dependencies. These are alternatives, never a retry after failure. Check signatures, modes, loan and effect contracts. External leaves use section 12. See [common source](16-our-libraries.md#5-common-source).
-
-During construction resolve private declarations with other imports. Reserve needed specializations through the existing application demand before publication. Check their bodies and ends under the ordinary limits. When a choice depends on the output, reserve the finite candidates and select only the needed one here. No new public entry, replacement main or amendment of a published program.
-
-For a private group of closed source functions the command supplies its installed module with [`addProvider`](11-interface.md#3-input). Follow imports, compare forms, check bodies and reserve closed exports as for a library root, in module order. Keep them apart from public entries and exported types. Open helpers within a provision specialize on ordinary checked calls. Choose the export by the resolved package instance, module, name and checked signature. Never scan unrelated declarations for a spelling. Aliases of one instance have one implementation.
-
-For registration before selection a writer may construct the read-only index `new BodyList(program)`. Use its combined instance and closure numbering and its `code` query for candidate operation identities. It neither creates program facts nor determines reachability. Only selection activates a request. Inspect delayed failure and close effects only for a result with the relevant delayed work. No adapter request follows solely from the careful value of an inapplicable effect.
-
-Use `selectWithProviders(program, choices, providers)` for generated requests. Use the same entry rules and ordinary demand as `select`. Register the reserved source `InstanceId` directly at `operation(body, operation, source)` for a generated operation or `adapter(external, source)` for a generated bridge. The external identifies the requesting bridge only. Direct native calls use section 12. A new kind of request requires an actual caller.
-
-Each registration returns its request number. At a reached site require membership in the private list and an ordinary host body. Its own checked signature and effects govern the call. Use the shared check of the required role, including total construction of a failure report, before delivery. Use the checked result layout throughout the output. A writer reads the immutable `Selection.providers` by request number. A selected use gives the source, site and requesting operation or bridge. Absence grants no use. Reject a missing or incompatible source on demand. Return `ProviderIssue` with the reason and ordered uses, including the closing request for a cycle. Report this under section 13.
-
-For the [selected installation](21-command.md#6-collecting) resolve exactly one private export identity. `failurePlan(program, instance, module, exported)` returns null if it cannot supply the contract. Require a non-device ordinary total function of three read inputs, two strings and the optional detail, returning the owned [report](16-our-libraries.md#5-common-source). Check the field order, mutability, visibility and exact closed types of the report and detail. Neither carries a reference representation, outside layout or cleanup. Every kind is a distinct empty program value type with an unambiguous name. The code alternatives are exactly int32, string and null.
-
-`FailurePlan.factory` is the checked instance id to use at registration. The closed optional input and owned result have ids `detail` and `report`. Read `count()`, `kind(i)` for the nominal type id, and `name(i)` for the corresponding class name, starting at zero. The order is that of the checked kind union reached through the third input. Preserve it for the whole build. Writers and library generators consume this single answer. They must not infer ordinals from a source list or reconstruct the factory by spelling.
-
-For every instantiated [failure detail read](14-descriptions.md#reading-failure-detail), require the exact result type `FailurePlan.detail` of this factory. Refuse a different nominal type even with identical fields. Lower the checked `failure.detail` role as a read of that field. No platform lookup by source or export spelling.
-
-**Failure dispatch.** For a requested [event provider](21-command.md#6-collecting), `offerPlan(program, instance, module, owner, offer)` resolves two distinct checked free ordinary host functions from that installation. The zero-input registry accessor returns a closed nominal owner by value. The dispatcher has signature `offer(error: owned<Error>, task: boolean): void`. Reject a receiver, open function, device-only body, wrong arity, access or result. Publish `plan.events` with the two instance ids `eventOwner` and `offer` or report FILE05. A target with its own loop registers the offer when the accessor is reached. Registration alone can reach the accessor before any throw or task operation. Do not root a registry for the mere presence of the candidate. The common loop calls the same function directly. Preserve the original report and task flag. Return means accepted. A throw carries the refused or replacement report to the executor's failure path. With no registry leave the report unhandled.
-
-**Thread promises.** Use the read-only [program query](program/checked-program.md) for each capability on an emitted class. An implementation that needs a platform declaration for a trusted promise emits it on the local type, retaining exactly the given conditions and the type's own bounds. On Rust use `Send` for `Send` and `Sync` for `Sync`, independently for the trait and for each condition. Other targets need no marker. A promise supplies no transport or representation. Diagnose a missing representation at the crossing.
-
-**Broker selection.** For a requested [executor provider](21-command.md#6-collecting), resolve the seven [broker entry points](09-concurrency.md#6-threads) by the same exact module and export lookup as the failure factory. Require distinct ordinary functions with owned results, no receiver and the specified closed signatures. Inputs are read except for the third input of `readyWhile`. Require that input to be an owned synchronous function of no inputs returning a boolean value. The result of `readyWhile` is an owned Task<void> returned by an ordinary call. Require one closed, implicitly copyable endpoint class without a finishing operation for both registration and cancellation. Match the endpoint of each checked standard or close role where present. The wake handle is a different closed copyable class without a finishing operation, returned by `handle` and taken by `wake`.
-
-Publish `plan.broker` with `endpoint` and `handleType` (TypeIds) and `readyWhile`, `handle`, `wake`, `wait`, `cancel`, `shutdown`, `idle` (InstanceIds). Check all seven identities on a broker request. A common executor binds `loop.idle` to the checked zero-input, int64 result entry. A target with its own scheduler reads that scheduler’s idle count. The plan is null without a request. Writers use those identities, follow ordinary failure, dependency, thread and cleanup checks and leave the underlying wait operations to the broker. No operation is selected by an unqualified name.
-
-**Loop selection.** Resolve the eleven [common loop](09-concurrency.md#6-threads) exports through the requested module, including re-exports. Require distinct ordinary host instances with no receiver, closed inputs and owned results. Check the callback parameters, modes and results. Require the modes of part 9. The four `subscribe` inputs, both callbacks of `enter`, the action of `microtask` and the report of `uncaught` are owned. Other inputs are read. Require `run(): int32` with the ordinary failure exit. The port returned and the port posted to must be the same closed copyable class without a finishing operation, distinct from the endpoint and wake handle.
-
-Publish the instance ids `enter`, `stop`, `port`, `post`, `run`, `current`, `subscribe`, `cancel`, `microtask`, `uncaught`, `worker` and the type ids `resumeType`, `endType`, `portType`, `registerType`, `referencedType` and `deliverType` in `plan.executor`. `referencedType` is the complete optional question type. This plan is an implicitly copyable value of immutable ids of this program. Without a request it is null. Pass the checked plan to `providers.executor(plan.executor)` before selection. Admit the first five generated calls as private roots once, on the first selected host body that waits, starts background work or needs a task, or a reached task or timer operation. This includes an async main and implicit work through a selected provider. A dormant export, a mere type alias and configuration alone introduce neither driver roots nor incoming callback values. Use the selected body of `run` as the answer for generation. Follow their signatures, outside crossings, dependencies, providers and release work in ordinary selection order. Keep them out of public entries and alias selection. A timer-only main must reach the same driver as an explicit task start. A reached ordinary `microtask` or `uncaught` function also needs this driver even for a synchronous main. For a reached `task.spawn` adapter add `current` and `worker`. Use the same `port` and `post`. Require `worker(): void` with no inputs. For a reached `task.suspend` adapter add `current`, `subscribe` and `cancel`. For `task.microtask` or `task.uncaught` add only the corresponding function. Apply incoming callback and result crossing rules only to the generated calls selected here. An ordinary call alone does not give its arguments an outside supplier.
-
-For the [conversion at a throw](08-failure.md) consume the checked `builtNativeError` operation. It takes one owned native value and returns `Error` at the written throw site. The conversion is total. The writer uses the same kind, code, message and place adapter as a failure of a described operation and demands the selected factory. Capture details before ending the native value. Ordinary `builtError` still takes text. Neither operation introduces a separate throw or a second cleanup.
-
-For a generated failure use the selected [common report](16-our-libraries.md#5-common-source). Demand its construction where the failure originates. A host adapter captures the kind and code before formatting or releasing the native error. The writer supplies the source place there. Construction, message access and the private `hostFailure` projection must be total. Project an owned detail without consuming the error. Generated handling, pending storage, task delivery and rethrow transfer the same report. Never reconstruct it from text or depend on a separate last-error slot.
-
-Close the selected uses and provider requests together. Include dependencies introduced by layout, conversion, generated protocol parts, failures, implicit ends of captures and elements, delivery, cancellation and abandoned results. A direct leaf needs no generated support. Bind a host summary to its exact build. An emitter uses only resolved requests. A missing, ambiguous, incompatible or late request fails the build before output.
-
-Keep every dependency even when two requests have the same first-use row. Follow a private ordinary body once per closed provider using it, including reached indirect callees. An implementation asking for a runtime operation gives an edge with the requesting site and reason, even for a request for itself. Ordinary recursive calls alone give no such edge. A user callback starts a separate use. Its generated adapter and cleanup remain dependencies of the implementation. Recursive layout and release groups retain the rules of section 4.
-
-Record ordinary demand edges by row number even when the destination is already in the queue. Mark a runtime edge with the resolved use. For each selected implementation, walk ordinary edges once per pair of implementation and demand row. Enter a new implementation only on a marked edge. This represents private helper sharing without copying bodies or making an ordinary call a runtime dependency in its own right.
-
-Walk the selected graph in discovery order with an explicit stack. Mark unseen, active and complete. An edge back to an active node refuses the first closed chain with its operations, types, sites and reasons under section 13. The walk takes linear work and storage. Check a timer that needs itself through a generated timeout, a map that calls itself, a cycle through the second use of a helper and a generated bridge, two entries sharing an acyclic helper, descending closed types, user recursion, an unused alternative and an unselected export.
+Use [one interface for all writers](program/writers.md#entry-and-executor).
+Close entry and driver demand together over ordinary selected bodies.
+Seed a driver obligation only from a reached site. Include the body
+of the corresponding entry, the original call, failure conversion,
+all called cleanup and the types crossing the link. Index a request
+by closed target, domain and delivery. Record every incoming edge
+even when the first site is already present. Reject a cycle that
+requires constructing a driver before that driver exists. Ordinary
+recursive calls between complete functions are valid. Retire private
+registration, `selectWithProviders` and automatic selection of every
+service of a loop or broker.
 
 ## 3. State
 
@@ -428,22 +391,6 @@ For every possible context check the starts including empty boundaries. Normal t
 
 A Body guard gives `while (a < b)` when the step is empty. A Step guard gives the test of a do-loop. A surviving continue from the body must run the step, including its test. A continue from the step goes to the body. Keep any preceding step work and all outer jumps. If the native header cannot do this, keep the explicit test and break. A null answer gives the same fallback. No writer recovers a guard from printed statements.
 
-### Search used only for presence
-
-Use `Nesting.presence(program, code, operation)` on a reached operation. The answer is the OperationId of the only test or null. A two-input text find or findLast may use a presence result when the only observation is a test of absence or its single position alternative. An entry Find that cannot fail on absence and does not supply an optional value may use a presence result when its only observation is the one-input found operation.
-
-Follow the verified occurrences of each slot before pruning silent operations. Require a single whole definition, one consumer, no retained action and no use across suspension. Follow only whole copies, moves, read loans and whole installations with the same type. Count every use including selectors for entry, key and index access. A second observer, mutable loan, part, return, captured value or other use stops the proof. Do not erase a position check with an explicit start or the checks of a map access. A result with no observer also gives no grant.
-
-Preserve the direction of the test and any Boolean negation. Keep the receiver and needle or key evaluated once in their given order at the original search, including empty-text, equality and failure behavior. Preserve every intermediate installation, guard, end and dependency that still matters. Permission to place a search at the test is a separate query.
-
-### The text of a position walk
-
-`textWalks(program, code).source(slot)` gives a SlotId or null. A positive answer proves that every present position held here refers to that same read input of type string, unchanged and alive throughout this synchronous body. For example, `let p: Position | null = text.start` followed by `while (p !== null) { p = p.next() }` can use an offset into the borrowed input. Preserve absence, the last boundary, code points and step direction. Preserve every evaluation and end. Null keeps the ordinary representation.
-
-Connect whole local and temporary holders of Position or its optional form through read loans, copies, moves, optional widening, installation, and the results of next and previous. Include the checked projection of the present arm. Consider all reached writes and reads, including loop backs and branch joins. Start or end of the original input supplies the source. A test of presence and a read of code observe the value. Require one source identity throughout each connected group and account for every supplier and observer. Reject a group with a different source, a mutable loan, unknown input or call, escaping result or capture, aggregate storage or other use. Give no grant across suspension.
-
-The source is the stable input itself, never a temporary loan to it. A replaceable local text cannot supply this proof. A position that survives its source's replacement keeps its own earlier text. The grant covers the listed local operations only. Keep [part 18](18-text-and-maps.md#2-places-in-a-text) checks when an operation uses a position with another text. Do not derive permission from matching expressions, names or text contents. Test both directions, nullable reassignment, separate walks, distinct sources at a join, replacement, return, captures and other calls.
-
 ### Ordered choices
 
     chain(program: Program, code: Verified, nesting: Nesting, choice: OperationId) → Chain?
@@ -561,23 +508,8 @@ A class of the program can stand behind an interface that a target has described
 
 ## 11. Tables of Unicode
 
-A target that has its own engine for patterns or its own `upper` and `lower` needs the data of Unicode 17.0. `scripts/unicode.mjs` gives it, so that every target has the same:
-
-    import { unicode, version } from "…/tsonic/scripts/unicode.mjs";
-    const { whiteSpace, cased, ignorable, upper, lower, folding, sets, categories, properties, scripts, extensions } = unicode();
-
-| Field | What it has |
-| --- | --- |
-| `whiteSpace`, `cased`, `ignorable` | ranges `[first, last]` of the characters with White_Space, Cased and Case_Ignorable: `trim`, and the last `Σ` of a word |
-| `upper`, `lower` | `[character, [one to three characters]]` for each one that changes |
-| `folding` | `[character, representative]` for each character that `i` makes equal to another one. The representative is the smallest of them, and has a row too. |
-| `sets` | lists of ranges. Two names with the same characters have one set. |
-| `categories`, `properties`, `scripts`, `extensions` | from each name that a pattern can have to the number of its set. The names are those of `patterns/property-names`. |
-
-- **There is no file with the data.** The data comes from the Node that runs the script, which has to have Unicode 17.0. Otherwise the script refuses. Each target has a script of its own that calls it, writes the tables of its runtime in their own form, and compares them in a test, as `scripts/letters.mjs` does here.
-- A surrogate is no character of a text, so no range contains one, and `Cs` is empty.
-
-**The letters of names are a different question.** A name in a source has the letters of Unicode 15.1, because the pinned TypeScript 6.0.3 has them and every source has to be valid TypeScript. A newer pinned version can raise this. The Node that runs the compiler never decides it. `scripts/letters.mjs` writes `patterns/name-rows` from the pinned TypeScript. A backend that asks whether a word is a name uses `patterns/characters`.
+The text and pattern packages own their data and test their supported
+versions. A writer links only the reached supplier by the next section.
 
 ## 12. One link for each function
 
@@ -592,6 +524,20 @@ A function without a body needs exactly one link of the target. The caller gives
     }
 
 `position` is a position in `used`. A function with type parameters has a row in `used` for each application, and all of them have one id and one link. A link for a function that is not used says nothing. What a link has beside its id, whether it fits the types of the function, and the text of a finding belong to the target.
+
+**JavaScript declaration and implementation.** In the midpoint case
+`count.d.ts` supplies declarations and `count.js` supplies one executable
+module. Pair by installed instance, resolved module, export identity
+and selected signature. Count executable identities after resolving
+re-exports. A type-only declaration, overload signature or re-export
+route cannot add a link. Preserve the original nominal type ids and
+check generic applications separately against that implementation.
+Report JS_PROVIDER only for a missing executable, two distinct
+implementations, an incompatible implementation or an unreachable
+installed instance. Relate the import and the providers. Exercise two
+aliases to the same function, an unused mismatch and the same spelling
+in two independent package instances. Part 14 checks the binding even
+if no call will be emitted. Supply checks the selected links.
 
 ## 13. A refusal of a target
 

@@ -138,7 +138,19 @@ What is compared:
 - **Thread capabilities.** Compare transfer and shared access separately by the requirements left on legal arguments. Inference, a checked claim and an author's promise are interchangeable when those requirements agree. An unconditional promise cannot replace a conditional or absent capability, or vice versa (LINK08). See [part 9](09-concurrency.md#class-claims).
 - **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these. So `hidden` in the AST of a class is what the file in force says.
 - What is said here about a class holds also for one that is not exported and stands for one of `p.ts` (F3).
-- **What is stated about a declaration without a body** ([part 14](14-descriptions.md), section 4) belongs to each target. `declare` in `p.ts` says only what its text says, so nothing has to be stated about it, and facts of the target are not compared with it. For such a class, threads and the comparison of two values are not compared, and neither are the threads of a class that contains one.
+- **Opaque declarations.** A portable header owns the conditions for Send
+  and Sync independently, including the absence of either guarantee.
+  Compare the normalized requirements under its declared bounds. Prove
+  every promised case against each selected realization using its private
+  fields, native declarations, pending work, methods and releases. A field
+  with no native proof cannot justify a positive result. Propagate through
+  wrappers and aliases. An internal stronger proof must not change the
+  portable public contract. Use the public conditions for downstream
+  derivation. Compare supported equality by the same public rule. Refuse
+  LINK08 at the differing declaration with the corresponding header and
+  first incompatible member. Keep implementation details such as native
+  symbol spelling local. Run the comparison for all shipped systems before
+  accepting the package.
 - **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
 - **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.
 
@@ -323,7 +335,25 @@ For an `if` with a known system condition, determine active uses before asking f
 
 Portable output supports both systems. Check each arm for its applicable systems and retain the runtime system decision. Prevent eager loading of a missing native symbol on an inapplicable system. A compile-time use with different answers requires separate specialization for the two cases. If the target cannot represent both, diagnose the affected use instead of choosing the build machine's answer.
 
-**The last question before native descriptions.** After resolving all source imports, a caller building for one system calls `activeModules(project, linux)`. It gives the remaining requests in the form of `wantedModules`. Only now are all rules of the source files available. Apply this choice once, before a native description. Ordinary portable collection has no fixed system.
+**The last question before native descriptions.** Collect the source
+graph, including all named imports, re-exports and inline directives.
+Make a single prebinding pass over the resolved source headers, before
+opening the first native file. Bind the canonical directive and admit
+the selected-system contract by the same validator used by part 14.
+Use a supplied native fact only if already available and consistent.
+Never request an inactive symbol to establish the condition. Retain the
+admitted declaration id and system mask for final binding. Refuse a
+later inconsistent description. A source-only directive works without a
+reader having guessed its role. Unknown edges remain active.
+
+`activeModules(project, linux)` returns the remaining `wantedModules`
+with the union of actual requests for the selected system. Apply its
+mask to namespace members, individual exports and branches inside
+unused functions. A name used only on an excluded path needs no native
+description. A genuinely unused native import with no restricting
+path is still checked. A second active use, re-export, type dependency
+or request from another module wins over a discarded use. A missing
+active file or symbol gives the ordinary diagnostic before selection.
 
 Resolve the role by its named item in the actual source instance and the declaration it identifies. A direct call must have no explicit type arguments or inputs and denote the unique declared Boolean operation. Follow named imports with their local aliases and respect shadowing. Do not specialize a competing or unresolved binding. Still check the declaration and its complete rules through part 14. Every selected occurrence has the same Boolean value for this program. For a direct test, including logical negation, keep the chosen statement in its scope. Keep the original diagnostic spans and all syntax findings. Exclude the other arm from use, member and binding requests together. Keep ordinary Tsonic imports and every explicit re-export. Rebuild the outstanding name and member sets once from the selected program. An import needed by more than one file remains active if any file needs it.
 

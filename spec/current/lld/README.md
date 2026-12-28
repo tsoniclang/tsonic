@@ -19,7 +19,7 @@ A promise or an answer read by another stage belongs to the contract even when i
 
 | Part | Contents | File |
 | ---: | --- | --- |
-| 0 | core and `Program` | [The checked program](program/checked-program.md) · [Implementation and views](program/construction-and-queries.md) · [Verifying cleanup](program/releases.md) |
+| 0 | core and `Program` | [The checked program](program/checked-program.md) · [Interface for the four writers](program/writers.md) · [Implementation and views][Implementation and views](program/construction-and-queries.md) · [Verifying cleanup](program/releases.md) |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) · [128-bit integers and packed storage](details/01-wide-and-packed.md) |
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) |
 | 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) · [checker method](details/03-checker.md) · [loans](details/03-loans.md) |

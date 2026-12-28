@@ -1,0 +1,201 @@
+# 0. Interface for the four writers
+
+[Program rows](checked-program.md) · [Queries and selection](../24-native-targets.md) · [Source contracts](../26-public-contracts.md)
+
+Use this interface for JavaScript, C#, Rust and Mojo. Program owns closed
+meaning and all possible routes. Selection owns the reachable subset and
+its precise failure and storage answers. The writer owns layout, native
+instruction selection, linkage and rendering. Each id below belongs to
+one Program. Keep its original site through specialization and selection.
+A null optional field means the stated absence. A missing required answer
+is a publication failure. No writer retries by checking syntax or by
+matching the name of a type.
+
+## Delivery
+
+1. Supply the target, ABI, supported systems and native reader to the
+   project. Resolve the active source edges under [part 13](../13-modules.md)
+   before native discovery. Bind once. The same selected declarations feed
+   verification, constant evaluation, emission and linking.
+2. Obtain the immutable `Program` under part 11. Index operations within
+   each verified body. Use `program.at(run,i)` for the rows of a run.
+   No writer sees open instances, evaluates the slash factory or invents
+   missing effects for a described function.
+3. Call `select(program, choices)` once per output. Part 24 owns that
+   fixed point. Use `selection.bodies` for body numbers, `index` for
+   membership, `demand` for home, reason and first site, `dispatch` for
+   indirect suppliers, `outside` for crossing direction, `contents` for
+   exposure, `loans` for backing, `ends` and `failures` for the chosen
+   cleanup and call graph, `names` for public aliases, `kernels` for device
+   code and `attributes` for emitted annotations. Never combine answers
+   from different selections. Unsupported selected requirements identify
+   the first use and the missing target facility. No partial output.
+4. Emit reached layouts, constants, external links and closed code exactly
+   once per id and domain. Use the body's control routes for handlers,
+   replacements, failure while ending, close and residual work. A platform
+   optimization must preserve the same exits and first-fault locations.
+
+## Types and instructions
+
+The type row `Carrier(kind, element)` has one of three kinds. A Block owns
+the allocation of part 26. Include the element in storage, exposure and
+thread analysis, with any live slots managed by the checked caller of the
+raw operations. An UnsafeCell owns the contained element and excludes
+immutable-memory assumptions about that element. A Word requires the
+atomic width of the element, including the address space for a pointer.
+None is an erased user class. Use `program.types` at the closed id and `program.cleanup(id)`
+for the closed type and its end. A class holding a carrier is an ordinary
+class with ordinary field paths. No target recognizes a wrapper.
+
+```text
+MachineTarget = (operation: MachineOp, type: TypeId, view: TypeId?)
+MachineOp     = Storage(action) | Interior(action) | Atomic(action, order?, failure?)
+              | ListAction(action, clone: InstanceId?) | SliceAction(action)
+              | ScalarUnit(action) | ErrorAction(action) | ReplaceValue
+Order         = Relaxed | Acquire | Release | AcqRel | SeqCst
+```
+
+Read the target from `Call.target`. Read `program.driverRoots` for the checked inputs and `selection.driver` for the reached subset. The call holds the result slot and
+ordered `Taken` inputs. The type is the closed carrier for the first
+three families, the storage or scalar operand type for list, slice and
+scalar, the constructed Error for error conversion and the declared place
+type for exchange of a value. Only ReplaceValue may have `view`, the
+known old type. A typed action is an enum of the following row, never a
+string in the delivered program. Checked input modes are those of the
+linked declaration. Carrier arguments are runtime operands. Type arguments
+and order arguments are absent from the operand run.
+
+| Family | Complete action set and writer obligations |
+| --- | --- |
+| Storage | Allocate, Capacity, Put, Read, Edit, Take, End, Transfer, Slide, Free. Use [part 26 §1](../26-public-contracts.md#1-typed-storage) for slot order and initialized ranges. A Read or Edit lends the real slot. Only End can run a user release. End selects the element end even without another use of T. |
+| Interior | Enclose, Open, Exclusive, Access. Enclose takes T. Open transfers it out and consumes the empty cell. Both projections have cell backing. Access permits interior writes and grants no thread permission. |
+| Atomic | Init, Load, Store, Exchange, CompareExchange, FetchAdd. The last five have exactly one success order and only CompareExchange has a failure order. Validate the [matrix](../26-public-contracts.md#6-atomic-operations) against the closed width. Return the value before the update. |
+| ListAction | Count, Add, Insert, Append, AppendOwned, Pop, Remove, Exchange, Clear, Reserve, Resize. Count includes arrays and slices. Exchange also accepts their writable views. These internal actions implement len, push and swap. Reserve consumes an additional count. |
+| SliceAction | Part, PartToChange. The two Halves obligations use the existing two-destination Split operation, with its actual read or change rights. Never return a hidden pair. |
+| ScalarUnit | CharCode, Code8, Code16. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
+| ErrorAction | Error, NativeError. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. |
+| ReplaceValue | Swap whole values and their carried origins without intermediate cleanup or failure. No overlapping read of the replacement after transfer. |
+
+The [instruction steps](checked-program.md#steps-of-built-in-calls) own
+the exact list, slice, scalar and transfer behavior. Validate action,
+operand count, types, modes, hidden origins, result, direct effects and
+absent fields before delivery. Runtime checks follow input evaluation.
+Each successful element operation transfers responsibility immediately.
+For resize with nontrivial duplication the selected clone id identifies
+one closed function including structural field calls. Include that edge in
+dispatch, demand, execution failure and cleanup. On failure keep the
+successfully grown prefix live, retire the uncommitted temporary and
+follow the checked failure route. A null clone on growth requires a
+representation copy. Other actions have no clone. A writer never spells
+a call to a method called clone.
+
+## What is ordinary code
+
+| Former special case | Delivered rows |
+| --- | --- |
+| Explicit clone | A direct or interface call for a hook or a checked structural body. Plain representation duplication alone uses Copy. Follow the ordinary failure edge and prefix cleanup. |
+| Imported receiver and order overloads | One selected instance, slot call or external, with receiver first. No extension lookup, tag decoding or overload choice during emission. |
+| `x.value`, `x[k]` on a user class | Call the chosen read or change method once into a loan slot. TargetStep denotes the referent. Reuse that loan for the entire update. No payload step, repeated call or projected move. |
+| User iteration, including Map and Set | Scope over the source and cursor, loop with one ordinary advance call and absence test, fresh item binding and ordered part 0 departures. ResultOrigin carries the substituted backing. No entry type, key/value step or special Advance variant. |
+| Map lookup, membership, replacement, ordering | Ordinary search body, branches, addresses and results. No Find, presence query or target hash contract. |
+| Checked arithmetic and extent wrappers | Reachable library body using scalar operations and explicit checks or an acknowledged bound with its test check. No lexical policy propagation or privileged index type. |
+| Text methods, positions, regex, reflection records and unknown values | Ordinary classes, records, constants, calls and selected native boundaries. Slash produces constant data. An AST request is discharged before executable publication. No pattern constant, position walk, table generator or dynamic-value switch in a writer. |
+| Rc, Arc, Weak, Mutex, MutexGuard, Condvar and Cell | Ordinary constructor, field, call, transfer and cleanup rows. The chosen library body determines synchronization. No guard slot, special grant, lock rule, count upgrade or choice of Rc versus Arc by exposure. |
+| MustNotSuspend | Part 26 discharges the prohibition before delivery. Frame and close queries already account for live backing. No runtime branch. |
+
+These rules retire the former built-in families, special runtime-list
+entries, `SharedOwners`, `Nesting.presence`, `textWalks`, `ExclusiveGuard`
+and operation-specific provider plans. Keep the general union `SharedStep`
+for fields common to several arms. It has no relation to reference counts.
+A user-defined try, loop or callback in one of these bodies retains all
+ordinary verification. Never reinterpret a call sequence as a library
+operation to recover a lost guarantee.
+
+## Selected boundaries
+
+Read the `ExternalId` of a selected ordinary native call and the existing
+`program.external(id).rules`. The linker consumes one resolved implementation
+for its declaration, closed arguments, delivery and selected system.
+Parameter and result origins, writes on each exit, transfer acceptance,
+retention, callback multiplicity, thread, caller executor, requirements
+and failure phases are obligations. Preserve a nonreturning operation as
+terminal. `Fresh` and `Receiver` are the only special bounded input forms.
+For a region handoff use the selected Suppliers and the exact loan ends
+under [bounded inputs](checked-program.md#bounded-inputs).
+
+The following exhaustive list accounts for the old 48 role responsibilities.
+Keep a checked discriminant only where the writer must implement the
+operation on a language representation. Read that discriminant through
+the existing description and checked type or external row. Preserve the
+existing numeric, layout, effect and device rules of the cited chapters.
+
+| Old request | Disposition |
+| --- | --- |
+| `gpu.at`, `gpu.launch` | Device coordinate or checked launch in the part 25 plan. |
+| `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Part 29 vector layout or instruction with closed lanes and element. |
+| `memory.list`, `memory.array` | Part 30 unfilled storage and fill proof. |
+| `pointer.Pointer`, `pointer.address`, `pointer.copyPrefix`, `pointer.cast`, `pointer.read`, `pointer.write`, `pointer.offset` | Part 30 raw address layout and exact native operations. No raw address on JS. |
+| `task.suspend`, `task.uncaught` | Register a revocable continuation or route an unhandled task failure on the calling executor under part 9. |
+| `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under part 8. |
+| `target.linux` | Part 13 system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
+| `process.slot`, `thread.slot`, `loop.slot`, `thread.handle`, `thread.spawn`, `thread.join` | Ordinary storage or job APIs. The external contract carries ownership, including pending results. |
+| `io.endpoint`, `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor`, `io.standard`, `io.close` | Ordinary registration, owner and native calls. No descriptor lifetime logic in selection. |
+| `task.spawn`, `task.background`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
+| `pointer.view`, `pointer.edit`, `pointer.heapAllocate`, `pointer.freeBlock` | Ordinary contracted slice projections with pointer-rooted grants and ordinary allocator calls. |
+| `failure.damaged`, `failure.detail` | Terminal provider failure and ordinary payload accessor. Neither is a selection role. |
+
+## Entry and executor
+
+The project supplies typed driver roots by declaration id, using the
+same ordinary import graph as a user root. They have no user export
+or ambient visibility merely by being roots. Select a driver only where
+the reached execution needs it. Use a single checked record.
+
+```text
+Driver = (start: InstanceId?, suspend: ExternalId?, uncaught: ExternalId?,
+          host: ExternalId?, claim: ExternalId?)
+Selection.driver = Driver
+```
+
+`start` is a checked synchronous closed wrapper taking no source arguments
+and returning void. Its body invokes the selected application and drives
+its outstanding work on the caller executor. For a library, enter through
+the actual exported signature with the caller executor, without a second
+application start. A purely synchronous program without background work
+enters main directly. `suspend` consumes the registration and installs
+its stop function on the current frame. `uncaught` consumes a pending
+failure without a caller. `host` preserves the host payload in the
+language error. `claim` changes the offered state once through exclusive
+access. Part 9 owns completion, revocation and late delivery. Part 8
+owns conversion, first-failure identity and final reporting. Every present
+entry is a checked target of the corresponding operation. A missing
+required entry fails selection. There is no list of package method names
+or separate driver discovery by a writer.
+
+Supply the calling executor as a hidden argument exactly on selected
+calls with `needsExecutor`. Read that Boolean on the closed external
+effects and `selection.needsExecutor(body)` on BodyList indices. Seed it
+from suspension, background, uncaught and described caller-executor work,
+even a zero-input call. Propagate over direct calls, all possible indirect
+suppliers, callbacks, adapters and reached ends to a fixed point. Preserve
+the same executor at callbacks and across returns. A worker starts with
+its own executor. Keep this distinct from `startsTask` and thread affinity.
+The driver package owns waiting, ports, timers, idle accounting, shutdown
+and listeners. Its ordinary call edges select only the implementation
+actually used. No hidden second event loop.
+
+## Representation obligations
+
+| Writer | Implementation and refusal |
+| --- | --- |
+| JavaScript | Use cells or typed buffers, explicit occupied state where holes are observable and actual owner references for loans. Release and weak expiry are deterministic. A single-thread proof permits local atomics. Otherwise require a supported shared typed array and Atomics. Reject unsupported addresses and cross-agent payloads. A declaration file contributes no executable provider. |
+| C# | Keep managed references rooted, including owners of projected refs across frames. Clear vacated references. Use width-correct Interlocked or synchronized storage with ordering at least as strong. No byref escapes a native lifetime. |
+| Rust | Use typed aligned allocation and MaybeUninit where initialization is partial. Move out without implicit Drop on the emptied slot. Use UnsafeCell for interior state and the appropriate atomic width and order. Explicit ends run on the checked routes, including failures. |
+| Mojo | Use native typed storage and moves with explicit initialization state. Suppress automatic ends of moved slots. Use target-width atomic operations or equivalent synchronized storage. Reject unsupported address, alignment or domain before emission. |
+
+For every writer, keep observable release order and exact width, including
+subword updates, pointer provenance and integer wrapping. If an instruction
+returns the new integer, derive the old one modulo the same width without
+a second read. No fallback may mix atomic and plain access. Keep live
+interior and projected references stable or reconstruct only from retained
+backing and already evaluated coordinates. Never re-run a projection.
