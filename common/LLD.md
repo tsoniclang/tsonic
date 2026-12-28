@@ -800,7 +800,7 @@ and a nonpersistent wait kept alive by other work.
 
 Follow shared part 9 §6 and part 0 for entry and final status. Keep
 Node and .NET scheduling. Keep the former native loops intact through
-comparison. No new runtime key. Bind ordinary private functions of
+comparison. Bind ordinary private functions of
 common:executor/loop to generated Future or coroutine adapters.
 
 * One slot<Loop> per owner. Use a fresh nonzero increasing uint64 for
@@ -834,15 +834,31 @@ common:executor/loop to generated Future or coroutine adapters.
   without calling detach. A question failure competes as the first
   outcome. Remove before detach and deliver once afterwards. A close
   invalidates a queued signal. Keep the later cleanup failure.
-* run(offer) returns 0 or 1. The target supplies the listener and final
-  reporting sink. Offer errors from main, task and end as task errors,
-  and microtask and listener errors as ordinary errors. Never offer a
-  failed listener recursively. On acceptance resume the drain. On first
-  refusal latch status 1, end main before peers, then handlers. During
-  normal drain reconsider work started by an end. During failed close
-  end it without running. Repeat to quiescence. Stop admission under
-  the port lock, wake and retire subscriptions before broker shutdown.
-  Retire slots last. Hold no guard over any callback or blocking wait.
+### Program listeners and final report
+
+* Enter run(): int32 once per owner. Use the existing eventOwner()
+  and notifyEnding in common. Registration, removal, warnings, signals
+  and explicit exit share that registry and the same status slot.
+  Install no second hook. Hold no guard over a call into the registry.
+* Offer the original failure once, including one before the first turn.
+  Main, task and end failures try task then ordinary listeners. Listener
+  and microtask failures use only ordinary listeners. Mark before calling.
+  Acceptance continues the drain. A throwing failure listener replaces
+  the report and receives no recursive offer. Keep the unaccepted owned
+  Error with its place, detail and offered state. Never retain a loan.
+* At normal idle flush warnings and call beforeExit with the current
+  status. Recheck work, including microtasks, posts and changes to live
+  questions, before retirement. Only another turn of work earns another
+  idle notification. A refused failure skips beforeExit. End main before
+  peers, then handlers. Reconsider work started by an end on normal
+  drain. During failed close end it without running it. Repeat to quiet.
+* Stop admission under the port lock. End broker waits, then notify exit
+  once. No restart at exit. Respect the resulting status on success.
+  Later escaping cleanup failures replace earlier ones under part 8.
+  Propagate the final owned failure from run after cleanup. Generated
+  main alone prints Error: <text> on standard error and returns 1.
+  Retire slots last. Test acceptance, refusal, a failing listener,
+  late failure, idle with and without new work and one exit.
 
 ### Waiting on the armed pair
 
@@ -973,3 +989,15 @@ Borrow the field through the null test, validation and construction
 of the sixteen returned numbers. Return the user and system times
 first. Preserve refusal of a missing array or any negative counter.
 Check missing, negative and distinct ordered values.
+
+### Claiming an uncaught report
+
+Use one private claim(error: Error): Error | null in common:host-failure.
+Read the original report for this delivery. If already offered, return
+null. Otherwise mark it before user code and return a complete owned
+marked report. Preserve text, place, detail and the distinction between
+absent and zero native codes. No callback, failure or escaped loan.
+The target supplies only access to this representation. The registry
+and loop decide whom to call. An already offered owned escape passes
+straight to failure. A repeated borrowed notice does nothing. Mark a
+replacement from a failing listener too, without calling it back.
