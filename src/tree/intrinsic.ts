@@ -35,6 +35,7 @@ export const intrinsicUint32Array = new Intrinsic("Uint32Array", null);
 export const intrinsicBigInt64Array = new Intrinsic("BigInt64Array", null);
 export const intrinsicBigUint64Array = new Intrinsic("BigUint64Array", null);
 export const intrinsicAtomicsLoad = new Intrinsic("Atomics", "load");
+export const intrinsicAtomicsCompareExchange = new Intrinsic("Atomics", "compareExchange");
 export const intrinsicAtomicsStore = new Intrinsic("Atomics", "store");
 export const intrinsicMap = new Intrinsic("Map", null);
 export const intrinsicSet = new Intrinsic("Set", null);

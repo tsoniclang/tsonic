@@ -9,9 +9,10 @@ import { wayAcross, wayLocal } from "../../layout/counts.js";
 import { type RuntimeFunction, runtimeCreateAtomic, runtimeCreateMutex, runtimeCreateMutexAcross, runtimeKeepLocal, runtimeLock, runtimeLockAcross,
     runtimeUnlock, runtimeUnlockAcross } from "../../runtime/catalog.js";
 import { Assign, type Expression, FieldValue } from "../../tree/expression.js";
-import { type Intrinsic, intrinsicAtomicsLoad, intrinsicAtomicsStore, intrinsicBigInt64Array, intrinsicBigUint64Array, intrinsicInt16Array,
+import { type Intrinsic, intrinsicAtomicsCompareExchange, intrinsicAtomicsLoad, intrinsicAtomicsStore, intrinsicBigInt64Array, intrinsicBigUint64Array, intrinsicInt16Array,
     intrinsicInt32Array, intrinsicInt8Array, intrinsicUint16Array, intrinsicUint32Array, intrinsicUint8Array } from "../../tree/intrinsic.js";
-import { operatorNotEqual } from "../../tree/operator.js";
+import { Evaluate, If, type Statement } from "../../tree/statement.js";
+import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { binary, type ExpressionId, integer, invoke, member, object, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -91,6 +92,34 @@ export function storeAtomic(link: mut<Link>, layout: Layout, type: TypeId, cell:
     inputs.append(value);
     const target = link.tree.expressions.add(intrinsicAtomicsStore);
     return invoke(link.tree, target, inputs);
+}
+
+// Return the value observed by the operation, including on a failed comparison.
+export function compareExchange(frame: mut<Frame>, layout: Layout, type: TypeId, values: IdList<Expression>): ExpressionId {
+    if (atomicStorage(layout, type) === null) {
+        const cell = frame.keep(values.at(0), null);
+        const expected = frame.keep(values.at(1), null);
+        const desired = frame.keep(values.at(2), null);
+        const place = member(frame.link.tree, cell, "value");
+        const old = frame.keep(place, "previous");
+        const same = binary(frame.link.tree, operatorEqual, old, expected);
+        const write = frame.link.tree.expressions.add(new Assign(place, desired));
+        let yes = new IdList<Statement>();
+        yes.append(frame.link.tree.addStatement(new Evaluate(write)));
+        const block = frame.link.tree.block(yes);
+        frame.statement(new If(same, block, null));
+        return old;
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(values.at(0));
+    inputs.append(integer(frame.link.tree, 0));
+    inputs.append(values.at(1));
+    inputs.append(values.at(2));
+    const target = frame.link.tree.expressions.add(intrinsicAtomicsCompareExchange);
+    const old = invoke(frame.link.tree, target, inputs);
+    if (!layout.shapes.form(payloadOf(layout, type)).same(formBoolean)) return old;
+    const zero = integer(frame.link.tree, 0);
+    return binary(frame.link.tree, operatorNotEqual, old, zero);
 }
 
 export function createMutex(link: mut<Link>, layout: Layout, type: TypeId, value: ExpressionId): ExpressionId {

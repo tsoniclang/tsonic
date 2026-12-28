@@ -448,3 +448,36 @@ test("nested modular arithmetic reduces before observation and retains checked f
     assert.throws(() => api.check(max, 2n), e => e.category === "Overflow" && e.operation === "Multiply" && e.end > e.start);
     assert.throws(() => api.divide(max, 0n), e => e.category === "ZeroDivisor" && e.operation === "Divide");
 });
+
+test("compareExchange evaluates both inputs before the local read and returns the old value", async () => {
+    const { api, text } = await run(`
+        function change(a:Atomic<int32>, digit:int32):int32 { a.store(a.load()*10+digit); return digit }
+        export function check():int32 {
+            const a=new Atomic<int32>(0);
+            const old=a.compareExchange(change(a,1),change(a,2));
+            if(old!==12 || a.load()!==12) return -1;
+            a.compareExchange(12,3);
+            return a.load();
+        }
+    `);
+    assert.equal(api.check(), 3);
+    assert.doesNotMatch(text, /Atomics\./);
+});
+
+test("compareExchange uses one strong operation in every shared atomic domain", async () => {
+    const types = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"];
+    const { api, text } = await run(types.map(t => `
+        export function make_${t}(v:${t}):Atomic<${t}> {return new Atomic<${t}>(v)}
+        export function swap_${t}(a:Atomic<${t}>, x:${t}, y:${t}):${t} {return a.compareExchange(x,y)}
+    `).join("\n"), { worker: true });
+    assert.equal(text.match(/Atomics\.compareExchange\(/g)?.length, types.length);
+    for (const t of types) {
+        const [x, y] = t === "boolean" ? [false, true] : t.endsWith("64") ? [3n, 1n << 60n] : [3, 7];
+        const cell = api["make_" + t](x), swap = api["swap_" + t];
+        assert.ok(cell.buffer instanceof SharedArrayBuffer);
+        assert.equal(swap(cell, y, y), x);
+        assert.equal(swap(cell, x, y), x);
+        assert.equal(swap(cell, x, x), y);
+        assert.equal(Atomics.load(cell, 0), t === "boolean" ? 1 : y);
+    }
+});

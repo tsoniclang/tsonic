@@ -35,6 +35,7 @@ export class JavaScript implements Target {
     }
 
     name(): string { return "js"; }
+    providerSuffix(): string { return "js"; }
     program(): string { return program(); }
     ending(): string { return ".mjs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }

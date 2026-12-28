@@ -11,7 +11,7 @@ import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
-import { appends, type BuiltIn, builtAtomic, builtError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
+import { appends, type BuiltIn, builtAtomic, builtCompareExchange, builtError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
     builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyList, familyMap, familyText } from "@types/builtins/operations";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -25,7 +25,7 @@ import type { Growth } from "./growth.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import { append, listCall, reusesList } from "./list.js";
-import { createAtomic, createMutex, loadAtomic, lock, storeAtomic } from "../values/lock.js";
+import { compareExchange, createAtomic, createMutex, loadAtomic, lock, storeAtomic } from "../values/lock.js";
 import { mapCall, newMap } from "./map.js";
 import { patternCall } from "../values/pattern.js";
 import { replacedBy } from "../../layout/loans/place.js";
@@ -209,6 +209,7 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     if (wanted.same(builtErrorText)) return member(frame.link.tree, first, "message");
     if (wanted.same(builtWeaken)) return first;
     if (wanted.same(builtLoad)) return loadAtomic(frame.link, source.layout, target.type, first);
+    if (wanted.same(builtCompareExchange)) return compareExchange(frame, source.layout, target.type, inputs);
     if (wanted.same(builtStore)) return storeAtomic(frame.link, source.layout, target.type, first, inputs.at(1));
     if (wanted.same(builtLock)) return lock(frame, source, id, target.type, first);
     return unknownCall(frame, source, target, first) ?? patternCall(frame, source, id, target, inputs);
