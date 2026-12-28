@@ -600,3 +600,39 @@ apply this representation to an ownership transfer, a mutable
 receiver, or a separately supplied native implementation. Test a
 single receiver, two unrelated receivers, two generic applications
 and a slice, with calls across a module boundary and on failure.
+
+## 30. Owned and borrowed alternatives (10)
+
+### 30.1. Host storage with native destruction
+
+For a host union with several payload types, first apply §15 for
+scalars. If Mojo can destroy the whole value at the checked end and
+no arm needs a recursive box, store a UInt32 tag and one Optional of
+the exact stored type per nonempty arm. The layout of a device argument
+is separate. Use the original arm number even when the native types of
+two arms coincide. Zero means absence, with all fields empty. Otherwise
+exactly the named field is present. A zero-size object is present too.
+The ordinary one-payload optional keeps its own representation.
+
+The companion for a read has that same tag and one Optional per arm,
+this time of its read form. Give it a fresh name after public names have
+been reserved. It owns nothing. Lend from the active field in place.
+Keep the origin of the backing object on the loan, the element origin
+on a span and the original receiver on a call. A mutable view stays a
+reference to the whole owner. A field read follows the selected tag.
+Never convert a loan by copying its owner.
+
+Construct from one evaluated argument. To widen or narrow, bind the
+source once, test only the possible arms in the verified conversion,
+and form only the selected destination. This also governs conversions
+to and from a scalar choice or single optional. A conditional removal
+from a collection remains inside its present branch. For a move, consume
+the source and take only that field. For a copy, duplicate only the
+selected, copyable field. The empty shell and the remaining optionals
+end by Mojo's ordinary destruction. No word array, bit transfer or
+conversion of an address belongs to these host operations.
+
+Check a move-only class beside a string, a loan into the class, null,
+a copy, a change, narrowing, widening, a removed element and failure.
+A payload needing ordered cleanup or recursive destruction has its
+own release path. Do not discard its plan by applying this case.

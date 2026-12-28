@@ -119,7 +119,8 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 | `int32 \| null` | `Optional[Int32]`, the value |
 | `V \| null` | `Optional[Pointer[V, wildcard]]`, 8 bytes |
 | `Shape \| null` with an interface, or a function type | `Optional` of its loan |
-| `A \| B`, `A \| B \| null`, `A \| int32` | `UnionLoan[wildcard]`: a word and the tag |
+| Host alternatives under [Lowering §30.1](../lowering.md#301-host-storage-with-native-destruction) | one optional per read form, plus the tag, with the origin of the loan |
+| Other `A \| B`, `A \| B \| null`, `A \| int32` | `UnionLoan[wildcard]`: a word and the tag |
 | the same with a function type, an interface or a slice as an arm | `WideLoan[wildcard]`: three words and the tag |
 
     struct UnionLoan[r: ImmOrigin](ImplicitlyCopyable, TrivialRegisterPassable):

@@ -85,7 +85,9 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 **Scalar alternatives.** [Lowering §15](../lowering.md#15-host-unions-of-distinct-scalar-types-2) gives the host form. Store a single native `Variant` and retain the type of each alternative through testing, reading and widening. The managed storage and release rules below do not apply to it. The enclosing value supplies implicit copying. [Lowering §19](../lowering.md#19-scalar-alternatives-with-the-same-representation-2) distinguishes coincident scalar types. `layout/union` decides which alternatives need a field. `selection/structs` names one shared struct per such type after public names. Use the index extent in its name. `emit/values/choice` uses the same alternative type for the payload list, insertion, test and selection.
 
-**Other unions.**
+**Host alternatives with native destruction.** [Lowering §30.1](../lowering.md#301-host-storage-with-native-destruction) defines the typed fields. There is one optional per nonempty arm, including arms of equal native type. Move a present field out once. Ordinary destruction ends the shell. A loan uses the same tag with read forms, as in part 3.
+
+**Other unions with a release plan, recursive storage or device layout.**
 
     struct Union_1(Movable):
         var words: Array[UInt64, unionwords[Rect, String]()]
