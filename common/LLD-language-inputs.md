@@ -87,3 +87,15 @@ Generate one source module per wire group. Apply the same thread,
 retention, failure and span checks to installed code and generated
 clients. Stage and check the source bytes directly. Do not inject extra
 facts during a test or restore missing metadata when packaging.
+
+### Allocation identity and the Rust pointer carrier
+
+Implement Rc.ptrEq and Arc.ptrEq by comparing the two Allocation
+handles with `===`. Their handle contracts declare identity on every
+platform. This needs no member binding or native method alias. Part
+14 admits a qualified native binding for a free function selecting a
+static method. It does not admit one on an instance member.
+
+Use platform-rust LLD §14's runtime role `pointer.Pointer` for the
+carrier of cast, offset, read, write and the common address operation.
+Retain the declared element bounds and the individual access contracts.
