@@ -74,6 +74,8 @@ For each choice or vocabulary position listed by a compiler, the shared structur
 
 The shared inspector in `test/architecture/rules.ts` checks verified-body readers in `program/targets`, `program/rows`, `program/loans`, `program/reads` and the backends. Use `Verified.reached` and `Verified.nextReached`. Never read the entry fact directly. Neither `body.operationCount()` nor `rows.operations.count()` may bound an ordinary walk, even through a local. A structural walk explicitly binds the full count as `allOperations`. A dense table can pass the count straight to `zeros`. These checks apply after verification.
 
+See the [shared build order](details/shared-build.md) for the changes to the source and writer contracts.
+
 ## 2. Generations
 
 | Generation | Written by | Equal to |

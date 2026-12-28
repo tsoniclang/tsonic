@@ -1,0 +1,235 @@
+# 10. Order of work in the shared compiler
+
+[Self build](../10-self-build.md) · [Source contracts](../26-public-contracts.md) · [Published interface](../program/writers.md) · [Package files](library-surface.md)
+
+Ada owns the shared changes. Complete the shared contract and compiler
+before the four writers implement against it. One reviewable change
+includes its affected rows, producers, consumers, tests, documentation
+and module inventory. No intermediate commit needs a writer from an
+uncommitted branch. Where two representations would otherwise coexist,
+make their replacement one build step.
+
+## Build boundary
+
+Use the reviewed seed to build shared through `bootstrap/compiler.mjs`
+and `bootstrap/emit.mjs`. Its own installed reader and writer stay
+paired by the lock and integrity checks. A new compiler constructing
+a MachineTarget is just a program building a typed record to this seed.
+The seed never has to emit an application containing that instruction.
+Keep implementation sources within the seed's accepted forms until the
+new JavaScript writer is ready. Use only the host declarations already
+allowed by [part 10](../10-self-build.md).
+
+At each cut build from a fresh staging directory, run `npm run build`,
+`node test/owners/build.mjs`, `tsc --noEmit` and the affected suites.
+Compare bootstrapped and source executions for the checked fixtures.
+In the compiler's current self-check input use `bootstrap/declarations.mjs`
+to resolve local source aliases to the new language declarations. The
+pinned seed input retains its pinned contract bytes. Do not modify
+`pin.frontendContracts` to accept different bytes. Renaming a symbol in
+the language being compiled need not rename a local binding in the host.
+No permanent source alias appears in the new language catalog.
+
+Before each change identify the programs that will newly work or fail
+and freeze both traces. After completing that change run its checks at
+the end, record the seed, inputs, results and what became possible.
+A build failure blocks the next dependent cut. An unrelated writer can
+prepare fixtures, expected traces, native measurements and a mapping from
+published rows to instructions. It cannot add a private shared query.
+
+## Shared cuts
+
+Paths below start in `tsonic/src` unless specified. The file list fixes
+the owner's boundary. A name without an extension in a file list denotes
+a `.ts` file. Extend the owning module's file and import rows in the
+[compiler inventory](../README.md#compiler-modules) and the explicit
+`bootstrap/sources.mjs` list in the same cut. The module DAG and the
+checks of files in both directions remain enforced.
+
+### S0. Baseline and migrations
+
+Freeze the old compiler, writer binaries, case inputs, expected outputs,
+timings and generated code for each comparison. Record the active
+versions of common and the four platforms. Build a one-use migration
+under `scripts/migrate-library-members.mjs` against those frozen bindings.
+It consumes file, exact source span, receiver type, selected declaration
+id, use mode and alias resolution. Include generated source inputs at
+their authoring site. Never rewrite by text. Abort on an unbound site,
+overlapping edits, stale source bytes or a local name collision.
+
+Prepare edits for list count, append-one, exchange and reserve, explicit
+copy, renamed capabilities, tag orders, handle families, lock bindings,
+keyed access and package imports. Read `reserve` argument intent at
+every site. Preserve the evaluation of the receiver and the old absolute
+request once, including side effects. When keeping an absolute target,
+request the positive difference from the already read length, or zero.
+An existing additional-count calculation can instead supply its original
+increment after confirming overflow and evaluation order. Inspect each
+ambiguous site by hand. Keep unrelated `count`, `add`, `value` and
+`clone` declarations untouched. Do not install the migration in the
+compiler or distribute it as a compatibility mode.
+
+### S1. Source admission and native facts
+
+* `source/facts`, `source/external`, `source/items`, `source/project`
+  define the condition evidence, stored and pending edges and absent
+  parameter proof. `project/input-data`, `project/descriptions` and
+  `project/check` preserve the exact subject and spans.
+* `project/collection`, `project/wanted` and `project/system` gather
+  source edges and masks. `names/resolution/resolve-names` supplies
+  resolved aliases. `signatures/inputs/external` and
+  `program/assembly/native-evidence` share the one admission decision
+  of parts 13 and 14. Cache a validated item by declaration id and
+  selected system. Do not re-parse a body in a reader.
+* `signatures/inputs/categories`, `signatures/relations/portable`,
+  `signatures/relations/counterpart`, `signatures/relations/form` and
+  `signatures/types/threads` check stored arguments, effective conditions
+  and the public header. `program/types/type-contents` and
+  `program/targets/reliances` follow the same edges through release.
+* Test unknown versus present condition, hidden native state, a pending
+  job, an absent argument and inactive symbols with an instrumented
+  reader. Exercise both target systems. Retain only proved capabilities.
+
+### S2. Public names, profile and receiver binding
+
+* `names/declarations/core` and `names/declarations/language` own the
+  catalog. `names/declarations/standard` and `names/resolution/resolve-names`
+  bind the prelude, aliases and receiver candidates. `project/input`,
+  `project/project` and `index` publish the profile inputs under part 11.
+  `program/assembly/compile` passes the resolved factory to typing.
+* `syntax/declarations/computed`, `syntax/declarations/members`,
+  `signatures/headers/headers` and `signatures/types/annotations` admit
+  computed keys and module receivers. `typing/collections/members`,
+  `typing/calls/candidates`, `typing/calls/application` and
+  `typing/calls/solutions` choose the one callable and pass its modes
+  to `lowering/calls/calls`. Keep protocol keys unusable as values.
+* Update catalog tests in `test/architecture/language.test.mjs` and
+  syntax inventory in `test/syntax/inventory.test.ts`. Apply the
+  resolved capability edits to the host input of S0 when the binding
+  changes. Introduce each newly admitted export with its checking and
+  execution rules in the following cuts. Never publish a stub export.
+  Test a receiver alias, declaration precedence and a missing prelude.
+
+### S3. Scalar domains and checked calls
+
+* `types/builtins/open-numbers`, `types/formation/bounds`,
+  `signatures/inputs/numeric-bounds` and `signatures/inputs/kinds`
+  own the finite set when admitted. `typing/calls/candidates` and
+  `typing/calls/solutions` apply [coverage](05-numeric-bounds.md#coverage-of-an-open-call).
+  `instances/active`, `instances/answers`, `instances/numbers` and
+  `instances/substitute` retain just the closed winner.
+* `types/builtins/operations`, `types/builtins/orders`,
+  `core/operations/call`, `core/operations/compute` and
+  `core/storage/layout` define the closed actions and carriers.
+  `typing/rows/targets`, `typing/rows/offers` and `instances/checks`
+  validate the chosen action. `program/assembly/validation` rejects
+  an unclosed argument, incomplete call or inconsistent failure edge.
+* Migrate existing retained scalar, Error, slice and list operations to
+  the published names. Update `evaluate/control/call`,
+  `evaluate/operations/compute`, `evaluate/operations/lists` and
+  `evaluate/operations/transfer` together. The proof runs a width
+  boundary, one failing conversion and a two-result split from both
+  compiler executions. A rejected proposal confers no new source form.
+
+### S4. Storage, interior state and explicit cloning
+
+* `types/rows/type-rows` stores the carrier application with its normal type id.
+  `signatures/types/storage`, `signatures/types/capabilities` and
+  `signatures/relations/releases` derive content, admission and
+  conditional duties. `typing/places/transfers` and
+  `typing/resources/resources` type the storage calls and the clone
+  selection. `lowering/places/transfers` and `lowering/expressions/resources`
+  put each transfer at its one checked evaluation point.
+* `verify/state/evidence`, `verify/checks/occupancy`,
+  `verify/checks/replacements`, `verify/checks/loans` and
+  `verify/obligations/unfinished` verify live slots, transferred origins
+  and duties. `verify/releases/release`, `verify/releases/routes` and
+  `verify/obligations/fallible` close the exact prefix and displaced
+  values on failure. `program/types/layouts` owns the closed end facts.
+* Test holes, overlap, partial failure, simultaneous exchange, retained
+  clone identity, hook failure during resize, forbidden implicit copy
+  and raw use without acknowledgement. Run them before relying on the
+  operations in library code.
+
+### S5. Projection, cursor and suspension
+
+* `typing/collections/brackets`, `typing/collections/members`,
+  `typing/places/places` and `typing/rows/paths` select one projected
+  method and result support. `signatures/inputs/origin-paths` and
+  `signatures/inputs/origins` check the stored source path.
+  `lowering/places/places` and `lowering/places/pins` preserve the
+  evaluated base and keys. `core/storage/place` needs only the ordinary
+  loan target after a user call.
+* `typing/collections/cursor` checks the iteration pair. The loop owner
+  in `lowering/statements/iteration` emits the enclosing scope, calls and branch.
+  `flow/routes` preserves outward exits. `verify/checks/loans` and
+  `verify/releases/retention` follow the stored source, including
+  across two outstanding items. Remove the synthetic interface and
+  its witnesses from `signatures/relations/provided` and
+  `typing/collections/indexed` with their last demand.
+* `signatures/types/threads`, `program/types/layouts` and
+  `verify/releases/suspension` propagate the negative marker through
+  aggregates, captures, erasure and outstanding ends. `typing/branches/guards`
+  and special guard paths leave with the old lock form. Verify scalar
+  `.value` replacement, conflicting projection keys, cursor escape,
+  alias reentry at runtime and the negative and positive suspension pair.
+
+### S6. Atomic instructions, pure data and packages
+
+* `signatures/inputs/atomic`, `typing/resources/orders`,
+  `instances/orders` and `types/builtins/orders` close width and static
+  order. Only the shared matrix admits instructions. Check every pair
+  before exposing it to a writer.
+* `signatures/descriptions/graph`, `signatures/types/ast-types`,
+  `evaluate/operations/describe` and `program/assembly/requests` bind
+  the graph schema and pure slash request. `program/assembly/rounds`
+  orders requests with other evaluation, including generated code.
+  Keep delimiter recognition in `syntax/tokens/scan`. Transfer the
+  grammar from `patterns` into the package and retire private graph
+  declarations in `names/declarations/ast-source`. Run a deliberately
+  different grammar against an aliased export.
+* Supply the [package inputs](library-surface.md) in dependency order.
+  Begin with numeric, exchange, index and text, then graph and patterns,
+  then ownership, atomic tags, tables, synchronization and executor
+  services. Type-check source headers and bodies for each selected
+  implementation. Use interface fixtures for pending writers. Record
+  those as shared checks only. No target execution is implied.
+* Retire the former handlers in `typing/resources/unknowns`,
+  `evaluate/operations/maps`, `evaluate/operations/texts`,
+  `evaluate/operations/letters` and the corresponding special types,
+  call selection, constant rows, diagnostics and lowering. Preserve
+  primitive text and Join. Move behavior cases to their owning package
+  with assertions for the same order, failure and release semantics.
+
+### S7. Program, selection and handoff
+
+* `program/rows/program`, `program/rows/externals`, `program/rows/demand`
+  and `program/assembly/validation` publish the final rows.
+  `program/targets/selection/selection`, `demand`, `dispatch`, `ends`
+  and `failures` in that folder close entry demand with the reached
+  driver slots. `program/targets/callers` propagates the calling
+  executor. `program/targets/supply` checks the executable identities.
+* Remove service plans in `program/targets/selection/providers`,
+  `failure`, `executor` and `wait`. Keep cycle detection for the driver
+  construction edges. Retire `program/targets/shared-owners`,
+  `program/reads/presence` and `program/reads/text-walks`. Remove the
+  obsolete registrations from `index`, `project/input` and the host
+  declarations. Exercise synchronous, async, library-only, worker and
+  kernel selections with both selected and absent dependencies.
+* Build the full shared tree with the seed. Run the shared suites,
+  scan published data and compare the interface fixtures from all
+  cuts. Provide the writers with a single commit and the corresponding
+  fixtures for [the interface](../program/writers.md). No target
+  implementation depends on a private intermediate representation.
+
+## Closing the self build
+
+With the new writers available, apply the remaining S0 edits to their
+sources and library callers as part of their own changes. Select the
+same compiler and matching library versions for all targets. Check
+the source and the portable host projections separately. Rebuild the
+combined JavaScript compiler through generations 0 to 3. Compare 1, 2
+and 3 byte for byte and repeat the independent application checks.
+Update a seed only through the existing reproducible seed procedure
+after parity, never to bypass an input or output difference. The
+migration utility has no consumer in the shipped compiler.
