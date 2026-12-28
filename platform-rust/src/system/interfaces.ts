@@ -1,4 +1,3 @@
-import { HashMap } from "std::collections";
 import { CStr } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
@@ -33,7 +32,7 @@ export function snapshot(): Interfaces {
     if (first === null) return { names: [], rows: [] };
     try {
         let names: string[] = [];
-        let indices = new HashMap<string, uint32>();
+        let indices = new Map<string, uint32>();
         let links: string[] = [];
         let rows: InterfaceAddress[] = [];
         let current: ifaddrs | null = first;
@@ -41,8 +40,8 @@ export function snapshot(): Interfaces {
             const key = current.ifa_name;
             if (key === null) throw new Error("Missing interface name");
             const name = unsafe(() => CStr.from_ptr(key)).to_str();
-            if (!indices.contains_key(name)) {
-                indices.insert(name, names.count);
+            if (!indices.has(name)) {
+                indices.set(name, names.count);
                 names.add(name);
                 links.add("");
             }

@@ -1,5 +1,4 @@
 import { metadata, read_dir, Metadata } from "std::fs";
-import { HashMap, HashSet } from "std::collections";
 import { Endpoint } from "../io";
 import { linux } from "../system/host";
 import { Subscription, notifications, subscribe, unsubscribe, nextEvent } from "./events";
@@ -20,27 +19,27 @@ class Tree {
     private readonly root: string;
     private readonly basename: string;
     private readonly recursive: boolean;
-    private entries: HashMap<string, Entry>;
-    private paths: HashMap<int32, string>;
-    private retired: HashSet<int32>;
+    private entries: Map<string, Entry>;
+    private paths: Map<int32, string>;
+    private retired: Set<int32>;
 
     constructor(root: string, basename: string, recursive: boolean) {
         this.root = root;
         this.basename = basename;
         this.recursive = recursive;
-        this.entries = new HashMap<string, Entry>();
-        this.paths = new HashMap<int32, string>();
-        this.retired = new HashSet<int32>();
+        this.entries = new Map<string, Entry>();
+        this.paths = new Map<int32, string>();
+        this.retired = new Set<int32>();
     }
 
     private attach(this: mut<Tree>, fd: int32, path: string, info: Metadata): void {
         const subscription = subscribe(fd, child(this.root, path), info.is_dir(), path === "");
         const key = subscription.key;
-        if (this.paths.contains_key(key) || this.retired.contains(key)) {
+        if (this.paths.has(key) || this.retired.has(key)) {
             throw new Error("ESTALE: Reused watch identifier");
         }
-        this.paths.insert(key, path);
-        this.entries.insert(path, {
+        this.paths.set(key, path);
+        this.entries.set(path, {
             device: info.dev(), inode: info.ino(), directory: info.is_dir(),
             subscription: move(subscription), children: []
         });
@@ -56,21 +55,20 @@ class Tree {
             for (const nested of entry.children) work.add(nested);
             const key = entry.subscription.key;
             this.paths.remove(key);
-            if (linux()) this.retired.insert(key);
+            if (linux()) this.retired.add(key);
             unsubscribe(fd, key);
             // On Darwin dropping the entry closes its registered file.
         }
     }
 
     private unchanged(path: string, info: Metadata): boolean {
-        const entry = this.entries.get(path);
+        const entry: borrow<Entry | null> = this.entries.get(path);
         return entry !== null && entry.device === info.dev() && entry.inode === info.ino();
     }
 
     private children(this: mut<Tree>, path: string, names: owned<string[]>): string[] {
-        const entry = this.entries.get_mut(path);
-        if (entry === null) throw new Error("ESTALE: Directory watch is gone");
-        return replace(entry.children, move(names));
+        if (!this.entries.has(path)) throw new Error("ESTALE: Directory watch is gone");
+        return replace(this.entries[path].children, move(names));
     }
 
     private scan(this: mut<Tree>, fd: int32, path: string): string | null {
@@ -80,7 +78,7 @@ class Tree {
             const folder = work.pop();
             if (folder === null) break;
             let names: string[] = [];
-            let present = new HashSet<string>();
+            let present = new Set<string>();
             for (const item of read_dir(child(this.root, folder)).sequence()) {
                 const component = item.file_name();
                 const text = component.as_os_str().to_str();
@@ -89,16 +87,16 @@ class Tree {
                 if (info.is_symlink() || (linux() && !info.is_dir())) continue;
                 const relative = child(folder, text);
                 names.add(relative);
-                present.insert(relative);
+                present.add(relative);
                 if (this.unchanged(relative, info)) continue;
-                if (this.entries.contains_key(relative)) this.detach(fd, relative);
+                if (this.entries.has(relative)) this.detach(fd, relative);
                 this.attach(fd, relative, info);
                 if (folder === path) changed = changed === null ? relative : "";
                 if (this.recursive && info.is_dir()) work.add(relative);
             }
             const old = this.children(folder, move(names));
             for (const relative of old) {
-                if (present.contains(relative)) continue;
+                if (present.has(relative)) continue;
                 this.detach(fd, relative);
                 if (folder === path) changed = changed === null ? relative : "";
             }
@@ -119,7 +117,7 @@ class Tree {
     }
 
     private directory(path: string): boolean {
-        const entry = this.entries.get(path);
+        const entry: borrow<Entry | null> = this.entries.get(path);
         return entry !== null && entry.directory;
     }
 
@@ -127,7 +125,7 @@ class Tree {
         while (true) {
             const event = nextEvent(fd);
             if (event === null) return null;
-            if (this.retired.contains(event.key)) {
+            if (this.retired.has(event.key)) {
                 if (event.detached) this.retired.remove(event.key);
                 continue;
             }

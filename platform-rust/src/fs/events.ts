@@ -8,8 +8,9 @@ import {
     IN_DELETE_SELF, IN_UNMOUNT, IN_IGNORED, IN_Q_OVERFLOW, IN_ONLYDIR, IN_DONT_FOLLOW, IN_ISDIR,
     kqueue, kevent, timespec, EVFILT_VNODE, EV_ADD, EV_CLEAR, EV_ERROR, NOTE_DELETE, NOTE_RENAME,
     NOTE_REVOKE, NOTE_WRITE, NOTE_EXTEND, NOTE_ATTRIB, NOTE_LINK, O_EVTONLY, O_NOFOLLOW,
-    fcntl, F_SETFD, FD_CLOEXEC, EINVAL, EAGAIN, EWOULDBLOCK, EINTR, NAME_MAX, read, memcpy
+    fcntl, F_SETFD, FD_CLOEXEC, EINVAL, EAGAIN, EWOULDBLOCK, EINTR, NAME_MAX, read
 } from "libc";
+import { address, copyPrefix } from "../pointers";
 import { linux } from "../system/host";
 
 export type Subscription = { key: int32, owner: File | null };
@@ -97,8 +98,11 @@ export function nextEvent(fd: int32): Event | null {
                 continue;
             }
             if (count < int64(header) || count > int64(capacity)) throw new Error("EIO: Short inotify event");
-            let item = unsafe(() => zeroed<inotify_event>());
-            unsafe(() => memcpy(item, bytes.slice(0, header), uint64(header)));
+            let row: inotify_event[1] = [unsafe(() => zeroed<inotify_event>())];
+            const target = unsafe(() => address<inotify_event>(row.slice(0)));
+            const source = unsafe(() => address<uint8>(bytes.slice(0, header)));
+            unsafe(() => copyPrefix<uint8>(target.cast<uint8>(), source, header));
+            const item: borrow<inotify_event> = row[0];
             if (item.len !== uint32(count) - header) throw new Error("EIO: Invalid inotify length");
             const flags = item.mask;
             if ((flags & IN_Q_OVERFLOW) !== 0) throw new Error("ENOSPC: Filesystem watch overflow");
