@@ -44,9 +44,11 @@ export class WebSocket {
 
 `EventSubscription` is the shared type from `events.md`.
 
-**Behavior.** The constructor connects to an absolute `ws:` or `wss:` URL.
-It also accepts `http:` or `https:` and returns the corresponding `ws:` or
-`wss:` address in `url`. A fragment makes the URL invalid.
+**Behavior.** The constructor connects to an absolute `ws:` URL. It also
+accepts `http:` and returns the corresponding `ws:` address in `url`.
+A fragment makes the URL invalid. After validation, refuse `wss:` and
+`https:` before opening a connection with
+`ERR_TLS_UNAVAILABLE: TLS is not part of the library`.
 `protocols` is copied synchronously before connecting. An invalid URL, invalid
 protocol text or duplicate protocol fails synchronously with `Error` prefix
 `ERR_INVALID_ARG_VALUE`. Connection progress and network failures arrive later

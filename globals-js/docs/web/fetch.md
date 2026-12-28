@@ -269,7 +269,7 @@ consumed fails with `ERR_BODY_USED`. An aborted `RequestInit.signal` fails the
 fetch task with `Error` message beginning `AbortError`.
 
 **Ownership and errors.** A fetch call never throws synchronously. Every
-network, DNS, TLS, abort, redirect, decoding and invalid-input error is a task
+network, DNS, abort, redirect, decoding and invalid-input error is a task
 failure. Constructors and synchronous methods throw `Error` with the listed
 code prefix. Byte inputs to synchronous constructors and methods are
 `Slice<uint8>` copied during the call. `RequestInit.body` bytes are a stored
@@ -291,6 +291,23 @@ and `Blob.text` results are owned copies.
 platform object within the library. Form serialization uses the same
 entry storage, retaining file names and media types. An active body guard
 owns its abort registration. Completion or release removes that registration.
+
+**Transport.** This library supports plain HTTP and data URLs. A URL,
+Request or redirect response can contain an HTTPS address without sending
+anything. An attempt to follow it fails with
+`ERR_TLS_UNAVAILABLE: TLS is not part of the library`. Resolve and check the
+initial URL and every redirect before contacting the destination. A manual
+redirect exposes the original response. The error mode refuses the redirect.
+
+For HTTP follow mode use one manual platform fetch per hop under the same
+cancellation signal. Stop after twenty redirects. Keep relative resolution,
+method and body rules, and remove credentials when changing origins.
+Replay only a repeatable request body. Preserve the bytes and content type
+of form data. Release the abandoned response before another request.
+Apply integrity to the final response only. Keep its final URL and redirected
+flag through cloning. The bridge uses the public Node APIs and never
+changes the process dispatcher. One test listens for any attempted connection
+to a redirected secure origin, including a connection that fails immediately.
 
 **JavaScript implementation.** `fetch.mjs` implements the native operations
 using the platform globals and `fetch/platform.mjs`. `fetch.rules.json`
@@ -418,6 +435,7 @@ adapter supplies its handle reports that internal error.
 - `src/fetch/handles.rules.json`, `src/fetch/handles.ts`
 - `src/fetch/model.ts`
 - `src/fetch/platform.mjs`
+- `src/fetch/transport.mjs`
 - `src/fetch/request.mjs`, `src/fetch/request.rules.json`, `src/fetch/request.ts`
 - `src/fetch/response.mjs`, `src/fetch/response.rules.json`, `src/fetch/response.ts`
 - `src/fetch/validation.ts`
@@ -425,6 +443,7 @@ adapter supplies its handle reports that internal error.
 ### Files of native-fetch
 
 - `test/native/fetch/cancellation.mjs`
+- `test/native/fetch/transport.mjs`
 
 Cancellation releases the active reader or, when no reader exists, the
 underlying body. A single cancellation consumes any rejection of the host
