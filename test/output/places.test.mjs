@@ -185,9 +185,12 @@ test("integer literals keep their signed minimum and unsigned maximum without a 
         export function small(): int8 { return -128; }
         export function large(): uint32 { return 4294967295; }
         export function half(): int16 { return -32768; }
-        export function low(): int32 { return -2147483648; }`);
+        export function low(): int32 { return -2147483648; }
+        export function wide(): int64 { return -9223372036854775808; }`);
     assert.doesNotMatch(body, /u64 as/);
     assert.match(body, /4294967295u32/);
+    assert.match(body, /-9223372036854775808i64/);
+    assert.doesNotMatch(body, /(?:return | = )\(-\d+i(?:8|16|32|64)\)/);
     checkClient(project, `assert_eq!(library::small(), i8::MIN); assert_eq!(library::large(), u32::MAX);
         assert_eq!(library::half(), i16::MIN); assert_eq!(library::low(), i32::MIN);`);
 });

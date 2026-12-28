@@ -27,7 +27,6 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     if (guard) out.text(" })");
     if (guard) out.access = false;
 }
-
 export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
     if (is<VerifiedAccess>(row)) {
@@ -69,7 +68,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Optional | Payload>(row)) shape(out, tree, row);
     else if (is<Filled>(row)) filled(out, tree, row);
     else if (is<Receiver>(row)) out.text(row.step ? "(*at)" : "self");
-    else if (is<Literal>(row)) out.text(numberText(row, true));
+    else if (is<Literal>(row)) out.text(numberText(row, false));
     else if (is<Field>(row) || is<ObjectValue>(row)) object(out, tree, row);
     else if (is<Cast>(row) || is<Minus>(row) || is<Method>(row)) numeric(out, tree, row);
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
@@ -90,6 +89,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
 }
 function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
+    if (is<Literal>(row)) return out.text(numberText(row, true));
     const grouped = is<Cast | Minus | Remap>(row) || (is<Binary>(row) && !row.operator.method);
     if (grouped) out.text("(");
     expression(out, tree, id);
