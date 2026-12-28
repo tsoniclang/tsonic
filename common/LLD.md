@@ -1899,3 +1899,19 @@ Use `a.compare(b)` against zero for equality and ordering of positions
 in one text. This checks that the texts agree and compares boundaries
 without a rescan. Narrow an absent position before comparing. Keep
 character codes and numeric offsets as ordinary numeric comparisons.
+
+### Platform receiver and input contracts
+
+Part 14 requires each lent input to state where its loan ends. Bucket
+operations, engine searches, diagnostics, handle cloning, entering and
+closing an executor, reading a reservation and lock operations retain
+no loan of the receiver after the call. A reservation lookup returns a
+copy of the allocation identity. The scope tag, descriptor lease and
+error used for inspection do not escape. A successful claim changes the
+error contents. It never replaces the error or writes it on failure.
+The wait operation borrows the lock separately from its wait set.
+
+The raw allocation operations `header` and `value` lend through the
+receiver into the result. Their stated live-allocation conditions still
+apply. A private constructor on a provider-only handle does not expose
+a callable allocator. Only the provider can supply the handle.
