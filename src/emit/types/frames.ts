@@ -1,3 +1,4 @@
+import { driven } from "../adapters/mixed.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
@@ -39,6 +40,8 @@ function branching(link: mut<Link>, name: string, action: RuntimeName, fails: bo
     const total = count + rowCount(link.names.frames.answers);
     for (let position: uint32 = 0; position < total; position += 1) {
         if (position < count && !link.layout.looped(link.names.frames.row(position).body)) continue;
+        const driver = link.names.driver;
+        if (position < count && link.names.functions.mixed && (driven(link, position) || (driver !== null && link.names.frames.row(position).body === driver.main.position))) continue;
         const form = formAt(link, position);
         const here = reference(link.tree, at);
         const call = applied2(link, action, form, here, loop);

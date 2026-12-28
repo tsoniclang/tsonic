@@ -398,7 +398,12 @@ export class FunctionLinks {
             this.states.intern("@suspend.background");
             if (role === "task.suspend") this.subscription = program.external(id).signature.result;
             if (role === "task.background") this.background = program.external(id).signature.result;
-            if (role === "task.spawn") this.workers.append(program.external(id).signature.result);
+            if (role === "task.spawn") {
+                const result = program.external(id).signature.result;
+                this.workers.append(result);
+                this.states.intern(concat("@worker.", decimal(result.position)));
+                this.states.intern("@suspend.locations");
+            }
         }
         if (role === "loop.slot") {
             const owner = program.external(id).signature.result;

@@ -1,5 +1,5 @@
 import { startBackground } from "./background.js";
-import { nativeTask } from "./mixed.js";
+import { nativeTask } from "./publication.js";
 import { worker } from "./worker.js";
 import { subscribe } from "./subscription.js";
 // Lowering §22.2. Typed platform routines for closed runtime operations.

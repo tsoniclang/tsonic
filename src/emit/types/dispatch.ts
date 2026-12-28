@@ -1,3 +1,5 @@
+import { firstWorker, workerName } from "../adapters/publication.js";
+import { driven, pollCall } from "../adapters/mixed.js";
 import { answerKey, deliver, delivery } from "../adapters/subscription.js";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Id } from "@base/identity/id";
@@ -154,6 +156,7 @@ class Dispatch {
             this.passes(values, 1);
             let steps = new IdList<Statement>();
             deliver(this.link, owner, answer, values.at(0), steps);
+            steps.append(this.link.tree.addStatement(new Return(null)));
             const supplier = driverNumber(this.link, type);
             this.branch(supplier, true, steps);
             return;
@@ -165,7 +168,14 @@ class Dispatch {
         if (loop === null) throw new Error("The executor callback requires its owning loop");
         let body = new IdList<Statement>();
         const end = type.same(plan.endType);
-        if (!end || entry.waiting) {
+        if (entry.synchronous && !end) {
+            const binding = this.link.instance(entry.main);
+            const callee = reference(this.link.tree, binding);
+            const call = this.link.layout.looped(entry.main.position) ? invoke1(this.link.tree, callee, loop) : invoke0(this.link.tree, callee);
+            body.append(this.link.tree.addStatement(new Evaluate(call, true)));
+            const yes = truth(this.link.tree, true);
+            body.append(this.link.tree.addStatement(new Return(yes)));
+        } else if (!end || entry.waiting) {
             const binding = this.link.entryResume(entry.main, entry.resume);
             const callee = reference(this.link.tree, binding);
             const closing = truth(this.link.tree, end);
@@ -174,6 +184,37 @@ class Dispatch {
             else body.append(this.link.tree.addStatement(new Return(step)));
         }
         if (end) body.append(this.link.tree.addStatement(new Return(null)));
+        this.branch(number, true, body);
+        if (!this.link.names.functions.mixed) return;
+        const key = this.part(answerKey);
+        const name = this.link.common("drive_background");
+        const callee = reference(this.link.tree, name);
+        const closing = truth(this.link.tree, end);
+        const call = invoke3(this.link.tree, callee, loop, key, closing);
+        this.coroutine(number + 2, call, end);
+        for (let i: uint32 = 0; i < this.link.names.frames.count(); i += 1) {
+            if (!driven(this.link, i)) continue;
+            const step = pollCall(this.link, loop, i, key, end, false);
+            this.coroutine(number + 3 + i, step, end);
+        }
+        for (let i: uint32 = 0; i < this.link.names.functions.workers.count(); i += 1) {
+            if (!firstWorker(this.link, i)) continue;
+            const result = this.link.names.functions.workers.at(i);
+            const worker = this.link.common(workerName(result));
+            const target = reference(this.link.tree, worker);
+            const poll = invoke3(this.link.tree, target, loop, key, closing);
+            const code = number + 3 + this.link.names.frames.count() + i;
+            this.coroutine(code, poll, end);
+        }
+    }
+
+    coroutine(this: mut<Dispatch>, number: uint32, step: ExpressionId, end: boolean): void {
+        if (number === nativeCode) throw new Error("No supplier number remains for a coroutine");
+        let body = new IdList<Statement>();
+        if (end) {
+            body.append(this.link.tree.addStatement(new Evaluate(step, false)));
+            body.append(this.link.tree.addStatement(new Return(null)));
+        } else body.append(this.link.tree.addStatement(new Return(step)));
         this.branch(number, true, body);
     }
 
@@ -481,7 +522,7 @@ function dispatchFields(link: mut<Link>, type: TypeId, fields: mut<IdList<Struct
         const pointer = pointerTo(link, nothing, false);
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(objectName, pointer)));
-        if (delivery(link, type)) {
+        if (keyed(link, type)) {
             const key = link.plain(intrinsicUInt64);
             fields.append(link.tree.fields.add(new StructField(answerKey, key)));
         }
@@ -539,7 +580,7 @@ export function valueOf(link: mut<Link>, type: TypeId, number: uint32, object: E
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
     const code = integer(link.tree, number);
-    if (delivery(link, type)) {
+    if (keyed(link, type)) {
         const ordinary = integer(link.tree, 0);
         return invoke3(link.tree, callee, code, object, ordinary);
     }
@@ -548,7 +589,12 @@ export function valueOf(link: mut<Link>, type: TypeId, number: uint32, object: E
     return invoke3(link.tree, callee, code, object, count ?? zero);
 }
 
-function driverNumber(link: Link, type: TypeId): uint32 {
+function keyed(link: Link, type: TypeId): boolean {
+    const plan: borrow<ExecutorPlan | null> = link.names.executor;
+    return plan !== null && link.names.functions.mixed && (delivery(link, type) || type.same(plan.resumeType) || type.same(plan.endType));
+}
+
+export function driverNumber(link: Link, type: TypeId): uint32 {
     const number = rowCount(link.names.callables.of(type));
     if (number === nativeCode) throw new Error("No local number left for the executor callback");
     return number;
@@ -586,9 +632,14 @@ export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): Ex
 
 
 export function deliveryFunction(link: mut<Link>, type: TypeId, key: ExpressionId): ExpressionId {
+    const number = driverNumber(link, type);
+    return callbackWithKey(link, type, number, key);
+}
+
+export function callbackWithKey(link: mut<Link>, type: TypeId, number: uint32, key: ExpressionId): ExpressionId {
+    if (number === nativeCode) throw new Error("No supplier number remains for a coroutine");
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
-    const number = driverNumber(link, type);
     const code = integer(link.tree, number);
     const binding = link.runtime(runtimeNoobject);
     const make = reference(link.tree, binding);

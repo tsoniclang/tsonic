@@ -1,3 +1,5 @@
+import { beginName, ownerForm } from "../adapters/mixed.js";
+import { waitType } from "../adapters/subscription.js";
 import { Graph } from "@base/order/graph";
 import { writeDriver } from "./driver.js";
 import { ClosureBuild } from "@core/operations/build";
@@ -28,7 +30,7 @@ import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Ty
 import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
 import { captureCount, capturedInput, environmentType, environmentPointer, settleCaptures } from "./environment.js";
-import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, member, method0, method1, named, reference,
+import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, load, member, method0, method1, named, reference, take,
     typeValue } from "../frame/expression.js";
 import type { FrameFields } from "../slots/field.js";
 import { Frame, heldAs, heldValue, holding, inputHeld } from "../frame/frame.js";
@@ -198,6 +200,10 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
     const base = link.runtime(runtimeBase);
     const first = typeOf1(link, base, value);
     rows.append(link.tree.fields.add(new StructField("base", first)));
+    if (link.names.functions.mixed && source.form.same(taskForm)) {
+        const waiting = waitType(link);
+        rows.append(link.tree.fields.add(new StructField("awaited", waiting)));
+    }
     for (let position: uint32 = 0; position < fields.count(); position += 1) {
         const field = fields.row(position);
         rows.append(link.tree.fields.add(new StructField(field.name, field.type)));
@@ -218,7 +224,7 @@ function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner:
 }
 
 // load_frame(base=Base[String](), name=Keep[String]())
-function emptyFrame(link: mut<Link>, fields: FrameFields, form: Id<Type>, inner: TypeId, saved: ExpressionId | null): ExpressionId {
+function emptyFrame(link: mut<Link>, fields: FrameFields, form: Id<Type>, inner: TypeId, saved: ExpressionId | null, mixed: boolean): ExpressionId {
     const value = valueType(link, inner);
     const binding = link.runtime(runtimeBase);
     const type = typeOf1(link, binding, value);
@@ -226,6 +232,12 @@ function emptyFrame(link: mut<Link>, fields: FrameFields, form: Id<Type>, inner:
     let inputs = new IdList<Expression>();
     const empty = invoke0(link.tree, base);
     inputs.append(named(link.tree, "base", empty));
+    if (mixed) {
+        const task = waitType(link);
+        const constructor = typeValue(link.tree, task);
+        const waiting = invoke0(link.tree, constructor);
+        inputs.append(named(link.tree, "awaited", waiting));
+    }
     for (let position: uint32 = 0; position < fields.count(); position += 1) {
         const field = fields.row(position);
         const value = position === 0 && saved !== null ? saved : field.value;
@@ -329,6 +341,34 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     return move(statements);
 }
 
+function beginMixed(link: mut<Link>, source: Source, fields: FrameFields, incoming: Incoming, empty: ExpressionId): IdList<Statement> {
+    let body = new IdList<Statement>();
+    const loop = incoming.loop;
+    if (loop === null) throw new Error("A mixed coroutine needs its owner loop");
+    const form = frameType(link, source.body);
+    const type = ownerForm(link, form);
+    const constructor = typeValue(link.tree, type);
+    const created = invoke1(link.tree, constructor, empty);
+    const binding = link.tree.bindings.add(new Binding("frame"));
+    body.append(link.tree.addStatement(new Variable(binding, type, created)));
+    const owner = reference(link.tree, binding);
+    const frame = load(link.tree, owner, null);
+    for (let i: uint32 = 0; i < incoming.bindings.count(); i += 1) {
+        const id = inputSlot(source, i);
+        const value = argument(link, source, incoming, i);
+        const field = member(link.tree, frame, fields.slot(id));
+        const fill = method1(link.tree, field, "fill", value);
+        body.append(link.tree.addStatement(new Evaluate(fill, true)));
+    }
+    const index = link.names.frames.number(source.body, link.gpu.host) - 1;
+    const name = link.common(beginName(index));
+    const begin = reference(link.tree, name);
+    const moved = take(link.tree, owner);
+    const result = invoke2(link.tree, begin, loop, moved);
+    body.append(link.tree.addStatement(new Return(result)));
+    return move(body);
+}
+
 // Construct the request frame at the checked call, or from a record taken
 // on the first request. A saved cell can only be used by its own producer.
 function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incoming: mut<Incoming>, opened: ExpressionId | null): IdList<Statement> {
@@ -338,7 +378,9 @@ function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incomi
     const form = frameType(link, source.body);
     const self = link.tree.expressions.add(receiver);
     const capture = opened !== null && captured(link, source) ? member(link.tree, self, "captured") : null;
-    const empty = emptyFrame(link, fields, form, inner, capture);
+    const mixed = link.names.functions.mixed && source.form.same(taskForm);
+    const empty = emptyFrame(link, fields, form, inner, capture, mixed);
+    if (mixed) return beginMixed(link, source, fields, incoming, empty);
     const number = integer(link.tree, link.names.frames.number(source.body, link.gpu.host));
     let cell: ExpressionId;
     if (opened === null) {
@@ -430,7 +472,7 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
     writeFrame(frame.link, source, frame.fields, inner);
     const driver = frame.link.names.driver;
     if (driver !== null && body === driver.main.position) {
-        const fresh = emptyFrame(frame.link, frame.fields, form, inner, null);
+        const fresh = emptyFrame(frame.link, frame.fields, form, inner, null, frame.link.names.functions.mixed);
         writeDriver(frame.link, driver, form, fresh);
     }
     const step = frame.link.runtimeType(runtimeStep);

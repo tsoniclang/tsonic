@@ -17,6 +17,7 @@ import {
     mutexFile,
     loopFile,
     frameFile,
+    poolFile,
     taskFile,
     producerFile,
     unknownFile,
@@ -307,6 +308,8 @@ export const runtimeNextitemlooped = new RuntimeName(frameFile, "nextitemlooped"
 export const runtimeEndsequence = new RuntimeName(frameFile, "endsequence", false);
 export const runtimeEndsequencelooped = new RuntimeName(frameFile, "endsequencelooped", false);
 export const runtimeAnswer = new RuntimeName(frameFile, "Answer", false);
+export const runtimeFinishedJob = new RuntimeName(poolFile, "FinishedJob", false);
+export const runtimeOutcome = new RuntimeName(taskFile, "Outcome", false);
 export const runtimeWork = new RuntimeName(taskFile, "Work", false);
 export const runtimeAnswers = new RuntimeName(frameFile, "answers", true);
 export const runtimeFinish = new RuntimeName(frameFile, "finish", true);

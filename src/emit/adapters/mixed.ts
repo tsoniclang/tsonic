@@ -24,6 +24,7 @@ import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { callbackWithKey, driverNumber } from "../types/dispatch.js";
 import { frameType, loopParameter, typeOf1, typeOf2, valueType } from "../types/typing.js";
+import { writeWorkers } from "./publication.js";
 import { executorState } from "./executor.js";
 import { answerKey, answers, available, deliver, external, local, nextKey, optionalError, remember, remove,
     stopWait, subscription, taskType, waitType, watch } from "./subscription.js";
@@ -442,8 +443,7 @@ export function writeMixed(link: mut<Link>): void {
         drive(link, i);
         start(link, i);
     }
-    if (link.names.functions.backgrounds) {
-        writeBackground(link);
-        driveBackground(link);
-    }
+    writeWorkers(link);
+    writeBackground(link);
+    driveBackground(link);
 }

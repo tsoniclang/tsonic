@@ -1,3 +1,5 @@
+import { taskForm } from "@core/bodies/function";
+import { backgroundTask, takeValue } from "../adapters/mixed.js";
 import { pendingAnswer, takeAnswer } from "../adapters/subscription.js";
 import { IdList } from "@base/identity/list";
 import { type Slot, type SlotId } from "@core/storage/slot";
@@ -84,14 +86,20 @@ function deliver(frame: mut<Frame>, value: ExpressionId): void {
     frame.statement(new Evaluate(filled, true));
 }
 
+function positionOf(frame: Frame): ExpressionId {
+    const position = frame.fields.frame;
+    if (position === null) throw new Error("An await needs a coroutine frame");
+    return position;
+}
+
 // The part of an operation before its point. False if the step ends there in any case.
 export function ask(frame: mut<Frame>, source: Source, operation: Start | Await | Yield | Advance, number: uint32, discard: IdList<Statement>): boolean {
     if (is<Await>(operation)) {
         const task = taken(frame, source, operation.task);
-        const driver = frame.link.names.driver;
-        if (driver !== null && driver.waiting && driver.main.position === source.body) {
-            const owner = loopOf(frame);
-            const join = method1(frame.link.tree, task, "join", owner);
+        if (frame.link.names.functions.mixed && source.form.same(taskForm)) {
+            const own = positionOf(frame);
+            const slot = member(frame.link.tree, own, "awaited");
+            const join = method1(frame.link.tree, slot, "fill", task);
             frame.statement(new Evaluate(join, true));
             return true;
         }
@@ -121,10 +129,10 @@ export function ask(frame: mut<Frame>, source: Source, operation: Start | Await 
 export function wait(frame: mut<Frame>, source: Source, number: uint32, discard: IdList<Statement>): void {
     const head = basePart(frame, "head");
     const point = integer(frame.link.tree, number);
-    const driver = frame.link.names.driver;
     const owner = loopOf(frame);
-    const subscribed = driver !== null && driver.waiting && driver.main.position === source.body;
-    const test = subscribed ? pendingAnswer(frame.link, owner) : runtimeCall2(frame.link, runtimeWaits, head, point);
+    const subscribed = frame.link.names.functions.mixed && source.form.same(taskForm);
+    const place = positionOf(frame);
+    const test = subscribed ? pendingAnswer(frame.link, owner, place) : runtimeCall2(frame.link, runtimeWaits, head, point);
     frame.enter();
     if (subscribed) pause(frame, number, runtimeStepwaits, discard);
     else leaving(frame, discard, runtimeStepwaits);
@@ -149,6 +157,11 @@ export function leaveClosed(frame: mut<Frame>): void {
 
 export function background(frame: mut<Frame>, source: Source, operation: Background): void {
     const task = taken(frame, source, operation.value);
+    if (frame.link.names.functions.mixed) {
+        const owner = loopOf(frame);
+        const call = backgroundTask(frame.link, owner, task);
+        return frame.statement(new Evaluate(call, false));
+    }
     const address = method0(frame.link.tree, task, "leave");
     const loop = loopOf(frame);
     const call = runtimeCall2(frame.link, runtimeBackground, address, loop);
@@ -176,12 +189,20 @@ function received(frame: mut<Frame>, source: Source, task: SlotId, type: Id<Type
 export function receive(frame: mut<Frame>, source: Source, variables: Variables, operation: Await): void {
     const task = operation.task;
     if (is<Id<Constant>>(task)) throw new Error("Expected a task with a slot");
-    const driver = frame.link.names.driver;
-    if (driver !== null && driver.waiting && driver.main.position === source.body) {
+    if (frame.link.names.functions.mixed && source.form.same(taskForm)) {
         const owner = loopOf(frame);
-        const action = takeAnswer(frame.link, owner);
+        const place = positionOf(frame);
+        let action = new IdList<Statement>();
+        const key = takeAnswer(frame.link, owner, place, action);
+        const output = operation.result;
+        if (output === null) return frame.includeAll(action);
+        const type = source.slot(task).type;
+        const value = takeValue(frame.link, type, owner, key, action);
         frame.includeAll(action);
-        return;
+        const row = source.slot(output);
+        const held = heldAs(frame.link, row.type, row.content);
+        const result = behind(frame.link.tree, value, held);
+        return give(frame, source, variables, output, new Result(result, false));
     }
     const result = operation.result;
     if (result === null) {
