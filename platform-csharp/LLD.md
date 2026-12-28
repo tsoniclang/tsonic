@@ -127,8 +127,10 @@ readiness. The common broker owns readiness.
 
 Use managed options for IPv6-only, NoDelay, reset on close, buffer
 directions, broadcast, TTL, multicast loopback, keepalive and membership.
-Perform IPAddress equality and the IPv4 and IPv6 membership operations
-in typed CLR functions. Pass the correct address family and interface index. A named IPv6
+Compare IP addresses in Tsonic by family, scope for IPv6 only, and all
+address bytes. The family determines the byte count. Use typed CLR
+functions for IPv4 and IPv6 membership. Pass the correct address family
+and interface index. A named IPv6
 interface needs its actual index. Use SetRawSocketOption only to set the
 two independent address and port reuse flags on the two supported
 Unix families. Its payload is the managed native-endian encoding of the
