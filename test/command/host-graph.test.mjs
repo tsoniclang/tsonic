@@ -183,8 +183,28 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     application(dir, cli);
     suspension(dir, cli);
     failingThread(dir, cli);
+    missingPlatform(dir, cli);
     if (process.platform === "linux" && process.arch === "x64") invalidRequests(dir, cli);
 });
+
+function missingPlatform(dir, cli) {
+    const client = join(dir, "node_modules/client");
+    mkdirSync(join(client, "src"), { recursive: true });
+    writeFileSync(join(client, "package.json"), JSON.stringify({ name: "client", version: "1.0.0" }));
+    writeFileSync(join(client, "tsonic.json"), JSON.stringify({ name: "client:", targets: ["rust"] }));
+    writeFileSync(join(client, "src/read.ts"), 'export { sample } from "platform:absent/sample";');
+    const path = join(dir, "package.json");
+    const pkg = json(path);
+    pkg.dependencies.client = "1.0.0";
+    writeFileSync(path, JSON.stringify(pkg));
+    writeFileSync(join(dir, "src/main.ts"), 'import { sample } from "client:read"; export function main(): void { sample(); }');
+    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
+        const message = String(error.stdout) + String(error.stderr);
+        assert.match(message, /No Rust file for module platform:absent\/sample/);
+        assert.doesNotMatch(message, /Cargo\.toml|cargo fetch/);
+        return true;
+    });
+}
 
 function failingThread(dir, cli) {
     writeFileSync(join(dir, "src/main.ts"), `import { Builder } from "std::thread";
