@@ -1039,3 +1039,12 @@ owning registry. Return on acceptance. Let the unaccepted original or
 the replacement escape with the mark already set. No separate listener,
 offer bit or thread state in this entry. Check task fallback, refusal
 and a handler throwing through the entry.
+
+### Registry lookup and provider selection
+
+Keep the executor slot lookup in one private owner() in events/program.
+Both eventOwner and offer call it directly. Only eventOwner requests
+the program failure provider. Calling offer must reach the same
+registry without requesting that provider again. Keep cycle detection
+intact. Check a registration followed by a failure through offer, an
+unhandled failure and a program without a registration.
