@@ -201,13 +201,13 @@ function writeJob(job: owned<WriteJob>): void {
     }
 }
 
-async function waitOpen(port: NativePort): Task<void> {
+async function waitOpen(port: owned<NativePort>): Task<void> {
     while (port.state.opening() && !port.state.ended()) await port.stream.changed.next();
     port.state.checkWrite();
 }
 
-export async function writePort(port: NativePort, data: owned<uint8[]>): Task<boolean> {
-    await waitOpen(port);
+export async function writePort(port: owned<NativePort>, data: owned<uint8[]>): Task<boolean> {
+    await waitOpen(copy(port));
     const endpoint = port.stream.endpoint();
     if (port.state.regular()) {
         const count = data.count;
@@ -236,7 +236,7 @@ export async function writePort(port: NativePort, data: owned<uint8[]>): Task<bo
     return waited;
 }
 
-export async function hostEnd(port: NativePort): Task<void> {
-    await waitOpen(port);
+export async function hostEnd(port: owned<NativePort>): Task<void> {
+    await waitOpen(copy(port));
     if (port.state.endWriting()) port.close();
 }

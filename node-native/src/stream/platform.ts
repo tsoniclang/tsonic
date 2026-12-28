@@ -47,11 +47,11 @@ export class StreamReader implements Copyable {
 }
 
 export function writeNative(port: NativePort, data: owned<uint8[]>): Task<void> {
-    return hostWrite(port, move(data));
+    return hostWrite(copy(port), move(data));
 }
 
 export function endNative(port: NativePort): Task<void> {
-    return hostEnd(port);
+    return hostEnd(copy(port));
 }
 
 export function closeNative(port: NativePort): void {
