@@ -102,6 +102,18 @@ In patterns/characters.ts, step by scalar using positions on the original text. 
 
 Check the table with empty branches, reversed assertions, named and numbered references, nested capture resets, decimal bounds beyond uint64, escape pairs and complements. Translation alone never selects a matcher or changes its active implementation.
 
+### Matching a pattern
+
+Use the same ets search for a translated literal and a translated checked dynamic pattern. A platform may select its own matcher only for the full contract, including scalar dot, captures outside a match, variable lookbehind and references to nonparticipating groups. A UTF-16 code unit matcher cannot supply scalar dot directly.
+
+In patterns/unicode.ts use the shared compiler's Unicode 17 data from scripts/unicode.mjs. Generate the data module with common/scripts/unicode.mjs. Keep sorted inclusive property ranges under the reader's aliases and each simple folding equivalence class once. Decode the data once per reached table and lend it unchanged to each search. Patterns/sets.ts tests class predicates, ranges, word and line boundaries. For a complemented Unicode property in u mode, complement before taking the closure under folding. Complement an enclosing negative class last. Fold the input before a word test. Pattern space includes U+FEFF and excludes U+0085.
+
+In patterns/machine.ts use one cursor in the original text. In patterns/work.ts link pending actions by index. A retry saves the pending link, cursor and capture log length. Restore all three on failure. The chosen alternative runs before later ones in both directions. Bound the native stack independently of input and repetition counts. Store each capture as an optional pair of native positions. An absent reference succeeds empty. Compare participating references scalar by scalar in the current direction. On assertion success return to the entry position and discard inner alternatives. Keep captures of a successful positive assertion. Restore changes on the failure path of a negative assertion.
+
+A repetition attempts its body before stopping for greedy and afterwards for lazy. Clear its capture interval only when starting another iteration. Refuse another empty iteration once the minimum has already been met. Compare exact counts without narrowing bounds. Literal, range, class and dot each consume one scalar. A failed start tries the next scalar boundary with clean captures, including the end once. No state belongs to the shared Pattern.
+
+In patterns/search.ts search from a checked position without slicing away prior context. A hit retains the original input and half-open intervals including group zero. Preserve unmatched versus empty, and the language error for unknown groups. A scan asks for one hit at a time. After an empty hit advance one scalar or finish at end. Replacement copies untouched text, inserts the literal or callback answer once per match and appends the tail. The split operation omits captures and obeys the separate empty input and boundary rules of checked-program. Compare the existing pattern cases against a direct ets call and keep the original matcher selected pending paired target trials.
+
 ### Proof
 
 Test independent expected answers at the boundaries and their immediate neighbors, exact signs, significant leading zeroes, supplementary characters, whitespace exceptions, empty strings and foreign positions. Run the same ets inputs through the source checker and selected target. The source checker executes the compile-time assertions. A failed target case or missing paired measurement keeps the previous implementation in place. No new handwritten native test code.
