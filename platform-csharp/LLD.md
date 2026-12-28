@@ -178,13 +178,13 @@ A nonblocking Socket.Connect either completes or reports its exception.
 Common handles pending progress. After readiness read SO_ERROR once
 with GetSocketOption and throw the native SocketException on failure.
 The normal projection of a thrown native value preserves kind and code.
-Socket.Select waits on the entire socket set with separate read, write
-and error interests. Preserve input order and repeated positions even
-when the platform collapses duplicate sockets. Split long waits into
-representable microsecond intervals measured against one Stopwatch
-deadline. Retry interrupted calls using the remaining time. A zero poll
-still makes a call. Pass non-socket or mixed sets to one service wait under
-a live lease for each descriptor.
+
+Use one descriptor wait for every set, including only sockets.
+Keep a lease on each position until completion, even for duplicate
+entries. Preserve order, independent directions and terminal events.
+The service owns the one millisecond deadline, retries on interruption
+and polls once for zero. Splitting by resource or maintaining a
+second set of interest lists would duplicate this policy.
 
 ## 7. Process and system
 
@@ -289,13 +289,6 @@ types and propagate the same failure, including code and caller place.
 The producer retires any unpublished result on failure. Use the
 generated service types. No synthetic declaration.
 
-For Socket.Select on Linux both sides of the 80-entry threshold use
-[SelectViaPoll](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketPal.Unix.cs#L1792-L1833)
-and [Common_Poll](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/libs/Common/pal_io_common.h#L180)
-retries EINTR. The threshold counts entries in all three interest lists.
-macOS uses [a single select](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/libs/System.Native/pal_networking.c#L3095-L3105).
-There the interrupted operation still needs a typed retry before delivery.
-
 ## 10. Checked endpoint lifetime
 
 The representation of §3 lives inside the runtime. Declare io.endpoint
@@ -323,6 +316,11 @@ Socket.ReceiveFrom and RandomAccess.Read. No intermediate array or span
 escape. Limit a transfer to the CLR span size. Return only the actual
 count and, for a datagram, its sender. A zero stream request returns
 before acquiring a lease. Keep service calls under the same slice rules.
+The .NET socket assembly need not carry version 2 memory safety
+metadata. Acknowledge the reader's condition only on the synchronous
+Receive and Send calls. The acquired lease keeps the socket live,
+the slice supplies the exact initialized range, Receive has exclusive
+write access and Send only reads. Neither call retains the span.
 Worker handle reception returns a count and handles without a byte list.
 
 ## 12. Native file and environment observations
@@ -367,9 +365,9 @@ file position use RandomAccess.Read. Requests without a managed read
 equivalent, including a position on a socket, use readAt to preserve
 the actual system failure. A positioned write uses writeAt because
 RandomAccess.Write returns no partial count. A zero-length request
-returns zero without touching the operating system. One mixed wait
+returns zero without touching the operating system. One wait
 borrows every number and direction in source order under one deadline.
-A socket-only wait stays with Socket.Select. The descriptor service
+The descriptor service
 uses null only for retry. Preserve it on read. For writeSome and
 writeAt translate retry to the platform write count zero. The common
 write result null denotes a broken pipe. Treating a full wake channel
