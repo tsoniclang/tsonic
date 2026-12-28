@@ -242,6 +242,16 @@ A local source query and a whole-selection demand query are projections of the s
 
 **Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it, and of every class with a constant. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
 
+### Storage and activation at particular uses
+
+`program/targets/control/storage` answers three questions for every writer. These are queries on the existing body and evidence. A missing proof leaves the ordinary representation available. No extra acceptance rule follows.
+
+* `wholeBacking(code, use)` returns the backing place of a borrowed slot use with one direct grant of a whole owned slot of the delivered type. Require the original borrow to name that same whole slot. A widening preserves a loan but does not allocate a union around a borrowed member. In particular, a loan of `A` given as `A | int32` has no such backing. A projection, a chain with a parent or an ambiguous origin gives no proof.
+* `stableArm(code, block, first, last)` answers whether consecutive accesses in one straight stretch of a block can share the choice of arm of an owned union slot. Positions are in execution order. Require matching leading arm steps of the same root. Between the reads, loans or field writes allow only operations known to leave that tag in place, including direct writes inside the arm. Stop at a whole write, move, indirect mutation, possible intervening cleanup, control transfer or unknown effect. This proves the tag only. Read the contents afresh and respect every right, failure and end.
+* `jointActivation(code, fillers, call, left, right)` tests two different input positions at a reached call. Both must directly consume distinct waiting mutable loan temporaries of this body. Their activation is at that call under [the waiting rule](../details/03-loans.md#a-loan-that-waits). Preserve both address evaluations and checks, each grant and every end. There is no permission to move an earlier grant, join the lifetimes of saved loans or keep a reference beyond its checked extent.
+
+Test direct whole storage against a borrowed member widened to a union, repeated field changes against replacement of the whole union, and two waiting arguments against separately saved loans. Include absent and repeated inputs.
+
 ### What only a native target asks
 
 Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](../24-native-targets.md).

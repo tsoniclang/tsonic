@@ -327,6 +327,7 @@ A name without a declaration still gives IN10.
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
 | `device` of a class or function, `encoded` of a class, `devicePlace` of a function | boolean, see [kernels](25-kernels.md) | `stateFact` |
+| `deviceBody` on a device method | name of the implementation function in the method's module scope, checked by [part 25](25-kernels.md#device-method-bodies) | `stateFact` |
 | `deviceRole` of a function or `uniform` on a readonly device field, `deviceFeature` of a function or class | operation and feature in [part 25](25-kernels.md) | `stateFact` |
 | `accepts` of an input | `"no"`, `"native"`, `"passes"`, `"kernel"` | `stateFact` |
 | `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
@@ -714,7 +715,7 @@ A reader can also describe a class for the types that the library names, as one 
 | signatures/relations/places | the parts of a result in the order of its declaration, with a number for each input of a function | statements |
 | signatures/inputs/supply | whether the inputs of an external operation can give every loan of its result, for a declaration and an application | bodies: verify checks those |
 
-`signatures/inputs/external` makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
+`signatures/inputs/external` makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract. Group the timing of calls, and the device, runtime and result callback facts of an operation before constructing its one contract. Carry the platform class facts together into the class form.
 
 | Test | Shows |
 | --- | --- |

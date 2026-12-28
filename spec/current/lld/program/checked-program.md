@@ -1030,7 +1030,7 @@ ResultBinding = (access, [ResultOrigin])
 ResultOrigin = (resultPath, access, input, carried, extent: OriginExtent, inputDepth?)
 TypeEvidence = (type, copies, requiresFinish, sendable, shareable)
 EndKind      = NoEnd | Storage | Cleanup(type: TypeId, hook: InstanceId?, parts: Run<CleanupPart>)
-ClassForm    = (reference, category: Category?, compares, external?, device, encoded, deviceFeature?)
+ClassForm    = (reference, category: Category?, compares, external?, device, encoded, deviceFeature?, runtime?)
 Field        = (name, type, content, declaration: (origin,frozen,restricted)?)
 CleanupPart  = FieldPart(position,type) | ArmPart(type) | ElementsPart(type) | PayloadPart(type)
 Scalar       = (type, domain: NumericDomain | Boolean, bits: Bits)
@@ -1052,10 +1052,11 @@ Bits give the two halves of a 64-bit pattern, high first. Read the low bits of t
 ```text
 ExternalRules = (id, described, effects, receiver: ParameterRule?, inputs: [ParameterRule],
                  places: [(number, CallRule)])
-Effects       = (mayFail, executionMayFail, closeMayFail, returns, independent, condition: text?, unsupported: text?, device?)
+Effects       = (mayFail, executionMayFail, closeMayFail, statedWork, ends?, independent, condition: text?, unsupported: text?,
+                 device?, runtime?, foreign: (symbol,archive)?, fixed, noResultCalls)
 ParameterRule = (normalWrite: WriteEffect, failureWrite: WriteEffect, retained, plain, condition: Condition?, allowedValues: [AllowedValue]?,
-                 calls: CallRule)
-CallRule      = (stated,later,overlapping,refusal?,kernel)
+                 calls: CallRule, byteCount?)
+CallRule      = (stated,later,overlapping,refusal?,kernel,foreign)
 KernelInstance = (body, bindings, calls, functions, values, checks)
 FixedFunction  = (body, bindings, owner, build?)
 KernelBinding  = (slot, fixedFunction, next?)

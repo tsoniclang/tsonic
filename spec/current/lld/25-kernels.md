@@ -15,6 +15,8 @@ build the host program without starting a kernel. See [Target support](#target-s
 | `src/core/bodies/inputs.ts` | the place behind a read of its root slot, separate from reads of element indices | interpreting a device field |
 | `src/core/bodies/fillers.ts` | whether an input or capture stays unchanged at a use | selecting the static function |
 | program/rows/kernels | closed device instances and launches | choice of an output language |
+| `signatures/relations/form`, `signatures/contracts/completed` | compare method and helper signatures and store the resolved declaration | choosing a device routine |
+| `program/applications/demand`, `program/types/declarations` | request and publish the closed implementation | inspecting its device calls |
 | program/assembly/kernels | preparation after verification and before publication | parsing or lowering a second body |
 | program/assembly/functions | binding a function and its captures at a call | target dispatch |
 | program/assembly/device | admissible forms, access and required features at a use | the capabilities of the installed hardware |
@@ -96,6 +98,48 @@ answers. A repeated name uses its existing answer. A masked question creates
 no choice. Charge depth and work during publication, and one specialization
 instance for each closed variant that depends on an answer. Targets use the
 same selection over the same rows.
+
+## Device method bodies
+
+A library can implement a device method in ordinary source while retaining
+the outside declaration, checked receiver layout, role and place at the
+call. Give the **declaration** the fact `deviceBody` with the name of one
+module function in scope there. It can be a named import under a local
+alias. The function has a body and carries no description. For example,
+for `Wave.from<T>(value: T, lane: uint32): T` with `devicePlace`, the
+function takes `(wave: Wave, value: T, lane: uint32, site: uint32)` and
+returns `T`, with the same bounds on `T`. Neither the method name nor
+the class name selects code.
+
+* At signature completion, resolve the name through ordinary value
+  bindings. Require one synchronous free function with the same method
+  type parameters and bounds, receiver as its first input, the same
+  remaining inputs in order and the same value result. Preserve passing
+  modes. Only `devicePlace` adds a final read of a `uint32`. This is the
+  caller's device diagnostic site. It is uniform. The contract is for
+  device value methods. Feature tests, literal failure, allocation and
+  storage primitives retain their own semantics. An absent or ambiguous
+  definition, incompatible role or signature is EXTERNAL02 even when unused.
+* Retain the declaration identity with the checked headers. Demand the
+  ordinary body with the method's actual arguments as part of closing
+  the external application. Publish its instance in `External.deviceBody`.
+  The unmodified call supplies the original role, feature, receiver,
+  arguments and origin. A host call remains an external call.
+* On the device use the ordinary direct edge at `(operation, 0)` of
+  `KernelInstance.calls`. Bind static function arguments in the callee,
+  exactly as for a source call. Only a native primitive has separate
+  callback edges. Follow the body for reachability, features, storage,
+  execution demand and uniformity. Check a barrier role at the original
+  call as well as synchronization inside the body. The original inputs
+  are evaluated once, in order, before the optional site. The writer
+  supplies this site and uses the selected instance, without name lookup.
+* Specialize the helper and its ordinary descendants by the original
+  method call site as well as body and static bindings. `KernelInstance.methodSite`
+  is the source origin for scratch allocation in that context. A native
+  shared allocation keeps its own site within that context. Separate
+  calls to the method cannot alias one scratch area just because they
+  use the same helper. Repeated visits to a site with the same bindings
+  reuse its instance.
 
 ## Published tables
 
