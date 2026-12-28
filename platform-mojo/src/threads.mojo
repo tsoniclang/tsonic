@@ -8,17 +8,17 @@ from tsonic_runtime.task import Transfer
 
 
 @fieldwise_init
-struct Condition[T: Movable](Movable):
-    var _waiters: WaitSet
+struct Condition[T: Movable](Movable, Deinitable):
+    var waiters: WaitSet
 
     def wait[exposed: Bool, //](self, mut g: Guard[Self.T, Read, exposed]) raises Failure:
-        self._waiters.wait(g)
+        self.waiters.wait(g)
 
     def signal(self):
-        self._waiters.signal()
+        self.waiters.signal()
 
     def signalAll(self):
-        self._waiters.signal_all()
+        self.waiters.signal_all()
 
 
 def condition[T: Movable, exposed: Bool, //](
@@ -27,7 +27,7 @@ def condition[T: Movable, exposed: Bool, //](
     return Condition[T](waitset(mutex))
 
 
-struct Group(Movable):
+struct Group(Movable, Deinitable):
     # Only the invoking body can use this token. A worker never receives it.
     var _jobs: List[Optional[Thread[NoneType]]]
 
@@ -55,7 +55,7 @@ struct Group(Movable):
 
 
 trait Body(Callback):
-    def invoke(self, mut loop: Loop, ref group: Group) raises Failure:
+    def invoke(self, mut loop: Loop, group: Group) raises Failure:
         ...
 
 
