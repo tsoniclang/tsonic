@@ -84,7 +84,11 @@ alias. No integer conversion of a managed pointer or its origin.
 Use the existing selected ListBlock, CLR list, array, fixed value,
 Slice and span representations of parts 1a and 2. The selected group
 must admit every operation required of it. CLR lists admit neither
-observable element ends nor loans of a slot.
+observable element ends nor loans of a slot. Carry the checked list or
+slice action through storage selection to the indexed printer. Retain
+the existing transfer, optional arm and discarded result decisions
+at the call. Use the checked replacement view on the old value after
+exchange. A Through bound and a two-result Split stay separate.
 
 | Action | Lowering |
 | --- | --- |
@@ -173,7 +177,7 @@ when its producer switches. Keep unrelated operations in mixed files.
 
 | Old file or part | Successor |
 | --- | --- |
-| emit/operations/call.ts built-in dispatch, emit/operations/list.ts list calls | MachineTarget and printer/machine.ts, retaining Bound and Split |
+| Built-in list, slice and replacement dispatch | MachineTarget, printer/indexed.ts and the prepared place exchange. Retain Bound and Split |
 | emit/operations/map.ts, runtime/collections/Map.cs, Entries.cs, TextKey.cs | Ordinary library lookup, cursor bodies and platform process seed |
 | emit/values/shared.ts, runtime/sharing/Count.cs, Shared.cs | Ordinary ownership bodies, Block and UnsafeCell, package Allocation.cs |
 | runtime/sharing/Mutex.cs, guard half of Bounded.cs, selection/bounded.ts guard handling | Package lock and condition bindings in Threads.cs, ordinary guard ends |
