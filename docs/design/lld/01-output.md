@@ -240,10 +240,8 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       target.ts
     libraries/
       tool.ts
-      tool.rules.json
       tool.mjs
       bytes.mjs
-      bytes.rules.json
       bytes.ts
       callbacks.ts
       describe.ts
@@ -270,7 +268,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         tables.ts
         assemblies.ts
         assets.mjs
-        assets.rules.json
         assets.cs
         assets.ts
         digest.ts
