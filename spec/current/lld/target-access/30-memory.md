@@ -111,14 +111,26 @@ an allocation.
 
 **C# raw storage.** Keep address conversion, comparison and identity safe.
 Prefer a checked span for a proven range. Only selected raw allocation,
-release, offset, read, write and prefix copy may require generated unsafe
-C# for storage access. Enable unsafe compilation only for a project
+release, offset, read, write, prefix copy and the extraction below may
+require generated unsafe C# for storage access. Enable unsafe compilation only for a project
 requiring such a site. Require the target's checked emission pattern at
 each site and reject handwritten unsafe code. Prove the concrete Plain
 layout and unmanaged representation. Check size and displacement arithmetic,
 keep the empty sentinel, and never retain an address into movable storage.
 Test rejected changes to the emitted pattern and absence of unsafe output
 for an unused operation or a cast alone.
+
+For a selected `pointer.address` into managed storage, preserve the exact
+view and byte displacement through casts and offsets. When a physical
+address is needed, pin the view for that use. The only additional unsafe
+primitive in the isolated generated unit is
+`public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;`.
+The platform exposes that address as a pointer. Keep all operands pinned
+together for the whole operation, including a comparison, copy or native
+call. Release every acquired pin on every exit, even if a later pin failed.
+No numerical address survives its pin. Do not copy storage or change
+access. Check empty and offset views, movement between uses, exceptional
+exits and absence of the primitive when unused.
 
 Keep the source live, stationary and at its original capacity. Because
 the address carries no loan, the compiler can release or move the owner
