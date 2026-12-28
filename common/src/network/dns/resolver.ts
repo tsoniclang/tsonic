@@ -1,5 +1,5 @@
 import { slot } from "platform:loop";
-import { nameServers } from "platform:network/address";
+import { readBytes } from "../../fs/handle";
 import { Address, literal } from "../address";
 import { Waiters } from "../../streams/wait";
 
@@ -67,6 +67,27 @@ function printed(address: Address): string {
     const name = address.scope === 0 ? address.text : address.text + "%" + `${address.scope}`;
     if (address.port === 53) return name;
     return address.family === 6 ? `[${name}]:${address.port}` : `${name}:${address.port}`;
+}
+
+function systemServers(): Address[] {
+    const bytes = readBytes("/etc/resolv.conf");
+    const result: Address[] = [];
+    const text = string.fromBytes(bytes);
+    if (text === null) throw new Error("EINVAL: Invalid resolver configuration encoding");
+    for (const line of text.split("\n")) {
+        const entry = line.split("#")[0].split(";")[0].replaceAll("\t", " ").trim();
+        const fields = entry.split(" ");
+        if (fields.count < 2 || fields[0] !== "nameserver") continue;
+        for (let i: uint32 = 1; i < fields.count; i += 1) {
+            if (fields[i].isEmpty) continue;
+            if (!fields[i].contains("\x00")) {
+                const address = literal(fields[i], 53);
+                if (address !== null) result.add(address);
+            }
+            break;
+        }
+    }
+    return move(result);
 }
 
 class Group implements Copyable {
@@ -149,7 +170,7 @@ export class ResolverState implements Copyable {
             using guard = this.settings.value.lock();
             if (guard.value.servers !== null) return copy(guard.value.servers);
         }
-        return new Shared<Address[]>(nameServers());
+        return new Shared<Address[]>(systemServers());
     }
 
     getServers(): string[] {

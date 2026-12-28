@@ -30,16 +30,5 @@
         "reason": "lookupService needs both system reverse names and service database entries.",
         "demand": "common/src/network/address.ts#resolveService",
         "failslater": true
-    },
-    "nameServers": {
-        "inputs": [],
-        "result": "Address[]",
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Only the host knows the configured resolver endpoints, including system-managed per-interface settings.",
-        "behavior": "Return the ordered system resolver addresses with actual ports and IPv6 scopes. Do not send queries, substitute public resolvers or hide configuration failures.",
-        "demand": "common/src/network/dns/resolver.ts#nameServers"
     }
 }

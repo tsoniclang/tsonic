@@ -11,11 +11,19 @@ export class TooManyLinks implements ImplicitlyCopyable {}
 export class Busy implements ImplicitlyCopyable {}
 export class NameTooLong implements ImplicitlyCopyable {}
 export class NoSpace implements ImplicitlyCopyable {}
+export class TooManyOpenFiles implements ImplicitlyCopyable {}
+export class SystemFileLimit implements ImplicitlyCopyable {}
+export class NoBuffers implements ImplicitlyCopyable {}
+export class OutOfMemory implements ImplicitlyCopyable {}
+export class FamilyUnsupported implements ImplicitlyCopyable {}
+export class AddressUnavailable implements ImplicitlyCopyable {}
+export class ConnectionRefused implements ImplicitlyCopyable {}
 export class Other implements ImplicitlyCopyable {}
 
 export type HostKind = NotFound | NotDirectory | PermissionDenied | AlreadyExists | IsDirectory |
     DirectoryNotEmpty | InvalidInput | ReadOnlyFilesystem | CrossesDevices | TooManyLinks |
-    Busy | NameTooLong | NoSpace | Other;
+    Busy | NameTooLong | NoSpace | TooManyOpenFiles | SystemFileLimit | NoBuffers | OutOfMemory |
+    FamilyUnsupported | AddressUnavailable | ConnectionRefused | Other;
 
 export class HostFailure implements ImplicitlyCopyable {
     readonly kind: HostKind;
@@ -55,6 +63,13 @@ function description(kind: HostKind): string {
     if (is<Busy>(kind)) return "Resource busy";
     if (is<NameTooLong>(kind)) return "File name too long";
     if (is<NoSpace>(kind)) return "No space left on device";
+    if (is<TooManyOpenFiles>(kind)) return "Too many open files";
+    if (is<SystemFileLimit>(kind)) return "System file limit reached";
+    if (is<NoBuffers>(kind)) return "No buffer space available";
+    if (is<OutOfMemory>(kind)) return "Out of memory";
+    if (is<FamilyUnsupported>(kind)) return "Address family unsupported";
+    if (is<AddressUnavailable>(kind)) return "Address unavailable";
+    if (is<ConnectionRefused>(kind)) return "Connection refused";
     return "Host operation failed";
 }
 

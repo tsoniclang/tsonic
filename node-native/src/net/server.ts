@@ -1,3 +1,7 @@
+import { hostFailure } from "common:host-failure";
+import {
+    TooManyOpenFiles, SystemFileLimit, NoBuffers, OutOfMemory, FamilyUnsupported, AddressUnavailable
+} from "common:failure";
 import { CloseWait } from "./closed";
 import { AddressInfo, ServerOptions, checkPort } from "./addresses";
 import { Connections, SocketHandle, Wire } from "./socket";
@@ -62,13 +66,21 @@ class Service {
         this.phase.store(binding);
     }
 
-    private remove(): Port | null {
+    private remove(expected: Port | null): Port | null {
         using guard = this.socket.lock();
+        if (expected !== null && guard.value !== expected) return null;
         return replace(guard.value, null);
     }
 
+    failed(listener: Port): void {
+        const socket = this.remove(listener);
+        if (socket === null) return;
+        this.phase.store(unused);
+        closeSocket(socket);
+    }
+
     stop(): void {
-        const socket = this.remove();
+        const socket = this.remove(null);
         if (socket !== null) closeSocket(socket);
     }
 
@@ -170,9 +182,11 @@ async function receive(owner: owned<Weak<Service>>, listener: Port): Task<void> 
             }
         } catch (error) {
             if (!listeningOn(owner, listener)) return;
-            const message = error.message;
-            if (!message.startsWith("EMFILE:") && !message.startsWith("ENFILE:") &&
-                !message.startsWith("ENOBUFS:") && !message.startsWith("ENOMEM:")) throw move(error);
+            const detail = hostFailure(error);
+            if (detail === null) throw move(error);
+            const kind = detail.kind;
+            if (!is<TooManyOpenFiles>(kind) && !is<SystemFileLimit>(kind) &&
+                !is<NoBuffers>(kind) && !is<OutOfMemory>(kind)) throw move(error);
             report(owner, error);
             if (listeningOn(owner, listener)) await delay(100);
         }
@@ -215,7 +229,7 @@ function launch(server: Shared<Service>, listener: Port): AddressInfo {
         notify(server.value.listening);
         return move(result);
     } catch (error) {
-        if (published) server.value.stop();
+        if (published) server.value.failed(listener);
         else closeSocket(listener);
         throw move(error);
     }
@@ -230,7 +244,10 @@ async function bindTcp(port: uint32, host: string): Task<Port> {
     try {
         return bind((await lookup("::", uint16(port), 0, false, 0))[0]);
     } catch (error) {
-        if (!error.message.startsWith("EAFNOSUPPORT:") && !error.message.startsWith("EADDRNOTAVAIL:")) throw move(error);
+        const detail = hostFailure(error);
+        if (detail === null || (!is<FamilyUnsupported>(detail.kind) && !is<AddressUnavailable>(detail.kind))) {
+            throw move(error);
+        }
         return bind((await lookup("0.0.0.0", uint16(port), 0, false, 0))[0]);
     }
 }
@@ -242,8 +259,7 @@ async function listenTcp(server: owned<Shared<Service>>, port: uint32, host: str
         const listener = await bindTcp(port, host);
         return launch(server, listener);
     } catch (error) {
-        server.value.phase.store(unused);
-        server.value.stop();
+        if (server.value.phase.load() === binding) server.value.phase.store(unused);
         emitError(server.value.errors, error);
         throw move(error);
     }
@@ -254,8 +270,7 @@ async function listenPath(server: owned<Shared<Service>>, path: string): Task<vo
     server.value.begin();
     try { launch(server, bind(address)); }
     catch (error) {
-        server.value.phase.store(unused);
-        server.value.stop();
+        if (server.value.phase.load() === binding) server.value.phase.store(unused);
         emitError(server.value.errors, error);
         throw move(error);
     }

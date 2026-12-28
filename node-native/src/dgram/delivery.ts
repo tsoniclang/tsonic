@@ -1,3 +1,5 @@
+import { ConnectionRefused } from "common:failure";
+import { hostFailure } from "common:host-failure";
 import { Buffer } from "../buffer";
 import { emitError, Listeners, dispatch } from "../events/transport";
 import { Port, waitPort, receivePacket, Packet } from "common:network/socket";
@@ -21,6 +23,7 @@ function deliverPacket(owner: Weak<Endpoint>, packet: owned<Packet>): void {
     let received = replace(packet.bytes, []);
     const size = received.count;
     for (let i: uint32 = 0; i < entries.count; i += 1) {
+        if (endpoint.value.closed.load()) return;
         if (entries[i].value.id.load() === 0) continue;
         const remote = new RemoteInfo(source.address, source.family, source.port, size);
         const errors = copy(endpoint.value.errors);
@@ -57,7 +60,8 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
             deliverPacket(owner, move(packet));
         } catch (error) {
             if (!active(owner, socket)) return;
-            if (!error.message.startsWith("ECONNREFUSED:")) throw move(error);
+            const detail = hostFailure(error);
+            if (detail === null || !is<ConnectionRefused>(detail.kind)) throw move(error);
             report(owner, error);
         }
         count += 1;
