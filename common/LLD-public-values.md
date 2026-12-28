@@ -25,3 +25,45 @@ and NaN. These operations require no platform function or binding rules.
 Include the minimum and maximum integers, first overflow, empty input,
 radix conflicts, non-ASCII spaces, incomplete exponents, a leading or
 trailing point, signed infinity, overflow and underflow in the joint run.
+
+## 2. js:math
+
+Keep the public class, constants and Number queries in
+`globals-native/src/math.ts`. Start with the operators of part 2 and
+the rounding rule of part 16.
+
+* Use wrapping int32 multiplication for imul, conversion through
+  float32 for fround and floating exponentiation for pow. Check the
+  unit bases with an infinite exponent and the NaN exponent before
+  delegating. Count leading zero bits on an unsigned word, including 32
+  for zero.
+* Preserve NaN and signed zero in sign, truncation and rounding. Absolute
+  value maps either zero to positive zero. Outside the open interval
+  between minus and plus 2^52 a binary64 value has no fractional part.
+  Only convert to an integer inside that interval. Return negative
+  zero on truncating a value between minus one and zero. Derive floor,
+  ceiling and nearest from the truncated integer. Compare the original
+  fraction to one half without adding one half to the input. A negative
+  tie keeps the integer nearer zero.
+* Minimum and maximum start at opposite infinities, propagate NaN and
+  prefer opposite signs on a zero tie. For hypot first find the largest
+  magnitude. Infinity dominates NaN. Return positive zero for empty
+  and all-zero inputs. Scale the finite nonzero case by the maximum,
+  sum squares with compensation and undo the scale after the square
+  root. No argument array is copied.
+* Request only the actual elementary functions in `common/contracts/math.json`.
+  Each is a direct scalar operation on the platform. Keep atan2 in y,x
+  order. Use the available high-accuracy log1p and expm1 primitives.
+  No call takes a loan across return, reenters or accepts a callback.
+  The unit random sample must be in [0,1) and safe on any thread. A
+  shared unsynchronized generator is inadmissible. Keep the operation
+  open on a target without evidence. It is unrelated to secure entropy.
+
+The Mojo supplier in `platform-mojo/src/math.ts` calls the corresponding
+pinned `std.math` overload on float64 inputs and returns one float64.
+Keep standard-library approval, overload and threading evidence separate.
+Keep the target package independent of common. Compiler gaps cannot be
+worked around in a binding. For the joint run check the two zero signs,
+NaN, infinities, the two sides of both half ties, the 2^52 boundary,
+negative and wrapped products, tiny and huge norms, subnormal fround
+and the unit sample interval.
