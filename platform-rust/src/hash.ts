@@ -3,3 +3,9 @@ import { black_box } from "std::hint";
 export function keep(value: uint32): uint32 {
     return black_box<uint32>(value);
 }
+
+import { attr, native } from "lang:attributes";
+
+// One random key per process, fixed before publication to any thread.
+attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false }));
+export declare function processSeed(): uint64;

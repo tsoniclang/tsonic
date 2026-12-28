@@ -5,3 +5,9 @@ export function keep(value: uint32): uint32 {
     observe(value);
     return value;
 }
+
+import { attr, native } from "lang:attributes";
+
+// One random key per process, fixed before publication to any thread.
+attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false }));
+export declare function processSeed(): uint64;
