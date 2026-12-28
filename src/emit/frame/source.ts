@@ -10,9 +10,11 @@ import { Advance, Produce } from "@core/operations/control";
 import { filled, wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
 import { Call, BuiltInTarget } from "@core/operations/call";
-import { Test } from "@core/operations/compute";
+import { opAdd, opMultiply, opSubtract } from "@syntax/tokens/operators";
+import { modeWrapping } from "@types/domains/operators";
+import { Arithmetic, Test } from "@core/operations/compute";
 import { type BuiltIn, builtEnd, builtFind, builtFindLast, builtSlice, builtStart } from "@types/builtins/operations";
-import { formNull } from "../../layout/model/shape.js";
+import { formNull, wide } from "../../layout/model/shape.js";
 import { Borrow, Pin } from "@core/operations/transfer";
 import type { OperationId } from "@core/operations/operation";
 import { type Place, type PlaceId, selector, TargetStep } from "@core/storage/place";
@@ -29,7 +31,16 @@ import { replaceable } from "../../layout/model/shape.js";
 import { FaultSite } from "./frame.js";
 import { inputSlot } from "../../layout/model/input.js";
 
-// The body that is translated, with the answers about it. Nothing here changes.
+// A nested 64-bit result can wait for its enclosing sum to reduce it.
+function reducesLater(code: Verified, consumer: OperationId, producer: OperationId): boolean {
+    const outer = code.body.row(consumer).operation;
+    if (!is<Arithmetic>(outer) || !wide(outer.domain) || !outer.policy.same(modeWrapping)) return false;
+    if (!outer.operator.same(opAdd) && !outer.operator.same(opSubtract)) return false;
+    const inner = code.body.row(producer).operation;
+    if (!is<Arithmetic>(inner) || !outer.domain.same(inner.domain) || !inner.policy.same(modeWrapping)) return false;
+    return inner.operator.same(opAdd) || inner.operator.same(opSubtract) || inner.operator.same(opMultiply);
+}
+
 // A for-await body starts too late to choose a cleanup on a rejected
 // request. Expand that request when it has work outside the iterator.
 function explicitRequest(code: Verified, operation: OperationId): boolean {
@@ -125,7 +136,7 @@ export class Source {
                 if (source !== null && this.unclaimed(source)) this.originals.replace(source.copy.position, source.place.position + 1);
                 if (!at.here) continue;
                 const slot = inputSlot(code, use);
-                if (slot !== null) this.inline.replace(slot.position, 1);
+                if (slot !== null) this.inline.replace(slot.position, is<Arithmetic>(operation) && reducesLater(code, id, at.producer) ? 2 : 1);
             }
         }
     }
@@ -259,6 +270,8 @@ export class Source {
     nested(id: SlotId): boolean {
         return this.inline.at(id.position) !== 0 && !this.pin(id) && this.named(id) === null && this.captured.at(id.position) === 0 && this.kept.at(id.position) === 0;
     }
+
+    reducedBySum(id: SlotId): boolean { return this.inline.at(id.position) === 2 && this.nested(id); }
 
     // Whether nobody uses what the operation computes. The output has nothing for it.
     spared(id: OperationId): boolean { return this.nesting.spares(id); }

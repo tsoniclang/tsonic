@@ -206,9 +206,11 @@ function bitwise(operator: NumericOperator): boolean {
 }
 
 // The result of an operation with two operands. `site` is null if it cannot fail. Its checks become statements of the frame.
-export function arithmetic(frame: mut<Frame>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, site: FaultSite | null): ExpressionId {
+export function arithmetic(frame: mut<Frame>, operation: Arithmetic, left: ExpressionId, right: ExpressionId,
+    site: FaultSite | null, reducedBySum: boolean): ExpressionId {
     const domain = operation.domain;
     const operator = operation.operator;
+    if (reducedBySum) return binary(frame.link.tree, symbol(operator), left, right);
     if (floating(domain)) {
         const value = binary(frame.link.tree, symbol(operator), left, right);
         if (domain.same(domainFloat16)) return intrinsic1(frame.link.tree, intrinsicF16round, value);

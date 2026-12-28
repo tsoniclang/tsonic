@@ -108,7 +108,8 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
     if (is<Arithmetic>(operation)) {
         const left = operand(frame, source, operation.left);
         const right = operand(frame, source, operation.right);
-        return arithmetic(frame, operation, left, right, operation.fails ? faultSite(source, id, operation.operator.label) : null);
+        const site = operation.fails ? faultSite(source, id, operation.operator.label) : null;
+        return arithmetic(frame, operation, left, right, site, source.reducedBySum(operation.result));
     }
     if (is<Unary>(operation)) {
         const value = operand(frame, source, operation.operand);

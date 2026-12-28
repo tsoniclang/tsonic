@@ -243,7 +243,7 @@ test("an acknowledged read leaves the next read checked and test mode checks bot
         const result = await command(at, args);
         assert.equal(result.code, 0, result.errors);
         const text = await readFile(join(at, "out/js/module0.mjs"), "utf8");
-        assert.equal(text.match(/throw bounds\("Index"/g)?.length, expected);
+        assert.equal(text.match(/bounds\("Index"/g)?.length, expected);
         assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
     }
 });

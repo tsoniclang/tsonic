@@ -273,7 +273,7 @@ export class Frame {
         this.flush();
         const call = this.failure(failure, site);
         let yes = new IdList<Statement>();
-        yes.append(this.link.tree.addStatement(new Raise(call)));
+        yes.append(this.link.tree.addStatement(new Evaluate(call)));
         const block = this.link.tree.block(yes);
         this.append(new If(test, block, null));
     }

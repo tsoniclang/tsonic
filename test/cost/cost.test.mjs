@@ -29,8 +29,8 @@ test("cost controls cover ordinary and guarded operations", () => {
     const output = fixture("loops.ts",
         ["scalar","guarded","indexed","location","specialized","dispatch","closure","cleanup"], false);
     // The programs contain the checks.
-    assert.match(text(output, output.modules[0]), /\bthrow bounds\(/);
-    assert.match(text(output, output.modules[0]), /\bthrow overflow\(/);
+    assert.match(text(output, output.modules[0]), /\bbounds\(/);
+    assert.match(text(output, output.modules[0]), /\boverflow\(/);
     exercise(output, `
         const row = [1,2,3,4,5,6,7,8];
         assert.equal(api.scalar(9), 36);

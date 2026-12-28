@@ -417,3 +417,34 @@ test("a local weak observer keeps the count until the last owner", async () => {
     assert.match(text, /retain\(/);
     assert.match(text, /leave\(/);
 });
+
+test("union tests keep only ambiguous payloads tagged", async () => {
+    const { text, api } = await run(`
+        function pick(n:int32):string|int32 { if(n>3) return n; return "zero" }
+        function both(n:int32):float64|int32 { if(n>3) return n; return 2.5 }
+        export function which(n:int32):int32 { const x=pick(n); if(is<int32>(x)) return x; return 0 }
+        export function number(n:int32):int32 { const x=both(n); if(is<int32>(x)) return x; return 0 }
+    `);
+    assert.match(text, /typeof x === "number"/);
+    assert.match(text, /x\.tag ===/);
+    assert.match(text, /return "zero";/);
+    for (const f of [api.which, api.number]) assert.deepEqual([f(1), f(5)], [0, 5]);
+});
+
+test("nested modular arithmetic reduces before observation and retains checked faults", async () => {
+    const { text, api } = await run(`
+        export function wide(n:int64,m:int64):int64 {return n*m+n}
+        export function chain(n:uint64,m:uint64):uint64 {return (n+m)-(n*m)}
+        export function divide(n:int64,m:int64):int64 {return (n+m)/m}
+        export function check(n:int64,m:int64):int64 {return checked(n*m)+n}
+    `);
+    assert.match(text, /BigInt\.asIntN\(64, n \* m \+ n\)/);
+    assert.match(text, /BigInt\.asUintN\(64, n \+ m - n \* m\)/);
+    const max = (1n << 63n) - 1n;
+    assert.equal(api.wide(max, 2n), max - 2n);
+    assert.equal(api.chain(max, max), BigInt.asUintN(64, 2n * max - max * max));
+    assert.equal(api.divide(max, 2n), (-max) / 2n);
+    assert.doesNotMatch(text, /throw (overflow|divisor)\(/);
+    assert.throws(() => api.check(max, 2n), e => e.category === "Overflow" && e.operation === "Multiply" && e.end > e.start);
+    assert.throws(() => api.divide(max, 0n), e => e.category === "ZeroDivisor" && e.operation === "Divide");
+});

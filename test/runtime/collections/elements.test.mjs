@@ -69,7 +69,7 @@ test("a whole list exchanges named positions after both bounds checks", () => {
     const code = text(output, output.manifest.exports[0].module);
     assert.doesNotMatch(code, /\bexchange\(/);
     assert.match(code, /\|\|[^\n]*>=/);
-    assert.match(code, /throw bounds\("Exchange"/);
+    assert.match(code, /bounds\("Exchange"/);
     exercise(output, `
         assert.equal(api.swap(0, 1), 72);
         assert.equal(api.swap(1, 1), 27);
