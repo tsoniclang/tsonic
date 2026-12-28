@@ -187,5 +187,4 @@ even though writing the prompt does not return a task.
 - `src/readline/handles.ts`
 - `src/readline/input.ts`
 - `src/readline/platform-host.js`, `src/readline/platform-host.d.ts`, `src/readline/platform.ts`
-- `src/readline/promises.ts`
 - `src/readline/state.ts`

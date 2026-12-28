@@ -148,5 +148,4 @@ throw. Unsupported entry names select no events.
 - `contract/cases/perf_hooks/records.out`, `contract/cases/perf_hooks/records.ts`
 - `contract/cases/perf_hooks/sampling.out`, `contract/cases/perf_hooks/sampling.ts`
 - `src/perf_hooks/host.js`, `src/perf_hooks/host.d.ts`, `src/perf_hooks.ts`
-- `src/perf_hooks/entries-host.js`, `src/perf_hooks/entries-host.d.ts`, `src/perf_hooks/entries.ts`
 - `src/perf_hooks/records.ts`

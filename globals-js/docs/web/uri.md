@@ -38,3 +38,4 @@ invalid escapes, paired and isolated surrogates, and component round trips.
 - `contract/cases/uri/encode.out`, `contract/cases/uri/encode.ts`
 - `src/uri/component.ts`
 - `src/uri.ts`
+- `contract/cases/uri/host-conversions.out`, `contract/cases/uri/host-conversions.ts`

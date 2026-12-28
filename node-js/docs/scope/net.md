@@ -4,40 +4,42 @@
 
 ## node:dns
 
-    export class CaaRecord { constructor(critical: uint32, tag: string, value: string); readonly critical: uint32; readonly tag: string; readonly value: string }
-    export class NaptrRecord { constructor(flags: string, service: string, regexp: string, replacement: string, order: uint32, preference: uint32); readonly flags: string; readonly service: string; readonly regexp: string; readonly replacement: string; readonly order: uint32; readonly preference: uint32 }
-    export class SoaRecord { constructor(nsname: string, hostmaster: string, serial: uint32, refresh: uint32, retry: uint32, expire: uint32, minttl: uint32); readonly nsname: string; readonly hostmaster: string; readonly serial: uint32; readonly refresh: uint32; readonly retry: uint32; readonly expire: uint32; readonly minttl: uint32 }
-    export class LookupServiceResult { constructor(hostname: string, service: string); readonly hostname: string; readonly service: string }
-    export class ResolverOptions { constructor(timeout: int32, tries: uint32); readonly timeout: int32; readonly tries: uint32 }
-    export class LookupAddress { constructor(address: string, family: int32); readonly address: string; readonly family: int32 }
-    export class LookupOptions { constructor(); family: int32 | null; hints: uint32 | null; order: string | null; verbatim: boolean | null }
-    export class MxRecord { constructor(priority: int32, exchange: string); readonly priority: int32; readonly exchange: string }
-    export class SrvRecord { constructor(name: string, port: uint32, priority: int32, weight: int32); readonly name: string; readonly port: uint32; readonly priority: int32; readonly weight: int32 }
-    export class AnyARecord { constructor(address: string, ttl: uint32); readonly type: string; readonly address: string; readonly ttl: uint32 }
-    export class AnyAaaaRecord { constructor(address: string, ttl: uint32); readonly type: string; readonly address: string; readonly ttl: uint32 }
-    export class AnyCnameRecord { constructor(value: string); readonly type: string; readonly value: string }
-    export class AnyMxRecord { constructor(exchange: string, priority: int32); readonly type: string; readonly exchange: string; readonly priority: int32 }
-    export class AnyNaptrRecord { constructor(flags: string, service: string, regexp: string, replacement: string, order: uint32, preference: uint32); readonly type: string; readonly flags: string; readonly service: string; readonly regexp: string; readonly replacement: string; readonly order: uint32; readonly preference: uint32 }
-    export class AnyNsRecord { constructor(value: string); readonly type: string; readonly value: string }
-    export class AnyPtrRecord { constructor(value: string); readonly type: string; readonly value: string }
-    export class AnySoaRecord { constructor(nsname: string, hostmaster: string, serial: uint32, refresh: uint32, retry: uint32, expire: uint32, minttl: uint32); readonly type: string; readonly nsname: string; readonly hostmaster: string; readonly serial: uint32; readonly refresh: uint32; readonly retry: uint32; readonly expire: uint32; readonly minttl: uint32 }
-    export class AnySrvRecord { constructor(name: string, port: uint32, priority: int32, weight: int32); readonly type: string; readonly name: string; readonly port: uint32; readonly priority: int32; readonly weight: int32 }
-    export class AnyTxtRecord { constructor(entries: string[]); readonly type: string; readonly entries: string[] }
-    export class AnyCaaRecord { constructor(critical: uint32, tag: string, value: string); readonly type: string; readonly critical: uint32; readonly tag: string; readonly value: string }
-    export class TlsaRecord { constructor(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>); readonly certUsage: uint32; readonly selector: uint32; readonly match: uint32; readonly data: uint8[] }
-    export class AnyTlsaRecord { readonly type: string; constructor(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>); readonly certUsage: uint32; readonly selector: uint32; readonly match: uint32; readonly data: uint8[] }
+    export class AnyAaaaRecord { readonly type: string; readonly address: string; readonly ttl: uint32; constructor(address: string, ttl: uint32) }
+    export class AnyARecord { readonly type: string; readonly address: string; readonly ttl: uint32; constructor(address: string, ttl: uint32) }
+    export class AnyCaaRecord { readonly type: string; readonly critical: uint32; readonly tag: string; readonly value: string; constructor(critical: uint32, tag: string, value: string) }
+    export class AnyCnameRecord { readonly type: string; readonly value: string; constructor(value: string) }
+    export class AnyMxRecord { readonly type: string; readonly exchange: string; readonly priority: int32; constructor(exchange: string, priority: int32) }
+    export class AnyNaptrRecord { readonly type: string; readonly flags: string; readonly service: string; readonly regexp: string; readonly replacement: string; readonly order: uint32; readonly preference: uint32; constructor(flags: string, service: string, regexp: string, replacement: string, order: uint32, preference: uint32) }
+    export class AnyNsRecord { readonly type: string; readonly value: string; constructor(value: string) }
+    export class AnyPtrRecord { readonly type: string; readonly value: string; constructor(value: string) }
+    export class AnySoaRecord { readonly type: string; readonly nsname: string; readonly hostmaster: string; readonly serial: uint32; readonly refresh: uint32; readonly retry: uint32; readonly expire: uint32; readonly minttl: uint32; constructor(nsname: string, hostmaster: string, serial: uint32, refresh: uint32, retry: uint32, expire: uint32, minttl: uint32) }
+    export class AnySrvRecord { readonly type: string; readonly name: string; readonly port: uint32; readonly priority: int32; readonly weight: int32; constructor(name: string, port: uint32, priority: int32, weight: int32) }
+    export class AnyTlsaRecord { readonly type: string; readonly certUsage: uint32; readonly selector: uint32; readonly match: uint32; readonly data: uint8[]; constructor(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>) }
+    export class AnyTxtRecord { readonly type: string; readonly entries: string[]; constructor(entries: string[]) }
+    export class CaaRecord { readonly critical: uint32; readonly tag: string; readonly value: string; constructor(critical: uint32, tag: string, value: string) }
+    export class LookupAddress { readonly address: string; readonly family: int32; constructor(address: string, family: int32) }
+    export class LookupOptions { family: int32 | null; hints: uint32 | null; order: string | null; verbatim: boolean | null; constructor() }
+    export class LookupServiceResult { readonly hostname: string; readonly service: string; constructor(hostname: string, service: string) }
+    export class MxRecord { readonly priority: int32; readonly exchange: string; constructor(priority: int32, exchange: string) }
+    export class NaptrRecord { readonly flags: string; readonly service: string; readonly regexp: string; readonly replacement: string; readonly order: uint32; readonly preference: uint32; constructor(flags: string, service: string, regexp: string, replacement: string, order: uint32, preference: uint32) }
+    export class ResolverOptions { readonly timeout: int32; readonly tries: uint32; constructor(timeout: int32, tries: uint32) }
+    export class SoaRecord { readonly nsname: string; readonly hostmaster: string; readonly serial: uint32; readonly refresh: uint32; readonly retry: uint32; readonly expire: uint32; readonly minttl: uint32; constructor(nsname: string, hostmaster: string, serial: uint32, refresh: uint32, retry: uint32, expire: uint32, minttl: uint32) }
+    export class SrvRecord { readonly name: string; readonly port: uint32; readonly priority: int32; readonly weight: int32; constructor(name: string, port: uint32, priority: int32, weight: int32) }
+    export class TlsaRecord { readonly certUsage: uint32; readonly selector: uint32; readonly match: uint32; readonly data: uint8[]; constructor(certUsage: uint32, selector: uint32, match: uint32, data: owned<uint8[]>) }
     export type AnyRecord = AnyTlsaRecord | AnyARecord | AnyAaaaRecord | AnyCaaRecord | AnyCnameRecord | AnyMxRecord | AnyNaptrRecord | AnyNsRecord | AnyPtrRecord | AnySoaRecord | AnySrvRecord | AnyTxtRecord;
     export class Resolver { constructor(); constructor(options: ResolverOptions); setLocalAddress(ipv4: string): void; setLocalAddress(ipv4: string, ipv6: string): void; setServers(servers: string[]): void; getServers(): string[]; cancel(): void; resolveCaa(hostname: string): Task<CaaRecord[]>; resolveNaptr(hostname: string): Task<NaptrRecord[]>; resolveTlsa(hostname: string): Task<TlsaRecord[]>; resolveSoa(hostname: string): Task<SoaRecord>; resolveAny(hostname: string): Task<AnyRecord[]>; resolve4(hostname: string): Task<string[]>; resolve6(hostname: string): Task<string[]>; resolveCname(hostname: string): Task<string[]>; resolveMx(hostname: string): Task<MxRecord[]>; resolveNs(hostname: string): Task<string[]>; resolvePtr(hostname: string): Task<string[]>; resolveSrv(hostname: string): Task<SrvRecord[]>; resolveTxt(hostname: string): Task<string[][]>; reverse(ip: string): Task<string[]> }
+    export function getDefaultResultOrder(): string;
+    export function getServers(): string[];
     export function lookup(hostname: string): Task<LookupAddress>;
     export function lookup(hostname: string, options: LookupOptions): Task<LookupAddress>;
     export function lookupAll(hostname: string): Task<LookupAddress[]>;
     export function lookupAll(hostname: string, options: LookupOptions): Task<LookupAddress[]>;
+    export function lookupService(address: string, port: uint32): Task<LookupServiceResult>;
     export function resolveCaa(hostname: string): Task<CaaRecord[]>;
     export function resolveNaptr(hostname: string): Task<NaptrRecord[]>;
     export function resolveTlsa(hostname: string): Task<TlsaRecord[]>;
     export function resolveSoa(hostname: string): Task<SoaRecord>;
     export function resolveAny(hostname: string): Task<AnyRecord[]>;
-    export function lookupService(address: string, port: uint32): Task<LookupServiceResult>;
     export function resolve4(hostname: string): Task<string[]>;
     export function resolve6(hostname: string): Task<string[]>;
     export function resolveCname(hostname: string): Task<string[]>;
@@ -47,19 +49,20 @@
     export function resolveSrv(hostname: string): Task<SrvRecord[]>;
     export function resolveTxt(hostname: string): Task<string[][]>;
     export function reverse(ip: string): Task<string[]>;
-    export function getServers(): string[];
-    export function setServers(servers: string[]): void;
     export function setDefaultResultOrder(order: string): void;
-    export function getDefaultResultOrder(): string;
+    export function setServers(servers: string[]): void;
 
 ## node:net
 
-    export class AddressInfo { constructor(address: string, family: string, port: uint32); readonly address: string; readonly family: string; readonly port: uint32 }
-    export class SocketAddress { constructor(); constructor(address: string, family: string, port: uint32, flowlabel: uint32); readonly address: string; readonly family: string; readonly port: uint32; readonly flowlabel: uint32 }
-    export class ConnectOptions { constructor(host: string, port: uint32); host: string; port: uint32; localAddress: string | null; localPort: uint32 | null; family: int32 | null; autoSelectFamily: boolean | null; autoSelectFamilyAttemptTimeout: uint32 | null }
-    export class BlockList { constructor(); addAddress(this: mut<BlockList>, address: string, type: string): void; addAddress(this: mut<BlockList>, address: string): void; addSubnet(this: mut<BlockList>, network: string, prefixLength: int32, type: string): void; addSubnet(this: mut<BlockList>, network: string, prefixLength: int32): void; addRange(this: mut<BlockList>, start: string, end: string, type: string): void; addRange(this: mut<BlockList>, start: string, end: string): void; check(address: string, type: string): boolean; check(address: string): boolean; check(address: SocketAddress, type: string): boolean; check(address: SocketAddress): boolean; rules(): string[] }
-    export class ServerOptions { constructor(); allowHalfOpen: boolean | null; pauseOnConnect: boolean | null; keepAlive: boolean | null; keepAliveInitialDelay: uint32 | null }
-    export class Server { constructor(handle: owned<ServerHandle>); listen(port: uint32, host: string): Task<AddressInfo>; listen(port: uint32): Task<AddressInfo>; listenPath(path: string): Task<void>; address(): AddressInfo | null; close(): Task<void>; closed(): Task<void>; getConnections(): Task<uint32>; maxConnections(): int32; setMaxConnections(value: int32): void; onConnection(handler: owned<(socket: owned<Socket>) => Task<void>>): origins<EventSubscription, handler>; onListening(handler: owned<() => void>): origins<EventSubscription, handler>; onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>; onClose(handler: owned<() => void>): origins<EventSubscription, handler> }
+    export class AddressInfo { readonly address: string; readonly family: string; readonly port: uint32; constructor(address: string, family: string, port: uint32) }
+    export class SocketAddress { readonly address: string; readonly family: string; readonly port: uint32; readonly flowlabel: uint32; constructor(); constructor(address: string, family: string, port: uint32, flowlabel: uint32) }
+    export class ConnectOptions { host: string; port: uint32; localAddress: string | null; localPort: uint32 | null; family: int32 | null; autoSelectFamily: boolean | null; autoSelectFamilyAttemptTimeout: uint32 | null; constructor(host: string, port: uint32) }
+    export class ServerOptions { allowHalfOpen: boolean | null; pauseOnConnect: boolean | null; keepAlive: boolean | null; keepAliveInitialDelay: uint32 | null; constructor() }
+    export class BlockList { constructor(); addAddress(this: mut<BlockList>, address: string): void; addAddress(this: mut<BlockList>, address: string, type: string): void; addSubnet(this: mut<BlockList>, network: string, prefixLength: int32): void; addSubnet(this: mut<BlockList>, network: string, prefixLength: int32, type: string): void; addRange(this: mut<BlockList>, start: string, end: string): void; addRange(this: mut<BlockList>, start: string, end: string, type: string): void; check(address: string): boolean; check(address: string, type: string): boolean; check(address: SocketAddress): boolean; check(address: SocketAddress, type: string): boolean; rules(): string[] }
+    export function isIP(input: string): int32;
+    export function isIPv4(input: string): boolean;
+    export function isIPv6(input: string): boolean;
+    export class Server { constructor(handle: owned<ServerHandle>); listen(port: uint32, host: string): Task<AddressInfo>; listen(port: uint32): Task<AddressInfo>; listenPath(path: string): Task<void>; address(): AddressInfo | null; closed(): Task<void>; close(): Task<void>; getConnections(): Task<uint32>; maxConnections(): int32; setMaxConnections(value: int32): void; onConnection(handler: owned<(socket: owned<Socket>) => Task<void>>): origins<EventSubscription, handler>; onListening(handler: owned<() => void>): origins<EventSubscription, handler>; onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>; onClose(handler: owned<() => void>): origins<EventSubscription, handler> }
     export class Socket implements ReadableSource, WritableSink, StreamStage, StreamCompletion { constructor(handle: owned<SocketHandle>); connect(options: ConnectOptions): Task<void>; connect(port: uint32, host: string): Task<void>; connectPath(path: string): Task<void>; read(): Task<uint8[] | null>; readText(): Task<string | null>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; end(data: string): Task<void>; end(data: owned<uint8[]>): Task<void>; close(): void; resetAndDestroy(): void; pause(): void; resume(): void; setNoDelay(noDelay: boolean): void; setKeepAlive(enable: boolean, initialDelay: uint32): void; setTimeout(milliseconds: uint32): void; isConnected(): boolean; isDestroyed(): boolean; remoteAddress(): AddressInfo | null; localAddress(): AddressInfo | null; bytesRead(): int64; bytesWritten(): int64; ref(): void; unref(): void; onConnect(handler: owned<() => Task<void>>): origins<EventSubscription, handler>; onTimeout(handler: owned<() => Task<void>>): origins<EventSubscription, handler>; onDrain(handler: owned<() => Task<void>>): origins<EventSubscription, handler>; onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>; onClose(handler: owned<(hadError: boolean) => void>): origins<EventSubscription, handler>; values(): AsyncSequence<uint8[]>; finished(): Task<void> }
     export function createServer(options: ServerOptions, connectionListener: owned<(socket: owned<Socket>) => Task<void>>): Server;
     export function createServer(options: ServerOptions): Server;
@@ -72,9 +75,6 @@
     export function setDefaultAutoSelectFamily(value: boolean): void;
     export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32;
     export function setDefaultAutoSelectFamilyAttemptTimeout(milliseconds: uint32): void;
-    export function isIP(input: string): int32;
-    export function isIPv4(input: string): boolean;
-    export function isIPv6(input: string): boolean;
 
 ## node:dgram
 

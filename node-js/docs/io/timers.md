@@ -123,7 +123,5 @@ waits for its completion.
 - `contract/cases/timers/ticks.out`, `contract/cases/timers/ticks.ts`
 - `contract/cases/timers/wait.out`, `contract/cases/timers/wait.ts`
 - `contract/cases/timers/nested.out`, `contract/cases/timers/nested.ts`
-- `src/timers/host.js`, `src/timers/host.d.ts`, `src/timers.ts`
-- `src/timers/tokens.ts`
 - `src/timers/promises.ts`
 - `src/timers/wait-host.js`, `src/timers/wait-host.d.ts`, `src/timers/wait.ts`

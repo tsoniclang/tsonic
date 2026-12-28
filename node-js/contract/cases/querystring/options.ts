@@ -1,4 +1,5 @@
-import { QueryString, QueryEntry, ParseOptions, StringifyOptions, parse, stringify } from "node:querystring";
+import { URLSearchParamsEntry } from "js:url";
+import { QueryString, ParseOptions, StringifyOptions, parse, stringify } from "node:querystring";
 import { stdout } from "node:process";
 
 export function main(): void {
@@ -13,11 +14,11 @@ export function main(): void {
 }
 
 function checkConstructorAndEntries(): void {
-    let entries: QueryEntry[] = [];
-    entries.add(new QueryEntry("a", "1"));
-    entries.add(new QueryEntry("b", ""));
-    entries.add(new QueryEntry("a", "2"));
-    entries.add(new QueryEntry("", "blank"));
+    let entries: URLSearchParamsEntry[] = [];
+    entries.add(new URLSearchParamsEntry("a", "1"));
+    entries.add(new URLSearchParamsEntry("b", ""));
+    entries.add(new URLSearchParamsEntry("a", "2"));
+    entries.add(new URLSearchParamsEntry("", "blank"));
     const query = new QueryString(entries);
     if (query.size() !== 3) throw new Error("QueryString.size mismatch");
     const items = query.entries();
@@ -33,11 +34,11 @@ function checkConstructorAndEntries(): void {
 }
 
 function checkLookup(): void {
-    let entries: QueryEntry[] = [];
-    entries.add(new QueryEntry("a", "1"));
-    entries.add(new QueryEntry("b", ""));
-    entries.add(new QueryEntry("a", "2"));
-    entries.add(new QueryEntry("", "blank"));
+    let entries: URLSearchParamsEntry[] = [];
+    entries.add(new URLSearchParamsEntry("a", "1"));
+    entries.add(new URLSearchParamsEntry("b", ""));
+    entries.add(new URLSearchParamsEntry("a", "2"));
+    entries.add(new URLSearchParamsEntry("", "blank"));
     const query = new QueryString(entries);
     if ((query.get("a") ?? "") !== "1") throw new Error("QueryString.get first mismatch");
     if ((query.get("b") ?? "missing") !== "") throw new Error("QueryString.get empty value mismatch");
@@ -58,11 +59,11 @@ function checkLookup(): void {
 }
 
 function checkSerialization(): void {
-    let entries: QueryEntry[] = [];
-    entries.add(new QueryEntry("name", "A B"));
-    entries.add(new QueryEntry("name", "€+"));
-    entries.add(new QueryEntry("empty", ""));
-    entries.add(new QueryEntry("flag", ""));
+    let entries: URLSearchParamsEntry[] = [];
+    entries.add(new URLSearchParamsEntry("name", "A B"));
+    entries.add(new URLSearchParamsEntry("name", "€+"));
+    entries.add(new URLSearchParamsEntry("empty", ""));
+    entries.add(new URLSearchParamsEntry("flag", ""));
     const query = new QueryString(entries);
     if (query.toString() !== "name=A%20B&name=%E2%82%AC%2B&empty=&flag=") throw new Error("QueryString.toString mismatch");
 }
@@ -111,11 +112,11 @@ function checkParseOptions(): void {
 }
 
 function checkStringifyOptions(): void {
-    let entries: QueryEntry[] = [];
-    entries.add(new QueryEntry("name", "A B"));
-    entries.add(new QueryEntry("name", "€+"));
-    entries.add(new QueryEntry("empty", ""));
-    entries.add(new QueryEntry("flag", ""));
+    let entries: URLSearchParamsEntry[] = [];
+    entries.add(new URLSearchParamsEntry("name", "A B"));
+    entries.add(new URLSearchParamsEntry("name", "€+"));
+    entries.add(new URLSearchParamsEntry("empty", ""));
+    entries.add(new URLSearchParamsEntry("flag", ""));
     const query = new QueryString(entries);
     const defaults = new StringifyOptions();
     if (defaults.encodeURIComponent !== null) throw new Error("StringifyOptions.encodeURIComponent default mismatch");

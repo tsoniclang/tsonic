@@ -2,7 +2,7 @@
 
 [Design](design.md)
 
-The declarations below and the [stream and fetch declarations](scope/web.md) make up `js:globals`.
+The declarations below and the [stream and fetch declarations](scope/web.md) list the public `js:` modules.
 
 Outside ASCII, programs cannot rely on identical `TextEncoder.encodeInto().read` counts or `URLSearchParams.sort()` key order across targets. See [platform differences](differences.md).
 
@@ -51,7 +51,6 @@ Outside ASCII, programs cannot rely on identical `TextEncoder.encodeInto().read`
         static log1p(x: float64): float64;
         static random(): float64;
     }
-
     export class Number {
         static readonly EPSILON: float64 = 2.220446049250313e-16;
         static readonly MAX_VALUE: float64 = 1.7976931348623157e308;
@@ -169,49 +168,42 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
         hasRef(): boolean;
         ref(): void;
         unref(): void;
+        isClosed(): boolean;
         cancelled(): boolean;
     }
-
     export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timer;
-
     export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timer;
-
     export function setImmediate(callback: owned<() => void>): Timer;
-
     export function queueMicrotask(callback: owned<() => void>): void;
 
 ## text.ts
 
     export class TextEncoder {
-        constructor();
         readonly encoding: string;
+        constructor();
         encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult;
     }
-
     export class TextEncodeIntoResult {
-        constructor(read: uint32, written: uint32);
         readonly read: uint32;
         readonly written: uint32;
+        constructor(read: uint32, written: uint32);
     }
-
     export class TextDecoderOptions {
-        constructor();
         fatal: boolean | null;
         ignoreBOM: boolean | null;
+        constructor();
     }
-
     export class TextDecodeOptions {
-        constructor();
         stream: boolean | null;
-    }
-
-    export class TextDecoder {
         constructor();
-        constructor(label: string);
-        constructor(label: string, options: TextDecoderOptions);
+    }
+    export class TextDecoder {
         readonly encoding: string;
         readonly fatal: boolean;
         readonly ignoreBOM: boolean;
+        constructor();
+        constructor(label: string);
+        constructor(label: string, options: TextDecoderOptions);
         decode(this: mut<TextDecoder>): string;
         decode(this: mut<TextDecoder>, input: Slice<uint8>): string;
         decode(this: mut<TextDecoder>, input: Slice<uint8>, options: TextDecodeOptions): string;
@@ -219,55 +211,55 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
 
 ## url.ts
 
-    export class URL implements Address {
+    export class URL implements Address, Copyable {
         constructor(input: string);
-        constructor(input: string, base: string);
+        constructor(input: string, base: string | null);
         static canParse(input: string): boolean;
         static canParse(input: string, base: string): boolean;
         static parse(input: string): URL | null;
         static parse(input: string, base: string): URL | null;
         href(): string;
-        setHref(this: mut<URL>, value: string): void;
+        setHref(value: string): void;
         origin(): string;
         protocol(): string;
-        setProtocol(this: mut<URL>, value: string): void;
+        setProtocol(value: string): void;
         username(): string;
-        setUsername(this: mut<URL>, value: string): void;
+        setUsername(value: string): void;
         password(): string;
-        setPassword(this: mut<URL>, value: string): void;
+        setPassword(value: string): void;
         host(): string;
-        setHost(this: mut<URL>, value: string): void;
+        setHost(value: string): void;
         hostname(): string;
-        setHostname(this: mut<URL>, value: string): void;
+        setHostname(value: string): void;
         port(): string;
-        setPort(this: mut<URL>, value: string): void;
+        setPort(value: string): void;
         pathname(): string;
-        setPathname(this: mut<URL>, value: string): void;
+        setPathname(value: string): void;
         search(): string;
-        setSearch(this: mut<URL>, value: string): void;
-        searchParams(this: mut<URL>): mut<URLSearchParams, this>;
+        setSearch(value: string): void;
+        searchParams(): URLSearchParams;
         hash(): string;
-        setHash(this: mut<URL>, value: string): void;
+        setHash(value: string): void;
     }
-
     export class URLSearchParamsEntry implements ImplicitlyCopyable {
-        constructor(name: string, value: string);
         readonly name: string;
         readonly value: string;
+        constructor(name: string, value: string);
     }
-
-    export class URLSearchParams {
+    export class URLSearchParams implements Copyable {
         constructor();
-        constructor(init: string);
+        constructor(init: string | null);
         constructor(init: Slice<URLSearchParamsEntry>);
         constructor(handle: NativeURLSearchParams);
-        append(this: mut<URLSearchParams>, name: string, value: string): void;
-        delete(this: mut<URLSearchParams>, name: string): void;
+        append(name: string, value: string): void;
+        delete(name: string): void;
+        delete(name: string, value: string): void;
         get(name: string): string | null;
         getAll(name: string): string[];
         has(name: string): boolean;
-        set(this: mut<URLSearchParams>, name: string, value: string): void;
-        sort(this: mut<URLSearchParams>): void;
+        has(name: string, value: string): boolean;
+        set(name: string, value: string): void;
+        sort(): void;
         size(): uint32;
         entries(): URLSearchParamsEntry[];
         keys(): string[];
@@ -283,29 +275,33 @@ None. They belong to the language ([design](design.md), section 4).
 ## performance.ts
 
     export class PerformanceEntry implements ImplicitlyCopyable {
-        constructor(name: string, entryType: string, startTime: float64, duration: float64);
         readonly name: string;
         readonly entryType: string;
         readonly startTime: float64;
         readonly duration: float64;
+        readonly detail: string | null;
+        constructor(name: string, entryType: string, startTime: float64, duration: float64);
+        constructor(name: string, entryType: string, startTime: float64, duration: float64, detail: string | null);
     }
     export class PerformanceMarkOptions {
-        constructor();
         startTime: float64 | null;
         detail: string | null;
+        constructor();
     }
     export class PerformanceMeasureOptions {
-        constructor();
+        startMark: string | null;
+        endMark: string | null;
         start: float64 | null;
         end: float64 | null;
         duration: float64 | null;
         detail: string | null;
+        constructor();
     }
     export class PerformanceObserverInit {
-        constructor();
         entryTypes: string[] | null;
         type: string | null;
         buffered: boolean | null;
+        constructor();
     }
     export class PerformanceObserverEntryList {
         constructor(entries: owned<PerformanceEntry[]>);

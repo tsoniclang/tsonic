@@ -1,21 +1,20 @@
+import { URLSearchParamsEntry } from "js:url";
 import { Position } from "lang:text";
 import { ParseOptions, StringifyOptions } from "./querystring/options";
-import { QueryEntry } from "./url/parts";
 
 export { ParseOptions, StringifyOptions } from "./querystring/options";
-export { QueryEntry } from "./url/parts";
 
 export class QueryString {
-    private readonly items: QueryEntry[];
+    private readonly items: URLSearchParamsEntry[];
     private readonly grouped: Map<string, string[]>;
 
-    constructor(entries: Slice<QueryEntry>) {
-        let items: QueryEntry[] = [];
+    constructor(entries: Slice<URLSearchParamsEntry>) {
+        let items: URLSearchParamsEntry[] = [];
         let grouped = new Map<string, string[]>();
         for (const entry of entries) {
             const name = entry.name;
             const value = entry.value;
-            items.add(new QueryEntry(name, value));
+            items.add(new URLSearchParamsEntry(name, value));
             if (grouped.has(name)) {
                 grouped[name].add(value);
             } else {
@@ -59,8 +58,8 @@ export class QueryString {
         return move(result);
     }
 
-    entries(): QueryEntry[] {
-        let result: QueryEntry[] = [];
+    entries(): URLSearchParamsEntry[] {
+        let result: URLSearchParamsEntry[] = [];
         for (const entry of this.items) {
             result.add(copy(entry));
         }
@@ -100,7 +99,7 @@ export function parse(text: string, options: ParseOptions): QueryString {
     const maxKeys = options.maxKeys ?? 1000;
     const decodePercent = options.decodeURIComponent ?? true;
     let count: uint32 = 0;
-    let entries: QueryEntry[] = [];
+    let entries: URLSearchParamsEntry[] = [];
     const end = text.end;
     let pos: Position = text.start;
     while (pos < end) {
@@ -120,7 +119,7 @@ export function parse(text: string, options: ParseOptions): QueryString {
         }
         const name = decodeComponent(keyText, true, decodePercent);
         const value = decodeComponent(valueText, true, decodePercent);
-        entries.add(new QueryEntry(name, value));
+        entries.add(new URLSearchParamsEntry(name, value));
     }
     return new QueryString(entries);
 }

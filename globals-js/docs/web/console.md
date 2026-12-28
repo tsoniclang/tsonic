@@ -72,3 +72,8 @@ default and named timers and the trace prefix with and without a message.
 - `contract/cases/console/operations.err`, `contract/cases/console/operations.out`, `contract/cases/console/operations.ts`
 - `contract/cases/console/timing.out`, `contract/cases/console/timing.ts`
 - `src/console/output.js`, `src/console/output.d.ts`, `src/console.ts`
+- `contract/cases/console/calc.out`, `contract/cases/console/calc.ts`
+- `contract/cases/console/csv.out`, `contract/cases/console/csv.ts`
+- `contract/cases/console/history.out`, `contract/cases/console/history.ts`
+- `contract/cases/console/pipeline.out`, `contract/cases/console/pipeline.ts`
+- `contract/cases/console/repository.out`, `contract/cases/console/repository.ts`

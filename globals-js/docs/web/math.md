@@ -100,3 +100,4 @@ overflow, signed zero.
 - `contract/cases/math/operations.out`, `contract/cases/math/operations.ts`
 - `contract/cases/math/roots-and-rounding.out`, `contract/cases/math/roots-and-rounding.ts`
 - `src/math/operations.js`, `src/math/operations.d.ts`, `src/math.ts`
+- `contract/cases/math/scene.out`, `contract/cases/math/scene.ts`

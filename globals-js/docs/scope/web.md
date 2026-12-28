@@ -331,10 +331,9 @@
 
 ## crypto.ts
 
-    export class crypto {
-        static subtle(): SubtleCrypto;
-    }
-
     export class SubtleCrypto {
         digest(algorithm: string, data: owned<uint8[]>): Task<uint8[]>;
+    }
+    export class crypto {
+        static subtle(): SubtleCrypto;
     }

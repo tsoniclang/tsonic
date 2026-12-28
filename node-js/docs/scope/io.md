@@ -2,75 +2,75 @@
 
 ## node:fs
 
-    export class MakeDirectoryOptions { constructor(); recursive: boolean | null }
-    export class RmOptions { constructor(); force: boolean | null; recursive: boolean | null }
-    export class Stats { constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean); readonly size: int64; readonly mtimeMs: float64; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
-    export function appendFileSync(path: string, data: string): void;
-    export function copyFileSync(from: string, to: string): void;
-    export function existsSync(path: string): boolean;
-    export function lstatSync(path: string): Stats;
-    export function mkdirSync(path: string): void;
-    export function mkdtempSync(prefix: string): string;
-    export function readFileSync(path: string): uint8[];
-    export function readFileSync(path: string, encoding: string): string;
-    export function readdirSync(path: string): string[];          // in no fixed order
-    export function realpathSync(path: string): string;
-    export function renameSync(from: string, to: string): void;
-    export function rmSync(path: string): void;
-    export function rmSync(path: string, options: RmOptions): void;
-    export function statSync(path: string): Stats;
-    export function symlinkSync(target: string, path: string): void;
-    export function unlinkSync(path: string): void;
-    export function writeFileSync(path: string, data: string): void;
-    export function writeFileSync(path: string, data: Slice<uint8>): void;
-    export class Dirent { constructor(name: string, parentPath: string, file: boolean, folder: boolean, link: boolean, fifo: boolean, socket: boolean, blockDevice: boolean, characterDevice: boolean); readonly name: string; readonly parentPath: string; isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean; isFIFO(): boolean; isSocket(): boolean; isBlockDevice(): boolean; isCharacterDevice(): boolean }
-    export class ReadDirectoryOptions { constructor(); recursive: boolean | null }
-    export class ReadDirectoryEntriesOptions { constructor(); recursive: boolean | null }
-    export class OpenOptions { constructor(flags: string); flags: string; mode: uint32 | null }
-    export class CopyOptions { constructor(); recursive: boolean | null; dereference: boolean | null; force: boolean | null; errorOnExist: boolean | null; preserveTimestamps: boolean | null; verbatimSymlinks: boolean | null }
-    export class GlobOptions { constructor(); cwd: string | null; exclude: string[] | null }
-    export class StatFs { constructor(type: int64, bsize: int64, blocks: int64, bfree: int64, bavail: int64, files: int64, ffree: int64); readonly type: int64; readonly bsize: int64; readonly blocks: int64; readonly bfree: int64; readonly bavail: int64; readonly files: int64; readonly ffree: int64 }
-    export class StatOptions { constructor(); throwIfNoEntry: boolean | null }
-    export class constants { static readonly F_OK: uint32 = 0; static readonly R_OK: uint32 = 4; static readonly W_OK: uint32 = 2; static readonly X_OK: uint32 = 1 }
-    export class WatchEvent { constructor(eventType: string, filename: string | null); readonly eventType: string; readonly filename: string | null }
-    export class WatchOptions { constructor(); persistent: boolean | null; recursive: boolean | null }
-    export class StreamOptions { constructor(); flags: string | null; encoding: string | null; start: int64 | null; end: int64 | null; highWaterMark: uint32 | null; autoClose: boolean | null }
-    export class WriteStreamOptions { constructor(); flags: string | null; encoding: string | null; mode: uint32 | null; highWaterMark: uint32 | null; autoClose: boolean | null; start: int64 | null }
-    export class FileHandle { constructor(handle: owned<FileHandleHandle>); readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32; writeSync(data: Slice<uint8>, position: int64 | null): uint32; writeSync(data: string, position: int64 | null): uint32; closeSync(): void; release(this: mut<FileHandle>): void; read(position: int64 | null, length: uint32): Task<uint8[]>; write(data: owned<uint8[]>, position: int64 | null): Task<uint32>; write(data: string, position: int64 | null): Task<uint32>; stat(): Task<Stats>; truncate(length: int64): Task<void>; sync(): Task<void>; close(): Task<void>; isClosed(): boolean }
-    export class FSWatcher { constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>); onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>; close(): void; isClosed(): boolean }
-    export function readdirSync(path: string, options: ReadDirectoryOptions): string[];
-    export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null;
-    export function symlinkSync(target: string, path: string, type: string): void;
-    export function statSync(path: string, options: StatOptions): Stats | null;
-    export function cpSync(from: string, to: string): void;
-    export function cpSync(from: string, to: string, options: CopyOptions): void;
-    export function rmdirSync(path: string): void;
-    export function linkSync(existing: string, path: string): void;
-    export function chownSync(path: string, uid: int32, gid: int32): void;
-    export function lchownSync(path: string, uid: int32, gid: int32): void;
-    export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
-    export function statfsSync(path: string): StatFs;
-    export function opendirSync(path: string): Sequence<Dirent>;
-    export function globSync(pattern: string): string[];
-    export function globSync(pattern: string, options: GlobOptions): string[];
-    export function accessSync(path: string): void;
-    export function accessSync(path: string, mode: uint32): void;
-    export function appendFileSync(path: string, data: Slice<uint8>): void;
-    export function chmodSync(path: string, mode: uint32): void;
+    export class CopyOptions { recursive: boolean | null; dereference: boolean | null; force: boolean | null; errorOnExist: boolean | null; preserveTimestamps: boolean | null; verbatimSymlinks: boolean | null; constructor() }
+    export class GlobOptions { cwd: string | null; exclude: string[] | null; constructor() }
+    export class MakeDirectoryOptions { recursive: boolean | null; constructor() }
+    export class OpenOptions { flags: string; mode: uint32 | null; constructor(flags: string) }
+    export class ReadDirectoryEntriesOptions { recursive: boolean | null; constructor() }
+    export class ReadDirectoryOptions { recursive: boolean | null; constructor() }
+    export class RmOptions { force: boolean | null; recursive: boolean | null; constructor() }
+    export class StatOptions { throwIfNoEntry: boolean | null; constructor() }
+    export class StreamOptions { flags: string | null; encoding: string | null; start: int64 | null; end: int64 | null; highWaterMark: uint32 | null; autoClose: boolean | null; constructor() }
+    export class WatchOptions { persistent: boolean | null; recursive: boolean | null; constructor() }
+    export class WriteStreamOptions { flags: string | null; encoding: string | null; mode: uint32 | null; highWaterMark: uint32 | null; autoClose: boolean | null; start: int64 | null; constructor() }
+    export class Dirent { readonly name: string; readonly parentPath: string; constructor(name: string, parentPath: string, file: boolean, folder: boolean, link: boolean, fifo: boolean, socket: boolean, blockDevice: boolean, characterDevice: boolean); isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean; isFIFO(): boolean; isSocket(): boolean; isBlockDevice(): boolean; isCharacterDevice(): boolean }
+    export class StatFs { readonly type: int64; readonly bsize: int64; readonly blocks: int64; readonly bfree: int64; readonly bavail: int64; readonly files: int64; readonly ffree: int64; constructor(type: int64, bsize: int64, blocks: int64, bfree: int64, bavail: int64, files: int64, ffree: int64) }
+    export class Stats { readonly size: int64; readonly mtimeMs: float64; constructor(size: int64, mtimeMs: float64, file: boolean, folder: boolean, link: boolean); isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }
+    export class WatchEvent { readonly eventType: string; readonly filename: string | null; constructor(eventType: string, filename: string | null) }
     export function createReadStream(path: string): Readable;
     export function createReadStream(path: string, options: StreamOptions): Readable;
     export function createWriteStream(path: string): Writable;
     export function createWriteStream(path: string, options: WriteStreamOptions): Writable;
-    export function lstatSync(path: string, options: StatOptions): Stats | null;
-    export function openSync(path: string): FileHandle;
-    export function openSync(path: string, options: OpenOptions): FileHandle;
-    export function readdirEntriesSync(path: string): Dirent[];
-    export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[];
-    export function readlinkSync(path: string): string;
-    export function truncateSync(path: string, length: int64): void;
-    export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
+    export class FSWatcher { constructor(handle: owned<FSWatcherHandle>, listener: owned<(event: WatchEvent) => void>); onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onChange(listener: owned<(event: WatchEvent) => void>): origins<EventSubscription, listener>; close(): void; isClosed(): boolean }
     export function watch(path: string, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
     export function watch(path: string, options: WatchOptions, listener: owned<(event: WatchEvent) => void>): origins<FSWatcher, listener>;
+    export class constants { static readonly F_OK: uint32 = 0; static readonly R_OK: uint32 = 4; static readonly W_OK: uint32 = 2; static readonly X_OK: uint32 = 1 }
+    export class FileHandle { constructor(handle: owned<FileHandleHandle>); read(position: int64 | null, length: uint32): Task<uint8[]>; write(data: owned<uint8[]>, position: int64 | null): Task<uint32>; write(data: string, position: int64 | null): Task<uint32>; stat(): Task<Stats>; truncate(length: int64): Task<void>; sync(): Task<void>; close(): Task<void>; readSync(buffer: mut<Slice<uint8>>, position: int64 | null): uint32; writeSync(data: Slice<uint8>, position: int64 | null): uint32; writeSync(data: string, position: int64 | null): uint32; closeSync(): void; isClosed(): boolean; release(this: mut<FileHandle>): void }
+    export function accessSync(path: string): void;
+    export function accessSync(path: string, mode: uint32): void;
+    export function appendFileSync(path: string, data: string): void;
+    export function appendFileSync(path: string, data: Slice<uint8>): void;
+    export function chmodSync(path: string, mode: uint32): void;
+    export function chownSync(path: string, uid: int32, gid: int32): void;
+    export function copyFileSync(from: string, to: string): void;
+    export function cpSync(from: string, to: string): void;
+    export function cpSync(from: string, to: string, options: CopyOptions): void;
+    export function existsSync(path: string): boolean;
+    export function globSync(pattern: string): string[];
+    export function globSync(pattern: string, options: GlobOptions): string[];
+    export function lchownSync(path: string, uid: int32, gid: int32): void;
+    export function linkSync(existing: string, path: string): void;
+    export function lstatSync(path: string): Stats;
+    export function lstatSync(path: string, options: StatOptions): Stats | null;
+    export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
+    export function mkdirSync(path: string): void;
+    export function mkdirSync(path: string, options: MakeDirectoryOptions): string | null;
+    export function mkdtempSync(prefix: string): string;
+    export function openSync(path: string): FileHandle;
+    export function openSync(path: string, options: OpenOptions): FileHandle;
+    export function opendirSync(path: string): Sequence<Dirent>;
+    export function readFileSync(path: string): uint8[];
+    export function readFileSync(path: string, encoding: string): string;
+    export function readdirEntriesSync(path: string): Dirent[];
+    export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[];
+    export function readdirSync(path: string): string[];
+    export function readdirSync(path: string, options: ReadDirectoryOptions): string[];
+    export function readlinkSync(path: string): string;
+    export function realpathSync(path: string): string;
+    export function renameSync(from: string, to: string): void;
+    export function rmSync(path: string): void;
+    export function rmSync(path: string, options: RmOptions): void;
+    export function rmdirSync(path: string): void;
+    export function statSync(path: string): Stats;
+    export function statSync(path: string, options: StatOptions): Stats | null;
+    export function statfsSync(path: string): StatFs;
+    export function symlinkSync(target: string, path: string): void;
+    export function symlinkSync(target: string, path: string, type: string): void;
+    export function truncateSync(path: string, length: int64): void;
+    export function unlinkSync(path: string): void;
+    export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void;
+    export function writeFileSync(path: string, data: string): void;
+    export function writeFileSync(path: string, data: Slice<uint8>): void;
 
 ## node:crypto
 
@@ -141,18 +141,12 @@ These are the functions of `node:fs` with `Sync`, with the result as a `Task`. T
 
 ## node:readline
 
-    export class ReadLineOptions { constructor(input: owned<ReadableSource>); input: ReadableSource; output: WritableSink | null; prompt: string | null; terminal: boolean | null; historySize: uint32 | null; removeHistoryDuplicates: boolean | null; crlfDelay: uint32 | null; tabSize: uint32 | null }
-    export class Interface { constructor(handle: owned<InterfaceHandle>); lines(): AsyncSequence<string>; question(query: string, callback: owned<(answer: string) => void>): void; prompt(preserveCursor: boolean): void; prompt(): void; setPrompt(prompt: string): void; getPrompt(): string; write(data: string): void; pause(): void; resume(): void; close(): void; isClosed(): boolean }
-    export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
-    export function createInterface(options: owned<ReadLineOptions>): Interface;
-
-## node:readline/promises
-
+    export class ReadLineOptions { input: ReadableSource; output: WritableSink | null; prompt: string | null; terminal: boolean | null; historySize: uint32 | null; removeHistoryDuplicates: boolean | null; crlfDelay: uint32 | null; tabSize: uint32 | null; constructor(input: owned<ReadableSource>) }
     export class Interface { constructor(handle: owned<InterfaceHandle>); lines(): AsyncSequence<string>; question(query: string): Task<string>; prompt(preserveCursor: boolean): void; prompt(): void; setPrompt(prompt: string): void; getPrompt(): string; write(data: string): void; pause(): void; resume(): void; close(): void; isClosed(): boolean }
     export function createInterface(input: owned<ReadableSource>, output: owned<WritableSink>): Interface;
     export function createInterface(options: owned<ReadLineOptions>): Interface;
 
 ## node:tty
 
-    export function isatty(fd: int32): boolean;
     export class WindowSize implements ImplicitlyCopyable { readonly columns: uint32; readonly rows: uint32; constructor(columns: uint32, rows: uint32) }
+    export function isatty(fd: int32): boolean;

@@ -47,7 +47,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | values | os | Host information and constant records | — | `src`, `src/os` | `src/os.ts` | `docs/host/os.md` | `contract/cases/os` |
 | values | path | Platform, POSIX and Windows paths | — | `src`, `src/path` | `src/path.ts`, `src/path/posix.ts`, `src/path/win32.ts` | `docs/host/path.md` | `contract/cases/path` |
 | values | string_decoder | Incremental decoding of byte chunks | buffer | `src` | `src/string_decoder.ts` | `docs/io/string_decoder.md` | `contract/cases/string_decoder` |
-| delivery | timers | Timer lifetimes and delayed completion | events | `src`, `src/timers` | `src/timers.ts`, `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
+| delivery | timers | Delays and asynchronous ticks | events | `src`, `src/timers` | `src/timers/promises.ts` | `docs/io/timers.md` | `contract/cases/timers` |
 | delivery | events | Subscriptions, waiter notifications and listener failures | — | `src`, `src/events` | `src/events.ts` | `docs/io/events.md` | `contract/cases/events` |
 | delivery | stream | Byte flow, backpressure and stream shutdown | events, string_decoder | `src`, `src/stream`, `src/stream/transform` | `src/stream.ts`, `src/stream/consumers.ts` | `docs/io/stream.md` | `contract/cases/stream` |
 | services | process | Environment, process state and standard streams | events, stream | `src`, `src/process` | `src/process.ts` | `docs/host/process.md` | `contract/cases/process` |
@@ -55,14 +55,14 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | services | worker_threads | Worker lifetime and message transfer | events, process, stream | `src`, `src/worker_threads` | `src/worker_threads.ts` | `docs/host/worker_threads.md` | `contract/cases/worker_threads` |
 | services | tty | Terminal detection and mode queries | process | `src` | `src/tty.ts` | `docs/io/tty.md` | `contract/cases/tty` |
 | services | fs | Files, directories, watchers and open handles | events, stream | `src`, `src/fs` | `src/fs.ts`, `src/fs/promises.ts` | `docs/io/fs.md` | `contract/cases/fs` |
-| services | readline | Line editing, questions and prompt lifetime | events, stream | `src`, `src/readline` | `src/readline.ts`, `src/readline/promises.ts` | `docs/io/readline.md` | `contract/cases/readline` |
+| services | readline | Line editing, questions and prompt lifetime | events, stream | `src`, `src/readline` | `src/readline.ts` | `docs/io/readline.md` | `contract/cases/readline` |
 | services | util | Formatting, parsing and inspection | events, process | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
 | services | console | Console formatting, groups and output | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
-| services | perf_hooks | Performance records, timing and observers | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
+| services | perf_hooks | Loop utilization and delay histograms | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
 | services | crypto | Digests, derivation and random operations | buffer | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | zlib | Compression and decompression | events, stream | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
-| services | url | URL parsing and query parameters | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
-| services | querystring | Legacy query parsing and serialization | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
+| services | url | File, domain, legacy URL and HTTP conversions | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
+| services | querystring | Legacy query parsing and serialization | — | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
 | network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
 | network | dgram | Datagram sockets and multicast | buffer, events, net | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
 | network | http | HTTP requests, responses and servers | events, net, stream, string_decoder | `src`, `src/http`, `src/network` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |

@@ -63,84 +63,77 @@ These are the implemented declarations. [The design](HLD.md) links the module co
 
 ## node:os
 
-    export class CpuInfo { constructor(model: string, speedMhz: uint32, timesUserMs: float64, timesNiceMs: float64, timesSysMs: float64, timesIdleMs: float64, timesIrqMs: float64); readonly model: string; readonly speedMhz: uint32; readonly timesUserMs: float64; readonly timesNiceMs: float64; readonly timesSysMs: float64; readonly timesIdleMs: float64; readonly timesIrqMs: float64 }
-    export class NetworkAddress { constructor(address: string, netmask: string, family: string, mac: string, internal: boolean, scopeId: uint32 | null); readonly address: string; readonly netmask: string; readonly family: string; readonly mac: string; readonly internal: boolean; readonly scopeId: uint32 | null }
-    export class NetworkInterface { constructor(name: string, addresses: owned<NetworkAddress[]>); readonly name: string; readonly addresses: NetworkAddress[] }
-    export class UserInfo { constructor(username: string, uid: int32, gid: int32, shell: string | null, homedir: string); readonly username: string; readonly uid: int32; readonly gid: int32; readonly shell: string | null; readonly homedir: string }
-    export class OsConstants { constructor(signals: owned<Map<string, int32>>, errno: owned<Map<string, int32>>, priority: owned<Map<string, int32>>); readonly signals: Map<string, int32>; readonly errno: Map<string, int32>; readonly priority: Map<string, int32> }
+    export class CpuInfo { readonly model: string; readonly speedMhz: uint32; readonly timesUserMs: float64; readonly timesNiceMs: float64; readonly timesSysMs: float64; readonly timesIdleMs: float64; readonly timesIrqMs: float64; constructor(model: string, speedMhz: uint32, timesUserMs: float64, timesNiceMs: float64, timesSysMs: float64, timesIdleMs: float64, timesIrqMs: float64) }
+    export class NetworkAddress { readonly address: string; readonly netmask: string; readonly family: string; readonly mac: string; readonly internal: boolean; readonly scopeId: uint32 | null; constructor(address: string, netmask: string, family: string, mac: string, internal: boolean, scopeId: uint32 | null) }
+    export class NetworkInterface { readonly name: string; readonly addresses: NetworkAddress[]; constructor(name: string, addresses: owned<NetworkAddress[]>) }
+    export class OsConstants { readonly signals: Map<string, int32>; readonly errno: Map<string, int32>; readonly priority: Map<string, int32>; constructor(signals: owned<Map<string, int32>>, errno: owned<Map<string, int32>>, priority: owned<Map<string, int32>>) }
+    export class UserInfo { readonly username: string; readonly uid: int32; readonly gid: int32; readonly shell: string | null; readonly homedir: string; constructor(username: string, uid: int32, gid: int32, shell: string | null, homedir: string) }
     export function EOL(): string;
-    export function arch(): string;
     export function availableParallelism(): uint32;
+    export function constants(): OsConstants;
     export function cpus(): CpuInfo[];
     export function devNull(): string;
     export function endianness(): string;
     export function freemem(): int64;
     export function getPriority(): int32;
     export function getPriority(pid: int32): int32;
-    export function setPriority(priority: int32): void;
-    export function setPriority(pid: int32, priority: int32): void;
     export function homedir(): string;
     export function hostname(): string;
     export function loadavg(): float64[];
     export function machine(): string;
     export function networkInterfaces(): NetworkInterface[];
-    export function platform(): string;
     export function release(): string;
+    export function setPriority(priority: int32): void;
+    export function setPriority(pid: int32, priority: int32): void;
     export function tmpdir(): string;
     export function totalmem(): int64;
     export function type(): string;
     export function uptime(): float64;
     export function userInfo(): UserInfo;
     export function version(): string;
-    export function constants(): OsConstants;
 
 ## node:assert
 
+    export function doesNotMatch(actual: string, pattern: string): void;
+    export function doesNotMatch(actual: string, pattern: string, message: string | null): void;
+    export function doesNotReject(callback: owned<() => Task<void>>): Task<void>;
+    export function doesNotReject(callback: owned<() => Task<void>>, message: string | null): Task<void>;
+    export function doesNotThrow(callback: () => void): void;
+    export function doesNotThrow(callback: () => void, message: string | null): void;
+    export function fail(): never;
+    export function fail(message: string | null): never;
+    export function ifError(error: string | null): void;
+    export function match(actual: string, pattern: string): void;
+    export function match(actual: string, pattern: string, message: string | null): void;
+    export function notStrictEqual(actual: string, expected: string): void;
+    export function notStrictEqual(actual: string, expected: string, message: string | null): void;
     export function ok(value: boolean): void;
     export function ok(value: boolean, message: string | null): void;
+    export function rejects(callback: owned<() => Task<void>>): Task<void>;
+    export function rejects(callback: owned<() => Task<void>>, message: string | null): Task<void>;
+    export function rejectsCode(callback: owned<() => Task<void>>, code: string): Task<void>;
+    export function rejectsCode(callback: owned<() => Task<void>>, code: string, message: string | null): Task<void>;
     export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
     export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
     export function strictEqual(actual: string, expected: string): void;
     export function strictEqual(actual: string, expected: string, message: string | null): void;
     export function strictEqual(actual: int32, expected: int32): void;
     export function strictEqual(actual: int32, expected: int32, message: string | null): void;
-    export function notStrictEqual(actual: string, expected: string): void;
-    export function notStrictEqual(actual: string, expected: string, message: string | null): void;
-    export function deepStrictEqual(actual: string, expected: string): void;
-    export function deepStrictEqual(actual: string, expected: string, message: string | null): void;
-    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void;
-    export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void;
-    export function match(actual: string, pattern: string): void;
-    export function match(actual: string, pattern: string, message: string | null): void;
-    export function doesNotMatch(actual: string, pattern: string): void;
-    export function doesNotMatch(actual: string, pattern: string, message: string | null): void;
     export function throws(callback: () => void): void;
     export function throws(callback: () => void, message: string | null): void;
     export function throwsCode(callback: () => void, code: string): void;
     export function throwsCode(callback: () => void, code: string, message: string | null): void;
-    export function doesNotThrow(callback: () => void): void;
-    export function doesNotThrow(callback: () => void, message: string | null): void;
-    export function rejects(callback: owned<() => Task<void>>): Task<void>;
-    export function rejects(callback: owned<() => Task<void>>, message: string | null): Task<void>;
-    export function rejectsCode(callback: owned<() => Task<void>>, code: string): Task<void>;
-    export function rejectsCode(callback: owned<() => Task<void>>, code: string, message: string | null): Task<void>;
-    export function doesNotReject(callback: owned<() => Task<void>>): Task<void>;
-    export function doesNotReject(callback: owned<() => Task<void>>, message: string | null): Task<void>;
-    export function fail(): never;
-    export function fail(message: string | null): never;
-    export function ifError(error: string | null): void;
 
 ## node:querystring
 
-    export class QueryEntry implements Copyable { constructor(name: string, value: string); readonly name: string; readonly value: string }
-    export class QueryString { constructor(entries: Slice<QueryEntry>); get(name: string): string | null; getAll(name: string): string[]; has(name: string): boolean; names(): string[]; entries(): QueryEntry[]; size(): uint32; toString(): string }
-    export class ParseOptions { constructor(); maxKeys: uint32 | null; decodeURIComponent: boolean | null }
-    export class StringifyOptions { constructor(); encodeURIComponent: boolean | null }
+    export class ParseOptions { maxKeys: uint32 | null; decodeURIComponent: boolean | null; constructor() }
+    export class StringifyOptions { encodeURIComponent: boolean | null; constructor() }
+    export class QueryString { constructor(entries: Slice<URLSearchParamsEntry>); get(name: string): string | null; getAll(name: string): string[]; has(name: string): boolean; names(): string[]; entries(): URLSearchParamsEntry[]; size(): uint32; toString(): string }
+    export function escape(text: string): string;
     export function parse(text: string): QueryString;
     export function parse(text: string, options: ParseOptions): QueryString;
     export function stringify(query: QueryString): string;
     export function stringify(query: QueryString, options: StringifyOptions): string;
-    export function escape(text: string): string;
     export function unescape(text: string): string;
 
 ## node:string_decoder
@@ -161,10 +154,10 @@ These are the implemented declarations. [The design](HLD.md) links the module co
     export interface WritableSink { write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void }
     export interface StreamCompletion { finished(): Task<void> }
     export interface StreamStage { read(): Task<uint8[] | null>; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void }
-    export class Readable implements ReadableSource, StreamCompletion, Copyable { constructor(source: owned<AsyncSequence<uint8[]>>); constructor(source: owned<ReadableSource>); isDisturbed(): boolean; static from(source: owned<AsyncSequence<uint8[]>>): Readable; static from(source: owned<Sequence<uint8[]>>): Readable; static from(data: owned<uint8[]>): Readable; static from(text: string): Readable; read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; pipe(destination: owned<WritableSink>): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export class Readable implements ReadableSource, StreamCompletion, Copyable { constructor(source: owned<AsyncSequence<uint8[]>>); constructor(source: owned<ReadableSource>); static from(source: owned<AsyncSequence<uint8[]>>): Readable; static from(source: owned<Sequence<uint8[]>>): Readable; static from(data: owned<uint8[]>): Readable; static from(text: string): Readable; read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; pipe(destination: owned<WritableSink>): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean; isDisturbed(): boolean }
     export class Writable implements WritableSink, StreamCompletion, Copyable { constructor(sink: owned<WritableSink>); write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; writableEnded(): boolean; isClosed(): boolean }
     export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>); constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>, completion: Completion); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
-    export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(duplex: owned<Duplex>); constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>); constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
+    export class Transform implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>); constructor(transform: owned<(chunk: owned<uint8[]>) => Task<uint8[]>>, flush: owned<() => Task<uint8[]>>); constructor(duplex: owned<Duplex>); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
     export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable { constructor(); read(): Task<uint8[] | null>; values(): AsyncSequence<uint8[]>; write(data: owned<uint8[]>): Task<void>; write(data: string): Task<void>; end(): Task<void>; finished(): Task<void>; close(): void; isClosed(): boolean }
     export function pipeline(source: owned<ReadableSource>, destination: owned<WritableSink>): Task<void>;
     export function pipeline(source: owned<ReadableSource>, stage: owned<StreamStage>, destination: owned<WritableSink>): Task<void>;
@@ -265,19 +258,18 @@ These are the implemented declarations. [The design](HLD.md) links the module co
 
 ## node:process
 
-    export class WriteStream implements WritableSink, StreamCompletion { constructor(error: boolean); write(text: string): void; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void; isClosed(): boolean; destroyed(): boolean; writableEnded(): boolean; isTTY(): boolean; columns(): uint32 | null; rows(): uint32 | null; getWindowSize(): WindowSize; getColorDepth(): uint32; hasColors(count: uint32): boolean; hasColors(): boolean; clearLine(direction: int32): boolean; clearScreenDown(): boolean; cursorTo(x: int32, y: int32): boolean; cursorTo(x: int32): boolean; moveCursor(dx: int32, dy: int32): boolean; writable(): Writable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onDrain(listener: owned<() => void>): origins<EventSubscription, listener>; onResize(listener: owned<() => void>): origins<EventSubscription, listener>; finished(): Task<void> }
     export class ReadStream implements ReadableSource, StreamCompletion { constructor(handle: owned<ReadStreamHandle>); read(): Task<uint8[] | null>; readText(): Task<string | null>; close(): void; isClosed(): boolean; destroyed(): boolean; isTTY(): boolean; isRaw(): boolean; setRawMode(enabled: boolean): void; readable(): Readable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; values(): AsyncSequence<uint8[]>; finished(): Task<void> }
-    export class WarningOptions { constructor(); type: string | null; code: string | null; detail: string | null }
-    export class ResourceUsage { constructor(userCPUTime: int64, systemCPUTime: int64, maxRSS: int64, sharedMemorySize: int64, unsharedDataSize: int64, unsharedStackSize: int64, minorPageFault: int64, majorPageFault: int64, swappedOut: int64, fsRead: int64, fsWrite: int64, ipcSent: int64, ipcReceived: int64, signalsCount: int64, voluntaryContextSwitches: int64, involuntaryContextSwitches: int64); readonly userCPUTime: int64; readonly systemCPUTime: int64; readonly maxRSS: int64; readonly sharedMemorySize: int64; readonly unsharedDataSize: int64; readonly unsharedStackSize: int64; readonly minorPageFault: int64; readonly majorPageFault: int64; readonly swappedOut: int64; readonly fsRead: int64; readonly fsWrite: int64; readonly ipcSent: int64; readonly ipcReceived: int64; readonly signalsCount: int64; readonly voluntaryContextSwitches: int64; readonly involuntaryContextSwitches: int64 }
-    export class MemoryUsage { constructor(rss: int64, heapTotal: int64, heapUsed: int64, external: int64, arrayBuffers: int64); readonly rss: int64; readonly heapTotal: int64; readonly heapUsed: int64; readonly external: int64; readonly arrayBuffers: int64 }
-    export class CpuUsage { constructor(user: int64, system: int64); readonly user: int64; readonly system: int64 }
+    export class WriteStream implements WritableSink, StreamCompletion { constructor(error: boolean); write(text: string): void; write(data: owned<uint8[]>): Task<void>; end(): Task<void>; close(): void; isClosed(): boolean; destroyed(): boolean; writableEnded(): boolean; isTTY(): boolean; columns(): uint32 | null; rows(): uint32 | null; getWindowSize(): WindowSize; getColorDepth(): uint32; hasColors(count: uint32): boolean; hasColors(): boolean; clearLine(direction: int32): boolean; clearScreenDown(): boolean; cursorTo(x: int32, y: int32): boolean; cursorTo(x: int32): boolean; moveCursor(dx: int32, dy: int32): boolean; writable(): Writable; onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener>; onDrain(listener: owned<() => void>): origins<EventSubscription, listener>; onResize(listener: owned<() => void>): origins<EventSubscription, listener>; finished(): Task<void> }
+    export class WarningOptions { type: string | null; code: string | null; detail: string | null; constructor() }
+    export class ResourceUsage { readonly userCPUTime: int64; readonly systemCPUTime: int64; readonly maxRSS: int64; readonly sharedMemorySize: int64; readonly unsharedDataSize: int64; readonly unsharedStackSize: int64; readonly minorPageFault: int64; readonly majorPageFault: int64; readonly swappedOut: int64; readonly fsRead: int64; readonly fsWrite: int64; readonly ipcSent: int64; readonly ipcReceived: int64; readonly signalsCount: int64; readonly voluntaryContextSwitches: int64; readonly involuntaryContextSwitches: int64; constructor(userCPUTime: int64, systemCPUTime: int64, maxRSS: int64, sharedMemorySize: int64, unsharedDataSize: int64, unsharedStackSize: int64, minorPageFault: int64, majorPageFault: int64, swappedOut: int64, fsRead: int64, fsWrite: int64, ipcSent: int64, ipcReceived: int64, signalsCount: int64, voluntaryContextSwitches: int64, involuntaryContextSwitches: int64) }
+    export class MemoryUsage { readonly rss: int64; readonly heapTotal: int64; readonly heapUsed: int64; readonly external: int64; readonly arrayBuffers: int64; constructor(rss: int64, heapTotal: int64, heapUsed: int64, external: int64, arrayBuffers: int64) }
+    export class CpuUsage { readonly user: int64; readonly system: int64; constructor(user: int64, system: int64) }
     export class ProcessEnv { constructor(handle: owned<ProcessEnvHandle>); get(name: string): string | null; has(name: string): boolean; set(name: string, value: string): void; unset(name: string): void; names(): string[] }
     export function argv(): string[];
     export function execArgv(): string[];
     export function execPath(): string;
     export function cwd(): string;
     export function chdir(directory: string): void;
-    export function env(name: string): string | null;
     export function environment(): ProcessEnv;
     export function exit(code: int32): never;
     export function exitCode(): int32 | null;
@@ -340,26 +332,15 @@ These are the implemented declarations. [The design](HLD.md) links the module co
     export function umask(): uint32;
     export function umask(mask: uint32): uint32;
 
-## node:timers
-
-    export class Timeout { constructor(handle: owned<TimeoutHandle>); close(): void; refresh(): void; ref(): void; unref(): void; hasRef(): boolean; isClosed(): boolean }
-    export class Immediate { constructor(handle: owned<ImmediateHandle>); close(): void; ref(): void; unref(): void; hasRef(): boolean; isClosed(): boolean }
-    export function setTimeout(callback: owned<() => void>, milliseconds: uint32): Timeout;
-    export function setInterval(callback: owned<() => void>, milliseconds: uint32): Timeout;
-    export function setImmediate(callback: owned<() => void>): Immediate;
-    export function clearTimeout(timeout: Timeout): void;
-    export function clearInterval(timeout: Timeout): void;
-    export function clearImmediate(immediate: Immediate): void;
-
 ## node:timers/promises
 
-    export class TimerOptions { constructor(); ref: boolean | null }
-    export function setTimeout(milliseconds: uint32): Task<void>;
-    export function setTimeout(milliseconds: uint32, options: TimerOptions): Task<void>;
+    export class TimerOptions { ref: boolean | null; constructor() }
     export function setImmediate(options: TimerOptions): Task<void>;
     export function setImmediate(): Task<void>;
-    export function setInterval(milliseconds: uint32): AsyncSequence<uint32>;
     export function setInterval(milliseconds: uint32, options: TimerOptions): AsyncSequence<uint32>;
+    export function setInterval(milliseconds: uint32): AsyncSequence<uint32>;
+    export function setTimeout(milliseconds: uint32, options: TimerOptions): Task<void>;
+    export function setTimeout(milliseconds: uint32): Task<void>;
 
 ## Differences from Node that are not in the table of the design
 

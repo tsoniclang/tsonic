@@ -151,14 +151,3 @@ of [the design](../design.md) describes the checks on both targets.
 - No `eval`, `Function`, `Proxy`, `Reflect`, prototype mutation or global
   object mutation.
 - No untyped `Unknown` or open record arguments.
-
-### Files of globals
-
-- `contract/cases/globals/calc.out`, `contract/cases/globals/calc.ts`
-- `contract/cases/globals/csv.out`, `contract/cases/globals/csv.ts`
-- `contract/cases/globals/history.out`, `contract/cases/globals/history.ts`
-- `contract/cases/globals/host-conversions.out`, `contract/cases/globals/host-conversions.ts`
-- `contract/cases/globals/pipeline.out`, `contract/cases/globals/pipeline.ts`
-- `contract/cases/globals/repository.out`, `contract/cases/globals/repository.ts`
-- `contract/cases/globals/scene.out`, `contract/cases/globals/scene.ts`
-- `src/globals.ts`
