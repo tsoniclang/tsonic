@@ -115,6 +115,16 @@ Read part 24 `startsTask` and `uses(constants, externals)` for loop dependencies
 
 ## 6. Closing
 
+The emitted future adapter is in the program crate. Expose
+`task::closing(&Context) -> bool` and `task::close_frame` from
+`runtime/async/task.rs` for that adapter. The first tests the identity
+of the closing waker. The second takes the pinned frame and its value
+release function, polls exactly once with the private closing context,
+and finishes the delivery. Return a failure from the frame or from
+ending a delivered value. Pending on this poll violates the frame
+contract. Keep the waker and `close_context` private to the runtime.
+Check normal wake, nested close and failure of delivery release.
+
 An active owner has a fallible close route. Drive it explicitly. No Drop implementation can return this error. A successful release consumes the handle. A failed release has consumed it too. Prevent a queued wake or a second disposer from polling the completed state.
 
 Serialize delivery, claim and close on this thread. Bind `frame.close` to the active pinned wait. Its first action supplies the Closed outcome to the continuation. Never encode close as a language error or a thread-wide choice of route.
