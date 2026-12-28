@@ -302,6 +302,20 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 
 ## 8. Selection
 
+Use the part 24 selection directly. Borrow its LoanFlow and resolve
+slot numbers through that flow. For each Owned demand of an interface
+delivery, require the table if the concrete value needs release.
+Keep that decision separate from the presence of borrowed deliveries.
+Construct Providers in the function that registers failure adapters and
+operations. Hand the completed request to selection. Project either
+selection error into the JavaScript interface's reason and optional
+choice position. A provider cycle has no choice position.
+
+For a programmatic reader pass the ordered name and facts rows for the
+exact module bytes. Only the reader tests prepare those rows. The command
+and pattern reader take the inline declarations from the shared build.
+
+
 `selection` answers everything that `emit` has to know about other modules. `project` runs the steps and collects the files.
 
 | File | Owns | Excludes |
