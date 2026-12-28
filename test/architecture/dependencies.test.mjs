@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const internal = new Map([["../tsonic", "@tsonic/host"], ["../node-js", "@tsonic/node-js"]]);
+const open = new Set(["@types/node", "undici-types"]);
+const registry = new Set(["typescript", ...open]);
 const fields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const read = async name => JSON.parse(await readFile(new URL("../../" + name, import.meta.url), "utf8"));
 
@@ -15,6 +17,8 @@ function inventory(manifest, lock) {
     function record(name) {
         names.add(name);
         const packageRow = packages["node_modules/" + name];
+        if (registry.has(name) && packageRow?.integrity && !packageRow.hasInstallScript
+            && packageRow.resolved === "https://registry.npmjs.org/" + name + "/-/" + name.split("/").at(-1) + "-" + packageRow.version + ".tgz") return;
         if (!packageRow?.link || internal.get(packageRow.resolved) !== name || packages[packageRow.resolved]?.name !== name) {
             errors.add(name);
         }
@@ -24,7 +28,7 @@ function inventory(manifest, lock) {
         if (path.includes("node_modules/")) {
             const name = path.split("node_modules/").at(-1);
             record(name);
-            if (path !== "node_modules/" + name || !row.link) errors.add(name);
+            if (path !== "node_modules/" + name || (!row.link && !registry.has(name))) errors.add(name);
         } else if (path && internal.get(path) !== row.name) errors.add(path);
         if (path && row.name) record(row.name);
         for (const field of fields) {
@@ -38,9 +42,10 @@ function inventory(manifest, lock) {
     return { names: [...names].sort(), errors: [...errors].sort() };
 }
 
-test("all direct and transitive packages belong to Tsonic", async t => {
+test("all direct and transitive packages meet the JavaScript dependency rules", async t => {
     const { names, errors } = inventory(await read("package.json"), await read("package-lock.json"));
     t.diagnostic(names.join(", "));
+    t.diagnostic("Open declaration entries — " + names.filter(name => open.has(name)).join(", "));
     assert.deepEqual(errors, []);
 });
 
