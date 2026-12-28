@@ -342,7 +342,7 @@ struct _ThreadKey(Movable):
     def current(self) -> Optional[Raw]:
         return external_call["pthread_getspecific", Optional[Raw]](self.key)
 
-    def install(self, at: Raw) -> Bool:
+    def install(self, at: Optional[Raw]) -> Bool:
         return external_call["pthread_setspecific", Int32](self.key, at) == 0
 
 
@@ -365,7 +365,7 @@ def _close(key: Pointer[_ThreadKey, MutUntrackedOrigin], at: Raw):
     var cells = at.unsafe_bitcast[_Registry]()
     cells.unsafe_deinit_pointee()
     cells.unsafe_free()
-    if external_call["pthread_setspecific", Int32](key[].key, Int(0)) != 0:
+    if not key[].install(None):
         abort("Cannot clear thread storage")
 
 
