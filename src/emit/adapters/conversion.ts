@@ -29,6 +29,12 @@ export function optionalLoan(tree: Tree, type: Type): boolean {
 function incoming(tree: mut<Tree>, forms: Forms, value: Id<Expression>, form: string, side: Side): Id<Expression> | null {
     const type = side.type;
     if (form === "direct") return emptyArray(type) ? tree.expressions.add(new Method(value, "into_array")) : value;
+    if (form === "copy") {
+        if (type.name !== "&") return null;
+        const child = type.inner;
+        const read = child !== null && emptyArray(tree.types.at(child)) ? tree.expressions.add(new Method(value, "as_array")) : value;
+        return tree.expressions.add(new Adapt(read, "copy"));
+    }
     const target = type.inner;
     if (target !== null && (type.name === "&" || type.name === "&mut") && emptyArray(tree.types.at(target))) {
         if (form === "&") return tree.expressions.add(new Method(value, "as_array"));

@@ -33,7 +33,7 @@ export function plainRecord(doc: Document, homes: Homes, inner: uint32): boolean
     return true;
 }
 
-function plainField(doc: Document, homes: Homes, type: uint32): boolean {
+export function plainField(doc: Document, homes: Homes, type: uint32): boolean {
     const j: borrow<Json> = doc.json;
     const row = j.first(type);
     const kind = j.key(row);

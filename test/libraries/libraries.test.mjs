@@ -338,7 +338,7 @@ function checkConversions(reader: mut<Reader>): void {
                 !item.link.path.endsWith(" as std::string::ToString>::to_string")) throw new Error("Display");
             count += 1;
         }
-        if (item.name === "from" && item.owner.endsWith("::Ipv6Addr") && item.text.contains("uint8[16]")) octets = true;
+        if (item.name === "from" && item.owner.endsWith("::Ipv6Addr") && item.link.inputs[0] === "uint8[16]" && item.link.conversions[0] === "copy") octets = true;
     }
     for (const omission of net.omissions) {
         if (!omission.owner.endsWith("::Ipv6Addr") || omission.name !== "from") continue;
@@ -399,6 +399,10 @@ export function main(): void {
             const expected = item.pointer ? "raw-const" : "raw-read";
             if (item.link.conversions[0] !== expected || facts.has("writes=replace")) throw new Error("raw read");
             if (item.pointer && !item.id.endsWith("#address.0")) throw new Error("address overload identity");
+        }
+        if (item.name === "numbers") {
+            if (item.link.inputs[0] !== "int32[3]" || item.link.conversions[0] !== "copy") throw new Error("plain fixed input");
+            for (const fact of item.facts) if (fact.name === "keeps") throw new Error("array ownership");
         }
         if (item.name === "Named") checkClass(reader, item);
         if (item.name === "take") { checkGeneric(lib, item); }
