@@ -91,7 +91,10 @@ second error slot or an imported ambient last error cannot supply the proof.
   cannot express an arbitrary parent.
 * Change mode through UnixFileMode constructed from the checked integral
   representation. For a referent set UTC access time then UTC write time
-  using DateTime ticks from UnixEpoch. Precision is 100 ns. The first
+  using DateTime ticks from UnixEpoch. Each time is a signed int64 second
+  and a normalized int64 nanosecond part. Convert the seconds exactly,
+  then add the fractional ticks by integer division. Reject a fraction
+  outside 0 through 999999999. Precision is 100 ns. The first
   change may remain if the second fails. A link itself needs selected
   no-follow support. Never silently change its referent.
 * FileSystemWatcher receives a directory and optional basename. Pair a
@@ -145,8 +148,10 @@ Process handles on both exits. Acquire no privilege to read a metric.
   process. Use Environment.ProcessorCount for available parallelism and
   TickCount64 for uptime in seconds. Use kernel information for exact
   release and version strings. On Linux read kernel text, memory and load
-  counters in procfs. Parse checked, bounded fields, convert KiB once and
-  use common:process/memory for cgroup membership and ancestor limits.
+  counters in procfs. Pass them to the common process parser and use
+  common:process/memory for cgroup membership and ancestor limits.
+  Shared process code owns worker greeting, error and signal tables, and
+  CPU and interface page types.
   Preserve the distinct finite-zero and unlimited cases.
 * Write a complete UTF-8 sequence to the selected standard stream through
   Console.OpenStandardOutput or OpenStandardError. Close only the acquired
