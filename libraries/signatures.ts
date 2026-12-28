@@ -206,6 +206,7 @@ export function lockInput(identity: string, payload: owned<Form>): Form {
     }
     const label = identity === "tsonic_runtime::mutex::Mutex" ? "Mutex" : "Guard";
     payload.text = label + "<" + payload.text + ">";
+    payload.binder = "";
     payload.copy = false;
     payload.conversion = "direct";
     return move(payload);

@@ -14,7 +14,7 @@ import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { constantAccess, type Link, type Links } from "../../selection/links.js";
-import { externalName, externalWalk } from "../../selection/names.js";
+import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import { Callback, Indirect, Converted, Completion, type Expression, Foreign, ForeignName, Launch, NativeResult, Variable } from "../../tree/expression.js";
@@ -162,7 +162,7 @@ function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<E
     args.append(tree.expressions.add(new Variable(token)));
     const callee = tree.expressions.add(new Variable(callback));
     const values = tree.expressions.run(args);
-    let invoke = new Indirect(callee, values, !form.plain);
+    let invoke = new Indirect(callee, values, form.plain ? null : true);
     invoke.form = form;
     const result = tree.expressions.add(invoke);
     const bindings = tree.bindings.run(names);
@@ -209,6 +209,7 @@ function argumentsOf(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
         const bound = external.rules.input(i).bound;
         if (bound !== null && bound.same(boundFresh)) {
             const form = forms.layout.arrow(program, input.type);
+            tree.usage.invoke(arrowPath(input.type));
             argumentsList.append(fresh(tree, variable, form));
             continue;
         }

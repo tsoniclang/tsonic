@@ -23,7 +23,7 @@ impl<'env> Job<'env> {
 }
 
 impl crate::TryRelease for Job<'_> {
-    fn try_release(self) -> Outcome { self.0(false) }
+    fn try_release(self) -> Outcome { (self.0)(false) }
 }
 
 impl crate::Release for Job<'_> {

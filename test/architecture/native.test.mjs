@@ -8,6 +8,8 @@ const shared = new URL("../test/architecture/native-files.mjs", import.meta.reso
 const { checkNativeFiles } = await import(shared.href);
 
 const approved = [
+    ["runtime/sharing/scope.rs", 79, "ff1f4c127f15ecb940eaef3c02f0e0e7b86e5d08a208701336b2bea482951ee5",
+        "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins."],
     ["runtime/numbers/number.rs", 96, "f9fffd7faa10227e79708c6a7b94c4e6733193c151f9223630c2a73894b32254",
         "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds."],
     ["runtime/numbers/number_text.rs", 340, "6163490b7fe2686fef2a244fe5ef587cf331824fbba3d58d584f1d9fefe454d4",
@@ -18,8 +20,6 @@ const approved = [
         "LLD 2 §14. Core A-2536 approves full unsigned values and exact numeric recovery."],
     ["runtime/lib.rs", 104, "d9ec5625cd437400367cfe9d5292532bf67b75802f1f1786bdd838bdb31b90eb",
         "LLD 2 §14. Core A-2536 approves the scoped worker module beside the mutex."],
-    ["runtime/sharing/scope.rs", 79, "dc2f02e23a5e5cce2c315cba1f0eaad1fdb99260e03686e17db305bd75c36265",
-        "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins."],
     ["runtime/sharing/shared.rs", 196, "bc24b57f8a713f6b0b59708bcbfef469a54b8c7b67fe37b170db814bdf89c139",
         "LLD 2 §14. Core A-2536 approves typed thread slots with reverse retirement."],
     ["runtime/sharing/mutex.rs", 137, "a8e8744e7737d1061323fe59efb2db4bd796e3adbc204aa155dd1fe3a49e0da3",
