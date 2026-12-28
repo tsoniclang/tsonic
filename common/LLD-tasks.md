@@ -41,6 +41,13 @@ name nor a same-named native file grants authority.
 | `thread.join` | `Thread.join` | Owned receiver, no arguments. Return its type argument or raise the worker failure. Consume the receiver either way. |
 | `task.spawn` | `pooled` | Same job and result parameter as dedicated start. Returns Task of that parameter. Start, delivery and close are fallible. |
 
+The four external Thread declarations import `Unsafe` from
+`lang:unsafe` and implement `Unsafe<Sendable>`. This is a platform
+claim about the unique join right. A worker keeps its own independent
+share until publication. Give no concurrent access claim. The class
+declaration supplies the capability, and the runtime rules describe
+the owner and its operations.
+
 The selected `platform:threads` supplies the handle and its two dedicated
 operations. `common:threads` re-exports those bindings unchanged and
 declares the pool operation once. The Rust reaper uses that same
