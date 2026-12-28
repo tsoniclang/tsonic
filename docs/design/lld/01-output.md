@@ -147,7 +147,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           call.ts               calls: inputs, conventions, results
           closure.ts            function values and calls of them
           compute.ts            arithmetic, comparisons and tests as an operation
-          element.ts            select one checked host element at its bound and keep its reference
+          element.ts            check one bound at its source operation before the projection
           list.ts               operations of lists and slices
           map.ts                operations of maps and sets
           parts.ts              taking a record, an array or a list apart

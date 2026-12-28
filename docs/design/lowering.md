@@ -104,7 +104,7 @@ Use the resulting pair of read and change requirements at the declaration and ev
 
 ## 7. Checked collection access and presence (7, 8, 11, 12, 22, 25)
 
-A source bound runs at its operation, before any later operand. Use its published check with the build mode. An ordinary access is a Mojo subscript of the saved owner and index, including a proof of range and a device access conditional on a successful device check. A fixed array index outside its static extent must not produce a compile-time error in an untaken arm. Use a runtime integer operand for this case. Do not evaluate the index twice. A selected place from the bound or the current item of the round needs no second projection.
+A source bound runs at its operation, before any later operand. Use its published check with the build mode. An ordinary access is a Mojo subscript of the saved owner and index, including a proof of range and a device access conditional on a successful device check. A fixed array index outside its static extent must not produce a compile-time error in an untaken arm. Use a runtime integer operand for this case. Do not evaluate the index twice. A current item of the round needs no second projection.
 
 Only a linked `Bound` with explicit acknowledgement in an ordinary build permits the dedicated element helper in `collections/slice.mojo`. The caller promises that this exact saved index is in the view. The helper changes no origin or access and returns just that element. Test builds retain the bound and use the ordinary subscript. The inventory admits the one annotated body only. Check an acknowledged access followed by an ordinary one, and both under test mode.
 
@@ -171,3 +171,9 @@ The table gives the operation that prevents simple substitution and identifies t
 | `text/position.mojo` | Check that a position belongs to this text before using its byte boundary. A bare index does not establish that. |
 | `text/text.mojo` | Preserve scalar ordering, selected Unicode version and failure sites. Use direct string calls and move pure missing transformations to ets. |
 | `text/unicode.mojo` | Generated Unicode 17 data pins the lookup version. Count data lines separately from handwritten code. |
+
+## 10. A checked index does not create a pointer (7, 11, 22)
+
+An ordinary bound has two saved operands, index and length. Run the source check at that operation. Emit the native subscript only at the read, write, move or loan of the element. Use the original index slot. The bound has no other result. On device keep the published condition and guard the actual access. An acknowledged access follows section 7.
+
+Do not inspect the following operation to construct an address at the check. A scalar read needs neither a pointer variable nor a type parameter for its lifetime. If a later call actually borrows the element, use its place and the original owner. Follow a local reference binding back to that owner for assignment order. There is no auxiliary table of checked pointers. Test neighboring accesses with different acknowledgement, index expressions that count calls, a handler, a store whose right operand can fail and an access into a fixed array.
