@@ -57,7 +57,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | P3 | Tsonic package versions belong in `package.json` for every target. Platform dependencies belong in `package.json`, `.csproj`, `pixi.toml` or `Cargo.toml` as appropriate. Keep versions out of source files and `tsonic.json`. |
 | P4 | `name.<target>.ts` belongs to a target if `<target>` is in the list. Any other name with a point, such as `name.test.ts`, is an ordinary module. |
 | P5 | The project files of the platforms stand in the root of the package, and each tool reads its own. `tsonic build` writes its generated files only in the selected output directory. The user owns every platform project file. |
-| P6 | A library for several targets shares its Tsonic modules and rules across them. A common module may declare operations with one native implementation for each target. Each target checks the implementation it uses and reports a missing implementation at the declaration. Only an application or a library for one target can have a target-specific Tsonic source file. |
+| P6 | Applications and libraries use the same file selection for each listed target (§4). A library for several targets may supply a file for one of them. Its exports must match the shared form where present (LINK08). The same restrictions on imports of a target-only module apply (LINK09). A shared declaration may have a native implementation per target. Each target checks its implementation and reports a missing one at the declaration. |
 
 **Configuration.** `tsonic.json` in the root of the package. Everything has a default, and the project can change it:
 
@@ -430,7 +430,7 @@ A target accepts every form of name that is natural on its platform (N4), except
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; a shared library can implement its declarations in each native language; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-Applications and libraries for one target may use target-specific Tsonic files. P6 permits native implementations beside the shared modules of a library for several targets.
+A package can vary a Tsonic implementation per target while keeping one checked module identity and public form. It may also supply native implementations of shared declarations under P6.
 
 ## 11. The first build
 

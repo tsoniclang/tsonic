@@ -62,7 +62,6 @@ If `checkSource` throws or the target reports a compiler defect with `output.fai
     src/main.ts:3:5 BIND04 "x" No value with this name is visible here.
       related src/text.ts:1:1
     tsonic.json:4:17 SET03 output must be a folder inside of the package.
-    src/words.js.ts FILE02 The library is made for several targets and has a file for one of them.
 
 A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. **Reason:** a message is the same on every platform, and the protocol between editors and compilers counts in UTF-16 by default. Then come the code, the details of the finding and one sentence. A type in the details is written as the source writes it, for example `expected Metres found Feet`, and a token as it stands there. If two types are written alike, a sentence says that they are two. The sentence belongs to the code. If the frontend knows more about the case, its reason follows as a second sentence, which says what to write there. The part that finds the mistake makes the reason from what it has decided, never from the spelling of a name. For the syntax it is the token at a place where the grammar asks for another one. The order is that of the frontend, or that of the places in a file of settings.
 
@@ -78,7 +77,6 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | SET02 | a field that is not known, or one that is there twice |
 | SET03 | a field that is missing or has a wrong value |
 | FILE01 | the package is not made for this target |
-| FILE02 | a library for several targets has a Tsonic source file for just one of them (P6) |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
 | FILE05 | a private provider required by the installed backend cannot be resolved (section 6) |
@@ -135,7 +133,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
-| `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package, FILE02 | library names |
+| `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package | library names |
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings, rules, interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
@@ -277,7 +275,7 @@ The package of the command is the instance `project`. One round answers every op
 
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
-- **A library for several targets** uses shared Tsonic modules and rules (P6). A target-specific Tsonic file gives FILE02. Each backend checks the corresponding native implementation during emission.
+- **File selection.** Apply [part 13 §4](13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Each backend checks the corresponding native implementation during emission.
 - **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic package folders whose modules were reached. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
