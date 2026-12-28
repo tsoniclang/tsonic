@@ -595,3 +595,19 @@ stays absent. A detail read returns an owned value and leaves the error
 live. Keep the text constructor separate from native conversion. Both
 use the original throw route and the original cleanup order. Guard
 against throwing getters and malformed text at the JavaScript boundary.
+
+### Place of an error
+
+Take the place from the writer's current source mark, with the file,
+one-based line and column. In a generated adapter without a mark, use
+its module path. Pass this string when converting a native throw,
+catching a library failure or receiving an Error from a library.
+Use it also when constructing a new program Error. Conversion of an
+existing program error preserves its original place. Checked operations
+which already supply a span retain that span. No stack parsing.
+
+Use the TypeScript reader's existing Error result conversion for Node
+declarations. JavaScript does not grant nominal nativeError identity
+based on a structural type. A checked native throw, when supplied, uses
+the same conversion. Exercise code, message and detail ownership on a
+real Node failure and on an object with throwing getters.
