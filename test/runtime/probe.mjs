@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 
 export function run(files, source, replacements = {}) {
     const cwd = mkdtempSync(join(tmpdir(), "csharp runtime "));
@@ -15,7 +15,7 @@ internal static partial class M0 {
         for (const path of ["text/Text.cs", "text/Boundary.cs"]) all.add(path);
     }
     for (const name of all) {
-        let text = readFileSync("src/runtime/" + name, "utf8");
+        let text = readFileSync(isAbsolute(name) ? name : "src/runtime/" + name, "utf8");
         if (Object.hasOwn(replacements, name)) {
             const [from, to] = replacements[name];
             if (text.split(from).length !== 2) throw new Error("Expected one probe replacement in " + name);
