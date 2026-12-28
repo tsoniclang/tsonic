@@ -1,10 +1,11 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/e617eca3a/spec/current/lld/program/writers.md)
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/bedc7bece/spec/current/lld/program/writers.md)
 and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
 it switches. The two producers never have discretion over the same call.
-SA supplies isolated rows. S1 connects Call and Selection. S7 supplies the
-closed carrier query. A carrier name cannot substitute for that query.
+Use program.types.carrier(id) for both the type of a value and the
+carrier of a machine call. Consult the row even for a noncarrier place
+with a narrowed outgoing view. A name cannot substitute for that query.
 
 ## Input and ownership
 
@@ -116,6 +117,37 @@ reading. Unknown supplies no evidence. None records an explicit absence of a
 condition. Required records an obligation without prose. Stated keeps either
 the minimum bound or the nonempty residual text. Never infer thread, failure,
 reentry or caller executor facts from a condition.
+
+## Closed selection and instruction dispatch
+
+Use one selection for entry, ordinary calls, callback signatures and
+cleanup. Read needsExecutor on a body number, needsExecutorValue on the
+closed callable type, needsExecutorRequirement on the requirement id and
+needsExecutorRelease on the owner type. Use the same release answer to
+choose stepped cleanup and its signature. The selected driver executor
+is the type of the hidden loan. The selected wrapper owns creation. Do
+not create a second loop or call main again. Fresh job inputs arrive
+already wrapped. A receiver input invokes its supplied body with the
+receiver as executor. Use the operand index including the receiver.
+
+Read the carrier once for each closed machine instruction. Use the
+ordinary value type cache when constructing it. Slots and words have
+only a native end. Take an interior payload out before its planned end,
+including during stepped cleanup. A list of cells follows the same
+element order as a list of the payloads. The selected clone is an
+ordinary direct call. Its user effects and failure route apply per item.
+
+Compare exchange uses the two order parameters of Mojo 1.3.0. Its
+std.atomic implementation passes them separately to cmpxchg. For the
+part 26 §6 matrix use both unchanged. Where a load order would exceed
+the success read, use the least stronger success order required by the
+platform, preserving release. Never change an invalid shared instruction
+into a valid one. The shared checker owns admission of order pairs.
+
+Keep previous provider code only for classes still awaiting a paired
+measurement within the 1.10 ceiling. These paths use the previous rows
+and their runtime loop. They cannot select an action for a MachineTarget
+or supply a second driver for a selected start.
 
 ## Retirement when the shared producer switches
 
