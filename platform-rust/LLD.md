@@ -538,7 +538,7 @@ through system/host.linux(). A Darwin observation on Linux fails.
   copy. Save the original only after a successful enable. Restore it on
   disable and shutdown. A failed restore keeps the saved attributes.
 * A signal subscription must restore the old disposition on endpoint
-  retirement. Its endpoint payload is still under review.
+  retirement. See §S4 for ownership and delivery.
 * In system/context.ts accept only an inherited, open Unix stream
   above the standard streams. Verify the actual parent and its peer
   PID with SO_PEERCRED on Linux or LOCAL_PEERPID on Darwin. Check the
@@ -602,3 +602,38 @@ and a zero linger duration are intentional. Keep structural literals
 for Tsonic records. Check normalized negative timestamps, empty vectors,
 IPv4 and IPv6 memberships, the nonblocking watch timeout and failed
 resource queries. Other native classes require their own justification.
+
+## S4. Signal subscriptions
+
+The sole handwritten module is `platform-rust/src/signal.rs`. Its two
+crate functions install and restore a disposition. The C handler can
+interrupt any thread. Save and restore errno. Use a checked slot lookup,
+an acquire load and one nonblocking one-byte write. Never allocate, lock,
+retry, unwind or enter generated code in the handler. Use SA_RESTART,
+SA_ONSTACK and a full handler mask. Publish the writer with release
+ordering before sigaction. A failed syscall returns its OS error.
+
+In process.ts validate 0 < number < 128 before indexing or calling
+install. The OS rejects uncatchable numbers. In process/signals.ts
+serialize registration with a process-wide OnceLock and mutex. Keep
+one slot per number. Create its pipe on first use. Keep both ends
+nonblocking, close-on-exec and live until process exit. No write can
+reach a recycled descriptor. Reject a second owner with EBUSY. Use
+descriptor/duplicate.ts for the same close-on-exec duplicate as child
+launch. Drain the duplicate to WouldBlock, retrying interruptions.
+Only then install. Record ownership only on success.
+
+The endpoint adopts File or SignalSource. A signal lease borrows the
+source's duplicate. Close cancels readiness and blocks new acquisitions
+as in §7. Hold the source through all outstanding claims. Only its last
+release restores the previous disposition and frees the slot, in that
+order, under the same lock. A restoration error propagates and leaves
+the slot busy. The permanent reader is never offered as an endpoint.
+
+A full pipe already contains a wake. Repeated notifications can coalesce.
+A handler entered before restoration can finish after the next drain
+and wake a later subscription to the same signal. Check invalid numbers,
+two distinct signals, duplicate ownership, last release with a live read,
+immediate reuse, concurrent delivery, saturation and restoration failure
+in isolated children. Crate projection, endpoint payload binding and
+Darwin execution still require integration checks.
