@@ -1049,3 +1049,42 @@ export function main(): void {
     assert.match(app.errors, app.out.endsWith("21\n") ? /second end/ : /first end/);
     assert.doesNotMatch(app.errors, /incoming|unexpected end/);
 });
+
+test("explicit Mojo files keep their directory, overload and acknowledgement through re-export", () => {
+    const at = placed("explicit-mojo", "test/command/hello", []);
+    const src = join(at, "src");
+    for (const [dir, module] of [["a", "numbers"], ["b", "text"]]) {
+        mkdirSync(join(src, dir));
+        cpSync(join("test/libraries/acme", module + ".mojo"), join(src, dir, "unit.mojo"));
+    }
+    writeFileSync(join(src, "a/public.ts"), 'export { flip as inverted } from "./unit.mojo";\n');
+    const entry = join(src, "main.ts");
+    const main = `
+import { inverted } from "./a/public";
+import { flip, half } from "./a/unit.mojo";
+import { repeat } from "./b/unit.mojo";
+export function main(): void {
+    if (unsafe(() => inverted(true))) throw new Error("re-export");
+    if (!unsafe(() => flip(false))) throw new Error("direct");
+    if (unsafe(() => half(8.0)) !== 4.0) throw new Error("overload");
+    if (unsafe(() => repeat("a")) !== "aa") throw new Error("owner");
+}
+`;
+    writeFileSync(entry, main);
+    const result = builtBy(at);
+    assert.equal(result.code, 0, result.errors);
+    for (const dir of ["a", "b"]) assert.ok(existsSync(join(at, "out/mojo/tsonic_sources/p0", dir, "unit.mojo")));
+    writeFileSync(entry, main.replace("unsafe(() => inverted(true))", "inverted(true)"));
+    const denied = run(at, "check");
+    assert.notEqual(denied.code, 0);
+    assert.match(denied.errors, /UNSAFE01/);
+    writeFileSync(entry, 'import { many } from "./a/unit.mojo";\nexport function main(): void { unsafe(() => many(1)); }\n');
+    const missing = run(at, "check");
+    assert.notEqual(missing.code, 0);
+    assert.match(missing.errors, /variadic|variable number|variadic input|many/i);
+    cpSync(entry, join(src, "b/unit.mojo"));
+    writeFileSync(entry, main);
+    const broken = run(at, "check");
+    assert.notEqual(broken.code, 0);
+    assert.match(broken.errors, /Mojo cannot read .*b\/unit\.mojo/);
+});

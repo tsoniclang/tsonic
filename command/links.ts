@@ -119,7 +119,7 @@ class NativePackage {
         this.failure = null;
         if (!existsSync(join(folder, "__init__.mojo"))) return;
         try {
-            this.modules = documentOf(project, folder, runtime(), true);
+            this.modules = documentOf(project, folder, runtime(), true, "");
         } catch (error) {
             this.failure = error.message;
         }

@@ -64,6 +64,12 @@ export class Mojo implements Target {
         const modules = moduleLinks(program, declarations, this.reader, output);
         if (output.refusals.count > 0) return;
         for (const path of this.reader.inputs) output.uses(path);
+        for (const root of this.reader.roots) {
+            if (plan.nativeFolder(root.key) !== root.value.path) {
+                return output.refuse("MOJO_LINK", `The source root for ${root.key} differs from its provider folder`);
+            }
+            output.link(root.value.name.split(".").join("/"), root.key);
+        }
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) select(program, entry, options, output);

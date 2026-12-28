@@ -2,12 +2,18 @@
 // Not here: reading a package (`libraries/describe`).
 // Design: LLD 07 section 4, LLD 06 section 6.
 import { Answer, OmittedInput } from "@command/project/answer";
-import { Question } from "@command/project/question";
+import { Question, Use } from "@command/project/question";
 import { DescribedFunction, DescribedHandle, DescribedModule, DescribedOmission, Descriptions, NotFound, Reader } from "../libraries/describe";
 import { requirements } from "../libraries/requirements";
 import { has } from "../libraries/homes";
 import { pinned } from "../libraries/standard";
 import { version } from "../libraries/tool";
+
+// Installed modules are common to the environment. Source imports are
+// local to one installation, even when the canonical specifiers agree.
+function request(use: Use): string {
+    return use.source === null ? use.specifier : `${use.instance}/${use.specifier}`;
+}
 
 // One environment has one version of each package, so a module is read once for all packages that import it.
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): Descriptions | null {
@@ -24,36 +30,39 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         answer.refuse("MOJO_DEPENDENCY", `Native requirements: https://tsonic.org/handbook/mojo/build/\n${problem}`);
         return null;
     }
-    let specifiers: string[] = [];
+    let requests: uint32[] = [];
     let names = new Map<string, string[]>();
-    for (const use of question.uses) {
-        if (!names.has(use.specifier)) {
-            names.set(use.specifier, []);
-            specifiers.add(use.specifier);
+    for (let row: uint32 = 0; row < question.uses.count; row += 1) {
+        const use: borrow<Use> = question.uses[row];
+        const key = request(use);
+        if (!names.has(key)) {
+            names.set(key, []);
+            requests.add(row);
         }
-        for (const name of use.names) if (!has(names[use.specifier], name)) names[use.specifier].add(name);
+        for (const name of use.names) if (!has(names[key], name)) names[key].add(name);
     }
     let instances = new Map<string, string>();
     let missing = new Map<string, string>();
-    for (const specifier of specifiers) {
-        const found = rows.read(specifier, names[specifier], reader);
-        if (is<NotFound>(found)) {
-            missing.set(specifier, found.reason);
-            continue;
-        }
-        instances.set(specifier, found);
+    for (const index of requests) {
+        const use: borrow<Use> = question.uses[index];
+        const key = request(use);
+        const source = use.source;
+        const found = source === null ? rows.read(use.specifier, names[key], reader)
+            : rows.source(use.instance, use.specifier, source, names[key], reader);
+        if (is<NotFound>(found)) missing.set(key, found.reason);
+        else instances.set(key, found);
     }
     for (const entry of rows.modules) module(entry.value, answer);
     for (let row: uint32 = 0; row < question.uses.count; row += 1) {
-        const specifier = question.uses[row].specifier;
-        if (instances.has(specifier)) answer.found(row, instances[specifier], specifier);
-        else answer.missing(row, missing[specifier]);
+        const key = request(question.uses[row]);
+        if (instances.has(key)) answer.found(row, instances[key], question.uses[row].specifier);
+        else answer.missing(row, missing[key]);
     }
     return move(rows);
 }
 
 function module(row: DescribedModule, answer: mut<Answer>): void {
-    answer.module(row.instance, row.module, row.module, row.identity.content);
+    answer.module(row.instance, row.specifier, row.module, row.identity.content);
     for (const entry of row.handles) {
         const handle: borrow<DescribedHandle> = entry.value;
         const id = handle.link.id;

@@ -1,14 +1,15 @@
 // The description of the names that a program imports from Mojo packages, and what is left out with its reason.
 // Not here: the calls of the shared command (`command/describe`), what one overload is in Tsonic (`overloads`).
 // Design: LLD 06 sections 4 to 6 and 14.
+import { dirname } from "node:path";
 import { DocFunction, DocModule, DocStruct, documentOf } from "./document";
 import { find, Installation } from "./find";
 import { Omission } from "./forms";
-import { freeName, functionId } from "./homes";
+import { freeName, functionId, modulePath } from "./homes";
 import { Before, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts } from "./overloads";
 import { needsNothing, pinned, scalarCast } from "./standard";
-import { contentOf, searched } from "./tool";
+import { contentOf, runtime, searched } from "./tool";
 
 // A function: its text in Tsonic, whether it can fail, which inputs it changes, and what a program has to acknowledge, or `null`.
 export class Resolved implements ImplicitlyCopyable {
@@ -102,6 +103,7 @@ export class DescribedHandle {
 export class DescribedModule {
     readonly instance: string;
     readonly module: string;
+    readonly specifier: string;
     readonly identity: PackageIdentity;
     // The first declaration names a whole overload group for a forwarding module.
     first: Map<string, string>;
@@ -110,7 +112,8 @@ export class DescribedModule {
     functions: DescribedFunction[];
     omissions: DescribedOmission[];
 
-    constructor(instance: string, module: string, identity: PackageIdentity) {
+    constructor(instance: string, module: string, identity: PackageIdentity, source: string) {
+        this.specifier = source.isEmpty ? module : source;
         this.instance = instance;
         this.module = module;
         this.identity = identity;
@@ -200,7 +203,19 @@ function condition(module: string, row: DocFunction, version: string): string {
         + "only memory that it may use, that the library keeps no input after it has returned, and that its result can be released at any later time.";
 }
 
+// §2.1. A checked source tree keeps its Mojo directory layout in the build.
+export class SourceRoot implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly name: string;
+
+    constructor(path: string, number: uint32) {
+        this.path = path;
+        this.name = `tsonic_sources.p${number}`;
+    }
+}
+
 export class Reader {
+    roots: Map<string, SourceRoot>;
     // Preserve each path as read. The shared writer owns the ordered set.
     inputs: string[];
     // The links of everything that was described.
@@ -209,6 +224,7 @@ export class Reader {
     packages: PackageIdentity[];
 
     constructor() {
+        this.roots = new Map<string, SourceRoot>();
         this.inputs = [];
         this.links = [];
         this.handles = [];
@@ -241,7 +257,7 @@ export class Descriptions {
             const own = found.name === "std" ? pinned : this.installation.version(found.name);
             try {
                 const identity = new PackageIdentity(found.name, own, contentOf(found.path));
-                this.libraries.set(found.path, new Library(identity, documentOf(this.folder, found.path, "", false)));
+                this.libraries.set(found.path, new Library(identity, documentOf(this.folder, found.path, "", false, "")));
                 reader.packages.add(identity);
             } catch (error) {
                 this.libraries.set(found.path, new NotFound(`Mojo cannot read ${found.path}. ${error.message}`));
@@ -252,9 +268,46 @@ export class Descriptions {
         if (!library.has(specifier)) return new NotFound(`The package ${found.path} has no module ${specifier}.`);
         const id = library.identity;
         const instance = id.version === "" ? id.name : `${id.name}@${id.version}`;
-        if (!this.modules.has(specifier)) this.modules.set(specifier, new DescribedModule(instance, specifier, id));
+        if (!this.modules.has(specifier)) this.modules.set(specifier, new DescribedModule(instance, specifier, id, ""));
         for (const name of names) describe(library, specifier, name, this.modules, reader);
         return instance;
+    }
+
+    // The shared command resolved this exact path and checked its root.
+    // A file has one module, with the same declarations as an installed one.
+    source(this: mut<Descriptions>, owner: string, specifier: string, path: string,
+        names: string[], reader: mut<Reader>): string | NotFound {
+        let root = path;
+        for (const part of specifier.split("/")) if (part !== ".") root = dirname(root);
+        if (!reader.roots.has(owner)) {
+            const index = reader.roots.count;
+            reader.roots.set(owner, new SourceRoot(root, index));
+        }
+        const home = reader.roots[owner];
+        if (home.path !== root) return new NotFound(`Two source roots for ${owner}`);
+        const end = specifier.findLast(".mojo");
+        if (end === null) return new NotFound(`Missing Mojo suffix on ${specifier}`);
+        let module = home.name;
+        const relative = specifier.slice(specifier.start, end);
+        for (const part of relative.split("/")) {
+            if (part === ".") continue;
+            if (part.isEmpty || part.contains(".") || part.contains("`")) return new NotFound(`Invalid Mojo module component in ${specifier}`);
+            module = modulePath(module, part);
+        }
+        if (this.modules.has(module)) return new NotFound(`${specifier} and ${this.modules[module].specifier} name the same Mojo module`);
+        reader.inputs.add(path);
+        const instance = `file@${owner}`;
+        try {
+            const identity = new PackageIdentity(instance, "", contentOf(path));
+            const file = documentOf(this.folder, path, runtime(), false, module);
+            if (file.count !== 1) return new NotFound(`Mojo did not describe ${specifier} as a module`);
+            const library = new Library(identity, move(file));
+            this.modules.set(module, new DescribedModule(instance, module, identity, specifier));
+            for (const name of names) describe(library, module, name, this.modules, reader);
+            return instance;
+        } catch (error) {
+            return new NotFound(`Mojo cannot read ${specifier}. ${error.message}`);
+        }
     }
 
     // §17. The public name can forward a whole group. Use the id of
@@ -303,7 +356,7 @@ function describe(library: Library, specifier: string, name: string, modules: mu
     const home: borrow<DocModule> = library.modules[homes[0]];
     if (!modules.has(home.path)) {
         const instance = modules[specifier].instance;
-        modules.set(home.path, new DescribedModule(instance, home.path, library.identity));
+        modules.set(home.path, new DescribedModule(instance, home.path, library.identity, ""));
     }
     const forward = home.path !== specifier;
     const handle: borrow<DocStruct | null> = handleOf(home, name, true);
@@ -401,7 +454,7 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
     for (const converts of [false, true]) {
         for (const row of home.functions) {
             if (row.name !== name) continue;
-            const local = row.resultPath === `/${home.path.split(".").join("/")}/${row.result}`;
+            const local = row.resultPath === `/${home.declared.split(".").join("/")}/${row.result}`;
             const handle: borrow<DocStruct | null> = local ? handleOf(home, row.result, false) : null;
             const call = new CallForm("", handle === null ? "" : handle.name, identity.name === "std");
             const overloads = scalarCast(home.path, row.signature, identity.version) ? scalarCasts() : overloadsOf(row, call);

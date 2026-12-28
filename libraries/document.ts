@@ -129,11 +129,14 @@ export class DocStruct {
 // `path` has points between its names, for example `std.math`.
 export class DocModule {
     readonly path: string;
+    // Local type references in the document use the original module name.
+    readonly declared: string;
     readonly functions: DocFunction[];
     readonly structs: DocStruct[];
 
-    constructor(path: string, row: ObjectValue, callbacks: Set<string>) {
-        this.path = path;
+    constructor(path: string, row: ObjectValue, callbacks: Set<string>, source: string) {
+        this.declared = path;
+        this.path = source.isEmpty ? path : source;
         this.functions = functionsOf(row, callbacks);
         let structs: DocStruct[] = [];
         for (const value of row.list("structs")) if (is<ObjectValue>(value)) structs.add(new DocStruct(value, callbacks));
@@ -170,13 +173,13 @@ function collect(row: ObjectValue, folder: string | null, modules: mut<DocModule
     const name = row.text("name");
     // null skips the documented package root as one name, including any dots.
     const path = folder === null ? "" : folder === "" ? name : modulePath(folder, name);
-    if (row.text("kind") === "module") modules.add(new DocModule(path, row, callbacks));
+    if (row.text("kind") === "module") modules.add(new DocModule(path, row, callbacks, ""));
     for (const value of row.list("modules")) if (is<ObjectValue>(value)) collect(value, path, modules, callbacks);
     for (const value of row.list("packages")) if (is<ObjectValue>(value)) collect(value, path, modules, callbacks);
 }
 
 // The modules of a package, in the order of the text.
-export function documentOf(folder: string, path: string, beside: string, relative: boolean): DocModule[] {
+export function documentOf(folder: string, path: string, beside: string, relative: boolean, source: string): DocModule[] {
     let text: string;
     try {
         text = documentation(folder, path, beside);
@@ -192,7 +195,8 @@ export function documentOf(folder: string, path: string, beside: string, relativ
     if (row !== null) {
         let callbacks = new Set<string>();
         traits(row, "", callbacks);
-        collect(row, relative ? null : "", modules, callbacks);
+        if (source.isEmpty) collect(row, relative ? null : "", modules, callbacks);
+        else if (row.text("kind") === "module") modules.add(new DocModule(row.text("name"), row, callbacks, source));
     }
     return move(modules);
 }
