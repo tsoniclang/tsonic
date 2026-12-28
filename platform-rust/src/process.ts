@@ -89,7 +89,7 @@ export function setSupplementary(groups: uint32[]): void {
 }
 
 export function initializeGroups(user: string, extraGroup: uint32): void {
-    const name = CString.new(user.toBytes());
+    const name = new CString(user.toBytes());
     if (linux()) {
         if (unsafe(() => initgroups(name, extraGroup)) !== 0) throw IoError.last_os_error();
     } else if (unsafe(() => initgroups(name, int32(extraGroup))) !== 0) throw IoError.last_os_error();

@@ -10,7 +10,7 @@ import { Address } from "./types";
 import { addressFrom, domain, nativeAddress, storageSize } from "./layout";
 
 export function scopeIndex(zone: string): uint32 {
-    const name = CString.new(zone.toBytes());
+    const name = new CString(zone.toBytes());
     const index = unsafe(() => if_nametoindex(name));
     if (index === 0) throw IoError.last_os_error();
     return index;
@@ -35,8 +35,8 @@ function hints(flags: int32): int32 {
 export function resolveHost(
     host: string, port: uint16, family: int32, datagram: boolean, flags: int32
 ): Address[] {
-    const name = CString.new(host.toBytes());
-    const service = CString.new(`${port}`.toBytes());
+    const name = new CString(host.toBytes());
+    const service = new CString(`${port}`.toBytes());
     let query = unsafe(() => zeroed<addrinfo>());
     query.ai_family = domain(family, true);
     query.ai_socktype = datagram ? SOCK_DGRAM : SOCK_STREAM;
