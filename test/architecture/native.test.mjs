@@ -1,30 +1,13 @@
-import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../../", import.meta.url);
-const approved = new Set();
-const remaining = new Map([
-    ["command/reader.mojo", [126, ["program", "runtime", "interrupted", "launch", "__init__", "start", "__deinit__", "sendline", "exchange"]]],
-    ["test/support/magnitude.c", [26, ["magnitude", "NAPI_MODULE_INIT"]]],
-]);
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const helper = new URL("../test/architecture/native-files.mjs", import.meta.resolve("@tsonic/host/build"));
+const { checkNativeFiles } = await import(helper);
+const approved = [];
+const remaining = [
+    ["command/reader.mojo", 126, "442c967ee2fa91164ec332becc190c90437ecf12e46dadbadeafc7ff28a94d0a"],
+    ["test/support/magnitude.c", 26, "9f21ec7df7310ac8c9c8a56659391575c36b9557b3d735f8aac05143e5031ea7"],
+];
 
-test("native files require core approval and existing files can only shrink", async t => {
-    const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-        cwd: root, encoding: "utf8",
-    }).split("\0").filter(name => /\.(?:c|h|cc|cpp|cxx|hpp|cs|csx|rs|mojo|🔥)$/i.test(name));
-    for (const name of files) {
-        if (approved.has(name)) continue;
-        assert.ok(remaining.has(name), "Missing approval for " + name);
-        const [limit, names] = remaining.get(name);
-        const code = await readFile(new URL(name, root), "utf8");
-        const lines = code.trimEnd().split("\n").length;
-        t.diagnostic(name + " unapproved, " + lines + " lines");
-        assert.ok(lines <= limit, name + " grew");
-        const definitions = name.endsWith(".mojo") ? /^\s*(?:def|fn)\s+(\w+)/gm
-            : /^(?:static\s+)?(?:\w+\s+)*(\w+)\s*\([^;{}]*\)\s*\{/gm;
-        const unused = new Set(names);
-        for (const [, fn] of code.matchAll(definitions)) assert.ok(unused.delete(fn), name + " added " + fn);
-    }
-});
+test("native files require core approval", () => checkNativeFiles(root, approved, remaining));
