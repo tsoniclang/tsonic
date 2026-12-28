@@ -8,7 +8,10 @@ const compiler = process.env.TSONIC_ROOT ?? join(root, "../tsonic");
 const moduleFile = join(compiler, "test/architecture/native-files.mjs");
 const { checkNativeFiles } = await import(pathToFileURL(moduleFile).href);
 
-const approved = [];
+const approved = [
+    ["platform-rust/src/signal.rs", 46, "19bfc411a6822d9185503b88b756fdc290d16bc405f5bb27008b7ff6597ea63d",
+        "Owner approval 2026-12-28, platform-rust LLD §S4. One permanent pipe per signal, handler, install and restore."],
+];
 // Frozen unapproved source. Retire a row with its file. Never add rows here.
 const remaining = [
     ["gpu/src/__init__.mojo", 0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
