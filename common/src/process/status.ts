@@ -1,0 +1,53 @@
+import { slot } from "platform:loop";
+import { finishProgram } from "platform:process";
+import type { Owner } from "../events/registry";
+import { pid } from "./current";
+import { releaseSignal } from "./signals";
+import { writeStandard } from "./terminal";
+
+class Status {
+    code: int32 | null;
+    ending: boolean;
+
+    constructor() {
+        this.code = null;
+        this.ending = false;
+    }
+}
+
+class ExitState {
+    readonly status: Mutex<Status>;
+    constructor() { this.status = new Mutex<Status>(new Status()); }
+}
+
+function create(): ExitState { return new ExitState(); }
+
+export function programStatus(): int32 | null {
+    const state = slot<ExitState>(create);
+    using guard = state.value.status.lock();
+    return guard.value.code;
+}
+
+export function setProgramStatus(code: int32 | null): void {
+    const state = slot<ExitState>(create);
+    using guard = state.value.status.lock();
+    guard.value.code = code;
+}
+
+function warning(text: string): void { writeStandard(2, text); }
+
+export function notifyEnding(owner: Owner, before: boolean, code: int32): int32 {
+    if (!before) {
+        const state = slot<ExitState>(create);
+        using guard = state.value.status.lock();
+        if (guard.value.ending) return guard.value.code ?? code;
+        guard.value.ending = true;
+    }
+    owner.ending(before, programStatus() ?? code, pid(), warning, releaseSignal);
+    return programStatus() ?? code;
+}
+
+export function endProgram(owner: Owner, code: int32): never {
+    setProgramStatus(code);
+    finishProgram(notifyEnding(owner, false, code));
+}

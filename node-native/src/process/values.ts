@@ -96,15 +96,3 @@ export class CpuUsage {
         this.system = system;
     }
 }
-
-export function validateEnvironmentName(name: string): void {
-    if (name.contains("\x00")) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The environment variable name must not contain null bytes");
-    }
-}
-
-export function validateEnvironmentValue(value: string): void {
-    if (value.contains("\x00")) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The environment variable value must not contain null bytes");
-    }
-}

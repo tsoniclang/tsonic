@@ -1,24 +1,25 @@
-import { outputStream, terminalSize, writeDescriptor, isTerminal } from "platform:process/native";
+import { standardStream } from "common:stream/port";
+import { Signal, prepareSignal, releaseSignal } from "common:process/signals";
+import { terminalSize, writeStandard, isTerminal } from "common:process/terminal";
 import type { NativeStream } from "../stream/native";
 import { signals } from "../os/constants";
 import { variable } from "../system/context";
 import { watchSource } from "../events/transport";
 import {
-    Ticket, streamListener, signalListener, prepareSignal, nextSignal,
-    waitSignal, dispatchSignal, removal, reportStream
+    streamListener, signalListener, dispatchSignal, removal, reportStream
 } from "../events/registry";
 
-export { isTerminal, ReadStreamHandle } from "platform:process/native";
+export { isTerminal, ReadStreamHandle } from "common:process/terminal";
 
-export { stdinIsRaw, setStdinRawMode } from "../events/registry";
+export { stdinIsRaw, setStdinRawMode } from "common:process/terminal";
 
-export function stdoutStream(): NativeStream { return outputStream(1); }
-export function stderrStream(): NativeStream { return outputStream(2); }
+export function stdoutStream(): NativeStream { return standardStream(1); }
+export function stderrStream(): NativeStream { return standardStream(2); }
 export function stdinIsTTY(): boolean { return isTerminal(0); }
 export function stdoutIsTTY(): boolean { return isTerminal(1); }
 export function stderrIsTTY(): boolean { return isTerminal(2); }
 function output(fd: int32, text: string): void {
-    try { writeDescriptor(fd, text); }
+    try { writeStandard(fd, text); }
     catch (error) {
         reportStream(fd, false, error.message);
         throw move(error);
@@ -43,24 +44,24 @@ export function signalSupported(signal: string, child: boolean): boolean {
     return signals().get(child ? signal.upper() : signal) !== null;
 }
 
-async function watch(ticket: owned<Ticket>): Task<void> {
-    while (true) {
-        const number = nextSignal(ticket);
-        if (number < 0) return;
-        if (number === 0) await waitSignal(ticket);
-        else dispatchSignal(number);
+async function watch(source: owned<Shared<Signal>>): Task<void> {
+    while (await source.value.next()) {
+        if (source.value.live.load()) dispatchSignal(source.value.number);
     }
 }
 
 export function onSignalNative(signal: string, listener: owned<() => void>): origins<() => void, listener> {
     const number = signals().get(signal);
     if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
-    const start = prepareSignal(number);
-    const ticket = signalListener(number, move((n: int32): void => {
-        listener();
-    }));
-    if (start) watchSource(watch(copy(ticket)));
-    return removal(ticket);
+    const source = prepareSignal(number);
+    try {
+        const ticket = signalListener(number, move((n: int32): void => { listener(); }));
+        if (source !== null) watchSource(watch(move(source)));
+        return removal(ticket);
+    } catch (error) {
+        releaseSignal(number);
+        throw move(error);
+    }
 }
 
 export function onOutputResize(isError: boolean, listener: owned<() => void>): origins<() => void, listener> {

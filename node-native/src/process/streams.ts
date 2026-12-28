@@ -202,16 +202,16 @@ export class ReadStream implements ReadableSource, StreamCompletion {
     }
 
     async readText(): Task<string | null> {
-        const handle = this.handle;
-        const chunk = await this.source.read();
-        if (chunk === null) {
-            const tail = handle.decodeEnd();
-            if (tail.isEmpty) {
-                return null;
+        const handle = copy(this.handle);
+        while (true) {
+            const chunk = await this.source.read();
+            if (chunk === null) {
+                const tail = handle.decodeEnd();
+                return tail.isEmpty ? null : tail;
             }
-            return tail;
+            const text = handle.decodeWrite(chunk);
+            if (!text.isEmpty) return text;
         }
-        return handle.decodeWrite(chunk);
     }
 
     close(): void {

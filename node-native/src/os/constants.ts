@@ -1,27 +1,5 @@
-import { signalRows, errorRows } from "../system/host";
+export { systemErrors as errors, systemSignals as signals } from "common:process/tables";
 
-function table(names: string[], values: int32[]): Map<string, int32> {
-    let entries = new Map<string, int32>();
-    entries.reserve(names.count);
-    for (let i: uint32 = 0; i < names.count; i += 1) {
-        entries.set(names[i], values[i]);
-    }
-    return move(entries);
-}
-
-export function signals(): Map<string, int32> {
-    let names: string[] = [];
-    let values: int32[] = [];
-    signalRows(names, values);
-    return table(names, values);
-}
-
-export function errors(): Map<string, int32> {
-    let names: string[] = [];
-    let values: int32[] = [];
-    errorRows(names, values);
-    return table(names, values);
-}
 
 export function priorities(): Map<string, int32> {
     let priority = new Map<string, int32>();
