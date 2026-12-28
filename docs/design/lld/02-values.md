@@ -119,7 +119,7 @@ Measured with Node 26.13.1, each case in a process of its own and the middle one
 
 Use the closed extent in the program as the numeric length of the array. No helper call or expression for the size remains at run time. Check the generated source for this property. The shared cases cover evaluation, fitting and diagnostics. For an extent from a class constant, read the number on the specialized field or signature. No table of constants indexed by class arguments is needed in the output.
 
-**Arrays and lists.** `const a:float16[2]=[1,2]` gives `new Float16Array([1,2])`. Use initialized typed arrays for byte and float16 zeros. Ordinary arrays take their P0 zero. `new int32[2][3]()` gives an indexed loop building three independent two-element rows by [§33](../lowering.md#33-nested-arrays).
+**Arrays and lists.** `const a:float16[2]=[1,2]` gives `new Float16Array([1,2])`. Use initialized typed arrays for byte and float16 zeros. Ordinary arrays take their P0 zero. `new int32[2][3]()` gives an indexed loop building two independent three-element rows by [§33](../lowering.md#33-nested-arrays).
 
 ## 6. Lists and slices
 
