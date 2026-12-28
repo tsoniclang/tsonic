@@ -280,7 +280,7 @@ lease keeps the file alive and has no authority over a signal.
 ### 9.4. Hold the service's lease across a wait
 
 Re-export `Lease` and `Endpoint` from the same `service:io` module.
-The common broker keeps the value returned by `Endpoint.acquire`
+The common broker keeps the value returned by `acquire(port)`
 until detachment. Its type and last release belong to the service.
 The platform must not copy the registration, synthesize another
 lease type, or close the file when the waiter alone detaches.
@@ -301,3 +301,18 @@ reconstructs a file from an integer, or creates a second registration.
 A call that requires a live lease obtains it from this Endpoint. Check
 the same type through opening, acquisition, cancellation and close
 with the generated service installed for both consumer targets.
+
+### 9.6. Acquiring a lease and comparing endpoints
+
+Re-export `acquire(port: Endpoint): Lease` and
+`descriptor(lease: Lease): int32` from `service:io`. The lease owns
+its retirement. The broker keeps it until detachment. The service
+reader supplies the type's automatic end. The descriptor is valid
+only while that lease lives.
+
+Implement `same(left: Endpoint, right: Endpoint): boolean` in
+Tsonic. Both slot and turn must match. Two uses of a slot in
+different turns identify different resources, even if an operating
+system descriptor was reused. Comparison takes no lease and can
+also compare a retired endpoint. Check copies, distinct slots and
+different turns for one slot.
