@@ -134,7 +134,7 @@ The native Pending form is in §8. The checked row at emission is ExternalRules 
 
 1. The shared command reads the written rules of external declarations from their native file’s `.rules.json`. The Mojo package reader does not consult such a file for imports.
 2. **The list of this target for Mojo's own library**, `libraries/standard`. It says what is allowed. It holds only for the pinned version, and with another version of Mojo it states nothing. A function gets a row if both are true:
-   - Each row names the defining module, the exact signature and the sentence in the documentation that states the checked condition or result. The four rows cover `atol`, `atof`, `b16decode` and `b64decode`.
+   - Each row names the defining module, the exact signature and the sentence in the documentation that states the checked condition or result. The rows cover `atol`, `atof`, `b16decode`, `b64decode` and the equal-width scalar form of `bitcast` (§19).
    - A test calls it at its limits, with `-O0`, with `-O3`, and with `-O3 -D ASSERT=none`. All three give the documented result.
 
 A user can disable Mojo assertions, so a guarantee that depends on them cannot justify admission to the list. P20 compares the following operations.
@@ -536,3 +536,30 @@ Mojo evaluates the defaults of that type.
 Check a real query of the target architecture. Check that omitting
 an acknowledgement still fails when the method supplies no warranty
 and that a type requiring an argument is not silently specialized.
+
+## 19. Copy bits between scalar numbers of the same size
+
+Use the defining module `std.memory.unsafe`, version and exact
+signature in §6 for the SIMD form of `bitcast`. The pinned source
+in `std/memory/unsafe.mojo` lines 33–39 and 57–76 requires equal
+bit widths. The input and output each have one lane, that is, one
+number. The input fixes the source type and width. The result width
+defaults to the source width. The native operation copies bits and
+has no address, storage, or lifetime condition.
+
+Offer one overload per numeric input of §5. Its result parameter
+is bounded by the numeric types of the same size. For example,
+`bitcast<float64>(bits)` may read a `uint64`. A `uint32` cannot
+give that result. Preserve the exact input type even for a literal.
+Use the ordinary explicit parameter link from the result, with
+`DType` as the parameter kind. Require a single numeric result at
+the selected call. Render that kind with the existing numeric name
+in the output tree. Neither an ordinary type nor a union of several
+types is a native `DType` value.
+
+Only the checked projection has the warranty in §6. Other signatures
+and versions receive no such warranty. No checked case depends on
+native assertions. Check signed and unsigned boundaries, both
+directions for negative zero and a NaN payload, and widths 8, 16,
+32 and 64 at all three settings of §6. Refuse a width change and a
+result outside the set of numeric types before writing Mojo.
