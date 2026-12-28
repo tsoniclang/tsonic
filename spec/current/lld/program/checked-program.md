@@ -465,8 +465,10 @@ Use the selected signature and arguments, including the receiver, to
 validate the link. Never branch on a declaration name. No additional
 operation number or special library family is required.
 
-Read `program.external(id).rules.input(i).bound` in declaration order,
-excluding the receiver. The value is null or a `BoundedInput`. Compare
+Read `program.external(id).rules.input(i).bound` by call position,
+including the receiver. Read `rules.parameter(i).bound` by declaration
+position, excluding the receiver. The first method parameter is therefore
+`input(1)` and `parameter(0)`. The value is null or a `BoundedInput`. Compare
 by `same` with `boundFresh`, `boundReceiver` and `boundExclusiveGuard`
 from `source/external`. A `Fresh` invocation binds the only callback
 parameter to a new region. The selected `Receiver` call uses that
@@ -475,8 +477,13 @@ not the type, source site or thread. For each closure supplier use
 `ClosureBuild.body` to read `program.closure(id).signature` and `code`.
 Read `body.capture(program.at(build.captures, i))` for the prepared value,
 original place and use. Preserve borrowed referents in the worker ABI
-through join. Do not assume a preceding instruction is the supplier or
-convert a borrowed callback to one with static lifetime.
+through join. Use `functionSource` in `program/rows/function-source`
+with the current body's `Fillers` and `argument(body.rows, call, i)`.
+For a build operation use `buildAt`. An instance is a named function,
+a slot refers to a forwarded input or capture, and null gives no unique
+whole-value supplier. Check all alternatives at forwarding edges.
+Do not assume a preceding instruction is the supplier or convert a
+borrowed callback to one with static lifetime.
 
 At the worker call follow the checked captures, their support and slice
 ranges. Include owned and borrowed roots in `SharedOwners` before

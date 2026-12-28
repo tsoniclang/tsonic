@@ -286,7 +286,7 @@ order. Settle and release all other outcomes under [part 8](08-failure.md).
 The group has one failing cleanup result. It replaces a pending body error
 by the ordinary cleanup rule. Without a failed worker resume the pending
 body result or error. Release the parent environment after joining. Refuse
-a reached scoped launch on JavaScript without a thread provider
+a reached scope or launch on JavaScript without a thread provider
 (`JS_PROVIDER`). Never simulate a launch by running the job inline.
 
 Test a split at zero, at count and in the middle, bad bounds before
@@ -612,6 +612,14 @@ A guard is a slot that is released at the end of its block. Its payload is stora
 
 While a guard lives, a change or a move of the mutex is LOAN02 at the change, with the declaration of the guard. It is not reported at the end of the block, because the release is certain. LOCK02 is at the declaration of the second guard, with that of the first: the loan of the new guard has one entry, and a guard that is held has the same region as its only entry. A copy of a Shared still reaches the same payload. Keep a known mutex identity through this copy and field projections, including field zero. In `function f(m: Shared<Mutex<int32>>): void { const q = copy(m); using a = m.value.lock(); using b = q.value.lock(); }` the second lock is LOCK02. Where equality is uncertain, check at run time and fail only on actual reentry.
 
+**Wide integers.** Exclude `int128` and `uint128` from the atomic
+payload domain on every target. Report RESOURCE01 at the type or
+construction and suggest `Mutex<int128>` or `Mutex<uint128>` respectively.
+A checked scalar or a 16-byte storage layout supplies no portable
+indivisible operation. Never hide a blocking lock to implement a wide
+integer cell. This exclusion does not by itself promise lock freedom for
+other widths.
+
 ### Predicate waits
 
 The library factory `condition<T>(mutex: Mutex<T>): Condition<T>` creates a fresh empty wait set tied
@@ -658,7 +666,7 @@ Exercise two conditions on one lock, notification at the release boundary,
 a late waiter, competing waiters, payload replacement, a mismatched guard
 caught while holding its original lock and one final unlock on every exit.
 Reject a live payload borrow and stale narrowing. JavaScript refuses
-a reached wait without a synchronous wait provider at target selection
+a reached factory, wait or signal without a condition provider at target selection
 (`JS_PROVIDER`). Unused declarations need no provider.
 
 ## 8. External operations

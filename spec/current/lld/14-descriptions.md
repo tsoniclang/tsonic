@@ -195,6 +195,13 @@ for checking. Choose one route to implementation per declaration among
 a source binding, a checked runtime role and a binary archive. A provider
 cannot interpret a module name as a role.
 
+A well-formed authored external with no selected provider is unavailable
+on that target. Check its declaration normally. At a reached use report
+the missing provider at the actual use with the declaration as related
+evidence. Do not reject an unused declaration, infer a companion or
+supply a fallback implementation. Keep checked code, described operations,
+runtime roles, archive bindings and device provisions on their own paths.
+
 ### Linking a symbol from an archive
 
 Give an export name and one [package archive key](13-modules.md#4-the-file-of-a-module). An example for `declare function copyBytes(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32` follows.
