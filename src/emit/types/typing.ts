@@ -265,8 +265,12 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     if (content.owned()) return new SignatureInput(conventionOwn, valueType(link, type));
     if (link.gpu.registerRead(type, content)) return new SignatureInput(conventionRead, valueType(link, type));
     const change = content.mutable();
-    if (loanForm(link.program, type, change).whole || (!change && link.layout.loans.cell(type))) {
-        return new SignatureInput(conventionRead, loanType(link, type, change));
+    const form = loanForm(link.program, type, change);
+    if (form.whole || (!change && link.layout.loans.cell(type))) {
+        // §30.4.1. A copy of the view is a read. Its referent stays with the caller.
+        const view = !change && (form.same(loanUnion) || form.same(loanWide))
+            && link.gpu.device === null && link.names.structs.at(type).readName !== null;
+        return new SignatureInput(view ? conventionOwn : conventionRead, loanType(link, type, change));
     }
     let convention: Convention = change ? conventionChange : conventionRead;
     if (!change && link.layout.loans.keeps(type)) convention = conventionPlace;

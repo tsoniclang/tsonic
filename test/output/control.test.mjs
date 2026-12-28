@@ -793,7 +793,7 @@ function chain(): void {
 export function main(): void {
     const tree: Node | string | null = new Node(1, new Node(2, "leaf", null),
         new Node(3, new Node(4, null, null), "leaf"));
-    if (!is<Node>(tree) || tree.fields.id !== 1) throw new Error("root");
+    if (root(tree) !== 1) throw new Error("root");
     consume(takeNode(move(tree)));
     const events = notes();
     if (events.count !== 4 || events[0] !== 1 || events[1] !== 3 ||
@@ -810,6 +810,7 @@ export function main(): void {
     const code = files.map(f => f.text).join("\n");
     assert.match(code, /Optional\[OwnedPointer\[Node\]\]/);
     assert.match(code, /List\[Optional\[Node\]\]/);
+    assert.match(code, /def root\(var x: \w+Read\[/);
     assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/);
     assert.equal(runOutput(files, "pending-owners"), "");
 });
