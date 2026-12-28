@@ -39,7 +39,7 @@ export function nameOf(j: Json, pair: uint32, position: uint32): string {
 }
 
 export function spelling(name: string): string {
-    const keywords = " abstract as async await break case catch class const continue debugger default delete do else enum export extends false finally for from function if implements import in instanceof interface let new null of package private protected public return static super switch this throw true try type typeof var void while with yield ";
+    const keywords = " arguments await break case catch class const continue debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield ";
     return keywords.split(" " + name + " ").count > 1 ? name + "_" : name;
 }
 

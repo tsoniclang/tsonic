@@ -87,23 +87,35 @@ function signature(forms: Forms, sig: uint32): string[] | null {
     return move(inputs);
 }
 
-function promotedInteger(item: mut<Item>, args: string): string {
+function extra(item: mut<Item>, args: string, tail: string): string {
+    if (tail.isEmpty) return args;
     let name = "extra";
-    for (const input of item.link.names) if (input === name) name += "_";
-    item.link.inputs.add("int32");
+    let names = new Set<string>();
+    for (const input of item.link.names) names.add(input);
+    while (names.has(name)) name += "_";
+    const position = item.link.inputs.count;
+    const address = tail === "address";
+    const type = address ? "mut<T>" : "int32";
+    item.link.inputs.add(type);
     item.link.names.add(name);
-    item.link.conversions.add("direct");
-    return args + (args.isEmpty ? "" : ", ") + name + ": int32";
+    item.link.conversions.add(address ? "raw-variadic" : "direct");
+    if (address) {
+        item.link.parameters.add("T");
+        item.facts.add(new Fact("type", 0, "takes", "any", ""));
+        item.facts.add(new Fact("input", position, "escapes", "no", ""));
+        item.facts.add(new Fact("input", position, "writes", "replace", item.link.immediate === "none" ? "none" : "replace"));
+    }
+    return args + (args.isEmpty ? "" : ", ") + name + ": " + type;
 }
 
-export function overload(item: mut<Item>, forms: Forms, row: uint32, promoted: boolean): void {
+export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: string): void {
     const j: borrow<Json> = forms.doc.json;
     const fn = forms.doc.inner(row);
     const sig = j.get(fn, "sig");
     const header = j.get(fn, "header");
     item.signature = signature(forms, sig);
     if (j.field(sig, "is_c_variadic") === "true" &&
-        (!item.owner.isEmpty || j.get(j.get(header, "abi"), "C") === 0 || j.field(header, "is_unsafe") !== "true")) {
+        (!item.owner.isEmpty || !forms.bounds.declaration.isEmpty || j.get(j.get(header, "abi"), "C") === 0 || j.field(header, "is_unsafe") !== "true")) {
         item.reason = "unresolved variadic ABI";
         return;
     }
@@ -133,7 +145,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, promoted: b
     item.requiresTypes(result.dependencies);
     item.link.result = result.text;
     const fixed = inputs(item, forms, j.get(sig, "inputs"), result.origin);
-    const args = promoted ? promotedInteger(item, fixed) : fixed;
+    const args = extra(item, fixed, tail);
     if (!item.reason.isEmpty) { return; }
     item.link.conversions.add(result.conversion);
     for (const fact of forms.bounds.proven) item.link.proven.add(fact);
@@ -145,10 +157,10 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, promoted: b
     item.operation(item.link.immediate !== "none");
     if (!result.itemFailure.isEmpty) item.whole("failslater", result.itemFailure === "none" ? "no" : "yes");
     if (result.conversion === "never") { item.whole("ends", "no"); result.text = "never"; }
-    const generic = forms.bounds.declaration;
+    const generic = tail === "address" ? "<T extends Plain>" : forms.bounds.declaration;
     const member = !item.owner.isEmpty;
     const prefix = !member ? "export declare function " : item.link.receiver ? "" : "static ";
-    if (member && item.name === "new_" && result.text === forms.owner && generic.isEmpty && !item.link.receiver) {
+    if (member && item.name === "new" && result.text === forms.owner && generic.isEmpty && !item.link.receiver) {
         item.text = "constructor(" + args + ");";
     } else {
         item.text = prefix + item.name + generic + "(" + args + "): " + result.text + ";";
