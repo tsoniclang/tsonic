@@ -2,10 +2,9 @@ use std::{cell::RefCell, pin::Pin, task::{Context, Poll}};
 use tsonic_runtime::{sequence::{Advance, Sequence}, wait};
 use tsonic_runtime::{Failure, Text};
 
-type Saved = Box<dyn FnOnce() -> Result<i32, Failure>>;
 thread_local! {
     static NOTES: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
-    static SAVED: RefCell<Option<Saved>> = const { RefCell::new(None) };
+    static SAVED: RefCell<Option<Box<dyn FnOnce() -> Result<i32, Failure>>>> = const { RefCell::new(None) };
 }
 
 // The test client owns the event log across calls. Reserve it alongside
