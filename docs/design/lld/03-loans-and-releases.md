@@ -231,15 +231,24 @@ physical end nor applies to the next occupant.
 
 ### Regions, flags and exits
 
-Read part 0, The complete way out. Use part 24 `project(body,retained)`
-with storage needs by type, place, remaining set or action, including
-undelivered results. Protect each returned [first,after) and its exits.
+Read part 0, The complete way out. Give part 24 `project` the same
+Selection as Releasing, the body number and storage needs by type,
+place, remaining set or action, including undelivered results. A body
+list alone lacks the proof about selected environments. Protect each returned [first,after) and its exits.
 Use its cases by complete answer even for empty work. Index native
 labels by body, start and bound context where structured control cannot represent the exit. Emit Possible routes only.
 A region owns a native selector and finally only if a case has a local
 action. Decide that before scope entry. A ScopeExit from first up to
 after is empty if first is absent or equals after, including a non-null
-boundary pointing to outer work. Emit no test for such an interval.
+boundary pointing to outer work. Within a nonempty interval count
+projected actions and retained flag changes only up to that boundary.
+Use the same decision for emitting each action and for protecting its
+scope. Count an actual range mutation even on plain elements. The
+runtime owns a ready handoff. A lent read and a whole managed list
+with no element duties have no separate local end. Preserve every
+possible failure. Emit no test for an interval with no remaining work.
+For example, passing a literal list of integers to a read followed by
+an await needs no list selector. Keep the wait's own close.
 A break and a continue can both
 have empty work and still require different jumps. Keep the flags and
 destination of each start even without a selector.
