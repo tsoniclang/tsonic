@@ -16,8 +16,9 @@ formats, algorithms, validation and coordination in the shared layer.
 
 Before implementing each requested group, specify its selected .NET calls,
 types, effects, ownership, failures, lifetimes and outstanding limitations.
-An unavailable operation remains open. No handwritten native bridge or
-unchecked declaration. Each generated foreign entry requires its own
+An unavailable operation remains open. Require an explicit core decision
+for each native source and its exact contents. Never use unchecked
+declarations. Each generated foreign entry requires its own
 decision and proof. A check must reject a supplier or host entry with no
 consumer. Remove the last entry and its case when the last consumer goes.
 
@@ -94,6 +95,17 @@ Convert a validated numeric Address to IPAddress and IPEndPoint with
 its scope or to UnixDomainSocketEndPoint with the exact path.
 Return the resulting EndPoint from a typed CLR function. Keep the
 original instance and perform any reference widening inside .NET.
+Use the five approved methods in src/network/SocketCalls.cs through
+explicit file imports. UnixAddress and InternetAddress perform those
+two constructions. SetIPv4Membership and SetIPv6Membership pass the
+exact option object to Socket.SetSocketOption at its matching level.
+ThrowSocketError raises SocketException with the pending code. All
+five are synchronous managed calls. Keep nullability explicit, return
+no new socket, preserve the original error and retain no descriptor or
+option. The caller keeps its lease for the whole call. The C# reader
+checks the source in the project and binds ordinary CLR calls. The
+approval covers only these five operations and their recorded digest.
+
 For the reverse direction serialize an EndPoint once. Use the same
 SocketAddress reader on the result of ReceiveFrom. Select by Family
 and check Size before reading. On Linux and macOS, read the two-byte
