@@ -315,6 +315,21 @@ The first `resume(null)` requests success. The first `resume(error)` instead tra
 
 Closing a pending task invalidates its continuation before calling detach. Retire only this subscription, including a queued outcome. Leave its producer and other waiters alone. A close during detach cannot start another detach. End the owned callbacks and any remaining outcome exactly once. Preserve the ordinary close failure. No polling, platform signal, cross-thread wake or independent queue. Test early and late completion, failure, throwing registration, cancellation, a duplicate signal and two subscribers.
 
+### Listener errors and microtasks
+
+The private `common:tasks` module gives libraries access to two existing duties of the program executor.
+
+```ts
+export declare function uncaught(error: Error): void;
+export declare function microtask(callback: owned<() => void>): void;
+```
+
+**Reporting a listener error.** Borrow the error only for the call. Offer its [original report](16-our-libraries.md#5-common-source) once on this thread as an uncaught exception, with the task flag clear. Mark it offered before entering the handler. Reentry is possible. Hold no guard during user code. Return to the dispatch loop without throwing through the other listeners. If nobody accepts the failure or the handler itself fails, give the unhandled report to the existing thread failure path. Preserve its place, detail and offered state without keeping a loan. Never offer the escaping failure of the handler recursively.
+
+**Queuing a microtask.** Transfer one callback to the executor. If admission fails, release the staged callback and propagate the entry failure. Never call it inline. After the current invocation returns, run queued microtasks in insertion order before the next timer callback, even one already ready. Append a microtask submitted by another microtask behind those already queued. Remove each entry before invocation. End each callback once after use or on shutdown if uncalled. Apply ordinary failure replacement on release. Report any escaping failure as an uncaught exception on this thread. Use the executor's microtask queue or the corresponding phase of its existing loop. Ordinary task resumption and a zero-delay alarm do not guarantee this ordering.
+
+Check a throwing listener followed by another listener, acceptance, refusal and a failing uncaught handler. With a ready timer and microtasks A and B where A queues C, require A, B, C, then the timer. Cover entry failure and shutdown with outstanding callbacks.
+
 ### Ending ownership of a task
 
 A task has one owner. Awaiting it takes its outcome once. Moving it hands the duty to its next owner, including the background. Otherwise the verified release ends ownership. That event and cancellation of the running body are distinct. A platform may have no operation that cancels an async function. A program that needs the result, the error or the effects of cleanup before going on must await the task.
