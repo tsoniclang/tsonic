@@ -24,8 +24,11 @@ export function stageBackend(folder, target, version) {
     const optionalDependencies = Object.fromEntries(hosts.map(host => [data.name + "-" + suffix(host), version]));
     mkdirSync(folder);
     for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(import.meta.dirname, name), join(folder, name));
-    const dependencies = { "@tsonic/common": version };
-    const runtime = { package: "@tsonic/common", failure: { module: "common:failure", factory: "makeReport" } };
+    const dependencies = { [runtimePackages[0]]: version };
+    const runtime = {
+        package: runtimePackages[0], platform: platformPackage(target),
+        failure: { module: "common:failure", factory: "makeReport" },
+    };
     if (target !== "js") {
         runtime.wait = { module: "common:executor/wait", open: "open", change: "change", sleep: "sleep", wake: "wake", close: "close" };
     }
@@ -224,7 +227,10 @@ export function providerSuffix(key) {
     return key === "js" ? "js" : "native";
 }
 
-export const runtimePackages = ["@tsonic/common", ...[...targets.keys()].map(key => "@tsonic/platform-" + key)];
+const platformPackage = key => "@tsonic/platform-" + key;
+export const runtimePackages = ["@tsonic/common", ...[...targets.keys()].map(platformPackage)];
+
+export const nativeProviders = ["@tsonic/node-native", "@tsonic/globals-native"];
 
 export function checkLibrary(path, manifest, settings, version) {
     const name = path.slice("libs/".length);
@@ -261,7 +267,7 @@ export function checkLibrary(path, manifest, settings, version) {
         assert.deepEqual(manifest.peerDependencies ?? {}, {}, path);
         assert.deepEqual(manifest.optionalDependencies ?? {}, {}, path);
     }
-    if (provider?.[2] === "native") {
+    if (nativeProviders.includes(manifest.name)) {
         assert.equal(manifest.dependencies?.["@tsonic/common"], version, path);
         for (const supplier of runtimePackages.slice(1)) {
             assert.equal(manifest.dependencies?.[supplier], undefined, path + " " + supplier);

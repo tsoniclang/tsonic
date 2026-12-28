@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { hosts, machine, select, suffix, targets } from "../../launcher/program.mjs";
+import { hosts, machine, runtimeFor, select, suffix, targets } from "../../launcher/program.mjs";
 import { checkLibrary, libraries, packageNames, pack, runtimePackages, runtimeSources, stageBackend, stageBinary } from "../../launcher/release.mjs";
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), "tsonic launcher ")));
@@ -112,6 +112,10 @@ function runtimeArchive(name) {
     mkdirSync(folder);
     const dependencies = name === "@tsonic/common"
         ? Object.fromEntries(runtimePackages.slice(1).map(key => [key, version])) : {};
+    if (name !== runtimePackages[0]) {
+        const key = name.slice("@tsonic/platform-".length);
+        writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: "platform:", targets: [key] }));
+    }
     writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version, dependencies }));
     return [name, "file:" + pack(folder, work)];
 }
@@ -308,6 +312,36 @@ test("invalid settings stop dispatch and preserve the places of fields and array
     }
 });
 
+test("runtime packages and the matching supplier come from the installed wrapper", () => {
+    const folder = mkdtempSync(join(work, "renamed "));
+    const name = "@example/library";
+    const platform = "some-provider";
+    const data = {
+        name: "compiler", version, dependencies: { [name]: version },
+        tsonic: { target: "mojo", runtime: { package: name, platform } },
+    };
+    const runtime = join(folder, "node_modules", name);
+    const supplier = join(runtime, "node_modules", platform);
+    mkdirSync(supplier, { recursive: true });
+    writeFileSync(join(runtime, "package.json"), JSON.stringify({ name, version, dependencies: { [platform]: version } }));
+    writeFileSync(join(supplier, "package.json"), JSON.stringify({ name: platform, version }));
+    const settings = targets => writeFileSync(join(supplier, "tsonic.json"), JSON.stringify({ name: "service:", targets }));
+    const resolve = () => runtimeFor({ folder, data }, "mojo");
+    settings({ mojo: {} });
+    assert.equal(resolve().folder, runtime);
+    assert.throws(() => runtimeFor({ folder, data }, "rust"), /declare its runtime/);
+    for (const keys of [["rust"], ["mojo", "js"], []]) {
+        settings(keys);
+        assert.throws(resolve, /library for mojo alone/);
+    }
+    settings(["mojo"]);
+    data.tsonic.runtime.platform = "../other";
+    assert.throws(resolve, /direct runtime dependency/);
+    data.tsonic.runtime.platform = platform;
+    data.dependencies = {};
+    assert.throws(resolve, /direct runtime dependency/);
+});
+
 test("a mismatched supplier or a second physical runtime stops the build before emission", () => {
     const cwd = project(js, mojo);
     configure(cwd, ["js", "mojo"]);
@@ -345,6 +379,7 @@ test("one table sets dependency versions, host filters and selection errors", ()
         assert.deepEqual(data.dependencies, { "@tsonic/common": version });
         assert.equal(data.tsonic.target, key);
         assert.equal(data.tsonic.runtime.package, "@tsonic/common");
+        assert.equal(data.tsonic.runtime.platform, "@tsonic/platform-" + key);
         assert.deepEqual(data.tsonic.runtime.failure, { module: "common:failure", factory: "makeReport" });
         assert.deepEqual(data.tsonic.runtime.wait, key === "js" ? undefined : {
             module: "common:executor/wait", open: "open", change: "change", sleep: "sleep", wake: "wake", close: "close"

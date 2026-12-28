@@ -24,10 +24,6 @@ $ new
         "useUnknownInCatchVariables": false,
         "types": ["tsonic"],
         "paths": {
-            "node:*": ["./node_modules/@tsonic/node-x/types/*"],
-            "js:*": ["./node_modules/@tsonic/globals-x/types/*"],
-            "gpu:*": ["./node_modules/@tsonic/gpu/types/*"],
-            "@tsonic/json/*": ["./node_modules/@tsonic/json/types/*"],
             "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
         },
         "moduleSuffixes": [".x", ""],
@@ -82,10 +78,6 @@ $ new --library node:
         "useUnknownInCatchVariables": false,
         "types": ["tsonic"],
         "paths": {
-            "node:*": ["./node_modules/@tsonic/node-x/types/*"],
-            "js:*": ["./node_modules/@tsonic/globals-x/types/*"],
-            "gpu:*": ["./node_modules/@tsonic/gpu/types/*"],
-            "@tsonic/json/*": ["./node_modules/@tsonic/json/types/*"],
             "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
         },
         "moduleSuffixes": [".x", ""],
@@ -169,10 +161,6 @@ $ new
         "useUnknownInCatchVariables": false,
         "types": ["tsonic"],
         "paths": {
-            "node:*": ["./node_modules/@tsonic/node-x/types/*"],
-            "js:*": ["./node_modules/@tsonic/globals-x/types/*"],
-            "gpu:*": ["./node_modules/@tsonic/gpu/types/*"],
-            "@tsonic/json/*": ["./node_modules/@tsonic/json/types/*"],
             "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
         },
         "moduleSuffixes": [".x", ""],

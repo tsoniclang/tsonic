@@ -5,8 +5,8 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { executable, hosts, installed, machine, runtimeDependency, suffix, targets } from "./program.mjs";
-import { archiveName, packageNames, providerSuffix, readInventory, runtimePackages } from "./release.mjs";
+import { executable, hosts, installed, machine, runtimeDependency, runtimeFor, suffix, targets } from "./program.mjs";
+import { archiveName, nativeProviders, packageNames, providerSuffix, readInventory, runtimePackages } from "./release.mjs";
 
 const [directory, target, lock] = process.argv.slice(2);
 const all = target === "all";
@@ -108,15 +108,19 @@ function verifyInstall(folder) {
             assert.ok(!existsSync(join(folder, "node_modules", name)), name);
         } else verifyPackage(folder, name);
     }
-    const common = installed(folder, "@tsonic/common");
+    const common = installed(folder, runtimePackages[0]);
     for (const name of runtimePackages.slice(1)) runtimeDependency(common, name, installed(folder, name));
-    for (const name of ["@tsonic/node-native", "@tsonic/globals-native"]) {
-        if (!packages.includes(name)) continue;
-        runtimeDependency(installed(folder, name), "@tsonic/common", common);
+    for (const name of packages) {
+        if (optional.has(name)) continue;
+        const owner = installed(folder, name);
+        if (nativeProviders.includes(name) && owner.data.dependencies?.[common.data.name] === undefined) {
+            assert.fail(name + " needs a direct runtime dependency");
+        }
+        if (owner.data.dependencies?.[common.data.name] !== undefined) runtimeDependency(owner, common.data.name, common);
     }
     for (const key of keys) {
         const backend = installed(folder, targets.get(key));
-        runtimeDependency(backend, "@tsonic/common", common);
+        runtimeFor(backend, key, common);
         const table = Object.fromEntries(hosts.map(row => [targets.get(key) + "-" + suffix(row), version]));
         assert.deepEqual(backend.data.optionalDependencies, table);
         const binary = executable(backend, host);
@@ -134,7 +138,8 @@ function starter(folder, key) {
     const options = JSON.parse(text("tsconfig.json")).compilerOptions;
     assert.deepEqual(options.moduleSuffixes, ["." + key, ""]);
     for (const [scheme, library] of [["js", "globals"], ["node", "node"]]) {
-        assert.deepEqual(options.paths[scheme + ":*"], ["./node_modules/@tsonic/" + library + "-" + providerSuffix(key) + "/types/*"]);
+        const root = "./node_modules/@tsonic/" + library + "-" + providerSuffix(key);
+        assert.deepEqual(options.paths[scheme + ":*"], [root + "/types/*", root + "/src/*"]);
     }
     if (key === "rust") assert.ok(first.includes("cargo build --release"));
     if (key === "csharp") assert.ok(first.includes("dotnet build -c Release"));

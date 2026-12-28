@@ -231,7 +231,7 @@ function expectedFiles(source, folder, data) {
         assert.equal(data.types, "./types/index.d.ts");
         return always.concat("README.md", "start.mjs", "program.mjs", "settings.mjs", "types/index.d.ts");
     }
-    if (data.name === "@tsonic/rust") {
+    if (data.tsonic?.target === "rust" && data.optionalDependencies) {
         const crate = runtimeSources("rust", join(root, "tsonic-rust"), join(folder, "runtime"));
         return always.concat("README.md", "program.mjs", crate.map(f => "runtime/" + f));
     }

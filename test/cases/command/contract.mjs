@@ -55,6 +55,28 @@ export async function checkContract(command, folder) {
 }
 
 function failureProvider(command, folder) {
+    test("new maps editor imports through direct installed libraries of the selected target", async () => {
+        const at = join(folder, "editor-libraries");
+        const settings = (name, targets = ["x"]) => JSON.stringify({ name, targets });
+        await write(at, {
+            installed: "one@1 ext/first\ntwo@2 ext/second\nother@1 ext/other\nclash@1 ext/a\nclash@2 ext/b\n",
+            "ext/first/tsonic.json": settings("acme:"),
+            "ext/second/tsonic.json": settings("words", ["x", "y"]),
+            "ext/other/tsonic.json": settings("acme:", ["y"]),
+            "ext/a/tsonic.json": settings("duplicate:"),
+            "ext/b/tsonic.json": settings("duplicate:"),
+        });
+        const result = await command(at, ["new"]);
+        assert.equal(result.code, 0, result.errors);
+        const options = JSON.parse(await readFile(join(at, "tsconfig.json"), "utf8")).compilerOptions;
+        assert.deepEqual(options.paths, {
+            "acme:*": ["./ext/first/types/*", "./ext/first/src/*"],
+            words: ["./ext/second/types/index.d.ts", "./ext/second/src/index.ts"],
+            "words/*": ["./ext/second/types/*", "./ext/second/src/*"],
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"],
+        });
+    });
+
     test("common public forms reject a native type even when both files agree", async () => {
         const source = 'import type { NativeThing } from "lib:math";\nexport function echo(x: NativeThing): NativeThing { return x; }\n';
         const settings = { name: "acme", targets: ["x", "y"] };

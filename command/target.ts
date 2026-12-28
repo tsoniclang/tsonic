@@ -10,8 +10,6 @@ import { Fields } from "./settings/fields";
 export interface Target {
     // The name in `tsonic.json`, for example `js`.
     name(): string;
-    // The suffix of the two provider packages in the editor paths.
-    providerSuffix(): string;
     // The program and its version, for example `tsonic-js 0.3.0`.
     program(): string;
     // The end of the names of native files, for example `.mjs`.

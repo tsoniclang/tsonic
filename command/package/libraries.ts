@@ -122,7 +122,7 @@ export class Libraries {
 }
 
 // The package in a folder, or `null` if it is no library of Tsonic.
-function libraryIn(instance: string, folder: string, target: string, findings: mut<Findings>): Package | null {
+export function libraryIn(instance: string, folder: string, target: string, findings: mut<Findings>): Package | null {
     const path = join(folder, settingsName);
     if (!isFile(path)) return null;
     let sources = new Sources();

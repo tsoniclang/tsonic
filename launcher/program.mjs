@@ -52,9 +52,13 @@ export function installed(start, name) {
 
 // Package identity includes the real installation path, even at equal versions.
 export function runtimeDependency(owner, name, previous) {
+    if (typeof name !== "string" || !/^(?:@[^./\\\s][^/\\\s]*\/)?[^./\\\s][^/\\\s]*$/.test(name)
+        || !Object.hasOwn(owner.data.dependencies ?? {}, name)) {
+        throw new Error(owner.data.name + " requires a direct runtime dependency. Found " + String(name) + ".");
+    }
     const dependency = installed(owner.folder, name);
     const pin = owner.data.dependencies?.[name];
-    if (!dependency || pin !== owner.data.version || dependency.data.version !== pin) {
+    if (!dependency || typeof pin !== "string" || !pin || pin !== owner.data.version || dependency.data.version !== pin) {
         throw new Error(owner.data.name + " requires " + name + " at exactly " + owner.data.version + ".");
     }
     if (previous && previous.folder !== dependency.folder) {
@@ -63,12 +67,23 @@ export function runtimeDependency(owner, name, previous) {
     return dependency;
 }
 
-// Wrappers share common. Each target follows its platform edge from that exact installation.
+// The wrapper selects a shared runtime and one of its direct platform suppliers.
 export function runtimeFor(backend, key, previous) {
-    const common = runtimeDependency(backend, "@tsonic/common", previous);
-    const platform = runtimeDependency(common, "@tsonic/platform-" + key);
-    if (platform.data.dependencies?.["@tsonic/common"] !== undefined) {
-        throw new Error(platform.data.name + " must not depend on @tsonic/common.");
+    const settings = backend.data.tsonic;
+    if (!key || settings?.target !== key || !settings.runtime) {
+        throw new Error("Expected " + backend.data.name + " to declare its runtime for target " + key + ".");
+    }
+    const common = runtimeDependency(backend, settings.runtime.package, previous);
+    const supplier = runtimeDependency(common, settings.runtime.platform);
+    for (const group of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+        if (Object.hasOwn(supplier.data[group] ?? {}, common.data.name)) {
+            throw new Error(supplier.data.name + " must not depend on " + common.data.name + ".");
+        }
+    }
+    const data = JSON.parse(readFileSync(join(supplier.folder, "tsonic.json"), "utf8"));
+    const keys = Array.isArray(data.targets) ? data.targets : Object.keys(data.targets ?? {});
+    if (keys.length !== 1 || keys[0] !== key || !data.name) {
+        throw new Error("Expected " + supplier.data.name + " to be a library for " + key + " alone.");
     }
     return common;
 }
@@ -130,8 +145,8 @@ if (import.meta.main) {
     try {
         const folder = import.meta.dirname;
         const backend = { folder, data: manifest(folder) };
-        const key = [...targets.keys()].find(key => targets.get(key) === backend.data.name);
-        if (!key) throw new Error("Unknown backend " + backend.data.name + ".");
+        const key = backend.data.tsonic?.target;
+        if (!targets.has(key)) throw new Error("Unknown backend target for " + backend.data.name + ".");
         const path = executable(backend, machine());
         runtimeFor(backend, key);
         await run([path], process.argv.slice(2));
