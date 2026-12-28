@@ -1,26 +1,19 @@
 import { reportError } from "./subscriptions/report";
 import {
+    timeline,
     HostNativeMeasureOptions,
     HostNativePerformanceEntry_Object,
     NativePerformanceObserver,
-    nativePerformanceClearMarks,
-    nativePerformanceClearMeasures,
-    nativePerformanceGetEntries as jsNativePerformanceGetEntries,
-    nativePerformanceGetEntriesByName as jsNativePerformanceGetEntriesByName,
-    nativePerformanceGetEntriesByType as jsNativePerformanceGetEntriesByType,
     nativePerformanceMark as jsNativePerformanceMark,
-    nativePerformanceMeasure as jsNativePerformanceMeasure,
     nativePerformanceMeasureByMarks as jsNativePerformanceMeasureByMarks,
     nativePerformanceMeasureWithOptions as jsNativePerformanceMeasureWithOptions,
-    nativePerformanceNow,
     nativePerformanceObserverCreate as jsNativePerformanceObserverCreate,
     nativePerformanceObserverDisconnect,
     nativePerformanceObserverEnd,
     nativePerformanceObserverObserveEntryTypes,
     nativePerformanceObserverObserveType,
     nativePerformanceObserverSupportedEntryTypes,
-    nativePerformanceObserverTakeRecords as jsNativePerformanceObserverTakeRecords,
-    nativePerformanceTimeOrigin
+    nativePerformanceObserverTakeRecords as jsNativePerformanceObserverTakeRecords
 } from "./performance/host.js";
 // Owns the performance timeline, entries and observer over platform globals.
 
@@ -35,7 +28,7 @@ function nativePerformanceMark(name: string, hasStartTime: boolean, startTime: f
     return readNativePerformanceEntry(jsNativePerformanceMark(name, hasStartTime, startTime, hasDetail, detail));
 }
 function nativePerformanceMeasure(name: string): NativePerformanceEntry {
-    return readNativePerformanceEntry(jsNativePerformanceMeasure(name));
+    return readNativePerformanceEntry(timeline.measure(name));
 }
 function nativePerformanceMeasureByMarks(name: string, start: string, end: string): NativePerformanceEntry {
     return readNativePerformanceEntry(jsNativePerformanceMeasureByMarks(name, start, end));
@@ -48,13 +41,13 @@ function nativePerformanceMeasureWithOptions(name: string, options: NativeMeasur
 }
 
 function nativePerformanceGetEntries(): NativePerformanceEntry[] {
-    return readNativePerformanceEntryList(jsNativePerformanceGetEntries());
+    return readNativePerformanceEntryList(timeline.getEntries());
 }
 function nativePerformanceGetEntriesByType(type: string): NativePerformanceEntry[] {
-    return readNativePerformanceEntryList(jsNativePerformanceGetEntriesByType(type));
+    return readNativePerformanceEntryList(timeline.getEntriesByType(type));
 }
 function nativePerformanceGetEntriesByName(name: string, type: string | null): NativePerformanceEntry[] {
-    return readNativePerformanceEntryList(jsNativePerformanceGetEntriesByName(name, type));
+    return readNativePerformanceEntryList(type === null ? timeline.getEntriesByName(name) : timeline.getEntriesByName(name, type));
 }
 function nativePerformanceObserverCreate(callback: owned<(entries: NativePerformanceEntry[]) => void>): NativePerformanceObserver {
     const stored = move(callback);
@@ -247,11 +240,11 @@ export class performance {
     private constructor() {}
 
     static now(): float64 {
-        return nativePerformanceNow();
+        return timeline.now();
     }
 
     static timeOrigin(): float64 {
-        return nativePerformanceTimeOrigin();
+        return timeline.timeOrigin();
     }
 
     static mark(name: string): PerformanceEntry {
@@ -285,19 +278,19 @@ export class performance {
     }
 
     static clearMarks(): void {
-        nativePerformanceClearMarks(null);
+        timeline.clearMarks();
     }
 
     static clearMarks(name: string): void {
-        nativePerformanceClearMarks(name);
+        timeline.clearMarks(name);
     }
 
     static clearMeasures(): void {
-        nativePerformanceClearMeasures(null);
+        timeline.clearMeasures();
     }
 
     static clearMeasures(name: string): void {
-        nativePerformanceClearMeasures(name);
+        timeline.clearMeasures(name);
     }
 
     static getEntries(): PerformanceEntry[] {

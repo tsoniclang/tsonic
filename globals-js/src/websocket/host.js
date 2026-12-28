@@ -34,22 +34,6 @@ export function nativeWebSocketCreate(url, protocols) {
     }
 }
 
-export function nativeWebSocketUrl(socket) {
-    return socket.url;
-}
-
-export function nativeWebSocketProtocol(socket) {
-    return socket.protocol;
-}
-
-export function nativeWebSocketExtensions(socket) {
-    return socket.extensions;
-}
-
-export function nativeWebSocketReadyState(socket) {
-    return socket.readyState;
-}
-
 export function nativeWebSocketBufferedAmount(socket) {
     return String(socket.bufferedAmount);
 }
@@ -60,14 +44,6 @@ export function nativeWebSocketSendText(socket, text) {
 
 export function nativeWebSocketSendBytes(socket, bytes) {
     socket.send(bytes);
-}
-
-export function nativeWebSocketClose(socket) {
-    socket.close();
-}
-
-export function nativeWebSocketCloseWithCode(socket, code, reason) {
-    socket.close(code, reason);
 }
 
 function detach(token) {

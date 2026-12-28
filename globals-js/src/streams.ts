@@ -11,49 +11,27 @@ import {
     nativeCreatePipeAbort,
     nativeDecompressionStreamCreate,
     nativePipeAbortAbort,
-    nativePipeThrough,
     nativePipeTo as jsNativePipeTo,
     nativeReadableControllerClose,
     nativeReadableControllerDesiredSize as jsNativeReadableControllerDesiredSize,
-    nativeReadableControllerEnqueue,
     nativeReadableControllerError,
-    nativeReadableStreamCancel,
     nativeReadableStreamCreate,
     nativeReadableStreamCreateWithStrategy as jsNativeReadableStreamCreateWithStrategy,
     nativeReadableStreamEmpty,
     nativeReadableStreamFromBytes,
     nativeReadableStreamValues,
-    nativeReadableStreamGetReader,
-    nativeReadableStreamLocked,
     nativeReadableStreamTee,
-    nativeReaderCancel,
-    nativeReaderClosed,
     nativeReaderRead as jsNativeReaderRead,
-    nativeReaderReleaseLock,
     nativeTransformControllerDesiredSize as jsNativeTransformControllerDesiredSize,
-    nativeTransformControllerEnqueue,
     nativeTransformControllerError,
     nativeTransformControllerTerminate,
-    nativeTransformReadable,
     nativeTransformStreamCreate,
     nativeTransformStreamCreateWithStrategies as jsNativeTransformStreamCreateWithStrategies,
-    nativeTransformWritable,
     nativeWritableControllerError,
-    nativeWritableControllerSignal,
-    nativeWritableStreamAbort,
-    nativeWritableStreamClose,
     nativeWritableStreamCreate,
     nativeWritableStreamCreateWithStrategy as jsNativeWritableStreamCreateWithStrategy,
     nativeWritableStreamEmpty,
-    nativeWritableStreamGetWriter,
-    nativeWritableStreamLocked,
-    nativeWriterAbort,
-    nativeWriterClose,
-    nativeWriterClosed,
-    nativeWriterDesiredSize as jsNativeWriterDesiredSize,
-    nativeWriterReady,
-    nativeWriterReleaseLock,
-    nativeWriterWrite
+    nativeWriterDesiredSize as jsNativeWriterDesiredSize
 } from "./streams/host.js";
 // Owns the byte-oriented web stream globals and their thin native bridge.
 import { AbortSignal } from "./abort";
@@ -99,7 +77,6 @@ function nativeReadableStreamCreateWithStrategy(start: owned<ReadStart | null>, 
     return jsNativeReadableStreamCreateWithStrategy(move(start), move(pull), move(cancel), `${highWaterMark}`);
 }
 
-
 function nativeReadableControllerDesiredSize(controller: NativeReadableStreamDefaultController): int64 | null {
     return readInt64OrNull(jsNativeReadableControllerDesiredSize(controller));
 }
@@ -135,7 +112,7 @@ function nativePipeTo(source: NativeReadableStream, destination: NativeWritableS
 export class ReadableStreamDefaultController implements Copyable {
     private readonly handle: NativeReadableStreamDefaultController;
     constructor(handle: NativeReadableStreamDefaultController) { this.handle = handle; }
-    enqueue(chunk: owned<uint8[]>): void { nativeReadableControllerEnqueue(this.handle, move(chunk)); }
+    enqueue(chunk: owned<uint8[]>): void { this.handle.enqueue(chunk); }
     close(): void { nativeReadableControllerClose(this.handle); }
     error(message: string): void { nativeReadableControllerError(this.handle, message); }
     desiredSize(): int64 | null { return nativeReadableControllerDesiredSize(this.handle); }
@@ -155,9 +132,9 @@ export class ReadableStreamDefaultReader implements Copyable {
         this.lease = move(lease);
     }
     read(): Task<ReadableStreamReadResult> { return readFromReader(this.handle, copy(this.lease)); }
-    cancel(reason: string): Task<void> { return nativeReaderCancel(this.handle, reason); }
-    releaseLock(): void { nativeReaderReleaseLock(this.handle); }
-    closed(): Task<void> { return whileLive(nativeReaderClosed(this.handle), copy(this.lease)); }
+    cancel(reason: string): Task<void> { return this.handle.cancel(reason); }
+    releaseLock(): void { this.handle.releaseLock(); }
+    closed(): Task<void> { return whileLive(this.handle.closed(), copy(this.lease)); }
 }
 
 function wrapReadableStart(callback: owned<ReadablePublicStart>): ReadStart {
@@ -268,10 +245,10 @@ export class ReadableStream implements Copyable {
     }
     getReader(): ReadableStreamDefaultReader {
         if (this.locked()) throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
-        return new ReadableStreamDefaultReader(nativeReadableStreamGetReader(this.handle), copy(this.lease));
+        return new ReadableStreamDefaultReader(this.handle.getReader(), copy(this.lease));
     }
-    locked(): boolean { return nativeReadableStreamLocked(this.handle); }
-    cancel(reason: string): Task<void> { return nativeReadableStreamCancel(this.handle, reason); }
+    locked(): boolean { return this.handle.locked(); }
+    cancel(reason: string): Task<void> { return this.handle.cancel(reason); }
     pipeTo(destination: WritableStream): Task<void> {
         return this.pipeTo(destination, new PipeToOptions());
     }
@@ -295,18 +272,18 @@ export class WritableStreamDefaultController implements Copyable {
     private readonly handle: NativeWritableStreamDefaultController;
     constructor(handle: NativeWritableStreamDefaultController) { this.handle = handle; }
     error(message: string): void { nativeWritableControllerError(this.handle, message); }
-    signal(): AbortSignal { return new AbortSignal(nativeWritableControllerSignal(this.handle)); }
+    signal(): AbortSignal { return new AbortSignal(this.handle.signal()); }
 }
 
 export class WritableStreamDefaultWriter implements Copyable {
     private readonly handle: NativeWritableStreamDefaultWriter;
     constructor(handle: NativeWritableStreamDefaultWriter) { this.handle = handle; }
-    write(chunk: owned<uint8[]>): Task<void> { return nativeWriterWrite(this.handle, move(chunk)); }
-    close(): Task<void> { return nativeWriterClose(this.handle); }
-    abort(reason: string): Task<void> { return nativeWriterAbort(this.handle, reason); }
-    releaseLock(): void { nativeWriterReleaseLock(this.handle); }
-    closed(): Task<void> { return nativeWriterClosed(this.handle); }
-    ready(): Task<void> { return nativeWriterReady(this.handle); }
+    write(chunk: owned<uint8[]>): Task<void> { return this.handle.write(move(chunk)); }
+    close(): Task<void> { return this.handle.close(); }
+    abort(reason: string): Task<void> { return this.handle.abort(reason); }
+    releaseLock(): void { this.handle.releaseLock(); }
+    closed(): Task<void> { return this.handle.closed(); }
+    ready(): Task<void> { return this.handle.ready(); }
     desiredSize(): int64 | null { return nativeWriterDesiredSize(this.handle); }
 }
 
@@ -365,17 +342,17 @@ export class WritableStream implements Copyable {
     }
     getWriter(): WritableStreamDefaultWriter {
         if (this.locked()) throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");
-        return new WritableStreamDefaultWriter(nativeWritableStreamGetWriter(this.handle));
+        return new WritableStreamDefaultWriter(this.handle.getWriter());
     }
-    locked(): boolean { return nativeWritableStreamLocked(this.handle); }
-    abort(reason: string): Task<void> { return nativeWritableStreamAbort(this.handle, reason); }
-    close(): Task<void> { return nativeWritableStreamClose(this.handle); }
+    locked(): boolean { return this.handle.locked(); }
+    abort(reason: string): Task<void> { return this.handle.abort(reason); }
+    close(): Task<void> { return this.handle.close(); }
 }
 
 export class TransformStreamDefaultController implements Copyable {
     private readonly handle: NativeTransformStreamDefaultController;
     constructor(handle: NativeTransformStreamDefaultController) { this.handle = handle; }
-    enqueue(chunk: owned<uint8[]>): void { nativeTransformControllerEnqueue(this.handle, move(chunk)); }
+    enqueue(chunk: owned<uint8[]>): void { this.handle.enqueue(chunk); }
     terminate(): void { nativeTransformControllerTerminate(this.handle); }
     error(message: string): void { nativeTransformControllerError(this.handle, message); }
     desiredSize(): int64 | null { return nativeTransformControllerDesiredSize(this.handle); }
@@ -442,11 +419,11 @@ export class TransformStream implements Copyable {
         );
     }
     pipeFrom(source: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>): ReadableStream {
-        nativePipeThrough(source, this.handle);
-        return new ReadableStream(nativeTransformReadable(this.handle), move(lease));
+        source.pipeThrough(this.handle);
+        return new ReadableStream(this.handle.readable(), move(lease));
     }
-    readable(): ReadableStream { return new ReadableStream(nativeTransformReadable(this.handle)); }
-    writable(): WritableStream { return new WritableStream(nativeTransformWritable(this.handle)); }
+    readable(): ReadableStream { return new ReadableStream(this.handle.readable()); }
+    writable(): WritableStream { return new WritableStream(this.handle.writable()); }
 }
 
 function checkCompressionFormat(format: string): void {
@@ -461,8 +438,8 @@ export class CompressionStream implements Copyable {
         checkCompressionFormat(format);
         this.handle = nativeCompressionStreamCreate(format);
     }
-    readable(): ReadableStream { return new ReadableStream(nativeTransformReadable(this.handle)); }
-    writable(): WritableStream { return new WritableStream(nativeTransformWritable(this.handle)); }
+    readable(): ReadableStream { return new ReadableStream(this.handle.readable()); }
+    writable(): WritableStream { return new WritableStream(this.handle.writable()); }
 }
 
 export class DecompressionStream implements Copyable {
@@ -471,8 +448,8 @@ export class DecompressionStream implements Copyable {
         checkCompressionFormat(format);
         this.handle = nativeDecompressionStreamCreate(format);
     }
-    readable(): ReadableStream { return new ReadableStream(nativeTransformReadable(this.handle)); }
-    writable(): WritableStream { return new WritableStream(nativeTransformWritable(this.handle)); }
+    readable(): ReadableStream { return new ReadableStream(this.handle.readable()); }
+    writable(): WritableStream { return new WritableStream(this.handle.writable()); }
 }
 
 function readInt64OrNull(item: string | null): int64 | null {

@@ -1,6 +1,17 @@
-export function now(): number;
+export declare class Clock {
+    constructor(milliseconds: number);
+    static now(): number;
+    getDate(): number;
+    getUTCDate(): number;
+    getHours(): number;
+    getUTCHours(): number;
+    getMinutes(): number;
+    getUTCMinutes(): number;
+    getSeconds(): number;
+    getUTCSeconds(): number;
+    toString(): string;
+    toDateString(): string;
+    toTimeString(): string;
+}
+
 export function localInstant(localMilliseconds: number): number;
-export function localOffset(milliseconds: number): number;
-export function localText(milliseconds: number): string;
-export function dateText(milliseconds: number): string;
-export function timeText(milliseconds: number): string;

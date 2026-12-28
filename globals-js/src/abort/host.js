@@ -1,34 +1,6 @@
 import { keep } from "../subscriptions/kept.mjs";
 // Owns the JavaScript natives for AbortController, AbortSignal and abort listener tokens.
 
-export function nativeCreateAbortController() {
-    return new AbortController();
-}
-
-export function nativeAbortControllerSignal(controller) {
-    return controller.signal;
-}
-
-export function nativeAbortControllerAbort(controller, reason) {
-    controller.abort(reason);
-}
-
-export function nativeAbortSignalAbort(reason) {
-    return AbortSignal.abort(reason);
-}
-
-export function nativeAbortSignalTimeout(milliseconds) {
-    return AbortSignal.timeout(milliseconds);
-}
-
-export function nativeAbortSignalAny(signals) {
-    return AbortSignal.any(Array.from(signals));
-}
-
-export function nativeAbortSignalAborted(signal) {
-    return signal.aborted;
-}
-
 export function nativeAbortSignalReason(signal) {
     if (!signal.aborted) return null;
     const reason = signal.reason;
@@ -54,3 +26,6 @@ export function nativeAbortListenerRemove(token) {
     token.handler = null;
     token.call.end();
 }
+
+export const NativeAbortController = AbortController;
+export const NativeAbortSignal = AbortSignal;

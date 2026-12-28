@@ -12,10 +12,16 @@ export interface HostPipeFlags {
 }
 
 export declare class NativeWritableStream {
+    readonly locked: boolean;
+    getWriter(): NativeWritableStreamDefaultWriter;
+    abort(reason: string): Promise<void>;
+    close(): Promise<void>;
     private constructor();
     private readonly identity: never;
 }
 export declare class NativeTransformStream {
+    readonly readable: NativeReadableStream;
+    readonly writable: NativeWritableStream;
     private constructor();
     private readonly identity: never;
 }
@@ -24,26 +30,42 @@ export declare class NativePipeAbort {
     private readonly identity: never;
 }
 export declare class NativeReadableStreamDefaultController {
+    enqueue(chunk: Uint8Array): void;
     private constructor();
     private readonly identity: never;
 }
 export declare class NativeReadableStreamDefaultReader {
+    cancel(reason: string): Promise<void>;
+    releaseLock(): void;
+    readonly closed: Promise<void>;
     private constructor();
     private readonly identity: never;
 }
 export declare class NativeWritableStreamDefaultController {
+    readonly signal: NativeAbortSignal;
     private constructor();
     private readonly identity: never;
 }
 export declare class NativeWritableStreamDefaultWriter {
+    write(chunk: Uint8Array): Promise<void>;
+    close(): Promise<void>;
+    abort(reason: string): Promise<void>;
+    releaseLock(): void;
+    readonly closed: Promise<void>;
+    readonly ready: Promise<void>;
     private constructor();
     private readonly identity: never;
 }
 export declare class NativeTransformStreamDefaultController {
+    enqueue(chunk: Uint8Array): void;
     private constructor();
     private readonly identity: never;
 }
 export declare class NativeReadableStream {
+    readonly locked: boolean;
+    getReader(): NativeReadableStreamDefaultReader;
+    cancel(reason: string): Promise<void>;
+    pipeThrough(transform: NativeTransformStream): NativeReadableStream;
     private constructor();
     private readonly identity: never;
 }
@@ -51,40 +73,18 @@ export declare function nativeReadableStreamEmpty(): NativeReadableStream;
 export declare function nativeReadableStreamCreate(start: ((controller: NativeReadableStreamDefaultController) => Promise<void>) | null, pull: ((controller: NativeReadableStreamDefaultController) => Promise<void>) | null, cancel: ((reason: string) => Promise<void>) | null): NativeReadableStream;
 export declare function nativeReadableStreamCreateWithStrategy(start: ((controller: NativeReadableStreamDefaultController) => Promise<void>) | null, pull: ((controller: NativeReadableStreamDefaultController) => Promise<void>) | null, cancel: ((reason: string) => Promise<void>) | null, highWaterMark: string): NativeReadableStream;
 export declare function nativeReadableStreamFromBytes(data: Uint8Array): NativeReadableStream;
-export declare function nativeReadableStreamGetReader(stream: NativeReadableStream): NativeReadableStreamDefaultReader;
-export declare function nativeReadableStreamLocked(stream: NativeReadableStream): boolean;
-export declare function nativeReadableStreamCancel(stream: NativeReadableStream, reason: string): Promise<void>;
 export declare function nativeReadableStreamTee(stream: NativeReadableStream): NativeReadableStream[];
-export declare function nativeReadableControllerEnqueue(controller: NativeReadableStreamDefaultController, chunk: Uint8Array): void;
 export declare function nativeReadableControllerClose(controller: NativeReadableStreamDefaultController): void;
 export declare function nativeReadableControllerError(controller: NativeReadableStreamDefaultController, message: string): void;
 export declare function nativeReadableControllerDesiredSize(controller: NativeReadableStreamDefaultController): string | null;
 export declare function nativeReaderRead(reader: NativeReadableStreamDefaultReader): Promise<HostNativeReadResult>;
-export declare function nativeReaderCancel(reader: NativeReadableStreamDefaultReader, reason: string): Promise<void>;
-export declare function nativeReaderReleaseLock(reader: NativeReadableStreamDefaultReader): void;
-export declare function nativeReaderClosed(reader: NativeReadableStreamDefaultReader): Promise<void>;
 export declare function nativeWritableStreamEmpty(): NativeWritableStream;
 export declare function nativeWritableStreamCreate(write: ((chunk: Uint8Array, controller: NativeWritableStreamDefaultController) => Promise<void>) | null, close: (() => Promise<void>) | null, abort: ((reason: string) => Promise<void>) | null): NativeWritableStream;
 export declare function nativeWritableStreamCreateWithStrategy(write: ((chunk: Uint8Array, controller: NativeWritableStreamDefaultController) => Promise<void>) | null, close: (() => Promise<void>) | null, abort: ((reason: string) => Promise<void>) | null, highWaterMark: string): NativeWritableStream;
-export declare function nativeWritableStreamGetWriter(stream: NativeWritableStream): NativeWritableStreamDefaultWriter;
-export declare function nativeWritableStreamLocked(stream: NativeWritableStream): boolean;
-export declare function nativeWritableStreamAbort(stream: NativeWritableStream, reason: string): Promise<void>;
-export declare function nativeWritableStreamClose(stream: NativeWritableStream): Promise<void>;
 export declare function nativeWritableControllerError(controller: NativeWritableStreamDefaultController, message: string): void;
-export declare function nativeWritableControllerSignal(controller: NativeWritableStreamDefaultController): NativeAbortSignal;
-export declare function nativeWriterWrite(writer: NativeWritableStreamDefaultWriter, chunk: Uint8Array): Promise<void>;
-export declare function nativeWriterClose(writer: NativeWritableStreamDefaultWriter): Promise<void>;
-export declare function nativeWriterAbort(writer: NativeWritableStreamDefaultWriter, reason: string): Promise<void>;
-export declare function nativeWriterReleaseLock(writer: NativeWritableStreamDefaultWriter): void;
-export declare function nativeWriterClosed(writer: NativeWritableStreamDefaultWriter): Promise<void>;
-export declare function nativeWriterReady(writer: NativeWritableStreamDefaultWriter): Promise<void>;
 export declare function nativeWriterDesiredSize(writer: NativeWritableStreamDefaultWriter): string | null;
 export declare function nativeTransformStreamCreate(start: ((controller: NativeTransformStreamDefaultController) => Promise<void>) | null, transform: ((chunk: Uint8Array, controller: NativeTransformStreamDefaultController) => Promise<void>) | null, flush: ((controller: NativeTransformStreamDefaultController) => Promise<void>) | null): NativeTransformStream;
 export declare function nativeTransformStreamCreateWithStrategies(start: ((controller: NativeTransformStreamDefaultController) => Promise<void>) | null, transform: ((chunk: Uint8Array, controller: NativeTransformStreamDefaultController) => Promise<void>) | null, flush: ((controller: NativeTransformStreamDefaultController) => Promise<void>) | null, writableHighWaterMark: string, readableHighWaterMark: string): NativeTransformStream;
-export declare function nativeTransformReadable(stream: NativeTransformStream): NativeReadableStream;
-export declare function nativeTransformWritable(stream: NativeTransformStream): NativeWritableStream;
-export declare function nativePipeThrough(source: NativeReadableStream, transform: NativeTransformStream): void;
-export declare function nativeTransformControllerEnqueue(controller: NativeTransformStreamDefaultController, chunk: Uint8Array): void;
 export declare function nativeTransformControllerTerminate(controller: NativeTransformStreamDefaultController): void;
 export declare function nativeTransformControllerError(controller: NativeTransformStreamDefaultController, message: string): void;
 export declare function nativeTransformControllerDesiredSize(controller: NativeTransformStreamDefaultController): string | null;

@@ -33,10 +33,12 @@ export function valuesOf(cursor: ByteCursor): AsyncSequence<uint8[]> {
 }
 
 class Reply {
+    source: AsyncSequence<uint8[]> | null;
     data: uint8[] | null;
     failure: Error | null;
 
-    constructor() {
+    constructor(source: owned<AsyncSequence<uint8[]>>) {
+        this.source = move(source);
         this.data = null;
         this.failure = null;
     }
@@ -47,16 +49,18 @@ class Pull implements Copyable {
     readonly ready: Wake;
     readonly reply: Shared<Mutex<Reply>>;
 
-    constructor() {
+    readonly closed: Shared<Atomic<boolean>>;
+
+    constructor(source: owned<AsyncSequence<uint8[]>>) {
+        this.closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
         this.request = new Wake();
         this.ready = new Wake();
-        this.reply = new Shared<Mutex<Reply>>(new Mutex<Reply>(new Reply()));
+        this.reply = new Shared<Mutex<Reply>>(new Mutex<Reply>(new Reply(move(source))));
     }
 }
 
 async function produce(source: owned<AsyncSequence<uint8[]>>, pull: owned<Pull>): Task<void> {
     try {
-        await pull.request.wait();
         for await (const part of move(source)) {
             {
                 using guard = pull.reply.value.lock();
@@ -64,6 +68,7 @@ async function produce(source: owned<AsyncSequence<uint8[]>>, pull: owned<Pull>)
             }
             pull.ready.wake();
             await pull.request.wait();
+            if (pull.closed.value.load()) break;
         }
     } catch (error) {
         using guard = pull.reply.value.lock();
@@ -73,7 +78,13 @@ async function produce(source: owned<AsyncSequence<uint8[]>>, pull: owned<Pull>)
 }
 
 async function receive(pull: owned<Pull>): Task<uint8[] | null> {
-    pull.request.wake();
+    let source: AsyncSequence<uint8[]> | null = null;
+    {
+        using guard = pull.reply.value.lock();
+        source = replace(guard.value.source, null);
+    }
+    if (source !== null) background(produce(move(source), copy(pull)));
+    else pull.request.wake();
     await pull.ready.wait();
     using guard = pull.reply.value.lock();
     const problem = replace(guard.value.failure, null);
@@ -83,19 +94,19 @@ async function receive(pull: owned<Pull>): Task<uint8[] | null> {
 
 class Producer {
     private readonly pull: Pull;
-    private readonly stop: () => void;
 
     constructor(source: owned<AsyncSequence<uint8[]>>) {
-        const state = new Pull();
-        this.pull = copy(state);
-        this.stop = background(produce(move(source), move(state)));
+        this.pull = new Pull(move(source));
     }
 
     next(): Task<uint8[] | null> { return receive(copy(this.pull)); }
 
     @drop
     release(this: mut<Producer>): void {
-        try { this.stop(); } catch (error) { reportError(move(error)); }
+        try {
+            this.pull.closed.value.store(true);
+            this.pull.request.wake();
+        } catch (error) { reportError(move(error)); }
     }
 }
 

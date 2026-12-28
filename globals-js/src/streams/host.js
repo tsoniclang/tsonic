@@ -133,18 +133,6 @@ export function nativeReadableStreamValues(stream) {
     return new ByteCursor(stream.values());
 }
 
-export function nativeReadableStreamGetReader(stream) {
-    return stream.getReader();
-}
-
-export function nativeReadableStreamLocked(stream) {
-    return stream.locked;
-}
-
-export async function nativeReadableStreamCancel(stream, reason) {
-    await stream.cancel(reason);
-}
-
 export function nativeReadableStreamTee(stream) {
     const branches = stream.tee();
     // Byte streams already isolate the two owners. BYOB readers are only
@@ -192,10 +180,6 @@ export function nativeReadableStreamTee(stream) {
     });
 }
 
-export function nativeReadableControllerEnqueue(controller, chunk) {
-    controller.enqueue(chunk);
-}
-
 export function nativeReadableControllerClose(controller) {
     controller.close();
     finish(controller);
@@ -216,18 +200,6 @@ export async function nativeReaderRead(reader) {
     return { done: result.done === true, value };
 }
 
-export async function nativeReaderCancel(reader, reason) {
-    await reader.cancel(reason);
-}
-
-export function nativeReaderReleaseLock(reader) {
-    reader.releaseLock();
-}
-
-export async function nativeReaderClosed(reader) {
-    await reader.closed;
-}
-
 export function nativeWritableStreamEmpty() {
     return new WritableStream();
 }
@@ -241,53 +213,9 @@ export function nativeWritableStreamCreateWithStrategy(write, close, abort, high
         [["write", write], ["close", close, true], ["abort", abort, true]]);
 }
 
-export function nativeWritableStreamGetWriter(stream) {
-    return stream.getWriter();
-}
-
-export function nativeWritableStreamLocked(stream) {
-    return stream.locked;
-}
-
-export async function nativeWritableStreamAbort(stream, reason) {
-    await stream.abort(reason);
-}
-
-export async function nativeWritableStreamClose(stream) {
-    await stream.close();
-}
-
 export function nativeWritableControllerError(controller, message) {
     controller.error(new Error(message));
     finish(controller);
-}
-
-export function nativeWritableControllerSignal(controller) {
-    return controller.signal;
-}
-
-export async function nativeWriterWrite(writer, chunk) {
-    await writer.write(chunk);
-}
-
-export async function nativeWriterClose(writer) {
-    await writer.close();
-}
-
-export async function nativeWriterAbort(writer, reason) {
-    await writer.abort(reason);
-}
-
-export function nativeWriterReleaseLock(writer) {
-    writer.releaseLock();
-}
-
-export async function nativeWriterClosed(writer) {
-    await writer.closed;
-}
-
-export async function nativeWriterReady(writer) {
-    await writer.ready;
 }
 
 export function nativeWriterDesiredSize(writer) {
@@ -304,14 +232,6 @@ export function nativeTransformStreamCreateWithStrategies(
     return construct(transformer => new TransformStream(transformer,
         { highWaterMark: Number(writableHighWaterMark) }, { highWaterMark: Number(readableHighWaterMark) }),
         [["start", start], ["transform", transform], ["flush", flush, true], ["cancel", null, true]]);
-}
-
-export function nativeTransformReadable(transform) { return transform.readable; }
-export function nativeTransformWritable(transform) { return transform.writable; }
-export function nativePipeThrough(source, transform) { source.pipeThrough(transform); }
-
-export function nativeTransformControllerEnqueue(controller, chunk) {
-    controller.enqueue(chunk);
 }
 
 export function nativeTransformControllerTerminate(controller) {
