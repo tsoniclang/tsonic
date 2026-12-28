@@ -228,16 +228,18 @@ a record of the checked inputs in the manifest.
 
 ### Isolated raw storage projection
 
-Only if part 10 §6 selects a raw primitive, include the exact generated
-unit as a separate compiler input. The existing Tsonic.targets also carries
-the isolated compilation when no package image is required. Verify the
-unit against its emitted SHA-256 before compiling it. Use the SDK Csc task
-with the platform references, no project sources, no default response
-file and unsafe support only on that task. Reference its result locally.
-Keep the application, runtime, providers and foreign imports compiled
-under their ordinary settings. Do not set a project-wide unsafe switch.
-Verify a client still rejects an unsafe source and a changed unit before
-running a program. Exercise an ordinary application without this target.
+Create this target only for selected raw primitives of part 10 §6,
+selected typed pointer bridges or the explicit sources of part 6 §21.
+Use the existing Tsonic.targets even when no package image is required.
+Verify each input against its inspected or emitted SHA-256 before
+compiling. Use the SDK Csc task with no default response file and unsafe
+support only on that task. A generated-only unit uses platform references.
+Native inputs use the restored compile references, implicit usings and
+evaluated C# settings from inspection. Reference the result locally.
+Keep all ordinary application, runtime and provider inputs under their
+own settings. Do not set a project-wide unsafe switch. Verify an
+unimported unsafe file and a changed input are rejected before running.
+Exercise an ordinary application without this target.
 
 ## 5. Manifest
 
