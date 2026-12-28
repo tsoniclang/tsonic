@@ -118,11 +118,9 @@ A place is resolved step by step:
 | root slot | a cell of the frame, or of the environment for a capture |
 | root module constant | its constant |
 | `FieldStep`, `ElementStep` | the cell at the position in the object. In a constant take its component, changed element or implicit zero. Count from the start of a slice. |
-| `EntryStep` | the key or the value at the position of the current entry |
 | `SharedStep` | the object of the active arm: its cell at the position that `members` has for this arm |
 | `ArmStep` | the active arm must belong to the requested type. Keep the same cell. For a constant narrowed to one arm, use its payload component. |
 | `TargetStep` | the cell holds a location: that location. An interface value: the same cell. |
-| `PayloadStep` | cannot occur: `Shared` and guards cannot be built here |
 
 **Filled arrays.** An empty array needs no zero. For an array of arrays, allocate the outer cells and fill each inner array separately. For a nonempty array of scalar or nullable elements, `ArrayFill` makes an object with a length, one zero value and no cells. A cell is made when an element is written for the first time. Reading an element without a cell gives the zero value, also through a loan, because a location names the element and not its cell. The zero value is 0, `false`, or absence for a type that includes it. No other type has one. So an array of a million zeros costs as much as an empty one.
 
@@ -309,7 +307,7 @@ The compiler owns the order of requests. A declaration may be needed before the 
 
 ### Values required by types
 
-**Constants of a class application.** Bind each dependent initializer in the class scope. It may read module constants, call functions and request other constants of the class. The header supplies its domain and open identity. The driver uses the ordinary required evaluator once per requested declaration and closed owner. Forming `Ring<0>` alone does not evaluate an unused `last = checked(N - 1)`. A field or signature that needs `last` requests it and reports CONST04 at the application, with the dependency path. Project the class arguments into the request. Keep the answer in the initializer's domain and apply the ordinary fitting rule at each use. A dependent constant has no shared module slot. A value that cannot be a type input, such as a whole array, uses an ordinary required operand. Its application key uses the class arguments and declaration, so reads in different methods of the same application share the answer.
+**Constants of a class application.** Bind each dependent initializer in the class scope. It may read module constants, call functions and request other constants of the class. The header supplies its domain and open identity. The driver uses the ordinary required evaluator once per requested declaration and closed owner. Forming `Ring<0>` alone does not evaluate an unused `last = subtract(N, 1)`. A field or signature that needs `last` requests it and reports CONST04 at the application, with the dependency path. Project the class arguments into the request. Keep the answer in the initializer's domain and apply the ordinary fitting rule at each use. A dependent constant has no shared module slot. A value that cannot be a type input, such as a whole array, uses an ordinary required operand. Its application key uses the class arguments and declaration, so reads in different methods of the same application share the answer.
 
 A field, a method signature or a layout that needs the answer waits for that request. Record the dependencies with the same active path as for other initializers. Re-entering an unfinished value, including through a layout or a field, reports CONST02 with the path. A dependency on an unfinished inferred type follows the existing CONST01 rule. Do not publish a provisional value or materialize a run-time initializer.
 
@@ -344,7 +342,6 @@ function made(): uint32 { const row = new Row(); return 5; }
 const size: uint32 = made();
 ```
 
-The functions that the language itself supplies for `Indexed` have written results and no request, so they need no step.
 
 ### Fragments
 

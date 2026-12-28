@@ -88,12 +88,9 @@ The template table can hold a selected declaration applied to symbolic arguments
 
 ### Typing rules
 
-| Constant | Inputs taken at call entry | Work in order after entry | Failure or special control |
-| --- | --- | --- | --- |
-| `builtHalves` | read source, own at | Use Split with read access. | typing only. Split owns range failure |
-| `builtHalvesToChange` | edit source, own at | Use Split with change access. | typing only. Split owns range failure |
-| `builtHas` | read collection, read key | Use Find without mandatory presence and Found. | typing only |
-| `builtLook` | read map, read key | Use Find and, if present, Borrow of the entry. Otherwise give null. | typing only |
+A read or change split evaluates source and position once and becomes
+one Split with the selected access. An associative lookup uses an ordinary
+checked body of the declaring package, including both absence and success.
 
 ### Evidence kept during compilation
 
@@ -145,7 +142,7 @@ For an element protected by the incoming read right, prove stability using the s
 
 **Grouping by module.** A writer groups the selected functions and module constants by defining module. It can include another module for an export or a struct. Keep module and member order from the program. The writer chooses how to write constructors, closures, names and files. Grouping reads demand without discovering dependencies again.
 
-**Contents of a type.** The TypeContents of the selection answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan, a `Weak` or a `Guard` refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A `Weak` and a loan do not own. A field leads back to its class if the type of the field has the same group. Part 24 labels these edges once. The two loan marks can follow non-owning references for dependency only. Actual access requires a live support. Only owned edges propagate explicit Finish and component ends.
+**Contents of a type.** The TypeContents of the selection answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan or a described dependency refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A loan does not own. A field leads back to its class if the type of the field has the same group. Part 24 labels these edges once. The two loan marks can follow non-owning references for dependency only. Actual access requires a live support. Only owned edges propagate explicit Finish and component ends.
 
 **Loans of a program.** `LoanFlow(program, bodies)` is a graph for the whole program. It answers where a loan can come from and what can be done through it, so that a backend can choose how it passes the loan. All bodies that one call can reach have one answer, because the caller cannot know which of them runs.
 
@@ -214,7 +211,7 @@ For each operation project checked origin, access, capture, retention and result
 
 `InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is at least one such value. A borrowed object reaches the view through the result slot of its own `InterfaceBuild` so the origin of that slot is available to later operations. A `view` is one node for all values of its interface and can have both: in `send(d, p); const other: Pick = new Reader();` the first value of `Pick` is a loan of `d`, and the second has its object itself. So a backend that asks what a view can show takes what the edges say and what `owned` says together, and never one instead of the other. A function of the interface gets the object in both cases as one that is lent.
 
-`crosses` is true if the edge goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list or a map crosses, that of an array or a slice does not. An edge that is `same` never crosses. A target that stores an array apart from its owner adds its own edges to those that cross.
+`crosses` is true if the edge goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Arc` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list or a map crosses, that of an array or a slice does not. An edge that is `same` never crosses. A target that stores an array apart from its owner adds its own edges to those that cross.
 
 `towardsOrigins(marks, stops)` spreads marks from each use to its origins. It skips an edge marked in `stops`. `crossings()` is the usual start for `stops`. The loan test follows the outgoing edges of a node to compare the set of uses with the inverse of the origin relation.
 

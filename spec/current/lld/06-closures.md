@@ -197,7 +197,7 @@ The finding that a call can retain a loan belongs to the caller. When the caller
 
 A function **keeps** an input if loans inside it can get to a place that outlives the call without the result saying so. Those places are:
 
-- a field of a `@reference` object, and the content of `Shared`, `Mutex` and `Atomic`,
+- a field of a `@reference` object, and the content of `Arc`, `Mutex` and `Atomic`,
 - a place behind an input, if the loan comes from inside another input, or from inside the same one but from another place,
 - an owned argument of a function value or an interface method, unless the origins of its result name every loan of this argument,
 - an owned argument of an external function that is declared to keep it,

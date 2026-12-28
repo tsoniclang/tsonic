@@ -274,7 +274,9 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 
 An element or entry is a step of a place. A slice operation lends a part, and a successful `Split` relates the two resulting loans to that particular split. Verify tracks reach and exclusion through these operations and their projected places. It never decides access by a type name. `Pin` allows changes inside its place, so it cannot protect a loop source by itself.
 
-**Iteration.** Lowering uses one `Loop`. For `Indexed` it reads the count once and calls `at` at each index. These calls can fail. For a built-in traversal, [`Advance`](lld/program/checked-program.md#traversal) states the request and the exhaustion block explicitly. The target never infers the traversal from the source type.
+**Iteration.** Lowering uses one Loop. Use Advance for built-in sources
+and ordinary checked calls for a [borrowed cursor](lld/26-public-contracts.md#5-borrowed-iteration).
+Preserve the source backing and the order of item, cursor and source ends.
 
 | Source | Request | Item |
 | --- | --- | --- |

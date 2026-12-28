@@ -12,7 +12,7 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 
 | File | Owns | Must not |
 | --- | --- | --- |
-| names/declarations/ast-source | the text of the classes below and of the two functions `ast`, as the second part of the source of the language ([part 15](15-iteration-and-async.md)), and the list of its names | be seen by a program as a module |
+| signatures/descriptions/graph | bind and validate the public graph schema at the ast request | provide a private source file |
 | types/rows/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
 | signatures/descriptions/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
 | signatures/descriptions/described-order | the order of the members of a union | use the number of a type or of a file |
@@ -26,7 +26,10 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 
 ## 2. The classes
 
-They are ordinary classes of the inner source. So `is`, `switch`, loops and lists work on them without a rule of their own. Each constructor is private, each field is `readonly`, and each class except `TypeReference` has `@reference`. So the ordinary rules say the rest:
+The classes and unions belong to `common:ast`. Constructors for graph
+nodes are private to the graph module. Expose fields read-only, including
+their lists. Their ordinary classes and records admit the same `is`,
+`switch` and loop checks as any other data.
 
 | Attempt | Finding |
 | --- | --- |
@@ -101,7 +104,7 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 | `join` | `+` | two texts |
 | `contains`, `startsWith`, `endsWith` | the members of `string` | two texts. The second one is plain text, so `%` and `_` in it are letters. |
 
-Everything else is a finding: a call of a function, an operator that a class defines, `is`, `has`, `? :`, bitwise operators, `checked`, an element of a list or a map, `new`, a nested arrow, `await`, a template text, and every other member of a basic type. `upper` and `lower` are left out because no database has the same rules for all letters.
+Everything else is a finding: a call of a function, an operator that a class defines, `is`, `has`, `? :`, bitwise operators, explicit checked arithmetic, an element of a list or a map, `new`, a nested arrow, `await`, a template text, and every other member of a basic type. `upper` and `lower` are left out because no database has the same rules for all letters.
 
 A field that all members of a union share, as in `x => x.a` for `{ a: int32, b: int32 } | { a: int32, c: int32 }`, is AST04 until a test has left one member. **Reason:** a `FieldRead` belongs to one class or record, and here it would be more than one.
 
@@ -115,14 +118,14 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 | --- | --- |
 | `boolean`, all number types, `string`, `null` | yes |
 | `T[]`, `T[N]` with every length, also 0 | yes |
-| `Map<K, V>` with every key that a map can have | yes |
+| ordinary table class | ordinary class graph. The library supplies the MapType view for its own declaration and arguments. |
 | unions, records | yes |
 | a class of the program or of a Tsonic package, also one that is not exported, and with static arguments such as `Vec<3>` | yes |
 | a class with `@reference` | no: it is an identity, and a copy of its data would be another one |
 | a class of the platform (`declare class`) | no: nothing says what it contains |
 | an interface, a function, `Slice`, and everything else that holds a loan | no |
-| `Task`, `Sequence`, `AsyncSequence`, `Shared`, `Weak`, `Mutex`, `Atomic`, `Unknown` | no |
-| `Set`, `Error`, `RegExp`, `Match`, `Position`, `Index` | no: none of the three programs needs them |
+| `Task`, `Sequence`, `AsyncSequence` | no |
+| `Error` and raw machine carriers | no |
 | `void`, `never` | no |
 
 - Private fields are not followed, with one exception: a loan is found in them too, at any depth. A function and an interface count as a loan there, as everywhere in the language: their type does not say whether they hold one. A class with `@reference` holds none. The finding names the public path up to the class and says that a loan is inside of it.
@@ -141,7 +144,7 @@ An order that a library sees is the same for every target, every order of files 
 
 1. The kind: basic, array, list, map, record, class, union.
 2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `int128`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`, `char`, `string`, `null`.
-3. Arrays by element, then length. Lists by element. Maps by key, then value.
+3. Arrays by element, then length. Lists by element. Ordinary table classes use the class rule.
 4. Records by the names of their fields one after the other, a shorter list first, then by the types of the fields.
 5. Classes by the package, the logical path of the module, the name of the class, and then the arguments from left to right. The package is the text that the target gives to the installed copy ([part 21](21-command.md)): its name, its version, and its place if a program has two copies with one version. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself.
 6. Unions by their members in this order, one after the other, a shorter list first, and then the one without `null` before the one with it. `(int32 | null)[]` stands before `(int32 | string)[]`, because `int32` alone is the shorter list. `null` decides only between equal lists.
@@ -254,13 +257,23 @@ One call in the source is one place, and the place is a part of the identity of 
 
 ## 10. Names
 
-`ast` stands with `typefn` and `comptime` in the [list of names](../LANGUAGE.md#names-of-the-language). Import `ast`, the classes and the two unions from `lang:ast`. A declaration of `FieldAst` or `ListType` in the file precedes an automatic import. `LaterType` and `LaterExpression` are in no list.
+Import `ast` from `lang:ast`. Import graph classes and unions from
+`common:ast` or an equivalent module. LaterType and LaterExpression
+are private reserved alternatives for future graph versions.
 
 `ast` as a type is a mode of a parameter, and as a value a function. `ast<User>()` and `test: ast<(row: User) => boolean>` are both valid syntax of TypeScript.
 
 ## 11. How it is made
 
-**`ast` is a pair of functions.** The source of the language declares them without a body, before its classes:
+**Graph binding.** Bind the graph vocabulary of the selected prelude
+as a single typed result schema for `ast`. A unit with explicit imports
+can supply the same vocabulary. Require one coherent declaration family,
+including all node references, discriminants, modes, mutability and
+constructor restrictions. Follow aliases to their actual exports.
+Resolve the family before requesting the following typed operations.
+Reject missing, conflicting or incoherent graphs at the request.
+No hidden compiler source, target import or hard-coded package identity
+is involved. The reserved function has these two applications.
 
     export declare function ast<T>(): TypeAst;
     export declare function ast(reference: TypeReference): TypeAst;

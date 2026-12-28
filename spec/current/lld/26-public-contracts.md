@@ -26,6 +26,9 @@ alias is installed by the compiler.
 | `Rc` | Single-thread shared ownership with a non-atomic count. |
 | `Arc` | Atomic shared ownership. Contents need separate thread proofs. |
 | `Weak` | Upgrade may fail after the last strong end. Import it from the matching family. |
+| `downgrade`, `upgrade`, `ptrEq` | Create a weak observer, obtain a strong owner if live, or compare the allocation identities. |
+| Set `insert`, `contains`, `remove` | Insertion and removal say whether membership changed. |
+| Map `containsKey`, `set`, `replace` | Membership by key. The latter two end or return a displaced value respectively. A nullable stored value is valid for set. |
 | `Mutex` | Mutual exclusion. Reentry by its owner throws before blocking. No Rust poisoning result. |
 | `MutexGuard` | Unlock on end, thread bound and forbidden at any suspension. |
 | `Cell` | Safe replacement through shared access without lending the payload. |
@@ -188,8 +191,7 @@ The hook key is the corresponding `operators.clone`. It is a computed
 declaration key and cannot be invoked independently. A normal method
 of that name has its own meaning under section 7. Import the binding
 under a fresh name when necessary.
- On a value
-class claiming `Clone` allow one public synchronous nongeneric instance
+On a value class claiming `Clone` allow one public synchronous nongeneric instance
 method of exactly this shape, returning owned Self from a read receiver.
 Reject extra inputs, alternate overloads, `@reference`, and a hook with
 `Copy`. Without a hook require the structural proof of part 3.
@@ -307,9 +309,7 @@ parameters `T, O extends comptime<uint8>`, plus `F extends comptime<uint8>`
 last for compareExchange. These are static arguments of the instruction.
 Use 0 relaxed, 1 acquire, 2 release, 3 acqRel and 4 seqCst. The library
 maps its five nominal tags to these codes. No runtime order input.
-The first input is `w: Word<T>`. Support
-Support
-boolean, signed and unsigned 8, 16, 32 and 64 bit integers and a native
+The first input is `w: Word<T>`. Support boolean, signed and unsigned 8, 16, 32 and 64 bit integers and a native
 raw pointer where available. A cell has one aligned stable identity. Construction precedes publication. Never
 mix ordinary and atomic access to the same storage. Operations use a read
 receiver, no escapes, no callback, no suspension and no recoverable failure.
@@ -325,7 +325,7 @@ They are indivisible at that width. No pointer lifetime is extended.
 
 Failure orders for relaxed or release are relaxed only. Acquire or acqRel
 permit relaxed or acquire. SeqCst also permits seqCst. Check both static arguments after substitution. Reject a known invalid
-argument at its use even in an uncalled body. Relaxed gives per-locationRelaxed gives per-location modification order.
+argument at its use even in an uncalled body. Relaxed gives per-location modification order.
 Release publishes preceding actions to an acquire that reads its release
 sequence. AcqRel combines them on a successful read-modify-write. All
 seqCst actions participate in one consistent total order. Failure is a read.
@@ -424,8 +424,7 @@ with the exact `"autoImport"` line or a valid named import from the
 configured prelude. Resolve suggestions against exported symbols without
 adding an implicit binding. Preserve user entries in a suggested edit.
 The diagnostic path grants no compiler meaning to these example names.
- No lookup of a local
-`RegExp`, platform default or installed package by convention.
+No lookup of a local `RegExp`, platform default or installed package by convention.
 
 The binding selects one synchronous nongeneric compile-time function with
 two read `string` inputs and a closed constant result. Write the result

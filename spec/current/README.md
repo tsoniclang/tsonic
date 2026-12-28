@@ -55,7 +55,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 10 | Same const rule for identity | Ownership | D01 |
 | 11 | No `var` | Language | A06 |
 | 12 | Identity defaults to a single owner | Ownership | B01, D02 |
-| 13 | Explicit `Shared<T>` ownership | Resources | E04 |
+| 13 | Explicit `Rc<T>` and `Arc<T>` ownership | Resources | E04 |
 | 14 | Read-only sharing; data-owned guard | Resources | E05 |
 | 15 | Borrowed result | Ownership | D03 |
 | 16 | Multiple possible origins all stay valid | Ownership | D03 |

@@ -78,8 +78,7 @@ union together with another bound (KIND01). A bound has no parentheses.
    of the same `T` if every member has the operator. The result is `T`, for
    comparisons `boolean`. Two different parameters, or a `T` and a closed
    type, do not fit. The count of a shift is a `uint32`, and a count that is
-   known must be valid for every member. `checked` needs an operation that can
-   be checked for every member. Each member keeps its own rule for wrapping,
+   known must be valid for every member. Each member keeps its own rule for wrapping,
    rounding, zero and NaN.
 4. A written number where a `T` is expected, or beside a `T`, is a `T` if it
    fits every member. So `0` is right for `int32 | float64`, and `0.5` and

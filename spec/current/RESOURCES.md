@@ -195,7 +195,7 @@ A language fault has a fixed text, the same on every target:
 | division by zero, or its remainder | `Division by zero` |
 | a float that does not fit the destination integer type, including NaN | `The value does not fit the type` |
 | a shift by the width of the type or more | `The shift count is out of range` |
-| `checked` arithmetic or a `checked` conversion between integer types whose result does not fit | `The result does not fit the type` |
+| an explicit checked operation or conversion between integer types whose result does not fit | `The result does not fit the type` |
 | a lock that its owner takes again | `The lock is already held` |
 
 The text stays the same through `catch`, a new `throw`, `finally` and an
@@ -378,25 +378,11 @@ function f(w: owned<Tx | K | null>, b: boolean): void {
 
 ## Shared ownership and mutation
 
-- `new Shared<T>(owner)` takes ownership. `handle.clone()` creates another
-  strong owner of **the same** payload. `move(handle)` transfers a handle.
-  Reading `handle.value` borrows; it cannot transfer or mutate the payload.
-  The payload must be independently storable and automatically releasable.
-  No implicit conversion from a borrowed object. Identity, not an allocation
-  address, is the observable relation.
-- `handle.weak()` creates a `Weak<T>`. `weak.upgrade()` returns an owned
-  `Shared<T> | null` under the [last strong release rule](lld/program/checked-program.md#results).
-  A concurrent upgrade acquires first or fails. Weak
-
-  bookkeeping can outlive the payload. Strong cycles require design with weak links,
-  without an implicit collector or finalization promise.
-- Mutation through read access is restricted to contracted primitives.
-  For `Atomic` use [the base operations](lld/program/checked-program.md#results). Device storage has separate
-
-  [atomic operations](GPU.md#two-threads-at-one-place) supplied by a library. No unsynchronized view
-  of its cell. `Mutex<T>` owns its payload; it does not bestow authority
-  over some independently accessible variable. Neither mechanism permits
-  assignment to unrelated fields of a `const` object.
+Use [Rc or Arc](lld/details/library-surface.md#4-shared-ownership-and-interior-change).
+A clone produces another owner of the same allocation. A move transfers
+an existing claim. `downgrade` supplies a weak observer. Strong cycles
+need deliberate weak links. `.value` grants read access rooted in a live
+owner. Interior mutation requires its own access proof.
 
 ```ts
 function withdraw(account: mut<Account>, amount: int64): boolean {
@@ -436,7 +422,7 @@ and operations. Unknown native guarantees do not establish a derived capability.
 | --- | --- | --- |
 | Pure immutable scalar | Yes | Yes |
 | Ordinary owner | All stored components transferable; no thread-affine operation or cleanup | Shared operations safe, read-accessible state shareable |
-| `Shared<T>` or `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
+| `Arc<T>` or its `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
 | `Mutex<T>` | T transferable and the primitive supports transfer | T transferable, exclusion and owner checks hold; T need not independently allow concurrent reads |
 | Qualified interface or function | Only with the checked `Send` qualifier | Only with the checked `Sync` qualifier |
 | Class marked `ThreadBound` | No | No |

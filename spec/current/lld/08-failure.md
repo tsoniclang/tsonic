@@ -50,10 +50,10 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | any with a known result | the calculation has a result |
 | `/` and `%` on integers | the divisor is known and not 0. A checked signed `/` also needs a divisor other than -1. |
 | `<<` and `>>` | the count is known and less than the width. A checked `<<` also needs the count 0. |
-| `x ** n` on integers | the exponent is known to be 0 or 1, even under `checked` |
-| other arithmetic | it is not `checked` |
+| `x ** n` on integers | wrapping arithmetic |
+| other arithmetic | no independent arithmetic fault |
 | float to integer | the operand is known and in range |
-| integer to integer | it is not `checked`, or the target has every value of the source |
+| integer to integer | a wrapping conversion |
 
     const two = 2; const tx = new Tx(); share = n / two; move(tx).commit();    // accepted
     const tx = new Tx(); share = n / m; move(tx).commit();                     // FINISH02 at n / m
@@ -66,7 +66,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | a type parameter `T` | can fail, unless `T extends Copy`: a type with this bound has no release. Verify asks again for each instance, and only that answer counts for the instance. In the template it makes no finding out of it, and [an instance](05-generics.md#what-an-instance-takes-from-its-template) counts it as possible. |
 | `F<T>` with an open `F` | can fail, also if `T extends Copy`. The bound says nothing about what `F` puts around `T`. Verify asks again for each instance. |
 | a class with `@drop` | as far as its method can. Typing takes the method like every call: it can fail. Verify knows its body. |
-| a class, a union, a list, a map, a set, an array that is not empty, `Shared`, `Mutex`, `Atomic` | what its owned parts answer. A type argument counts only if the class owns something of this type. |
+| a class, a union, a list, a nonempty array or a typed cell | what its owned parts answer. A type argument counts only if the class owns something of this type. |
 | everything else, also a loan, `Weak`, a guard and `Error` | cannot fail |
 | `Slice<T>` | cannot fail. A slice owns nothing, whatever its elements are. Writing `s[i] = value` through it releases the old element, and then the type of the element answers. |
 

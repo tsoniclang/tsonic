@@ -30,7 +30,7 @@ Tsonic must check it.
 
 A TS-shaped parser can distinguish `new Point`, ordinary calls, computed
 static members, decorator positions, explicit receiver parameters, generics,
-`using` and `F<T>` without new tokens. It cannot decide who owns a value.
+`let` and `F<T>` without new tokens. It cannot decide who owns a value.
 Take `let count: int32 = 0; advance(count);`. One parameter signature grants
 exclusive access; another only a read; a third obtains an independent value.
 The syntax and numeric representation can be identical. Type a call before

@@ -153,10 +153,9 @@ executes arbitrary provider code to infer trust during compilation.
   that aliases cannot exist, or that a wrapper can be erased. Require
   compiler-understood native guarantees for those decisions. No package
   whitelist, trait-name optimization or compensating reflection.
-- `Mutex`, `Shared`, `Index`, arrays, lists and the like are names of the
-  language. Their contracts are in these pages. No library and no provider
-  can take their place, and a declaration of a library with the same name
-  does not get their meaning.
+- Arrays and lists are language forms. A mutex, control block or index
+  wrapper is an ordinary package class. The [catalog](LANGUAGE.md#names-of-the-language)
+  is exhaustive. No compiler or target identifies a class by spelling.
 - A JS target requires a real supported module with exactly compatible
   observations or a verified binding. A C symbol does not imply a Node
   extension. No runtime discovery, native library downloader, marshalling

@@ -41,7 +41,11 @@ If the extent is open, check the count and any known index for each closed use, 
 
 ## 2. Rules
 
-**Index.** Every index is checked, at compile time where it is known. An `Index<N>` needs no check for `T[N]` with the same `N`. For a list or a slice it says nothing. The elements of `for…of` need no check, because the source cannot change during the loop.
+**Index.** Use a checked `uint32` index. Refuse a known out-of-range
+index during checking. An iteration position is valid only within its
+unchanged source. A [library index](details/library-surface.md#1-explicit-arithmetic-and-values)
+uses `i.of(a)` or `i.ofMut(a)` with the matching extent. No special index
+type participates in `a[i]`.
 
 **`Slice<T>` stands for the elements themselves**, not for an object that points to them. So the access of the language works without a new rule:
 
@@ -108,7 +112,7 @@ For example a synchronous, nonretaining reader can borrow the live slice for its
 - **Syntax.** An extent follows its element on the same line. All extents after one element are one `ArrayType(element, extents)`. The first is the outermost, so no node has a text with a gap. A literal is an `ArrayLiteral(elements)`. In `new T[4]()` the target of the `Construct` is an `ArrayType` whose extents are parsed in expression grammar. Retain source order and the site of each request. After `new`, `syntax/grammar/lookahead` looks past the name and its type arguments for a bracket.
 - **Name.** The kind `Array` is a library type of the compiler without a name in the catalog. Only brackets lead to it, so no name of a program can hide it.
 - **Types.** `signatures/inputs/type-syntax` makes the type from the last extent to the first. Each extent is a static input of `uint32`, as the argument of `Index<N>` is.
-- **Typing.** `typing/collections/arrays` finds the array that a place asks for and makes the one `Collection` that also serves `Index.from<N>`. `typing/expressions/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.
+- **Typing.** `typing/collections/arrays` finds the array that a place asks for and makes the one `Collection`. `typing/expressions/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.
 - **Open extent.** `[]` is an `ArrayType` with the leaf `openExtent` in the place of the number. `new T[]()` is refused by the parser. The kind `List` is a library type like `Array`, with one argument and without a name.
 - **Operations of a list.** `typing/rows/offers` finds the operation behind a name, and `typing/resources/resources` checks its inputs, as for every other type of the library ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). The result is a `ResourceCall`. Each `BuiltIn` says how it takes its receiver and its inputs. Lowering makes a `Call` with a `BuiltInTarget` from it, and the first input is a loan of the list. So all rules for calls hold without a second mechanism, and a backend needs one function for each operation. `a[i]` is `Borrow a`, `Call count`, `Bound`, and then the place with an `ElementStep`.
 - **What verify needs to know.** `BuiltIn.effect.elements` has five flags. The `misses` flag means a null result reports no element, so `types/relations/keys` excludes nullable elements for `pop`. `adds`: the last input goes into an element of the first one. `takes`: the result is an element that leaves the list. `releases`: elements of the first input are released when the operation has ended. For `adds` the loans of the value join those of the elements, by the rules of a `Write` to an element with an unknown index. For `releases` the loans that a hook uses must hold, and a failure follows FailedEnd of the actual action, as at replacement. For `takes` the result depends on what the loans in the elements depend on. `mixes`: elements change places. Afterwards every element can hold what any of them held, also for indexes that are known, which is more than can happen. A value that must be finished cannot be an element (FINISH02 where the list is made or filled).
@@ -129,31 +133,12 @@ For example a synchronous, nonretaining reader can borrow the live slice for its
 
 ## 8. What a backend does for these types
 
-List and slice methods lower to a `Call` with a `BuiltInTarget`, except for `split` (section 9). Construction, traversal and destructuring have their own operations. Its `type` is the type that the operation works on, and the constant is one of `types/builtins/operations`. The operations of texts are in [part 18](18-text-and-maps.md#6-what-a-backend-does-for-texts).
-
-| Constant | Inputs | Result | What it does |
-| --- | --- | --- | --- |
-| `builtCount` | loan of a list or a slice | `uint32` | the number of elements |
-| `builtAdd` | loan for change, value | | puts the value behind the last element |
-| `builtPop` | loan for change | element or `null` | takes the last element out |
-| `builtInsert` | loan for change, `uint32`, value | | the later elements move up by one, and the value gets the position. `adds` holds. It cannot fail: in front of it lowering writes `Call count` and a `Bound` with comparison `Through` for the position, using the original count (part 0). All inputs have their values then, and the operation has taken none, so the exits of the `Bound` release the value like every other temporary. |
-| `builtAppend` | loan for change, `uint32`, loan for reading of a `Slice<T>` | | copies of all elements behind the last one, for a `T` that is copied implicitly. The extra count is the number of individual elements remaining in the literal, excluding any later spreads (part 0). |
-| `builtAppendOwned` | loan for change, `uint32`, `T[]` or `T[N]` to take | | the same with the elements themselves. The list that is taken has none afterwards. `adds` holds. |
-| `builtRemove` | loan for change, `uint32` | element | takes one out, the later ones move down. Fails with Bounds. |
-| `builtExchange` | loan for change of an array, a list or a slice; `uint32`; `uint32` | | the two elements change places. Fails with Bounds. |
-| `builtReplaceValue` | loan for change of any place, value | what was there | no operation of a list: it replaces the whole of what its first input refers to. `BuiltIn.replaces()` says so, and it is the only one. A target needs no storage for this loan. It reads the place, writes the whole place and gives back what it has read. |
-| `builtClear` | loan for change | | releases from the last to the first. Keep capacity where the target controls it. |
-| `builtReserve` | loan for change, `uint32` | | request room for this number of elements in all |
-| `builtResize` | loan for change, `uint32`, loan for reading or a constant | | releases from the last one down, or adds copies of the third input |
-| `builtPart` | loan for reading of an array, a list or a slice; start; end | loan for reading of a `Slice<T>` | a start and a count in the same elements. Without the end up to the last element, without both everything. |
-| `builtPartToChange` | loan for change of the same, start, end | loan for change of a `Slice<T>` | the same |
-
-- `fails(inputs)` of the constant says for one call whether it can fail. A part with one input cannot. With only a start, fail with `faultBounds` if the start exceeds the count. With both endpoints, first fail with `faultOrder` if the start exceeds the end, then with `faultBounds` if the end exceeds the count. Apply these tests before lending, for both read and change access ([part 0](program/checked-program.md#steps-of-built-in-calls)).
-- A slot or a field with a loan of a `Slice<T>` holds the view itself, never the address of a variable with a view. So `Borrow` of a place whose type is a slice gives the same view again, and a `TargetStep` to a slice does nothing. A `Slice<T>` is never the type of a slot with an owned value.
-- An `ElementStep` below a slice has an index from the start of the slice, which was compared with its count.
-- `clear` and shrinking `resize` detach the removed range. Shorten ends the range last first. On a failing end continue from the saved cursor. Deliver the last failure through FailedEnd.
-- `ArrayBuild` and `AggregateConstant` can have the type of a list. For `ArrayFill` use the [zero rule](program/checked-program.md#results).
-- A [traversal](program/checked-program.md#traversal) of an array, list or slice uses Advance with Element. The delivered relative position proves that particular access. Keep the original backing and slice offset. This does not prove a separate subscript safe. Sequence traversal uses Produce.
+Read the [writer actions](program/writers.md#types-and-instructions)
+and the [checked steps](program/checked-program.md#steps-of-built-in-calls).
+Keep the extent of each fixed array and the source backing of every
+slice. Part 0 owns traversal, release and growth. Reserve requests an
+additional count. A failing clone during growth preserves the live
+prefix. No writer chooses an operation by the member spelling.
 
 ## 9. `split`
 
@@ -176,7 +161,7 @@ Section 2 says what `split` means. No type stands for the pair, so the two resul
 
 | Stage | Does |
 | --- | --- |
-| typing | the pattern says which call may be a split, and the call is checked as every other one. `typing/rows/offers` has `split` for an array, a list and a slice, with `builtHalves` for reading and `builtHalvesToChange` after conversion for change. Neither reaches core. The statement `Splitting` holds `call`, `first`, `second` and `fails`. The call carries the source, `at` and access. An omitted half has no local. |
+| typing | the pattern says which call may be a split, and the call is checked as every other one. `typing/rows/offers` has `split` for an array, a list and a slice, with `Split` with a read grant for reading and `Split` with an exclusive grant after conversion for change. Neither reaches core. The statement `Splitting` holds `call`, `first`, `second` and `fails`. The call carries the source, `at` and access. An omitted half has no local. |
 | core | `Split { first, second, source, at, fails }` belongs to the operations that fill several slots, beside `Unpack`. `source` is a loan with the access of the halves, which the operation takes. For a place, hold it with `Pin` while evaluating a potentially invalidating `at`, then `Unpin` and `Borrow` just before `Split`. A simple read or literal needs no pin (`lowering/places/pins`). A source already granted as a loan keeps that loan while evaluating `at`. Both slots are temporaries, and a `Write` gives each half to its name, as in every declaration of a loan. So a half that would live too long has the finding of every other loan (ORIGIN02). A half without a name has no `Write`. |
 | verify | below the place of the source, a split has two places, its first and its second half, as a step `half` in `flow/regions`. A half has the depth of its whole, so an element of a half is compared with an element of the whole. Two places are apart if they are in the two halves of the same split, also if they lie in further halves there. A half overlaps with everything else in the source: the whole, an element, a part, and a half of another split. The facts start at the way on which the split succeeded. |
 | program | the loan in each slot refers to the source, as that of a part does |
@@ -243,7 +228,7 @@ sum(...list);        // the array itself, without a copy
 - **Order.** The parts are evaluated and put into the list from left to right, each when it is its turn. So `[...a, change(a)]` has the elements of `a` from before the call. If a part fails, the list ends with what it has.
 - `[...a]` is the way to copy a list, so there is no `clone`.
 
-**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The [growth rule](program/checked-program.md#capacity-and-cost) covers the extra capacity input, fresh allocation and reuse of the first spread. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
+**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `Append` or `AppendOwned` for each source and `Push` for each element after it, each when its value is there. The [growth rule](program/checked-program.md#capacity-and-cost) covers the extra capacity input, fresh allocation and reuse of the first spread. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
 
 The two constants are operations of core and no members of a list. `a.addAll(b)` is not in the design.
 

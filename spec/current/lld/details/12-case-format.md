@@ -142,7 +142,7 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 | `test/escapes/ways-in.mjs` | the ways to a place in an object: fields, loans one after the other, functions, methods, closures, bounds, views, interface values, the tests of a union, elements, slices, parts of a split. Each with the owners of the object: a result, the caller, an object with identity, a `Mutex` |
 | `test/escapes/ways-out.mjs` | the containers, also one in another, and the ways out of a function: results, blocks, functions, patterns, fields, elements, maps, constructors, closures, functions that may keep the value, tasks, sequences, shared storage. What is held is a class with a loan, a function, an interface value or a slice |
 | `test/escapes/open/types.mjs` | a loan of a local that comes into a value of an open type: `T` alone, in a record, classes, a list, a map, a union, with a bound and with a second parameter. Each with a function value, a method, an interface method, a generic function and the method of a bound as what lends the place, and with the uses of the value afterwards. Here the twin is the same program with a class in place of `T`, and an instance with this class. All three have the same findings |
-| `test/escapes/threads/transfer.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Shared`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
+| `test/escapes/threads/transfer.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Arc`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
 | `test/escapes/threads/bodies.mjs` | what a method does that ties it to its thread: calls, functions as values, functions for a library, every way to release something, and what stays unknown. Each in a method, behind a function, in a part, in a generic class and in its definition |
 | `test/escapes/threads/library.mjs` | the library that these two use |
 | `test/escapes/given-away.mjs` | what can happen to a place after its value was given away: 19 kinds of places, 35 ways to give a value away or to give it on some paths, and 13 uses, with 4 more for an object that has lost a part. The right program fills the place before |
@@ -170,7 +170,7 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 
 | What | Why it cannot hold or carry a loan |
 | --- | --- |
-| `Set`, and the keys of a `Map` | keys are texts, truth values and integers (MAP01) |
+| `Set`, and the keys of a `Map` | keys are texts, truth values and integers (BOUND01) |
 | `Atomic` | integers and truth values only |
 | an error that is thrown | only `Error` can be thrown, and it holds a text |
 | a constant of a module | the compiler works out its value, so there is no local |

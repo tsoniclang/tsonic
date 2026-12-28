@@ -10,7 +10,7 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 
     const found = date.find(text);
     if (found !== null) console.log(found.group("year") ?? "");
-    for (const word of /\w+/.findAll(text)) console.log(word.text);
+    for (const word of /\w+/.findAll(text)) console.log(word.text());
     const clean = text.replaceAll(/\s+/, " ");
 
 | Written | Meaning |
@@ -22,7 +22,7 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 | `r.findAll(text)` | a lazy sequence of matches |
 | `text.replace(r, by)`, `text.replaceAll(r, by)` | text. Supply text or a function from `Match` to text. |
 | `text.split(r)` | `string[]` |
-| `m.text`, `m.start`, `m.end` | what a `Match` covers, and its two positions |
+| `m.text()`, `m.start()`, `m.end()` | what a `Match` covers, and its two positions |
 | `m.group(1)`, `m.group("year")` | `string \| null` |
 | `m.groupStart(1)`, `m.groupEnd("year")` | `Position \| null` |
 
@@ -34,7 +34,7 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 - **What programs for JavaScript lose:** escapes that only exist without `u`, such as `\-` outside of a set, octal escapes, the set operations of `v`, and `\p{RGI_Emoji}`. The handbook lists them.
 - A text has whole characters. Raw surrogate halves cannot occur in source or input text. The Unicode grammar permits an escape such as `\uD83D` or `\u{DE00}` in a pattern. A lone surrogate cannot match any character of the input, even half of a supplementary character. Two adjacent four-digit escapes for a high and a low surrogate, as in `\uD83D\uDE00`, stand for one character, here `😀`.
 - Reject `u` as already active, `v` as a different meaning and `d` because positions are always available. Refuse `g` and `y` with a reason naming `findAll`, `replaceAll` and `find(text, from)`. For sticky matching compare `m.start` with the position from which the search began.
-- Use the [results in part 0](program/checked-program.md#results) for search positions, empty matches, captures, replacement and division. For example, `/(?<=(a))b/` can capture before the start of the whole match.
+- Use the [results in part 0](details/library-results.md) for search positions, empty matches, captures, replacement and division. For example, `/(?<=(a))b/` can capture before the start of the whole match.
 
 - **The type.** Import `RegExp` and `Match` from `common:pattern`. A regular expression literal needs no name in scope. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` keeps the text that was searched, the ranges of the groups and their names, holds no loan, and can be stored. The text of a group is made when it is asked for. A stored `Match` keeps the whole text in memory, as a `Position` does.
 - **Time.** As in JavaScript, some patterns need very long for some texts. A program that takes patterns or texts from others has to know this. The handbook says it.
@@ -68,7 +68,7 @@ The following platform rules apply to the distributed library.
 
 - Each different literal with its flags is one private object of the engine in a module, made when the module is loaded. `new RegExp` makes its object when it runs, and no list keeps it. Both are made with the flags of the program and `d`, `g` and `u`. An operation that needs no groups, such as `test`, can use a second object without `d`, if that is measured to be faster. No operation gives the object to a program.
 - The runtime sets `lastIndex` immediately before each `exec`, copies everything that it needs from the result, and moves its own place on before it calls code of the program or gives a match to it. Nothing is read from the object in a later step, also not after an error. So a pattern can be used inside of its own callback and by several loops in turns. Each worker has its own objects.
-- Use the [literal insertion rule](program/checked-program.md#results) when implementing `by`. Passing the string to native JavaScript `replace` would interpret `$&`.
+- Use the [literal insertion rule](details/library-results.md) when implementing `by`. Passing the string to native JavaScript `replace` would interpret `$&`.
 - This holds for programs in Tsonic. JavaScript code in the same process can still see the old static fields such as `RegExp.$1`.
 - Positions of the engine are those of `Position` on this platform, so nothing is converted.
 

@@ -404,7 +404,7 @@ On fallthrough or a surviving local continue, finish the round, enter the empty 
 
 While Produce waits, its outstanding request alone owns the producer. The source slot is vacant. Closing consumes that request and accounts for any late answer once. After delivery, a pause in the body keeps the restored producer if needed for another request or cleanup. Save every still-present source needed on resumption or disposal in `Frame.live` with its progress. Independently save the live current positions in `LivePlace.indices` with their backing and loan paths, including finalizer uses. Restore outer before inner without repeating a request.
 
-An ordinary numeric loop remains explicit. So does a loop over a user implementation of `Indexed`. Call `count()` once and `at(i)` once for each reached index, even for an unused binding. Either call can have effects or fail. The count gives no proof that an item is present. Independent indexing and lookup retain their ordinary checks.
+An ordinary numeric loop remains explicit. A user traversal lowers to [ordinary cursor calls](writers.md#what-is-ordinary-code).
 
 **Union conversion.** In `Widen`, from describes incoming storage and to describes destination storage. Convert the active arm using the closed mapping. For example, after a test excludes A, storage of type A | B | C can supply B | C.
 
@@ -493,14 +493,14 @@ the ends of the loans against the same region, including on failure.
 | --- | --- | --- | --- |
 | All calls | Take actuals once in column order. `own` transfers the value. `read` or `edit` passes the right to read or change the indicated referent. A constant or scalar passed by value supplies the same read without borrowing its storage. A question mark permits an omitted argument. | The call owns the inputs until it transfers or ends them. End temporary rights on return or failure except those carried by the result. Keep any dependent backing. End unused owned inputs on both ways. A result is put only on success. | Ordinary success goes next. `none` excludes a direct error. `failed` is the error of the call. A failed end follows its own FailedEnd. Cleanup of the result or other temporaries has its own way. |
 | `Error` | own message | Put message in a new error. Give the error. | none |
-| `Count` | read indexed storage | Read live count. Give the number. | none |
-| `Add` | edit list, own item | Change length and any relocated storage. Put item at old length. | none |
+| `Len` | read indexed storage | Read live count. Give the number. | none |
+| `Push` | edit list, own item | Change length and any relocated storage. Put item at old length. | none |
 | `Insert` | edit list, own index, own item | The preceding Through Bound has admitted the position including the end. Change the suffix, shift it up, put the item and increase count. | the preceding check can fail before handoff. Exceeding the maximum representable count during growth is a platform limit. |
 | `Append` | edit list, own extra, read source | Read source extent and extra room needed. Change list and put copies in source order. Preserve source. | none |
 | `AppendOwned` | edit list, own extra, own source | Change list. Take and put each source item in order. End emptied source storage. | none |
 | `Pop` | edit list | If empty give null. Else change count, take last and give it. | none |
 | `Remove` | edit list, own index | Check bounds. Change suffix. Take element, shift later ones down, decrease count and give element. | failed before change on bad index |
-| `Exchange` | edit indexed storage, own i, own j | Check both indices. If distinct change those elements, take both and put them in opposite positions, keeping their duties. | failed before change on bad index |
+| `Swap` | edit indexed storage, own i, own j | Check both indices. If distinct change those elements, take both and put them in opposite positions, keeping their duties. | failed before change on bad index |
 | `Clear` | edit list | Detach the live parts and leave the collection empty. End them from last to first as in section 5. Retain capacity where the target controls it. | FailedEnd after all ends if one fails. The collection stays empty. |
 | `Reserve` | edit list, own additional count | Change backing if needed. Keep every element and its duties. Invalidate dependent addresses if relocation is possible. | none |
 | `Resize` | edit list, own size, read fill | Grow by the selected clone, one element at a time. Shrink by detaching the suffix, ending last first. | Failed on clone failure with the committed prefix. FailedEnd after all detached ends on release failure. |
@@ -527,7 +527,7 @@ Read with [scalar operations](#scalar-operations), [text, patterns and faults](#
 | --- | --- |
 | Compare | Signed zeros compare equal. Identity compares the same object. Text equality compares scalar sequences. |
 | ArrayFill | Zero extent needs no default. Otherwise initialize each element independently to numeric zero (positive for floats), false, null for nullable types or a filled array recursively. |
-| Part, PartToChange, Split, Exchange | Use source-relative half-open ranges. Split at i yields [0,i) then [i,count), including empty halves. Exchange checks i before j even when equal. |
+| Part, PartToChange, Split, Swap | Use source-relative half-open ranges. Split at i yields [0,i) then [i,count), including empty halves. Exchange checks i before j even when equal. |
 | Reserve | Request capacity for the current length plus the additional count without changing length or order. Use checked size arithmetic. Grow once if short and capacity is controlled. Otherwise only evaluate inputs. |
 | Background, entry | End the result once. Report task or result-end failure as uncaught on that thread, subject to its listener, even after main returns. Bypass the caller’s catch. Uncaught program failure exits with status 1 and a line `Error: <text>` on standard error. Library errors may retain the platform name. Location and trace may surround the line. In `function main(): void { failLater(); }`, a later unhandled failure of `failLater()`, or of `send()` in its place, is reported and exits 1. |
 | Join | Concatenate in order. No parts give `""`. Spell `true`, `false` and unpadded decimal integers without leading plus. |

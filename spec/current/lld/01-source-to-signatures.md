@@ -393,7 +393,6 @@ module forms requires it on both sides.
 | signatures/types/capabilities | Declared capabilities, plain storage, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
 | signatures/inputs/numeric-bounds | Before forming layouts, find numeric bounds and Plain requirements and mark these parameters as having no loans | reporting a union that is no such bound |
-| signatures/relations/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/contracts/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/contracts/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/contracts/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
@@ -511,9 +510,9 @@ These queries belong to compilation. A query on a mutable type store may intern 
 
 The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
 
-**Types without an end.** `class Node<T> { next: Shared<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/relations/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
+**Types without an end.** `class Node<T> { next: Rc<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/relations/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
 
-- A closed class needs the types of its fields, also those behind a `Shared`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
+- A closed class needs the types of its fields, also those behind a `Arc`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
 - Each type parameter of a class or an interface is a node. If one of these types is `G<A>`, every type parameter in `A` has an edge to the parameter of `G` for which `A` stands. The edge grows if the type parameter stands in `A` below something that is not a union. A union has each member once, so `Node<T | null>` gives `Node<int32 | null>` and then the same type again. In `T | T[]` the parameter has both edges. A circle with a growing edge has no end. Without one, only finitely many types can arise.
 - A type made by applying a type parameter, such as `F<T>`, gives edges for its parts only. What a chosen `F` adds is not seen, and `work` ends it.
 - A generic function that calls itself with a larger type argument is no type. The limit `instances` ends it, at the call. One instance of a small function costs about 14 KB.

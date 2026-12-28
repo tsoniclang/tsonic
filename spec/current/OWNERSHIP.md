@@ -34,7 +34,7 @@ cannot use `camera` afterward. Identity survives transfer. `@reference` means
 single ownership of a distinct object, **not** implicit aliasing, shared
 mutation, address pinning or a copy capability. Construction uses `new` in
 either case. A reference owner cannot be implicitly duplicated or copied;
-place the owner in `Shared<T>` when several owners of one object are intended.
+place the owner in `Rc<T>` or `Arc<T>` when several owners of one object are intended.
 A movable owner cannot store a loan whose backing is within that owner, even in a different field. A loan obtained through a field may refer to independent storage outside the owner. Check actual backing, including indirect stores. External address stability requires an explicit binding guarantee.
 
 ### Capabilities

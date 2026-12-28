@@ -91,6 +91,11 @@ No target adds names or annotations to that list.
 
 ## 5. Common source
 
+[Public signatures and files](details/library-surface.md) define the moved
+library groups. [Library results](details/library-results.md) supplies the
+exact cross-target behavior. The four writers consume [checked operations
+and selected boundaries](program/writers.md).
+
 **Proof with other names.** For the final release gate make a fresh copy of every library, including transitive suppliers. Change each package name, logical name and import prefix, for example to `@example/x` and `acme:`. Update dependency edges, imports, installed metadata and expected names consistently, preserving versions, shared and distinct instances, public signatures and test inputs. Build the packages and run the same suites for every supported target from clean packed installations. Keep all compilers, generators and launcher binaries unchanged. No original installation may be available by fallback. Compare acceptance, refusals, selected implementations, effects, values and cleanup, accounting only for the explicit renaming. An unexplained difference blocks release. Also exercise an independent author's package and two versions in one application.
 
 
@@ -136,80 +141,21 @@ Each backend wrapper and both native libraries pin the same common package under
 
 Use the target's description and link only when they express the required operation, including its errors. A C# binding can import `File` from `System.IO` and a Rust binding a described function from `std::fs`. Check the semantics as well as the signature. For example, `File.Move` can copy between volumes, so it cannot implement a rename that must fail across devices. C# and Mojo use the exact local operation when available. Otherwise use the generated binding below. Rust uses its own implementation directly. A prefix cannot by itself provide a conversion or a host link. A missing operation needs review under the same rules as any other leaf.
 
-**Runtime roles.** The following declarations can occur in any library. Use a `runtime` fact on the declaration itself. Each key has one contract, including the safety conditions of the referenced operation. Match roles of external types on the declaration of the type itself. Preserve nominal identity when a signature refers to such a type. No author can obtain a raw operation by giving a declaration a familiar name.
-
-A target may refuse a requested runtime role for which it has no safe implementation. At the use, identify the target, the key and the missing guarantee. For `process.slot` on Mojo report “Mojo cannot implement process.slot safely because it has no public safe owner for the whole process.” An executor-local owner cannot substitute for process-wide storage. Unused roles require no implementation.
-
-| Keys | Required behavior |
-| --- | --- |
-| `task.uncaught` | Take one owned Error on the program thread. The call can reenter, returns void and never throws to its caller. Transfer the report to the [listener failure path](09-concurrency.md#listener-errors-and-microtasks). |
-| `task.suspend`, `task.background`, `task.microtask` | [Part 9](09-concurrency.md) gives the same-executor completion, revocable stop, non-task error delivery and queued callback contracts. |
-| `failure.damaged` | [Stop on an inconsistent installation](14-descriptions.md#damaged-installation) with diagnostic text. No program failure or normal return. |
-| `failure.claim` | [Mark a report offered](14-descriptions.md#offering-a-failure) under exclusive access. Only the first claim succeeds. |
-| `failure.detail` | Read the [optional host detail](14-descriptions.md#reading-failure-detail) of an error without consuming or altering it. |
-| `failure.host` | Construct and raise the original checked failure with optional detail under [part 14](14-descriptions.md#constructing-a-failure). |
-| `thread.handle` | One externally released, transferable, unshared owner with one `Send` result parameter and no public constructor. |
-| `thread.spawn` | Take one owned `once<() => T> & Send` job at input zero. Start a dedicated thread and return its `thread.handle` of T. On a refused start release the unstarted job and fail synchronously. |
-| `thread.join` | Consume the receiver, with no arguments. Wait for completion and return T or raise the original worker failure. Dropping the handle without joining detaches the worker. Settle an unclaimed result exactly once. |
-| `task.spawn` | Take the same job as `thread.spawn` into the executor pool and deliver `Task<T>`. Account for start, delivery and close failure under part 9. |
-| `process.slot` | Share one owner per closed type across the process under [process storage](#process-storage). Require both transfer bounds. |
-| `thread.slot` | Get the share for the current native thread and closed type. See [thread storage](#thread-storage). |
-| `loop.slot`, `loop.idle` | Get one shared owner per executor and closed nominal state type or read cumulative idle nanoseconds as int64. Slot runs the owned zero-argument factory synchronously only on first use. Reject recursive initialization, clear a failed attempt and retire the stored owner at shutdown. Require `callsThroughResult: "none"` under part 14. Keep the ordinary checks on the factory. |
-| `io.endpoint` | Opaque endpoint type. Keep one registration identity for each endpoint on its executor. A shared service uses that owner and short leases. Retire before reuse and finish only after quiescence. |
-| `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor` | An owning lease pins a live registration. Use free functions for `io.adopt` and `io.file`. For the payload `P` checked in [part 14](14-descriptions.md#native-projections), `adopt(file: owned<P>): Endpoint` moves the payload into the endpoint. After acquiring a lease, `file(lease: Lease): borrow<P, lease>` borrows the same nominal type or closed union from it. Neither operation takes a receiver. A system with poll descriptors can also expose the signed 32-bit poll number. Neither a number nor a borrow transfers ownership. |
-| `io.standard`, `io.close` | Acquire a registered endpoint for a standard descriptor without owning that descriptor. Close the endpoint once, retiring waits and deferring release through live leases. |
-| `timer.start`, `diagnostics.stack` | Start a cancellable monotonic delay in milliseconds with a reference flag or return the calling target's own stack text. Preserve the wait and cancellation rules below. |
-| `memory.list`, `memory.array` | Construct unfilled storage for the specified count or fixed extent of a Plain element. Require the fill obligation of part 30. |
-| `pointer.Pointer`, `pointer.address`, `pointer.view`, `pointer.edit` | Use the checked raw pointer type with one Plain element parameter. Import the identity of its declaring source type by [role](11-interface.md#3-input) in native value descriptions. Bridge a read or writable slice to its stable address under its existing access or a pointer to a read or write slice with that pointer's origin. Enforce the lifetime, bounds and access conditions of part 30. |
-| `pointer.heapAllocate`, `pointer.freeBlock`, `pointer.copyPrefix` | Allocate a count of Plain elements, free an original block of the exact same count, or copy an initialized prefix to a disjoint exclusive block of the same type. Check the size calculation and preserve the empty sentinel. Require acknowledgement for release and copy. |
-| `pointer.cast` | A read receiver of the checked `Pointer<T>` has one method parameter `U extends Plain`, no value inputs and the value result `Pointer<U>` of the same declaration. Require `thread: any`, no failure, no reentry and `requires: nothing`. Preserve the address and apply the access conditions of [part 30](target-access/30-memory.md) to its later uses. |
-| `pointer.offset`, `pointer.read`, `pointer.write` | A read receiver of the checked pointer type takes an int64 displacement in elements, reads a complete initialized element or writes the same element type without reading the old value. Require the caller conditions of part 30 on each. |
-| `gpu.at`, `gpu.launch` | [Part 25](25-kernels.md) owns the position value and the one launch operation. The writer derives kernel specialization, encoding, submission and first-error recording. No separate source keys for these steps. |
-| `target.linux` | A zero-input, non-failing, non-reentrant Boolean query available on any thread. [Part 13](13-modules.md#7-collecting) selects the system. A spelling without the role has no implied behavior. |
-| `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | The packed type and its five bridges under part 29. Check the vector element type, fixed extent and mask representation. Preserve snapshot semantics, caller proofs and the prescribed test instrumentation. |
-
-For both start operations require the [foreign invocation contract](14-descriptions.md#9-use-of-the-answer)
-on the sole input. It is retained, accepts native calls during or later
-on a foreign thread and permits neither repetition nor overlap. Both
-starts and join can fail and run on any caller thread without reentry
-or an unsafe precondition. T can be `void`. The worker completes cleanup
-before publishing success or failure. Never retry a possibly started job.
-Refuse reached unsupported handoffs at selection.
+**Compiler operations.** The [selected boundaries](program/writers.md#selected-boundaries)
+are exhaustive. A retained machine or execution-domain declaration can
+come from any package. A link for an ordinary service follows part 14 and
+has no role in selection. Effects and actual storage still require proofs.
 
 #### Process storage
 
-An executor slot cannot serialize the installation of a process signal handler by two executors. A process slot holds a single strongly owned value of a checked closed state type for the entire process. The type gives the identity, regardless of source alias or supplier spelling. Use a distinct state type for independent slots. Process shutdown never releases the value while another executor or handler can still use it.
-
-```ts
-export declare function processSlot<T extends Send & Sync>(create: owned<() => T>): Shared<T>;
-```
-
-```json
-{
-    "processSlot": {
-        "runtime": "process.slot", "callsThroughResult": "none",
-        "types": [{"takes": "any"}],
-        "fails": true, "reenters": true, "thread": "any", "requires": "nothing",
-        "inputs": [{"keeps": false, "calls": ["during"], "accepts": "passes"}]
-    }
-}
-```
-
+Use the process overload of [slot](details/library-surface.md#6-tasks-threads-and-services).
 Require both transfer capabilities of T under part 9. The synchronous factory stays on the calling thread. Admit one initializer for the type at a time. Waiters observe only a fully initialized owner. A failed attempt resets the slot, wakes waiters and propagates the failure to its caller. Detect recursion on the initializing thread before waiting. End each passed factory once, including those never called. Preserve ordinary failure and cleanup routing. On success publish one strong owner, return a share to each caller and retain the process owner across executor shutdown. An implementation unable to guarantee one shared identity and safe publication must reject the provision. A per-thread cache cannot supply it.
 
 Check competing calls, two types, one type through two aliases, failed initialization followed by success, same-thread recursion, disposal of unused factories, repeated executor startup and shutdown, and rejection of missing transfer bounds.
 
 #### Thread storage
 
-Use an ordinary provider declaration with the checked runtime role.
-
-```ts
-attr(native({ runtime: "thread.slot", thread: "any", requires: "nothing",
-    types: [{ takes: "any" }], fails: true, reenters: true, callsThroughResult: "none" }),
-    { make: native({ calls: ["during"], accepts: "passes", keeps: false }) });
-export declare function threadSlot<T>(make: owned<() => T>): Shared<T>;
-```
-
+Use the thread overload of [slot](details/library-surface.md#6-tasks-threads-and-services).
 Use one owner per closed state type per live native thread. Calls on the
 same thread share a value across executor changes and successive pool
 jobs. A recycled system thread number conveys no identity. Run the factory
@@ -248,7 +194,7 @@ Test failed open, failure before commit, early exit before adoption, ordinary cl
 
 **Generated adapter.** Apply the [same unsafe limits](details/16-bridge.md#safety-and-proof) as every other use of this tool. Each new unsafe site needs separate review.
 
-**Typed operations.** The libraries' single table of runtime operations records the required leaves. Supply a declared signature, modes, failure, ownership on both outcomes and thread conditions for each used binding. Apply parts 9, 14 and 24. No untyped address or universal value. Adding an operation or an unsafe site requires separate review.
+**Typed operations.** Each native operation has one declaration with input modes, acceptance, effects and failure behavior under part 14.
 
 - Use initialized storage, checked ranges and ordinary ownership transfer. Exchange returns the old owner without ending it. Keep the release order of part 18 for map updates. Hash only supported keys and compare on collision.
 - Keep text positions in their own text. Check boundaries, append scalars and transfer the finished text once. Number bit views preserve the represented bits.
@@ -256,9 +202,9 @@ Test failed open, failure before commit, early exit before adoption, ordinary cl
 - One wait set serves the runtime and libraries on an executor that needs one. Give read and write separate identities. Preserve the other interest on a change. A queued event retains the identities in force on registration, even across descriptor reuse. Capture both ready directions before dispatch. Discard stale generations. Distinguish wake, timeout and readiness. Recheck the absolute monotonic deadline after interruption. On close retire outstanding interests and quiesce users before release. A language task can close immediately.
 - Use safe Rust facilities wherever they give the exact operation. The only eligible libc uses are the wait set, clocks, user and group identities, group membership, account lookup, limits and resource usage, system identity, process signals including kill, umask, terminal operations, access checks, file times, filesystem data, open flags, name resolution, socket options and descriptor transfer. Require an individual review of each necessary call with the exact line, inputs, validity and ownership on success and failure. A listed family alone authorizes no unsafe expression. For the wait set use a standard stream pair to wake it. Adopt only the fresh queue descriptor once. Use epoll creation, control and wait on Linux. On macOS use kqueue, close-on-exec before any inheriting spawn, and kevent for changes and waits. Each unsafe invocation needs its own checked preconditions.
 
-**Failure report.** The Tsonic implementation uses the private record `FailureReport` in `common/src/failure.ts` to represent an `Error`. The declaration and its checked role determine the representation independently of that choice of names. Its immutable fields are `text: string`, `place: string` at the origin and `detail: HostFailure | null`. Its `offered: boolean` starts false. This flag belongs to one delivery, even for a shared literal. Mark it before offering an uncaught failure. A failure escaping that handler has already been offered. A catch inside the program does not offer it. Keep this state through suspension and transfer. Only the text is the public message.
+**Failure report.** Keep the internal failure report in `common/src/failure.ts`. The language Error carries the original identity. No record name or factory order identifies it to a compiler.
 
-Construct the record with owned values once at the origin under [part 24](24-native-targets.md#runtime-providers). A plain language error has no detail. A host error with unknown kind and no code still has a detail. Use a closed union of nominal kinds. Keep an absent code distinct from zero and from empty text. The report contains no `Error`, loan, registration or fallible release. The Rust and Mojo writers generate the fault module from the selected record and its checked construction functions, excluding the frozen module from that output.
+Construct the record with owned values once at the failure origin. Ordinary failures have no host detail. A host failure with an unknown classification retains the original detail.
 
 **Host failure.** A private `hostFailure(e: Error): HostFailure | null` borrows for the call only, cannot fail or reenter and works on any thread. An ordinary error gives null. A host error gives an owned immutable detail with a typed kind and `nativeCode: int32 | string | null`. Classify at the originating boundary. Preserve unknown codes under Other. The text is still `e.message`. Rethrow and task delivery preserve the detail. A replacing failure supplies its own. Use the existing catch and cleanup rules of part 8.
 

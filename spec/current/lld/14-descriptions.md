@@ -682,7 +682,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | base class | inherited members, and `asBase()` for the same handle as its base class |
 | static parameter | `N extends comptime<int64>` |
 | operator | the same operator, or a method with a name |
-| iteration | `Indexed<T>`, if the class has a count and gives a loan of the element at an index. Otherwise a member with the result `Sequence<T>` or `AsyncSequence<T>`, such as `GetEnumerator()`, also if there is an index that gives a value. The link says how the sequence is made, how a step and how the close. Making it and a step can fail. The close runs once, when the sequence ends or is left early. If a step or the close has a condition, the member is left out. |
+| iteration | ordinary checked wrapper implementing the [cursor protocol](26-public-contracts.md#5-borrowed-iteration) |
 | asynchronous result | `Task<T>` |
 | input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
 | type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
@@ -780,7 +780,7 @@ The parameter itself must be an owned synchronous function. Its inputs cross by 
    | a function that comes from the library, as an input of the one above | It is none, because the program calls it. What the program gives it goes to the library, and its result comes from there. |
    | a value of a class of the program, or a category `value` | its fields, with the type arguments in their place. A type argument that no field uses is not asked, and a class without type arguments is asked as well. |
    | a handle | nothing. What is in it belongs to the library. |
-   | an array, a list, a slice, a map, a set, a `Shared`, a task and so on | what is inside |
+   | an array, a list, a slice, a map, a set, a `Arc`, a task and so on | what is inside |
    | a union | each part. A part that is still open or was seen before does not end the search. |
    | an interface value | It counts as a function, because the library can call its methods. If calls can overlap, it is not supported yet: nobody sees here whether a method changes something. |
    | a type parameter | It is open. A statement is allowed. The question is asked again when the application gives the type. |
@@ -906,7 +906,7 @@ The statements about the receiver have the subject `"receiver"`. It needs `escap
 
 A reader can also describe a class for the types that the library names, as one class without type parameters for each choice of types, with the types in its name: `Box_string` for `Box<string>`. The frontend sees nothing special in it.
 
-**Interfaces in the head.** The methods of the class supply the requirements, as in every class. A supplier needs no acknowledgement and no list of values, because a call through the interface could not show them: otherwise the declaration is EXTERNAL02. A type argument with a bound, a value of the interface and `Indexed` in a loop work as for a class of the program. Where a delivery or a generic function needs a function with a body, `typing/bodies/forwarding` makes one that calls the external operation with its own inputs. So a backend sees an ordinary instance. The contract of the supplier is checked with the types of that instance, and what it cannot keep, such as an input that no function may fail in, is LINK10 at the place that asks for the instance.
+**Interfaces in the head.** The methods of the class supply the requirements, as in every class. A supplier needs no acknowledgement and no list of values, because a call through the interface could not show them: otherwise the declaration is EXTERNAL02. A type argument with a bound, a value of the interface and a cursor in a loop work as for a class of the program. Where a delivery or a generic function needs a function with a body, `typing/bodies/forwarding` makes one that calls the external operation with its own inputs. So a backend sees an ordinary instance. The contract of the supplier is checked with the types of that instance, and what it cannot keep, such as an input that no function may fail in, is LINK10 at the place that asks for the instance.
 
 `new C(…)` of a class of a library without a constructor in its description is CALL05, or LINK10 if constructors were left out. It has no constructor of its own accord, as a class of the program has. A member that is not described is FIELD04, or LINK10 if it was left out: an omission with an `owner` has the name `Owner.member`, that of a constructor is `constructor`, and that of an operator is `operators.add`, as in the text of a class. A method with the name `add` is something else.
 

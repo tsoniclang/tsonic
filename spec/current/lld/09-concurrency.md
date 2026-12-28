@@ -9,10 +9,8 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | File | Owns | Excludes |
 | --- | --- | --- |
 | typing/resources/suspension | Whether `await` and `yield` are allowed here, their operand and their type | What lives across them |
-| typing/resources/resources | Creating `Shared`, `Mutex` and `Atomic`, and the members of the library types | Loans, releases |
 | typing/calls/externals | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
 | lowering/expressions/suspension | `Start`, `Await`, `Yield` and the copies of inputs for an async body | Rules |
-| lowering/expressions/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
 | verify/releases/suspension | The third walk, for bodies with a suspension. The per-operation heads extend only as far as a recorded crossing. A missing head means an empty chain. The walk finds values that live across one, and a suspension while the body is being closed | Loans |
 | verify/effects/suppliers | The one body, or external operation, that a function slot is known to hold (section 4) | |
 | verify/obligations/fallible | Which releases of a body can end with an error, and at which scope and operation one does | Where the error goes |
@@ -70,9 +68,9 @@ The checker projects the following questions from the selected bodies, types and
 | `conceals(type)` | it owns a function or an interface value, so nobody knows what its release runs |
 | `hooks(type)` | the cleanup methods that its release runs |
 | `obliged(type)` | the class that somebody has to finish in a value of this type |
-| `stores(target)` | the call puts its inputs into new shared storage: the constructor of `Shared`, `Mutex`, `Atomic` or of a `@reference` class |
+| `stores(target)` | the selected storage operation or contracted call retains a value beyond the activation |
 
-**How the program answers.** `program/types/layouts` follows owned storage already for `finishes` and `releases`. It reads `unreliable` and `doubtful` from `signatures/relations/releases`. That search follows owned fields and nonempty elements, including owned type arguments. A local cleanup method has its own body effect. The separate fact `conceals` starts at a function or interface value. A `Shared`, a `Weak`, an `Atomic`, a `Mutex`, a `Guard`, a `Task` and a `Sequence` have a release of their own, and their payload is in the walk. A `Weak` and a `Guard` do not own the payload, so no fact goes from it to them. `hooks` collects the cleanup methods below a type along the same owned edges.
+**How the program answers.** `program/types/layouts` follows owned storage already for `finishes` and `releases`. It reads `unreliable` and `doubtful` from `signatures/relations/releases`. That search follows owned fields and nonempty elements, including owned type arguments. A local cleanup method has its own body effect. The separate fact `conceals` starts at a function or interface value. Use the class fields, the described storage edges and the actual hook. A loan alone never transfers an end duty. `hooks` collects the cleanup methods below a type along the same owned edges.
 
 ## 3. Tasks and sequences
 
@@ -158,7 +156,7 @@ Keep the independent checks for marked values, mandatory finish, close, escape, 
 
 The frame owns `paths` and saves its loop cursor. A call cannot change the list while the read is live. Reproject the same item for a later use, including a use in a finalizer reached only by close. Finish the round before ending its source. Apply the four conditions to every derived loan, including a pattern binding, a named local outside a loop and a value containing a view.
 
-For `rows[index()]` save the evaluated index once. A constant index and a loop cursor are also sufficient when they identify the same live element. A slice, borrowed receiver or item returned by an Indexed method has to carry proof of its actual backing and authority. The loop alone proves neither. A caller loan without a retention guarantee fails even if the source variable is never reassigned.
+For `rows[index()]` save the evaluated index once. A constant index and a loop cursor are also sufficient when they identify the same live element. A slice, borrowed receiver or item returned by a cursor method has to carry proof of its actual backing and authority. The loop alone proves neither. A caller loan without a retention guarantee fails even if the source variable is never reassigned.
 
 For a failed proof of the loop source report SUSPEND03 at the suspension once per affected loop. Do not duplicate the finding for each path through that source. Relate the source and suggest ownership where that supplies the missing backing. For independent failures use the sites above. A new assignment creates new grants. For several invalidations of one grant use the first invalidating operation.
 
@@ -276,7 +274,7 @@ Preserve the restrictions on lifetime, worker effects and one handoff.
 **Exposure.** A job can reach an owner solely by a captured loan. Seed
 the selected program’s [exposure graph](program/checked-program.md#bounded-inputs)
 from all worker grants before the choice of storage. A read of a borrowed
-`Shared<Mutex<T>>` requires synchronized counts and locking even if no
+`Arc<Mutex<T>>` requires synchronized counts and locking even if no
 owned argument crosses a thread. Apply the same rule to weak counts,
 atomics and the native storage of wait sets. A local choice requires a
 proof over all selected paths.
@@ -380,8 +378,7 @@ obligations, in open definitions and closed instances alike.
 
 In `signatures/types/threads` consult the class promise before native facts
 and field projection. In `program/targets/reliances` follow the promise's
-conditions in place of class methods and fields for that pair. Keep both demands behind `Shared` and
-`Weak`, and only transfer behind `Mutex`. Compare the [effective conditions](13-modules.md)
+conditions in place of class methods and fields for that pair. Check the actual conditions of each generic declaration. Compare the [effective conditions](13-modules.md)
 of paired classes, discounting requirements already met by binder bounds.
 Only the selected file contributes bodies. Outlines supply headers alone.
 
@@ -430,7 +427,7 @@ The existing check proves the bound at the application or through the generic de
 | a class of a file for all targets that is not in force | no program has a value of it. Each target asks about its own file |
 | a static method, and the constructor of the type | a value does not lead to them. Who calls them on the other thread is asked itself |
 | a method of a class from a library | what it does with threads is stated: about the class as a whole, and by `thread` at each operation for the body that calls it |
-| the methods of a type that has to be read only, and that change it | with a loan for reading nobody can call them. Behind `Shared`, `Weak` and `Mutex` all methods count |
+| the methods of a type that has to be read only, and that change it | with a loan for reading nobody can call them. A class claim still requires the full proof. |
 | the release of a sequence or a task that came from elsewhere | whoever made it called its body, on this thread, and counts as caller of it |
 | the release of a value of a type parameter, in the definition | a value of this type comes from an input, so the caller is on this thread and knows the type. Or it comes from the object, and then the type parameter has to be `Send` itself |
 | a call that is worked out while compiling | it does not run in the program |
@@ -512,7 +509,7 @@ Check dropping the stop function, stopping before the first wake, stopping from 
 
 ### A completion on the same executor
 
-The private runtime module `common:tasks` supplies one operation with two overloads for a notification on the same executor. Apply the same contract on JavaScript, C#, Rust and Mojo.
+The library module `common:tasks` supplies one operation with two overloads for a notification on the same executor. Apply the same contract on JavaScript, C#, Rust and Mojo.
 
 ```ts
 export declare function suspend(

@@ -442,7 +442,7 @@ const a = import("./a.ts");
 | Names and literals | TypeScript identifiers with the letters of Unicode 15.1 (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](lld/19-regular-expressions.md) with the flags `i`, `m` and `s`. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, constructors, methods, static functions including the operator slots, and [constants of the class](lld/13-modules.md#constants-of-a-class) `static readonly`. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance. |
-| Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
+| Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity, except that the last input can [take the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments) as an array. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]` and records `{ name, size: 1 }`, both also with [parts of another value](lld/17-arrays.md#11-elements-of-another-list) after `...`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
 | Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), assignment, also to several places by a pattern, compound assignment, `++` and `--`, expression, `if`/`else`, `while`, `do`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null`, or over numbers and texts ([part 20](lld/20-records-and-patterns.md)), `break` and `continue`, also with the label of a loop, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
@@ -572,7 +572,7 @@ caller can work on the other half while the job runs.
 import { scope } from "common:threads";
 
 function fill(data: mut<Slice<int32>>): void {
-    if (data.count > 0) { data[0] = 1; }
+    if (data.len() > 0) { data[0] = 1; }
 }
 function both(data: mut<Slice<int32>>, n: uint32): void {
     let [left, right]: mut<Slice<int32>> = data.split(n);
@@ -692,7 +692,7 @@ file has.
   its indexes and their checks, and is held while the later inputs are
   evaluated. When all inputs are there, the places are lent for change in
   their order, and the call begins. If a later input fails, nothing is lent.
-  So `items.remove(items.count - 1)` is legal and `items.add(items.pop() ?? 0)`
+  So `items.remove(items.len() - 1)` is legal and `items.push(items.pop() ?? 0)`
   is an error (`ACCESS03`). A loan of a held place that the call gets as well
   conflicts with the call, as in `set(x, x)` with a second input that is
   lent, not [copied](OWNERSHIP.md#inputs-that-are-copied), and
@@ -730,12 +730,8 @@ file has.
   `yield*` forwards items of the same type. A suspension requires the
   proof of [part 9](lld/09-concurrency.md#loops-that-wait). Other sources
   give LOOP03.
-- `Unknown` is a value of a library whose type the library does not say. It is held, copied and
-  passed, and has only `asString()`, `asBoolean()`, `asNumber<N>()`, which give the value or
-  `null`, and `isAbsent()`. Apply the [numeric projection rule](lld/program/checked-program.md#results).
-  `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
-  whose class is `Sync`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
-  is never `Send` or `Sync`, is not compared (BODY03) and is no constant (CONST03).
+- Import [Unknown](lld/details/library-surface.md#7-failure-unknown-values-and-reflection)
+  at an opaque native boundary and use an explicit projection.
 - `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.
   The source is an owned `AsyncSequence<T>`, which `for` without `await` does not take (LOOP03).
   Each round asks for one item, and each request is a suspension. In all else it is the loop over a

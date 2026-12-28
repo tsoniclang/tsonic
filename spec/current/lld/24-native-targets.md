@@ -298,25 +298,24 @@ In run a Task<int32> can have a failing end. Its result is delivered by running 
 
 TypeContents gives the ordered edges of each closed type. Each edge identifies the part by declaration, argument, position, type or delivery as appropriate. Preserve its part type, ownership, inline possibility and whether this is a support, signature or exposure edge. Multiple labels can apply. The same edge can propagate a duty without permitting inline storage. Read one labelled relation, with a least closure per property. For an edge from container to part propagate exposure down, part properties up. Cycles require no recursive expansion.
 
-If the payload cannot cross, all owners of every `Shared<T>` stay on the thread that made it, and a plain count is enough. The answer is for a type, because two objects of one type have the same code. An `Atomic` or a `Mutex` whose type is never exposed is used on one thread as well: a plain field is enough, and nobody waits for the lock.
 
 No operation of the language starts a thread. So a value can only get there through code outside of the program, and a payload may cross if the type is contained in one of these:
 
 - an input or the result of an external function that the program uses, also as a loan, and its type arguments,
 - an input or the result of a function that a library exports for callers of the platform.
 
-"Contained" goes through everything: fields, elements, arms, arguments, the content of a `Shared`, a `Weak`, a `Mutex` or a `Guard`, what a loan refers to, the captures of every arrow with this function type, the inputs and results of every closed interface slot, and each concrete class delivered behind the interface. Code outside the program may own a value in a slot signature even when the program never calls that slot. This count gives no permission to transfer a value. An external function that keeps nothing counts too: what it does with threads is not described.
+Follow contents through ordinary fields, arms, elements, applications, deliveries, described storage and supported loans.
 
 ### Owned parts and release groups
 
-A field, element, key, mapped value, union member, owned capture, possible implementing class or payload of Shared, Mutex or Atomic is owned. Stop at a loan, Weak or guard and at a task or sequence result whose close is a call. Group by strongly connected components of ownership even for plain ends. Give no group outside a cycle. A [chain of values](program/checked-program.md#5-control-releases-and-failure) must not require a call stack proportional to its length.
+A field, element, arm, owned capture, delivery or described owned part contributes its own end obligations. A read dependency alone contributes none.
 
 | Mark | Seed and propagation |
 | --- | --- |
 | Finish | Declared explicit finish. Follow every possible owned part including captures. A handle finalizer cannot finish an owned `Box<Ticket>`. |
 | Visible | A language end with work or possible observation. Include last strong release when a Weak upgrade could distinguish its timing, including outside observers. Propagate through ownership. In `const w=x.weak(); return w.upgrade()!==null;` keep the last strong end after the upgrade. |
 | Hook failure, end failure | Use checked hook effects for the first. Include all direct end failures, close effects and failing owned parts for the second. Preserve the supplier proof at an individual action. Storage cannot add failure. |
-| Contains loan | Take the disjunction of the part 0 read and change marks. Follow owned parts and dependencies through loans, Weak and Guard to a fixed point for representation. Exposure can follow signatures too. These edges never transfer ownership. For a read of a View containing a loan of n, keep the backing of n through actual use. The reader owes no end of View. |
+| Contains loan | Take the disjunction of the part 0 read and change marks. Follow owned parts and dependencies through loans and described dependencies to a fixed point for representation. Exposure can follow signatures too. These edges never transfer ownership. For a read of a View containing a loan of n, keep the backing of n through actual use. The reader owes no end of View. |
 | Native storage | The writer may spread a private set of required part types to all owning containers. A private mark cannot change any language mark. |
 
 An end of a callable or interface value can run an unknown implementation. An end of a producer can close it. These kinds seed both visible work and possible end failure. Use the same predicate in `types/domains/domains` for `signatures/relations/releases` and `program/types/type-contents`. Propagate the marks through owned parts only. For an individual action use the checked supplier proof. A particular action may exclude a type's possible failure. A failing action requires a may-failing type.

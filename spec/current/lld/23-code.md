@@ -208,7 +208,7 @@ What does not fit is CODE07 at that part of the text, before the body is checked
 
 **Constants.** Before the body is checked, the driver gives it the values of the module constants that it names, as for every other body. `new uint8[size]()` with a constant `size` of the home works in the body and in a written type of the header.
 
-**The inner sources.** The source of the language has two parts, that of `Indexed` and that of the AST. If a name of the program leads to `code`, both belong to the program. What nothing uses is not in the output. So a text can be the first one that names `Indexed`, and no round has to load a source.
+**Declarations in made code.** Resolve names against the already collected package graph, including the graph library. A later round cannot read another source file.
 
 ## 10. Checks that run once
 
@@ -419,7 +419,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | --- | --- |
 | `test/architecture/once.test.ts` | section 10 |
 | `test/program/typing/computed.test.mjs` | texts without `code`: a client gives the text, the types and `F`. The grammar, with each refused form and its place, also behind characters beyond ASCII; the order of names, CODE04 to CODE07; the comparison of the header; bounds and shapes of the types that a text writes |
-| `test/cases/corpus/code/texts.json` | one text: `F` with each way of passing, origins, `void`, a block, `new A(…)` and `is<A>(x)`, no type, one, two equal ones, two in both orders, a record without a name, `Vec<3>`, `uint8[size]` in the header and the body, `Indexed` only in a text, a record type only in a text |
+| `test/cases/corpus/code/texts.json` | one text: `F` with each way of passing, origins, `void`, a block, `new A(…)` and `is<A>(x)`, no type, one, two equal ones, two in both orders, a record without a name, `Vec<3>`, `uint8[size]` in the header and the body, a cursor class only in a text, a record type only in a text |
 | `test/cases/corpus/code/rounds.json` | types beside each other, nested types, a type that contains itself, two that contain each other, one that is reached after one text and after two, a method that only a claim about threads asks for (`send<Box<int32>>` with `T extends Send`, and the same with a type that gives SEND01), a generic function between two texts, two places with equal texts, one place reached on two ways |
 | `test/cases/corpus/code/wrong-texts.json` | CODE02, CODE04, CODE05 and CODE07, each with its place in the text |
 | `test/cases/corpus/code/text-positions.json` | names and references in the header, a local around the call, private members, `await` and `yield`, owned inputs, one text through two wrappers and two types |

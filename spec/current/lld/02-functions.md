@@ -27,7 +27,6 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 | typing/statements/assignment | Destination, compound operation and result check | Write order |
 | typing/branches/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
 | typing/places/findings | Body diagnostic details and related sites, and the written form of a type in them | Sorting |
-| typing/collections/indexed | The one `Indexed<T>` of a source, and the calls of its two functions | Rounds of a loop |
 | typing/statements/iteration | The source and the item of a loop over values, and the operand of `yield*` | Rounds of a loop |
 | typing/branches/joining | The parts of a text that is joined, by `+`, `+=` or a template | Opening one inside another |
 | lowering/calls/joining | One `Join` from all parts of nested ones | Which values are parts |
@@ -205,13 +204,13 @@ At an exclusive argument, first check whether the value fits the written paramet
         full += 1;
     }
 
-**`++` and `--`.** The parser makes the compound assignment `n += 1` or `n -= 1` from them, with a literal `1` whose place is the operator. So everything that holds for `n += 1` holds here: the types, the place that is evaluated once, `checked`, an `operators.add` of a class, and the findings. Behind its operand the operator stands on the same line, as in TypeScript: `a`, a new line and `++b` are two statements. As a value, as in `x = n++`, it is SYN03. **Reason:** an assignment has no value anywhere, and the order of `a[i++] = i` is a question that no reader should have to answer.
+**`++` and `--`.** The parser makes the compound assignment `n += 1` or `n -= 1` from them, with a literal `1` whose place is the operator. So everything that holds for `n += 1` holds here: the types, the place that is evaluated once, explicit checked arithmetic, an `operators.add` of a class, and the findings. Behind its operand the operator stands on the same line, as in TypeScript: `a`, a new line and `++b` are two statements. As a value, as in `x = n++`, it is SYN03. **Reason:** an assignment has no value anywhere, and the order of `a[i++] = i` is a question that no reader should have to answer.
 
 **`**`.** `NumericOperator` gets `Power`. The left side decides:
 
 | Left side | Right side | |
 | --- | --- | --- |
-| an integer type | `uint32`, as the count of a shift | wraps as `*` does. `checked(a ** n)` fails if the result does not fit. The exponent 0 gives 1. |
+| an integer type | `uint32`, as the count of a shift | wraps as `*` does. `power(a, n)` from `common:checked` fails if the result does not fit. The exponent 0 gives 1. |
 | a float type | the same type | `Math.pow` of JavaScript, `Math.Pow` of .NET, `**` of Mojo. It never fails. |
 
 - A bare number on the right is a `uint32` for an integer on the left, and has the type of the left side for a float. A bare number on the left takes the type that the place expects, or that of a float on the right, and is otherwise an `int32`: `const r: float64 = 2 ** 0.5` is right, and `const r = 2 ** 0.5` is NUM01 at `0.5`, whose text proposes `2.0`. `2 ** -1` for an integer is NUM01 at `-1`. A variable of another type on the right is BODY03, as for a shift.
@@ -260,7 +259,7 @@ In a compound assignment a target index can fail or have type `never`. Once a pl
 | `typing/bodies/check`, `typing/branches/exits`, `flow/routes`, `instances/active`, `typing/places/installation` | the late test, and jumps over several loops |
 | `lowering/statements/assignment`, `lowering/statements/loops`, `lowering/statements/lower` | as above |
 
-**Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.
+**Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, explicit checked arithmetic, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.
 
 ## Required results
 

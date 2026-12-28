@@ -98,23 +98,20 @@ an error in an unexecuted branch simply because operands are literals.
 | `< <= > >=` | Same numeric type | Boolean; all ordered comparisons with NaN false. No silent signed or float conversion. |
 | Boolean logic | `boolean` | `!` negates; logical AND and OR are conditional, not overloads. |
 
-`checked(expr)` is a compiler intrinsic requesting overflow detection for
-the built-in integer arithmetic and integer conversions lexically in
-`expr`. It does not change callee bodies, deferred callbacks or operator
-implementations. Overflow there faults instead of wrapping. For left shift
-check that multiplication by the selected power of two fits. Remainder
-of minimum by −1 is zero even here. Division by zero, shift-count checks,
-array bounds and invalid floating conversions are independent of this mode.
-Reject a use with no applicable operation. A user function called `checked`
-has ordinary call semantics.
+Use [explicit checked functions](lld/details/library-surface.md#1-explicit-arithmetic-and-values)
+at each operation requiring overflow detection. Function arguments use
+ordinary arithmetic. Each inner checked call completes before the next.
+Zero divisors, invalid shifts, bounds and floating conversions keep
+their own checks.
 
 ```ts
+import { add } from "common:checked";
 function next(value: int8): int8 {
     return value + 1;
 }
 
 function nextChecked(value: int8): int8 {
-    return checked(value + 1);
+    return add(value, 1);
 }
 ```
 
