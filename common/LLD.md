@@ -463,3 +463,7 @@ For queueMicrotask, start an ordinary async call and await common:tasks.suspend 
 ### Modules outside the current review
 
 Leave node:crypto, js:crypto and js:intl and their own submodules unchanged while their designs are deferred. Omit only those provider paths from the direct-import check. They grant no demand, exemption for a sibling or right to add suppliers. Continue checking all common calls, manifests and suppliers. Remove each exclusion with that module's conversion.
+
+#### Alarm ownership
+
+The callback field derives only from the owned callback constructor input. A copied registration contributes no callback origin. Move each owned callback to its final alarm before arming and retain it there across waits. The revocable stop function is independent of the task input. Transfer it only after successful registration. An interval consumes the common Wake directly. No subscription, mutex guard or caller loan crosses a wait. Revoke retired waits without reaching a newer generation.
