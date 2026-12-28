@@ -40,6 +40,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           append.ts
           lending.ts
           places.ts
+          retained.ts
           operand.ts
           plan.ts
           prefixes.ts
@@ -81,6 +82,8 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         code.ts
         collections.ts
         module.ts
+        loan.ts
+        symbol.ts
         native.ts
         numbers.ts
         statement.ts

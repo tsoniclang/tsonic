@@ -83,6 +83,21 @@ Never combine alternatives into an invented alias or permission.
    Use managed backing from its creation if the ref cannot travel to all
    its uses. Each crossing carries its evaluated path, creator, cursor
    and live parts. Part 5 owns timing.
+
+The physical selection in `emit/slots/retained` uses one node per
+emitted slot and one per dispatch parameter. Seed retained uses in
+the checked output, connect each retained binding to its source and a
+formal to the corresponding actuals, and spread once. A dispatch
+formal joins every selected implementation. A slot receiving a retained
+loan carries a typed Loan with a getter. A local origin with no stable
+object becomes a cell. Rebinding changes the descriptor only. Evaluated
+element positions and chosen owners are saved at binding. Use a typed
+field projection through the parent for an inline product. For a
+managed collection capture its selected backing and position directly.
+A ref local that needs a C# declaration before branch bindings may use
+an ordinary local of its own type for initial storage. The verified
+assignments dominate all reads.
+
 ## 4. Loans that can be missing
 
 Read union arguments and results carry a typed view. Its

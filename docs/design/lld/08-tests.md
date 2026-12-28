@@ -493,3 +493,12 @@ set and byte-for-byte generated sources and manifest for 1, 2 and 3.
 Compare actual diagnostics separately. Binary reproducibility of the
 external linker is a separate question. Minimize a self-build failure
 into a case. Do not change valid compiler sources to avoid it.
+
+### Explicit C symbol
+
+For the signed cname boundary in part 10 allow exactly the attribute
+line followed by the Cdecl line on a selected scalar stub in
+`generated/NativeSymbols.cs`. Inspect all other tokens in that file.
+An application with no cname emits no such file. Include an ordinary
+method with the same signature as a negative case. Compile both with
+unsafe blocks disabled.
