@@ -174,14 +174,12 @@ project context. Editor types grant no rights.
 
 Ordinary output, including the selected runtime, compiles with unsafe
 blocks disabled. The target uses no unchecked alias conversion, manual
-allocator, function pointer or GC handle for storage. Use .NET libraries first, then managed code or an established
-managed library. Do not implement cryptographic primitives. State any
-unavailable option at the boundary. Each residual C import, callback
-and address-only intrinsic needs individual approval. Real addresses
-and absolute alignment belong in explicit raw-memory packages. A
-source acknowledgement never authorizes unsafe C#. Each retained unchecked operation
-requires a documented precondition, evidence at the use and a bounded
-lifetime. A provider's project settings do not propagate to the caller.
+allocator, function pointer or GC handle for storage. Follow the
+[dependency policy](#9-dependencies) for every library operation.
+A source acknowledgement never authorizes unsafe C#. Any proposal
+for an unchecked operation must state its precondition, evidence at each
+use and a bounded lifetime. A provider's project settings do not propagate
+to the caller.
 
 For `edit(n)` pass the actual `ref`. If a loan is kept in a field,
 closure, result or suspended frame, retain the managed origin and the
@@ -203,3 +201,26 @@ owner. Otherwise store the waiting reason and run one shared finalizer
 body. For `await f()` use the CLR continuation for timing and the checked
 frame for values, result, failure and disposal. A ready result takes
 the same delivery edge. No second flow analysis lives in the emitter.
+
+## 9. Dependencies
+
+This rule covers every direct and indirect dependency we ship in the
+compiler, runtime, generated project and libraries. A user's own additions
+to a project are independent of this rule.
+
+1. Use the target's own services first. For C# this means .NET, its SDK
+   and packages maintained by Microsoft. Verify each package individually,
+   including those brought by an approved package. A name prefix is
+   insufficient. The JavaScript bootstrap uses Node and our own code.
+2. For a missing pure calculation, write one shared implementation in
+   ets and compile it to the target. Never implement cryptography here.
+3. For a missing platform service use only the common library, written
+   in ets and compiled by Tsonic to Rust for Linux x64 and Apple silicon.
+   Each fixed entry name needs an individual decision with the argument
+   and lifetime proof. Only numbers and pin-free managed forms cross the
+   C# boundary. Report any other requirement to core before use.
+4. Hand-written Rust belongs only at an identified gap in ets, reported
+   to core. No C library or other external package is permitted.
+
+Report unavailable operations explicitly. The C# exception list is empty.
+[Part 8](lld/08-tests.md#dependency-inventory) checks the actual closure.
