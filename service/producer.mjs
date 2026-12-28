@@ -1,0 +1,36 @@
+import { constants, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { roots } from "./selection.mjs";
+
+const records = {
+    "fs": ["Entries"],
+    "process": ["Resources", "TaskInfo"],
+    "system/accounts": ["Account"],
+    "date": ["Zone"],
+    "process/native": ["Terminal"]
+};
+
+function source(module, names) {
+    const lines = [];
+    for (const name of records[module] ?? []) {
+        lines.push('import type { ' + name + ' as Shape' + name + ' } from "platform:' + module + '";');
+        lines.push('export type ' + name + ' = Shape' + name + ';');
+    }
+    lines.push('export { ' + names.join(", ") + ' } from "platform:' + module + '";');
+    return lines.join("\n") + "\n";
+}
+
+export function createProducer(directory) {
+    mkdirSync(directory);
+    for (const path of ["package.json", "Cargo.toml", "Cargo.lock"]) {
+        copyFileSync(join(import.meta.dirname, "producer", path), join(directory, path), constants.COPYFILE_EXCL);
+    }
+    for (const [path, names] of Object.entries(roots)) {
+        const module = path.slice("src/".length, -".ts".length);
+        const file = join(directory, path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, source(module, names), { flag: "wx" });
+    }
+    const settings = { targets: { rust: { exports: roots } } };
+    writeFileSync(join(directory, "tsonic.json"), JSON.stringify(settings, null, 4) + "\n", { flag: "wx" });
+}

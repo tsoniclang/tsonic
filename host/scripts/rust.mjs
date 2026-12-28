@@ -6,6 +6,7 @@ import { packet, packed, composite } from "./pack.mjs";
 import { append, exported, failure, service } from "./service.mjs";
 
 function success(result) {
+    if (result.kind === "never") return [];
     if (result.kind === "resource") return publishOwner(result);
     if (composite(result)) return packed(result);
     if (result.span) return [
@@ -22,6 +23,11 @@ function success(result) {
 
 function invoke(row) {
     const call = row.call + "(" + row.inputs.map(arg => arg.expression).join(", ") + ")";
+    if (row.result.kind === "never") {
+        if (!row.fails) return ["match " + call + " {}"];
+        return ["match " + call + " {", "    Ok(value) => match value {},",
+            "    Err(error) => failure(output, error),", "}"];
+    }
     const pattern = row.result.kind === "void" ? "()" : "value";
     if (!row.fails) return ["let " + pattern + " = " + call + ";"];
     return [

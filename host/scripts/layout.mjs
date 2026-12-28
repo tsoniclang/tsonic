@@ -96,6 +96,7 @@ function describe(shape, path, owner) {
         return { kind, width, rs, label: kind, span: false };
     }
     if (kind === "void") return { kind, width: 0, label: kind };
+    if (kind === "never" && path === "result" && owner.result) return { kind, width: 0, label: kind };
     if (kind === "string") return { kind, span: true, width: null, label: kind };
     if (kind === "union") return optional(shape, path, owner);
     if (kind === "record") return record(shape, path, owner);

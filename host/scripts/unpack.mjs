@@ -89,6 +89,7 @@ export function decodeResult(type, context) {
     const value = local("decoded"), pending = local("pending");
     const unexpected = local("unexpected") + "(" + status + ", " + reply + ");";
     const damaged = message => ["} catch (" + local("error") + ") {", "    " + local("stop") + '("' + message + '");', "}"];
+    if (type.kind === "never") return ["return " + unexpected];
     if (type.width !== null) {
         const lines = ["if (" + status + " !== 0) " + unexpected, local("padding") + "(" + reply + ", " + type.width + ");"];
         if (type.kind !== "void") lines.push("return " + one(type, context, true, "0", reply) + ";");
