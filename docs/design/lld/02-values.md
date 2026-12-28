@@ -321,8 +321,8 @@ Check singleton union substitutions with and without absence, invalid tags, alig
 
 ### Integer magnitude for BFloat16
 
-Convert the unsigned magnitude to the working unsigned scalar with
-`cast[Word.dtype]()` before rounding. Word is UInt128 for a 128-bit
-input and UInt64 for every narrower input. This preserves every bit
+Select the unsigned data type before forming the working scalar Word.
+Construct Word from the unsigned magnitude before rounding. Word is
+UInt128 for a 128-bit input and UInt64 for every narrower input. This preserves every bit
 of the magnitude, including the magnitude of a signed minimum.
 Apply the sign separately after rounding as before.
