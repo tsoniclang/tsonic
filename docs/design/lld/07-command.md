@@ -264,55 +264,51 @@ is a packaging dependency. Do not load a target or execute a library.
 Verify archive contents and editor resolution separately from source
 checking. Rust package archive checks await the installed packages.
 
-## 8. The private file service
+## 8. Checked input for the shared Rust service
 
-Build only on an explicit request. `node scripts/build-host.mjs <libs-root> <fresh-output-directory>` stages the private host package, platform-rust and common at one release. Require the Rust provider and the service entry from the pinned manifests, the checked service contract and an ordinary library build with exactly the selected exports. Use a locked offline Cargo build, staticlib and unwind. Keep all generated inputs and Cargo output under that directory. The link file is `libtsonic_host.a`. No other build links the service.
+The shared service design in libs/host/LLD.md owns the contract
+selection, version 2 ABI, generator and admission rules for both consumers.
+One generator uses the Rust supplier's actual checked entry points and
+the Rust writer's actual export symbols. Keep these together. No list
+of filesystem names or second status encoding belongs to this target.
 
-For the approved host:fs.rename request use the fixed symbol `tsonic_host_fs_rename_v1`. The service takes two UTF-8 ranges, source then target. Each is a read address and a u64 byte count. The caller owns the initialized allocation, readable and unchanged through return. Empty needs no read. Reject a nonempty null range, an unrepresentable extent or invalid UTF-8 before calling the service. Keep byte lengths including zeros. Neither input is retained. Isolate the export attribute and approved slice construction in the service boundary alone. Catch panic before crossing back. Emit no address operation without specific core approval.
+### One compiler instance
 
-Return u64 zero on success. Otherwise the high word contains the kind below and its bit 31 marks an absent code. The low word has the exact bits of the signed i32 code or zero for absence. Invalid input has InvalidInput and no code. Panic or a failure with no host detail has Other and no code. Return neither a Rust enum ordinal nor a Rust allocation. Use the common message function at the receiving site.
+`scripts/command-package.mjs` accepts the path to the typed reader
+source as the optional second argument to `commandPackage`. With it,
+stage the reader and `scripts/host-command.ts` beside the command.
+Resolve shared imports to the very same modules. Use this entry instead
+of `command/main.ts` only for the explicit service build. The ordinary
+command needs neither the reader nor the private build artifacts.
 
-| Kind | Code | Kind | Code |
-| --- | --- | --- | --- |
-| NotFound | 1 | ReadOnlyFilesystem | 8 |
-| NotDirectory | 2 | CrossesDevices | 9 |
-| PermissionDenied | 3 | TooManyLinks | 10 |
-| AlreadyExists | 4 | Busy | 11 |
-| IsDirectory | 5 | NameTooLong | 12 |
-| DirectoryNotEmpty | 6 | NoSpace | 13 |
-| InvalidInput | 7 | Other | 14 |
+`command/target.ts` accepts an optional checked projection from the
+entry point. Resolve the real platform imports through the usual
+Rust reader and the project's locked Cargo inputs including libc.
+After successful selection, emission and project checks, apply the
+projection to that same Program in the same compilation. Write
+`host-graph.json` alongside `manifest.json` through the command output.
+Never pass a Program to a separately compiled reader.
 
-### Additional approved file operations
-
-Use the same status for all entries in the [approval register](../lowering.md). Require an explicit service selection matching the entire checked export list from the private project. Reject unknown, duplicate and missing names. Each symbol has prefix `tsonic_host_fs_` and suffix `_v1`. A path has the rename range form. Check input flags as u8 zero or one. Check every length against the addressable limit before making a view. A nonempty range lies wholly inside one live initialized allocation for the duration of the call. The caller keeps storage stable and each output exclusive and disjoint from every input.
-
-| Symbol stem | Inputs in order | Result in addition to status |
-|---|---|---|
-| stat_numbers | path, follow | eight i64 words |
-| directory_page | path | ticket for names and kinds |
-| read_link | path | ticket for target text |
-| remove_entry | path, force, recursive | none |
-| truncate_file | path, nonnegative i64 | none |
-| change_mode | path, u32 | none |
-| change_owner | path, i32 user, i32 group, follow | none |
-| change_times | path, access seconds and nanoseconds then modification seconds and nanoseconds, all i64, follow true | none |
-| copy_contents | source path, target path | none |
-| create_dir | path | none |
-| hard_link | existing path, new path | none |
-| remove_file | path | none |
-| take | u64 ticket | exact byte result |
-| release | u64 ticket | none |
-
-Append one writable address and u64 byte count only for entries with output. Require the exact size before running the operation. Write little-endian words as bytes without padding. Stat uses 64 bytes for mode, size, modification seconds and nanoseconds, device, inode, access seconds and nanoseconds. Keep all identity bits. A ticket uses 16 bytes for a nonzero u64 token and its u64 byte length.
-
-Finish a variable result before publication. Link text uses UTF-8 with no terminator. Each directory record is a u64 name byte count, one kind byte and that many UTF-8 bytes. Validate names, count arithmetic and kind before storage. Keep one immutable result in a synchronized table by slot and generation. Never reuse an exhausted generation. A failed operation publishes nothing. The caller installs release before allocating, narrowing or suspending. Check token and exact size under the same lock before claiming. A refused take leaves the ticket live. On success retire it and copy once outside the lock. A zero length consumes without making a slice. Release consumes without copying. Reject stale, concurrent second and repeated consumption. No re-observation or callback. Do not enable access checks, filesystem statistics or changing times of the link itself under this decision.
+`scripts/host-command.ts` projects the reader's checked operations
+and all reachable shapes once per type id. Seed with input and result
+parts, then follow each shape's ordered parts. Preserve cycles as ids
+for the generator to diagnose. Use arrays named `operations` and
+`shapes` matching the reader's Operation and Shape records, including
+instance, module, source and body ids, receiver, effects, passing modes,
+visibility, open types, extent and exact labels. Shape ids may be sparse.
+Use the shared JSON string encoder. No type reconstruction from text.
+`test/command/host-graph.test.mjs` checks separate staging and projection
+including repeated shapes and failures. Check a real native import
+through the staged command and absence of the graph in ordinary builds.
 
 ### Packaging and admission
 
-The producer stages the pinned wrapper manifest with the private common dependency and a project-local copy of the runtime. Install the generated fault module in that copy before compiling the selected crate. Never overwrite the installed package. The wrapper, service, common and Rust provider must agree on the release and target. The explicit private build selects only named approved functions in its checked fs module. Require a library, ordinary calls, exact arity, modes, scalar widths and output layout. A matching spelling in a different module or an arbitrary user export is insufficient. The generated status function consumes the same typed detail as a Rust catch.
-
-The service boundary is a separate sibling of the forbidden trees. Reject an inconsistent flag, out-of-range timestamp fraction, negative file length or malformed range before entering the operation. The time input uses normalized nanoseconds in 0 through 999999999. Generate take and release exactly once when a variable result is selected. Check each permitted unsafe site against the files decision, including the consumer and direction. Keep safe result assembly and the generation table outside the address operations.
-
-Write exports.json beside libtsonic_host.a. Record the target operating system and architecture, release, service symbol, ordered ABI arguments and status type. Derive that list from the selected export manifest. Check agreement with the requested set and the archive's defined symbols before delivery. Use separate fresh output directories on Linux and macOS. No service archive is portable between those targets.
-
-Build staticlib and cdylib together from the same selected crate in one Cargo invocation. Deliver libtsonic_host.so on Linux or libtsonic_host.dylib on macOS beside the static archive. Require the dynamic exports to equal the approved symbol set. A static archive may also contain Rust dependencies. Compare its defined service symbols with the same set. Include both file names in exports.json. The createDirectory source export supplies create_dir. At the checked call assemble the four signed change_times words into the shared int64[4] argument in order.
+`scripts/build-host.mjs` stages a fresh platform project with the
+selected common provider, typed reader, matching versions, a locked
+Cargo project and a private runtime. Require a library and use its
+emitted manifest and checked graph together. Resolve the manifest's
+library path before handing its entries to the generator. Put generated
+Rust entries in that crate and its emitted fault module in that private
+runtime. Never overwrite an installation. Build the static library
+offline with unwinding and verify the generated symbols for the requested
+system and architecture. No consumer installs a partial service.
