@@ -1,4 +1,5 @@
 import { retained } from "../emit/slots/retained.js";
+import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import type { Tree } from "../tree/tree.js";
@@ -127,8 +128,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const main = selection.main;
     let symbols = new Symbols(tree, types);
     if (main !== null) project.files.add(startModule(symbols.method(main), selection.waits));
-    const stubs = nativeSymbols(symbols, tree.methods);
-    if (!stubs.isEmpty) project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
+    bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
     writeParts(program, options, project, parts);
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
@@ -139,6 +139,13 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
+}
+
+function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): void {
+    const stubs = nativeSymbols(symbols, tree.methods);
+    if (!stubs.isEmpty) project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
+    const imports = foreignCalls(tree.adapters);
+    if (!imports.isEmpty) project.files.add(new CSharpFile("generated/ForeignCalls.cs", imports));
 }
 
 function publish(project: mut<CSharpProject>, space: string, exports: Publication[], hosted: Set<uint32>, api: string): void {

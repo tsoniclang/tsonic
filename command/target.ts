@@ -23,6 +23,7 @@ import { CSharpProject, emitProject } from "../src/project/emission";
 import { program as identity, runtime } from "../libraries/tool";
 import { join, relative } from "node:path";
 import { input } from "../libraries/bytes";
+import { imageTargets } from "./images";
 import { buildLine } from "./build";
 import { References } from "./describe";
 import { configure } from "./settings";
@@ -91,18 +92,21 @@ export class CSharp implements Target {
         const project: borrow<CSharpProject | null> = emission.project;
         if (project === null) return;
         checks.operations(program, project);
-        if (checks.check(program, options.names, this.references.providers, output)) write(project, this.references, output);
+        if (!checks.check(program, options.names, this.references.providers, output)) return;
+        const images = options.names.images.count !== 0;
+        if (images) imageTargets(options.names.images, output);
+        write(project, this.references, output, images ? join(plan.output, "Tsonic.targets") : null);
     }
 
     setup(): string { return setup(false) + "\nFor a library use dotnet new classlib and remove Class1.cs instead."; }
     handbook(): string { return "csharp"; }
 }
 
-function write(project: CSharpProject, refs: References, output: mut<Output>): void {
+function write(project: CSharpProject, refs: References, output: mut<Output>, targets: string | null): void {
     for (const file of project.files) output.text(file.path, file.text);
     for (const name of project.runtime) output.copy("runtime/" + name, join(runtime(), name));
     output.text("manifest.json", manifestText(project, refs, identity()));
-    output.next(buildLine());
+    output.next(buildLine(targets));
 }
 
 function report(refused: Refusal, output: mut<Output>): void {

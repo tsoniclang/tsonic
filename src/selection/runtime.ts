@@ -1,8 +1,9 @@
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindCallable, kindError } from "@types/domains/domains";
+import { kindCallable, kindError, kindInt32, kindString } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
+import { loan } from "../layout/loan.js";
 import { armTag } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter, DelegateCall, Transport } from "../tree/binding.js";
@@ -28,8 +29,26 @@ function resume(program: Program, layout: mut<Layout>, register: TypeId, row: mu
     return true;
 }
 
+function failureTags(program: Program, kind: TypeId, code: TypeId, row: mut<Adapter>): boolean {
+    const present = optionalPayload(program, kind);
+    if (present === null) return false;
+    let number: uint32 = 0;
+    let text: uint32 = 0;
+    for (let i: uint32 = 0; i < program.types.memberCount(code); i += 1) {
+        const arm = program.types.member(code, i);
+        if (program.types.kind(arm).same(kindInt32)) number = armTag(program, arm);
+        if (program.types.kind(arm).same(kindString)) text = armTag(program, arm);
+    }
+    if (number === 0 || text === 0) return false;
+    row.values.add(armTag(program, present));
+    row.values.add(number);
+    row.values.add(text);
+    return true;
+}
+
 function supports(key: string): boolean {
-    return key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot"
+    return key === "failure.host" || key === "failure.damaged"
+        || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
         || key === "task.suspend" || key === "task.uncaught" || key === "task.spawn" || key === "target.linux";
 }
@@ -50,11 +69,18 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         const input = program.input(program.at(signature.inputs, i));
         const type = layout.select(program, input.type);
         if (type === null || type.address || type.indirect) return null;
-        let slot = new Transport(type, type, 0, type.keyword);
-        if (input.content.read()) slot.mode = "in ";
+        const union = loan(program, input.type, input.content.read());
+        const carrier = union ? new Type("UnionLoan") : type;
+        let slot = new Transport(carrier, type, 0, carrier.keyword);
+        if (input.content.read() && !union) slot.mode = "in ";
         if (program.types.kind(input.type).same(kindCallable)) slot.callback = input.type.position;
         if (key === "task.suspend" && i === 0 && !resume(program, layout, input.type, adapter)) return null;
         adapter.inputs.add(slot);
+    }
+    if (key === "failure.host") {
+        const kind = program.input(program.at(signature.inputs, 0)).type;
+        const code = program.input(program.at(signature.inputs, 1)).type;
+        if (!failureTags(program, kind, code, adapter)) return null;
     }
     if (key === "loop.slot") adapter.values.add(program.types.argument(signature.result, 0).position);
     if (key === "task.background") adapter.delegates.add(action(signature.result.position, "global::System.Action"));

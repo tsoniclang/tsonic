@@ -1,3 +1,4 @@
+import { image } from "./images";
 import type { Selection } from "@program/targets/selection/selection";
 import { projectCode, projectIssue } from "./setup";
 import { FieldChecks } from "./fields";
@@ -67,6 +68,34 @@ export class NativeFiles {
         this.selection = selection;
         this.identity = identity;
     }
+
+    collectTypes(program: Program, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>, checks: mut<FieldChecks>): boolean {
+        const selected: borrow<Selection> = this.selection.selected;
+        // Selection includes signature types, their contents, and types used only by a body.
+        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+            const need = rowAt(selected.demand, i);
+            const type = need.subject;
+            if (need.reason !== "Type" || !is<Id<TypeRow>>(type)) continue;
+            const row: borrow<ClassLayout | null> = program.classLayout(type);
+            if (row === null) continue;
+            const external = row.form.external;
+            if (row.form.runtime !== null || external === null || names.declarations.has(external)) continue;
+            checks.types.add(type);
+            const id = program.site(row.origin).module;
+            if (names.owners.has(id.position)) continue;
+            try {
+                const bound = bindFile(this, providers, program.module(id), row.name, output);
+                if (bound === null) return false;
+                checks.file(bound.path, bound.space, siteOf(program, row.origin));
+                names.owners.set(id.position, bound.owner);
+            } catch (error) {
+                const at = siteOf(program, row.origin);
+                output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
+                return false;
+            }
+        }
+        return true;
+    }
 }
 
 class SourceFile implements ImplicitlyCopyable {
@@ -94,6 +123,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
     const selected: borrow<Selection> = files.selection.selected;
     const plan: borrow<Plan> = files.plan;
     let known = new Set<string>();
+    let images = new Set<string>();
     let hasExternal = false;
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const need = rowAt(selected.demand, i);
@@ -101,6 +131,18 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
         const row = program.external(key);
         if (row.rules.effects.runtime !== null) continue;
+        const foreign = row.rules.effects.foreign;
+        if (foreign !== null) {
+            try {
+                const instance = program.module(row.module).packageInstance;
+                names.images.set(key.position, image(plan, instance, foreign, images, output));
+            } catch (error) {
+                const at = siteOf(program, need.origin);
+                output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
+                return null;
+            }
+            continue;
+        }
         hasExternal = true;
         const owner = row.application.owner;
         if (!row.rules.described && owner !== null) checks.named.add(owner.position);
@@ -118,29 +160,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             return null;
         }
     }
-    // Selection includes signature types, their contents, and types used only by a body.
-    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-        const need = rowAt(selected.demand, i);
-        const type = need.subject;
-        if (need.reason !== "Type" || !is<Id<TypeRow>>(type)) continue;
-        const row: borrow<ClassLayout | null> = program.classLayout(type);
-        if (row === null) continue;
-        const external = row.form.external;
-        if (row.form.runtime !== null || external === null || names.declarations.has(external)) continue;
-        checks.types.add(type);
-        const id = program.site(row.origin).module;
-        if (names.owners.has(id.position)) continue;
-        try {
-            const bound = bindFile(files, providers, program.module(id), row.name, output);
-            if (bound === null) return null;
-            checks.file(bound.path, bound.space, siteOf(program, row.origin));
-            names.owners.set(id.position, bound.owner);
-        } catch (error) {
-            const at = siteOf(program, row.origin);
-            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
-            return null;
-        }
-    }
+    if (!files.collectTypes(program, providers, names, output, checks)) return null;
     if (providers.parts.count > 1 || hasExternal) {
         try { providers.dependencies(); }
         catch (error) { output.refuse(projectCode(error.message), projectIssue(error.message)); return null; }

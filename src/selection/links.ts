@@ -15,6 +15,7 @@ import { Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
 import type { OutputNames, Supplier } from "./names.js";
 import type { Layout } from "../layout/layout.js";
 import { Adapter } from "../tree/binding.js";
+import { foreignAdapter } from "./foreign.js";
 import { runtimeAdapter } from "./runtime.js";
 import { plainAdapter } from "./native.js";
 
@@ -66,7 +67,7 @@ export function selectLinks(program: Program, selected: Selection, names: Output
         const external = program.external(key);
         const found = supply.at(i);
         const at = siteOf(program, rowAt(origins, i));
-        if (external.rules.effects.runtime !== null) {
+        if (external.rules.effects.runtime !== null || external.rules.effects.foreign !== null) {
             result.add(new Link(key, null, at));
             continue;
         }
@@ -84,6 +85,12 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
         const key = binding.key;
         const external = program.external(key);
         const supplier = binding.supplier;
+        if (external.rules.effects.foreign !== null) {
+            const call = foreignAdapter(program, layout, external, key.position, names.images);
+            if (call === null) return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
+            result.add(move(call));
+            continue;
+        }
         if (supplier === null) {
             const runtime = runtimeAdapter(program, layout, external, key.position);
             if (runtime === null) return new Refusal("CSHARP_LINK", "No checked C# binding for runtime operation " + (external.rules.effects.runtime ?? ""), binding.site);

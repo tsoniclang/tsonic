@@ -40,7 +40,19 @@ function microtask(lines: mut<string[]>, row: Adapter): void {
     lines.add("        } catch { a0.End(); throw; }");
 }
 
+function hostFailure(lines: mut<string[]>, row: Adapter): void {
+    lines.add(`        uint? kind = a0.Tag == ${row.values[0]}U ? a0.Read<uint>() : null;`);
+    lines.add(`        int? number = a1.Tag == ${row.values[1]}U ? a1.Read<int>() : null;`);
+    lines.add(`        Text? code = a1.Tag == ${row.values[2]}U ? a1.Read<Text>() : null;`);
+    lines.add("        throw Fault.Host(kind, number, code, a2, a3);");
+}
+
 function body(lines: mut<string[]>, row: Adapter): void {
+    if (row.name === "failure.host") return hostFailure(lines, row);
+    if (row.name === "failure.damaged") {
+        lines.add("        global::System.Environment.FailFast(Text.Export(a0));");
+        return;
+    }
     if (row.name === "loop.slot") return slot(lines, row);
     if (row.name === "task.microtask") return microtask(lines, row);
     if (row.name === "task.suspend") return suspend(lines, row);

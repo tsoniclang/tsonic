@@ -61,3 +61,22 @@ test("native files require core approval or an unchanged replacement entry", asy
     const inputs = JSON.parse(readFileSync(new URL("./native.json", import.meta.url), "utf8"));
     checkNativeFiles(root, inputs.approved, inputs.remaining);
 });
+
+test("only the selected package image may declare an exact foreign call", () => {
+    const library = "libts_" + "b".repeat(64) + ".so";
+    const source = [
+        "namespace Tsonic.Generated;", "internal static partial class M0", "{",
+        "    [global::System.Runtime.InteropServices.DefaultDllImportSearchPaths(global::System.Runtime.InteropServices.DllImportSearchPath.AssemblyDirectory)]",
+        `    [global::System.Runtime.InteropServices.DllImport("${library}", EntryPoint = "read_bytes", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`,
+        "    private static extern uint Foreign9(in byte a0, ulong a1, ref byte a2);",
+        "}", ""
+    ].join("\n");
+    const file = "generated/ForeignCalls.cs";
+    inspectOutput(file, source);
+    inspectOutput(file, source.replace(".so", ".dylib"));
+    assert.throws(() => inspectOutput("generated/M0.cs", source), /forbidden/);
+    for (const [from,to] of [[library,"libc"], ["Winapi","Cdecl"], ["read_bytes","a.b"], ["ref byte","ref int"],
+        ["uint","nint"], ["a2","a3"], ["true","false"], ["AssemblyDirectory","System32"], ["}", "void More() {}\n}"]]) {
+        assert.throws(() => inspectOutput(file, source.replace(from, to)), /forbidden/);
+    }
+});
