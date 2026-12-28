@@ -70,7 +70,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         platform.ts
         shape.ts
         size.ts
-        stride.ts
         union.ts
         view.ts
       printer/
@@ -286,6 +285,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         structure.test.mjs
         managed.mjs
         managed.test.mjs
+        pending.json
       cases/
         cases.test.mjs
         ticket.test.mjs

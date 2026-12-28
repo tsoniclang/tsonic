@@ -170,11 +170,11 @@ A prefix transfer leaves its source empty. No byte copy contains a
 managed reference. Only proven reference-free storage may be native.
 Ordinary shared Heap,
 AllocatedList and AllocatedBox bodies own allocator identity and call order.
-The native heap allocates and frees through NativeMemory. Copy only the
+The default heap uses typed managed storage. Copy only the
 initialized prefix on growth. Never read or check raw pointer contents on
 behalf of the caller.
 
-Use typed unmanaged access where the layout permits it. Preserve the base,
+Preserve the base,
 stride and required alignment of a pointer. Carry the allocating provider and
 context with the backing through transfer and growth. Release with the same
 provider, original size and alignment after element cleanup. A loan cannot
@@ -209,3 +209,12 @@ required. Keep signed length checks. A raw-memory or SIMD supplier
 owns any conversion from its internal representation. A retained result
 requires backing for its entire checked lifetime. A temporary borrowed
 buffer is insufficient. Never manufacture function pointers at a call.
+
+
+## 6. Approval boundary
+
+The signed list in part 8 permits no C# unsafe context. A native address
+or special alignment requested explicitly by the program needs a proved
+safe managed representation or a separate decision by core. Never route
+that case through an unchecked helper. Package ownership alone grants
+no permission to use an unapproved operation.

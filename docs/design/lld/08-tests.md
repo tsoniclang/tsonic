@@ -455,6 +455,19 @@ decision never widens this ordinary-output boundary.
 
 Require zero forbidden sites in templates and generated output.
 Recheck ordinary projects with compiler unsafe support disabled.
+The signed C# row in 12-lowering/unsafe-exceptions.md has no unsafe
+exception. Pin this empty set in the test and verify the external row
+when the coordination document is mounted. The attribute in part 10
+does not use an unsafe context. Match it only at the exact printer
+site and on its isolated scalar bridge.
+Inspect helper sources, project switches and the C# implementations
+of libs, globals-csharp and node-csharp. Resolve the same provider roots
+as the project checks. Record each pending line with its relative file,
+full trimmed source and multiplicity in test/architecture/pending.json.
+A line cannot move between files. Reject a new, changed or stale site.
+Refresh by subtraction only. These outstanding sites confer no permission.
+The final inventory must be empty. Test inputs deliberately exercising
+the rejection of a forbidden declaration are data, never a provider.
 
 ## Private platform and self-build
 
