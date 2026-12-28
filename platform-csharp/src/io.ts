@@ -2,7 +2,7 @@ import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { RandomAccess } from "System.IO";
 import { Socket, SocketFlags } from "System.Net.Sockets";
 import { selectSockets } from "./network/select";
-import { read as hostRead, write as hostWrite, waitReady as hostWait } from "service:io";
+import { readSome, writeSome, readAt, writeAt, waitReady as hostWait } from "service:descriptor";
 
 export declare function standard(fd: int32): Endpoint;
 
@@ -35,21 +35,20 @@ export function file(lease: Lease): borrow<SafeFileHandle, lease> {
 export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
     if (data.count === 0) return 0;
     const lease = port.acquire();
-    if (position === null && is<SafeFileHandle>(lease.file())) return hostRead(lease.descriptor(), data, position);
-    const size: uint32 = data.count > 2147483647 ? 2147483647 : data.count;
-    if (position === null) return uint32(socket(lease).Receive(data.slice(0, size), SocketFlags.None()));
-    return uint32(RandomAccess.Read(file(lease), data.slice(0, size), position));
+    if (position !== null) {
+        if (position < 0 || !is<SafeFileHandle>(lease.file())) return readAt(lease.descriptor(), data, position);
+        return uint32(RandomAccess.Read(file(lease), data, position));
+    }
+    if (is<SafeFileHandle>(lease.file())) return readSome(lease.descriptor(), data);
+    return uint32(socket(lease).Receive(data, SocketFlags.None()));
 }
 
 export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {
+    if (data.count === 0) return 0;
     const lease = port.acquire();
-    if (position === null && is<SafeFileHandle>(lease.file())) return hostWrite(lease.descriptor(), data, position);
-    const size: uint32 = data.count > 2147483647 ? 2147483647 : data.count;
-    if (size === 0) return 0;
-    const part = data.slice(0, size);
-    if (position === null) return uint32(socket(lease).Send(part, SocketFlags.None()));
-    RandomAccess.Write(file(lease), part, position);
-    return size;
+    if (position !== null) return writeAt(lease.descriptor(), data, position);
+    if (is<SafeFileHandle>(lease.file())) return writeSome(lease.descriptor(), data);
+    return uint32(socket(lease).Send(data, SocketFlags.None()));
 }
 
 export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
