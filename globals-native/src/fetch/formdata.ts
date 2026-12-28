@@ -2,14 +2,14 @@ import { FetchInput } from "./handles";
 import { Blob, File, bytesOf } from "./blob";
 import { FormDataEntry } from "./model";
 
-export class Field implements ImplicitlyCopyable {
+export class Field implements Copyable {
     readonly name: string;
     readonly value: string | Blob;
     readonly fileName: string | null;
 
     constructor(name: string, value: string | Blob, fileName: string | null) {
         this.name = name;
-        this.value = value;
+        this.value = copy(value);
         this.fileName = fileName;
     }
 }
@@ -43,7 +43,10 @@ export function fieldsOf(form: FormData): Field[] {
     form.prepare(slot);
     const handle = slot.get();
     using guard = handle.list.value.lock();
-    return [...guard.value.items];
+    let snapshot: Field[] = [];
+    snapshot.reserve(guard.value.items.count);
+    for (const field of guard.value.items) snapshot.add(copy(field));
+    return move(snapshot);
 }
 
 export class FormData implements Copyable {
@@ -110,7 +113,7 @@ export class FormData implements Copyable {
         using guard = this.handle.list.value.lock();
         const i = guard.value.find(name);
         if (i === guard.value.items.count) return null;
-        const value = guard.value.items[i].value;
+        const value: borrow<string | Blob> = guard.value.items[i].value;
         return is<string>(value) ? value : null;
     }
 
@@ -118,7 +121,7 @@ export class FormData implements Copyable {
         using guard = this.handle.list.value.lock();
         const i = guard.value.find(name);
         if (i === guard.value.items.count) return null;
-        const value = guard.value.items[i].value;
+        const value: borrow<string | Blob> = guard.value.items[i].value;
         return is<Blob>(value) ? bytesOf(value) : null;
     }
 
