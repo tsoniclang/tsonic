@@ -84,17 +84,15 @@ export function priority(pid: int32, value: int32 | null): int32 {
     return result;
 }
 
-function readValue<T extends Plain>(key: string, initial: owned<T>): T {
+function readValue<T extends Plain>(key: string, cell: mut<T[1]>): void {
     if (linux()) throw new Error("Darwin sysctl required");
     else {
         const name = new CString(key.toBytes());
         const size = size_of<T>();
         let length: uint64[1] = [size];
-        let cell: T[1] = [move(initial)];
         const output = unsafe(() => address<T>(cell.slice(0)));
         if (unsafe(() => sysctlbyname(name, output.cast<uint8>(), length.slice(0), null, 0)) < 0) throw IoError.last_os_error();
         if (length[0] !== size) throw new Error("Unexpected sysctl value size");
-        return copy(cell[0]);
     }
 }
 
@@ -109,13 +107,17 @@ function fixedLoad(value: float64): int64 {
 export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
     if (linux()) throw new Error("Darwin system query required");
     if (is<ReadCapacity>(query)) {
-        const size = readValue<uint64>("hw.memsize", 0);
+        let memory: uint64[1] = [0];
+        readValue<uint64>("hw.memsize", memory);
+        const size = memory[0];
         if (size > uint64(9223372036854775807)) throw new Error("EOVERFLOW: Physical memory size");
         const capacity: Capacity = { bytes: int64(size) };
         return move(capacity);
     }
     if (is<ReadBootTime>(query)) {
-        const time = readValue<timeval>("kern.boottime", unsafe(() => zeroed<timeval>()));
+        let bootTime: timeval[1] = [unsafe(() => zeroed<timeval>())];
+        readValue<timeval>("kern.boottime", bootTime);
+        const time: borrow<timeval> = bootTime[0];
         const fraction = int64(time.tv_usec);
         if (time.tv_sec < 0 || fraction < 0 || fraction >= 1000000 ||
             time.tv_sec > (int64(9223372036854775807) - fraction) / 1000000) {
@@ -207,9 +209,9 @@ export function nativeCpus(): CpuSample[] {
     if (linux()) throw new Error("Darwin CPU query required");
     else {
         const model = modelName();
-        let frequency: uint64 = 0;
+        let frequency: uint64[1] = [0];
         readValue<uint64>("hw.cpufrequency", frequency);
-        const mhz = frequency / 1000000;
+        const mhz = frequency[0] / 1000000;
         if (mhz > uint64(4294967295)) throw new Error("EOVERFLOW: CPU speed");
         const factor = 1000.0 / float64(setting(_SC_CLK_TCK));
         const port = hostPort();
