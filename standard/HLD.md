@@ -24,3 +24,7 @@ Exclude TLS. Omit `node:tls` and `node:https`. Keep plain HTTP, TCP, cleartext H
 ## Delivery
 
 Use one version of the private parts for runtime and libraries. Resolve and compile only reached operations for each program. No unconditional host library, extra event loop or worker. Verify the lossless transfer from the six previous sources before revising their contracts. Keep those packages as reference snapshots until the replacement passes all three targets. Incomplete replacements stay private.
+
+## JavaScript packages
+
+The libraries repository also owns `standard/globals-js` and `standard/node-js`. Each directory contains the whole package. Transfer the tracked tree unchanged from a named commit, verify its Git tree identity and then adjust packaging and checks separately. Keep its published name. Place observable cases for each operation once under `standard/test` and use them from all supporting targets. Keep installation and platform-specific cases with their providers.
