@@ -169,6 +169,7 @@ export function main(): void {
     let next = move((): int32 => { n += 1; return n; });
     if (next() !== 1 || next() !== 2) throw new Error("counter");
 }`);
+    assert.match(code, /let next: /);
     assert.doesNotMatch(code, /environment\d+: & Captures_/);
     run(project);
 });

@@ -30,8 +30,13 @@ function held(code: Verified, path: Place): boolean {
     return !is<TargetStep>(last);
 }
 
+function writesPlace(tree: Tree, frame: Frame, code: Verified, row: Borrow): boolean {
+    if (!row.access.mutable()) return false;
+    return tree.bindings.at(frame.name(row.result)).manual || !frame.uses.placedCallee(code, row);
+}
+
 export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Installed | Store | null {
-    const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
+    const write = is<Write>(row) || (is<Borrow>(row) && writesPlace(tree, frame, code, row));
     const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
     const path = code.body.place(id);
     if (is<Borrow>(row) && write && absence(program, path.type)) return absentLoan(tree, frame, row);

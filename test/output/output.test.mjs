@@ -355,8 +355,8 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].waits, true);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /task::local\([\s\S]*\.wait\(\)\.await/);
-    assert.doesNotMatch(code, /Box::pin/);
+    assert.match(code, /::first\([^)]*\)\.await/);
+    assert.doesNotMatch(code, /Box::pin|task::local\(|\.wait\(\)\.await/);
     checkClient(project, `assert!(matches!(library::next(37)?.wait().await, tsonic_runtime::task::Delivery::Delivered(37)));`);
 });
 

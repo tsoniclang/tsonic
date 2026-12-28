@@ -22,7 +22,7 @@ import { Advance, Await, Choose, Leave, Produce, ReturnExit } from "@core/operat
 import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { BuiltInTarget, Call, ValueTarget } from "@core/operations/call";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Program } from "@program/rows/program";
@@ -394,6 +394,16 @@ export class Uses {
             if (next === 0) return true;
         }
         return false;
+    }
+
+    // The indirect call reads its callable. Its environment can still change.
+    placedCallee(code: Verified, row: Borrow): boolean {
+        const id = this.fillers.source(row.result);
+        if (id === null || !this.nested(id)) return false;
+        const consumer = code.body.row(new Id<OperationRow>(this.consumers.at(id.position) - 1)).operation;
+        if (!is<Call>(consumer) || !is<ValueTarget>(consumer.target)) return false;
+        const slot = consumer.target.callee;
+        return is<Id<Slot>>(slot) && slot.same(row.result) && this.plainRoot(code, row.place, false) !== null;
     }
 
     // A fixed place is either the complete local or a field path from
