@@ -431,6 +431,8 @@ these settings. Existing projects retain their analyzer choices.
 
 Use the checked name for a named local. Use the supplied origins of operations and slots for #line and errors. Keep every role. ImplicitCopy alone grants no substitution.
 Keep authored names on public types, fields, methods and export parameters.
+In each routine allocate identifiers across nested scopes together. Count catch variables,
+wait results and flags too. A source variable called failure must survive a cleanup catch.
 Use @ only in C# syntax. Compare and publish CLR names without it. Encode nonidentifiers and the reserved Encoded_ prefix
 as Encoded followed by decimal scalars prefixed by underscores. Use Encoded_ArgN only for an unnamed input.
 When a property would have its enclosing type's name, use Encoded_Field and the same scalar suffix. Test event with a field event.
