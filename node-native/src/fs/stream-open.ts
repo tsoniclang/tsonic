@@ -13,12 +13,12 @@ export function openReadStream(path: string, flags: string, options: StreamOptio
     check(path, options.start);
     const stream = fileRequest(copy(path), copy(flags), 438, options.autoClose ?? true);
     fileRange(stream, options.start, options.end, options.highWaterMark ?? getDefaultHighWaterMark(false));
-    return stream;
+    return move(stream);
 }
 
 export function openWriteStream(path: string, flags: string, options: WriteStreamOptions): NativeStream {
     check(path, options.start);
     const stream = fileRequest(copy(path), copy(flags), options.mode ?? 438, options.autoClose ?? true);
     fileRange(stream, options.start, null, options.highWaterMark ?? getDefaultHighWaterMark(false));
-    return stream;
+    return move(stream);
 }

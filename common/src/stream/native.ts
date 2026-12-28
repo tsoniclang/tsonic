@@ -1,15 +1,6 @@
-// No descriptor, waker or borrowed storage crosses this boundary.
-export class FileRequest implements ImplicitlyCopyable {
-    readonly path: string;
-    readonly flags: string;
-    readonly mode: uint32;
+import { FileRequest } from "../fs/open";
 
-    constructor(path: string, flags: string, mode: uint32) {
-        this.path = path;
-        this.flags = flags;
-        this.mode = mode;
-    }
-}
+export { FileRequest } from "../fs/open";
 
 export class Range implements ImplicitlyCopyable {
     readonly position: int64 | null;

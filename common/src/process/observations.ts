@@ -18,7 +18,7 @@ export function cpuNumbers(thread: boolean): int64[2] {
 
 export function resourceNumbers(): int64[16] {
     const values = resources(false);
-    const rest = values.counters;
+    const rest: borrow<int64[14] | null> = values.counters;
     if (rest === null) throw new Error("Missing process resource counters");
     for (const value of rest) count(value);
     return [count(values.user), count(values.system), rest[0], rest[1], rest[2], rest[3], rest[4],
