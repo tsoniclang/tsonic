@@ -270,6 +270,9 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
     test/
       architecture/
         dependencies.test.mjs  dependency closure and native runtime inventory
+        native.test.mjs       admission of handwritten code, lowering section 11 (not written yet)
+        approved.tsv          core decisions on native source (not written yet)
+        replacement.tsv       unapproved native source held for replacement (not written yet)
         functions.mjs         function lengths and explicit inputs of Mojo
         gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
@@ -343,10 +346,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         signatures.mjs        small libraries with each kind of type in each place of a signature
 
 ## 2. Imports
-
-The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules. [Section 9](#9-files-of-a-build) gives the build order.
-
-The following list specifies the public files of each TypeScript or JavaScript module. A relative import, including a type import or re-export from another folder, uses one of these entries. Names in the second column are relative to their folder. The generated `src/platform/format.ts` has no file in the checkout. The native runtime forms one package from its source folders as described in section 7.
+The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules. [Section 9](#9-files-of-a-build) gives the build order. The following list specifies the public files of each TypeScript or JavaScript module. A relative import, including a type import or re-export from another folder, uses one of these entries. Names in the second column are relative to their folder. The generated `src/platform/format.ts` has no file in the checkout. The native runtime forms one package from its source folders as described in section 7.
 
 | Module folder | Public files |
 | --- | --- |
