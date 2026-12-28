@@ -51,8 +51,8 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 
 | Form | CLR storage |
 | --- | --- |
-| `int8`, `int16`, `int32`, `int64` | `sbyte`, `short`, `int`, `long` |
-| `uint8`, `uint16`, `uint32`, `uint64`, `Index<N>` | `byte`, `ushort`, `uint`, `ulong`, checked unsigned index value |
+| `int8`, `int16`, `int32`, `int64`, `int128` | `sbyte`, `short`, `int`, `long`, `System.Int128` |
+| `uint8`, `uint16`, `uint32`, `uint64`, `uint128`, `Index<N>` | `byte`, `ushort`, `uint`, `ulong`, `System.UInt128`, checked unsigned index value |
 | `float16`, `bfloat16`, `float32`, `float64` | `Half`, a 16-bit struct carrying bfloat16 bits, `float`, `double` |
 | `boolean` | `bool` in CLR code, a canonical 0 or 1 in storage |
 | `Absence`, `Entry` | Empty tag or a collection position with a distinct missing state. |
@@ -345,7 +345,7 @@ For untagged `s += piece`, the link, canGive, here for both copies and
 Join, and immediate Install allow `Text.Extend(ref s,piece)`. Keep the
 ordinary held value for any other work or intervening choice.
 
-For decimal integer output through 64 bits, count digits
+For decimal integer output through 128 bits, count digits
 including any sign and write directly to the final span with invariant
 TryFormat. Mixed joins carry integer bits and sign until that write.
 For one integer among text inputs compute the decimal width and
@@ -458,8 +458,11 @@ The zero tag denotes null. For a nested zero array, fill with independent
 copies of its seed and end the seed once. A sparse replacement ends the
 displaced value and installs the new claim without copying it.
 
-Form `((ulong)high << 32) | low` and keep the selected low bits for
-Scalar, including Boolean. Text uses literal storage, Pattern uses its
+Keep the shared NumericBits words in order from most to least significant.
+A scalar through 64 bits uses word2 and word3. For 128 bits, form the
+upper and lower unsigned halves with shifts and bitwise unions of the
+four words. Shift the upper half by 64 in UInt128 and combine with the
+lower half. Interpret a signed result with an unchecked Int128 cast. Text uses literal storage, Pattern uses its
 expression and flags, Absence the empty state. Keep the exact integer or IEEE bits from closed constants, including negative
 zero, subnormals and special values. No spelling round trip through a host
 double. `Aggregate` constructs components in order. `FilledArray`
@@ -567,6 +570,32 @@ casts and Relation with CompareSubject for comparisons.
 An integer quotient or remainder by a nonzero literal other than signed
 minus one uses the CLR operator at the selected width. Keep the runtime
 zero and signed-minimum rules for every unproven divisor.
+
+### 128-bit integers
+
+Use the platform value types throughout storage, generic instantiation,
+calls, native signatures and results. The SDK reader and the publication
+path use the same CLR identities. A boxed integer remains a number.
+Require an exact round trip in its original domain for dynamic extraction.
+Plain pointer elements have width and natural alignment 16. Keep the
+shared exclusion of 128-bit atomic payloads and CLR attribute restrictions.
+
+Apply the ordinary checked or wrapping arithmetic and generic integer
+operations at the full width. Test all words for zero and signed minus
+one before choosing direct division. A cast to a smaller integer follows
+the selected overflow policy. For conversion to a float, extract the
+unsigned magnitude including the signed minimum. If it needs more than
+64 bits, retain its top 64 and fold all discarded nonzero bits into the
+low bit. The retained precision exceeds each result precision by at
+least eleven bits. Round once, ties to even, then apply the power of two
+and sign. Keep the destination overflow and infinity rules.
+
+Parse a decimal magnitude against the selected signed or unsigned limit
+before multiplying by ten and adding each digit. Accept the negative
+minimum without negating it in the signed domain. Keep both halves in
+mixed joins. Exercise extrema, high-word division and remainder, checked
+and wrapping operations, rounding across a midpoint, output and parse,
+and an SDK signature with both signed and unsigned values.
 
 ## Managed storage
 
