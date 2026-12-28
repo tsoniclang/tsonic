@@ -67,29 +67,15 @@ alias is installed by the compiler.
 
 ## Binding a primitive
 
-Use the existing `attr` and `native` bindings. The literal `primitive` selects
-a published machine contract. It occupies the directive alone. For example,
+Import an ordinary declaration from the [catalog](../LANGUAGE.md#names-of-the-language).
+Every carrier and operation has one identity. Follow aliases and re-exports
+to that identity. An independent package uses the same declaration, with
+the same rights and costs. There is no declaration matching, native
+marker string or facility for installing a new compiler operation.
+Each carrier is opaque and constructed only by its named operations.
+The signatures below describe those exports.
 
-```ts
-attr(native({ primitive: "storage.block" }));
-export declare class Block<T> {}
-attr(native({ primitive: "storage.put" }));
-export declare function put<T>(b: mut<Block<T>>, i: uint32, x: owned<T>): void;
-```
-
-The string is the operation to implement, never an exported name to find.
-Check the exact kind, parameter positions, modes, result, origins, type and
-static domains against the contract. A bound carrier is nominal and opaque,
-has no public constructor, fields, other claims or user destructor. Use
-the carrier's checked kind for the primitive's signature and keep the
-particular declaration in its result. Two independent declarations cannot
-pass each other's values by accident. A function may introduce a carrier
-only through its result as specified here. No user body, target symbol,
-`binds`, additional effects, weaker condition or optional argument. Report
-EXTERNAL02 at the offending declaration. No marker can turn a user body into
-a primitive. A simple alias preserves every check.
-
-Each primitive fixes its own effects, supported domains and preconditions.
+Each declaration fixes its own effects, supported domains and preconditions.
 Require `unsafe(() => …)` for the raw operations below, also in wrappers.
 It acknowledges exactly the stated run-time obligations. Static typing,
 loan checks, duty checks and target availability remain in force. Instrument
@@ -98,9 +84,11 @@ bypass a condition because the caller is a shipped library.
 
 ## 1. Typed storage
 
-Use `storage.block` above for an allocation of slots of exactly T. Use the
-following declarations with the matching `storage.` suffix. Here and below
-the names in signatures are local choices.
+Import `Block<T>` and its operations from `lang:storage`.
+
+```ts
+import { Block, allocate, put, read, edit, take, end, capacity, transfer, slide, free } from "lang:storage";
+```
 
 ```ts
 declare function allocate<T>(n: uint32): Block<T>;
@@ -155,9 +143,10 @@ duration of its arrow.
 ## 2. Interior state
 
 ```ts
-attr(native({ primitive: "interior.cell" }));
-export declare class UnsafeCell<T> {}
-// Bind each function with the corresponding interior suffix.
+import { UnsafeCell, enclose, open, exclusive, access } from "lang:cell";
+```
+
+```ts
 declare function enclose<T>(v: owned<T>): UnsafeCell<T>;
 declare function open<T>(c: owned<UnsafeCell<T>>): T;
 declare function exclusive<T>(c: mut<UnsafeCell<T>>): mut<T, c>;
@@ -242,10 +231,16 @@ Resolve one applicable family by part 5. Reject inconsistent pairs, a
 temporary as backing, or ambiguous keys at the respective declaration or
 use. A projection is a place. It never grants a move out. For direct
 receiver projection use `[operators.deref](this: C): borrow<T, this>` and
-the paired `[operators.derefMut](this: mut<C>): mut<T, this>`. Use this
-pair for a missing declared member reached through the receiver. Require
-one acyclic path. Do not convert an argument or satisfy an interface by
-projection. A declared member wins at each depth.
+the paired `[operators.derefMut](this: mut<C>): mut<T, this>`. Write the
+projection explicitly as `x.value`. Refuse a declared `value` together
+with either key. Require the read key when declaring the mutable key and
+require equal referent types. Never search a referent for a missing member,
+apply a conversion or infer a chain. Each written `.value` selects once.
+`rc.value.name` reads the payload field. `guard.value += 1` and
+`change(guard.value)` with a mutable input use only the exclusive method,
+including for a scalar payload. Reject `rc.name` when only the payload has
+that field. Assignment changes the whole referent under the same rules as
+an indexed write.
 
 Evaluate base then key once. A write, compound assignment or exclusive
 argument calls only the exclusive method. Resolve and check the place before
@@ -302,24 +297,25 @@ no synthesized interface implementation for built-in containers.
 ## 6. Atomic operations
 
 ```ts
-attr(native({ primitive: "atomic.word" }));
-declare class Word<T> {}
-attr(native({ primitive: "atomic.load", order: "acquire" }));
-declare function observe(w: Word<uint32>): uint32;
-attr(native({ primitive: "atomic.store", order: "release" }));
-declare function publish(w: Word<uint32>, n: uint32): void;
+import { Word, init, load, store, exchange, compareExchange, fetchAdd } from "lang:atomic";
+function observe(w: Word<uint32>): uint32 { return load<uint32, 1>(w); }
+function publish(w: Word<uint32>, n: uint32): void { store<uint32, 2>(w, n); }
 ```
 
-Here the fixed order fields are part of the primitive selector. A binding
-may fix a legal element or range over the exact admitted domain. Support
+`init<T>(v: T): Word<T>` has no order. Each other operation has type
+parameters `T, O extends comptime<uint8>`, plus `F extends comptime<uint8>`
+last for compareExchange. These are static arguments of the instruction.
+Use 0 relaxed, 1 acquire, 2 release, 3 acqRel and 4 seqCst. The library
+maps its five nominal tags to these codes. No runtime order input.
+The first input is `w: Word<T>`. Support
+Support
 boolean, signed and unsigned 8, 16, 32 and 64 bit integers and a native
-raw pointer where available. A cell has one aligned stable identity. Its
-construction `atomic.init<T>(v: T): Word<T>` precedes publication. Never
+raw pointer where available. A cell has one aligned stable identity. Construction precedes publication. Never
 mix ordinary and atomic access to the same storage. Operations use a read
 receiver, no escapes, no callback, no suspension and no recoverable failure.
 They are indivisible at that width. No pointer lifetime is extended.
 
-| Suffix after `atomic.` | Inputs after word | Result | Allowed `order` |
+| Export | Inputs after word | Result | Allowed `order` |
 | --- | --- | --- | --- |
 | `load` | none | T | relaxed, acquire, seqCst |
 | `store` | T | void | relaxed, release, seqCst |
@@ -328,10 +324,8 @@ They are indivisible at that width. No pointer lifetime is extended.
 | `compareExchange` | expected T, desired T | old T, store only on equality, no spurious failure | as exchange plus `failure` below |
 
 Failure orders for relaxed or release are relaxed only. Acquire or acqRel
-permit relaxed or acquire. SeqCst also permits seqCst. Require both fields
-on compareExchange, only the single field on other ordered operations and
-neither on init. Fixed spelling here names a machine order, never a tag in
-a particular package. Relaxed gives per-location modification order.
+permit relaxed or acquire. SeqCst also permits seqCst. Check both static arguments after substitution. Reject a known invalid
+argument at its use even in an uncalled body. Relaxed gives per-locationRelaxed gives per-location modification order.
 Release publishes preceding actions to an acquire that reads its release
 sequence. AcqRel combines them on a successful read-modify-write. All
 seqCst actions participate in one consistent total order. Failure is a read.
@@ -339,9 +333,9 @@ A stronger instruction is permissible. Refuse an unsupported width or
 order before delivery and never silently split an access.
 
 A producer publishes the initialized tail of a ring with `publish(tail, n)`.
-Its consumer reads `observe(tail)` before reading those slots. Refuse an
-unused `atomic.compareExchange` binding with `order: "release", failure:
-"acquire"` at the failure field. Orders from values at run time are invalid.
+Its consumer reads `observe(tail)` before reading those slots. Refuse
+`compareExchange<uint32, 2, 1>(tail, 0, 1)` at 1 even in an unused
+function. The failure read cannot acquire after a release-only success.
 
 ## 7. Imported receivers
 
@@ -358,7 +352,7 @@ Use the method receiver modes and ordinary overloads, generic inference,
 effects and origin rules. Bind the local value name at the call under part
 16 M3–M6, including a named automatic import. An explicit alias replaces
 the former spelling. A namespace or type-only import supplies no implicit
-candidate. No global search. A declared member, including a projected one,
+candidate. No global search. A declared member, including the explicit `value` place,
 has priority even when inaccessible or its arguments fail. A visible
 receiver function then participates under its local name. Reject an
 ambiguous binding before overload selection. A local non-receiver shadows
@@ -421,7 +415,16 @@ one module specifier and one exported value name. Resolve once by ordinary
 package identity, including re-exports and aliases, even with `autoImport: []`.
 Reject duplicates, conflicts, missing exports, type-only edges and a
 wrong signature at the setting. An omitted binding is valid until a
-literal occurs, then report LINK07 at the slash. No lookup of a local
+literal occurs, then report LINK07 at the slash.
+The `init` command writes both settings above and installs the dependency.
+Supply the project template's repair examples with its settings. For a
+missing slash binding show the complete `"slash"` line above. For a missing
+prelude name such as `Map` or the receiver in `text.trim()`, report LINK07
+with the exact `"autoImport"` line or a valid named import from the
+configured prelude. Resolve suggestions against exported symbols without
+adding an implicit binding. Preserve user entries in a suggested edit.
+The diagnostic path grants no compiler meaning to these example names.
+ No lookup of a local
 `RegExp`, platform default or installed package by convention.
 
 The binding selects one synchronous nongeneric compile-time function with

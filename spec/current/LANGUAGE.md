@@ -143,8 +143,12 @@ list or claim one of its roles.
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
 | [`lang:ast`](lld/22-ast.md) | `ast` |
+| `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free` |
+| `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access` |
+| `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
-These are 52 retained declarations after renaming and one new marker.
+These are 52 retained declarations after renaming, one new marker
+and 23 direct machine declarations, 76 in all.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
 an identity. Compiler exports exclude collection algorithms, pattern
@@ -598,11 +602,11 @@ import { Condvar, condition } from "common:mutex";
 type State = { ready: boolean };
 function receive(state: Mutex<State>, changed: Condvar<State>): void {
     let g = state.lock();
-    while (!g.value().ready) { changed.wait(g); }
+    while (!g.value.ready) { changed.wait(g); }
 }
 function publish(state: Mutex<State>, changed: Condvar<State>): void {
     let g = state.lock();
-    g.value().ready = true;
+    g.value.ready = true;
     changed.signalAll();
 }
 ```

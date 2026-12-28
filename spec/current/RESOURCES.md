@@ -407,7 +407,7 @@ function withdraw(account: mut<Account>, amount: int64): boolean {
 
 function pay(account: Mutex<Account>, amount: int64): boolean {
     let guard = account.lock();
-    return withdraw(guard.value(), amount);
+    return withdraw(guard.value, amount);
 }
 ```
 
