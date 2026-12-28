@@ -226,12 +226,19 @@ pinning of arbitrary managed values or hand-written native bridge.
 
 Use the same opaque, non-sendable, non-shareable address role as the
 three range operations in [the pointer design](../pointers/docs/design.md).
-The six platform operations also need the physical element layout.
-Describe them by checked roles on declarations. Proposed additional
-keys are pointer.Pointer, pointer.offset, pointer.read, pointer.write,
-pointer.heapAllocate, pointer.freeBlock and pointer.copyPrefix. Require
-the shared role schema to admit these before binding. Do not infer
-authority from the role text or signature alone.
+The six operations that address or transfer elements also need the
+physical element layout. Bind the checked roles pointer.Pointer,
+pointer.offset, pointer.read, pointer.write, pointer.heapAllocate,
+pointer.freeBlock and pointer.copyPrefix. Do not infer authority from
+the role text or signature alone.
+
+Pointer<T>.cast<U>() has role pointer.cast. Both elements satisfy Plain.
+The method reads the handle and returns a Pointer<U> with the identical
+address, including zero. It has no arguments, cannot fail or reenter,
+and needs no unsafe acknowledgement. It does not inspect the allocation,
+convert an element, check alignment, copy storage or extend its lifetime.
+Offset and access still require their own proofs for the new element.
+Return storage only with the original allocation type and count.
 
 For explicit raw uses only, the target needs the byte stride and alignment
 of the actual closed representation. Allocate a stable suitably aligned
