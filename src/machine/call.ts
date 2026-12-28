@@ -8,7 +8,6 @@ import { Append, cloneOf, ListAction, MachineTarget, Pop, Resize } from "@core/o
 import type { OperationId } from "@core/operations/operation";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Carrier } from "@types/rows/carrier";
 import { placeText } from "../emit/frame/link.js";
 import type { Ending } from "../emit/releases/ending.js";
 import { Forms } from "../emit/types/typing.js";
@@ -20,22 +19,8 @@ import { Assign, Evaluate, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Element, Growth, instruction, type Instruction } from "./instruction.js";
 
-export class Site {
-    readonly target: MachineTarget;
-    readonly carrier: Carrier | null;
-    readonly operation: OperationId;
-    readonly inputs: Run<Expression>;
-
-    constructor(target: MachineTarget, carrier: Carrier | null, operation: OperationId, inputs: Run<Expression>) {
-        this.target = target;
-        this.carrier = carrier;
-        this.operation = operation;
-        this.inputs = inputs;
-    }
-}
-
-export function lower(program: Program, ending: Ending, site: Site): Instruction | null {
-    const target = site.target;
+function lower(program: Program, ending: Ending, target: MachineTarget, id: OperationId,
+    inputs: Run<Expression>): Instruction | null {
     const layout: borrow<Layout> = ending.frame.layout;
     const selection: borrow<Selection> = layout.selection;
     const op = target.operation;
@@ -45,12 +30,12 @@ export function lower(program: Program, ending: Ending, site: Site): Instruction
         const body = selection.bodies.instance(clone);
         growth = new Growth(layout.routines.at(clone), selection.failures.body(body), bodyExecutor(selection, body));
     }
-    const carrier = site.carrier;
+    const carrier = program.types.carrier(target.type);
     const type = carrier === null ? (is<ListAction>(op) ? program.types.argument(target.type, 0) : target.type) : carrier.element;
     const policy: uint32 = layout.ends(type) && !layout.drops(program, type) ? (layout.releasing.throws(type) ? 2 : 1) : 0;
     const element = new Element(carrier, program.types.kind(type), pointerClass(program, type), policy);
-    const place = placeText(program, ending.code.body.row(site.operation).origin);
-    return instruction(target, site.inputs, element, place, growth);
+    const place = placeText(program, ending.code.body.row(id).origin);
+    return instruction(target, inputs, element, place, growth);
 }
 
 // Append reads the source. A representation copy for Resize reads a fill
@@ -70,10 +55,7 @@ export function machineCall(tree: mut<Tree>, ending: Ending, program: Program, i
     if (!is<Call>(row)) return null;
     const target = row.target;
     if (!is<MachineTarget>(target)) return null;
-    // SA has no closed type query. A carrier action must fail validation here
-    // until S7 supplies program.types.carrier(target.type). Fixtures call instruction directly.
-    const site = new Site(target, null, id, tree.expressions.run(inputs));
-    const value = lower(program, ending, site);
+    const value = lower(program, ending, target, id, tree.expressions.run(inputs));
     if (value === null) return null;
     const result = tree.expressions.add(value);
     const slot = row.result;

@@ -13,7 +13,11 @@ import { Type } from "../tree/type.js";
 export function representation(tree: mut<Tree>, row: Carrier, kind: Kind, element: Type, address: boolean): Type | null {
     if (is<Block>(row.kind)) return new Type("tsonic_runtime::machine::Block", tree.types.add(element), null, null);
     if (is<UnsafeCell>(row.kind)) return new Type("std::cell::UnsafeCell", tree.types.add(element), null, null);
-    if (address) return new Type("std::sync::atomic::AtomicPtr", tree.types.add(element), null, null);
+    return wordType(tree, kind, address ? element : null);
+}
+
+export function wordType(tree: mut<Tree>, kind: Kind, pointee: Type | null): Type | null {
+    if (pointee !== null) return new Type("std::sync::atomic::AtomicPtr", tree.types.add(pointee), null, null);
     const name = atomicName(kind);
     return name === null ? null : new Type(name, null, null, null);
 }

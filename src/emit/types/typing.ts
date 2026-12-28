@@ -1,7 +1,7 @@
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import type { borrow, mut } from "@platform/core";
+import { type borrow, is, type mut } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
 import { arrowPath } from "../../selection/names.js";
@@ -13,7 +13,9 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { nativeOwner, pointerClass } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
 import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
-import { atomicName, scalarType } from "../../layout/shape.js";
+import { Word, type Carrier } from "@types/rows/carrier";
+import { representation, wordType } from "../../machine/instruction.js";
+import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
 export class Forms {
@@ -76,8 +78,19 @@ export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | nul
     return tree.types.at(row);
 }
 
+function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
+    const program: borrow<Program> = forms.program;
+    const address = is<Word>(row.kind) && pointerClass(program, row.element);
+    const element = address ? nativeArgument(tree, forms, program.types.argument(row.element, 0)) :
+        valueType(tree, forms, row.element);
+    if (element === null) return null;
+    return representation(tree, row, program.types.kind(row.element), element, address);
+}
+
 function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
+    const carrier = program.types.carrier(id);
+    if (carrier !== null) return machineType(tree, forms, carrier);
     const kind = program.types.kind(id);
     if (kind.same(kindInterface)) return new Type(concat("::std::boxed::Box<dyn ", concat(viewPath(id), ">")), null, null, null);
     if (kind.same(kindCallable)) {
@@ -98,12 +111,10 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     }
     if (kind.same(kindAtomic)) {
         const payload = program.types.argument(id, 0);
-        if (pointerClass(program, payload)) {
-            const type = nativeArgument(tree, forms, program.types.argument(payload, 0));
-            return type === null ? null : new Type("std::sync::atomic::AtomicPtr", tree.types.add(type), null, null);
-        }
-        const name = atomicName(program.types.kind(payload));
-        return name === null ? null : new Type(name, null, null, null);
+        const payloadKind = program.types.kind(payload);
+        if (!pointerClass(program, payload)) return wordType(tree, payloadKind, null);
+        const type = nativeArgument(tree, forms, program.types.argument(payload, 0));
+        return type === null ? null : wordType(tree, payloadKind, type);
     }
     const wrapper = resource(forms, id);
     if (wrapper !== null) {
