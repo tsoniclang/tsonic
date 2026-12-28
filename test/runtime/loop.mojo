@@ -4,7 +4,8 @@ from std.ffi import external_call
 from std.sys import CompilationTarget, exit
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Handler, Loop, Moment, Timer, state
-from tsonic_runtime.pool import Job, Order, PoolShare
+from tsonic_runtime.pool import FinishedJob, Job, Order, PoolShare
+from tsonic_runtime.shared import Shared
 from tsonic_runtime.task import Pending, Signal, Work
 
 
@@ -489,6 +490,70 @@ def refuses(mut loop: Loop, descriptor: Int32) -> String:
     return "accepted"
 
 
+struct Traffic(Movable):
+    var ran: List[Int]
+    var refused: List[Int]
+    var drops: List[Int]
+
+    def __init__(out self, size: Int):
+        self.ran = {}
+        self.refused = {}
+        self.drops = List[Int](length=size, fill=0)
+
+
+@fieldwise_init
+struct Recorded(FinishedJob):
+    var log: Shared[Traffic, False]
+    var number: Int
+
+    def finish(deinit self, worker: Bool):
+        if worker:
+            self.log.block[].value.ran.append(self.number)
+        else:
+            self.log.block[].value.refused.append(self.number)
+
+    def __deinit__(deinit self):
+        self.log.block[].value.drops[self.number] += 1
+
+
+def continuous(mut checks: Checks, depth: Int, *, refuse: Bool):
+    # One thread drives the queue directly. No native worker can drain it.
+    var pool = PoolShare()
+    comptime count = 16_384
+    var log = Shared[Traffic, False](Traffic(count + depth))
+    for i in range(depth):
+        _ = pool.at[].queue.add(Order(Recorded(log.copy(), i)))
+    var bounded = True
+    var capacity = 0
+    for i in range(count):
+        var claim = pool.at[].queue.next()
+        claim.take().finish(worker=True)
+        _ = pool.at[].queue.add(Order(Recorded(log.copy(), i + depth)))
+        if i == depth:
+            capacity = pool.at[].queue.orders.capacity()
+        if i > depth and pool.at[].queue.orders.capacity() != capacity:
+            bounded = False
+        if len(pool.at[].queue.orders) >= 2 * depth:
+            bounded = False
+    checks.that(bounded, "continuous work keeps bounded queue storage")
+    if refuse:
+        var starts = pool.at[].queue.threads
+        for _ in range(starts):
+            pool.refused()
+    pool.close()
+    var ordered = len(log.block[].value.ran) == count
+    for i in range(len(log.block[].value.ran)):
+        ordered = ordered and log.block[].value.ran[i] == i
+    checks.that(ordered, "every claimed order ran once in arrival order")
+    var retired = len(log.block[].value.refused) == (depth if refuse else 0)
+    for i in range(len(log.block[].value.refused)):
+        retired = retired and log.block[].value.refused[i] == count + i
+    for i in range(count + depth):
+        var expected = 1 if not refuse and i >= count else 0
+        retired = retired and log.block[].value.drops[i] == expected
+    checks.that(retired, "only pending orders were refused or dropped, each once")
+
+
 def refused_pair(mut checks: Checks, mut loop: Loop):
     # Hold both reservations open without asking the OS for a thread.
     var pool = PoolShare()
@@ -516,6 +581,8 @@ def refused_pair(mut checks: Checks, mut loop: Loop):
 
 
 def threads(mut checks: Checks, mut loop: Loop) raises Failure:
+    continuous(checks, 2, refuse=True)
+    continuous(checks, 5, refuse=False)
     refused_pair(checks, loop)
     comptime if CompilationTarget.is_linux():
         var saved = Array[UInt64, 2](fill=0)
