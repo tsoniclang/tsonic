@@ -1214,3 +1214,19 @@ library for an unrelated inactive use.
 Do not change signatures, promises, order, error handling or ownership.
 Compare every row before and after moving it. Check a program with
 no imports, the event type alone and the combined system selection.
+
+#### S2.11.7. Darwin system query buffers
+
+For hw.memsize and kern.boottime put one initialized value of the
+requested plain type in fixed storage. Pass its writable byte address
+and one writable uint64 holding the exact byte count to sysctlbyname.
+Return a copy only after success and an exact size match. Never let
+the pointer escape. Keep the native timeval layout.
+
+For the CPU brand first query the byte count with null output. Reject
+an empty or oversized answer before allocating. Take the address of
+the filled-size buffer only after resizing. Validate the returned length,
+terminator and UTF-8 before decoding. All three calls have a null new
+value and zero new length. Report the OS error immediately on failure.
+Check the Darwin signatures and Linux selection separately. The value
+and memory checks on a real Mac remain open.
