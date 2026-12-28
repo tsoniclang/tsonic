@@ -33,7 +33,7 @@ import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
-import { Driver, DriverCall, DriverEntries, Module, Notice } from "../tree/item.js";
+import { Driver, DriverCall, DriverEntries, Module, Notice, Subscription } from "../tree/item.js";
 import { Tree } from "../tree/tree.js";
 import { RustFile } from "./files.js";
 import { RustExport, RustManifest } from "./manifest.js";
@@ -108,7 +108,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         const driver = driverOf(layout, executor);
         if (driver === null) return refused(new Refusal("RUST_LINK", "Incompatible executor callback representation", null));
         root.driver = driver;
-        root.application = program.main !== null;
+        root.application = layout.application;
     }
     const invalid = detailIssue(program, providers, report);
     if (invalid !== null) return refused(invalid);
@@ -165,7 +165,8 @@ function detailIssue(program: Program, providers: Providers, report: Report | nu
 
 function selectedExecutor(program: Program, layout: mut<Layout>, plan: ExecutorPlan | null): ExecutorPlan | null {
     if (plan === null || !layout.selection.index.body(layout.selection.bodies.instance(plan.run))) return null;
-    layout.environments.driver(program, layout.selection, plan);
+    layout.application = program.main !== null;
+    layout.environments.driver(program, layout.selection, plan, layout.releasing);
     return plan;
 }
 
@@ -183,7 +184,13 @@ function driverOf(layout: Layout, plan: ExecutorPlan): Driver | null {
     if (!layout.environments.typed(plan.resumeType) || !layout.environments.typed(plan.endType)) return null;
     const entries = new DriverEntries(driverCall(layout, plan.enter), driverCall(layout, plan.stop),
         driverCall(layout, plan.port), driverCall(layout, plan.post), driverCall(layout, plan.run));
-    return new Driver(entries, layout.structs.path(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType));
+    let wait: Subscription | null = null;
+    if (layout.selection.index.body(layout.selection.bodies.instance(plan.subscribe))) {
+        if (!layout.environments.typed(plan.registerType) || !layout.environments.typed(plan.deliverType)) return null;
+        wait = new Subscription(driverCall(layout, plan.current), driverCall(layout, plan.subscribe),
+            driverCall(layout, plan.cancel), arrowPath(plan.registerType), arrowPath(plan.deliverType));
+    }
+    return new Driver(entries, layout.structs.path(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType), wait);
 }
 
 function notices(root: mut<Tree>, program: Program, layout: Layout): void {

@@ -67,6 +67,7 @@ export class EntryContext {
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
+    application: boolean;
     private readonly clones: Uint32Vector;
     bitwise(type: TypeId): boolean { return this.clones.at(type.position) === 0; }
 
@@ -144,6 +145,7 @@ export class Layout {
     readonly releasing: origins<Releasing, selection>;
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
+        this.application = false;
         this.structs = context.names.structs;
         this.routines = context.names.routines;
         this.fields = new FieldNames(program.types.count(), move(fields));

@@ -367,16 +367,34 @@ export class DriverEntries implements ImplicitlyCopyable {
     }
 }
 
+export class Subscription implements ImplicitlyCopyable {
+    readonly current: DriverCall;
+    readonly subscribe: DriverCall;
+    readonly cancel: DriverCall;
+    readonly register: string;
+    readonly deliver: string;
+
+    constructor(current: DriverCall, subscribe: DriverCall, cancel: DriverCall, register: string, deliver: string) {
+        this.current = current;
+        this.subscribe = subscribe;
+        this.cancel = cancel;
+        this.register = register;
+        this.deliver = deliver;
+    }
+}
+
 export class Driver implements ImplicitlyCopyable {
     readonly entries: DriverEntries;
     readonly port: string;
     readonly resume: string;
     readonly end: string;
+    readonly subscription: Subscription | null;
 
-    constructor(entries: DriverEntries, port: string, resume: string, end: string) {
+    constructor(entries: DriverEntries, port: string, resume: string, end: string, subscription: Subscription | null) {
         this.entries = entries;
         this.port = port;
         this.resume = resume;
         this.end = end;
+        this.subscription = subscription;
     }
 }

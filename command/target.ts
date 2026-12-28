@@ -74,6 +74,7 @@ export class Rust implements Target {
     handbook(): string { return "rust"; }
     setup(): string { return setup(); }
     program(): string { return "tsonic-rust " + version(); }
+    sourceEnding(): string { return ".rs"; }
     ending(): string { return ".rs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {

@@ -167,7 +167,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
         assert.ok(operations.some(row => row.name === "owner"));
         const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
-        assert.match(root, /&mut crate::tsonic_types::T\d+,[^}]+platform_rust::prepare\(/);
+        assert.match(root, /&mut crate::tsonic_types::Command,[^}]+platform_rust::prepare\(/);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
     }
@@ -206,6 +206,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         for (const part of item.parts) assert.ok(shapes.some(shape => shape.id === part.type));
     }
     application(dir, cli);
+    suspension(dir, cli);
     failingThread(dir, cli);
     if (process.platform === "linux" && process.arch === "x64") invalidRequests(dir, cli);
 });
@@ -215,6 +216,31 @@ function failingThread(dir, cli) {
 function checked(pid: int32): int32 {
     if (pid === 0) throw new Error("zero");
     return pid;
+}
+
+function suspension(dir, cli) {
+    writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
+type Resume = (error: owned<Error | null>) => void;
+function register(resume: owned<Resume>): void { resume(null); }
+function detach(): void {}
+function live(): boolean { return true; }
+async function observe(): Task<void> {
+    await suspend(register, detach);
+    await suspend(register, detach, live);
+}
+export function main(): void { background(observe()); }
+`);
+    run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
+    const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
+    assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
+    assert.match(root, /let ticket = crate::m\d+::f\d+\(\)/);
+    assert.match(root, /let id = crate::m\d+::f\d+\(register, detach, referenced, deliver\)/);
+    assert.match(root, /fn cancel\(ticket: u64\)[^\n]+crate::m\d+::f\d+\(ticket\)/);
+    assert.match(root, /target\.publish\(match error/);
+    assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, None\)\?/);
+    assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, Some\(/);
+    assert.match(root, /tsonic_driver::background\(/);
+    assert.doesNotMatch(root, /tsonic_runtime::task::begin/);
 }
 function launch(source: int32): void { const pid = source; new Builder().spawn(move((): int32 => checked(pid))); }
 export function main(): void { launch(7); }

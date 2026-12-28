@@ -162,7 +162,22 @@ export function damaged(out: mut<Writer>, message: string): void {
 
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
-    else if (row.key === "failure.claim") {
+    else if (row.key === "task.background") {
+        out.text("crate::tsonic_driver::background(");
+        out.text(argument(tree, row, 0));
+        out.text(")?");
+    } else if (row.key === "task.suspend") {
+        out.text("crate::tsonic_driver::suspend(");
+        out.text(argument(tree, row, 0));
+        out.text(", ");
+        out.text(argument(tree, row, 1));
+        if (row.inputs.count === 2) out.text(", None)?");
+        else {
+            out.text(", Some(");
+            out.text(argument(tree, row, 2));
+            out.text("))?");
+        }
+    } else if (row.key === "failure.claim") {
         out.text("!std::mem::replace(&mut ");
         out.text(argument(tree, row, 0));
         out.text(".offered, true)");

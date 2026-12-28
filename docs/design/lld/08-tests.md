@@ -398,3 +398,13 @@ Inspect an unsafe declaration with a source premise and a safe declaration with 
 ### Common reports and file services
 
 In test/libraries/libraries.test.mjs distinguish the io conversion on aliases, explicit results and future completion from ordinary Display. In the service build check the installed private dependency and selected export list. Refuse a different package with a matching name, a changed factory signature or stored field, and an application requesting an unapproved service. Check native code zero and absence separately, repeated inspection and cleanup replacement. Exercise exact stat widths, empty and multi-entry directory results, invalid flags and ranges, rejected take followed by release, stale generations and competing claims. Require the approved source sites to agree with the shared register.
+
+## Installed reader contract
+
+Use one installed wrapper in test/command/cli.mjs for the host graph
+and the thread premise check in test/command/manifest.test.mjs. Supply
+the matching common and platform sources from TSONIC_LIBS or the sibling
+libs checkout. Use the same ten executor identities, broker and failure
+factory in both. A missing installation is a setup failure. Require the
+positive SEND check for the imported function and SEND01 for the same
+operation under a written program-thread restriction.

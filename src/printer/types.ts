@@ -238,9 +238,15 @@ function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
     return false;
 }
 
+export function beginTask(out: mut<Writer>, completion: boolean): void {
+    const driver = out.driver;
+    out.text(driver ? "crate::tsonic_driver::" : "tsonic_runtime::task::");
+    out.text(completion ? "begin_with(tsonic_runtime::native_future(" : "begin(");
+}
+
 // A fallible table can contain a plain implementation.
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    if (is<TaskStart>(effect)) out.text("tsonic_runtime::task::begin(");
+    if (is<TaskStart>(effect)) beginTask(out, false);
     else if (!effect) out.text("Ok(");
 }
 

@@ -1,4 +1,4 @@
-import { functionItem, adapterInputs, adapterArguments, adapterEnd, openCall, closeCall, taskResult } from "./types.js";
+import { functionItem, adapterInputs, adapterArguments, adapterEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
 import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -476,14 +476,14 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
     if (completion !== null) {
         const name = binding(tree, completion.slot);
         const close = completion.close;
-        out.text("tsonic_runtime::task::begin_with(tsonic_runtime::native_future(");
+        beginTask(out, true);
         out.text(name);
         if (close === null) out.text(", |_| Ok(())");
         else { out.text(", "); out.text(close); }
         out.text("), |");
         out.text(name);
         out.text("| tsonic_runtime::task::Delivery::from((|| Ok(");
-    } else if (!row.background) out.text("tsonic_runtime::task::begin(");
+    } else if (!row.background) beginTask(out, false);
     expression(out, tree, row.value);
     if (completion !== null) out.text("))())");
     if (row.background) {
