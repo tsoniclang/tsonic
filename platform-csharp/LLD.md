@@ -361,6 +361,19 @@ If one installation fails, retire its peer through its current owner. On
 failed signal installation also restore the disposition. Once installed,
 §9 owns signal release.
 
+For a watch, service:transfer.watchOpen returns the registration owner
+and a fresh signal descriptor. Adopt the descriptor into a local endpoint
+and move the state into Watch. Lend the state to watchNext. The common
+watcher closes the port while the registration retains its own platform
+release. A failed adoption must release the unpublished registration.
+
+For a parent channel, use service:transfer.adoptParent to verify both
+the parent and inherited socket. An absent result leaves the input
+untouched. Only a successful result becomes an owning SafeFileHandle.
+The caller receives a local endpoint in both this and the watch case.
+Test the wrong parent before a valid handoff on the same inherited
+socket, and a real change of a watched file.
+
 For worker messages, acquire the channel and all outgoing rights and
 retain these leases through the service call. Only their descriptor numbers
 cross as borrowed inputs. Receive the bounded, fixed record of fresh rights
