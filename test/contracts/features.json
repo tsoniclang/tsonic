@@ -82,5 +82,111 @@
                 "count.d.ts": "values/pairs/count.d.ts"
             }
         }
+    },
+    {
+        "entry": "threads/atomic-workers.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/publication.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/mutex-workers.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/broadcast.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/scoped-condition.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/channel-async.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/channel-blocking.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/channel-worker.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/channel-drops.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/scope-failures.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/slot-lifetimes.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/slot-release.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER",
+        "stdout": "retired\n"
+    },
+    {
+        "entry": "threads/slot-once.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/forwarded.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/reached-spawn.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/reached-pooled.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/unreached.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "common/thread-jobs.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
     }
 ]

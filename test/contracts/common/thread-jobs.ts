@@ -3,7 +3,7 @@ import { Atomic } from "lang:threads";
 import { Sendable } from "lang:capabilities";
 import { once } from "lang:ownership";
 
-import { pooled, spawn } from "./threads";
+import { pooled, spawn } from "common:threads";
 
 function reverse(bytes: owned<uint8[]>): uint8[] {
     let output: uint8[] = [];
