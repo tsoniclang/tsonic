@@ -142,3 +142,27 @@ export function checkedOperations(program: Program): List<Operation> {
     }
     return move(result);
 }
+
+export class NamedShape {
+    readonly module: string;
+    readonly instance: string;
+    readonly name: string;
+    readonly type: uint32;
+
+    constructor(module: string, instance: string, name: string, type: uint32) {
+        this.module = module;
+        this.instance = instance;
+        this.name = name;
+        this.type = type;
+    }
+}
+
+export function checkedAliases(program: Program): List<NamedShape> {
+    let result = createList<NamedShape>();
+    for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+        const alias = program.alias(i);
+        const root = program.module(alias.root);
+        appendRow(result, new NamedShape(root.name, root.packageInstance, alias.name, alias.type.position));
+    }
+    return move(result);
+}

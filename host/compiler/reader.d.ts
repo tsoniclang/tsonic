@@ -25,3 +25,11 @@ export interface Operation {
 }
 export function checkedOperations(program: Program): readonly Operation[];
 export function checkedShape(program: Program, index: number): Shape;
+
+export interface NamedShape {
+    readonly module: string;
+    readonly instance: string;
+    readonly name: string;
+    readonly type: number;
+}
+export function checkedAliases(program: Program): readonly NamedShape[];
