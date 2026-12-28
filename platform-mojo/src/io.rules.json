@@ -1,0 +1,14 @@
+{
+    "Endpoint": {
+        "runtime": "io.endpoint", "category": "handle",
+        "identity": true, "sendable": true, "shareable": true
+    },
+    "ready": {
+        "runtime": "io.ready", "fails": true, "failslater": true, "failsclose": true,
+        "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]
+    },
+    "reference": {
+        "runtime": "io.reference", "fails": false, "reenters": false,
+        "thread": "program", "requires": "nothing", "inputs": [{}, {}]
+    }
+}
