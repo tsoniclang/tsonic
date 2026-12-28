@@ -1,5 +1,6 @@
 # The error of every function that can fail, and the failures of the language.
 
+from std.ffi import ErrNo
 from std.os import abort
 from std.reflection import reflect
 from std.sys import exit, stderr
@@ -12,11 +13,17 @@ struct Failure(Copyable, Movable):
     var place: StaticString
     # A failure leaving a handler must not be offered again at the entry.
     var offered: Bool
+    # Keep the native value, including its trace. Only a provider that has
+    # the actual error number can attach it. Never sample ambient errno.
+    var cause: Optional[Error]
+    var number: Optional[ErrNo]
 
     def __init__(out self, var text: String, place: StaticString):
         self.text = text^
         self.place = place
         self.offered = False
+        self.cause = None
+        self.number = None
 
 
 @no_inline
@@ -28,6 +35,18 @@ def makefailure(text: String, place: StaticString) -> Failure:
 def fromnative(var error: Failure, place: StaticString) -> Failure:
     """Keep the original place and the listener's decision across a native call."""
     return error^
+
+
+def fromnative(error: Error, place: StaticString) -> Failure:
+    var result = Failure(String(error), place)
+    result.cause = error
+    return result^
+
+
+def fromnative(number: ErrNo, place: StaticString) -> Failure:
+    var result = Failure(String(number), place)
+    result.number = number
+    return result^
 
 
 def fromnative[T: Movable & Deinitable](var error: T, place: StaticString) -> Failure:
