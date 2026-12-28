@@ -29,9 +29,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/operations/lists | the operations of a list, and the release of its elements one by one | releasing one element |
 | evaluate/operations/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/operations/digits | a number as text, with the fewest digits at the selected precision, including the distinct 16-bit formats. Scale the value into its own decimal decade before testing the nearest shorter candidates, also when the rounding interval contains the next power of ten | texts of other values |
-| evaluate/operations/letter-rows | which letters change, and what decides about the last `Σ` of a word, for Unicode 17.0. `scripts/letters.mjs` writes this file. | |
-| evaluate/operations/letters | a text in upper or lower case | which letters change |
-| evaluate/operations/texts | the operations of a text and a position, and joining | how a number is written |
+| evaluate/operations/scalars | the code units of a text, a character or a code from its number, and joining the parts of a text | how a number is written |
 | evaluate/operations/build | `Begin` to `Widen` | |
 | evaluate/control/call | targets, entering and leaving a frame | |
 | evaluate/control/release | release steps, hooks and parts | deciding what is released |
