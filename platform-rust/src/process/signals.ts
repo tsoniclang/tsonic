@@ -26,15 +26,18 @@ class Slot {
         this.busy = false;
     }
 
-    open(this: mut<Slot>, number: int32, nativeCode: (error: Error) => int32 | null): Registration {
+    open(this: mut<Slot>): UnixStream {
         if (this.busy) throw IoError.from_raw_os_error(EBUSY);
         if (this.channel === null) this.channel = new Channel();
-        let stream = this.channel.ends.first.try_clone();
-        drain(stream, nativeCode);
-        const reader = File.from(OwnedFd.from(move(stream)));
-        const previous = install(number, this.channel.ends.second.as_raw_fd());
+        return this.channel.ends.first.try_clone();
+    }
+
+    activate(this: mut<Slot>, number: int32): sigaction {
+        const channel: borrow<Channel | null> = this.channel;
+        if (channel === null) throw new Error("Signal stream has not been opened");
+        const previous = install(number, channel.ends.second.as_raw_fd());
         this.busy = true;
-        return { reader: move(reader), previous: move(previous) };
+        return move(previous);
     }
 }
 
@@ -65,15 +68,24 @@ function drain(stream: mut<UnixStream>, nativeCode: (error: Error) => int32 | nu
     }
 }
 
+export function register(number: int32, nativeCode: (error: Error) => int32 | null): SignalSource {
+    const channels = processSlot<Mutex<Slot[]>>(create);
+    using guard = channels.value.lock();
+    const index = uint32(number);
+    let stream = guard.value[index].open();
+    drain(stream, nativeCode);
+    const reader = File.from(OwnedFd.from(move(stream)));
+    const previous = guard.value[index].activate(number);
+    return new SignalSource(number, { reader: move(reader), previous: move(previous) });
+}
+
 export class SignalSource {
     private readonly number: int32;
     private readonly registration: Registration;
 
-    constructor(number: int32, nativeCode: (error: Error) => int32 | null) {
-        const channels = processSlot<Mutex<Slot[]>>(create);
-        using guard = channels.value.lock();
+    constructor(number: int32, registration: owned<Registration>) {
         this.number = number;
-        this.registration = guard.value[uint32(number)].open(number, nativeCode);
+        this.registration = move(registration);
     }
 
     file(): borrow<File, this> { return this.registration.reader; }

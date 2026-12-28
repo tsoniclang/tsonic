@@ -1,5 +1,5 @@
 import { Endpoint } from "./io";
-import { SignalSource } from "./process/signals";
+import { register as registerSignal } from "./process/signals";
 import { EINVAL } from "libc";
 import { read_to_string } from "std::fs";
 import { umask } from "libc";
@@ -196,5 +196,5 @@ export function fileMask(mask: uint32 | null): uint32 {
 
 export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
     if (number <= 0 || number >= 128) throw IoError.from_raw_os_error(EINVAL);
-    return new Endpoint(new SignalSource(number, nativeCode));
+    return new Endpoint(registerSignal(number, nativeCode));
 }
