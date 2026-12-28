@@ -270,11 +270,11 @@ test("what has no form is left out with its reason and its inputs", context => {
 test("a class is a handle with the members that a program names", context => {
     const types = `export declare class Base { id(): number }
         export declare class Box extends Base { private constructor(x: number); private hidden: string; protected own: string; size: number;
-            readonly label: string | undefined; get far(): number; open(): Box; close(force?: boolean): void; other(): string; maybe?(): void }
+            readonly label: string | undefined; get far(): number; open(): Box; close(force?: boolean): void; other(): string; parent(): Base; maybe?(): void }
         export declare function make(): Box; export declare function use(x: Box, y: Base): void;`;
-    const members = ["size", "label", "open", "close", "hidden", "own", "far", "maybe", "id"], answer = sample(context, types, ["make", "use", "Box"], members);
+    const members = ["size", "label", "open", "close", "hidden", "own", "far", "parent", "maybe", "id"], answer = sample(context, types, ["make", "use", "Box"], members);
     assert.deepEqual(short(answer), ["function make(): Box;", "function use(x: Box, y: Base): void;", "class Box { size(): float64; size(value: float64): void; "
-        + "label(): string | null; far(): float64; open(): Box; close(): void; close(force: boolean): void; "
+        + "label(): string | null; far(): float64; open(): Box; close(): void; close(force: boolean): void; parent(): Base; "
         + "maybe(value: owned<(() => void) | null>): void; id(): float64; }", "class Base { id(): float64; }"]);
     assert.deepEqual(reasons(answer), [["constructor", null, "no constructor that a program can call"], ["maybe", 0, "it is a method that the object can lack"]]);
     const more = sample(context, types, ["make", "use", "Box"], [...members, "other"]), ids = answer => answer.items[2].members.map(row => row.id);
