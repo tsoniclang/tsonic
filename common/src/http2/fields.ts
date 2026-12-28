@@ -1,6 +1,7 @@
+import { byteCount, isEmpty, toLowercase } from "../text";
 import { parseUint64 } from "../numbers/integer";
 function token(name: string): boolean {
-    if (name.isEmpty) return false;
+    if (name.isEmpty()) return false;
     for (const c of name) {
         if ((c.code >= 97 && c.code <= 122) || (c.code >= 48 && c.code <= 57)) continue;
         if (c.code === 33 || c.code === 35 || c.code === 36 || c.code === 37 || c.code === 38 || c.code === 39 || c.code === 42 ||
@@ -31,7 +32,7 @@ export class Head {
 }
 
 export function inspect(fields: Slice<string>, request: boolean, trailers: boolean, end: boolean): Head | null {
-    if (fields.count % 2 !== 0 || (trailers && !end)) return null;
+    if (fields.len() % 2 !== 0 || (trailers && !end)) return null;
     let regular = false;
     let status: uint32 = 0;
     let method = "";
@@ -40,32 +41,32 @@ export function inspect(fields: Slice<string>, request: boolean, trailers: boole
     let authority: string | null = null;
     let host: string | null = null;
     let length: uint64 | null = null;
-    for (let i: uint32 = 0; i < fields.count; i += 2) {
+    for (let i: uint32 = 0; i < fields.len(); i += 2) {
         const name = fields[i];
         const value = fields[i + 1];
         if (!validValue(value)) return null;
         if (name.startsWith(":")) {
             if (regular || trailers) return null;
             if (!request) {
-                if (name !== ":status" || status !== 0 || value.byteCount !== 3) return null;
+                if (name !== ":status" || status !== 0 || value.byteCount() !== 3) return null;
                 status = uint32.parse(value) ?? 0;
                 if (status < 100 || status > 599 || status === 101 || (status < 200 && end)) return null;
-            } else if (name === ":method" && method.isEmpty && !value.isEmpty) method = value;
-            else if (name === ":scheme" && scheme.isEmpty && !value.isEmpty) scheme = value;
-            else if (name === ":path" && path.isEmpty && !value.isEmpty) path = value;
+            } else if (name === ":method" && method.isEmpty() && !value.isEmpty()) method = value;
+            else if (name === ":scheme" && scheme.isEmpty() && !value.isEmpty()) scheme = value;
+            else if (name === ":path" && path.isEmpty() && !value.isEmpty()) path = value;
             else if (name === ":authority" && authority === null) authority = value;
             else return null;
             continue;
         }
         regular = true;
         if (!token(name) || name === "connection" || name === "keep-alive" || name === "proxy-connection" ||
-            name === "transfer-encoding" || name === "upgrade" || (name === "te" && (!request || value.lower() !== "trailers"))) return null;
+            name === "transfer-encoding" || name === "upgrade" || (name === "te" && (!request || value.toLowercase() !== "trailers"))) return null;
         if (name === "host") {
             if (host !== null) return null;
             host = value;
         }
         if (name === "content-length") {
-            if (trailers || value.isEmpty) return null;
+            if (trailers || value.isEmpty()) return null;
             for (const c of value) if (c.code < 48 || c.code > 57) return null;
             const count = parseUint64(value);
             if (count === null || (length !== null && length !== count)) return null;
@@ -74,11 +75,11 @@ export function inspect(fields: Slice<string>, request: boolean, trailers: boole
     }
     if (!trailers) {
         if (request) {
-            if (method.isEmpty) return null;
-            if (host !== null && authority !== null && host.lower() !== authority.lower()) return null;
+            if (method.isEmpty()) return null;
+            if (host !== null && authority !== null && host.toLowercase() !== authority.toLowercase()) return null;
             if (method === "CONNECT") {
-                if (authority === null || authority.isEmpty || !path.isEmpty || !scheme.isEmpty) return null;
-            } else if (scheme.isEmpty || path.isEmpty) return null;
+                if (authority === null || authority.isEmpty() || !path.isEmpty() || !scheme.isEmpty()) return null;
+            } else if (scheme.isEmpty() || path.isEmpty()) return null;
         } else if (status === 0) return null;
     }
     return new Head(status, method, length);

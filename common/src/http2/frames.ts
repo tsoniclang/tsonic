@@ -1,3 +1,4 @@
+import { replace } from "../ownership";
 import { Queue } from "../collections/queue";
 export const preface: string = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 export const maximum: uint32 = 0x7fffffff;
@@ -12,10 +13,10 @@ export function word(bytes: Slice<uint8>, offset: uint32): uint32 {
 }
 
 export function put(bytes: mut<uint8[]>, value: uint32): void {
-    bytes.add(uint8(value >> 24));
-    bytes.add(uint8(value >> 16));
-    bytes.add(uint8(value >> 8));
-    bytes.add(uint8(value));
+    bytes.push(uint8(value >> 24));
+    bytes.push(uint8(value >> 16));
+    bytes.push(uint8(value >> 8));
+    bytes.push(uint8(value));
 }
 
 export function number(value: uint32): uint8[] {
@@ -38,20 +39,20 @@ export class Frame {
     }
 
     write(out: mut<uint8[]>): void {
-        const count = this.data.count;
+        const count = this.data.len();
         if (count > 0xffffff || this.id > maximum) invalid("Invalid frame size or stream number");
-        out.add(uint8(count >> 16));
-        out.add(uint8(count >> 8));
-        out.add(uint8(count));
-        out.add(this.kind);
-        out.add(this.flags);
+        out.push(uint8(count >> 16));
+        out.push(uint8(count >> 8));
+        out.push(uint8(count));
+        out.push(this.kind);
+        out.push(this.flags);
         put(out, this.id);
-        for (const b of this.data) out.add(b);
+        for (const b of this.data) out.push(b);
     }
 
     // Nonzero is an HTTP/2 connection error code.
     error(): uint32 {
-        const n = this.data.count;
+        const n = this.data.len();
         if (this.id === 0 && (this.kind <= 3 || this.kind === 5 || this.kind === 9)) return 1;
         if (this.id !== 0 && (this.kind === 4 || this.kind === 6 || this.kind === 7)) return 1;
         if (this.kind === 3 || this.kind === 8) return n === 4 ? 0 : 6;
@@ -99,13 +100,13 @@ export class Reader {
     }
 
     byte(this: mut<Reader>, b: uint8, limit: uint32): Frame | null {
-        if (this.checked < this.expected.count) {
+        if (this.checked < this.expected.len()) {
             if (b !== this.expected[this.checked]) this.error = 1;
             this.checked += 1;
             return null;
         }
-        this.bytes.add(b);
-        if (this.bytes.count === 9) {
+        this.bytes.push(b);
+        if (this.bytes.len() === 9) {
             const length = word(this.bytes, 0) >> 8;
             if (length > limit) {
                 this.error = 6;
@@ -113,7 +114,7 @@ export class Reader {
             }
             this.size = 9 + length;
         }
-        if (this.bytes.count < this.size) return null;
+        if (this.bytes.len() < this.size) return null;
         this.size = 9;
         const bytes = replace(this.bytes, []);
         return new Frame(bytes[3], bytes[4], word(bytes, 5) & maximum, [...bytes.slice(9)]);
@@ -132,14 +133,14 @@ export function settingValues(concurrent: uint32): uint32[] {
 }
 
 export function submit(settings: Slice<uint32>, server: boolean, size: uint32): Frame {
-    if (settings.count % 2 !== 0 || settings.count / 2 > size / 6) invalid("Incomplete or oversized settings");
+    if (settings.len() % 2 !== 0 || settings.len() / 2 > size / 6) invalid("Incomplete or oversized settings");
     let bytes: uint8[] = [];
-    for (let i: uint32 = 0; i < settings.count; i += 2) {
+    for (let i: uint32 = 0; i < settings.len(); i += 2) {
         const id = settings[i];
         const value = settings[i + 1];
         if (!validSetting(id, value, server)) invalid("Invalid setting");
-        bytes.add(uint8(id >> 8));
-        bytes.add(uint8(id));
+        bytes.push(uint8(id >> 8));
+        bytes.push(uint8(id));
         put(bytes, value);
     }
     return new Frame(4, 0, 0, move(bytes));
@@ -155,14 +156,14 @@ export function split(frames: mut<Queue<Frame>>, id: uint32, block: Slice<uint8>
         if (first && exclusive) {
             flags |= 32;
             put(bytes, 0x80000000);
-            bytes.add(15);
+            bytes.push(15);
         }
-        const space = size - bytes.count;
-        const end = block.count - at <= space ? block.count : at + space;
-        for (const b of block.slice(at, end)) bytes.add(b);
-        if (end === block.count) flags |= 4;
+        const space = size - bytes.len();
+        const end = block.len() - at <= space ? block.len() : at + space;
+        for (const b of block.slice(at, end)) bytes.push(b);
+        if (end === block.len()) flags |= 4;
         frames.push(new Frame(first ? 1 : 9, flags, id, move(bytes)));
-        if (end === block.count) return;
+        if (end === block.len()) return;
         first = false;
         at = end;
     }

@@ -1,3 +1,4 @@
+import { isEmpty } from "../text";
 import { Frame, invalid, maximum } from "./frames";
 import { Head } from "./fields";
 
@@ -59,7 +60,7 @@ export class Stream {
     got(this: mut<Stream>, head: Head): void {
         if (this.gotHead || head.informational) return;
         this.gotHead = true;
-        if (!head.method.isEmpty) this.method = head.method;
+        if (!head.method.isEmpty()) this.method = head.method;
         if (head.status !== 0 && (this.method === "HEAD" || head.status === 304 || head.status === 204)) {
             this.expected = uint64(0);
         } else if (this.method !== "CONNECT" || head.status < 200 || head.status >= 300) {
@@ -107,7 +108,7 @@ export class Stream {
 
     pull(this: mut<Stream>, limit: uint32): Frame | null {
         if (this.body === null) return null;
-        const remaining = this.body.bytes.count - this.body.at;
+        const remaining = this.body.bytes.len() - this.body.at;
         if (remaining !== 0 && (this.send <= 0 || limit === 0)) return null;
         let n = remaining < limit ? remaining : limit;
         if (n !== 0 && int64(n) > this.send) n = uint32(this.send);

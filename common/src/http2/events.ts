@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { Rc } from "../rc";
+import { Clone } from "lang:capabilities";
 
 class Contents {
     bytes: uint8[];
@@ -11,26 +13,26 @@ class Contents {
     }
 }
 
-export class NativeEvent implements Copyable {
+export class NativeEvent implements Clone {
     readonly kind: uint32;
     readonly id: uint32;
     readonly code: uint32;
-    private readonly contents: Shared<Mutex<Contents>>;
+    private readonly contents: Rc<Mutex<Contents>>;
 
     constructor(kind: uint32, id: uint32, code: uint32, bytes: owned<uint8[]>, fields: owned<string[]>) {
         this.kind = kind;
         this.id = id;
         this.code = code;
-        this.contents = new Shared<Mutex<Contents>>(new Mutex<Contents>(new Contents(move(bytes), move(fields))));
+        this.contents = new Rc<Mutex<Contents>>(new Mutex<Contents>(new Contents(move(bytes), move(fields))));
     }
 
     bytes(): uint8[] {
-        using guard = this.contents.value.lock();
+        let guard = this.contents.value.lock();
         return replace(guard.value.bytes, []);
     }
 
     fields(): string[] {
-        using guard = this.contents.value.lock();
+        let guard = this.contents.value.lock();
         return replace(guard.value.fields, []);
     }
 }

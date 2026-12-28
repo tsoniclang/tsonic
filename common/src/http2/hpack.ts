@@ -1,4 +1,5 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { byteCount } from "../text";
+import { Copy } from "lang:capabilities";
 import { decodeBytes } from "../buffer";
 import { staticFields, prefixTree } from "./tables";
 
@@ -6,21 +7,21 @@ function invalid(): never { throw new Error("ERR_HTTP2_SESSION_ERROR: Invalid HP
 
 function integer(out: mut<uint8[]>, tag: uint8, mask: uint8, n: uint32): void {
     if (n < uint32(mask)) {
-        out.add(tag | uint8(n));
+        out.push(tag | uint8(n));
         return;
     }
-    out.add(tag | mask);
+    out.push(tag | mask);
     let rest = n - uint32(mask);
     while (rest >= 128) {
-        out.add(uint8(rest & 127) | 128);
+        out.push(uint8(rest & 127) | 128);
         rest >>= 7;
     }
-    out.add(uint8(rest));
+    out.push(uint8(rest));
 }
 
 function literal(out: mut<uint8[]>, value: string): void {
-    integer(out, 0, 127, value.byteCount);
-    for (const b of value.toBytes()) out.add(b);
+    integer(out, 0, 127, value.byteCount());
+    for (const b of value.toBytes()) out.push(b);
 }
 
 function expand(bytes: Slice<uint8>, tree: Slice<uint32>): uint8[] {
@@ -38,7 +39,7 @@ function expand(bytes: Slice<uint8>, tree: Slice<uint32>): uint8[] {
             node = tree[node + bit];
             if (node < 512) continue;
             if (node === 768) invalid();
-            out.add(uint8(node - 512));
+            out.push(uint8(node - 512));
             node = 0;
             length = 0;
             ones = true;
@@ -48,7 +49,7 @@ function expand(bytes: Slice<uint8>, tree: Slice<uint32>): uint8[] {
     return move(out);
 }
 
-class Octets implements ImplicitlyCopyable {
+class Octets implements Copy {
     readonly text: string;
     readonly size: uint32;
 
@@ -68,7 +69,7 @@ class Cursor {
     }
 
     peek(): uint8 {
-        if (this.at >= this.bytes.count) invalid();
+        if (this.at >= this.bytes.len()) invalid();
         return this.bytes[this.at];
     }
 
@@ -91,17 +92,17 @@ class Cursor {
     stringValue(this: mut<Cursor>, tree: Slice<uint32>): Octets {
         const coded = (this.peek() & 128) !== 0;
         const n = this.read(127);
-        if (n > this.bytes.count - this.at) invalid();
+        if (n > this.bytes.len() - this.at) invalid();
         const start = this.at;
         this.at += n;
         const raw = this.bytes.slice(start, this.at);
         if (!coded) return new Octets(decodeBytes(raw, "utf8"), n);
         const decoded = expand(raw, tree);
-        return new Octets(decodeBytes(decoded, "utf8"), decoded.count);
+        return new Octets(decodeBytes(decoded, "utf8"), decoded.len());
     }
 }
 
-class Field implements ImplicitlyCopyable {
+class Field implements Copy {
     readonly name: Octets;
     readonly value: Octets;
     readonly size: uint64;
@@ -155,15 +156,15 @@ export class Compression {
         if (index <= 61) {
             const name = this.fixed[index * 2 - 2];
             const value = this.fixed[index * 2 - 1];
-            return new Field(new Octets(name, name.byteCount), new Octets(value, value.byteCount));
+            return new Field(new Octets(name, name.byteCount()), new Octets(value, value.byteCount()));
         }
-        if (index - 62 >= this.table.count) invalid();
+        if (index - 62 >= this.table.len()) invalid();
         return this.table[index - 62];
     }
 
     private evict(this: mut<Compression>, extra: uint64): void {
-        while (this.table.count !== 0 && this.used + extra > uint64(this.capacity)) {
-            const last = this.table.remove(this.table.count - 1);
+        while (this.table.len() !== 0 && this.used + extra > uint64(this.capacity)) {
+            const last = this.table.remove(this.table.len() - 1);
             this.used -= last.size;
         }
     }
@@ -192,7 +193,7 @@ export class Compression {
         let fields: string[] = [];
         let total: uint64 = 0;
         let changes: uint32 = 0;
-        while (input.at < input.bytes.count) {
+        while (input.at < input.bytes.len()) {
             if ((input.peek() & 224) === 32) {
                 if (total !== 0 || changes === 2) invalid();
                 const size = input.read(31);
@@ -209,8 +210,8 @@ export class Compression {
             const field = this.field(input);
             total += field.size;
             if (total <= uint64(limit)) {
-                fields.add(field.name.text);
-                fields.add(field.value.text);
+                fields.push(field.name.text);
+                fields.push(field.value.text);
             }
         }
         if (this.required !== null) invalid();
@@ -226,14 +227,14 @@ export class Compression {
             if (minimum !== this.outbound) integer(out, 32, 31, this.outbound);
             this.minimum = null;
         }
-        for (let i: uint32 = 0; i < fields.count; i += 2) {
+        for (let i: uint32 = 0; i < fields.len(); i += 2) {
             const name = fields[i];
             const value = fields[i + 1];
             const sensitive = name === "authorization" || name === "proxy-authorization" ||
                 name === "cookie" || name === "set-cookie";
             let index: uint32 = 0;
             let match = false;
-            for (let j: uint32 = 0; j < this.fixed.count; j += 2) {
+            for (let j: uint32 = 0; j < this.fixed.len(); j += 2) {
                 if (this.fixed[j] !== name) continue;
                 if (index === 0) index = j / 2 + 1;
                 if (!sensitive && this.fixed[j + 1] === value) {

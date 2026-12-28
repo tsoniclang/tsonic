@@ -1,3 +1,5 @@
+import { Map } from "../collections";
+import { replace } from "../ownership";
 import { Queue } from "../collections/queue";
 import { NativeEvent } from "./events";
 import { Frame, Reader, preface, maximum, invalid, word, number, put, submit, split, settingValues, validSetting } from "./frames";
@@ -15,7 +17,7 @@ class Block {
         this.id = frame.id;
         this.ending = (frame.flags & 1) !== 0;
         this.self = frame.dependsOnSelf();
-        this.bytes = [...frame.data.slice(frame.start(), frame.data.count - frame.padding())];
+        this.bytes = [...frame.data.slice(frame.start(), frame.data.len() - frame.padding())];
     }
 }
 
@@ -95,13 +97,13 @@ export class Session {
     }
 
     ping(this: mut<Session>, bytes: Slice<uint8>): void {
-        if (bytes.count !== 8) throw new Error("ERR_HTTP2_PING_LENGTH: A ping payload must be eight bytes");
+        if (bytes.len() !== 8) throw new Error("ERR_HTTP2_PING_LENGTH: A ping payload must be eight bytes");
         this.frames.push(new Frame(6, 0, 0, [...bytes]));
     }
 
     private ids(): uint32[] {
         let ids: uint32[] = [];
-        for (const entry of this.streams) ids.add(entry.key);
+        for (const entry of this.streams) ids.push(entry.key);
         return move(ids);
     }
 
@@ -113,13 +115,13 @@ export class Session {
     }
 
     private closeIfDone(this: mut<Session>, id: uint32): void {
-        if (this.streams.has(id) && this.streams[id].localEnd && this.streams[id].remoteEnd &&
+        if (this.streams.containsKey(id) && this.streams[id].localEnd && this.streams[id].remoteEnd &&
             this.streams[id].request === null) this.forget(id, 0);
     }
 
     reset(this: mut<Session>, id: uint32, code: uint32): void {
         if (id === 0 || id > maximum) invalid("Invalid reset stream");
-        if (!this.streams.has(id) || this.streams[id].request === null) {
+        if (!this.streams.containsKey(id) || this.streams[id].request === null) {
             this.frames.push(new Frame(3, 0, id, number(code)));
         }
         this.forget(id, code);
@@ -189,10 +191,10 @@ export class Session {
             }
             this.sentSettings -= 1;
             const pairs = this.pending.take();
-            for (let i: uint32 = 0; i < pairs.count; i += 2) this.change(true, pairs[i], pairs[i + 1]);
+            for (let i: uint32 = 0; i < pairs.len(); i += 2) this.change(true, pairs[i], pairs[i + 1]);
             return;
         }
-        for (let i: uint32 = 0; i < frame.data.count; i += 6) {
+        for (let i: uint32 = 0; i < frame.data.len(); i += 6) {
             const key = (uint32(frame.data[i]) << 8) | uint32(frame.data[i + 1]);
             const value = word(frame.data, i + 2);
             if (!validSetting(key, value, !this.server)) {
@@ -211,7 +213,7 @@ export class Session {
     }
 
     consume(this: mut<Session>, id: uint32, count: uint32): void {
-        if (!this.streams.has(id)) return;
+        if (!this.streams.containsKey(id)) return;
         this.streams[id].consume(count);
         if (!this.streams[id].remoteEnd) this.update(id, count);
     }
@@ -223,7 +225,7 @@ export class Session {
             if (n === 0) this.stop(1);
             else if (n > maximum - this.send) this.stop(3);
             else this.send += n;
-        } else if (this.streams.has(id)) {
+        } else if (this.streams.containsKey(id)) {
             if (n === 0) this.reset(id, 1);
             else if (!this.streams[id].increase(n)) this.reset(id, 3);
         }
@@ -240,14 +242,14 @@ export class Session {
     }
 
     private data(this: mut<Session>, frame: Frame): void {
-        const full = frame.data.count;
+        const full = frame.data.len();
         if (full > this.receive) {
             this.stop(3);
             return;
         }
         this.receive -= full;
         const id = frame.id;
-        if (!this.streams.has(id)) return;
+        if (!this.streams.containsKey(id)) return;
         const start = frame.start();
         const end = full - frame.padding();
         const n = end - start;
@@ -264,7 +266,7 @@ export class Session {
     private receiveBlock(this: mut<Session>, source: owned<Block>): void {
         let block = move(source);
         const id = block.id;
-        const fresh = !this.streams.has(id);
+        const fresh = !this.streams.containsKey(id);
         let fields: string[] | null = null;
         const bound = this.local[5] < this.limit ? this.local[5] : this.limit;
         try { fields = this.compression.decode(replace(block.bytes, []), bound); }
@@ -322,7 +324,7 @@ export class Session {
                 this.stop(1);
                 return;
             }
-            for (const b of frame.data) this.block.bytes.add(b);
+            for (const b of frame.data) this.block.bytes.push(b);
         }
         if ((frame.flags & 4) !== 0) {
             const complete = replace(this.block, null);
@@ -356,7 +358,7 @@ export class Session {
         if (frame.kind === 0) this.data(frame);
         else if (frame.kind === 1 || frame.kind === 9) this.header(frame);
         else if (frame.kind === 2) {
-            if (frame.data.count !== 5) this.reset(id, 6);
+            if (frame.data.len() !== 5) this.reset(id, 6);
             else if (frame.dependsOnSelf()) this.reset(id, 1);
         } else if (frame.kind === 3) this.forget(id, word(frame.data, 0));
         else if (frame.kind === 4) this.receiveSettings(frame);
@@ -388,7 +390,7 @@ export class Session {
         const fresh = stream === -1;
         if (fresh && (this.server || this.going || this.stopping || this.last === maximum)) invalid("Cannot open stream");
         const id: uint32 = fresh ? (this.last === 0 ? 1 : this.last + 2) : uint32(stream);
-        if (!fresh && (!this.streams.has(id) || this.streams[id].request !== null ||
+        if (!fresh && (!this.streams.containsKey(id) || this.streams[id].request !== null ||
             this.streams[id].localEnd || this.streams[id].ending || this.streams[id].writing())) invalid("Stream is not writable");
         const trailers = !fresh && this.streams[id].sentHead;
         const head = inspect(fields, !this.server, trailers, ending);
@@ -409,7 +411,7 @@ export class Session {
     }
 
     write(this: mut<Session>, id: uint32, bytes: owned<uint8[]>, ending: boolean): void {
-        if (this.failed || !this.streams.has(id)) invalid("Unknown stream");
+        if (this.failed || !this.streams.containsKey(id)) invalid("Unknown stream");
         this.streams[id].write(move(bytes), ending);
         this.writers.push(id);
     }
@@ -417,7 +419,7 @@ export class Session {
     private admit(this: mut<Session>): void {
         while (this.waiting.hasValue() && this.active < this.peer[2]) {
             const id = this.waiting.take();
-            if (!this.streams.has(id)) continue;
+            if (!this.streams.containsKey(id)) continue;
             if (this.going || this.stopping) {
                 this.forget(id, 7);
                 continue;
@@ -434,12 +436,12 @@ export class Session {
     }
 
     private payload(this: mut<Session>, out: mut<uint8[]>): boolean {
-        let remaining = this.writers.count();
+        let remaining = this.writers.len();
         const limit = this.send < this.peer[4] ? this.send : this.peer[4];
         while (remaining > 0) {
             remaining -= 1;
             const id = this.writers.take();
-            if (!this.streams.has(id)) continue;
+            if (!this.streams.containsKey(id)) continue;
             if (this.streams[id].request !== null) {
                 this.writers.push(id);
                 continue;
@@ -447,7 +449,7 @@ export class Session {
             const frame = this.streams[id].pull(limit);
             if (this.streams[id].writing()) this.writers.push(id);
             if (frame === null) continue;
-            this.send -= frame.data.count;
+            this.send -= frame.data.len();
             frame.write(out);
             if (!this.streams[id].writing()) {
                 this.event(10, id, 0);
@@ -461,7 +463,7 @@ export class Session {
     private sent(this: mut<Session>, frame: Frame): void {
         const id = frame.id;
         if (frame.kind === 1) this.outgoingEnd = (frame.flags & 1) !== 0;
-        if ((frame.kind === 1 || frame.kind === 9) && (frame.flags & 4) !== 0 && this.streams.has(id)) {
+        if ((frame.kind === 1 || frame.kind === 9) && (frame.flags & 4) !== 0 && this.streams.containsKey(id)) {
             this.event(7, id, 0);
             if (this.outgoingEnd) this.streams[id].localEnd = true;
             this.closeIfDone(id);
@@ -479,7 +481,7 @@ export class Session {
             if (!this.server) out = preface.toBytes();
             this.initial = false;
         }
-        while (out.count < 65536) {
+        while (out.len() < 65536) {
             if (!this.frames.hasValue() && !this.failed) this.admit();
             if (this.frames.hasValue()) {
                 const frame = this.frames.take();
