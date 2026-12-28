@@ -194,7 +194,7 @@ FunctionEnd     = (closure: ClosureId?)
 
 A Primitive carries a PrimitiveKind. Entry is a search or traversal position tied to one collection. Library carries a LibraryFamily and its ordered arguments. Array takes the element and a static uint32 extent. Map takes key and value. Error, Position, RegExp, Match and Unknown take none. All other families take one argument. A class without a native category has an ordinary program layout. Value denotes a native value, Owner a native resource and Handle an object whose copies retain identity.
 
-The slot name can be absent. A present name can lack text for an input taken apart by a pattern. The two levels of absence also matter for `FunctionEnd?`. An absent answer gives no nonthrowing proof. A present answer with no closure identifies a function without an environment. A closure id identifies the supplying environment whose end is known to be nonthrowing.
+The slot name can be absent. A present name can lack text for an input taken apart by a pattern. The two levels of absence also matter for `FunctionEnd?`. An absent answer gives no nonthrowing proof. A present answer with no closure identifies a function without an environment, including an arrow with zero captures. Its call still identifies the body. Its end needs no environment work unless the target retains storage. A closure id identifies the supplying environment whose end is known to be nonthrowing.
 
 ### Scalar operations
 

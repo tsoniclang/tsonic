@@ -266,7 +266,7 @@ A target can request a private module with `plan.provider(wrapper, specifier)` i
 
 Require the actual wrapper identity and target, the exact installed runtime name and version, and resolution of the private import to that same installation. Use the ordinary provider collection once, even if another request names the module. Pass the resolved instance, logical module and export to [the shared failure check](24-native-targets.md#runtime-providers). Publish its answer as `plan.failure` before emission. A backend without a request has null. Reject an invalid installation, absent or ambiguous export or incompatible factory as FILE05. A runtime request reserves a checked candidate. Only reached requests insert calls and dependencies. Supply no independent list of kind names or numbers.
 
-**Executor provider.** Call `plan.executor(wrapper)` for a native executor using the [readiness broker](09-concurrency.md#6-threads). This includes the failure request once. Reserve both modules through the same verified installation. The additional `runtime.broker` object identifies one private module and six export names. Resolve only a requested provider. Reject a missing, ambiguous or incompatible requested broker with FILE05. See [provider selection](24-native-targets.md#runtime-providers).
+**Executor provider.** Call `plan.requestBroker(wrapper)` for the [readiness broker](09-concurrency.md#6-threads) alone or `plan.requestExecutor(wrapper)` for the broker and common loop together. Both include the failure request once. Reserve all requested modules through the same verified installation. Resolve only a requested provider. Reject a missing, ambiguous or incompatible requested provider with FILE05. See [provider selection](24-native-targets.md#runtime-providers).
 
 Stage every compiler wrapper with its own target key and the matching direct dependency on `@tsonic/common` at the release version. Set `runtime.package` to that package, `runtime.platform` to its direct supplier for this target, and `runtime.failure` to `{"module":"common:failure","factory":"makeReport"}`. Stage this additional entry for Rust, Mojo and C#.
 
@@ -275,6 +275,15 @@ Stage every compiler wrapper with its own target key and the matching direct dep
     "module": "common:executor/broker",
     "readyWhile": "readyWhile", "handle": "handle", "wake": "wake",
     "wait": "wait", "cancel": "cancel", "shutdown": "shutdown"
+}
+```
+
+For Rust and Mojo also stage this entry in the same wrapper's `package.json` under `tsonic.runtime`.
+
+```json
+"executor": {
+    "module": "common:executor/loop", "enter": "enter", "stop": "stop",
+    "port": "port", "post": "post", "run": "run"
 }
 ```
 
