@@ -111,10 +111,33 @@ Use shared output/json helpers and the reader’s package identities. Read `root
 | `unicode` | a text is built as a list of parts, because the last part can be taken away again | |
 | `input`, `backend/bytes` | hold an owned `uint8[]` and construct `InputBytes` for `backend/libraries/bytes` | |
 | `utf8` | enforce the byte limit, call `string.fromBytes` and distinguish an oversized source from invalid UTF-8 | |
-| `strings` | | units are bytes. Reading a scalar or slicing at an interior byte returns no result. |
-| `ieee` | the pair of words | the bits of a float |
+| `strings` | UTF-8 byte positions as in part 2. Reading a scalar or slicing at an interior byte returns no result. | |
+| `ieee` | the pair of words and the exact-width bitcast of part 6 §19 | |
 | `wide` | the pair of words | whole numbers of any size: a sign and a `List[UInt32]`, the lowest word first. A conversion or a shift that computes the length in words allocates the result once. Division is the one of Knuth (volume 2, 4.3.1, algorithm D). |
-| `backend/format` | | numbers for source literals. Both targets use the exact value widened to `float64` before formatting. On the JavaScript target the literal itself must give the rounded `float32` value. The language conversion to text keeps the original width. |
+| `backend/format` | ordinary numeric conversion to text for source literals. Widen the rounded `float32` to `float64` before printing a single. | |
+
+**Text and number operations of the compiler.** Build these three
+modules from Tsonic alone. Keep the existing compiler interfaces.
+No native companion or rules file supplies any of their operations.
+
+- A unit is a byte. Use `offset8(end)` for the size, and `at8` for a
+  position. Reject a reversed slice before slicing. Find the first
+  matching byte at or after the starting offset. For an interior
+  starting byte advance to the next boundary, at most three bytes.
+  A nonempty UTF-8 string cannot start at a continuation byte. An
+  empty prefix fits at any in-range offset, including an interior
+  one. Both searches report absence for an empty pattern.
+- Convert binary32 through `float32` before taking its bits. Keep
+  all binary64 bits in two unsigned words, high word first. Import
+  `bitcast` from `std.memory` for equal widths only. For signed text
+  reinterpret the combined words as a signed value. Preserve the
+  distinction between formatting a source literal here and the
+  language conversion at the original width.
+
+Run the compiler operations in an application built for Mojo. Include
+interior bytes, end, empty patterns, a reversed slice, both directions
+of search, signed zero, the two-word split, a single requiring more
+digits after widening and the entire unsigned range.
 
 - **Offsets.** Use `site(origin)` and `position(module,offset)` in UTF-16 even in the native command. Display the zero-based line and column plus one. Never reinterpret a program position as a byte index.
 - The native executable itself needs neither Node nor npm. The project installs and selects it through the npm launcher of part 21, section 12.

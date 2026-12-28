@@ -235,14 +235,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       choice.ts               one of two values
       core.ts                 failures of the compiler itself
       ieee.ts                 the bits of a float
-      ieee.mojo               its native file
-      ieee.rules.json         the statements about it
       input.ts                the bytes of a file
       list.ts                 a list with rows
       names.ts                numbers for texts
       strings.ts              units and characters of a text
-      strings.mojo            its native file
-      strings.rules.json      the statements about it
       unicode.ts              building a text
       utf8.ts                 a text from bytes
       wide.ts                 whole numbers of any size
@@ -252,8 +248,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file
         format.ts               numbers as text
-        format.mojo             its native file
-        format.rules.json       the statements about it
     scripts/                  building with the published compiler
       build.mjs               builds `dist`
       native-command.mjs      the finished command: its program and the files beside it
