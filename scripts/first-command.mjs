@@ -26,12 +26,13 @@ export function installedSources(packages, projectSource = () => null) {
     function source(instance, module) {
         if (!packages.has(instance)) return projectSource(instance, module);
         const path = join(packages.get(instance), "src", module);
-        if (!existsSync(path)) return null;
-        if (!files.has(path)) {
-            const bytes = readFileSync(path), rules = path.replace(/\.ts$/, ".rules.json");
-            const named = existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null;
-            files.set(path, { instance, module, bytes, named });
-        }
+        if (files.has(path)) return files.get(path);
+        const variant = path.replace(/\.ts$/, ".js.ts");
+        const selected = existsSync(variant) ? variant : path;
+        if (!existsSync(selected)) return null;
+        const bytes = readFileSync(selected), rules = selected.replace(/\.ts$/, ".rules.json");
+        const named = existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null;
+        files.set(path, { instance, module, bytes, named });
         return files.get(path);
     }
     function selected(instance, specifier) {
