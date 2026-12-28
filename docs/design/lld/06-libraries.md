@@ -486,3 +486,17 @@ Check forwarding and direct imports, two declarations of the same
 function, differing input modes and results, absent and ambiguous
 names, omitted cases, generic bounds, an unchanged ordinary caller
 premise and the existing archive path.
+
+### 17.1. Declaration check and use
+
+Before selecting code, visit the shared table of module requests.
+It includes unused declarations. Use the original function type,
+arity and rules of each declaration. Cache the installed documents
+from ordinary description for this check. An installation used only
+by these requests still contributes its identity and inputs.
+
+Index a successful match by the declaration's rules id in the
+selected program. A reached application uses that link directly.
+Checking the table creates no call, import in generated code or
+additional root. In particular an unused mismatch is a diagnostic
+at its declaration and an unused match contributes no executable code.
