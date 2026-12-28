@@ -4,7 +4,8 @@ import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import type { Call, ValueTarget } from "@core/operations/call";
 import { CallableConstant, type Constant } from "@core/storage/constant";
-import { BodyList } from "@program/rows/body-list";
+import type { Alternatives } from "../../layout/view.js";
+import type { TypeId } from "@types/rows/type-rows";
 import type { ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { storage } from "../../layout/shape.js";
@@ -13,21 +14,46 @@ import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 import { mode } from "../slots/variable.js";
 
-export function valueCall(shapes: Shapes, rows: Body, operation: Call, target: ValueTarget): Assign | null {
+// A known operation is stronger than a type-wide choice. For the
+// latter, body and adapter numbers are in different identity spaces.
+function invocation(choices: Alternatives, type: TypeId, target: ValueTarget): Invoke | null {
+    const known = target.known;
+    if (is<Id<InstanceKey>>(known)) return new Invoke(choices.bodies.instance(known));
+    if (is<Id<ClosureKey>>(known)) return new Invoke(choices.bodies.closure(known));
+    if (is<Id<ExternalKey>>(known)) return adapter(known.position);
+    if (known !== null) return null;
+    const id = type.position;
+    const local = choices.functions.has(id);
+    const native = choices.suppliers.has(id);
+    if (local !== native && !choices.outside.gives(type)) {
+        if (local && choices.functions[id].count === 1) {
+            for (const body of choices.functions[id]) return new Invoke(body);
+        }
+        if (native && choices.suppliers[id].count === 1) {
+            for (const key of choices.suppliers[id]) return adapter(key);
+        }
+    }
+    let dispatch = new Invoke(id);
+    dispatch.direct = false;
+    return move(dispatch);
+}
+
+function adapter(id: uint32): Invoke {
+    let invoke = new Invoke(id);
+    invoke.native = true;
+    return move(invoke);
+}
+
+export function valueCall(shapes: Shapes, rows: Body, operation: Call, target: ValueTarget, choices: Alternatives): Assign | null {
     const program: borrow<Program> = shapes.program;
     const callee = target.callee;
-    const known = target.known;
-    if (known !== null && !is<Id<InstanceKey>>(known) && !is<Id<ClosureKey>>(known) && !is<Id<ExternalKey>>(known)) return null;
     const source = is<Id<Constant>>(callee) ? program.value(callee) : null;
     if (source !== null && !is<CallableConstant>(source)) return null;
     const type = is<Id<Constant>>(callee) ? (is<CallableConstant>(source) ? source.type : null) : rows.slot(callee).type;
     if (type === null) return null;
-    const bodies: borrow<BodyList> = shapes.selected.bodies;
-    const method = is<Id<ClosureKey>>(known) ? bodies.closure(known) : known === null ? type.position : known.position;
-    let invoke = new Invoke(method);
-    invoke.direct = known !== null;
-    invoke.native = is<Id<ExternalKey>>(known);
-    if (known === null || (is<Id<ClosureKey>>(known) && program.closure(known).code.body.captures.count !== 0)) {
+    let invoke = invocation(choices, type, target);
+    if (invoke === null) return null;
+    if (!invoke.direct || (!invoke.native && choices.bodies.code(program, invoke.method).body.captures.count !== 0)) {
         const value = whole(shapes, callee);
         if (value === null) return null;
         invoke.callee = move(value);

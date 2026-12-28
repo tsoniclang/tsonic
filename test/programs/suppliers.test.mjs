@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { application, moduleSource } from "../support/project.mjs";
+
+function run(source) {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp suppliers "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(join(cwd, "src/main.ts"), source);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
+    const code = moduleSource(cwd);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
+    return code;
+}
+
+test("R17 a sole callable goes directly through its saved binding with different environments", () => {
+    const code = run(`
+function saved(n: int32): (x: int32) => int32 { return move((x: int32) => n + x); }
+function apply(f: (x: int32) => int32, x: int32): int32 { return f(x); }
+function answer(): int32 { return 42; }
+function invoke(f: () => int32): int32 { return f(); }
+export function main(): void {
+    const first = saved(20);
+    const second = saved(30);
+    if (apply(first, 22) !== 42 || apply(second, 12) !== 42) throw new Error("environment");
+    if (apply(first, 0) !== 20 || invoke(answer) !== 42) throw new Error("sole");
+}`);
+    assert.doesNotMatch(code, /\bD\d+\(/);
+    assert.match(code, /M0\.answer\(/);
+});
+
+test("R17 mixed callable alternatives preserve evaluation and dispatch", () => {
+    const code = run(`
+function add(n: int32): int32 { return n + 1; }
+function sub(n: int32): int32 { return n - 1; }
+function apply(f: (n: int32) => int32): int32 { return f(40); }
+export function main(): void {
+    if (apply(add) !== 41 || apply(sub) !== 39) throw new Error("mixed");
+}`);
+    assert.match(code, /\bD\d+\(/);
+});

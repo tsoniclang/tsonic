@@ -27,7 +27,7 @@ import { argumentValue, whole } from "../slots/operand.js";
 export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routine, choices: Alternatives): Assign | null {
     const program: borrow<Program> = shapes.program;
     const target = operation.target;
-    if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target);
+    if (is<ValueTarget>(target)) return valueCall(shapes, rows, operation, target, choices);
     if (is<BuiltInTarget>(target)) {
         if (target.operation.family.same(builtUnknown.family)) return unknownCall(shapes, rows, operation, target, routine);
         if (target.operation.replaces()) return exchange(shapes, rows, operation, routine);
