@@ -189,15 +189,56 @@ generated signature. Reuse network/types for addresses and options.
 | process, process/native | Process ids, groups, credentials, signals, mask, resource and task observations, executable path and raw mode. Use §5 for mixed cases. |
 | system/context | Working folder, starting environment and parent channel |
 | os | System data, memory, affinity, kernel, priority, accounts, CPU samples and network interfaces |
-| fs, fs/watch | File data, access, attributes, directory entries, rename, tree removal, open owners, position, synchronization and watch source |
-| io | Reads including sequential reads, writes and a synchronous wait over endpoints. Keep the five local operations. |
+| fs, fs/watch | Open-file data, access, attributes, directory entries, rename, tree removal, open owners, position, synchronization and watch source |
+| io | Reads through service slots, positioned reads, counted writes and a synchronous wait over endpoints. See §9 for sequential file reads. |
 | network/address, network/socket | Resolution, interface scope, connection, options, names, half-close and datagrams |
 | child_process/system, worker_threads/native | Child start, signal and reap, channel creation and handle transfers |
 
-Import only the local cases of §§2–6 directly. Service calls are
+Import the local cases of §§2–6 and §§8–9 directly. Service calls are
 synchronous. Common owns blocking composition, retry and result
 interpretation. Do not catch a service failure and retry locally.
 Generated readers validate the extent before converting bytes and
 restore the original detail under part 14 §4. A missing reader is
 a link failure. Check the declaration list against every contract and
 run the shared cases with the selected archive on each supported host.
+
+
+## 8. One path observation
+
+For fs.statNumbers choose std.os.stat when following the final link
+and std.os.lstat otherwise. Take one snapshot. The public stat_result
+in std/os/fstat.mojo lines 45–91 and 180–233 supplies mode, size,
+modification seconds and nanoseconds, device, inode and access seconds
+and nanoseconds in that contract order. Keep the two timestamp pairs
+separate. Each pair has public tv_sec and tv_nsec fields in
+std/time/time.mojo lines 42–44. Read them through the returned value.
+Do not create an instance of the private time type or depend on its
+layout. The supported CPUs use a 64-bit Int. Read each word as int64.
+Keep the native IOError at a failed lookup. Never probe existence or
+look the name up again. An open file after unlink still uses statFile.
+
+Check a regular file, a dangling final link both ways, a timestamp
+before the epoch and an access error. Compare all eight words.
+
+## 9. Sequential file reads
+
+Use the handoff and lease rules of shared part 16 §5. The registration
+owns the freshly transferred descriptor from a successful open. Take
+a lease before inspecting its payload. For an empty destination return
+zero without a system read. For a local file with no explicit position
+pass the caller's mutable live span to std.io.RawFileDescriptor.read_bytes
+once. This operation returns the number of bytes actually placed in
+the span (std/io/file_descriptor.mojo lines 148–176). Keep the lease
+through the call and any failure. The temporary descriptor value owns
+nothing. A service token never becomes a descriptor.
+
+Use the generated reader for a service endpoint or an explicit position.
+Use a scoped loan for an operation on a transferred file. Preserve
+WouldBlock for common to interpret. Keep counted writes with the service.
+The raw write at lines 122–134 asserts full progress and discards the
+count. Reopening a pathname or moving the cursor around a positioned
+operation would change the observation under concurrent use.
+
+Check short reads, EOF, an empty buffer, WouldBlock, a failed adoption,
+close during a read, slot reuse, positioned reads leaving the cursor
+alone and a file renamed before it is read.
