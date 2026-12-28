@@ -123,7 +123,7 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
         const caught = cx.waits ? `global::System.Exception e${id}) when (e${id} is Fault or Closed` : `Fault e${id}`;
         lines.add(at + `} catch (${caught}) { pending${id} = e${id}; }` + finish);
         block(cx, lines, map, item.finalizer, at);
-        lines.add(at + `if (pending${id} != null) throw pending${id};`);
+        if (!cx.row.blocks[item.finalizer].terminal) lines.add(at + `if (pending${id} != null) throw pending${id};`);
         return;
     }
     const slot = item.handler;
