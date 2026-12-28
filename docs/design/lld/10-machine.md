@@ -278,3 +278,15 @@ The storage package now supplies the owner and its cleanup.
 Keep returned loan paths, common fields of a union and the pending
 exit of a finalizer. Their internal names refer to positions, shared
 fields and guards respectively. None implements a package type.
+
+A pooled task and a dedicated thread each transfer one Outcome.
+Use one native Publication with an initially empty result and one
+lock. Only the worker publishes. Only its owner takes the result.
+Hold the lock through each test, write or take. A mutable pointer
+to the result stays inside that critical section. The pooled job and
+the loop table each own one ArcPointer. The job unlocks before it
+posts the ticket. An early poll returns empty and restores the claim.
+Only a dedicated thread needs a condition variable. Its joiner waits
+on the same lock and tests readiness again after each wake. The
+worker keeps its reference until it has signalled. Closing either
+side early leaves the other reference valid.
