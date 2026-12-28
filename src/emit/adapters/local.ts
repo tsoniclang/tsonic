@@ -1,3 +1,6 @@
+import { startBackground } from "./background.js";
+import { nativeTask } from "./mixed.js";
+import { worker } from "./worker.js";
 import { subscribe } from "./subscription.js";
 // Lowering §22.2. Typed platform routines for closed runtime operations.
 import { Id } from "@base/identity/id";
@@ -17,7 +20,7 @@ import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Raise, Return, type Statement } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke3, member, method0, method1, named,
-    reference, text, truth, typeValue } from "../frame/expression.js";
+    reference, take, text, truth, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, loopParameter, valueType } from "../types/typing.js";
 import { executorSlot } from "./executor.js";
@@ -87,6 +90,10 @@ function pointer(link: mut<Link>, id: ExternalId, role: string, inputs: IdList<E
     }
 }
 
+function needsPlace(role: string): boolean {
+    return role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend" || role === "task.spawn";
+}
+
 function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
     const signature = link.program.external(id).signature;
     let parameters = new IdList<Parameter>();
@@ -99,8 +106,8 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
         names.append(reference(link.tree, name));
     }
-    const fails = role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend";
-    if (fails) {
+    const fails = needsPlace(role) || role === "task.background";
+    if (needsPlace(role)) {
         const place = link.tree.bindings.add(new Binding("place"));
         const location = link.plain(intrinsicStaticString);
         parameters.append(link.tree.parameters.add(new Parameter(conventionRead, place, location)));
@@ -118,6 +125,14 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         const yes = truth(link.tree, true);
         body.append(link.tree.addStatement(new Assign(marked, yes)));
         body.append(link.tree.addStatement(new Return(yes)));
+    } else if (role === "task.spawn" && loop !== null) {
+        const work = worker(link, id, names);
+        const task = nativeTask(link, loop, signature.result, work, names.at(signature.inputs.count));
+        body.append(link.tree.addStatement(new Return(task)));
+    } else if (role === "task.background" && loop !== null) {
+        const moved = take(link.tree, names.at(0));
+        const stop = startBackground(link, loop, moved, signature.result);
+        body.append(link.tree.addStatement(new Return(stop)));
     } else if (role === "task.suspend" && loop !== null) {
         subscribe(link, loop, names, names.at(signature.inputs.count), body);
     } else if (role === "loop.slot" && loop !== null) {
@@ -164,6 +179,6 @@ export function localCall(link: mut<Link>, loop: ExpressionId | null, id: Extern
         inputs.append(loop);
     }
     for (let i: uint32 = 0; i < given.count(); i += 1) inputs.append(given.at(i));
-    if (role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend") inputs.append(place);
+    if (needsPlace(role)) inputs.append(place);
     return invoke(link.tree, callee, inputs);
 }

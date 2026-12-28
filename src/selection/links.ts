@@ -89,7 +89,7 @@ export class ArchiveLink implements ImplicitlyCopyable {
 
 function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
-    if (role === "task.suspend") return new RuntimeLink(role, new Needs(true, true, null));
+    if (role === "task.suspend" || role === "task.background" || role === "task.spawn") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "loop.slot") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "loop.idle") return new RuntimeLink(role, new Needs(true, true, null));
@@ -271,6 +271,7 @@ export class NativeParameter implements ImplicitlyCopyable {
 
 // The link of each external function that the output uses.
 export class FunctionLinks {
+    background: TypeId | null;
     subscription: TypeId | null;
     host: ExternalId | null;
     private rows: List<FunctionLink | RuntimeLink | ArchiveLink>;
@@ -290,6 +291,7 @@ export class FunctionLinks {
 
     constructor(program: Program, supplied: SuppliedLinks) {
         this.host = null;
+        this.background = null;
         this.subscription = null;
         this.rows = createList<FunctionLink | RuntimeLink | ArchiveLink>();
         this.positions = zeros(program.externals());
@@ -384,6 +386,7 @@ export class FunctionLinks {
         const selected = operation(role);
         if (selected === null) return concat("No Mojo runtime operation for ", role);
         if (role === "failure.host") this.host = id;
+        if (role === "task.background") this.background = program.external(id).signature.result;
         if (role === "task.suspend") {
             this.subscription = program.external(id).signature.result;
             this.states.intern("@suspend.serial");
