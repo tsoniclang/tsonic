@@ -94,7 +94,7 @@ export function receive(port: Endpoint): Packet | null {
     const family = value.AddressFamily();
     const from = new SocketAddress(family);
     const host = family === AddressFamily.InterNetworkV6() ? IPAddress.IPv6Any() : IPAddress.Any();
-    const bytes: uint8[] = [];
+    let bytes: uint8[] = [];
     bytes.resize(65535, 0);
     const length = value.ReceiveFrom(bytes, SocketFlags.None(), from);
     bytes.resize(uint32(length), 0);

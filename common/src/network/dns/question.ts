@@ -77,7 +77,7 @@ export class Question {
     readonly bytes: uint8[];
 
     constructor(host: string, kind: uint32) {
-        const bytes: uint8[] = [0, 0];
+        let bytes: uint8[] = [0, 0];
         fillRandom(bytes);
         this.id = (uint32(bytes[0]) << 8) | uint32(bytes[1]);
         addWord(bytes, 0x0100);

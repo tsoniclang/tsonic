@@ -24,7 +24,7 @@ function resource(input: mut<Reader>, kind: uint32, ttl: uint32): AnyRecord | nu
     }
     if (kind === 16) {
         if (input.remaining() === 0) throw malformed();
-        const entries: string[] = [];
+        let entries: string[] = [];
         while (input.remaining() > 0) entries.add(input.chunk());
         return new AnyTxtRecord(entries);
     }
@@ -85,7 +85,7 @@ function answer(input: mut<Reader>): Row | null {
 }
 
 function aliases(rows: Row[], name: string): Set<string> {
-    const links = new Map<string, string>();
+    let links = new Map<string, string>();
     for (const row of rows) {
         if (is<AnyCnameRecord>(row.value)) {
             const target = row.value.value.lower();
@@ -93,7 +93,7 @@ function aliases(rows: Row[], name: string): Set<string> {
             links.set(row.owner, target);
         }
     }
-    const allowed = new Set<string>();
+    let allowed = new Set<string>();
     let current = name.lower();
     while (true) {
         if (allowed.has(current)) throw malformed();
@@ -106,7 +106,7 @@ function aliases(rows: Row[], name: string): Set<string> {
 
 function select(rows: owned<Row[]>, question: Question): AnyRecord[] {
     const allowed = aliases(rows, question.name);
-    const answers: AnyRecord[] = [];
+    let answers: AnyRecord[] = [];
     for (let i: uint32 = 0; i < rows.count; i += 1) {
         if (!allowed.has(rows[i].owner)) continue;
         if (question.kind !== 255 && rows[i].kind !== question.kind) continue;
@@ -141,7 +141,7 @@ export class Response {
 
 export function decode(bytes: owned<uint8[]>, question: Question): Response | null {
     if (bytes.count < 12) return null;
-    const input = new Reader(move(bytes));
+    let input = new Reader(move(bytes));
     if (input.word() !== question.id) return null;
     const flags = input.word();
     if ((flags & 0xf800) !== 0x8000 || input.word() !== 1) return null;
@@ -150,7 +150,7 @@ export function decode(bytes: owned<uint8[]>, question: Question): Response | nu
     if (input.name().lower() !== question.name.lower()) return null;
     if (input.word() !== question.kind || input.word() !== 1) return null;
     if ((flags & 0x0200) !== 0) return new Response(true, 0, []);
-    const rows: Row[] = [];
+    let rows: Row[] = [];
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = answer(input);
         if (row !== null) rows.add(move(row));

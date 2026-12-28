@@ -8,7 +8,7 @@ import { CaaRecord, MxRecord, NaptrRecord, SoaRecord, SrvRecord, TlsaRecord } fr
 
 export async function resolveCaaFor(resolver: ResolverState | null, host: string): Task<CaaRecord[]> {
     const rows = await resolve(resolver, host, 257);
-    const result: CaaRecord[] = [];
+    let result: CaaRecord[] = [];
     for (const row of rows) {
         if (is<AnyCaaRecord>(row)) result.add(new CaaRecord(row.critical, row.tag, row.value));
     }
@@ -17,7 +17,7 @@ export async function resolveCaaFor(resolver: ResolverState | null, host: string
 
 export async function resolveMxFor(resolver: ResolverState | null, host: string): Task<MxRecord[]> {
     const rows = await resolve(resolver, host, 15);
-    const result: MxRecord[] = [];
+    let result: MxRecord[] = [];
     for (const row of rows) {
         if (is<AnyMxRecord>(row)) result.add(new MxRecord(row.priority, row.exchange));
     }
@@ -26,7 +26,7 @@ export async function resolveMxFor(resolver: ResolverState | null, host: string)
 
 export async function resolveNaptrFor(resolver: ResolverState | null, host: string): Task<NaptrRecord[]> {
     const rows = await resolve(resolver, host, 35);
-    const result: NaptrRecord[] = [];
+    let result: NaptrRecord[] = [];
     for (const row of rows) {
         if (is<AnyNaptrRecord>(row)) {
             result.add(new NaptrRecord(row.flags, row.service, row.regexp, row.replacement, row.order, row.preference));
@@ -47,7 +47,7 @@ export async function resolveSoaFor(resolver: ResolverState | null, host: string
 
 export async function resolveSrvFor(resolver: ResolverState | null, host: string): Task<SrvRecord[]> {
     const rows = await resolve(resolver, host, 33);
-    const result: SrvRecord[] = [];
+    let result: SrvRecord[] = [];
     for (const row of rows) {
         if (is<AnySrvRecord>(row)) result.add(new SrvRecord(row.name, row.port, row.priority, row.weight));
     }
@@ -56,7 +56,7 @@ export async function resolveSrvFor(resolver: ResolverState | null, host: string
 
 export async function resolveTlsaFor(resolver: ResolverState | null, host: string): Task<TlsaRecord[]> {
     const rows = await resolve(resolver, host, 52);
-    const result: TlsaRecord[] = [];
+    let result: TlsaRecord[] = [];
     for (const row of rows) {
         if (is<AnyTlsaRecord>(row)) {
             result.add(new TlsaRecord(row.certUsage, row.selector, row.match, [...row.data]));
@@ -67,7 +67,7 @@ export async function resolveTlsaFor(resolver: ResolverState | null, host: strin
 
 export async function resolveTxtFor(resolver: ResolverState | null, host: string): Task<string[][]> {
     const rows = await resolve(resolver, host, 16);
-    const result: string[][] = [];
+    let result: string[][] = [];
     for (const row of rows) {
         if (is<AnyTxtRecord>(row)) result.add([...row.entries]);
     }
@@ -76,7 +76,7 @@ export async function resolveTxtFor(resolver: ResolverState | null, host: string
 
 async function names(resolver: ResolverState | null, host: string, kind: uint32): Task<string[]> {
     const rows = await resolve(resolver, host, kind);
-    const result: string[] = [];
+    let result: string[] = [];
     for (const row of rows) {
         if (is<AnyARecord>(row)) result.add(row.address);
         else if (is<AnyAaaaRecord>(row)) result.add(row.address);

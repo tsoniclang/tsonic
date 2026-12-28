@@ -10,25 +10,23 @@
         "demand": "common/src/network/address.ts#scopeIndex"
     },
     "resolveHost": {
-        "inputs": [{"name": "host", "type": "string", "mode": "owned", "escapes": false, "keeps": true}, {"name": "port", "type": "uint16", "mode": "read", "escapes": false}, {"name": "family", "type": "int32", "mode": "read", "escapes": false}, {"name": "datagram", "type": "boolean", "mode": "read", "escapes": false}, {"name": "flags", "type": "int32", "mode": "read", "escapes": false}],
-        "result": "Task<Address[]>",
+        "inputs": [{"name": "host", "type": "string", "mode": "read", "escapes": false}, {"name": "port", "type": "uint16", "mode": "read", "escapes": false}, {"name": "family", "type": "int32", "mode": "read", "escapes": false}, {"name": "datagram", "type": "boolean", "mode": "read", "escapes": false}, {"name": "flags", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Address[]",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "System lookup applies host configuration, search policy, address ordering and hints beyond DNS.",
-        "demand": "common/src/network/address.ts#resolveHost",
-        "failslater": true
+        "demand": "common/src/network/address.ts#resolveHost"
     },
     "resolveService": {
-        "inputs": [{"name": "address", "type": "Address", "mode": "owned", "escapes": false, "keeps": true}],
-        "result": "Task<string[2]>",
+        "inputs": [{"name": "address", "type": "Address", "mode": "read", "escapes": false}],
+        "result": "string[2]",
         "fails": true,
         "reenters": false,
-        "thread": "program",
+        "thread": "any",
         "requires": "nothing",
         "reason": "lookupService needs both system reverse names and service database entries.",
-        "demand": "common/src/network/address.ts#resolveService",
-        "failslater": true
+        "demand": "common/src/network/address.ts#resolveService"
     }
 }

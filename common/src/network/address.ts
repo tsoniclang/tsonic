@@ -1,3 +1,4 @@
+import { blocking } from "../tasks/blocking";
 import { parseIPv4, parseIPv6, formatIPv6 } from "./ip";
 
 import { Address } from "platform:network/types";
@@ -27,6 +28,16 @@ export function literal(host: string, port: uint16): Address | null {
     return new Address(6, formatIPv6(value), port, scope);
 }
 
+type Query = { host: string, port: uint16, family: int32, datagram: boolean, flags: int32 };
+
+function resolve(query: owned<Query>): Address[] {
+    return resolveHost(query.host, query.port, query.family, query.datagram, query.flags);
+}
+
+function reverse(address: owned<Address>): string[2] {
+    return resolveService(address);
+}
+
 export async function lookup(
     host: string, port: uint16, family: int32, datagram: boolean, flags: int32
 ): Task<Address[]> {
@@ -35,7 +46,8 @@ export async function lookup(
     }
     const known = literal(host, port);
     if (known !== null && (family === 0 || known.family === family)) return [known];
-    const answers = await resolveHost(host, port, family, datagram, flags);
+    const query: Query = { host, port, family, datagram, flags };
+    const answers = await blocking(move(query), resolve);
     if (answers.count === 0) throw new Error("ENOTFOUND: No matching address");
     return move(answers);
 }
@@ -44,5 +56,5 @@ export function service(host: string, port: uint32): Task<string[2]> {
     if (port > 65535) throw new Error("ERR_SOCKET_BAD_PORT: Invalid service port");
     const value = literal(host, uint16(port));
     if (value === null) throw new Error("ERR_INVALID_ARG_VALUE: Expected an IP address");
-    return resolveService(value);
+    return blocking(value, reverse);
 }

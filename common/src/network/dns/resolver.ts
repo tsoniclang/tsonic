@@ -71,7 +71,7 @@ function printed(address: Address): string {
 
 function systemServers(): Address[] {
     const bytes = readBytes("/etc/resolv.conf");
-    const result: Address[] = [];
+    let result: Address[] = [];
     const text = string.fromBytes(bytes);
     if (text === null) throw new Error("EINVAL: Invalid resolver configuration encoding");
     for (const line of text.split("\n")) {
@@ -159,7 +159,7 @@ export class ResolverState implements Copyable {
     }
 
     setServers(values: string[]): void {
-        const result: Address[] = [];
+        let result: Address[] = [];
         for (const value of values) result.add(server(value));
         using guard = this.settings.value.lock();
         guard.value.servers = new Shared<Address[]>(move(result));
@@ -175,7 +175,7 @@ export class ResolverState implements Copyable {
 
     getServers(): string[] {
         const list = this.addresses();
-        const result: string[] = [];
+        let result: string[] = [];
         for (const address of list.value) result.add(printed(address));
         return move(result);
     }

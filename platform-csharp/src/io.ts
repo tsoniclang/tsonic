@@ -22,7 +22,7 @@ function positioned(port: Endpoint): FileStream {
 }
 
 export function read(port: Endpoint, count: uint32, position: int64 | null): uint8[] | null {
-    const bytes: uint8[] = [];
+    let bytes: uint8[] = [];
     if (count === 0) return move(bytes);
     const size: uint32 = count > 2147483647 ? 2147483647 : count;
     bytes.resize(size, 0);

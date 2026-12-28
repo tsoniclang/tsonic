@@ -2,7 +2,7 @@ import { StackTrace } from "System.Diagnostics";
 
 export function stack(): string[] {
     const trace = new StackTrace(1, true);
-    const frames: string[] = [];
+    let frames: string[] = [];
     for (let i: int32 = 0; i < trace.FrameCount(); i += 1) {
         const frame = trace.GetFrame(i);
         if (frame === null) continue;

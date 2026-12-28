@@ -24,7 +24,7 @@ async function datagram(
         selectPeer(socket, server);
         while (!sendPacket(socket, question.value.bytes, null)) await waitPort(socket, true);
         while (true) {
-            const packet = receivePacket(socket);
+            let packet = receivePacket(socket);
             if (packet === null) {
                 await waitPort(socket, false);
                 continue;
@@ -39,7 +39,7 @@ async function datagram(
 }
 
 async function exact(socket: Port, length: uint32): Task<uint8[]> {
-    const bytes: uint8[] = [];
+    let bytes: uint8[] = [];
     bytes.reserve(length);
     while (bytes.count < length) {
         const part = await readFrom(socket, length - bytes.count);
@@ -56,7 +56,7 @@ async function stream(
     try {
         if (local !== null) bindSocket(socket, local);
         await connectTo(socket, server);
-        const frame: uint8[] = [];
+        let frame: uint8[] = [];
         addWord(frame, question.value.bytes.count);
         for (const byte of question.value.bytes) frame.add(byte);
         await writeTo(socket, move(frame));

@@ -27,7 +27,7 @@ export function endpoint(value: Address): EndPoint {
 
 function unixPath(value: EndPoint): string {
     const address = value.Serialize();
-    const path: uint8[] = [];
+    let path: uint8[] = [];
     const abstractName = address.Size() > 2 && address.get(2) === 0;
     for (let i: int32 = 2; i < address.Size(); i += 1) {
         const byte = address.get(i);

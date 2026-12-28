@@ -51,8 +51,8 @@ export class Reader {
     text(this: mut<Reader>, count: uint32): string {
         const first = this.at;
         this.skip(count);
-        const state = new Utf8State();
-        const out: uint8[] = [];
+        let state = new Utf8State();
+        let out: uint8[] = [];
         decodeUtf8(state, this.bytes.slice(first, this.at), false, out);
         finishUtf8(state, false, out);
         const value = string.fromBytes(out);
@@ -66,7 +66,7 @@ export class Reader {
     }
 
     rest(this: mut<Reader>): uint8[] {
-        const result: uint8[] = [];
+        let result: uint8[] = [];
         while (this.at < this.end) {
             result.add(this.bytes[this.at]);
             this.at += 1;

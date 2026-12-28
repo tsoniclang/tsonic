@@ -1,7 +1,7 @@
 import { Endpoint, ready, close, waitReady } from "platform:io";
 import { read, write, wouldBlock } from "../io";
 import {
-    open, bind, listen, connect, accept, name, halfClose, datagramPeer,
+    open, bind, listen, connect, finishConnect, accept, name, halfClose, datagramPeer,
     receive, send, setOption, bufferSize
 } from "platform:network/socket";
 import {
@@ -42,8 +42,10 @@ export function bufferBytes(socket: Port, sending: boolean): uint32 {
     return bufferSize(socket, sending);
 }
 
-export function connectTo(socket: Port, address: Address): Task<void> {
-    return connect(socket, address);
+export async function connectTo(socket: Port, address: Address): Task<void> {
+    if (connect(socket, address)) return;
+    await ready(socket, true);
+    finishConnect(socket);
 }
 
 export function selectPeer(socket: Port, peer: Address | null): void {

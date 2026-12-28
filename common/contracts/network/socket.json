@@ -40,15 +40,24 @@
         "demand": "common/src/network/socket.ts#accept"
     },
     "connect": {
-        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "address", "type": "Address", "mode": "owned", "escapes": false, "keeps": true}],
-        "result": "Task<void>",
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "address", "type": "Address", "mode": "read", "escapes": false}],
+        "result": "boolean",
         "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Establish a stream and observe asynchronous completion or failure on this endpoint.",
-        "demand": "common/src/network/socket.ts#connect",
-        "failslater": true
+        "reason": "Start one nonblocking stream connection. Return true if established, false only when connection is in progress.",
+        "demand": "common/src/network/socket.ts#connect"
+    },
+    "finishConnect": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "After write readiness read the pending socket error once. Raise the original error on failure without restarting connect.",
+        "demand": "common/src/network/socket.ts#finishConnect"
     },
     "datagramPeer": {
         "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "address", "type": "Address | null", "mode": "read", "escapes": false}],
