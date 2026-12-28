@@ -1,0 +1,138 @@
+{
+    "nativeClear": {
+        "inputs": [{"name": "entryType", "type": "string", "mode": "read", "escapes": false}, {"name": "name", "type": "string | null", "mode": "owned", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeCount": {
+        "inputs": [{"name": "source", "type": "NativeEntries", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeDetail": {
+        "inputs": [{"name": "source", "type": "NativeEntries", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeDisconnect": {
+        "inputs": [{"name": "observer", "type": "NativeObserver", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeDuration": {
+        "inputs": [{"name": "source", "type": "NativeEntries", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "float64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeEnd": {
+        "inputs": [{"name": "observer", "type": "NativeObserver", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeName": {
+        "inputs": [{"name": "source", "type": "NativeEntries", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeNow": {
+        "inputs": [],
+        "result": "float64",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeObserve": {
+        "inputs": [{"name": "observer", "type": "NativeObserver", "mode": "read", "escapes": false}, {"name": "types", "type": "Slice<string>", "mode": "read", "escapes": false}, {"name": "single", "type": "boolean", "mode": "read", "escapes": false}, {"name": "buffered", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeObserver": {
+        "inputs": [],
+        "result": "NativeObserver",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeRecord": {
+        "inputs": [{"name": "name", "type": "string", "mode": "read", "escapes": false}, {"name": "entryType", "type": "string", "mode": "read", "escapes": false}, {"name": "startTime", "type": "float64", "mode": "read", "escapes": false}, {"name": "duration", "type": "float64", "mode": "read", "escapes": false}, {"name": "detail", "type": "string | null", "mode": "owned", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeRegister": {
+        "inputs": [{"name": "observer", "type": "NativeObserver", "mode": "read", "escapes": false}, {"name": "handler", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later"], "accepts": "native"}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeStart": {
+        "inputs": [{"name": "source", "type": "NativeEntries", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "float64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeTake": {
+        "inputs": [{"name": "observer", "type": "NativeObserver", "mode": "read", "escapes": false}],
+        "result": "NativeEntries",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeTimeOrigin": {
+        "inputs": [],
+        "result": "float64",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeTimeline": {
+        "inputs": [],
+        "result": "NativeEntries",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "nativeType": {
+        "inputs": [{"name": "source", "type": "NativeEntries", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    }
+}

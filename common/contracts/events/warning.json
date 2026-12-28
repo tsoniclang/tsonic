@@ -1,0 +1,10 @@
+{
+    "reportWarning": {
+        "inputs": [{"name": "owner", "type": "Owner", "mode": "read", "escapes": false}, {"name": "message", "type": "string", "mode": "owned", "escapes": false, "keeps": true}, {"name": "name", "type": "string", "mode": "owned", "escapes": false, "keeps": true}, {"name": "code", "type": "string | null", "mode": "owned", "escapes": false, "keeps": true}, {"name": "detail", "type": "string | null", "mode": "owned", "escapes": false, "keeps": true}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

@@ -1,0 +1,34 @@
+{
+    "nativeCancel": {
+        "inputs": [{"name": "turn", "type": "NativeTurn", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeRefresh": {
+        "inputs": [{"name": "turn", "type": "NativeTurn", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeTurn": {
+        "inputs": [{"name": "handler", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later"], "accepts": "native"}],
+        "result": "NativeTurn",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "uncaught": {
+        "inputs": [{"name": "error", "type": "Error", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": true,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

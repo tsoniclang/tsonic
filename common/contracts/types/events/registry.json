@@ -1,0 +1,10 @@
+{
+    "Owner": {
+        "declaration": "declare class Owner implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"Owner": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "Owner.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    },
+    "Ticket": {
+        "declaration": "declare class Ticket implements ImplicitlyCopyable { private constructor(); }",
+        "rules": {"Ticket": {"category": "handle", "identity": true, "sendable": false, "shareable": false}, "Ticket.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}}
+    }
+}

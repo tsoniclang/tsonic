@@ -1,0 +1,186 @@
+{
+    "clearImmediateNative": {
+        "inputs": [{"name": "immediate", "type": "ImmediateHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "clearTimeoutNative": {
+        "inputs": [{"name": "timer", "type": "TimeoutHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "hasRefImmediateNative": {
+        "inputs": [{"name": "immediate", "type": "ImmediateHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "hasRefTimeoutNative": {
+        "inputs": [{"name": "timer", "type": "TimeoutHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "isClosedImmediateNative": {
+        "inputs": [{"name": "immediate", "type": "ImmediateHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "isClosedTimeoutNative": {
+        "inputs": [{"name": "timer", "type": "TimeoutHandle", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeCancel": {
+        "inputs": [{"name": "timer", "type": "NativeTimer", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeCancelled": {
+        "inputs": [{"name": "timer", "type": "NativeTimer", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeHasRef": {
+        "inputs": [{"name": "timer", "type": "NativeTimer", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeQueueMicrotask": {
+        "inputs": [{"name": "callback", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later"], "accepts": "native"}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeRef": {
+        "inputs": [{"name": "timer", "type": "NativeTimer", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeRefresh": {
+        "inputs": [{"name": "timer", "type": "NativeTimer", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeSetImmediate": {
+        "inputs": [{"name": "callback", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later"], "accepts": "native"}],
+        "result": "NativeTimer",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeSetInterval": {
+        "inputs": [{"name": "callback", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {"name": "milliseconds", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "NativeTimer",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeSetTimeout": {
+        "inputs": [{"name": "callback", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later"], "accepts": "native"}, {"name": "milliseconds", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "NativeTimer",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeUnref": {
+        "inputs": [{"name": "timer", "type": "NativeTimer", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "refImmediateNative": {
+        "inputs": [{"name": "immediate", "type": "ImmediateHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "refTimeoutNative": {
+        "inputs": [{"name": "timer", "type": "TimeoutHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "refreshNativeTimer": {
+        "inputs": [{"name": "timer", "type": "TimeoutHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "setImmediateNative": {
+        "inputs": [{"name": "callback", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later"], "accepts": "native"}],
+        "result": "ImmediateHandle",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "setTimeoutNative": {
+        "inputs": [{"name": "callback", "type": "() => void", "mode": "owned", "escapes": false, "keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {"name": "delay", "type": "uint32", "mode": "read", "escapes": false}, {"name": "repeat", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "TimeoutHandle",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "unrefImmediateNative": {
+        "inputs": [{"name": "immediate", "type": "ImmediateHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "unrefTimeoutNative": {
+        "inputs": [{"name": "timer", "type": "TimeoutHandle", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}
