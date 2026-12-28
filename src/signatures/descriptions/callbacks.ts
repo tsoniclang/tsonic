@@ -4,7 +4,7 @@ import { issueEXTERNAL02 } from "../../diagnostics/codes.js";
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { DeclarationId } from "../../names/declarations/declaration.js";
+import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
@@ -13,12 +13,13 @@ import type { CallRule, RulesId } from "../../source/external.js";
 import { categoryHandle } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
-import { kindApplication, kindCallable, kindInterface, kindMutex, kindNominal, kindRecord, kindSelf, kindUnion, kindVariable,
+import { kindApplication, kindCallable, kindInterface, kindMutex, kindNominal, kindRecord, kindSelf, kindUInt32, kindUnion, kindVariable,
     kindVoid, kindWildcard, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
+import { uniformField } from "../types/categories.js";
 import { resultPlaces } from "../relations/places.js";
 import { CallableHeader, ClassHeader, FieldHeader, type Place } from "../types/publication.js";
 
@@ -405,12 +406,66 @@ class Check {
     }
 }
 
+// GPU positions and their grids are checked after all field headers have been collected.
+function component(bindings: Bindings, headers: Headers, type: TypeId, index: uint32, name: string, uniform: boolean): TypeId | null {
+    if (!headers.types().kind(type).same(kindNominal)) return null;
+    const owner = headers.types().nominalOwner(type);
+    if (index >= bindings.fieldCount(owner)) return null;
+    const field = bindings.fieldAt(owner, index);
+    const row = headers.at(field);
+    if (!is<FieldHeader>(row) || row.restricted || !row.frozen || !row.access.value()) return null;
+    const syntax = bindings.syntax();
+    if (spelling(syntax, bindings.nameNode(field)) !== name || uniformField(syntax, bindings.definition(field)) !== uniform) return null;
+    return row.type;
+}
+
+function shape(bindings: Bindings, types: Types, type: TypeId, fields: uint32): boolean {
+    return types.kind(type).same(kindNominal) && types.argumentCount(type) === 0 && bindings.fieldCount(types.nominalOwner(type)) === fields;
+}
+
+function coordinate(bindings: Bindings, headers: Headers, type: TypeId, index: uint32, name: string, uniform: boolean): boolean {
+    const value = component(bindings, headers, type, index, name, uniform);
+    return value !== null && headers.types().kind(value).same(kindUInt32);
+}
+
+function positionLayout(bindings: Bindings, headers: Headers, type: TypeId): boolean {
+    const global = component(bindings, headers, type, 1, "global", false);
+    const group = component(bindings, headers, type, 2, "group", true);
+    const thread = component(bindings, headers, type, 3, "thread", false);
+    const grid = component(bindings, headers, type, 4, "grid", true);
+    const wave = component(bindings, headers, type, 5, "wave", false);
+    if (global === null || group === null || thread === null || grid === null || wave === null) return false;
+    const types = headers.types();
+    if (!coordinate(bindings, headers, type, 0, "index", false) || !global.same(group) || !thread.same(group)
+        || !shape(bindings, types, global, 3) || !shape(bindings, types, grid, 2) || !shape(bindings, types, wave, 3)) return false;
+    const groups = component(bindings, headers, grid, 0, "groups", false);
+    const threads = component(bindings, headers, grid, 1, "threads", false);
+    const waveHeader = headers.at(types.nominalOwner(wave));
+    if (!is<ClassHeader>(waveHeader) || waveHeader.rule === null || waveHeader.rule.device === null) return false;
+    return groups !== null && groups.same(global) && threads !== null && threads.same(global)
+        && types.bounds.plainBound(types.nominalOwner(global), null) && types.bounds.plainBound(types.nominalOwner(grid), null)
+        && coordinate(bindings, headers, global, 0, "x", false) && coordinate(bindings, headers, global, 1, "y", false)
+        && coordinate(bindings, headers, global, 2, "z", false) && coordinate(bindings, headers, wave, 0, "lane", false)
+        && coordinate(bindings, headers, wave, 1, "size", true) && coordinate(bindings, headers, wave, 2, "index", false);
+}
+
+function launchGrid(bindings: Bindings, headers: Headers, signature: TypeId): boolean {
+    const types = headers.types();
+    const kernel = types.parameterType(signature, 2);
+    const position = types.parameterType(kernel, 0);
+    const grid = component(bindings, headers, position, 4, "grid", true);
+    return grid !== null && grid.same(types.parameterType(signature, 1));
+}
+
 // Every declaration without a body, once all classes have their fields. False if the work is refused.
 export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const header = headers.at(id);
+        if (is<ClassHeader>(header) && header.rule !== null && (header.rule.runtime ?? "") === "gpu.at"
+            && !positionLayout(bindings, headers, header.type)
+            && !reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(id)), null))) return false;
         const contract = is<CallableHeader>(header) ? header.external : null;
         if (contract === null || !is<CallableHeader>(header)) continue;
         const places = resultPlaces(bindings, headers, id, header.signature, reports);
@@ -426,6 +481,8 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
         const work = carriesWork(bindings, headers, headers.types().resultType(header.signature), site, reports);
         if (reports.stopped()) return false;
         const effects = headers.rules(contract).effects;
+        if ((effects.runtime ?? "") === "gpu.launch" && !launchGrid(bindings, headers, header.signature)
+            && !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))) return false;
         if (!work && effects.statedWork && !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))) return false;
         const reason = effects.unsupported ?? check.reason;
         if ((effects.unsupported === null && reason !== null) || (!work && (effects.executionMayFail || effects.closeMayFail))) {

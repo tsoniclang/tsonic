@@ -258,14 +258,17 @@ export class RuntimeRole implements ImplicitlyCopyable {
     }
 
     static named(key: string): RuntimeRole | null {
-        if (key === "io.endpoint" || key === "io.lease" || key === "pointer.Pointer" || key === "simd.Packed") return new RuntimeRole(key, true);
+        if (key === "gpu.at" || key === "io.endpoint" || key === "io.lease" || key === "pointer.Pointer" || key === "simd.Packed") return new RuntimeRole(key, true);
         if (key === "task.suspend" || key === "task.spawn" || key === "task.background"
             || key === "task.uncaught" || key === "task.microtask" || key === "loop.slot" || key === "loop.idle"
             || key === "timer.start" || key === "io.ready" || key === "io.reference" || key === "diagnostics.stack"
             || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.descriptor"
             || key === "io.standard" || key === "io.close"
             || key === "memory.list" || key === "memory.array" || key === "pointer.address"
-            || key === "pointer.view" || key === "pointer.edit" || key === "simd.pack" || key === "simd.lanes"
+            || key === "pointer.view" || key === "pointer.edit"
+            || key === "pointer.heapAllocate" || key === "pointer.freeBlock" || key === "pointer.copyPrefix"
+            || key === "pointer.read" || key === "pointer.write" || key === "pointer.offset"
+            || key === "gpu.launch" || key === "target.linux" || key === "failure.host" || key === "simd.pack" || key === "simd.lanes"
             || key === "simd.load" || key === "simd.store" || key === "simd.gather") return new RuntimeRole(key, false);
         return null;
     }

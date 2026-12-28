@@ -346,3 +346,77 @@ export declare function wait(port: Port, writing: boolean): Task<void>;`;
     delete named[0].facts.runtime;
     compile(entry, { native, named, refused: ["EXTERNAL02"] });
 });
+
+test("the target query is a typed imported operation and never a reserved identifier", () => {
+    const entry = 'import { choose } from "./native.ts"; export function read(): boolean { return choose(); }';
+    const native = "export declare function choose(): boolean;";
+    const facts = { ...whole, runtime: "target.linux", reenters: false };
+    const named = [{ name: "choose", id: "system", facts }];
+    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "target.linux");
+    compile(entry, { native: native.replace("boolean", "int32"), named, refused: ["EXTERNAL02"] });
+});
+
+test("machine pointer members bind the receiver element and require the caller proof", () => {
+    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+        read(): T;
+        write(value: T): void;
+        offset(distance: int64): Address<T>;
+    }`;
+    const entry = 'import { Address } from "./native.ts"; export function run(): void {}';
+    const operation = { ...whole, reenters: false, requires: { text: "Use a live aligned address within the block." }, receiver: {} };
+    const named = [
+        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] } },
+        ...["read", "write", "offset"].map(name => ({ name: "Address." + name, id: name, facts: {
+            ...operation, runtime: "pointer." + name, inputs: name === "read" ? [] : name === "write" ? [{ escapes: "no" }] : [{}]
+        }}))
+    ];
+    compile(entry, { native, named });
+    compile(entry, { native: native.replace("read(): T", "read(): int32"), named, refused: ["EXTERNAL02"] });
+    compile(entry, { native: native.replace("int64", "uint32"), named, refused: ["EXTERNAL02"] });
+    named[1].facts.requires = "nothing";
+    compile(entry, { native, named, refused: ["EXTERNAL02"] });
+});
+
+test("one GPU launch uses the checked position and the same grid", () => {
+    const native = `export declare class Stream implements ImplicitlyCopyable {}
+export class Axes implements Plain, ImplicitlyCopyable {
+    readonly x: uint32; readonly y: uint32; readonly z: uint32;
+    constructor(n: uint32) { this.x = n; this.y = n; this.z = n; }
+}
+export class Size implements Plain, ImplicitlyCopyable {
+    readonly groups: Axes; readonly threads: Axes;
+    constructor(d: Axes) { this.groups = d; this.threads = d; }
+}
+export declare class Wave implements ImplicitlyCopyable {
+    readonly lane: uint32; readonly size: uint32; readonly index: uint32;
+}
+export declare class Position implements ImplicitlyCopyable {
+    readonly index: uint32; readonly global: Axes; readonly group: Axes;
+    readonly thread: Axes; readonly grid: Size; readonly wave: Wave;
+}
+export declare function enqueue(q: Stream, g: Size, kernel: (at: Position) => void): void;`;
+    const entry = 'import { enqueue } from "./native.ts"; export function run(): void {}';
+    const named = Object.entries({
+        Stream: { category: "handle", identity: true, sendable: false, shareable: false },
+        Wave: { category: "value", device: true, deviceFeature: "waves" },
+        Position: { category: "value", device: true, runtime: "gpu.at" },
+        "Position.group": { deviceRole: "uniform" }, "Position.grid": { deviceRole: "uniform" },
+        "Wave.size": { deviceRole: "uniform" },
+        enqueue: { ...whole, runtime: "gpu.launch", thread: "program", fails: true, reenters: false,
+            inputs: [{}, {}, { escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }] }
+    }).map(([name, facts]) => ({ name, id: name, facts }));
+    compile(entry, { native, named });
+    compile(entry, { native: native.replace("g: Size", "g: Axes"), named, refused: ["EXTERNAL02"] });
+    compile(entry, { native: native.replace("lane: uint32", "lane: int32"), named, refused: ["EXTERNAL02"] });
+});
+
+test("typed failure construction distinguishes an absent code from no detail", () => {
+    const native = "export declare function raise(kind: uint32 | null, code: int32 | string | null, message: string, place: string): never;";
+    const entry = 'import { raise } from "./native.ts"; export function fail(): void { raise(null, null, "test", "origin"); }';
+    const facts = { ...whole, runtime: "failure.host", fails: true, ends: false, reenters: false, inputs: range(4).map(() => ({ escapes: "no" })) };
+    const named = [{ name: "raise", id: "fault", facts }];
+    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "failure.host");
+    for (const invalid of [native.replace("never", "void"), native.replace("int32 | string", "uint32 | string")]) {
+        compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
+    }
+});

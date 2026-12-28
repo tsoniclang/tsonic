@@ -13,7 +13,7 @@ import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from 
 import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, Identity, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
-import { Field } from "../../syntax/nodes/declaration.js";
+import { Constructor, Contract, Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -140,6 +140,15 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
         const key = facts.runtime ?? "";
         if (key === "io.endpoint") {
             if (count !== 0 || !handle || !facts.identity || facts.device) fits = false;
+        } else if (key === "gpu.at") {
+            const form = syntax.production(node);
+            if (count !== 0 || !category.same(categoryValue) || !facts.device || facts.encoded
+                || bindings.fieldCount(owner) !== 6 || !is<Contract>(form)) fits = false;
+            else {
+                for (let i: uint32 = 0; i < form.members.count; i += 1) {
+                    if (is<Constructor>(syntax.production(syntax.child(node, form.members.first + i)))) fits = false;
+                }
+            }
         } else if (key === "io.lease") {
             if (count !== 0 || !owned || facts.device || bindings.fieldCount(owner) !== 0
                 || facts.release === null || facts.release.finish) fits = false;
@@ -209,6 +218,12 @@ export function uniformField(syntax: Syntax, node: NodeId): boolean {
     return is<DeviceFact>(fact) && fact.name === "deviceRole" && fact.value === "uniform";
 }
 
+// A source value embedded by value has both an independently checked layout and an implicit copy.
+function copiedField(types: Types, type: TypeId): boolean {
+    if (!types.kind(type).same(kindNominal)) return false;
+    return types.bounds.plainBound(types.nominalOwner(type), null) && types.nominalCapability(type).implicit();
+}
+
 // A copy of a value is made field by field, so each field has to be one that the platform can
 // copy too. Each type that an owner is given stands in one of its fields.
 function checkFields(bindings: Bindings, types: Types, annotations: Annotations, owner: DeclarationId,
@@ -227,7 +242,7 @@ function checkFields(bindings: Bindings, types: Types, annotations: Annotations,
         const said: uint32 = place === null ? 0 : syntax.items.at(place).count();
         const variable = types.kind(type).same(kindVariable) && types.variable(type).declaration.same(owner);
         if (said === 0 || (rule.device !== null && uniformField(syntax, node))) {
-            if (!rule.copied() || variable || plain(bindings, types, type)) continue;
+            if (!rule.copied() || variable || plain(bindings, types, type) || copiedField(types, type)) continue;
         }
         if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) return false;
     }
