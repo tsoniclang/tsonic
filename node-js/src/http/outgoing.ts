@@ -1,4 +1,4 @@
-import type { OutgoingMessage as NodeOutgoingMessage } from "http";
+import type { NodeOutgoingMessage } from "./handles";
 import { Headers, snapshotOutgoingHeaders, validateHeaderNameStrict, validateHeaderValueText } from "./headers";
 import {
     readOutgoingFields,

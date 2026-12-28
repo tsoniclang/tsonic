@@ -70,14 +70,14 @@ export class ClientRequest implements WritableSink, StreamCompletion {
         }));
     }
 
-    setHeader(name: string, value: string): void { applyHeaderValue(this.handle.native().asBase(), name, value); }
-    setHeaderValues(name: string, values: string[]): void { applyHeaderValues(this.handle.native().asBase(), name, values); }
-    appendHeader(name: string, value: string): void { applyAppendHeader(this.handle.native().asBase(), name, value); }
-    getHeader(name: string): string | null { return readHeaderFirst(this.handle.native().asBase(), name); }
-    getHeaderValues(name: string): string[] { return readHeaderValues(this.handle.native().asBase(), name); }
-    removeHeader(name: string): void { removeHeaderValue(this.handle.native().asBase(), name); }
+    setHeader(name: string, value: string): void { applyHeaderValue(this.handle.native(), name, value); }
+    setHeaderValues(name: string, values: string[]): void { applyHeaderValues(this.handle.native(), name, values); }
+    appendHeader(name: string, value: string): void { applyAppendHeader(this.handle.native(), name, value); }
+    getHeader(name: string): string | null { return readHeaderFirst(this.handle.native(), name); }
+    getHeaderValues(name: string): string[] { return readHeaderValues(this.handle.native(), name); }
+    removeHeader(name: string): void { removeHeaderValue(this.handle.native(), name); }
     flushHeaders(): void { this.handle.native().flushHeaders(); }
-    addTrailers(headers: Headers): void { applyTrailers(this.handle.native().asBase(), headers); }
+    addTrailers(headers: Headers): void { applyTrailers(this.handle.native(), headers); }
 
     setNoDelay(noDelay: boolean): void { this.handle.native().setNoDelay(noDelay); }
 
@@ -85,11 +85,11 @@ export class ClientRequest implements WritableSink, StreamCompletion {
         this.handle.native().setSocketKeepAlive(enable, float64(initialDelay));
     }
 
-    write(data: owned<uint8[]>): Task<void> { return sendBytes(this.handle.native().asBase(), move(data), false); }
-    write(data: string): Task<void> { return sendText(this.handle.native().asBase(), data, false); }
-    end(): Task<void> { return endOutgoing(this.handle.native().asBase()); }
-    end(data: string): Task<void> { return sendText(this.handle.native().asBase(), data, true); }
-    end(data: owned<uint8[]>): Task<void> { return sendBytes(this.handle.native().asBase(), move(data), true); }
+    write(data: owned<uint8[]>): Task<void> { return sendBytes(this.handle.native(), move(data), false); }
+    write(data: string): Task<void> { return sendText(this.handle.native(), data, false); }
+    end(): Task<void> { return endOutgoing(this.handle.native()); }
+    end(data: string): Task<void> { return sendText(this.handle.native(), data, true); }
+    end(data: owned<uint8[]>): Task<void> { return sendBytes(this.handle.native(), move(data), true); }
     abort(): void {
         const aborted = abortRequest(this.handle.native());
         const message = aborted ? "ECONNRESET: The request was aborted" : "ERR_STREAM_PREMATURE_CLOSE: Premature close";
@@ -200,7 +200,7 @@ export class ClientRequest implements WritableSink, StreamCompletion {
         return new EventSubscription(move(remove));
     }
 
-    finished(): Task<void> { return finishedOutgoing(this.handle.native().asBase()); }
+    finished(): Task<void> { return finishedOutgoing(this.handle.native()); }
 }
 
 function markRequestFailure(state: Shared<Mutex<RequestState>>, message: string, release: boolean): void {

@@ -3,14 +3,14 @@ import type {
     Server as NodeServer,
     IncomingMessage as NodeIncomingMessage,
     ServerResponse as NodeServerResponse,
-    ClientRequest as NodeClientRequest,
-    OutgoingMessage as NodeOutgoingMessage
+    ClientRequest as NodeClientRequest
 } from "http";
 import type { Duplex as NodeDuplex } from "stream";
 import { StringDecoder } from "../string_decoder";
 import { NativeStream, StreamReader, adoptNative } from "../stream/platform";
 import type { AddressFields } from "../net/addresses";
 
+export type NodeOutgoingMessage = NodeClientRequest | NodeServerResponse;
 export type HttpStatusCodeEntry = { code: uint32, message: string };
 export type HttpIncomingFields = {
     method: string | null,
