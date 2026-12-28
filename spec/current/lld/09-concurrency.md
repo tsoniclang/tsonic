@@ -188,6 +188,18 @@ The installed compiler runtime names the wait provider in its [runtime metadata]
 
 Sleep in one platform wait for registered readiness, the wake reader and the earliest deadline. A post, cancellation or change from another thread publishes its work before signalling the writer. Coalesce writes when a wake is already pending. On waking, drain the wake reader and recheck queued work before sleeping again. On interruption check cancellation and recompute the remaining timeout. Capture all reported directions before dispatch. Reject a stale generation, including when a descriptor number was reused. Report readiness, hangup and errors without reading from the endpoint. The waiting operation retries its own access and may register again. Never consume data to test readiness.
 
+**Wait operations.** The [selected provider](21-command.md#6-collecting) has five synchronous operations. All inputs are read for the call. All results are owned. Use one closed nominal handle or reference type S for the set.
+
+| Operation | Contract |
+| --- | --- |
+| `open(): S` | Acquire one empty set with its own wake pair. Unwind partial acquisition on failure. |
+| `change(set: S, fd: int32, read: uint64, write: uint64): void` | Replace the pair of interests atomically. Each nonzero token names a distinct generation of a direction. Zero disables that direction. Both zero removes the descriptor. Keep the original pair on failure or retire the whole set before releasing affected leases. |
+| `sleep(set: S, milliseconds: int32): uint64[]` | Minus one permits an unbounded wait. Zero checks immediately. A positive timeout bounds this sleep. Return each ready token once, including directions needing a retry after hangup or error. Zero reports a drained wake. An empty batch reports timeout. |
+| `wake(set: S): void` | May run concurrently with the wait. Never block on the waiter. A full pair already signals a wake. |
+| `close(set: S): void` | Close the set and wake pair once after quiescence. Leave borrowed descriptors with their owners. |
+
+Only wake may run on another thread. No token reuse while an earlier notification can survive. Include the whole generation in each lookup. On token exhaustion retire the set before starting a new token space. For a regular file unsupported by the kernel set, report immediate readiness through the same batch. Never lose a concurrent wake when delivering an immediate batch. Keep the absolute deadline across waits, clamping and rounding up the remaining milliseconds and rechecking the clock after return.
+
 Keep registrations across waits. Use a persistent kernel set for many connections, with epoll on Linux and kqueue on macOS. A poll implementation of the same persistent registrations may supply the initial wait. No timer polling or worker per endpoint. At shutdown first stop new posts, wake the executor, detach registrations and finish pending callbacks before releasing leases and closing the wait and wake pair. The order holds through failure. Check a post racing sleep, two directions in one batch, timeout and cancellation together, descriptor reuse, a full wake pipe, a regular file, watch, child, pipe and socket. Ensure no first byte disappears.
 
 

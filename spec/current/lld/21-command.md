@@ -267,6 +267,18 @@ A target can request a private module with `plan.provider(wrapper, specifier)` i
 
 Require the actual wrapper identity and target, the exact installed runtime name and version, and resolution of the private import to that same installation. Use the ordinary provider collection once, even if another request names the module. Pass the resolved instance, logical module and export to [the shared failure check](24-native-targets.md#runtime-providers). Publish its answer as `plan.failure` before emission. A backend without a request has null. Reject an invalid installation, absent or ambiguous export or incompatible factory as FILE05. A runtime request reserves a checked candidate. Only reached requests insert calls and dependencies. Supply no independent list of kind names or numbers.
 
+**Executor provider.** Call `plan.executor(wrapper)` for a native executor that also needs the [wait set](09-concurrency.md#6-threads). This includes the failure request once. Reserve both modules through the same verified installation. The additional `runtime.wait` object identifies one private module and the five export names. Resolve only a requested provider. Reject a missing, ambiguous or incompatible requested set with FILE05. See [provider selection](24-native-targets.md#runtime-providers).
+
+Stage every compiler wrapper with its own target key and the matching direct dependency on `@tsonic/common` at the release version. Set `runtime.package` to that package and `runtime.failure` to `{"module":"common:failure","factory":"makeReport"}`. Stage this additional entry for Rust, Mojo and C#.
+
+```json
+"wait": {
+    "module": "common:executor/wait",
+    "open": "open", "change": "change", "sleep": "sleep",
+    "wake": "wake", "close": "close"
+}
+```
+
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A following `relate(start)` gives the related offset in the same source for that refusal. Report it with the existing related place of the finding. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
 **A link to native files.** `output.link(path, instance)` makes a link at `path` to the folder that contains all native files of a package: the part of the pattern `native` before `{path}`, in the folder of the sources. The target names the package and not the folder, so a link cannot lead anywhere else. Nothing can have a path below a link. The link is relative, and the command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
