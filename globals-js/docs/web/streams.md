@@ -1,7 +1,7 @@
 ## js:streams
 
 Streams, controllers, readers, writers and `PipeToOptions` implement
-`Copyable`. Copies of handles share the stream and its lock. Pipe
+`Clone`. Copies of handles share the stream and its lock. Pipe
 options copy the individual fields, including the handle to the same
 signal. A controller stored for later delivery must be copied explicitly.
 The platform may own the shared state or the library may own it.
@@ -24,12 +24,12 @@ wrappers remain in `node-js`. Use `Readable.from(web.values())` and
 `ReadableStream.from(node.values())` to connect the two stream families.
 
 ```ts
-export class StreamStrategy implements ImplicitlyCopyable {
+export class StreamStrategy implements Copy {
     constructor(highWaterMark: int64);
     readonly highWaterMark: int64;
 }
 
-export class PipeToOptions implements Copyable {
+export class PipeToOptions implements Clone {
     constructor();
     preventClose: boolean | null;
     preventAbort: boolean | null;
@@ -37,7 +37,7 @@ export class PipeToOptions implements Copyable {
     signal: AbortSignal | null;
 }
 
-export class ReadableStreamDefaultController implements Copyable {
+export class ReadableStreamDefaultController implements Clone {
     constructor(handle: NativeReadableStreamDefaultController);
     enqueue(chunk: owned<uint8[]>): void;
     close(): void;
@@ -58,18 +58,18 @@ export class ReadableStreamReadResult {
     readonly value: uint8[] | null;
 }
 
-export class ReadableStreamDefaultReader implements Copyable {
-    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Shared<StreamLifetime> | null>);
+export class ReadableStreamDefaultReader implements Clone {
+    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Rc<StreamLifetime> | null>);
     read(): Task<ReadableStreamReadResult>;
     cancel(reason: string): Task<void>;
     releaseLock(): void;
     closed(): Task<void>;
 }
 
-export class ReadableStream implements Copyable {
+export class ReadableStream implements Clone {
     constructor(handle: NativeReadableStream);
     constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>);
-    constructor(handle: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>);
+    constructor(handle: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>);
     constructor();
     constructor(source: owned<ReadableStreamSource>);
     constructor(source: owned<ReadableStreamSource>, strategy: StreamStrategy);
@@ -85,7 +85,7 @@ export class ReadableStream implements Copyable {
     tee(): ReadableStream[];
 }
 
-export class WritableStreamDefaultController implements Copyable {
+export class WritableStreamDefaultController implements Clone {
     constructor(handle: NativeWritableStreamDefaultController);
     error(message: string): void;
     signal(): AbortSignal;
@@ -98,7 +98,7 @@ export class WritableStreamSink {
     abort: ((reason: string) => Task<void>) | null;
 }
 
-export class WritableStreamDefaultWriter implements Copyable {
+export class WritableStreamDefaultWriter implements Clone {
     constructor(handle: NativeWritableStreamDefaultWriter);
     write(chunk: owned<uint8[]>): Task<void>;
     close(): Task<void>;
@@ -109,7 +109,7 @@ export class WritableStreamDefaultWriter implements Copyable {
     desiredSize(): int64 | null;
 }
 
-export class WritableStream implements Copyable {
+export class WritableStream implements Clone {
     constructor(handle: NativeWritableStream);
     constructor();
     constructor(sink: owned<WritableStreamSink>);
@@ -121,7 +121,7 @@ export class WritableStream implements Copyable {
     close(): Task<void>;
 }
 
-export class TransformStreamDefaultController implements Copyable {
+export class TransformStreamDefaultController implements Clone {
     constructor(handle: NativeTransformStreamDefaultController);
     enqueue(chunk: owned<uint8[]>): void;
     terminate(): void;
@@ -136,22 +136,22 @@ export class TransformStreamTransformer {
     flush: ((controller: TransformStreamDefaultController) => Task<void>) | null;
 }
 
-export class TransformStream implements Copyable {
+export class TransformStream implements Clone {
     constructor();
     constructor(transformer: owned<TransformStreamTransformer>);
     constructor(transformer: owned<TransformStreamTransformer>, writableStrategy: StreamStrategy, readableStrategy: StreamStrategy);
-    pipeFrom(source: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>): ReadableStream;
+    pipeFrom(source: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>): ReadableStream;
     readable(): ReadableStream;
     writable(): WritableStream;
 }
 
-export class CompressionStream implements Copyable {
+export class CompressionStream implements Clone {
     constructor(format: string);
     readable(): ReadableStream;
     writable(): WritableStream;
 }
 
-export class DecompressionStream implements Copyable {
+export class DecompressionStream implements Clone {
     constructor(format: string);
     readable(): ReadableStream;
     writable(): WritableStream;
@@ -160,25 +160,25 @@ export class DecompressionStream implements Copyable {
 
 ```ts
 // src/streams/handles.ts (internal handles)
-export declare class NativeReadableStream implements ImplicitlyCopyable {
+export declare class NativeReadableStream implements Copy {
     private constructor();
 }
 export interface StreamLifetime {
     finish(): void;
 }
-export declare class NativeReadableStreamDefaultController implements ImplicitlyCopyable {
+export declare class NativeReadableStreamDefaultController implements Copy {
     private constructor();
 }
-export declare class NativeReadableStreamDefaultReader implements ImplicitlyCopyable {
+export declare class NativeReadableStreamDefaultReader implements Copy {
     private constructor();
 }
-export declare class NativeWritableStreamDefaultController implements ImplicitlyCopyable {
+export declare class NativeWritableStreamDefaultController implements Copy {
     private constructor();
 }
-export declare class NativeWritableStreamDefaultWriter implements ImplicitlyCopyable {
+export declare class NativeWritableStreamDefaultWriter implements Copy {
     private constructor();
 }
-export declare class NativeTransformStreamDefaultController implements ImplicitlyCopyable {
+export declare class NativeTransformStreamDefaultController implements Copy {
     private constructor();
 }
 ```
@@ -241,8 +241,8 @@ through their stream constructors or callbacks.
 
 **Ownership and errors.** Ordinary streams have explicit consumption,
 cancel or abort paths. A fetch body additionally owns its cancellation
-guard. A stream or reader capable of carrying that guard is `Copyable`.
-Use `copy` to retain another owner. Only fetch bodies allocate a shared
+guard. A stream or reader capable of carrying that guard is `Clone`.
+Call `stream.clone()` to retain another owner. Only fetch bodies allocate a shared
 lifetime. It follows the reader, pending read, iterator, pipe or tee branches
 until the last owner releases it. No garbage collector finalizer is used. `enqueue` and `write` take `owned<uint8[]>`. Reader results return
 owned `uint8[] | null`. The source, sink and transformer fields are read

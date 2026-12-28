@@ -35,7 +35,7 @@ export class AddEventListenerOptions {
     signal: AbortSignal | null;
 }
 
-export class EventTarget implements Copyable {
+export class EventTarget implements Clone {
     constructor();
     addEventListener(
         this: mut<EventTarget>,
@@ -51,7 +51,7 @@ export class EventTarget implements Copyable {
     dispatchEvent(this: mut<EventTarget>, event: mut<Event>): boolean;
 }
 
-export class EventSubscription implements Copyable {
+export class EventSubscription implements Clone {
     constructor(handle: SubscriptionHandle);
     close(this: mut<EventSubscription>): void;
     isClosed(): boolean;
@@ -62,9 +62,9 @@ export class EventSubscription implements Copyable {
 
 ```ts
 // src/subscriptions/handle.ts (internal handle)
-export class SubscriptionHandle implements Copyable {
+export class SubscriptionHandle implements Clone {
     constructor(close: owned<() => void>);
-    constructor(close: owned<() => void>, closed: Shared<Atomic<boolean>>);
+    constructor(close: owned<() => void>, closed: Rc<Atomic<boolean>>);
     close(): void;
     isClosed(): boolean;
 }

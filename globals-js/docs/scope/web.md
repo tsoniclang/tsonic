@@ -2,12 +2,12 @@
 
 ## streams.ts
 
-    export class StreamStrategy implements ImplicitlyCopyable {
+    export class StreamStrategy implements Copy {
         constructor(highWaterMark: int64);
         readonly highWaterMark: int64;
     }
 
-    export class PipeToOptions implements Copyable {
+    export class PipeToOptions implements Clone {
         constructor();
         preventClose: boolean | null;
         preventAbort: boolean | null;
@@ -15,7 +15,7 @@
         signal: AbortSignal | null;
     }
 
-    export class ReadableStreamDefaultController implements Copyable {
+    export class ReadableStreamDefaultController implements Clone {
         constructor(handle: NativeReadableStreamDefaultController);
         enqueue(chunk: owned<uint8[]>): void;
         close(): void;
@@ -36,18 +36,18 @@
         readonly value: uint8[] | null;
     }
 
-    export class ReadableStreamDefaultReader implements Copyable {
-        constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Shared<StreamLifetime> | null>);
+    export class ReadableStreamDefaultReader implements Clone {
+        constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Rc<StreamLifetime> | null>);
         read(): Task<ReadableStreamReadResult>;
         cancel(reason: string): Task<void>;
         releaseLock(): void;
         closed(): Task<void>;
     }
 
-    export class ReadableStream implements Copyable {
+    export class ReadableStream implements Clone {
         constructor(handle: NativeReadableStream);
         constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>);
-        constructor(handle: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>);
+        constructor(handle: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>);
         constructor();
         constructor(source: owned<ReadableStreamSource>);
         constructor(source: owned<ReadableStreamSource>, strategy: StreamStrategy);
@@ -63,7 +63,7 @@
         tee(): ReadableStream[];
     }
 
-    export class WritableStreamDefaultController implements Copyable {
+    export class WritableStreamDefaultController implements Clone {
         constructor(handle: NativeWritableStreamDefaultController);
         error(message: string): void;
         signal(): AbortSignal;
@@ -76,7 +76,7 @@
         abort: ((reason: string) => Task<void>) | null;
     }
 
-    export class WritableStreamDefaultWriter implements Copyable {
+    export class WritableStreamDefaultWriter implements Clone {
         constructor(handle: NativeWritableStreamDefaultWriter);
         write(chunk: owned<uint8[]>): Task<void>;
         close(): Task<void>;
@@ -87,7 +87,7 @@
         desiredSize(): int64 | null;
     }
 
-    export class WritableStream implements Copyable {
+    export class WritableStream implements Clone {
         constructor(handle: NativeWritableStream);
         constructor();
         constructor(sink: owned<WritableStreamSink>);
@@ -99,7 +99,7 @@
         close(): Task<void>;
     }
 
-    export class TransformStreamDefaultController implements Copyable {
+    export class TransformStreamDefaultController implements Clone {
         constructor(handle: NativeTransformStreamDefaultController);
         enqueue(chunk: owned<uint8[]>): void;
         terminate(): void;
@@ -114,22 +114,22 @@
         flush: ((controller: TransformStreamDefaultController) => Task<void>) | null;
     }
 
-    export class TransformStream implements Copyable {
+    export class TransformStream implements Clone {
         constructor();
         constructor(transformer: owned<TransformStreamTransformer>);
         constructor(transformer: owned<TransformStreamTransformer>, writableStrategy: StreamStrategy, readableStrategy: StreamStrategy);
-        pipeFrom(source: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>): ReadableStream;
+        pipeFrom(source: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>): ReadableStream;
         readable(): ReadableStream;
         writable(): WritableStream;
     }
 
-    export class CompressionStream implements Copyable {
+    export class CompressionStream implements Clone {
         constructor(format: string);
         readable(): ReadableStream;
         writable(): WritableStream;
     }
 
-    export class DecompressionStream implements Copyable {
+    export class DecompressionStream implements Clone {
         constructor(format: string);
         readable(): ReadableStream;
         writable(): WritableStream;
@@ -149,7 +149,7 @@
         readonly value: string;
     }
 
-    export class Headers implements Copyable {
+    export class Headers implements Clone {
         constructor();
         constructor(pairs: Slice<HeaderPair>);
         constructor(init: Headers);
@@ -166,7 +166,7 @@
         forEach(callback: (entry: HeaderEntry) => void): void;
     }
 
-    export class Blob implements Copyable {
+    export class Blob implements Clone {
         constructor(handle: NativeBlob);
         prepare(target: mut<FetchInput<NativeBlob>>): void;
         constructor(data: Slice<uint8>, mediaType: string);
@@ -181,7 +181,7 @@
         slice(start: int64, end: int64, mediaType: string): Blob;
     }
 
-    export class File implements Copyable {
+    export class File implements Clone {
         constructor(data: Slice<uint8>, name: string, mediaType: string, lastModified: int64);
         readonly name: string;
         readonly lastModified: int64;
@@ -204,7 +204,7 @@
         readonly fileName: string | null;
     }
 
-    export class FormData implements Copyable {
+    export class FormData implements Clone {
         constructor(handle: NativeFormData);
         prepare(target: mut<FetchInput<NativeFormData>>): void;
         constructor();
@@ -248,7 +248,7 @@
         priority: string | null;
     }
 
-    export class Request implements Copyable {
+    export class Request implements Clone {
         prepare(target: mut<FetchInput<NativeRequest>>): void;
         constructor(input: string);
         constructor(input: string, init: RequestInit);

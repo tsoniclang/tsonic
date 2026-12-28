@@ -1,8 +1,8 @@
 ## js:abort
 
-`AbortController` and `AbortSignal` implement `Copyable`. Storing a
-second owner of a controller or its signal requires `copy(controller)`
-or `copy(controller.signal)`. Each owner refers to the same state.
+`AbortController` and `AbortSignal` implement `Clone`. Storing a
+second owner of a controller or its signal requires `controller.clone()`
+or `controller.signal.clone()`. Each owner refers to the same state.
 A read input borrows that state. On JavaScript the private native
 handle identifies the platform object. On Mojo the owners share the
 Tsonic state. Dropping a controller without aborting leaves any other
@@ -13,14 +13,14 @@ source disappears.
 ### Cancellation
 
 ```ts
-export class AbortController implements Copyable {
+export class AbortController implements Clone {
     constructor();
     readonly signal: AbortSignal;
     abort(this: mut<AbortController>): void;
     abort(this: mut<AbortController>, reason: string): void;
 }
 
-export class AbortSignal implements Copyable {
+export class AbortSignal implements Clone {
     constructor(handle: NativeAbortSignal);
     static abort(): AbortSignal;
     static abort(reason: string): AbortSignal;
@@ -38,7 +38,7 @@ export class AbortSignal implements Copyable {
 
 ```ts
 // src/abort/handles.ts (internal handle)
-export declare class NativeAbortSignal implements ImplicitlyCopyable {
+export declare class NativeAbortSignal implements Copy {
     private constructor();
 }
 ```

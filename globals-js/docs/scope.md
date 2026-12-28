@@ -161,7 +161,7 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
 
 ## timers.ts
 
-    export class Timer implements Copyable {
+    export class Timer implements Clone {
         constructor(handle: NativeTimer);
         cancel(): void;
         refresh(): void;
@@ -211,7 +211,7 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
 
 ## url.ts
 
-    export class URL implements Address, Copyable {
+    export class URL implements Address, Clone {
         constructor(input: string);
         constructor(input: string, base: string | null);
         static canParse(input: string): boolean;
@@ -241,12 +241,12 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
         hash(): string;
         setHash(value: string): void;
     }
-    export class URLSearchParamsEntry implements ImplicitlyCopyable {
+    export class URLSearchParamsEntry implements Copy {
         readonly name: string;
         readonly value: string;
         constructor(name: string, value: string);
     }
-    export class URLSearchParams implements Copyable {
+    export class URLSearchParams implements Clone {
         constructor();
         constructor(init: string | null);
         constructor(init: Slice<URLSearchParamsEntry>);
@@ -274,7 +274,7 @@ None. They belong to the language ([design](design.md), section 4).
 
 ## performance.ts
 
-    export class PerformanceEntry implements ImplicitlyCopyable {
+    export class PerformanceEntry implements Copy {
         readonly name: string;
         readonly entryType: string;
         readonly startTime: float64;
@@ -369,14 +369,14 @@ None. They belong to the language ([design](design.md), section 4).
         signal: AbortSignal | null;
     }
 
-    export class EventTarget implements Copyable {
+    export class EventTarget implements Clone {
         constructor();
         addEventListener(this: mut<EventTarget>, type: string, listener: owned<(event: mut<Event>) => void>): EventSubscription;
         addEventListener(this: mut<EventTarget>, type: string, listener: owned<(event: mut<Event>) => void>, options: AddEventListenerOptions): EventSubscription;
         dispatchEvent(this: mut<EventTarget>, event: mut<Event>): boolean;
     }
 
-    export class EventSubscription implements Copyable {
+    export class EventSubscription implements Clone {
         constructor(handle: SubscriptionHandle);
         close(this: mut<EventSubscription>): void;
         isClosed(): boolean;
@@ -384,14 +384,14 @@ None. They belong to the language ([design](design.md), section 4).
 
 ## abort.ts
 
-    export class AbortController implements Copyable {
+    export class AbortController implements Clone {
         constructor();
         readonly signal: AbortSignal;
         abort(this: mut<AbortController>): void;
         abort(this: mut<AbortController>, reason: string): void;
     }
 
-    export class AbortSignal implements Copyable {
+    export class AbortSignal implements Clone {
         constructor(handle: NativeAbortSignal);
         static abort(): AbortSignal;
         static abort(reason: string): AbortSignal;

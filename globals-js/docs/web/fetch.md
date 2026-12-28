@@ -1,9 +1,11 @@
 ## js:fetch
 
-`Headers`, `FormData` and `Request` implement `Copyable`. A second
-owner made with `copy` observes updates to the same state. The explicit
-`Request.clone()` operation creates a separate request. The immutable
-bytes of `Blob` and `File` can be shared with `copy`. An outstanding
+`Headers`, `FormData` and `Request` implement `Clone`. A second
+owner of a handle observes updates to the same state. For a Request,
+import `{ clone as share }` from `"lang:ownership"` and call
+`request.share()` for that operation. The declared method
+`request.clone()` creates a separate request before the body is used.
+Cloning a Blob or File can share the immutable bytes. An outstanding
 body read holds its guard while waiting for the response. It completes
 on input, cancellation or failure even if the original request owner
 has gone out of scope.
@@ -23,7 +25,7 @@ export class HeaderEntry {
     readonly value: string;
 }
 
-export class Headers implements Copyable {
+export class Headers implements Clone {
     constructor();
     constructor(pairs: Slice<HeaderPair>);
     constructor(init: Headers);
@@ -40,7 +42,7 @@ export class Headers implements Copyable {
     forEach(callback: (entry: HeaderEntry) => void): void;
 }
 
-export class Blob implements Copyable {
+export class Blob implements Clone {
     constructor(handle: NativeBlob);
     prepare(target: mut<FetchInput<NativeBlob>>): void;
     constructor(data: Slice<uint8>, mediaType: string);
@@ -55,7 +57,7 @@ export class Blob implements Copyable {
     slice(start: int64, end: int64, mediaType: string): Blob;
 }
 
-export class File implements Copyable {
+export class File implements Clone {
     constructor(data: Slice<uint8>, name: string, mediaType: string, lastModified: int64);
     readonly name: string;
     readonly lastModified: int64;
@@ -83,7 +85,7 @@ export class FormDataEntry {
     readonly fileName: string | null;
 }
 
-export class FormData implements Copyable {
+export class FormData implements Clone {
     constructor(handle: NativeFormData);
     prepare(target: mut<FetchInput<NativeFormData>>): void;
     constructor();
@@ -127,7 +129,7 @@ export class RequestInit {
     priority: string | null;
 }
 
-export class Request implements Copyable {
+export class Request implements Clone {
     prepare(target: mut<FetchInput<NativeRequest>>): void;
     constructor(input: string);
     constructor(input: string, init: RequestInit);

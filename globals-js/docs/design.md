@@ -12,8 +12,8 @@ What a library is, and which contents this one has, is in the specification of T
 - A name of the language, such as `Map`, is never declared here.
 - `Math` and `console` are classes with static functions and a private constructor. See [Math](web/math.md) for numeric constants and rest inputs.
 
-Classes naming mutable shared state implement `Copyable`. A second
-owner is visible as `copy(value)`. Ordinary inputs borrow that state.
+Classes naming mutable shared state implement `Clone`. A second
+owner is visible as `value.clone()`. Ordinary inputs borrow that state.
 Immutable values and a timer identifier for a loop registration may
 be implicitly copied. The contract describes these abilities on every
 target.
