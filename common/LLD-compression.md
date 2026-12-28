@@ -147,3 +147,9 @@ Compare with Node for stored, simple and complex codes, dictionary text,
 different modes, one-byte input, bounded output and a copy spanning
 calls. Reject incomplete final streams, bad fill, invalid prefixes,
 out-of-range context runs and missing dictionary transforms.
+
+#### Literal context indices
+
+Widen each previous byte once to uint32 before computing the context.
+Each lookup addresses one of 256 entries. Use zero for missing history.
+The stored history still consists of bytes.
