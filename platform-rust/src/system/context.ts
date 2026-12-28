@@ -1,3 +1,10 @@
+import { File } from "std::fs";
+import { Error as IoError } from "std::io";
+import { size_of, zeroed } from "std::mem";
+import { parent_id } from "std::os::unix::process";
+import { fcntl, F_GETFD, F_SETFD, FD_CLOEXEC, getsockopt, SOL_SOCKET, SO_TYPE, SOCK_STREAM, SO_PEERCRED, ucred, SOL_LOCAL, LOCAL_PEERPID, sockaddr_storage, getpeername, AF_UNIX } from "libc";
+import { Endpoint } from "../io";
+import { linux } from "./host";
 import { current_dir, vars_os } from "std::env";
 
 export function workingFolder(): string {
@@ -17,4 +24,35 @@ export function environment(): string[] {
         entries.add(name + "=" + text);
     }
     return move(entries);
+}
+
+function peer(fd: int32): int32 | null {
+    let address = unsafe(() => zeroed<sockaddr_storage>());
+    let size = uint32(size_of<sockaddr_storage>());
+    if (unsafe(() => getpeername(fd, address, size)) < 0 || size < 2 || int32(address.ss_family) !== AF_UNIX) return null;
+    let kind: int32 = 0;
+    let length = uint32(size_of<int32>());
+    if (unsafe(() => getsockopt(fd, SOL_SOCKET, SO_TYPE, kind, length)) < 0) return null;
+    if (length !== uint32(size_of<int32>()) || kind !== SOCK_STREAM) return null;
+    if (linux()) {
+        let credentials = unsafe(() => zeroed<ucred>());
+        let count = uint32(size_of<ucred>());
+        if (unsafe(() => getsockopt(fd, SOL_SOCKET, SO_PEERCRED, credentials, count)) < 0) return null;
+        if (count !== uint32(size_of<ucred>())) return null;
+        return credentials.pid;
+    } else {
+        let pid: int32 = 0;
+        if (unsafe(() => getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, pid, length)) < 0) return null;
+        if (length !== uint32(size_of<int32>())) return null;
+        return pid;
+    }
+}
+
+export function adoptParent(parent: int32, fd: int32): Endpoint | null {
+    if (fd < 3 || parent < 1 || int32(parent_id()) !== parent) return null;
+    const flags = unsafe(() => fcntl(fd, F_GETFD));
+    if (flags < 0 || (flags & FD_CLOEXEC) !== 0) return null;
+    if (peer(fd) !== parent || int32(parent_id()) !== parent) return null;
+    if (unsafe(() => fcntl(fd, F_SETFD, flags | FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+    return new Endpoint(unsafe(() => File.from_raw_fd(fd)));
 }
