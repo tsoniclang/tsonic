@@ -430,7 +430,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `split` | split, separated join and text replacement | text, needle, list, fault |
 | `position` | source-relative Position and search | text, needle, list, fault |
 | `pattern`, `pattern_steps`, `pattern_search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
-| `pattern_matches` | the sequence of findAll | pattern, task, sequence |
+| `pattern_matches` | the match cursor of findAll | pattern, sequence |
 | `pattern_create` | `new RegExp` | `pattern`, `pattern_reader` |
 | `pattern_reader` | This backend compiles the shared pattern reader into the only added file, `pattern_reader.rs`. The build and archive checker use the same pure function `stagedRoot` in `scripts/pattern-reader.mjs` to derive the exact staged `lib.rs` from its source. All other Rust sources and `Cargo.toml` stay byte-identical. | the crate itself |
 | `block` | one allocation with a stable payload address | releases, steps |
@@ -445,7 +445,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `map` | Map, Set and live entry iterators | fault, place, list, releases, steps |
 | `task` | task frame, first poll, delivery, wait and close | turns, releases, fault |
 | `sequence` | producer frames, request and item handoff, AsyncSequence | task, releases |
-| `traversal` | direct, erased and unopened synchronous producers | sequence, task |
+| `traversal` | direct traversals, unopened inputs and per-request cursors | sequence, task |
 | `turns` | thread loop, ready queue, outstanding work and shutdown | inbox, poller, times, events |
 | `inbox` | cross-thread wake queue | poller |
 | `poller` | readiness on Linux and macOS | turns, fault |

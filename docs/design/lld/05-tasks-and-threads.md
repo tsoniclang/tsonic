@@ -176,7 +176,7 @@ Read part 24 §7 once per loop form. `Frames.walk(body, loop, running)` permits 
 Emit the consumer body once. One traversal operation on the sequence runs the unopened producer or uses requests for the remainder of a begun one. A synchronous sequence passed as a value owns its inputs once. Its unopened form can offer two entries of one producer.
 
 - `run(consumer)` takes the inputs and lends each round a callback for the duration of the traversal. Use a borrowed `dyn FnMut` at an erased boundary. Keep the consumer transfer in its caller. Only the choice to continue or break crosses the boundary. When closing without opening, run Start.closed without delivering an item.
-- `start()` moves the same inputs into the pinned frame for individual requests. A first next or a waiting round takes this entry. A sequence that has begun always continues at the current request position, even in a consuming loop. Never restart it. Keep a close result until its RunEnd, as above.
+- `start()` moves the same inputs into the continuation for individual requests. A first next or a waiting round takes this entry. A sequence that has begun always continues at the current request position, even in a consuming loop. Never restart it. Keep a close result until its RunEnd, as above.
 
 Use `Frames.traversal(body, call, running)` for a known maker with uniform Rust holders. A grant in the request form also works in run. A grant only in run changes how the same Call is written in each entry. For example, `yield* branch(n - 1)` takes a concrete input record in run and an independent sequence in the request form. A running traversal confers no right to store a frame. Only `Frames.inside` permits placing a request future and its item cell in the caller. Otherwise pin independently. Poll only on request.
 
@@ -186,9 +186,21 @@ Inside run, only `Frames.relay(body, loop)` identifies a direct forwarding Yield
 
 Exercise a moved parameter, destructured field, delegated and recursive producers, an already requested sequence, a changed item and a failing inner close on break. Check that each input is consumed or closed once. Compare every form with the ordered results and costs in part 8.
 
+### Stored requests
+
+The ordinary representation of a synchronous source with its own position is a cursor. Its step takes a mutable borrow and returns a result with an optional item. Close consumes the cursor and returns the close result. Store a heterogeneous cursor once as a boxed trait object in the sequence. Keep ownership through a move, advance once per request, and take the obligation before close. Exhaustion or failed completion consumes the cursor without closing a second time. A dropped live handle enters close once and reports an unhandled close failure.
+
+For `findAll` keep the compiled pattern, the retained source and the next byte position. Match on demand. After an empty match advance by one Unicode scalar or stop at the end. A native iterator owns the iterator and its declared close adapter. Convert the item on a successful next, with immediate transfer. Neither source needs a future, item slot or callback per result.
+
+A generated producer with distinct suspension points carries its current state and the live data required by that state. For a synchronous stored body use typed state and saved selections. Reconstruct a reference from its saved field, tag or position only where the checked lifetime permits. For a real suspension that needs a Rust future use the request protocol below. Prefer the direct traversal above whenever granted. Never store an address into the producer.
+
 ## 8. Async sequences
 
 Use the same gate and single outstanding request. The waiting variant of Produce returns a future owning the producer. Poll on the caller's thread. Only on Item give the producer back to its source slot. A subsequent wait in the loop body retains the restored producer if listed in Frame.live. A close before delivery takes the outstanding request instead. There is no prefetch or queued second next.
+
+For an individual request that suspends, use the Rust future as the typed continuation. On a contained path declare the item Cell before the local pinned Option. Lend the Cell to the producer for the frame lifetime, independently of the shorter borrow of the slot during a request. Pin the frame in its caller. For stored, recursive or handed-on futures use `Pin<Box<dyn Future>>` in the sole handle. The producer and that handle share one `Rc<Cell<Option<T>>>` on the owning thread. There is no additional allocation per item. Only an independently owned frame may erase the concrete type without a caller lifetime. Keep a borrowed frame within its proved scope.
+
+At Yield, fill the empty slot before suspending. Transfer by taking its content exactly once. Close enters via the close context at Start, a pending child or the paused Yield. Only a still-present item needs its end. Invalidate the request before destroying a completed frame and preserve the last failure. No constructor requires an unsafe call to install storage.
 
 ## 9. Results from outside
 
@@ -199,6 +211,8 @@ Native tasks can wrap futures with wait and close adapters. These functions show
 
     // names.ts:    export declare function lookup(name: string): Task<string[]>;
     pub async fn lookup(name: Text) -> Result<Vec<Text>, std::io::Error> { wait::work(move || addresses(&name))?.await }
+
+Keep a native future at a stable position with `pin!` in the surrounding wait. Borrow it through `as_mut` for polls and the close callback. Keep an unwind guard alive through destruction of the native value, including before its first poll. No projection through a raw address is required.
 
 Use part 6's panic guard and provider loans. Close a native future or iterator by dropping it in place under the guard. This is infallible. Use the provider’s immediate close operation first where it has other work or an error to deliver. Include unopened producers. Capture a provider error's text only on delivery under part 0, Foreign results.
 

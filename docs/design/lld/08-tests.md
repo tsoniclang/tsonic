@@ -31,6 +31,8 @@ Check direct methods for list count, pop and emptying storage against a client, 
 
 For retained text test nested non-ASCII ranges, empty and full ranges, comparison with a different allocation, sharing across a thread and detaching the selected prefix. Check the wide bound decision without allocating a huge string. Check invalid bytes at entry, repeated growth and the size of an optional text. Compare the bytes of the backing before and after split, trim and match group selection.
 
+Exercise the cursor with a match at an empty boundary and a native iterator. Check unopened close, a moved remainder after one item, early exit, exhaustion, exactly one adapter call on close and no call on ordinary completion. Exercise contained and stored suspension with close before the first item, before a claim, after a claim and while a child waits. Preserve the last error in delivery order. Inspect generated local and stored constructors for explicit lifetimes and safe calls.
+
 ## 1. Files
 
 | File | Owns | Excludes |
