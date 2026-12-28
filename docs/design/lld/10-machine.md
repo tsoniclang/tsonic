@@ -2,8 +2,10 @@
 
 This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/e617eca3a/spec/current/lld/program/writers.md),
 part 26 and the platform inventory in library surface section 8.
-During SA the closed fixture supplies a carrier. S7 supplies the same row
-through program.types.carrier(id). Neither a class name nor a method name
+Read program.types.carrier(id) for both the closed type and the machine
+target. Use the returned kind and element for representation and operations.
+The fixture interns its types in the same shared table and uses the same
+query. Neither a class name nor a method name
 selects an instruction. A Call owns its ordered arguments, result and
 failure edge. Read its MachineTarget once. Check the shared shape and
 word predicates before writing. Reject an absent required row.
