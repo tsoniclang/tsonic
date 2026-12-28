@@ -1,3 +1,4 @@
+import { inlineDeclarations } from "./statements.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,12 +6,21 @@ import { fileURLToPath } from "node:url";
 const declared = [["concat", ["a: string", "b: string"]], ["decimal", ["value: uint32"]],
     ["binaryDigits", ["high: uint32", "low: uint32", "single: boolean"]], ["integerDigits", ["high: uint32", "low: uint32", "signed: boolean"]]];
 
+function formatContract(seed) {
+    const input = { normalWrite: "None", failureWrite: "None", retained: false, callback: "Never", condition: "None", obligation: null };
+    let text = seed ? 'import type { uint32 } from "tsonic/core";\n' : "";
+    const operations = [];
+    for (const [name, inputs] of declared) {
+        operations.push({ start: text.length, parameters: inputs.map(() => input), failure: "MayFail",
+            affinity: "Independent", reentrant: false, obligation: null });
+        text += "export declare function " + name + "(" + inputs.join(", ") + "): string;\n";
+    }
+    return { source: "src/platform/format.ts", text, operations, revision: "javascript-format-1" };
+}
+
 export function formats(seed = false) {
-    const header = seed ? 'import type { uint32 } from "tsonic/core";\n' : "";
-    const text = declared.map(([name, inputs]) => "export declare function " + name + "(" + inputs.join(", ") + "): string;\n").join("");
-    const rules = Object.fromEntries(declared.map(([name, inputs]) => [name,
-        { fails: true, reenters: false, thread: "any", requires: "nothing", inputs: inputs.map(() => ({ escapes: "no" })) }]));
-    return { source: "src/platform/format.ts", text: header + text, rules };
+    const contract = formatContract(seed);
+    return seed ? { source: contract.source, text: contract.text } : inlineDeclarations(contract);
 }
 
 // Package sources compiled by the current compiler, independent of the output target.
@@ -44,11 +54,12 @@ export async function targetSources(root, add, map, external = formats()) {
 
 // The released API locates an operation by its start in the selected declaration text.
 export function targetInputs(root, seed = true) {
-    const { source, text, rules } = formats(seed);
-    const input = { normalWrite: "None", failureWrite: "None", retained: false, callback: "Never", condition: "None", obligation: null };
-    const operations = [...text.matchAll(/^export declare function (\w+)/gm)].map(({ index, 1: name }) => ({
-        start: index, parameters: rules[name].inputs.map(() => input), failure: "MayFail", affinity: "Independent", reentrant: false, obligation: null,
-    }));
-    const format = { source, text, operations, revision: "javascript-format-1" };
+    const format = formatContract(seed);
+    if (!seed) {
+        format.text = inlineDeclarations(format).text;
+        for (const [i, [name]] of declared.entries()) {
+            format.operations[i].start = format.text.indexOf("export declare function " + name + "(");
+        }
+    }
     return { extend: (add, map) => targetSources(root, add, map, format), contracts: [format] };
 }

@@ -154,6 +154,31 @@ export function namedOf(prefix, text, operations) {
     });
 }
 
+// Convert the catalog's ordered input rows at the declaration that owns them.
+// The current compiler receives exactly this text, with no second facts input.
+function literal(value) {
+    if (Array.isArray(value)) return "[" + value.map(literal).join(", ") + "]";
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    return "{ " + Object.entries(value).map(([key, item]) => key + ": " + literal(item)).join(", ") + " }";
+}
+
+export function inlineDeclarations(module) {
+    const { source, text, operations } = module;
+    const { named } = namesOf(module);
+    let output = 'import { attr, native } from "lang:attributes";\n';
+    let start = 0;
+    for (const [i, operation] of operations.entries()) {
+        const { inputs, ...whole } = named[i].facts;
+        const parameters = declarationAt(text, operation.start).inputs;
+        const fields = parameters.map(({ name }, index) => name + ": native(" + literal(inputs[index]) + ")");
+        output += text.slice(start, operation.start) + "attr(native(" + literal(whole) + ")";
+        if (fields.length) output += ", { " + fields.join(", ") + " }";
+        output += ");\n";
+        start = operation.start;
+    }
+    return { source, text: output + text.slice(start) };
+}
+
 // The same for a module in the files of 0.2.0: the names with facts, and the text for which these were written. An id is the
 // source and the name.
 export function namesOf({ source, text, operations }) {

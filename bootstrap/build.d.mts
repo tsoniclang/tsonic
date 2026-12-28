@@ -27,8 +27,11 @@ export interface Inputs {
 interface Format {
     source: string;
     text: string;
-    rules: Record<string, { inputs: { escapes: "no" }[] }>;
 }
+export function portable(): Promise<{
+    spec: { packageInstance: string; sources: string[]; roots: string[]; modules: Format[] };
+    files: { path: string; bytes: Uint8Array }[];
+}>;
 export function formats(seed?: boolean): Format;
 export function selfBuildSources(encoding: "utf8" | "utf16"): Promise<Map<string, string>>;
 export function targetSources(root: string | URL, add: (path: string, bytes: Uint8Array, external: Format | null) => void,

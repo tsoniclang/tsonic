@@ -35,15 +35,16 @@ test("the declarations for the released compiler and for the new one say the sam
 
 test("target format operations use the offsets of the selected header", () => {
     for (const seed of [true, false]) {
-        const { text, rules } = formats(seed);
-        assert.equal(text.startsWith("import "), seed);
+        const { text } = formats(seed);
+        assert.equal(text.includes('from "tsonic/core"'), seed);
+        assert.equal(text.includes('from "lang:attributes"'), !seed);
+        const functions = [["concat", 2], ["decimal", 1], ["binaryDigits", 3], ["integerDigits", 3]];
         const [format] = targetInputs(".", seed).contracts;
         assert.equal(format.text, text);
-        assert.deepEqual(Object.keys(rules), ["concat", "decimal", "binaryDigits", "integerDigits"]);
         assert.equal(format.operations.length, 4);
-        for (const [i, name] of Object.keys(rules).entries()) {
+        for (const [i, [name, arity]] of functions.entries()) {
             assert.equal(format.operations[i].start, text.indexOf("export declare function " + name + "("));
-            assert.equal(format.operations[i].parameters.length, rules[name].inputs.length);
+            assert.equal(format.operations[i].parameters.length, arity);
         }
     }
 });
@@ -95,6 +96,8 @@ async function checkHost(files) {
     for (const [path, source] of files) {
         api.addModule(project, "test", path, Buffer.from(source.replaceAll('"@platform/', '"../../../frontend/platform/')));
     }
+    api.beginAutoImports(project, "test", "tsonic.json", 0, 10);
+    api.useAmbient(project, "test", "lang:all", "tsonic.json", 0, 10);
     api.addRoot(project, "test", "test.ts");
     const checked = api.checkSource(project);
     assert.deepEqual([...checked.diagnostics].map(row => [row.code, row.site.module, row.site.line, row.site.column]), []);

@@ -1,5 +1,4 @@
-// Writes the frontend for a rebuild without this repository: its sources, and in project.json the modules with functions
-// without a body. Each of these has its text and the rules of its functions by their names, as in a `<name>.rules.json`.
+// Write the compiler sources and the same inline platform modules for a standalone build.
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { portable } from "../bootstrap/project.mjs";

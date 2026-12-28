@@ -2,7 +2,7 @@ import { catalog } from "./catalog.mjs";
 import { readFile } from "node:fs/promises";
 import { sources } from "./sources.mjs";
 import { declarations } from "./declarations.mjs";
-import { namesOf } from "./statements.mjs";
+import { inlineDeclarations } from "./statements.mjs";
 
 // All semantic inputs are ordinary library roots. The adapter only supplies
 // paths, bytes, bindings and the caller's limits, in stable root order.
@@ -23,12 +23,13 @@ export async function frontend(read = path => readFile(new URL("../src/" + path,
     return { spec, files };
 }
 
-// The frontend for a compiler that knows the names of the language. Each module with functions without a body has its text and
-// the rules of its functions by their names, as in a `<name>.rules.json`.
+// The portable compiler reads native declarations from the same bytes as any library.
 export async function portable() {
     const { files, spec } = await frontend(undefined, undefined, false);
-    const modules = spec.modules.map(row => ({ source: row.source, text: row.text, rules: Object.fromEntries(namesOf(row).named.map(({ name, facts }) => [name, facts])) }));
-    return { files, spec: { ...spec, modules } };
+    const modules = spec.modules.map(inlineDeclarations);
+    const declarations = new Map(modules.map(row => [row.source, Buffer.from(row.text)]));
+    const sources = files.map(({ path, bytes }) => ({ path, bytes: declarations.get(path) ?? bytes }));
+    return { files: sources, spec: { ...spec, modules } };
 }
 
 export function contract(api, key, external) {

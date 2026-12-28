@@ -1,21 +1,34 @@
 import * as host from "@tsonic/host";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { frontend } from "../../../bootstrap/project.mjs";
+import { portable } from "../../../bootstrap/project.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { limits } from "../../cases/read.mjs";
-import { namesOf } from "../../../bootstrap/statements.mjs";
+import { formats } from "../../../bootstrap/target-sources.mjs";
 
 const instance = "@tsonic/host";
 
+test("portable platform text is the complete input, including target formatting", async () => {
+    const { files, spec } = await portable();
+    for (const row of [...spec.modules, formats()]) {
+        assert.deepEqual(Object.keys(row).sort(), ["source", "text"]);
+        assert.match(row.text, /attr\(native\(/);
+        assert.equal(row.text.match(/^attr\(native\(/gm).length, row.text.match(/^export declare function /gm).length);
+    }
+    for (const row of spec.modules) assert.equal(files.find(file => file.path === row.source).bytes.toString(), row.text);
+    assert.doesNotMatch(formats(true).text, /attr\(/);
+});
+
 // The sources with the names of the language as a project. `edit` changes the text of a file.
 async function own(edit = (path, text) => text) {
-    const { files, spec } = await frontend(undefined, undefined, false);
+    const { files, spec } = await portable();
     assert.equal(files.some(({ bytes }) => /from "tsonic\//.test(bytes.toString())), false);
     for (const file of files) file.bytes = Buffer.from(edit(file.path, file.bytes.toString()));
-    const modules = files.map(({ path, bytes, external }) =>
-        ({ instance, module: path, logical: path, path, bytes, ...external ? namesOf(external) : {} }));
-    const project = { modules, roots: spec.roots.map(path => [instance, path]), library: true, maps: [], limits };
+    const modules = files.map(({ path, bytes }) =>
+        ({ instance, module: path, logical: path, path, bytes }));
+    const project = { modules, roots: spec.roots.map(path => [instance, path]), library: true, maps: [], limits,
+        ambients: ["lang:defaults", "lang:classes", "lang:capabilities", "lang:text"].map(specifier =>
+            ({instance, specifier, path: "tsonic.json", start: 0, end: 1})) };
     return { roots: spec.roots, result: host.checkSource(build(host, project)) };
 }
 
