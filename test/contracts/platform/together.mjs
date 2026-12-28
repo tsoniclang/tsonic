@@ -2,6 +2,7 @@ import { tags } from "./tags.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { dlopen } from "node:ffi";
+import { Worker, isMainThread, workerData } from "node:worker_threads";
 import { closeSync, fstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { symbols, verify } from "../../../host/scripts/archive.mjs";
@@ -74,6 +75,35 @@ function claim(handle, names, ticket) {
     assert.equal(take(slot, turn, output, size), 3);
     assert.equal(handle.functions[names.release](slot, turn), 3);
     return output;
+}
+
+function onWorker() {
+    const { location, path } = workerData;
+    const { names } = library(location, "../../../service/producer/package.json");
+    using host = open(workerData.file, names, [
+        ...descriptorEntries, ["process", "identityNumber", ["uint8", "uint8", ...span]]
+    ]);
+    const identity = host.functions[names.entry(["process", "identityNumber"])];
+    const reply = Buffer.alloc(24);
+    for (const [user, effective, value] of [
+        [1, 0, process.getuid()], [1, 1, process.geteuid()],
+        [0, 0, process.getgid()], [0, 1, process.getegid()]
+    ]) {
+        assert.equal(identity(user, effective, reply, 24n), 0);
+        assert.equal(reply.readUInt32LE(), value);
+    }
+    checkDescriptors(host, names, ticket => claim(host, names, ticket), path);
+}
+
+async function anotherThread(file, path) {
+    const worker = new Worker(new URL(import.meta.url), {
+        workerData: { file, path, location: process.argv[2] }
+    });
+    const code = await new Promise((resolve, reject) => {
+        worker.once("error", reject);
+        worker.once("exit", resolve);
+    });
+    assert.equal(code, 0);
 }
 
 function clocks(now) {
@@ -195,6 +225,7 @@ const withDirectory = flags.includes("--with-directory");
 const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
 const withMode = flags.includes("--with-mode");
+const withWorker = flags.includes("--with-worker");
 const withProcess = flags.includes("--with-process");
 const withWatch = flags.includes("--with-watch");
 const withChildren = flags.includes("--with-children");
@@ -202,21 +233,30 @@ const withNetwork = flags.includes("--with-network") || withWatch || withChildre
 const withOS = flags.includes("--with-os");
 const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
 const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
-options.push("--with-watch", "--with-os", "--with-children", "--with-mode");
-if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
-    throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
+options.push("--with-watch", "--with-os", "--with-children", "--with-mode", "--with-worker");
+if (!isMainThread) {
+    onWorker();
+} else {
+    await run();
 }
-const platform = library(process.argv[2], "../../../service/producer/package.json");
-if (withEndpoints) checkReaders(process.argv[2], withNetwork);
-const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
-const linked = link(platform, outside, process.argv[4]);
-const problems = [];
-for (const [file, label] of [[linked, "static"], [null, "dynamic"]]) {
-    try {
-        together(platform, outside, file, join(process.argv[4], label + "-file"));
-    } catch (error) {
-        problems.push(new Error(label + " failed", { cause: error }));
+
+async function run() {
+    if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
+        throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
     }
+    const platform = library(process.argv[2], "../../../service/producer/package.json");
+    if (withEndpoints) checkReaders(process.argv[2], withNetwork);
+    const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
+    const linked = link(platform, outside, process.argv[4]);
+    const problems = [];
+    for (const [file, label] of [[linked, "static"], [null, "dynamic"]]) {
+        try {
+            together(platform, outside, file, join(process.argv[4], label + "-file"));
+            if (withWorker) await anotherThread(file ?? platform.shared, join(process.argv[4], label + "-worker"));
+        } catch (error) {
+            problems.push(new Error(label + " failed", { cause: error }));
+        }
+    }
+    if (problems.length) throw new AggregateError(problems, "Platform contracts failed");
+    console.log("Both archives and both companions passed on", system, process.arch);
 }
-if (problems.length) throw new AggregateError(problems, "Platform contracts failed");
-console.log("Both archives and both companions passed on", system, process.arch);
