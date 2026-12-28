@@ -24,6 +24,7 @@ handing a named owner to a new owner.
 | `Iterator` | `[operators.iterate]` makes a cursor. `[operators.next]` advances it. |
 | `match` | Use `switch` with a type test such as `case is<Book>:`. |
 | `RefCell<T>` | Use `Cell<T>` for local replacement or `Mutex<T>` for a guarded change. |
+| `impl Fn() + 'static` | `origins<() => string, never>` promises that the returned function holds no loans. Rust permits borrows of static data here. |
 | `async fn` | An `async` call starts its `Task` immediately. Use `await` to get the result. |
 
 ## Return a borrow
