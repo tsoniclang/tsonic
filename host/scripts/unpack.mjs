@@ -121,7 +121,7 @@ export function decodeResult(type, context) {
 }
 
 export function typesOf(rows) {
-    const records = new Map(), bits = new Set();
+    const records = new Map(), bits = new Set(), handles = new Set();
     function visit(type) {
         if (type.kind === "union") {
             const members = type.cases.map(({ value }) => {
@@ -140,11 +140,12 @@ export function typesOf(rows) {
             records.set(type.label, alias);
         }
         if (type.item) visit(type.item);
+        if (type.kind === "resource") handles.add(type.label);
         if (type.kind.startsWith("float")) bits.add(type.kind.slice(5));
     }
     for (const [, row] of rows) {
         visit(row.result);
         for (const input of row.inputs) visit(input);
     }
-    return { aliases: [...records.values()], bits };
+    return { aliases: [...records.values()], bits, handles };
 }

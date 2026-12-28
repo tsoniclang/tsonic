@@ -14,7 +14,7 @@ export const options = {
     ...authorSettings(["linux", "macos"]), identity: pkg.name, version: pkg.version, instance: "project"
 };
 
-function example() {
+function example(extra = {}) {
     const project = api.createProject(false);
     api.limitSource(project, 50, 1000000, 200000, 100);
     api.limitAnalysis(project, 1000, 3000000, 1000);
@@ -23,6 +23,10 @@ function example() {
         const path = file.slice(4);
         api.addModule(project, options.instance, path, readFileSync(new URL(file, outside)));
         api.addRoot(project, options.instance, path);
+    }
+    for (const [file, text] of Object.entries(extra)) {
+        api.addModule(project, options.instance, file, Buffer.from(text));
+        api.addRoot(project, options.instance, file);
     }
     api.addModule(project, source.instance, source.module, readFileSync(new URL("../../../common/src/failure.ts", outside)));
     api.addProvider(project, source.instance, source.module);
@@ -50,11 +54,11 @@ function detached(program, operations) {
     return JSON.parse(JSON.stringify({ operations, shapes, failurePlan, aliases }));
 }
 
-function emit(program, operations) {
+function emit(program, operations, extra = {}) {
     const opts = api.createOptions();
     api.selectReport(opts, source.instance, source.module, source.factory);
     for (const [i, row] of operations.entries()) {
-        const names = settings.targets.rust.exports["src/" + row.module];
+        const names = settings.targets.rust.exports["src/" + row.module] ?? extra[row.module];
         if (row.instance === options.instance && names?.includes(row.name)) api.selectEntry(opts, i);
     }
     const result = api.emitRust(program, opts);
@@ -83,3 +87,33 @@ const broken = structuredClone(graph);
 broken.shapes = broken.shapes.filter(row => row.id !== graph.failurePlan.detail);
 assert.throws(() => generateDetached(broken, command, options), /missing checked shape/);
 assert.equal(api.checkedFailure(program, source.instance, source.module, "different"), null);
+
+function checkPrivatePaths() {
+    const program = example({
+        "wire/reader.ts": "export function narrow(x: float32): float32 { return x; }",
+        "wire1.ts": "export function wide(x: float64): float64 { return x; }"
+    });
+    const rows = api.checkedOperations(program);
+    const { manifest } = emit(program, rows, { "wire/reader.ts": ["narrow"], "wire1.ts": ["wide"] });
+    const { shared, facts } = generateHost(program, manifest, { ...options, failure: source });
+    const { internal } = JSON.parse(shared.get("tsonic.json"));
+    const expected = [...shared.keys()].filter(path => path.startsWith("src/wire2/") && path.endsWith(".ts") &&
+        !path.endsWith(".mojo.ts") && !path.endsWith(".csharp.ts")).map(path => path.slice(4, -3)).sort();
+    assert.deepEqual(internal, expected);
+    assert(internal.includes("wire2/reader") && internal.includes("wire2/handles") && internal.includes("wire2/bits"));
+    assert(facts.bindings.every(binding => internal.includes(binding.module.slice(4, -3))));
+    assert(internal.includes(facts.restore.module.slice(4, -3)));
+    const entry = shared.get("src/wire/reader.ts");
+    assert.match(entry, /export function narrow/);
+    assert.match(entry, /from "\.\.\/wire2\/bits"/);
+    assert.match(shared.get("src/wire1.ts"), /export function wide/);
+    assert.doesNotMatch(shared.get("src/items.ts"), /handles|Credit/);
+    assert.match(shared.get("src/credits.ts"), /export \{ Credit \} from "\.\/wire2\/handles"/);
+    const types = shared.get("src/wire2/bits.ts").trim().split("\n");
+    assert.equal(types.length, 4);
+    for (const target of options.consumers) {
+        const implementation = shared.get("src/wire2/bits." + target + ".ts");
+        for (const line of types) assert(implementation.includes(line.replace("declare ", "").slice(0, -1) + " {"));
+    }
+}
+checkPrivatePaths();

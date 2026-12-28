@@ -59,14 +59,15 @@ function add(files, module, rows, archive) {
 
 export function project(files, rows, info, options) {
     const { archives, symbols: { take, release } } = options;
+    const directory = "src/" + options.support + "/";
     const calls = rows.map(operation);
     const ticket = [word("slot"), word("turn")];
     const takeRow = projection("take", take, [...ticket, ...output()], { 0: "capacity", 3: 0, 4: 0 });
     const releaseRow = projection("release", release, ticket, {});
     const tickets = [takeRow, releaseRow];
     if (rows.some(row => row.result.owners)) tickets.push(projection("finish", options.symbols.finish, ticket, {}));
-    const groups = new Map([["src/wire/tickets", tickets]]);
-    for (let i = 0; i < calls.length; i += 12) groups.set("src/wire/group" + i / 12, calls.slice(i, i + 12));
+    const groups = new Map([[directory + "tickets", tickets]]);
+    for (let i = 0; i < calls.length; i += 12) groups.set(directory + "group" + i / 12, calls.slice(i, i + 12));
     const bindings = [];
     for (const [module, group] of groups) {
         add(files, module, group, options.archiveKey);
@@ -79,8 +80,8 @@ export function project(files, rows, info, options) {
     };
     const stop = { name: "stop", runtime: "failure.damaged", result: "never", fails: false, reenters: false,
         inputs: [word("message", "string")] };
-    add(files, "src/wire/failure", info ? [restore, stop] : [stop]);
+    add(files, directory + "failure", info ? [restore, stop] : [stop]);
     const facts = { archives, bindings,
-        restore: info === null ? null : { module: "src/wire/failure.ts", ...restore, kinds: info.names, absent: 0xffffffff } };
+        restore: info === null ? null : { module: directory + "failure.ts", ...restore, kinds: info.names, absent: 0xffffffff } };
     return facts;
 }

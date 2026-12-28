@@ -217,7 +217,7 @@ function reader(row, index, context) {
     ].join("\n");
 }
 
-function moduleText(rows, wire, files, resources) {
+function moduleText(rows, wire, resources, support) {
     const imports = new Map([
         ["fixed", ["padding", "flag", "unsigned", "signed"]],
         ["response", ["unexpected", "response"]], ["failure", ["stop"]]
@@ -225,8 +225,10 @@ function moduleText(rows, wire, files, resources) {
     const methods = [];
     if (rows.some(([, row]) => row.result.owners)) imports.get("response").push("takePayload", "discard", "commit");
     const module = rows[0][1].parts.join(".");
-    if (resources.length) {
-        const names = resources.map(item => item.label);
+    const { aliases, bits, handles } = typesOf(rows);
+    for (const width of bits) support.bits.add(width);
+    if (handles.size) {
+        const names = [...handles];
         if (rows.some(([, row]) => row.result.owners)) {
             for (const name of names) methods.push([
                 "function decode" + name + "(reader: mut<Reader>): " + name + " {",
@@ -248,7 +250,6 @@ function moduleText(rows, wire, files, resources) {
         if (own.length) methods.push('export { ' + own.join(", ") + ' } from "' + wire + 'handles";');
     }
     const context = { index: 0, helpers: [], generated: new Map() };
-    const { aliases, bits } = typesOf(rows);
     imports.set("reader", ["Reader"]);
     if (bits.size) imports.set("bits", [...bits].flatMap(n => ["floatOf" + n, "bitsOf" + n]));
     for (const [index, row] of rows) {
@@ -258,7 +259,7 @@ function moduleText(rows, wire, files, resources) {
         methods.push(reader(row, index, context));
     }
     if (context.writer) {
-        files.set("src/wire/writer.ts", writer);
+        support.writer = true;
         imports.set("writer", ["putWord", "putBytes"]);
     }
     const header = [...imports].map(([name, bindings]) =>
@@ -266,14 +267,16 @@ function moduleText(rows, wire, files, resources) {
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }
 
-export function readers(files, operations, info, resources) {
-    if (resources.length) files.set("src/wire/handles.ts", resources.map(tokenClass).join("\n"));
-    files.set("src/wire/fixed.ts", fixed);
+export function readers(files, operations, info, resources, folder) {
+    const support = { bits: new Set(), writer: false };
+    const directory = "src/" + folder + "/";
+    if (resources.length) files.set(directory + "handles.ts", resources.map(tokenClass).join("\n"));
+    files.set(directory + "fixed.ts", fixed);
 
-    files.set("src/wire/reader.ts", cursor);
+    files.set(directory + "reader.ts", cursor);
     const response = ticketReader(info, operations.some(row => row.result.owners));
-    files.set("src/wire/response.ts", response);
-    if (info) files.set("src/wire/report.ts", report(info));
+    files.set(directory + "response.ts", response);
+    if (info) files.set(directory + "report.ts", report(info));
     const modules = new Map();
     for (const [index, row] of operations.entries()) {
         const path = row.parts.join("/");
@@ -282,7 +285,9 @@ export function readers(files, operations, info, resources) {
     }
     for (const [path, rows] of modules) {
         const depth = path.split("/").length - 1;
-        const wire = (depth ? "../".repeat(depth) : "./") + "wire/";
-        files.set("src/" + path + ".ts", moduleText(rows, wire, files, resources));
+        const wire = (depth ? "../".repeat(depth) : "./") + folder + "/";
+        files.set("src/" + path + ".ts", moduleText(rows, wire, resources, support));
     }
+    if (support.writer) files.set(directory + "writer.ts", writer);
+    return support.bits;
 }

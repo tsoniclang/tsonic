@@ -5,19 +5,28 @@ import { failureLayout } from "./failure.mjs";
 import { project } from "./projection.mjs";
 import { readers } from "./reader.mjs";
 import { rust } from "./rust.mjs";
-import { typesOf } from "./unpack.mjs";
+
+function supportDirectory(rows) {
+    const selected = new Set(rows.map(row => row.parts[0].toLowerCase()));
+    let folder = "wire";
+    for (let suffix = 1; selected.has(folder); suffix++) folder = "wire" + suffix;
+    return folder;
+}
 
 function bitConversions(widths, target) {
     const csharp = target === "csharp";
-    const lines = [csharp ? 'import { BitConverter } from "System";' : 'import { bitcast } from "std.memory";'];
+    const lines = [];
+    if (target) lines.push(csharp ? 'import { BitConverter } from "System";' : 'import { bitcast } from "std.memory";');
+    function emit(signature, cast) {
+        if (!target) lines.push("export declare function " + signature + ";");
+        else lines.push("", "export function " + signature + " {", "    return " + cast + "(value);", "}");
+    }
     for (const bits of widths) {
         const from = bits === "32" ? "UInt32BitsToSingle" : "UInt64BitsToDouble";
         const to = bits === "32" ? "SingleToUInt32Bits" : "DoubleToUInt64Bits";
         const cast = (kind, method) => csharp ? "BitConverter." + method : "bitcast<" + kind + bits + ">";
-        lines.push("", "export function floatOf" + bits + "(value: uint" + bits + "): float" + bits + " {",
-            "    return " + cast("float", from) + "(value);", "}",
-            "", "export function bitsOf" + bits + "(value: float" + bits + "): uint" + bits + " {",
-            "    return " + cast("uint", to) + "(value);", "}");
+        emit("floatOf" + bits + "(value: uint" + bits + "): float" + bits, cast("float", from));
+        emit("bitsOf" + bits + "(value: float" + bits + "): uint" + bits, cast("uint", to));
     }
     return lines.join("\n") + "\n";
 }
@@ -26,22 +35,19 @@ function document(object) {
     return JSON.stringify(object, null, 4) + "\n";
 }
 
-function packageFiles(shared, operations, options) {
-    const { consumerPackage, version, provider, archives, consumers, archiveKey } = options;
-    const bits = new Set();
-    for (const row of operations) {
-        for (const width of typesOf([[0, row]]).bits) bits.add(width);
-    }
+function packageFiles(shared, bits, options) {
+    const { consumerPackage, version, provider, archives, consumers, archiveKey, support } = options;
+    const directory = "src/" + support + "/";
+    if (bits.size) shared.set(directory + "bits.ts", bitConversions(bits, null));
+    const internal = [...shared.keys()].filter(path => path.startsWith(directory) && path.endsWith(".ts"))
+        .map(path => path.slice(4, -3)).sort();
     if (bits.size) {
         for (const target of consumers) {
-            shared.set("src/wire/bits." + target + ".ts", bitConversions(bits, target));
+            shared.set(directory + "bits." + target + ".ts", bitConversions(bits, target));
         }
-        shared.set("src/wire/bits.ts", bitConversions(bits, consumers[0]).split("\n")
-            .filter(line => line.startsWith("export function")).map(line =>
-                line.replace("export function", "export declare function").replace(" {", ";")).join("\n") + "\n");
     }
     shared.set("package.json", document({ name: consumerPackage, version, files: ["src", "lib", "tsonic.json"] }));
-    shared.set("tsonic.json", document({ name: provider, targets: consumers, archives: { [archiveKey]: archives } }));
+    shared.set("tsonic.json", document({ name: provider, targets: consumers, internal, archives: { [archiveKey]: archives } }));
 }
 
 export function generateSource(source, manifest, inputs) {
@@ -50,9 +56,11 @@ export function generateSource(source, manifest, inputs) {
     const info = failureLayout(failure);
     const files = new Map(), shared = new Map();
     rust(files, operations, info, options.symbols, resources);
-    const facts = project(shared, operations, info, options);
-    readers(shared, operations, info, resources);
-    packageFiles(shared, operations, options);
+    const support = supportDirectory(operations);
+    const settings = { ...options, support };
+    const facts = project(shared, operations, info, settings);
+    const bits = readers(shared, operations, info, resources, support);
+    packageFiles(shared, bits, settings);
     for (const [file, source] of shared) files.set("package/" + file, source);
     return { files, shared, facts, issues, archive: options.archive, operations };
 }
