@@ -1,4 +1,5 @@
-import { metadata, symlink_metadata, Metadata } from "std::fs";
+import { Duration, SystemTime, UNIX_EPOCH } from "std::time";
+import { File, FileTimes, metadata, symlink_metadata, Metadata } from "std::fs";
 import { NotFound } from "common:failure";
 import { hostFailure } from "common:host-failure";
 
@@ -20,4 +21,17 @@ export function numbers(info: Metadata): int64[8] {
 
 export function identical(a: Metadata, b: Metadata): boolean {
     return a.dev() === b.dev() && a.ino() === b.ino();
+}
+
+function instant(seconds: float64): SystemTime {
+    const delta = Duration.try_from_secs_f64(seconds < 0 ? -seconds : seconds);
+    const result = seconds < 0 ? UNIX_EPOCH.checked_sub(delta) : UNIX_EPOCH.checked_add(delta);
+    if (result === null) throw new Error("File timestamp is out of range");
+    return move(result);
+}
+
+export function setTimes(path: string, access: float64, modified: float64): void {
+    const values = new FileTimes().set_accessed(instant(access)).set_modified(instant(modified));
+    const file = File.open(path);
+    file.set_times(move(values));
 }

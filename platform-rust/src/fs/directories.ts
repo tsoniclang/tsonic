@@ -19,7 +19,9 @@ export function entries(path: string): DirectoryPage {
     let kinds: uint8[] = [];
     for (const entry of read_dir(path)) {
         const name = entry.file_name();
-        names.add(name.to_string_lossy());
+        const text = name.to_str();
+        if (text === null) throw new Error("Directory entry is not valid UTF-8");
+        names.add(text);
         kinds.add(kind(entry.file_type()));
     }
     return new DirectoryPage(move(names), move(kinds));

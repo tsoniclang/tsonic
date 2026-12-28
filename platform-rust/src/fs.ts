@@ -7,7 +7,7 @@ import { DirectoryPage } from "common:fs/types";
 import { ignoreRemoval } from "common:fs/removal";
 import { decodeBytes } from "common:buffer";
 import { entries, parents as createParents, temporary } from "./fs/directories";
-import { status, missing, numbers } from "./fs/metadata";
+import { status, missing, numbers, setTimes } from "./fs/metadata";
 import { contents } from "./fs/copy";
 
 export function statNumbers(path: string, follow: boolean): int64[8] {
@@ -71,7 +71,9 @@ export function directoryPage(path: string): DirectoryPage { return entries(path
 
 export function fullPath(path: string): string {
     const absolute = canonicalize(path);
-    return absolute.to_string_lossy();
+    const result = absolute.to_str();
+    if (result === null) throw new Error("Canonical path is not valid UTF-8");
+    return result;
 }
 
 export function makeLink(target: string, path: string): void { symlink(target, path); }
@@ -95,7 +97,10 @@ export function changeMode(path: string, mode: uint32): void {
     set_permissions(path, move(bits));
 }
 
-function owner(value: int32): uint32 | null { return value === -1 ? null : uint32(value); }
+function owner(value: int32): uint32 | null {
+    if (value < -1) throw new Error("Invalid owner or group id");
+    return value === -1 ? null : uint32(value);
+}
 
 export function changeOwner(path: string, uid: int32, gid: int32, follow: boolean): void {
     const user = owner(uid);
@@ -104,11 +109,18 @@ export function changeOwner(path: string, uid: int32, gid: int32, follow: boolea
     else lchown(path, user, group);
 }
 
+export function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void {
+    if (!follow) throw new Error("Changing symbolic link timestamps is unsupported");
+    setTimes(path, atime, mtime);
+}
+
 export function makeHardLink(path: string, destination: string): void { hard_link(path, destination); }
 
 export function readLink(path: string): string {
     const target = read_link(path);
-    return target.to_string_lossy();
+    const result = target.to_str();
+    if (result === null) throw new Error("Link target is not valid UTF-8");
+    return result;
 }
 
 export function removeFolder(path: string): void { remove_dir(path); }
