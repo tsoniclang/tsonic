@@ -512,9 +512,9 @@ invocation or unused release. Both use the dispatch proof in part 4.
 A missing local construction alone does not exclude an outside delivery.
 
 On the installed context IServiceProvider exposes the delegate
-`Action<Action,Action,Func<Exception,bool>,Func<Exception,bool>>`.
-Register the four functions in the order in LLD 05. Returning true
-claims the failure. Read Environment.ExitCode for the current status.
+`Action<Action,Action>`. Register beforeExit and exit in that order.
+Part 5a §4 owns the checked failure dispatch. Read Environment.ExitCode
+for the current status.
 Obtain `Action<int>` for immediate exit. Both operations belong to the
 program thread and the registration ends with that loop.
 
@@ -525,7 +525,7 @@ relative owner. In either case apply the same supplier uniqueness,
 reachability and native adapter rules.
 
 Func<long> reports cumulative idle nanoseconds of this dispatcher.
-Accumulate monotonic ticks around Monitor.Wait alone and convert the
+Accumulate monotonic ticks around broker polls and Monitor.Wait and convert the
 total using the clock frequency. Queue processing and handler execution
 do not count as idle.
 

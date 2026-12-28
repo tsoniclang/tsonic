@@ -68,3 +68,27 @@ closed type identity requires a new handwritten C# class. Select the
 generated fields only on reachable process.slot uses. Test a failed
 creator while eight workers contend. Require one successful creation
 and an independent claim observed by each caller and a later alias.
+
+## 4. Failure delivery
+
+Request the event plan from the wrapper independently of the broker.
+Reaching the checked registry accessor selects the offer through the
+same operation demand as a broker entry. With no selected accessor
+emit no connection. Pass the held error and the task bit to the
+selected offer. A normal return accepts. A throw carries the refused
+or replacement failure. The common registry alone owns the claim,
+listener choice and fallback.
+
+Keep the unhandled fault until this turn has returned. Set the process
+exit code to one on refusal, before lifecycle notification. Observe
+the pending failure before polling, again after every live question
+pass, and across a nested wait. Preserve the original fault on
+refusal and the replacement when a handler throws. Never offer that
+fault twice. Keep the lifecycle hooks separate from failure delivery.
+
+Use one private common lookup for both the public accessor and
+dispatcher. Calling the accessor from the dispatcher would make a
+provider depend on itself. Keep cycle rejection intact. Check a
+listener success, refusal and replacement, task priority and fallback,
+a live question that reports then returns true, and admission of
+sibling work after acceptance. Check the final status and stderr.

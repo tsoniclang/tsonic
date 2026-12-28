@@ -324,6 +324,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         exits.mjs
       command/
         module-requests.test.mjs
+        event-offer.test.mjs
         pointers.test.mjs
         runtime.test.mjs
         command.test.mjs

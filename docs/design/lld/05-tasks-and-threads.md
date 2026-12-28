@@ -472,7 +472,7 @@ for uncaught program errors. Worker providers own parent-channel termination.
 For explicit provider hooks allow one installation per loop. At normal
 idle invoke beforeExit, repeating after new admitted work. Include its
 handler in the drain above. Skip it on shutdown or direct exit.
-Offer uncaught errors to the installed listener. Preserve the part 0
+Offer uncaught errors to the selected registry through part 5a §4. Preserve the part 0
 report and status if unhandled, including a failing handler. A late
 failure after close has no waiting caller. Invoke exit once synchronously.
 Direct exit terminates immediately. Seal admission before shutdown.
