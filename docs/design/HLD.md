@@ -17,7 +17,7 @@ Mojo and Pixi build the emitted modules. The native libraries `globals-mojo` and
 | types | `Int32`, `String`, `List`, `Array`, `Span`, `Optional`, structs in place |
 | memory | values in place; Mojo frees a value after its last use; no collector |
 | scheduling | eager task entry, inline completed awaits, queued wakeups and immediate close on the owning thread |
-| threads | those of the operating system and of Mojo's library; atomic operations of Mojo |
+| threads | [Dedicated threads and pooled jobs](lld/05-tasks-and-threads.md#13-thread-jobs-and-background-owners) share one native start. Only pooled work depends on the caller's executor. Use Mojo atomics for shared ownership. |
 | errors | `raises` with a typed error |
 | calls | functions of Mojo with their conventions for reading, changing and owning |
 
