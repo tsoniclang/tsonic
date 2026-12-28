@@ -600,3 +600,16 @@ Compile the shared reader into the runtime. Follow part 0, Language faults and R
         }
         return Ok(sum);
     }
+
+### Callback records supplied to the executor of part 5 §15
+
+In layout/environment.ts include the incoming register and deliver
+types with the two existing driver arrows when the application selects
+subscribe. These stored functions and the stop action share the
+ordinary typed form of §6. They may own scalar copies and immutable
+shared handles to atomic values. Mutation of the atomic payload is
+through its own operation. The capture is never a mutable reference
+to the shared handle. Require independent storage and no failing or
+recursive end. Leave an unproved capture on its checked representation.
+Check the registration, detach and live question closures with the
+installed suspension tests of part 5 §15.

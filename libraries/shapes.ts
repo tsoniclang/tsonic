@@ -292,7 +292,7 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
 }
 
 // Extend each existing choice independently. A single argument can take
-// either alternative, never both at the same time.
+// one form, determined by its own raw pointer row.
 function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: string, name: string): void {
     const j: borrow<Json> = forms.doc.json;
     const sig = j.get(forms.doc.inner(home.item), "sig");
@@ -306,8 +306,11 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
             const address = forms.directAddress(row);
             const count = choices.count;
             for (let i: uint32 = 0; i < count; i += 1) {
-                if (range) choices.add(choices[i].withInput(type, position, false));
-                if (address) choices.add(choices[i].withInput(type, position, true));
+                if (range) choices.add(choices[i].withInput(type, position, "range"));
+                if (address) {
+                    choices.add(choices[i].withInput(type, position, "address"));
+                    choices.add(choices[i].withInput(type, position, "nullable"));
+                }
             }
         }
         position += 1;

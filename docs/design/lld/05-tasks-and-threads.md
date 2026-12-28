@@ -113,6 +113,14 @@ Each thread that runs tasks has one `Loop`. Its address is in a variable of the 
 
 Read part 24 `startsTask` and `uses(constants, externals)` for loop dependencies, including releases and indirect calls. Mark links needing the loop, including synchronous registrations declared by a Rustdoc line `/// tsonic:loop`. Static cells need no context. Host wrappers install or reuse the thread-local loop before activation. A missing host context cannot introduce a program failure.
 
+In emit/adapters/entry.ts use this one answer from Layout.needsLoop
+for the startup check on an exported call. A waiting body is already
+a start in part 24. Use its waiting form only to choose the task
+representation. A body failure and a missing host loop are separate
+failure paths. Neither decides the other. Check a synchronous exported
+thread launch with no task start and an async export in the command
+tests. Preserve startup through a callback or release that can start work.
+
 ## 6. Closing
 
 The emitted future adapter is in the program crate. Expose
@@ -439,3 +447,58 @@ for the owner, printer/writer.ts for the root context. Check that an
 installed main enters and runs through the selected ids. Execute a
 synchronous and an asynchronous success and an unhandled failure,
 including the final status and one diagnostic, in isolated processes.
+
+## 15. Stored task and same-executor suspension
+
+For an installed application on the common loop use §13 for every
+independently started frame. The completion consumer receives the
+whole Delivery. Main propagates an execution or close failure to run.
+A stored task publishes the outcome to its owner. For a pending wait
+keep just the owner's current waker. Take it after publishing the
+outcome and wake it without holding a borrow. Polling a ready task
+takes the outcome once. A closing poll or an explicit end takes away
+the wake right first, then ends a ready value or closes pending work.
+Discard an unobserved execution failure on ordinary close. An end
+failure follows the caller's failure path. Keep the direct local
+await and the separate host library interface.
+
+Use a single owner-local result slot for the task. Give it the value
+end operation. The task holds one revocable ticket with its typed
+close function. An ordinary frame uses stop. A suspension uses cancel.
+Moving a pending task into background work transfers delivery to the
+common loop. On delivery, end the value or report failure on that
+turn. For a completed task send its already won outcome to the owner
+before returning a stop right. Releasing a stop action leaves the
+task running. A stop action holds no result or frame. It may end
+only its live registration, once. Use common's serialization with
+an active poll. Never reuse a ticket on another owner.
+
+Read task.suspend by checked runtime role. Require the selected
+current, subscribe and cancel entries in part 7 §10. Construct a typed
+Deliver closure over the result slot. On the owner, obtain current
+before registration. Use the port and current frame ticket for the
+initial wake right when present. Transfer the supplied register and
+detach closures to subscribe with None for a missing question or
+Some of the original predicate. A failed registration propagates its
+failure and publishes no task. A successful registration returns its
+subscription ticket to the task. An await can supply a later waker.
+The delivery moves the original optional error into the outcome.
+Only common owns registration order, the first signal, retirement,
+detach, the live question and the handling of a late signal. Pass
+the subscription ticket alone to cancel. Timer, microtask and uncaught
+are ordinary common operations in this installation.
+
+Use tree/item.ts and project/emission.ts for the selected entries and
+arrow paths. In layout/environment.ts and layout/layout.ts select the
+application representation before emitting types. Use emit/module.ts,
+emit/types/struct.ts and emit/types/typing.ts for all modules, including
+task fields. In emit/adapters/runtime.ts and printer/runtime.ts use the
+two checked task roles. In printer/frame.ts print the owner-local
+task and completion with the selected driver in its safe module.
+In printer/code.ts start stored tasks on that same owner. Keep no
+second scheduler, clock, ready queue or background registry.
+
+Check both overloads, the selected private entries and the generated
+delivery in test/command/host-graph.test.mjs. Run the six common
+suspension inputs of part 9 on the installed application. Compare
+order, detach count, status and predicate failure with their traces.

@@ -277,6 +277,7 @@ function checkDeclarations(declarations: Set<string>): void {
         "export const MAXIMUM: uint64 = 18446744073709551615;",
         "export declare function wrong(_x: Slice<int32>): void;",
         "export declare function wrong(_x: Pointer<int32>): void;",
+        "export declare function wrong(_x: Pointer<int32> | null): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
         "export declare function both(x: Pair, y: Pair): origins<Both, x | y>;",
@@ -338,9 +339,7 @@ function checkNativeCallback(reader: mut<Reader>): void {
     const owners: string[] = ["Command"];
     const library = reader.select(".", "std::process", owners);
     if (!library.error.isEmpty) throw new Error(library.error);
-    for (const item of library.items) {
-        if (item.name === "pre_exec") throw new Error(item.text);
-    }
+    for (const item of library.items) if (item.name === "pre_exec") throw new Error(item.text);
     for (const omission of library.omissions) {
         if (omission.name !== "pre_exec") continue;
         if (!omission.reason.contains("callback must return Result")) throw new Error(omission.reason);
@@ -478,9 +477,10 @@ export function main(): void {
             let facts = new Set<string>();
             for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
             if (!item.link.unsafe || !facts.has("requires=text") || !facts.has("escapes=no")) throw new Error("raw premise");
-            const expected = item.pointer ? "raw-const" : "raw-read";
+            const optional = item.link.inputs[0].endsWith(" | null");
+            const expected = optional ? "raw-constant" : item.pointer ? "raw-const" : "raw-read";
             if (item.link.conversions[0] !== expected || facts.has("writes=replace")) throw new Error("raw read");
-            if (item.pointer && !item.id.endsWith("#address.0")) throw new Error("address overload identity");
+            if (item.pointer && !item.id.endsWith(optional ? "#nullable.0" : "#address.0")) throw new Error("address overload identity");
         }
         if (item.name === "numbers") {
             if (item.link.inputs[0] !== "int32[3]" || item.link.conversions[0] !== "copy") throw new Error("plain fixed input");

@@ -169,7 +169,8 @@ export class Forms {
         const nested = this.doc.pointer(target);
         const write = j.field(row, "is_mutable") === "true";
         if (nested !== 0 && (!write || !input)) return missing("unresolved pointer indirection");
-        const pointer = nested !== 0 || !input || this.choice.addresses.has(type);
+        const choice = this.choice.inputs.get(type) ?? "";
+        const pointer = nested !== 0 || !input || choice === "address" || choice === "nullable";
         const actual = nested === 0 ? row : nested;
         if (pointer && !this.directAddress(actual)) return missing("no Plain pointer element");
         const element = j.get(actual, "type");
@@ -186,9 +187,9 @@ export class Forms {
         if (!value.error.isEmpty) return move(value);
         if (platformInteger(value.conversion)) value = direct(value.text, true);
         if (value.conversion !== "direct" || value.text === "void") return missing("no exact pointer element for " + name);
-        if (pointer) return addressForm(move(value), write, input, nested !== 0);
+        if (pointer) return addressForm(move(value), write, input && choice === "address", nested !== 0);
         const record = this.doc.kind(j.field(path, "id")) === "struct";
-        const range = !record || this.choice.ranges.has(type);
+        const range = !record || choice === "range";
         if (!record && !value.copy) return missing("no initialized pointer range for " + name);
         if (range) value.text = "Slice<" + value.text + ">";
         if (write) value.text = "mut<" + value.text + ">";
