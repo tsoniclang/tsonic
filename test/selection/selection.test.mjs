@@ -38,17 +38,16 @@ function emit(program, options, missing) {
 }
 
 test("an embedded build selects bounds checks on the same verified program", () => {
-    const program = checked("export function run(xs: int32[], i: uint32): int32 { return unsafe(() => xs[i]); }");
+    const program = checked("export function run(xs: int32[], i: uint32): int32 { return unsafe(() => xs[i]) + xs[i]; }");
     const options = select(program);
     assert.equal(options.test, false);
-    const guards = () => emit(program, options).files
-        .filter(file => file.path.endsWith("/entry.mojo"))
-        .flatMap(file => file.text.match(/checkedelement\(viewlist\(xs\)/g) ?? []).length;
-    assert.equal(guards(), 0);
-    options.test = true;
-    assert.equal(guards(), 1);
-    options.test = false;
-    assert.equal(guards(), 0);
+    for (const mode of [false, true, false]) {
+        options.test = mode;
+        const code = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
+        assert.equal(code.match(/acknowledgedindex\(/g)?.length ?? 0, mode ? 0 : 1);
+        assert.equal(code.match(/checkedelement\(viewlist\(xs\)/g)?.length ?? 0, mode ? 2 : 1);
+        assert.doesNotMatch(code, /\.unsafe_get\(/);
+    }
 });
 
 test("a catch binds only the error it reads", () => {

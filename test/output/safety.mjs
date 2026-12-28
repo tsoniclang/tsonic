@@ -58,12 +58,29 @@ function admission(path, line, word, shipped) {
     return "blocked";
 }
 
+// Row 22 is a single projection with an unchanged origin. A matching word alone,
+// or the same function in generated or package code, grants nothing.
+function acknowledgedLine(path, lines, shipped) {
+    if (!shipped || path !== "collections/slice.mojo") return -1;
+    const head = "def acknowledgedindex[T: AnyType, o: Origin](view: Span[T, o], at: Int) -> ref[o] T:";
+    const start = lines.indexOf(head);
+    if (start < 0 || lines.lastIndexOf(head) !== start) return -1;
+    let body = start + 1;
+    while (lines[body]?.startsWith("    #")) ++body;
+    if (lines[body] !== "    return view.unsafe_get(at)") return -1;
+    return body;
+}
+
 export function inventory(path, source, shipped = false) {
     const found = [], state = { quote: "" };
-    for (const [i, line] of source.split(/\r?\n/).entries()) {
+    const lines = source.split(/\r?\n/);
+    const acknowledged = acknowledgedLine(path, lines, shipped);
+    for (const [i, line] of lines.entries()) {
         for (const match of code(line, state).matchAll(marker)) {
-            const word = match[0], row = required(path, word);
-            const status = admission(path, line.trim(), word, shipped);
+            const word = match[0];
+            const index = i === acknowledged && word === "unsafe_get";
+            const row = index ? 22 : required(path, word);
+            const status = index ? "boundary" : admission(path, line.trim(), word, shipped);
             found.push({ path, line: i + 1, column: match.index + 1, word, row, status });
         }
     }

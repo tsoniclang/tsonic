@@ -1,4 +1,6 @@
 import { Id } from "@base/identity/id";
+import { Bound } from "@core/operations/compute";
+import type { OperationRow } from "@core/operations/operation";
 import type { Constant } from "@core/storage/constant";
 import type { Field } from "@core/storage/layout";
 import type { ModuleConstantId } from "@core/storage/key";
@@ -11,14 +13,15 @@ import { fieldAt, fieldName } from "../../layout/class.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { type LoanForm, loanForm, loanMaybe, loanPointer, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { absence, armTag, onlyArm } from "../../layout/union.js";
-import { runtimeLendmaybe, runtimeLendmaybebox, runtimeLoanarm, runtimeLoanwide, runtimeReadview, runtimeSharedvalue,
+import { runtimeAcknowledgedindex, runtimeLendmaybe, runtimeLendmaybebox, runtimeLoanarm, runtimeLoanwide, runtimeReadview, runtimeSharedvalue,
     runtimeUnionarm } from "../../runtime/catalog.js";
 import { Choice } from "../../tree/expression.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { type Expression, Subscript } from "../../tree/expression.js";
 import { absent, IntegerLiteral } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { applied, runtimeCall } from "../adapters/apply.js";
+import { viewed } from "../adapters/view.js";
+import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { deviceElement } from "../adapters/checks.js";
 import { constantLoan, constantValue, inMemory, kept, textPlace } from "./constant.js";
 import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, reference } from "../frame/expression.js";
@@ -125,22 +128,31 @@ function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementSte
         if (item !== null) return item;
     }
     let place = is<Id<Constant>>(index) ? constantValue(frame.link, source.program, index) : slotValue(frame, source, index);
-    if (!source.program.types.kind(spot.type).same(kindArray) && !literal(frame.link.tree, place)) {
-        const type = frame.link.tree.expressions.add(intrinsicInt);
-        place = invoke1(frame.link.tree, type, place);
+    if (step.bound !== null && !frame.link.test) {
+        const op = source.code.body.row(new Id<OperationRow>(step.bound)).operation;
+        if (is<Bound>(op) && op.acknowledged && op.fails) {
+            const view = viewed(frame.link, spot.type, spot.value);
+            const index = plainIndex(frame.link, place);
+            return runtimeCall2(frame.link, runtimeAcknowledgedindex, view, index);
+        }
     }
-    // Traversal already compares this counter to the captured count.
-    if (step.bound === null || withinArray(frame.link, spot.type, place)) {
-        return frame.link.tree.expressions.add(new Subscript(spot.value, place));
-    }
-    // A separate bound or verifier proof covers this step. Device faults use scratch storage.
-    const value = method1(frame.link.tree, spot.value, "unsafe_get", place);
+    if (source.program.types.kind(spot.type).same(kindArray)) {
+        if (is<IntegerLiteral>(frame.link.tree.expressions.at(place)) && !withinArray(frame.link, spot.type, place)) {
+            const type = frame.link.plain(intrinsicInt);
+            place = frame.keep(place, type);
+        }
+    } else if (!literal(frame.link.tree, place)) place = plainIndex(frame.link, place);
+    const value = frame.link.tree.expressions.add(new Subscript(spot.value, place));
     return deviceElement(frame, step, value, !spot.content.read());
+}
+
+function plainIndex(link: mut<Link>, place: ExpressionId): ExpressionId {
+    const type = link.tree.expressions.add(intrinsicInt);
+    return invoke1(link.tree, type, place);
 }
 
 // Mojo rejects an out-of-range literal even on a path that never runs.
 function withinArray(link: Link, type: TypeId, index: ExpressionId): boolean {
-    if (!link.program.types.kind(type).same(kindArray)) return false;
     const value = link.tree.expressions.at(index);
     if (!is<IntegerLiteral>(value)) return false;
     const count = link.program.types.size(link.program.types.extent(type));

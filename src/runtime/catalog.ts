@@ -217,6 +217,7 @@ export const runtimeChanged = new RuntimeName(listFile, "changed", false);
 export const runtimeViewlist = new RuntimeName(sliceFile, "viewlist", false);
 export const runtimeViewarray = new RuntimeName(sliceFile, "viewarray", false);
 export const runtimeReadview = new RuntimeName(sliceFile, "readview", false);
+export const runtimeAcknowledgedindex = new RuntimeName(sliceFile, "acknowledgedindex", false);
 export const runtimeCheckedelement = new RuntimeName(sliceFile, "checkedelement", true);
 export const runtimeCheckindex = new RuntimeName(sliceFile, "checkindex", true);
 export const runtimePartbounds = new RuntimeName(sliceFile, "partbounds", false);

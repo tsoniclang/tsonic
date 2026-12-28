@@ -33,6 +33,16 @@ test("a row, a matching path or an unknown spelling cannot grant permission", ()
     assert.equal(inventory(path, "bitcast[DType.uint64](v)")[0].status, "checked");
 });
 
+test("only the shipped row 22 helper returns the acknowledged element", () => {
+    const path = "collections/slice.mojo";
+    const source = "def acknowledgedindex[T: AnyType, o: Origin](view: Span[T, o], at: Int) -> ref[o] T:\n    return view.unsafe_get(at)";
+    assert.deepEqual(inventory(path, source, true).map(x => [x.row, x.status]), [[22, "boundary"]]);
+    for (const places of [inventory(path, source), inventory("elsewhere.mojo", source, true),
+        inventory(path, source.replace("(at)", "(at+1)"), true), inventory(path, source + "\n" + source, true)]) {
+        assert.ok(places.length > 0 && places.every(x => x.status === "blocked"));
+    }
+});
+
 test("only the signed Mojo rows can admit an unchecked operation", async () => {
     const path = process.env.TSONIC_MOJO_EXCEPTIONS;
     if (process.env.TSONIC_MOJO_RELEASE) assert.ok(path, "supply the signed exception table");

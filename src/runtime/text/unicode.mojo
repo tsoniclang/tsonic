@@ -14,7 +14,7 @@ def codeat(table: StaticString, at: Int) -> UInt32:
     """The character that begins at a byte of a table."""
     var bytes = table.as_bytes()
     # Every encoded scalar occupies three bytes in the generated table.
-    return UInt32(bytes.unsafe_get(at)) << 14 | UInt32(bytes.unsafe_get(at + 1)) << 7 | UInt32(bytes.unsafe_get(at + 2))
+    return UInt32(bytes[at]) << 14 | UInt32(bytes[at + 1]) << 7 | UInt32(bytes[at + 2])
 
 
 def rowof(table: StaticString, code: UInt32, start: Int, count: Int, width: Int) -> Int:
@@ -104,8 +104,8 @@ def propertyset(kind: Int, name: String) -> Optional[PropertySet]:
     var start = 0
     var number = 0
     # Each generated property entry ends with a vertical bar.
-    while bytes.unsafe_get(at) != 124:
-        var digit = Int(bytes.unsafe_get(at))
+    while bytes[at] != 124:
+        var digit = Int(bytes[at])
         if digit == 44:
             start = number
             number = 0

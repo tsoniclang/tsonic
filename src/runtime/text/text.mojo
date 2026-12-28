@@ -149,16 +149,16 @@ def characterat(text: String, at: Int) -> UInt32:
     """The character whose first byte is there."""
     var bytes = text.as_bytes()
     # Valid UTF-8 supplies every continuation byte after the leading byte.
-    var first = UInt32(bytes.unsafe_get(at))
+    var first = UInt32(bytes[at])
     if first < 0x80:
         return first
-    var second = UInt32(bytes.unsafe_get(at + 1)) & 0x3F
+    var second = UInt32(bytes[at + 1]) & 0x3F
     if first < 0xE0:
         return (first & 0x1F) << 6 | second
-    var third = UInt32(bytes.unsafe_get(at + 2)) & 0x3F
+    var third = UInt32(bytes[at + 2]) & 0x3F
     if first < 0xF0:
         return (first & 0x0F) << 12 | second << 6 | third
-    return (first & 0x07) << 18 | second << 12 | third << 6 | UInt32(bytes.unsafe_get(at + 3)) & 0x3F
+    return (first & 0x07) << 18 | second << 12 | third << 6 | UInt32(bytes[at + 3]) & 0x3F
 
 
 @always_inline
@@ -198,7 +198,7 @@ def characterbefore(text: String, end: UInt32) -> UInt32:
     """The first byte of the character that ends there."""
     var at = end - 1
     # Walking backward from a character boundary reaches a leading byte.
-    while (text.as_bytes().unsafe_get(at) & 0xC0) == 0x80:
+    while (text.as_bytes()[at] & 0xC0) == 0x80:
         at -= 1
     return at
 
@@ -218,7 +218,7 @@ def trimtext(text: String) -> String:
             break
         end = last
     # Trimming stops at character boundaries within the original text.
-    return String(StringSpan(unsafe_from_utf8=text.as_bytes().unsafe_subspan(offset=Int(start), length=Int(end - start))))
+    return String(StringSpan(unsafe_from_utf8=text.as_bytes()[Int(start):Int(end)]))
 
 
 def uppertext(text: String) -> String:

@@ -205,7 +205,7 @@ def steplist[T: Movable](ref list: List[T], mut releases: Releases, step: UInt32
         return
     releases.again(left)
     # The saved cursor counts only the unconsumed list prefix.
-    releases.into(addressof(list.unsafe_get(Int(left - 1))), step)
+    releases.into(addressof(list[Int(left - 1)]), step)
 
 
 def steparray[T: Movable, count: Int](ref array: Array[T, count], mut releases: Releases, step: UInt32):

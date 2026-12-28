@@ -132,7 +132,7 @@ def requests[S: Walking, F: def(mut Loop, var S.T) -> Bool](
         var result = source^.next(loop)
         if not result:
             return
-        var at = result.unsafe_take()
+        var at = result.take()
         source = S(at)
         var item = takeitem[S.T](at)
         if not visit(loop, item^):

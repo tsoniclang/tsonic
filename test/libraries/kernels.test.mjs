@@ -104,7 +104,7 @@ export async function main(): Task<void> {
 }
 `, core => {
     assert.match(core, /empty_\d+\[UInt32\]/);
-    assert.match(core, /\.unsafe_get\(Int\(\w+\)\) if \w+ else UInt32\(0\)/);
+    assert.match(core, /\[Int\(\w+\)\] if \w+ else UInt32\(0\)/);
     assert.doesNotMatch(core, /MaybeUninit\[UInt32\]/);
     assert.match(core, /plan\.place\(\d+, "src\/main\.ts:9:/);
     assert.match(core, /plan\.place\(\d+, "src\/main\.ts:15:/);
@@ -303,5 +303,5 @@ export async function main(): Task<void> {
 }
 `, core => {
     assert.match(core, /plan\.place\(\d+, "src\/main\.ts:8:/);
-    assert.match(core, /\.unsafe_get\(Int\(\w+\)\) if \w+ else UInt32\(0\)/);
+    assert.match(core, /\[Int\(\w+\)\] if \w+ else UInt32\(0\)/);
 }, ["--test"]);

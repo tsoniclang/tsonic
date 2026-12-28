@@ -23,7 +23,7 @@ struct RegExp(Copyable):
     def __init__(out self, var steps: List[Int32]):
         var owner = ArcPointer(steps^)
         # The retained owner keeps the nonempty step table stable.
-        self.table = Pointer(to=owner[].unsafe_get(0)).unsafe_mut_cast[False]().unsafe_origin_cast[ImmStaticOrigin]()
+        self.table = Pointer(to=owner[][0]).unsafe_mut_cast[False]().unsafe_origin_cast[ImmStaticOrigin]()
         self.owner = owner^
 
     @always_inline

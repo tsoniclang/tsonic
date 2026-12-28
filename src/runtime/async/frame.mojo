@@ -219,7 +219,7 @@ def requestframe[F: Unopened](home: FrameRef, mut loop: Loop) -> Address:
 @always_inline
 def finishround(mut outcome: Optional[Failure]) raises Failure:
     if outcome:
-        raise outcome.unsafe_take()
+        raise outcome.take()
 
 
 def beginsequence[F: Stepped](home: FrameRef):
@@ -302,7 +302,7 @@ def endframe(home: FrameRef, mut loop: Loop) raises Failure:
 def waits(mut head: Head, state: UInt32) -> Bool:
     """Whether the frame has to wait for its inner one. Then it goes on at this point."""
     # The wait transition installs the inner frame before testing readiness.
-    ref inner = headat(head.inner.unsafe_value())
+    ref inner = headat(head.inner.value())
     if inner.answered:
         return False
     inner.waiter = addressof(head)
@@ -347,14 +347,14 @@ def taketask[T: Movable, F: Deinitable & Movable = NoneType](at: Address, mut lo
 @always_inline
 def received[T: Movable, F: Deinitable & Movable = NoneType](mut head: Head, mut loop: Loop) raises Failure -> T:
     # Completion transfers the pending task once.
-    return taketask[T, F](head.inner.unsafe_take(), loop)
+    return taketask[T, F](head.inner.take(), loop)
 
 
 @always_inline
 def arrived(mut head: Head, mut loop: Loop) raises Failure -> Optional[Address]:
     """The sequence, if it has an item. After its end or an error it is gone."""
     # The next transition consumes the suspended sequence head.
-    var at = head.inner.unsafe_take()
+    var at = head.inner.take()
     ref inner = headat(at)
     inner.answered = False
     if not inner.ended:

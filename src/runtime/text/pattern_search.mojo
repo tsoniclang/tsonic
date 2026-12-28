@@ -30,16 +30,16 @@ def after(text: Span[UInt8, _], at: Int) -> Character:
     if at >= len(text):
         return Character(0, -1)
     # A valid leading byte determines the remaining UTF-8 width.
-    var first = UInt32(text.unsafe_get(at))
+    var first = UInt32(text[at])
     if first < 0x80:
         return Character(first, at + 1)
-    var second = UInt32(text.unsafe_get(at + 1)) & 0x3F
+    var second = UInt32(text[at + 1]) & 0x3F
     if first < 0xE0:
         return Character((first & 0x1F) << 6 | second, at + 2)
-    var third = UInt32(text.unsafe_get(at + 2)) & 0x3F
+    var third = UInt32(text[at + 2]) & 0x3F
     if first < 0xF0:
         return Character((first & 0x0F) << 12 | second << 6 | third, at + 3)
-    return Character((first & 0x07) << 18 | second << 12 | third << 6 | UInt32(text.unsafe_get(at + 3)) & 0x3F, at + 4)
+    return Character((first & 0x07) << 18 | second << 12 | third << 6 | UInt32(text[at + 3]) & 0x3F, at + 4)
 
 
 @always_inline
@@ -48,7 +48,7 @@ def before(text: Span[UInt8, _], at: Int) -> Character:
         return Character(0, -1)
     var start = at - 1
     # The preceding character starts before this nonzero boundary.
-    while text.unsafe_get(start) & 0xC0 == 0x80:
+    while text[start] & 0xC0 == 0x80:
         start -= 1
     return Character(after(text, start).code, start)
 
@@ -132,8 +132,8 @@ struct Search(Movable):
     @always_inline
     def set(mut self, register: Int, value: Int32):
         # The compiler reserves this register and backtracking saves its prior value.
-        self.ways.append(Way(-1 - Int32(register), self.registers.unsafe_get(register), -1))
-        self.registers.unsafe_get(register) = value
+        self.ways.append(Way(-1 - Int32(register), self.registers[register], -1))
+        self.registers[register] = value
 
     def back(mut self, text: Span[UInt8, _]) -> Bool:
         """Goes back to the last open way. False if there is none."""
@@ -141,7 +141,7 @@ struct Search(Movable):
             var way = self.ways.pop()
             if way.step < 0:
                 # Negative saved steps encode previously written register indices.
-                self.registers.unsafe_get(-1 - Int(way.step)) = way.at
+                self.registers[-1 - Int(way.step)] = way.at
                 continue
             self.step = Int(way.step)
             self.at = Int(way.at)
@@ -179,7 +179,7 @@ struct Search(Movable):
         """Another round of a repetition, or its end."""
         # The compiled loop head supplies both targets and its register.
         var register = Int(table[unsafe_offset=1])
-        var count = self.registers.unsafe_get(register)
+        var count = self.registers[register]
         var behind = self.step + Int(table[unsafe_offset=7])
         if count == table[unsafe_offset=3]:
             self.step = behind
@@ -187,7 +187,7 @@ struct Search(Movable):
         if count >= table[unsafe_offset=2]:
             if table[unsafe_offset=4] != 0:
                 # A lazy one ends first. The round begins at a step of its own, because it changes registers.
-                if self.registers.unsafe_get(register + 1) != -2:
+                if self.registers[register + 1] != -2:
                     self.set(register + 1, -2)
                     self.ways.append(Way(Int32(self.step), Int32(self.at), -1))
                     self.set(register + 1, -1)
@@ -198,7 +198,7 @@ struct Search(Movable):
         self.set(register, count + 1)
         self.set(register + 1, Int32(self.at))
         for group in range(Int(table[unsafe_offset=5]), Int(table[unsafe_offset=6])):
-            if self.registers.unsafe_get(group) != -1:
+            if self.registers[group] != -1:
                 self.set(group, -1)
         self.step += 8
 
@@ -206,7 +206,7 @@ struct Search(Movable):
         """The end of a round. One that took nothing and was not needed fails."""
         # The matching head reserves the counter pair used by this tail.
         var register = Int(table[unsafe_offset=1])
-        if self.registers.unsafe_get(register) > table[unsafe_offset=2] and self.registers.unsafe_get(register + 1) == Int32(self.at):
+        if self.registers[register] > table[unsafe_offset=2] and self.registers[register + 1] == Int32(self.at):
             return False
         self.step += Int(table[unsafe_offset=3])
         return True
@@ -215,8 +215,8 @@ struct Search(Movable):
         """The text of a group once more. A group that took no part matches nothing."""
         # A capture reserves adjacent start and end registers.
         var register = Int(table[unsafe_offset=1])
-        var start = Int(self.registers.unsafe_get(register))
-        var end = Int(self.registers.unsafe_get(register + 1))
+        var start = Int(self.registers[register])
+        var end = Int(self.registers[register + 1])
         var back = table[unsafe_offset=2] != 0
         self.step += 3
         if start < 0 or end < 0:
@@ -241,30 +241,30 @@ struct Search(Movable):
         var register = Int(table[unsafe_offset=1])
         if table[unsafe_offset=2] != 0:
             self.ways.append(Way(Int32(self.step + Int(table[unsafe_offset=3])), Int32(self.at), -1))
-        self.registers.unsafe_get(register) = Int32(len(self.ways))
-        self.registers.unsafe_get(register + 1) = Int32(self.at)
+        self.registers[register] = Int32(len(self.ways))
+        self.registers[register + 1] = Int32(self.at)
         self.step += 4
 
     def looked(mut self, table: Table) -> Bool:
         """The inside of a look has matched."""
         # The saved height bounds compaction and paired registers restore the cursor.
         var register = Int(table[unsafe_offset=1])
-        var height = Int(self.registers.unsafe_get(register))
+        var height = Int(self.registers[register])
         if table[unsafe_offset=2] != 0:
             # All that it changed goes back, and the way that would go on is given up.
             while len(self.ways) >= height:
                 var way = self.ways.pop()
                 if way.step < 0:
-                    self.registers.unsafe_get(-1 - Int(way.step)) = way.at
+                    self.registers[-1 - Int(way.step)] = way.at
             return False
         var kept = height
         for i in range(height, len(self.ways)):
-            var way = self.ways.unsafe_get(i)
+            var way = self.ways[i]
             if way.step < 0:
-                self.ways.unsafe_get(kept) = way
+                self.ways[kept] = way
                 kept += 1
         self.ways.shrink(kept)
-        self.at = Int(self.registers.unsafe_get(register + 1))
+        self.at = Int(self.registers[register + 1])
         self.step += 3
         return True
 
@@ -355,7 +355,7 @@ def findmatch(code: Table, text: Span[UInt8, _], start: Int, mut groups: List[In
     var at = start
     while at <= len(text):
         if first >= 0:
-            while at < len(text) and Int(text.unsafe_get(at)) != first:
+            while at < len(text) and Int(text[at]) != first:
                 at += 1
         if search.matches(code, text, at):
             swap(groups, search.registers)

@@ -35,6 +35,13 @@ def checkedelement[T: AnyType, o: Origin](values: Span[T, o], at: UInt32, place:
     return values[Int(at)]
 
 
+@always_inline
+def acknowledgedindex[T: AnyType, o: Origin](view: Span[T, o], at: Int) -> ref[o] T:
+    # Row 22. Only the caller's acknowledged Bound supplies this exact view and in-range index.
+    # The result borrows the same span with unchanged access. Test builds use the checked path.
+    return view.unsafe_get(at)
+
+
 struct PartBounds(ImplicitlyCopyable):
     var start: UInt32
     var end: UInt32
@@ -57,7 +64,7 @@ def safepart[
     T: AnyType, mutable: Bool, //, O: Origin[mut=mutable]
 ](view: Span[T, O], limits: PartBounds) -> Span[T, O]:
     # PartBounds substitutes an empty range for invalid endpoints.
-    return view.unsafe_subspan(offset=Int(limits.start), length=Int(limits.end - limits.start))
+    return view[Int(limits.start):Int(limits.end)]
 
 
 @always_inline
@@ -92,13 +99,13 @@ def splitcheck(at: UInt32, count: UInt32, place: StaticString) raises Failure:
 @always_inline
 def firstpart[T: AnyType, mutable: Bool, //, O: Origin[mut=mutable]](view: Span[T, O], at: UInt32) -> Span[T, O]:
     # splitcheck limits the prefix to the current view.
-    return view.unsafe_subspan(offset=0, length=Int(at))
+    return view[:Int(at)]
 
 
 @always_inline
 def secondpart[T: AnyType, mutable: Bool, //, O: Origin[mut=mutable]](view: Span[T, O], at: UInt32) -> Span[T, O]:
     # The checked split leaves exactly length minus offset elements.
-    return view.unsafe_subspan(offset=Int(at), length=len(view) - Int(at))
+    return view[Int(at):]
 
 
 def exchangeat[T: Movable](view: Span[T, Change], first: UInt32, second: UInt32, place: StaticString) raises Failure:
@@ -106,4 +113,7 @@ def exchangeat[T: Movable](view: Span[T, Change], first: UInt32, second: UInt32,
         raise bounds(place)
     if first != second:
         # Both indices are checked above and equal indices need no exchange.
-        view.unsafe_swap_elements(Int(first), Int(second))
+        try:
+            view.swap_elements(Int(first), Int(second))
+        except:
+            raise bounds(place)

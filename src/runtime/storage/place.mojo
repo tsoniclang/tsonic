@@ -104,7 +104,7 @@ def exchangeplace[T: Movable](ref place: T, var value: T) -> T:
 def takeoption[T: Movable](var value: Optional[T]) -> T:
     """The value in an optional that has one. The optional ends."""
     # The selected present arm contains exactly one value.
-    var inside = value.unsafe_take()
+    var inside = value.take()
     value^.deinit_assert_empty()
     return inside^
 
