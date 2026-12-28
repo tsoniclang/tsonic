@@ -1,6 +1,6 @@
-import { is, type mut } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import { ElementTrait, type StructForm } from "../tree/item.js";
-import { originChange, type OriginName, originRead } from "../tree/type.js";
+import { originChange, type OriginName, originRead, readOrigin } from "../tree/type.js";
 import type { TypePrinter } from "./types.js";
 
 function parameter(text: mut<TypePrinter>, origin: OriginName): void {
@@ -11,10 +11,16 @@ function parameter(text: mut<TypePrinter>, origin: OriginName): void {
 
 // The head of a struct after its name: `[r: ImmOrigin](Movable, Copyable):`. A planned release has its error as the first line.
 export function structHead(text: mut<TypePrinter>, form: StructForm): void {
-    if (form.reads || form.changes) {
+    if (form.readOrigins !== 0 || form.changes) {
         text.out.text("[");
-        if (form.reads) parameter(text, originRead);
-        if (form.reads && form.changes) text.out.text(", ");
+        if (form.readOrigins !== 0) parameter(text, originRead);
+        for (let i: uint32 = 1; i < form.readOrigins; i += 1) {
+            text.out.text(", ");
+            parameter(text, readOrigin(i));
+            text.out.text(" = ");
+            text.out.text(originRead.name);
+        }
+        if (form.readOrigins !== 0 && form.changes) text.out.text(", ");
         if (form.changes) parameter(text, originChange);
         text.out.text("]");
     }

@@ -20,6 +20,7 @@ import { intrinsicInt } from "../../tree/intrinsic.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent, IntegerLiteral } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
+import { fieldChoice, fieldValue } from "./fields.js";
 import { nativeChoice, readChoice } from "./choice.js";
 import { viewed } from "../adapters/view.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
@@ -167,6 +168,7 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
     if (stored) {
         let place = spot.value;
         if (only) place = method0(link.tree, place, "value");
+        else if (fieldChoice(link, spot.type)) place = fieldValue(link, place, type);
         else {
             const inside = armType(link, type);
             const words = member(link.tree, place, "words");
@@ -177,6 +179,7 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
     const pointer = !loanForm(link.program, type, false).whole;
     let value = spot.value;
     if (only) value = method0(link.tree, value, "value");
+    else if (fieldChoice(link, spot.type)) value = fieldValue(link, value, type);
     else {
         const inside = loanType(link, type, false);
         value = applied(link, form.same(loanWide) ? runtimeLoanwide : runtimeLoanarm, inside, value);

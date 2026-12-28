@@ -18,6 +18,7 @@ import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, ComputedName, conventionEnd, conventionMake, conventionNamed, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
+import { writeFieldChoice } from "./fields.js";
 import { choiceType, nativeChoice } from "../values/choice.js";
 import { noArm } from "../values/arm.js";
 import { ending, structForm } from "../releases/ending.js";
@@ -249,6 +250,8 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
 // The struct of a union with a tag: the words of the largest arm, and which arm is there.
 export function writeUnion(link: mut<Link>, type: TypeId): void {
     const binding = link.struct(type);
+    const read = link.names.structs.at(type).readName;
+    if (read !== null) return writeFieldChoice(link, type, binding, read);
     if (!nativeChoice(link, type)) return variant(link, type, binding, false);
     const payload = choiceType(link, type);
     oneField(link, binding, "payload", payload);

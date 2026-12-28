@@ -33,12 +33,15 @@ export class StructName {
     readonly extended: boolean;
     aliases: List<string>;
     incoming: string | null;
+    // §30.1. The companion of a host union with typed fields.
+    readName: string | null;
 
     constructor(type: TypeId, module: ModuleId | null, name: string, origin: Origin | null, extended: boolean) {
         this.origin = origin;
         this.extended = extended;
         this.aliases = createList<string>();
         this.incoming = null;
+        this.readName = null;
         this.type = type;
         this.module = module;
         this.name = name;
@@ -165,6 +168,16 @@ export class OutputStructs {
             if (row.module === null && row.name !== name) appendRow(row.aliases, name);
         }
         this.armNames(program, names);
+        for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
+            let row = editRow(this.rows, i);
+            const type = row.type;
+            if (!tagged(program, type) || scalarUnion(program, type) || layout.releasing.requiresPlan(type)) continue;
+            let boxed = false;
+            for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
+                if (layout.boxes.has(program.types.member(type, a))) boxed = true;
+            }
+            if (!boxed) row.readName = names.free(program.modules(), concat(row.name, "Read"));
+        }
         // Public types and aliases already have their names. Keep a native companion beside its descriptor.
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let row = editRow(this.rows, i);

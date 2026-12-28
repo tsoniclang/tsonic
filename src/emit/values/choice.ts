@@ -2,14 +2,16 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { absence, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
+import { fieldChoice, insertField, takeName } from "./fields.js";
+import { operatorEqual } from "../../tree/operator.js";
+import { absence, armTag, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
 import { Choice, Subscript, Take } from "../../tree/expression.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
-import { conventionRead, Outcome, Parameter, Type } from "../../tree/type.js";
-import { type ExpressionId, invoke0, invoke1, member, reference, typeValue } from "../frame/expression.js";
+import { conventionOwn, conventionRead, Outcome, Parameter, Type } from "../../tree/type.js";
+import { binary, type ExpressionId, integer, invoke0, invoke1, member, method0, reference, take, typeValue } from "../frame/expression.js";
 import { bare } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
@@ -94,21 +96,34 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     link.promotions.insert(from.position, to.position, binding.position);
     const input = link.tree.bindings.add(new Binding("value"));
     const value = reference(link.tree, input);
+    const fields = fieldChoice(link, from);
+    const typed = fieldChoice(link, to);
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
-        const item = readChoice(link, from, value, arm);
-        const one = makeChoice(link, to, arm, item);
+        let item = value;
+        if (!fields) item = readChoice(link, from, value, arm);
+        else if (!absence(link.program, arm)) {
+            const moved = take(link.tree, value);
+            item = method0(link.tree, moved, takeName(arm));
+        }
+        const one = typed ? insertField(link, to, false, arm, item) : makeChoice(link, to, arm, item);
         if (result === null) result = one;
         else {
-            const test = testChoice(link, from, value, arm);
+            let test = value;
+            if (fields) {
+                const tag = member(link.tree, value, "tag");
+                const code = armTag(link.program, arm);
+                const expected = integer(link.tree, code);
+                test = binary(link.tree, operatorEqual, tag, expected);
+            } else test = testChoice(link, from, value, arm);
             result = link.tree.expressions.add(new Choice(test, one, result));
         }
     }
     if (result === null) throw new Error("Missing union alternatives");
     const type = valueType(link, from);
     let inputs = new IdList<Parameter>();
-    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, input, type)));
+    inputs.append(link.tree.parameters.add(new Parameter(fields ? conventionOwn : conventionRead, input, type)));
     const parameters = link.tree.parameters.run(inputs);
     const output = valueType(link, to);
     let statements = new IdList<Statement>();

@@ -21,6 +21,7 @@ import type { Link } from "../frame/link.js";
 import { give, stored } from "../slots/operand.js";
 import { arm, lentSpot, placeSpot, Spot } from "./place.js";
 import type { Source } from "../frame/source.js";
+import { fieldChoice, insertField, readField } from "./fields.js";
 import { nativeChoice, testChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -66,6 +67,7 @@ export function test(frame: mut<Frame>, source: Source, variables: Variables, op
 
 // The form of the loan of a union that is wanted, from the loan of one arm or of another union.
 function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    if (fieldChoice(link, to)) return insertField(link, to, true, from, value);
     const wanted = loanForm(link.program, to, false);
     const given = loanForm(link.program, from, false);
     if (wanted.same(loanValue)) {
@@ -121,14 +123,26 @@ function selected(link: mut<Link>, row: Conversion, value: ExpressionId, type: T
     return testArm(link, null, tag, type);
 }
 
-// Only scalar arms can cross this boundary. A consumed non-scalar source opens in the selected branch only.
+// Open a consumed source only in the selected branch. Pass through the actual loan otherwise.
 function alternative(link: mut<Link>, row: Conversion, value: ExpressionId, type: TypeId): ExpressionId {
     let item = value;
     if (absence(link.program, type)) item = link.tree.expressions.add(absent);
-    else if (row.access.owned() && !nativeChoice(link, row.from) && tagged(link.program, row.from)) {
+    else if (row.access.owned() && !nativeChoice(link, row.from)
+        && (tagged(link.program, row.from) || fieldChoice(link, row.to))) {
         const moved = take(link.tree, value);
         item = armOut(link, row.from, type, moved);
-    } else item = arm(link, new Spot(value, row.from, row.access), type).value;
+    } else {
+        const part = arm(link, new Spot(value, row.from, row.access), type);
+        item = part.value;
+        if (!row.access.owned() && (fieldChoice(link, row.from) || fieldChoice(link, row.to))) {
+            item = readField(link, type, item);
+        }
+    }
+    if (!row.access.owned() && fieldChoice(link, row.from) && onlyArm(link.program, row.to) !== null) {
+        const form = loanType(link, row.to, false);
+        const constructor = typeValue(link.tree, form);
+        return invoke1(link.tree, constructor, item);
+    }
     if (!row.access.owned() && !nativeChoice(link, row.to) && tagged(link.program, row.to)) return widenLoan(link, type, row.to, item);
     const given = widenValue(link, type, row.to, item);
     return onlyArm(link.program, row.to) === null ? given : inUnion(link, row.to, given);
@@ -163,14 +177,16 @@ export function widen(frame: mut<Frame>, source: Source, variables: Variables, o
                 const part = arm(frame.link, new Spot(given, row.from, row.access), payload);
                 value = lentSpot(frame.link, part, row.access);
             }
-        } else if (empty && nativeChoice(frame.link, row.to)) {
+        } else if (empty && (nativeChoice(frame.link, row.to) || fieldChoice(frame.link, row.to))) {
             const absentArm = source.code.at(row.possible, 0);
-            value = widenValue(frame.link, absentArm, row.to, given);
+            value = !row.access.owned() && fieldChoice(frame.link, row.to)
+                ? insertField(frame.link, row.to, true, absentArm, given) : widenValue(frame.link, absentArm, row.to, given);
         } else if (nativeChoice(frame.link, row.from) && nativeChoice(frame.link, row.to)
             && row.possible.count === source.program.types.memberCount(row.from)) {
             value = widenValue(frame.link, row.from, row.to, given);
         } else if (!empty && source.program.types.kind(row.from).same(kindUnion)
-            && (nativeChoice(frame.link, row.from) || nativeChoice(frame.link, row.to))) {
+            && (nativeChoice(frame.link, row.from) || nativeChoice(frame.link, row.to)
+                || fieldChoice(frame.link, row.from) || fieldChoice(frame.link, row.to))) {
             value = rebuild(frame, source, row, given);
         } else value = row.access.owned() ? widenValue(frame.link, row.from, row.to, given) : widenLoan(frame.link, row.from, row.to, given);
     }

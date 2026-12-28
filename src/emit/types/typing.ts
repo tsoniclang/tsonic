@@ -241,6 +241,13 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
         const inside = loanType(link, arm, false);
         return typeOf1(link, intrinsicOptional, inside);
     }
+    if (form.same(loanUnion) || form.same(loanWide)) {
+        const name = link.names.structs.at(type).readName;
+        if (name !== null && link.gpu.device === null) {
+            const binding = link.common(name);
+            return typeOf1(link, binding, from);
+        }
+    }
     if (form.same(loanUnion)) return runtime1(link, runtimeUnionLoan, from);
     if (form.same(loanWide)) return runtime1(link, runtimeWideLoan, from);
     const target = valueType(link, type);

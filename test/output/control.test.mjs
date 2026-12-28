@@ -564,3 +564,96 @@ export function main(): void {
     assert.match(code, /subject: Span\[/);
     assert.equal(runOutput(files, "typed-receivers"), "");
 });
+
+test("typed union fields own and lend the selected non-scalar arm", () => {
+    const source = `
+class Cell {
+    v: int32;
+    constructor(n: int32) { this.v = n; }
+}
+function inspect(x: Cell | string | null): int32 {
+    if (x === null) return -1;
+    if (is<Cell>(x)) return x.v;
+    if (x === "ok") return 2;
+    throw new Error("bad string");
+}
+function increment(x: mut<Cell | string>): void {
+    if (is<Cell>(x)) x.v += 1;
+}
+function widen(x: owned<Cell | string>): Cell | string | null {
+    return move(x);
+}
+function consume(x: owned<Cell | string | null>): Cell {
+    if (is<Cell>(x)) return move(x);
+    throw new Error("no cell");
+}
+function copied(x: int32 | string): int32 | string { return x; }
+function text(x: int32 | string): string {
+    if (is<string>(x)) return x;
+    return "number";
+}
+export function main(): void {
+    let a: Cell | string = new Cell(6);
+    increment(a);
+    if (inspect(a) !== 7) throw new Error("loan");
+    const b = consume(widen(move(a)));
+    if (b.v !== 7) throw new Error("moved");
+    const name: int32 | string = "yes";
+    if (text(copied(name)) !== "yes" || text(name) !== "yes" || text(copied(2)) !== "number") throw new Error("copy");
+    let xs: (Cell | string)[] = [new Cell(9), "ok"];
+    if (inspect(xs.pop()) !== 2 || inspect(xs.pop()) !== 9 || inspect(xs.pop()) !== -1) throw new Error("pop");
+    try { inspect("bad"); } catch (e) { if (e.message === "bad string") return; }
+    throw new Error("failure");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /item_\d+: Optional\[Cell\]/);
+    assert.match(code, /item_\d+: Optional\[Pointer\[Cell, Self.origin_r\]\]/);
+    assert.match(code, /type_of\(Pointer\(to=self\.item_\d+\.value\(\)\)\)\.origin/);
+    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
+    assert.equal(code.match(/xs\.pop\(\)/g)?.length, 3);
+    assert.equal(runOutput(files, "union-fields"), "");
+});
+
+test("typed alternatives bridge optional, scalar and borrowed reads", () => {
+    const source = `
+function expand(x: owned<int32 | null>): int32 | string | null { return move(x); }
+function narrow(x: int32 | string | null): int32 | null {
+    if (is<string>(x)) return null;
+    return x;
+}
+function both(x: int32 | boolean): int32 | boolean | string { return x; }
+function subset(x: int32 | boolean | string): int32 | boolean {
+    if (is<string>(x)) return false;
+    return x;
+}
+function size(x: int32[] | string | null): uint32 {
+    if (x === null) return 0;
+    if (is<string>(x)) return 1;
+    return x.count;
+}
+function through(x: int32[] | null): uint32 { return size(x); }
+function maybe(x: int32[] | null): uint32 {
+    if (x === null) return 0;
+    return x.count;
+}
+function selected(x: int32[] | string | null): uint32 {
+    if (is<string>(x)) return 1;
+    return maybe(x);
+}
+export function main(): void {
+    if (narrow(expand(null)) !== null || (narrow(expand(3)) ?? 0) !== 3 || narrow("text") !== null) throw new Error("optional");
+    const number = subset(both(9));
+    if (!is<int32>(number) || number !== 9) throw new Error("number");
+    const flag = subset(both(true));
+    if (!is<boolean>(flag) || !flag) throw new Error("flag");
+    const a: int32[] = [1, 2, 3];
+    if (through(a) !== 3 || through(null) !== 0 || selected(a) !== 3 || selected(null) !== 0) throw new Error("loan");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
+    assert.equal(runOutput(files, "alternatives"), "");
+});

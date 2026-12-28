@@ -10,11 +10,13 @@ import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { type ExpressionId, integer, invoke0, invoke1, method0, reference, typeValue } from "../frame/expression.js";
 import { bare, type Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
+import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice } from "./choice.js";
 import { armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
 export function inUnion(link: mut<Link>, union: TypeId, parts: ExpressionId): ExpressionId {
+    if (fieldChoice(link, union)) return method0(link.tree, parts, "copied");
     const type = valueType(link, union);
     const callee = typeValue(link.tree, type);
     return invoke1(link.tree, callee, parts);
@@ -37,6 +39,7 @@ export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId { return
 
 // The value of an arm out of its union, which is gone afterwards.
 export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+    if (fieldChoice(link, union)) return method0(link.tree, value, takeName(arm));
     if (nativeChoice(link, union)) return readChoice(link, union, value, arm);
     let inside = value;
     if (onlyArm(link.program, union) !== null) inside = runtimeCall(link, runtimeTakeOption, value);
@@ -50,6 +53,10 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
 
 // An owned value of one arm, or of another union, as a value of the union.
 export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    if (fieldChoice(link, to)) {
+        if (fieldChoice(link, from) || nativeChoice(link, from)) return presentChoice(link, from, to, value);
+        return insertField(link, to, false, from, value);
+    }
     if (nativeChoice(link, to)) {
         if (nativeChoice(link, from)) return presentChoice(link, from, to, value);
         return makeChoice(link, to, from, value);
@@ -101,12 +108,12 @@ export function someValue(link: mut<Link>, from: TypeId, to: TypeId, value: Expr
 
 // `null` as this union.
 export function missingValue(link: mut<Link>, to: TypeId): ExpressionId {
-    if (nativeChoice(link, to)) {
+    if (nativeChoice(link, to) || fieldChoice(link, to)) {
         for (let i: uint32 = 0; i < link.program.types.memberCount(to); i += 1) {
             const arm = link.program.types.member(to, i);
             if (absence(link.program, arm)) {
                 const empty = link.tree.expressions.add(absent);
-                return makeChoice(link, to, arm, empty);
+                return widenValue(link, arm, to, empty);
             }
         }
         throw new Error("Missing absence in a nullable union");

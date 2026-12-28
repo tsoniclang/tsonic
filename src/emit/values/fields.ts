@@ -1,0 +1,61 @@
+// Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { is, type mut, type uint32 } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import { loanForm } from "../../layout/loan.js";
+import { absence, armTag, tagged } from "../../layout/union.js";
+import { concat, decimal } from "../../platform/format.js";
+import { type Expression, Load } from "../../tree/expression.js";
+import { intrinsicPointer } from "../../tree/intrinsic.js";
+import { absent } from "../../tree/literal.js";
+import type { Type } from "../../tree/type.js";
+import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
+import { bare } from "../frame/frame.js";
+import type { Link } from "../frame/link.js";
+import { loanType, valueType } from "../types/typing.js";
+
+export function fieldChoice(link: Link, type: TypeId): boolean {
+    return link.gpu.device === null && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
+}
+
+export function itemName(arm: TypeId): string { return concat("item_", decimal(arm.position)); }
+export function takeName(arm: TypeId): string { return concat("take_", decimal(arm.position)); }
+
+export function fieldValue(link: mut<Link>, value: ExpressionId, arm: TypeId): ExpressionId {
+    const optional = member(link.tree, value, itemName(arm));
+    return method0(link.tree, optional, "value");
+}
+
+// A projected place needs a pointer only when the arm does not carry the whole read by itself.
+export function readField(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
+    if (loanForm(link.program, arm, false).whole) return place;
+    const row = link.tree.expressions.at(place);
+    if (is<Load>(row) && !row.change) return row.pointer;
+    const pointer = link.tree.expressions.add(intrinsicPointer);
+    const input = named(link.tree, "to", place);
+    return invoke1(link.tree, pointer, input);
+}
+
+export function makeFields(link: mut<Link>, union: TypeId, form: Id<Type>, arm: TypeId, item: ExpressionId): ExpressionId {
+    let inputs = new IdList<Expression>();
+    const tag = armTag(link.program, arm);
+    inputs.append(integer(link.tree, tag));
+    for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
+        const type = link.program.types.member(union, i);
+        if (absence(link.program, type)) continue;
+        if (!arm.same(type)) inputs.append(link.tree.expressions.add(absent));
+        else if (bare(link, item)) {
+            const width = valueType(link, arm);
+            const callee = typeValue(link.tree, width);
+            inputs.append(invoke1(link.tree, callee, item));
+        } else inputs.append(item);
+    }
+    const constructor = typeValue(link.tree, form);
+    return invoke(link.tree, constructor, inputs);
+}
+
+export function insertField(link: mut<Link>, union: TypeId, read: boolean, arm: TypeId, item: ExpressionId): ExpressionId {
+    const form = read ? loanType(link, union, false) : valueType(link, union);
+    return makeFields(link, union, form, arm, item);
+}
