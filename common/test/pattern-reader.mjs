@@ -3,6 +3,7 @@
 import { check } from "./project.mjs";
 
 const verify = `import { readPattern } from "./patterns/reader";
+import { width16 } from "./text/utf16";
 type Case = { pattern: string, valid: boolean, place: string | null, reason: string | null, random: boolean };
 function verify(cases: Case[]): uint32 {
     let accepted: uint32 = 0;
@@ -20,7 +21,7 @@ function verify(cases: Case[]): uint32 {
                 let text = "";
                 for (const c of item.pattern) {
                     if (problem.start <= offset && offset < problem.end) text += \`\${c}\`;
-                    offset += c.code > 65535 ? 2 : 1;
+                    offset += width16(c.code);
                 }
                 if (item.place !== text) throw new Error("place " + item.pattern);
             }
