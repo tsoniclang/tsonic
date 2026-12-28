@@ -502,11 +502,14 @@ maps live read and write generations to waiting tasks under part 9 §6.
 ## 15. Platform hash
 
 Use ordinary .NET imports in platform:hash. Each Engine owns one
-IncrementalHash. Select the name once, append a borrowed byte span
+IncrementalHash. Match the common public constructor exactly with
+one string argument, algorithm. The only names are md5, sha1, sha256,
+sha384 and sha512. A private constructor takes the clone by ownership.
+Select the name once, append a borrowed byte span
 synchronously, clone the state for an independent copy and return
 fresh bytes from GetCurrentHash without resetting the original. Release
 each owned state once. Never retain message history. Use
 CryptographicOperations.FixedTimeEquals for the two byte ranges.
-Common owns input validation and the choice of a shared implementation
-for any missing name. Never substitute a different digest. See
+The SDK marks both span operations safe. Call them directly. Common
+owns validation of supported names. Never substitute another digest. See
 [the common operations](../common/LLD-crypto.md).
