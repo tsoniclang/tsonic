@@ -26,3 +26,13 @@ as installed with its declaration.
 ## GPU discovery
 
 The JavaScript target has no device execution backend. Report zero devices.
+
+## Equal-length byte comparison
+
+Common checks the public length condition. For equal lengths,
+`platform:hash.equal(a, b)` passes the two selected ranges through
+the ordinary reader to Node's timingSafeEqual. The copies contain
+exactly the bytes of the two slices. Preserve the host comparison
+and propagate errors. Do not examine a prefix or compare bytes
+again in Tsonic. Verify empty and guarded ranges and changes at
+both ends. Inspect the emitted call. No random source belongs here.
