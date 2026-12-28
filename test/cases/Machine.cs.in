@@ -1,0 +1,90 @@
+using System;
+using Values = Tsonic.Runtime.ListBlock<int, Tsonic.Runtime.PlainItems<int>>;
+
+namespace Tsonic.Runtime;
+
+internal static class M0
+{
+    internal static Fault.Site CheckSite(uint site) => new(0, site, "fixture", 1, 1);
+
+    private static void Check(bool valid, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+    {
+        if (!valid) throw new Exception($"Machine fixture, line {line}");
+    }
+
+    private static void Storage()
+    {
+        var from = @0(4U);
+        var to = @0(4U);
+        Check(@1(from) == 4);
+        @2(from,0U,10);
+        @2(from,1U,20);
+        ref int edit = @4(from,1U);
+        edit++;
+        ref readonly int read = @3(from,1U);
+        Check(read == 21);
+        @8(from,1U,0U,2U);
+        @7(to,0U,from,1U,2U);
+        Check(@5(to,1U) == 21);
+        @6(to,0U);
+        @9(to);
+        @9(from);
+    }
+
+    private static void Fields()
+    {
+        var cell = @10(3);
+        ref int exclusive = @12(cell);
+        exclusive++;
+        ref int access = @13(cell);
+        access++;
+        ref readonly int observed = @14(cell);
+        Check(observed == 5 && @11(cell) == 5);
+        var word = @15(12);
+        Check(@16(word) == 12);
+        @17(word,15);
+        Check(@18(word,20) == 15);
+        Check(@19(word,21,90) == 20);
+        Check(@19(word,20,89) == 20);
+        Check(@20(word,1) == 89 && @16(word) == 90);
+    }
+
+    private static void Collections()
+    {
+        Values values = default;
+        @30(values,8U);
+        @22(values,2);
+        @23(values,0U,1);
+        Values copy = Values.Adopt([3, 4]);
+        ReadOnlySpan<int> source = copy.Part();
+        @24(values,0U,source);
+        Values owned = Values.Adopt([5, 6]);
+        @25(values,0U,owned);
+        Check(@21(values) == 6 && @26(values) == 6 && @27(values,2U) == 3);
+        @28(values,0U,2U);
+        @31(values,6U,9);
+        var write = @33(values,2U,4U);
+        write.Element(0) = 7;
+        var read = @32(values,0U,6U);
+        Check(read.Span().SequenceEqual([4, 2, 7, 5, 9, 9]));
+        @31(values,1U,0);
+        Check(@21(values) == 1);
+        @29(values);
+        Check(@26(values) is null);
+    }
+
+    public static void Main()
+    {
+        Storage();
+        Fields();
+        Collections();
+        uint scalar = @37(65U);
+        Check(@34(scalar) == 65 && @35(scalar) == 65 && @36(scalar) == 65);
+        var text = Text.Import("detail");
+        var native = new Exception("native");
+        Check(@38(text).Exception.Message == "detail");
+        Check(ReferenceEquals(@39(native).Exception.InnerException, native));
+        int current = 9;
+        Check(@40(current,10) == 9 && current == 10);
+    }
+}
