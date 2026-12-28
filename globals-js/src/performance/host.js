@@ -28,6 +28,8 @@ export function nativePerformanceMeasureByMarks(name, start, end) {
 
 export function nativePerformanceMeasureWithOptions(name, normalized) {
     const options = {};
+    if (normalized.startMark !== null) options.start = normalized.startMark;
+    if (normalized.endMark !== null) options.end = normalized.endMark;
     if (normalized.start !== null) options.start = normalized.start;
     if (normalized.end !== null) options.end = normalized.end;
     if (normalized.duration !== null) options.duration = normalized.duration;

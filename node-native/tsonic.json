@@ -79,7 +79,6 @@
         "path/lexical",
         "path/parts",
         "path/win32root",
-        "perf_hooks/entries",
         "perf_hooks/records",
         "perf_hooks/samples",
         "performance/clock",

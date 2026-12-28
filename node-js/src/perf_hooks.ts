@@ -1,146 +1,20 @@
-import { DetailOptions, Utilization } from "perf_hooks";
-import {
-    HostMeasureOptions,
-    monitorEventLoopDelayHandle,
-    observeNode,
-    performanceMeasureNative as jsPerformanceMeasureNative
-} from "./perf_hooks/host.js";
-import {
-    PerformanceEntry, MarkOptions, MeasureOptions, PerformanceObserverOptions,
-    PerformanceObserverEntryList, EventLoopUtilization, validateMeasureOptions
-} from "./perf_hooks/records";
-export {
-    PerformanceEntry, MarkOptions, MeasureOptions, PerformanceObserverOptions,
-    PerformanceObserverEntryList, EventLoopUtilization
-} from "./perf_hooks/records";
-import {
-    performance as nodePerformance,
-    monitorEventLoopDelay as nodeMonitorEventLoopDelay,
-    PerformanceObserver as NodePerformanceObserver
-} from "perf_hooks";
-import type {
-    Performance as NodePerformance,
-    PerformanceEntry as NodePerformanceEntry,
-    IntervalHistogram as NodeHistogram,
-    PerformanceMark as NodePerformanceMark,
-    PerformanceMeasure as NodePerformanceMeasure,
-    PerformanceObserverEntryList as NodePerformanceObserverEntryList
-} from "perf_hooks";
-import {
-    PerformanceHandle,
-    HistogramHandle,
-    fromNodeEntries,
-    fromNodeMark,
-    fromNodeMeasure
-} from "./perf_hooks/entries";
+import { Utilization, performance as nodePerformance, monitorEventLoopDelay as nodeMonitorEventLoopDelay } from "perf_hooks";
+import type { IntervalHistogram as NodeHistogram } from "perf_hooks";
+import { monitorEventLoopDelayHandle } from "./perf_hooks/host.js";
+import { EventLoopUtilization } from "./perf_hooks/records";
+export { EventLoopUtilization } from "./perf_hooks/records";
 
-function performanceMeasureNative(handle: NodePerformance, name: string, options: MeasureOptions): NodePerformanceMeasure {
-    return jsPerformanceMeasureNative(handle, name, sendMeasureOptions(options));
+type HistogramHandle = { value: NodeHistogram };
+
+export function eventLoopUtilization(): EventLoopUtilization {
+    const result = nodePerformance().eventLoopUtilization();
+    return new EventLoopUtilization(result.utilization(), result.active(), result.idle());
 }
 
-export class PerformanceObserver {
-    private readonly observer: NodePerformanceObserver;
-
-    constructor(callback: owned<(list: PerformanceObserverEntryList) => void>) {
-        const stored = move(callback);
-        const sink = move((
-            entries: NodePerformanceObserverEntryList,
-            observer: NodePerformanceObserver
-        ): void => {
-            const list = new PerformanceObserverEntryList(
-                fromNodeEntries(entries.getEntries())
-            );
-            stored(list);
-        });
-        this.observer = new NodePerformanceObserver(move(sink));
-    }
-
-    observe(options: PerformanceObserverOptions): void {
-        observeNode(this.observer, options.entryTypes, options.buffered);
-    }
-
-    disconnect(): void {
-        this.observer.disconnect();
-    }
-
-    takeRecords(): PerformanceEntry[] {
-        return fromNodeEntries(this.observer.takeRecords());
-    }
-}
-
-export class Performance {
-    private readonly handle: NodePerformance;
-
-    constructor(handle: owned<PerformanceHandle>) {
-        this.handle = handle.value;
-    }
-
-    now(): float64 {
-        return this.handle.now();
-    }
-
-    timeOrigin(): float64 {
-        return this.handle.timeOrigin();
-    }
-
-    mark(name: string): PerformanceEntry {
-        const entry = this.handle.mark(name);
-        return fromNodeMark(entry, null);
-    }
-
-    mark(name: string, options: MarkOptions): PerformanceEntry {
-        const detail = options.detail;
-        if (detail === null) {
-            const entry = this.handle.mark(name);
-            return fromNodeMark(entry, null);
-        }
-        const entry = this.handle.mark(name, new DetailOptions(detail));
-        return fromNodeMark(entry, detail);
-    }
-
-    measure(name: string): PerformanceEntry {
-        return fromNodeMeasure(this.handle.measure(name), null);
-    }
-
-    measure(name: string, options: MeasureOptions): PerformanceEntry {
-        validateMeasureOptions(options);
-        const entry = performanceMeasureNative(this.handle, name, options);
-        return fromNodeMeasure(entry, options.detail);
-    }
-
-    clearMarks(name: string | null): void {
-        if (name === null) this.handle.clearMarks();
-        else this.handle.clearMarks(name);
-    }
-
-    clearMeasures(name: string | null): void {
-        if (name === null) this.handle.clearMeasures();
-        else this.handle.clearMeasures(name);
-    }
-
-    getEntries(): PerformanceEntry[] {
-        return fromNodeEntries(this.handle.getEntries());
-    }
-
-    getEntriesByName(name: string, type: string | null): PerformanceEntry[] {
-        if (type === null) return fromNodeEntries(this.handle.getEntriesByName(name));
-        return fromNodeEntries(this.handle.getEntriesByName(name, type));
-    }
-
-    getEntriesByType(type: string): PerformanceEntry[] {
-        return fromNodeEntries(this.handle.getEntriesByType(type));
-    }
-
-    eventLoopUtilization(): EventLoopUtilization {
-        const result = this.handle.eventLoopUtilization();
-        return new EventLoopUtilization(result.utilization(), result.active(), result.idle());
-    }
-
-    eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization {
-        const fields = new Utilization(previous.utilization, previous.active, previous.idle);
-        const result = this.handle.eventLoopUtilization(fields);
-        return new EventLoopUtilization(result.utilization(), result.active(), result.idle());
-    }
+export function eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization {
+    const fields = new Utilization(previous.utilization, previous.active, previous.idle);
+    const result = nodePerformance().eventLoopUtilization(fields);
+    return new EventLoopUtilization(result.utilization(), result.active(), result.idle());
 }
 
 export class IntervalHistogram {
@@ -174,20 +48,4 @@ export function monitorEventLoopDelay(): IntervalHistogram {
 export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram {
     const handle: HistogramHandle = { value: monitorEventLoopDelayHandle(float64(resolution)) };
     return new IntervalHistogram(move(handle));
-}
-
-export function performance(): Performance {
-    const handle: PerformanceHandle = { value: nodePerformance() };
-    return new Performance(move(handle));
-}
-
-function sendMeasureOptions(item: MeasureOptions): HostMeasureOptions {
-    return new HostMeasureOptions(
-        item.startMark,
-        item.endMark,
-        item.start,
-        item.end,
-        item.duration,
-        item.detail
-    );
 }

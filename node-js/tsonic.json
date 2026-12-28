@@ -56,7 +56,6 @@
         "os/values",
         "path/parsed",
         "path/parts",
-        "perf_hooks/entries",
         "perf_hooks/records",
         "process/environment",
         "process/events",

@@ -3,9 +3,12 @@ export interface HostNativePerformanceEntry {
     entryType: string;
     startTime: number;
     duration: number;
+    detail: string | null;
 }
 
 export interface HostNativeMeasureOptions {
+    startMark: string | null;
+    endMark: string | null;
     start: number | null;
     end: number | null;
     duration: number | null;

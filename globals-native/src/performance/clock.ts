@@ -9,12 +9,22 @@ export class PerformanceEntry implements ImplicitlyCopyable {
     readonly entryType: string;
     readonly startTime: float64;
     readonly duration: float64;
+    readonly detail: string | null;
 
     constructor(name: string, entryType: string, startTime: float64, duration: float64) {
         this.name = name;
         this.entryType = entryType;
         this.startTime = startTime;
         this.duration = duration;
+        this.detail = null;
+    }
+
+    constructor(name: string, entryType: string, startTime: float64, duration: float64, detail: string | null) {
+        this.name = name;
+        this.entryType = entryType;
+        this.startTime = startTime;
+        this.duration = duration;
+        this.detail = detail;
     }
 }
 
@@ -28,13 +38,30 @@ export class PerformanceMarkOptions {
     }
 }
 
+function validatePerformanceMeasureOptions(options: PerformanceMeasureOptions): void {
+    if (options.startMark !== null && options.start !== null) {
+        throw new Error(
+            "ERR_INVALID_ARG_VALUE: PerformanceMeasureOptions cannot set both startMark and start"
+        );
+    }
+    if (options.endMark !== null && options.end !== null) {
+        throw new Error(
+            "ERR_INVALID_ARG_VALUE: PerformanceMeasureOptions cannot set both endMark and end"
+        );
+    }
+}
+
 export class PerformanceMeasureOptions {
+    startMark: string | null;
+    endMark: string | null;
     start: float64 | null;
     end: float64 | null;
     duration: float64 | null;
     detail: string | null;
 
     constructor() {
+        this.startMark = null;
+        this.endMark = null;
         this.start = null;
         this.end = null;
         this.duration = null;
@@ -50,7 +77,7 @@ function markTime(name: string): float64 { return lastMark(nativeTimeline(), nam
 
 function record(name: string, entryType: string, startTime: float64, duration: float64, detail: string | null): PerformanceEntry {
     nativeRecord(name, entryType, startTime, duration, detail);
-    return new PerformanceEntry(name, entryType, startTime, duration);
+    return new PerformanceEntry(name, entryType, startTime, duration, detail);
 }
 
 function measured(name: string, start: float64, end: float64, detail: string | null): PerformanceEntry {
@@ -63,7 +90,7 @@ function entries(kind: string | null, name: string | null): PerformanceEntry[] {
 
 function snapshot(rows: Slice<Entry>): PerformanceEntry[] {
     let out: PerformanceEntry[] = [];
-    for (const row of rows) out.add(new PerformanceEntry(row.name, row.kind, row.start, row.duration));
+    for (const row of rows) out.add(new PerformanceEntry(row.name, row.kind, row.start, row.duration, row.detail));
     return move(out);
 }
 
@@ -97,9 +124,12 @@ export class performance {
     }
 
     static measure(name: string, options: PerformanceMeasureOptions): PerformanceEntry {
+        validatePerformanceMeasureOptions(options);
         const duration = options.duration;
-        const start = options.start;
-        const end = options.end;
+        const startName = options.startMark;
+        const endName = options.endMark;
+        const start = startName === null ? options.start : markTime(startName);
+        const end = endName === null ? options.end : markTime(endName);
         if (start !== null && start < 0.0) throw invalidArgument("The start time cannot be negative");
         if (end !== null && end < 0.0) throw invalidArgument("The end time cannot be negative");
         if (duration === null) return measured(name, start ?? 0.0, end ?? nativeNow(), options.detail);

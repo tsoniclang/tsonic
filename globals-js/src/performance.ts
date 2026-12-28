@@ -23,7 +23,7 @@ type NativePerformanceEntry = {
     name: string,
     entryType: string,
     startTime: float64,
-    duration: float64
+    duration: float64, detail: string | null
 };
 
 function nativePerformanceMark(name: string, hasStartTime: boolean, startTime: float64, hasDetail: boolean, detail: string): NativePerformanceEntry {
@@ -36,6 +36,7 @@ function nativePerformanceMeasureByMarks(name: string, start: string, end: strin
     return readNativePerformanceEntry(jsNativePerformanceMeasureByMarks(name, start, end));
 }
 type NativeMeasureOptions = {
+    startMark: string | null, endMark: string | null,
     start: float64 | null, end: float64 | null, duration: float64 | null, detail: string | null
 };
 function nativePerformanceMeasureWithOptions(name: string, options: NativeMeasureOptions): NativePerformanceEntry {
@@ -65,12 +66,22 @@ export class PerformanceEntry implements ImplicitlyCopyable {
     readonly entryType: string;
     readonly startTime: float64;
     readonly duration: float64;
+    readonly detail: string | null;
 
     constructor(name: string, entryType: string, startTime: float64, duration: float64) {
         this.name = name;
         this.entryType = entryType;
         this.startTime = startTime;
         this.duration = duration;
+        this.detail = null;
+    }
+
+    constructor(name: string, entryType: string, startTime: float64, duration: float64, detail: string | null) {
+        this.name = name;
+        this.entryType = entryType;
+        this.startTime = startTime;
+        this.duration = duration;
+        this.detail = detail;
     }
 }
 
@@ -84,13 +95,30 @@ export class PerformanceMarkOptions {
     }
 }
 
+function validatePerformanceMeasureOptions(options: PerformanceMeasureOptions): void {
+    if (options.startMark !== null && options.start !== null) {
+        throw new Error(
+            "ERR_INVALID_ARG_VALUE: PerformanceMeasureOptions cannot set both startMark and start"
+        );
+    }
+    if (options.endMark !== null && options.end !== null) {
+        throw new Error(
+            "ERR_INVALID_ARG_VALUE: PerformanceMeasureOptions cannot set both endMark and end"
+        );
+    }
+}
+
 export class PerformanceMeasureOptions {
+    startMark: string | null;
+    endMark: string | null;
     start: float64 | null;
     end: float64 | null;
     duration: float64 | null;
     detail: string | null;
 
     constructor() {
+        this.startMark = null;
+        this.endMark = null;
         this.start = null;
         this.end = null;
         this.duration = null;
@@ -111,7 +139,7 @@ export class PerformanceObserverInit {
 }
 
 function entryFromNative(record: NativePerformanceEntry): PerformanceEntry {
-    return new PerformanceEntry(record.name, record.entryType, record.startTime, record.duration);
+    return new PerformanceEntry(record.name, record.entryType, record.startTime, record.duration, record.detail);
 }
 
 function entriesFromNative(records: Slice<NativePerformanceEntry>): PerformanceEntry[] {
@@ -123,7 +151,7 @@ function entriesFromNative(records: Slice<NativePerformanceEntry>): PerformanceE
 }
 
 function snapshotEntry(entry: PerformanceEntry): PerformanceEntry {
-    return new PerformanceEntry(entry.name, entry.entryType, entry.startTime, entry.duration);
+    return new PerformanceEntry(entry.name, entry.entryType, entry.startTime, entry.duration, entry.detail);
 }
 
 function snapshotEntries(entries: Slice<PerformanceEntry>): PerformanceEntry[] {
@@ -274,7 +302,9 @@ export class performance {
     }
 
     static measure(name: string, options: PerformanceMeasureOptions): PerformanceEntry {
+        validatePerformanceMeasureOptions(options);
         return entryFromNative(nativePerformanceMeasureWithOptions(name, {
+            startMark: options.startMark, endMark: options.endMark,
             start: options.start, end: options.end, duration: options.duration, detail: options.detail
         }));
     }
@@ -317,12 +347,15 @@ function readNativePerformanceEntry(item: HostNativePerformanceEntry_Object): Na
         name: item.name(),
         entryType: item.entryType(),
         startTime: item.startTime(),
-        duration: item.duration()
+        duration: item.duration(),
+        detail: item.detail()
     };
 }
 
 function sendNativeMeasureOptions(item: NativeMeasureOptions): HostNativeMeasureOptions {
     return new HostNativeMeasureOptions(
+        item.startMark,
+        item.endMark,
         item.start,
         item.end,
         item.duration,
