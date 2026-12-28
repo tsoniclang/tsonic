@@ -10,5 +10,16 @@
         "reason": "Only the executor owns program-local state and its retirement.",
         "behavior": "One slot per closed nominal T per executor. Run create only for an empty slot. Reject reentrant creation. Clear a failed initialization. Return a shared copy and retire the stored owner with the executor.",
         "demand": "common/src/process/status.ts#slot"
+    },
+    "idle": {
+        "inputs": [],
+        "result": "int64",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the executor observes time actually waiting for work. Concurrent timers and socket waits overlap.",
+        "behavior": "Cumulative nanoseconds spent idle by the current executor. Monotonic with the same time base as clock.now(false).",
+        "demand": "common/src/performance/clock.ts#idle"
     }
 }

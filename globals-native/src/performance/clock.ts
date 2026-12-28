@@ -1,9 +1,6 @@
-import {
-    nativeTimeline, nativeObserver, nativeRegister, nativeObserve, nativeTake, nativeDisconnect, nativeEnd,
-    nativeNow, nativeTimeOrigin, nativeRecord, nativeCount, nativeName, nativeType, nativeStart, nativeDuration,
-    nativeClear, NativeEntries, NativeObserver
-} from "platform:performance/clock";
-// The platform keeps one timeline per thread.
+import { nativeNow, nativeTimeOrigin } from "common:performance/clock";
+import { nativeRecord, nativeClear, Observer, Entry, nativeTimeline,
+    entries as select, markTime as lastMark } from "common:performance/timeline";
 import { reportError } from "../subscriptions/report";
 
 export class PerformanceEntry implements ImplicitlyCopyable {
@@ -48,50 +45,24 @@ function invalidArgument(text: string): Error {
     return new Error("ERR_INVALID_ARG_VALUE: " + text);
 }
 
-// The time of the last mark with this name.
-function markTime(name: string): float64 {
-    const source = nativeTimeline();
-    let i = nativeCount(source);
-    while (i > 0) {
-        i -= 1;
-        if (nativeType(source, i) === "mark" && nativeName(source, i) === name) return nativeStart(source, i);
-    }
-    throw invalidArgument(`The "${name}" performance mark has not been set`);
-}
+function markTime(name: string): float64 { return lastMark(nativeTimeline(), name); }
 
-function record(name: string, entryType: string, startTime: float64, duration: float64): PerformanceEntry {
-    nativeRecord(name, entryType, startTime, duration, null);
+function record(name: string, entryType: string, startTime: float64, duration: float64, detail: string | null): PerformanceEntry {
+    nativeRecord(name, entryType, startTime, duration, detail);
     return new PerformanceEntry(name, entryType, startTime, duration);
 }
 
-function measured(name: string, start: float64, end: float64): PerformanceEntry {
-    return record(name, "measure", start, end - start);
+function measured(name: string, start: float64, end: float64, detail: string | null): PerformanceEntry {
+    return record(name, "measure", start, end - start, detail);
 }
 
-// The entries of the timeline that have this type and name; null stands for every one.
-function entries(entryType: string | null, name: string | null): PerformanceEntry[] {
-    return snapshot(nativeTimeline(), entryType, name, true);
+function entries(kind: string | null, name: string | null): PerformanceEntry[] {
+    return snapshot(select(nativeTimeline(), kind, name));
 }
 
-function snapshot(
-    source: NativeEntries, entryType: string | null, name: string | null, ordered: boolean
-): PerformanceEntry[] {
+function snapshot(rows: Slice<Entry>): PerformanceEntry[] {
     let out: PerformanceEntry[] = [];
-    const count = nativeCount(source);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const type = nativeType(source, i);
-        if (entryType !== null && entryType !== type) continue;
-        const entryName = nativeName(source, i);
-        if (name !== null && name !== entryName) continue;
-        const entry = new PerformanceEntry(entryName, type, nativeStart(source, i), nativeDuration(source, i));
-        let at = out.count;
-        out.add(entry);
-        while (ordered && at > 0 && out[at - 1].startTime > entry.startTime) {
-            out[at] = out[at - 1];
-            at -= 1;
-        }
-        out[at] = entry;
-    }
+    for (const row of rows) out.add(new PerformanceEntry(row.name, row.kind, row.start, row.duration));
     return move(out);
 }
 
@@ -107,21 +78,21 @@ export class performance {
     }
 
     static mark(name: string): PerformanceEntry {
-        return record(name, "mark", nativeNow(), 0.0);
+        return record(name, "mark", nativeNow(), 0.0, null);
     }
 
     static mark(name: string, options: PerformanceMarkOptions): PerformanceEntry {
         const start = options.startTime ?? nativeNow();
         if (start < 0.0) throw invalidArgument("The start time of a mark cannot be negative");
-        return record(name, "mark", start, 0.0);
+        return record(name, "mark", start, 0.0, options.detail);
     }
 
     static measure(name: string): PerformanceEntry {
-        return measured(name, 0.0, nativeNow());
+        return measured(name, 0.0, nativeNow(), null);
     }
 
     static measure(name: string, start: string, end: string): PerformanceEntry {
-        return measured(name, markTime(start), markTime(end));
+        return measured(name, markTime(start), markTime(end), null);
     }
 
     static measure(name: string, options: PerformanceMeasureOptions): PerformanceEntry {
@@ -130,14 +101,14 @@ export class performance {
         const end = options.end;
         if (start !== null && start < 0.0) throw invalidArgument("The start time cannot be negative");
         if (end !== null && end < 0.0) throw invalidArgument("The end time cannot be negative");
-        if (duration === null) return measured(name, start ?? 0.0, end ?? nativeNow());
+        if (duration === null) return measured(name, start ?? 0.0, end ?? nativeNow(), options.detail);
         if (start !== null && end !== null) throw invalidArgument("A measure takes at most two of start, end and duration");
         if (duration < 0.0 && (start !== null || end !== null)) {
             throw invalidArgument("The duration of a measure cannot be negative");
         }
-        if (end !== null) return measured(name, end - duration, end);
-        if (start === null) return measured(name, 0.0, nativeNow());
-        return measured(name, start, start + duration);
+        if (end !== null) return measured(name, end - duration, end, options.detail);
+        if (start === null) return measured(name, 0.0, nativeNow(), options.detail);
+        return measured(name, start, start + duration, options.detail);
     }
 
     static clearMarks(): void {
@@ -221,29 +192,12 @@ export class PerformanceObserverEntryList {
     }
 }
 
-class ObserverHold {
-    readonly handle: NativeObserver;
-
-    constructor(handle: NativeObserver) {
-        this.handle = handle;
-    }
-
-    @drop
-    release(this: mut<ObserverHold>): void {
-        nativeEnd(this.handle);
-    }
-}
-
 export class PerformanceObserver {
-    private readonly owner: ObserverHold;
+    private readonly owner: Observer;
 
     constructor(callback: owned<(list: PerformanceObserverEntryList) => void>) {
-        const handle = nativeObserver();
-        this.owner = new ObserverHold(handle);
-        nativeRegister(handle, move((): void => {
-            const values = snapshot(nativeTake(handle), null, null, true);
-            if (values.count === 0) return;
-            const batch = new PerformanceObserverEntryList(move(values));
+        this.owner = new Observer(move((rows: owned<Entry[]>): void => {
+            const batch = new PerformanceObserverEntryList(snapshot(rows));
             try { callback(batch); }
             catch (error) { reportError(move(error)); }
         }));
@@ -259,18 +213,18 @@ export class PerformanceObserver {
         if (type !== null) {
             if (types !== null) throw invalidArgument("Cannot supply type and entryTypes together");
             const single: string[] = [type];
-            nativeObserve(this.owner.handle, single, true, options.buffered ?? false);
+            this.owner.observe(single, true, options.buffered ?? false);
             return;
         }
         if (types === null) throw invalidArgument("An observer needs type or entryTypes");
-        nativeObserve(this.owner.handle, types, false, false);
+        this.owner.observe(types, false, false);
     }
 
     disconnect(this: mut<PerformanceObserver>): void {
-        nativeDisconnect(this.owner.handle);
+        this.owner.disconnect();
     }
 
     takeRecords(this: mut<PerformanceObserver>): PerformanceEntry[] {
-        return snapshot(nativeTake(this.owner.handle), null, null, false);
+        return snapshot(this.owner.take());
     }
 }

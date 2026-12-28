@@ -1,3 +1,4 @@
+import { uncaught } from "common:tasks";
 import {
     PerformanceEntry, MarkOptions, MeasureOptions, PerformanceObserverOptions,
     PerformanceObserverEntryList, EventLoopUtilization
@@ -6,58 +7,36 @@ export {
     PerformanceEntry, MarkOptions, MeasureOptions, PerformanceObserverOptions,
     PerformanceObserverEntryList, EventLoopUtilization
 } from "./perf_hooks/records";
-import {
-    NativeEntries, NativeObserver, nativeTimeline, nativeObserver, nativeRegister,
-    nativeObserve, nativeTake, nativeDisconnect, nativeEnd, nativeNow, nativeTimeOrigin, nativeClear
-} from "./performance/clock";
-import { PerformanceHandle, HistogramHandle, measure, record, snapshot } from "./perf_hooks/entries";
-import { NativeDelay, sampleUsage } from "./perf_hooks/samples";
-
-class ObserverHold {
-    readonly handle: NativeObserver;
-
-    constructor(handle: NativeObserver) {
-        this.handle = handle;
-    }
-
-    @drop
-    release(this: mut<ObserverHold>): void {
-        nativeEnd(this.handle);
-    }
-}
+import { nativeTimeline, Observer, Entry, Timeline, nativeClear } from "common:performance/timeline";
+import { nativeNow, nativeTimeOrigin } from "common:performance/clock";
+import { usage } from "./performance/clock";
+import { PerformanceHandle, HistogramHandle, measure, record, snapshot, convert } from "./perf_hooks/entries";
+import { NativeDelay } from "./perf_hooks/samples";
 
 export class PerformanceObserver {
-    private readonly owner: ObserverHold;
+    private readonly owner: Observer;
 
     constructor(callback: owned<(list: PerformanceObserverEntryList) => void>) {
-        const handle = nativeObserver();
-        this.owner = new ObserverHold(handle);
-        nativeRegister(handle, move((): void => {
-            const values = snapshot(nativeTake(handle), null, null, true);
-            if (values.count === 0) return;
-            const batch = new PerformanceObserverEntryList(move(values));
+        this.owner = new Observer(move((rows: owned<Entry[]>): void => {
+            const batch = new PerformanceObserverEntryList(convert(rows));
             callback(batch);
         }));
     }
 
     observe(options: PerformanceObserverOptions): void {
-        nativeObserve(this.owner.handle, options.entryTypes, false, false);
+        this.owner.observe(options.entryTypes, false, false);
     }
 
-    disconnect(): void {
-        nativeDisconnect(this.owner.handle);
-    }
-
-    takeRecords(): PerformanceEntry[] {
-        return snapshot(nativeTake(this.owner.handle), null, null, false);
-    }
+    disconnect(): void { this.owner.disconnect(); }
+    takeRecords(): PerformanceEntry[] { return convert(this.owner.take()); }
 }
 
 export class Performance {
-    private readonly handle: NativeEntries;
+    private readonly handle: Shared<Timeline>;
 
     constructor(handle: owned<PerformanceHandle>) {
-        this.handle = handle.value;
+        const { value } = move(handle);
+        this.handle = move(value);
     }
 
     now(): float64 { return nativeNow(); }
@@ -81,14 +60,14 @@ export class Performance {
 
     clearMarks(name: string | null): void { nativeClear("mark", name); }
     clearMeasures(name: string | null): void { nativeClear("measure", name); }
-    getEntries(): PerformanceEntry[] { return snapshot(this.handle, null, null, true); }
+    getEntries(): PerformanceEntry[] { return snapshot(this.handle, null, null); }
 
     getEntriesByName(name: string, type: string | null): PerformanceEntry[] {
-        return snapshot(this.handle, type, name, true);
+        return snapshot(this.handle, type, name);
     }
 
     getEntriesByType(type: string): PerformanceEntry[] {
-        return snapshot(this.handle, type, null, true);
+        return snapshot(this.handle, type, null);
     }
 
     eventLoopUtilization(): EventLoopUtilization { return usage(0.0, 0.0); }
@@ -96,14 +75,6 @@ export class Performance {
     eventLoopUtilization(previous: EventLoopUtilization): EventLoopUtilization {
         return usage(previous.active, previous.idle);
     }
-}
-
-function usage(previousActive: float64, previousIdle: float64): EventLoopUtilization {
-    const current = sampleUsage();
-    const active = current.active() - previousActive;
-    const idle = current.idle() - previousIdle;
-    const total = active + idle;
-    return new EventLoopUtilization(total === 0.0 ? 0.0 : active / total, active, idle);
 }
 
 export function eventLoopUtilization(): EventLoopUtilization { return usage(0.0, 0.0); }
@@ -131,11 +102,15 @@ export class IntervalHistogram {
     private readonly handle: NativeDelay;
 
     constructor(handle: owned<HistogramHandle>) {
-        this.handle = handle.value;
+        const { value } = move(handle);
+        this.handle = move(value);
     }
 
     @drop
-    private release(this: mut<IntervalHistogram>): void { this.handle.disable(); }
+    private release(this: mut<IntervalHistogram>): void {
+        try { this.handle.disable(); }
+        catch (error) { uncaught(error); }
+    }
 
     enable(): boolean { return this.handle.enable(); }
     disable(): boolean { return this.handle.disable(); }

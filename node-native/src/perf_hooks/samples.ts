@@ -1,1 +1,1 @@
-export { sampleUsage, NativeUsage, NativeDelay } from "platform:perf_hooks/samples";
+export { NativeDelay } from "common:performance/samples";
