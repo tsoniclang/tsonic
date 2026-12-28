@@ -1,8 +1,8 @@
 {
-    "Packed": {"category": "value", "device": true, "types": [{"takes": "any"}]},
-    "pack": {"device": true, "deviceRole": "uniform", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}], "types": [{"takes": "any"}]},
-    "lanes": {"device": true, "deviceRole": "uniform", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}], "types": [{"takes": "any"}]},
-    "load": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."}, "inputs": [{"escapes": "no"}, {}]},
-    "store": {"fails": false, "reenters": false, "thread": "any", "requires": {"text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."}, "inputs": [{}, {"escapes": "no", "writes": ["contents", "none"]}, {}], "types": [{"takes": "any"}]},
-    "gather": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Each position is within the slice."}, "inputs": [{"escapes": "no"}, {"escapes": "no"}]}
+    "Packed": {"runtime": "simd.Packed", "category": "value", "device": true, "types": [{"takes": "any"}]},
+    "pack": {"runtime": "simd.pack", "device": true, "deviceRole": "uniform", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no"}], "types": [{"takes": "any"}]},
+    "lanes": {"runtime": "simd.lanes", "device": true, "deviceRole": "uniform", "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}], "types": [{"takes": "any"}]},
+    "load": {"runtime": "simd.load", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."}, "inputs": [{"escapes": "no"}, {}]},
+    "store": {"runtime": "simd.store", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The start lies in the slice or at its end and all N lanes fit in the remaining count."}, "inputs": [{}, {"escapes": "no", "writes": ["contents", "none"]}, {}], "types": [{"takes": "any"}]},
+    "gather": {"runtime": "simd.gather", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Each position is within the slice."}, "inputs": [{"escapes": "no"}, {"escapes": "no"}]}
 }

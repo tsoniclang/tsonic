@@ -1,4 +1,4 @@
-import { Compression } from "common:compression";
+import { Compression, Format, Gzip, Deflate, Raw, Brotli } from "common:compression";
 import { TransformStreamTransformer } from "./model";
 import { NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
 import { ReadableStream } from "./readable";
@@ -19,12 +19,22 @@ async function deliver(
     }
 }
 
+function webFormat(name: string): Format {
+    if (name === "gzip") return new Gzip();
+    if (name === "deflate") return new Deflate();
+    if (name === "deflate-raw") return new Raw();
+    throw new Error("ERR_INVALID_ARG_VALUE: Unsupported compression format: " + name);
+}
+
+function responseFormat(name: string, first: uint8): Format {
+    if (name === "br") return new Brotli();
+    if (name === "deflate" && (first & 15) !== 8) return new Raw();
+    return webFormat(name);
+}
+
 function stream(format: string, decompress: boolean): NativeTransformStream {
     let callbacks = new TransformStreamTransformer();
-    if (format !== "gzip" && format !== "deflate" && format !== "deflate-raw") {
-        throw new Error("ERR_INVALID_ARG_VALUE: Unsupported compression format: " + format);
-    }
-    const codec = new Compression(format, decompress, false);
+    const codec = new Compression(webFormat(format), decompress, false);
     const end = copy(codec);
     const output = new NativeReadableStreamDefaultController(0);
     const write = copy(output);
@@ -56,8 +66,7 @@ export class ContentDecoder {
     private readonly codec: Compression;
 
     constructor(format: string, first: uint8) {
-        const raw = format === "deflate" && (first & 15) !== 8;
-        this.codec = new Compression(raw ? "deflate-raw" : format, true, format === "gzip");
+        this.codec = new Compression(responseFormat(format, first), true, format === "gzip");
     }
 
     put(bytes: owned<uint8[]>, finish: boolean): void {

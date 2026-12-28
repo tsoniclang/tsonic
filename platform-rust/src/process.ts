@@ -1,5 +1,6 @@
 import { args_os, current_exe, set_current_dir } from "std::env";
-import { abort, exit } from "std::process";
+import { abort, exit, id } from "std::process";
+import { parent_id } from "std::os::unix::process";
 
 export type Resources = { user: int64, system: int64, counters: int64[14] | null };
 export type TaskInfo = { epochMicros: int64, virtual: int64, resident: int64 };
@@ -22,3 +23,7 @@ export function changeDirectory(path: string): void { set_current_dir(path); }
 export function abortProgram(): never { return abort(); }
 
 export function finishProgram(code: int32): never { return exit(code); }
+
+export function processNumber(parent: boolean): int32 {
+    return int32(parent ? parent_id() : id());
+}
