@@ -1,7 +1,7 @@
 import { compareText, PlainSubject } from "@types/domains/operators";
 import { builtByteCount, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
-import { directSequence, pinTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
+import { directSequence, immediateTask, pinTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
@@ -10,7 +10,7 @@ import { late, nesting, Site, type Original, type Nesting } from "@program/reads
 import type { Action } from "@core/bodies/release";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
 import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compute";
-import { Advance, Choose, Produce } from "@core/operations/control";
+import { Advance, Await, Choose, Produce } from "@core/operations/control";
 import { Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
 import { Borrow, Copy, Write } from "@core/operations/transfer";
@@ -23,7 +23,7 @@ import { InputSlot, isLocal, type Slot } from "@core/storage/slot";
 import { FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import type { Fillers } from "@core/bodies/fillers";
-import { is, move, type borrow, type origins, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type borrow, type origins, type mut, type uint32 } from "@platform/core";
 
 // A grant is per operand. The Rust tree records its inverse only for a
 // single-use result whose storage is a scalar expression. Other values
@@ -169,14 +169,27 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
     const waiting = layout.selection.bodies.form(program, body).waits;
     let slots = zeros(code.body.slotCount());
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (is<Await>(op)) {
+            // Rust resumes inline on Poll::Ready, including nested grants.
+            const pair = layout.immediate.at(body, id);
+            if (pair === null) continue;
+            const maker = code.body.row(pair.call).operation;
+            if (!is<Call>(maker)) throw new Error("Expected a task call");
+            const result = maker.result;
+            if (result === null) throw new Error("Expected an immediate task result");
+            const chain = stays.holders(result);
+            for (let i: uint32 = 0; i < chain.count(); i += 1) slots.replace(chain.at(i).position, immediateTask);
+            slots.replace(result.position, immediateTask);
+            continue;
+        }
         const inside = layout.frames.inside(body, id);
         const switches = layout.rounds.mode(body, id) === runningRound;
         if ((!inside && !switches) || layout.rounds.independent(body, id)) continue;
-        const call = code.body.row(id).operation;
-        if (!is<Call>(call)) continue;
-        const target = call.target;
+        if (!is<Call>(op)) continue;
+        const target = op.target;
         if (!is<Id<InstanceKey>>(target)) continue;
-        const result = call.result;
+        const result = op.result;
         const form = program.instance(target).form;
         if (result === null || (!form.yields && !waiting)) continue;
         const holders = stays.holders(result);

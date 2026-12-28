@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
-import { type PinnedFrame, directSequence, pinAsyncSequence, pinSequence, runningLocal, runningIndependent } from "../tree/statement.js";
+import { type PinnedFrame, directSequence, immediateTask, pinAsyncSequence, pinSequence, runningLocal, runningIndependent } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { expression, taskResult } from "./code.js";
 import { binding } from "./names.js";
@@ -32,8 +32,9 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     out.text(manual ? ".write(" : " = ");
     if (mode === directSequence) {
         walkerInputs(out, tree, row);
-    } else if (mode === runningIndependent) {
+    } else if (mode === immediateTask || mode === runningIndependent) {
         expression(out, tree, future);
+        if (mode === immediateTask) out.text(".await");
     } else if (yields) {
         const call = tree.expressions.at(future);
         if (!is<Invoke>(call)) throw new Error("Missing local producer call");

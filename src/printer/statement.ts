@@ -382,7 +382,7 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     }
     out.text("match ");
     expression(out, tree, row.task);
-    out.text(".wait().await {");
+    out.text(row.immediate ? " {" : ".wait().await {");
     out.depth += 1;
     out.line();
     out.text("tsonic_runtime::task::Delivery::Delivered(value) => value,");

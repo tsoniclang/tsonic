@@ -258,7 +258,9 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    constructor(task: Id<Expression>, target: Id<Binding> | null, failed: Block | null, closed: Block | null) {
+    readonly immediate: boolean;
+    constructor(task: Id<Expression>, target: Id<Binding> | null, failed: Block | null, closed: Block | null, immediate: boolean) {
+        this.immediate = immediate;
         this.task = task;
         this.target = target;
         this.failed = failed;
@@ -380,6 +382,7 @@ export const directSequence: uint32 = 5;
 // stores a local future or owns a sequence with an independent frame.
 export const runningLocal: uint32 = 6;
 export const runningIndependent: uint32 = 7;
+export const immediateTask: uint32 = 8;
 
 export class Depart implements ImplicitlyCopyable {
     readonly number: uint32;

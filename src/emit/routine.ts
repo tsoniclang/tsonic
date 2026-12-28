@@ -30,7 +30,7 @@ import { environment } from "./types/environment.js";
 import { environmentName } from "../layout/environment.js";
 import { Binding, Member } from "../tree/binding.js";
 import { Convention, Effects, Routine } from "../tree/routine.js";
-import { Assign, Declare, directSequence, PinnedFrame, Storage, type Statement } from "../tree/statement.js";
+import { Assign, Declare, directSequence, immediateTask, PinnedFrame, Storage, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Type, Parameter } from "../tree/type.js";
 import { attrCname, attrInline } from "@program/rows/attributes";
@@ -114,7 +114,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, null, special, null));
-        if (local > 1 && local !== directSequence) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
+        if (local > 1 && local !== immediateTask && local !== directSequence) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
         if (reference) tree.markReference(binding);
         if (building && frame.assembled) continue;
         const round: uint32 = locals.count() === 0 ? 0 : locals.at(i);

@@ -244,7 +244,7 @@ test("a yield followed by work or protected by finally retains its close path", 
     assert.doesNotMatch(code, /fn step\(&mut self\)/);
 });
 
-test("contained calls preserve failure until wait without a target readiness guess", async () => {
+test("only the direct wait takes the delivery and a saved task keeps its failure", () => {
     const { project, diagnostic } = emit(`
 async function one(bad: boolean): Task<int32> {
     if (bad) throw new Error("early");
@@ -257,8 +257,8 @@ export async function run(bad: boolean): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.equal(code.match(/task::local\(/g)?.length, 2, code);
-    assert.equal(code.match(/\.wait\(\)\.await/g)?.length, 2, code);
+    assert.equal(code.match(/task::local\(/g)?.length, 1, code);
+    assert.equal(code.match(/\.wait\(\)\.await/g)?.length, 1, code);
     assert.doesNotMatch(code, /task::ready|task::begin/);
     runClient(project, `
 fn main() {
@@ -417,6 +417,32 @@ fn main() {
                 else { assert_eq!(result?, if stop { 2 + changed as i32 } else { 23 + 11 * changed as i32 }); }
                 assert_eq!(events.get(), if stop { 124 } else { 1235 });
             }
+        }
+        Ok(())
+    }).unwrap();
+}`);
+});
+
+test("a nested immediate task delivers once at each await including failure", () => {
+    const { project, diagnostic } = emit(`
+        async function answer(bad: boolean): Task<int32> {
+            if (bad) throw new Error("early");
+            return 3;
+        }
+        async function plus(bad: boolean): Task<int32> { return 1 + await answer(bad); }
+        export async function run(bad: boolean): Task<int32> {
+            try { return await plus(bad); } catch (e) { return e.message === "early" ? 5 : 6; }
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.doesNotMatch(body, /task::(?:local|ready|begin)|pin!|\.wait\(\)/);
+    assert.equal(body.match(/\.await/g)?.length, 2, body);
+    runClient(project, `
+fn main() {
+    tsonic_runtime::start::finish(async {
+        for (bad, expected) in [(false, 4), (true, 5)] {
+            let result = library::run(bad)?.wait().await;
+            assert!(matches!(result, tsonic_runtime::task::Delivery::Delivered(n) if n == expected));
         }
         Ok(())
     }).unwrap();

@@ -1,3 +1,4 @@
+import { ready, type ReadyTasks } from "@program/targets/control/ready";
 import type { ClassLayout } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DeliveryKey } from "@core/storage/key";
@@ -67,6 +68,7 @@ export class Layout {
     readonly selection: borrow<Selection, selection>;
     readonly rounds: Rounds;
     readonly frames: Frames;
+    readonly immediate: ReadyTasks;
     readonly owners: SharedOwners;
     readonly releasing: origins<Releasing, selection>;
 
@@ -92,6 +94,7 @@ export class Layout {
         const callers = new Callers(program, selection);
         this.starts = callers.startsTask();
         this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
+        this.immediate = ready(program, bodies);
         const frames = new Frames(program, bodies);
         this.rounds = new Rounds(program, selection, frames);
         this.frames = move(frames);
