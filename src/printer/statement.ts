@@ -69,7 +69,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     else if (is<Decompose>(row)) decompose(out, tree, row);
     else if (is<Storage | Destroy | Initialize>(row)) initialize(out, tree, row);
     else if (is<Declare>(row)) {
-        if (tree.inlined(row.variable.name)) return;
+        if (tree.declared(row.variable.name)) return;
         out.text("let ");
         parameter(out, tree, row.variable);
     } else if (is<Store>(row)) store(out, tree, row);

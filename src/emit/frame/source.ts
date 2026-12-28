@@ -253,6 +253,18 @@ export class Uses {
 
     producer(slot: Id<Slot>): boolean { return this.slots.producers.at(slot.position) !== 0; }
 
+    binds(slot: Id<Slot>, id: OperationId): boolean {
+        const source = this.fillers.source(slot);
+        if (source === null || !source.same(id)) return false;
+        // A Scope emits directly into its containing Rust block.
+        let block = this.stays.outline.spot(id).block;
+        while (block !== 0 && this.stays.outline.scopeOf(block) !== null) {
+            const parent = new Id<OperationRow>(this.stays.outline.owner(block) - 1);
+            block = this.stays.outline.spot(parent).block;
+        }
+        return block === 0;
+    }
+
     fieldsAt(begin: OperationId): uint32 | null { return this.runs.lookup(begin.position, 0); }
 
     condition(code: Verified, loop: OperationId): LoopGuard | null {

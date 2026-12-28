@@ -124,6 +124,14 @@ export class Tree {
         return this.block(rows);
     }
 
+    private patterns: PairIndex;
+
+    bindPattern(this: mut<Tree>, slot: Id<Binding>): void { this.patterns.insert(slot.position, 0, 1); }
+
+    declared(slot: Id<Binding>): boolean {
+        return this.inlined(slot) || this.patterns.lookup(slot.position, 0) !== null;
+    }
+
     private nested: Uint32Vector;
 
     substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
@@ -191,6 +199,7 @@ export class Tree {
         this.directLoop = 0;
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
+        this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.references = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);

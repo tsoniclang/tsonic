@@ -250,3 +250,46 @@ test("an empty reference retains its identity beside a plain unit value", () => 
     assert.match(text, /pub\(crate\) empty: u8/);
     checkClient(project, "assert!(library::run());");
 });
+
+test("a complete fixed pair binds both values in a single array pattern", () => {
+    const { project, body } = example(`
+        export function run(x: int32): int32 {
+            const pair: int32[2] = [x, 2];
+            const [a, b] = move(pair);
+            return a * 10 + b;
+        }`);
+    assert.match(body, /let \[(?:mut )?\w+, (?:mut )?\w+\] = \w+;/);
+    assert.doesNotMatch(body, /items\.next|into_iter|drop\(items\)/);
+    checkClient(project, "assert_eq!(library::run(4), 42);");
+});
+
+test("a fully consumed record moves both layout fields in one pattern", () => {
+    const { project, body } = example(`
+        type Pair = { x: int32, y: int32 };
+        export function run(n: int32): int32 {
+            const pair: Pair = { x: n, y: 2 };
+            const { x, y } = move(pair);
+            return x * 10 + y;
+        }`);
+    assert.match(body, /let crate::tsonic_types::T\d+ \{ field0: (?:mut )?\w+, field1: (?:mut )?\w+/);
+    assert.doesNotMatch(body, /source\.field/);
+    checkClient(project, "assert_eq!(library::run(4), 42);");
+});
+
+test("a fixed gap and short dynamic list retain their separate destinations", () => {
+    const { project, body } = example(`
+        export function gap(n: int32): int32 {
+            const triple: int32[3] = [n, 9, 2];
+            const [a, , b] = move(triple);
+            return a * 10 + b;
+        }
+        export function rest(values: owned<int32[]>): int32[] {
+            const [first, , third, ...tail] = move(values);
+            if (third === 0) return [0];
+            return move(tail);
+        }`);
+    assert.match(body, /items\.next\(\)/);
+    checkClient(project, `assert_eq!(library::gap(4), 42);
+        assert_eq!(library::rest(vec![1]).unwrap_err().place(), "main.ts:8:29");
+        assert_eq!(library::rest(vec![1, 2, 3, 4, 5])?, vec![4, 5]);`);
+});

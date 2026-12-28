@@ -529,13 +529,25 @@ export class Remainder implements ImplicitlyCopyable {
     }
 }
 
+export class BindingPattern implements ImplicitlyCopyable {
+    readonly structure: string | null;
+    readonly declare: boolean;
+
+    constructor(structure: string | null, declare: boolean) {
+        this.structure = structure;
+        this.declare = declare;
+    }
+}
+
 export class Decompose implements ImplicitlyCopyable {
+    readonly pattern: BindingPattern | null;
     readonly owner: Id<Expression>;
     readonly named: Run<Destination>;
     readonly rest: Remainder | null;
     readonly width: uint32;
 
-    constructor(owner: Id<Expression>, named: Run<Destination>, rest: Remainder | null, width: uint32) {
+    constructor(owner: Id<Expression>, named: Run<Destination>, rest: Remainder | null, width: uint32, pattern: BindingPattern | null) {
+        this.pattern = pattern;
         this.owner = owner;
         this.named = named;
         this.rest = rest;

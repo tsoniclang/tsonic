@@ -3,7 +3,7 @@ import type { Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
-import type { Decompose, Remainder, Grow, Store } from "../tree/statement.js";
+import type { BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
@@ -60,7 +60,31 @@ function elements(out: mut<Writer>, tree: Tree, row: Decompose, rest: Remainder)
     if (tail !== null) assign(out, tree, tail, count === null ? "items.collect()" : "source");
 }
 
+function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPattern): void {
+    if (form.declare) out.text("let ");
+    const structure = form.structure;
+    if (structure === null) out.text("[");
+    else {
+        out.text(structure);
+        out.text(" { ");
+    }
+    for (let i: uint32 = 0; i < row.named.count; i += 1) {
+        if (i !== 0) out.text(", ");
+        const part = tree.destinations.at(tree.destinations.item(row.named, i));
+        if (structure !== null) {
+            out.text(part.field);
+            out.text(": ");
+        }
+        if (form.declare) out.text("mut ");
+        out.text(binding(tree, part.target));
+    }
+    out.text(structure === null ? "] = " : ", .. } = ");
+    expression(out, tree, row.owner);
+}
+
 export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
+    const form = row.pattern;
+    if (form !== null) return pattern(out, tree, row, form);
     out.text("{ let mut source = ");
     expression(out, tree, row.owner);
     out.text(";");
