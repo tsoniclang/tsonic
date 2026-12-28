@@ -2,7 +2,8 @@
 import type { Id } from "../base/identity/id.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { AboveMinimum, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";
+export { type BoundedInput, boundFresh, boundReceiver, boundExclusiveGuard } from "./facts.js";
+import { AboveMinimum, type BoundedInput, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";
 
 // What becomes of an input: whether the operation keeps it, and whether it gets a copy.
 export class Passing implements ImplicitlyCopyable {
@@ -11,7 +12,10 @@ export class Passing implements ImplicitlyCopyable {
 
     readonly byteCount: uint32 | null;
 
-    constructor(retained: boolean, plain: boolean, byteCount: uint32 | null) {
+    readonly bound: BoundedInput | null;
+
+    constructor(retained: boolean, plain: boolean, byteCount: uint32 | null, bound: BoundedInput | null) {
+        this.bound = bound;
         this.byteCount = byteCount;
         this.retained = retained;
         this.plain = plain;
@@ -53,6 +57,7 @@ export class CallRule implements ImplicitlyCopyable {
 }
 
 export class ParameterRule {
+    readonly bound: BoundedInput | null;
     // The uint64 count input for a call-local byte range, or null for all other inputs.
     readonly byteCount: uint32 | null;
     readonly normal: Write;
@@ -67,6 +72,7 @@ export class ParameterRule {
 
     constructor(writes: Writes, passing: Passing, condition: Condition, calls: CallRule, values: owned<List<AllowedValue> | null>) {
         this.byteCount = passing.byteCount;
+        this.bound = passing.bound;
         this.normal = writes.success;
         this.failure = writes.error;
         this.retained = passing.retained;
@@ -91,7 +97,7 @@ export class ParameterRule {
             for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) appendRow(rows, rowAt(this.values, slot));
             values = move(rows);
         }
-        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain, this.byteCount), this.condition, this.calls, move(values));
+        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain, this.byteCount, this.bound), this.condition, this.calls, move(values));
     }
 }
 

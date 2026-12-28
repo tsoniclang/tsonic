@@ -319,6 +319,16 @@ export class ByteCount implements ImplicitlyCopyable {
     }
 }
 
+export class BoundedInput implements ImplicitlyCopyable {
+    private readonly name: string;
+    constructor(name: string) { this.name = name; }
+    same(other: BoundedInput): boolean { return this.name === other.name; }
+}
+
+export const boundFresh = new BoundedInput("fresh");
+export const boundReceiver = new BoundedInput("receiver");
+export const boundExclusiveGuard = new BoundedInput("exclusive");
+
 export class NoResultCalls implements ImplicitlyCopyable {}
 
 // A reader-supplied static value of its declaring type.
@@ -393,7 +403,7 @@ function markerFact(name: string, value: string): MarkerFact | null {
     return null;
 }
 
-export type Fact = ForeignFact | ByteCount | RuntimeRole | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+export type Fact = BoundedInput | ForeignFact | ByteCount | RuntimeRole | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -420,6 +430,7 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
+    if (is<BoundedInput>(fact)) return subject.same(subjectInput);
     if (is<ForeignFact | RuntimeRole | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
@@ -495,6 +506,7 @@ export function threadNamed(place: string, position: uint32): ThreadFact | null 
 
 // Two rows of one kind about one subject contradict each other or repeat themselves. Only values, conditions and the times of calls can be several.
 export function sameKind(first: Fact, second: Fact): boolean {
+    if (is<BoundedInput>(first)) return is<BoundedInput>(second);
     if (is<ForeignFact>(first)) return is<ForeignFact>(second) && first.name === second.name;
     if (is<ByteCount>(first)) return is<ByteCount>(second);
     if (is<RuntimeRole>(first)) return is<RuntimeRole>(second);
