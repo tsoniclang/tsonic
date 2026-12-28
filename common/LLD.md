@@ -464,7 +464,7 @@ Transfer the owned callback directly to common:tasks.microtask. Drain the execut
 
 ### Modules outside the current review
 
-Leave node:crypto, js:crypto and js:intl and their own submodules unchanged while their designs are deferred. Omit only those provider paths from the direct-import check. They grant no demand, exemption for a sibling or right to add suppliers. Continue checking all common calls, manifests and suppliers. Remove each exclusion with that module's conversion.
+Leave node:crypto, js:crypto and js:intl and their own submodules unchanged while their designs are deferred. Omit those provider paths and the dormant Node ICU adapter node-native/src/intl/icu.ts from the direct-import check. No other node-native Intl path is exempt. They grant no demand, exemption for a sibling or right to add suppliers. Continue checking all common calls, manifests and suppliers. Remove each exclusion with that module's conversion.
 
 #### Alarm ownership
 
