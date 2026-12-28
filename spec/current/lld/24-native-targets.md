@@ -121,10 +121,14 @@ For selection, `Callers` and the checked control view, `releasedElement` in `pro
 **Code that is not known counts as reaching everything.** This is
 
 - a call and the release of a value of a function type or of an interface, if a library or an outside caller can give one to the program (below),
-- the release of a `Task`, a `Sequence`, an `AsyncSequence` or an opaque library value without a checked native identity, and `await`, `for…of` and `for await` of one, because they run a body,
+- the release of a `Task`, a `Sequence`, an `AsyncSequence` or an opaque library value without a checked native identity, and `await`, `for…of` and `for await` of one, because they run a body, except for the proven native traversal below,
 - a call of an external function with an input that contains a function or an interface value. The library can call it, now or later, with what it got from this call.
 
 **Native release.** A native destructor cannot name a program body directly. It can call or release program code handed to the platform. For `startsTask`, connect the release of every checked native class to one common set of possible callbacks and retained releases. Keep its ordinary hook and field dependencies. For `uses` a native destructor can itself depend on native objects. Keep that dependency conservative. Do not infer a thread capability from either answer. See [thread checks](09-concurrency.md#6-threads).
+
+**Synchronous native traversal.** Apply the native release rule to both the step and the end of a directly produced native sequence with the single [traversal grant](#6-tasks-and-sequences). Use the ordinary round, independent of a running consumer. For example, reading a directory through a synchronous native iterator needs no task loop by itself. A retained program callback may still require one.
+
+Use the same unique maker and complete set of local holders as the grant. Connect the reached request and every nonplain whole-slot end of those holders to the common native dependencies. Preserve the maker call, item releases, all failure paths and the order of cleanup. Keep the general release question for the type conservative. A different sequence of that type, a projection, an unknown or competing maker, a second traversal or a round requiring suspension gets no such proof. No target or reader annotation changes this decision.
 
 Use the same directed edges as `Outside`. Mark the inputs a selected external operation may keep, the results handed out through entries and callbacks, and values that can flow back out through received values, including shared mutable storage. A callback borrowed just for a call can still hand over its result. Include release of retained types, calls of retained function types and every declared slot of retained interfaces. Follow the existing type-wide sets of possible implementations, including unknowns and captured owners. Without a path back, releasing a native error alone cannot start a task. A callback that starts a task and can be retained makes that release count even if the error came from another module.
 
