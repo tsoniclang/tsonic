@@ -486,3 +486,13 @@ is no native timer or executor wake. End all detached elements even on
 failure, after committing the smaller length. The last escaping error wins.
 Allocation stores both type arguments. A reservation can receive them at
 publication, so both are pending. A pointer holds no T.
+
+### Thread slot failure
+
+Register a consuming end with each thread cell. Keep release of the cell
+separate from reporting its outcome. Once admission closes, take cells
+in reverse publication order. Free the cell even when its job fails.
+Keep the last failure across the entire drain. After releasing the registry,
+end_thread raises that failure. A dedicated thread publishes its final
+outcome to join only after the drain. A foreign thread has no caller and
+reports an unhandled failure only after all ends have run.
