@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { host, root } from "../../scripts/command-package.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { approved, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";
+import { decisions, verifyDecisions, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";
 
 test("the ordinary printer and runtime have no native access sites", () => {
     assert.deepEqual(remaining(), []);
@@ -58,8 +58,18 @@ test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () =
     }
 });
 
-test("core grants no C# unsafe sites and the outstanding package list can only shrink", () => {
-    assert.deepEqual(approved(), []);
+test("the signed C# import decisions confer no additional ordinary sites", () => {
+    verifyDecisions();
+    verifyDecisions(null);
+    const text = decisions.toReversed().join("\n");
+    verifyDecisions(text);
+    assert.throws(() => verifyDecisions(text + "\n| C# | other | any |"), /site proofs/);
+    assert.throws(() => verifyDecisions(decisions.slice(1).join("\n")), /site proofs/);
+    assert.throws(() => verifyDecisions(text.replace(decisions[0], decisions[1])), /site proofs/);
+    assert.throws(() => verifyDecisions(text.replace("proven spans", "all spans")), /site proofs/);
+});
+
+test("the outstanding package list can only shrink", () => {
     const prior = readFileSync(new URL("./pending.json",import.meta.url), "utf8");
     const current = pending();
     const next = shrink(JSON.parse(prior),current);

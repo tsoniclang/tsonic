@@ -24,7 +24,7 @@ const declaration = 'lines.add(`    private static extern ${typeName(row.result.
 
 const endpoint = "runtime/storage/Endpoint.cs";
 const lease = [
-    "try { handle.DangerousAddRef(ref acquired); }",
+    "handle.DangerousAddRef(ref acquired);",
     "if (acquired) handle.DangerousRelease();",
     "return handle.DangerousGetHandle().ToInt32();",
     "try { handle.DangerousRelease(); }"
@@ -146,13 +146,21 @@ export function inspectOutput(file, source) {
 
 const exceptions = "/shared/tsonic-reports/12-lowering/unsafe-exceptions.md";
 
-export function approved(file = exceptions) {
-    // A build outside the review workspace has exactly the same empty set.
-    if (!existsSync(file)) return [];
-    const rows = readFileSync(file,"utf8").split(/\r?\n/).filter(line => /^\|\s*C#\s*\|/.test(line));
-    if (rows.length !== 1 || rows[0].split("|")[2].trim() !== "none")
+// The signed file describes the scope of the decision. It cannot
+// supply exceptions to template(), inspectManaged() or inspectOutput().
+export const decisions = Object.freeze([
+    "| C# | host:fs.create_dir | exclusive creation of one directory for makeFolder and makeTemporary (files decision below) |",
+    "| C# | host:fs.makeHardLink | two borrowed paths, standard hard link (files decision below) |",
+    "| C# | host:fs.removeFile | unlink final entry, report absence (files decision below) |",
+    "| C# | no unsafe block | only generated private imports for the file rows above, with checked scalar and borrowed range arguments |",
+    "| C# | §5 lines 132–133, generated reader | Only pinning the proven spans for the duration of the matching generated import and that invocation where required. |"
+]);
+
+export function verifyDecisions(source = existsSync(exceptions) ? readFileSync(exceptions, "utf8") : null) {
+    if (source === null) return;
+    const rows = source.split(/\r?\n/).map(line => line.trim()).filter(line => /^\|\s*C#\s*\|/.test(line));
+    if (rows.length !== decisions.length || rows.sort().some((line,i) => line !== decisions[i]))
         throw new Error("Update the C# site proofs to match the signed exceptions before use");
-    return [];
 }
 
 function sources(root, prefix, output) {
