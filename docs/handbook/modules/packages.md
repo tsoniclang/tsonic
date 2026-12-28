@@ -146,4 +146,4 @@ Both targets use the same name `js:console`.
 
 A local name wins. For example, inside a function with a parameter named `console`, that name means the parameter. Declarations and explicit imports in the file come next. The compiler then searches all modules in `autoImport` together. If two supply different declarations for a name you use, import the one you want explicitly. List order cannot break a tie. Two paths to the same declaration count once.
 
-The list affects only this package. Installing a library cannot add names to your other files without this setting.
+See [automatic imports and slash literals](package-settings.md) for a package that supplies both a helper and a literal grammar. The list affects only this package. Installing a library cannot add names to your other files without this setting.

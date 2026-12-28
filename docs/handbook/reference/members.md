@@ -104,7 +104,7 @@ For a [fixed array](../collections/arrays.md) the type gives the size. A [list](
 
 | Write | Result |
 | --- | --- |
-| `Index.from<3>(i)` | Checked `Index<3>` for a three-element array, or `null` |
+| `Index<3>.from(i)` | Checked `Index<3>` for a three-element array. Throws if `i >= 3` |
 | `a[i]` | Element that can be read or borrowed, and changed when the source permits |
 | `a.slice(i)`, `a.slice(i, j)` | Borrowed slice starting at `i`, ending just before `j` or at the end |
 | `const [left, right] = a.split(i)` | Two separate slices, the first with `i` elements |

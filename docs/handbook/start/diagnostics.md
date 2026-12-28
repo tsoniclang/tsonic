@@ -95,9 +95,8 @@ To report a missing floor without throwing, [check the position](../collections/
 ```ts {file="floors.ts" call="[floor(2), floor(3)]" gives='["Roof", null]'}
 export function floor(position: uint32): string | null {
     const floors = ["Entry", "Offices", "Roof"];
-    const index = Index.from<3>(position);
-    if (index === null) { return null; }
-    return floors[index];
+    if (position >= 3) { return null; }
+    return floors[position];
 }
 ```
 

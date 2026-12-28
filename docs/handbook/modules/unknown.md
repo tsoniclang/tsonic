@@ -76,22 +76,9 @@ export function names(): string {
 
 ## Give the library one known type
 
-`Unknown.from` takes a string, a boolean, a number, `null` or a [shareable library handle](external-classes.md). It cannot take a union of those types directly.
-
-```ts {file="choice.ts" refused="UNKNOWN01"}
-import { Unknown } from "common:interop";
-
-export function setting(text: string | null): Unknown {
-    return Unknown.from(text);
-}
-```
-
-```errors
-return Unknown.from(text);
-                    ^ UNKNOWN01 Only a text, a truth value, a number, null or a handle of a library that is Sync can become an Unknown. Test a value that can be null first.
-```
-
-Check which value you have first. An ordinary object of the program, a list or a function cannot go in. A library could retain it after returning. `Unknown` itself cannot be sent to another thread.
+`Unknown.from` accepts a string, a boolean, a number, `null` or a
+`Handle` from `platform:interop`. For an input of type `string | null`,
+test for `null` first so the call selects the right overload. An ordinary object of the program, a list or a function cannot go in. A library could retain it after returning. `Unknown` itself cannot be sent to another thread.
 
 ## Read optional preferences
 

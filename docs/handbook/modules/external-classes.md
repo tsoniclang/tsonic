@@ -283,7 +283,7 @@ For Mojo, put these two files in `src`. The first marks the folder as a Mojo pac
 ```
 
 ```mojo {file="src/point.mojo" project="point" target="mojo"}
-struct Point(Copy):
+struct Point(ImplicitlyCopyable):
     var x: Int32
     var y: Int32
 

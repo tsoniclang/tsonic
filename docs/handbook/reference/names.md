@@ -59,7 +59,7 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
 
-A numeric name in a type position selects the type. In a call it converts one number. In `parseInt32(text)` it selects a parser that can also report absence.
+A numeric name in a type position selects the type. In a call it converts one number. The separate function `parseInt32(text)` returns `null` on a failed conversion.
 
 ```ts {file="packs.ts" call='[packs("23"),packs("none")]' gives='[46,null]'}
 import { multiply } from "common:checked";
@@ -152,7 +152,7 @@ export function ticket(line: string): string {
 
 | Name | Example | Use |
 | --- | --- | --- |
-| `Index` | `Index.from<4>(position)` | [Check a position](../collections/indexes.md) against a fixed size |
+| `Index` | `Index<4>.from(position)` | [Check a position](../collections/indexes.md) against a fixed size |
 | `Slice` | `Slice<uint8>` | [Read part](../collections/slices.md) of an array or list |
 | `operators.iterate` | `[operators.iterate](this: Palette)` | [Return a cursor](../collections/indexed.md) |
 | `Map` | `new Map<string, int32>()` | [Find a value by key](../collections/maps.md) |

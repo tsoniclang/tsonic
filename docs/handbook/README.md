@@ -11,6 +11,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [TypeScript editors](start/editor.md)
 - [Read a compiler error](start/diagnostics.md)
 - [Tsonic for TypeScript programmers](start/from-typescript.md)
+- [For people who know Rust](start/from-rust.md)
 - [Forms left out and what to write instead](start/restrictions.md)
 
 ### Basics
@@ -81,7 +82,8 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Split a slice](collections/split.md)
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
-- [Collections of your own](collections/cursors.md)
+- [Collections of your own](collections/indexed.md)
+- [Blocks and cells](collections/blocks.md)
 - [Walk a tree](collections/trees.md)
 
 ### Generics
@@ -137,7 +139,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Waiting for a sequence](concurrency/async-sequences.md)
 - [Threads and data races](concurrency/threads.md)
 - [Reading and writing an atomic value](concurrency/atomic.md)
-- [Protecting a value with a mutex](concurrency/locks.md)
+- [Mutex guards and condition variables](concurrency/locks.md)
 - [Sharing ownership](concurrency/shared.md)
 - [Weak handles and cycles](concurrency/weak.md)
 
@@ -160,6 +162,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Programs and libraries](modules/programs.md)
 - [Project settings](modules/settings.md)
 - [Using an installed package](modules/packages.md)
+- [Automatic imports and slash literals](modules/package-settings.md)
 - [Writing a source library](modules/writing-libraries.md)
 - [Binding a platform operation](modules/platform-bindings.md)
 - [Declaring an outside function](modules/external.md)
@@ -247,7 +250,7 @@ Start with a small program and work through the groups in order, or choose a cha
 ### Reference
 
 - [List of types](reference/types.md)
-- [Names of the language](reference/names.md)
+- [Language and library names](reference/names.md)
 - [Operators and precedence](reference/operators.md)
 - [Syntax](reference/syntax.md)
 - [Members of strings and collections](reference/members.md)

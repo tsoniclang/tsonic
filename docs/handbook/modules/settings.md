@@ -143,6 +143,7 @@ npx tsonic check
 | --- | --- |
 | `name` | The name clients use to import a library |
 | `internal` | [Modules visible only inside the package](writing-libraries.md) |
+| `slash` | [Module and export](package-settings.md) that read slash literals in this package. |
 | `autoImport` | [Modules available without explicit imports](packages.md#make-names-available-in-every-file). The list replaces `["lang:defaults"]`. |
 | `source` | Directory containing the modules, normally `src` |
 | `files` | Pattern for a [file specific to a target](targets.md) |

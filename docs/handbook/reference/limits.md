@@ -28,14 +28,13 @@ return labels[3];
               ^ INDEX01 expected 3 found 3 The index is outside the collection bounds.
 ```
 
-Use [Index.from](../collections/indexes.md) to check an input before reading. The type of the index records the size it was checked against.
+Test the input before reading. To reuse a position across arrays of the same size, see [checked indexes](../collections/indexes.md).
 
 ```ts {file="shelf.ts" call="[label(2), label(3)]" gives='["C", "Missing"]'}
 export function label(number: uint32): string {
     const labels = ["A", "B", "C"];
-    const position = Index.from<3>(number);
-    if (position === null) { return "Missing"; }
-    return labels[position];
+    if (number >= 3) { return "Missing"; }
+    return labels[number];
 }
 ```
 
