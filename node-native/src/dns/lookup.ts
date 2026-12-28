@@ -1,22 +1,6 @@
 import { lookup, service } from "common:network/address";
 import { LookupAddress, LookupServiceResult } from "./records";
-import { currentResolver, defaultOrder, resolverSetServersNative } from "./native";
-
-export {
-    ResolverRef, createResolverNative, resolverSetLocalAddressNative, resolverSetServersNative, defaultOrder, setOrder
-} from "./native";
-export {
-    resolve4For, resolve6For, resolveCnameFor, resolveNsFor, resolvePtrFor, reverseFor, resolveMxFor,
-    resolveSrvFor, resolveCaaFor, resolveNaptrFor, resolveTlsaFor, resolveTxtFor, resolveSoaFor, resolveAnyFor
-} from "./answers";
-
-export function getServersNative(): string[] {
-    return currentResolver().getServers();
-}
-
-export function setServersNative(servers: string[]): void {
-    resolverSetServersNative(currentResolver(), servers);
-}
+import { defaultOrder } from "common:network/dns/resolver";
 
 function preference(order: string | null, verbatim: boolean | null): int32 {
     const selected = order ?? (verbatim === null ? defaultOrder() : (verbatim ? "verbatim" : "ipv4first"));

@@ -1,5 +1,5 @@
 import { Buffer } from "../buffer";
-import { emitError, Listeners, dispatch, watchSource } from "../events/transport";
+import { emitError, Listeners, dispatch } from "../events/transport";
 import { Port, waitPort, receivePacket, Packet } from "common:network/socket";
 import { delay } from "common:network/turns";
 import { info } from "../net/options";
@@ -70,8 +70,8 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
 
 export function receiving(endpoint: Shared<Endpoint>, socket: Port): void {
     const source = endpoint.weak();
-    watchSource(dispatch(receive(copy(source), socket), move((error: Error): void => {
+    dispatch(receive(copy(source), socket), move((error: Error): void => {
         report(source, error);
-    })));
+    }));
     notify(endpoint.value.listening);
 }
