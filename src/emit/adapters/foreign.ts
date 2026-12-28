@@ -97,8 +97,7 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     const actuals = forms.program.external(id).application.actuals;
     let types = new IdList<Type>();
     // A variadic address closes the storage type of the argument alone.
-    const concrete = actuals.count === 0 && forms.program.external(id).rules.effects.foreignModule !== null;
-    if (address && (!link.unsafe() || (actuals.count !== 1 && !concrete))) return null;
+    if (address && (!link.unsafe() || actuals.count !== 1)) return null;
     let infer = address;
     for (let i: uint32 = 0; i + 1 < link.count; i += 1) {
         if (links.conversion(link, i) === once) infer = true;

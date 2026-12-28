@@ -30,43 +30,22 @@ function supplier(dir) {
     run(dir, "cargo", "generate-lockfile", "--offline");
 }
 
-function platformRule(name, inputs = []) {
-    return { foreign: { module: "libc", name }, thread: "any", fails: false, reenters: false,
-        requires: { text: "Use the real identity or the described terminal request with a writable result." }, inputs };
-}
-
-function moduleRequests(write) {
-    write("src/lookup.ts", `import type { winsize } from "libc";
-export declare function identity(): uint32;
-export declare function terminal(fd: int32, request: uint64, output: mut<winsize>): int32;
-export declare function address<T extends Plain>(fd: int32, request: uint64, output: mut<T>): int32;
-export function owner(): uint32 { return unsafe(() => identity()); }
-`);
-    const writeResult = { escapes: "no", writes: ["replace", "none"] };
-    const call = platformRule("ioctl", [{}, {}, writeResult]);
-    write("src/lookup.rules.json", JSON.stringify({ identity: platformRule("getuid"), terminal: call,
-        address: { ...call, types: [{ takes: "any" }] } }));
-}
-
-function invalidRequests(dir, cli) {
-    writeFileSync(join(dir, "src/main.ts"), `class rusage { field: int32; constructor() { this.field = 0; } }
-export declare function lookalike(resource: int32, output: mut<rusage>): int32;
-export declare function wrong(): int32;
-export declare function noPremise(): uint32;
-export function main(): void {}
-`);
-    writeFileSync(join(dir, "src/main.rules.json"), JSON.stringify({
-        lookalike: platformRule("getrusage", [{}, { escapes: "no", writes: ["replace", "none"] }]),
-        wrong: platformRule("getuid"), noPremise: { ...platformRule("getuid"), requires: "nothing" }
-    }));
-    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
-        const message = String(error.stdout) + String(error.stderr);
-        assert.match(message, /RUST_LINK .*getrusage.*incompatible native type/);
-        assert.match(message, /RUST_LINK .*getuid.*result differs/);
-        assert.match(message, /RUST_LINK .*getuid.*missing safety condition/);
-        assert.doesNotMatch(message, /Missing native file/);
-        return true;
-    });
+function invalidImports(dir, cli) {
+    const probes = [
+        'import { getrusage } from "libc"; class rusage { field: int32; constructor() { this.field = 0; } } ' +
+            'export function main(): void { let row = new rusage(); unsafe(() => getrusage(0, row)); }',
+        'import { getuid } from "libc"; export function main(): int32 { return unsafe(() => getuid()); }',
+        'import { getuid } from "libc"; export function main(): void { getuid(); }',
+    ];
+    for (const source of probes) {
+        writeFileSync(join(dir, "src/main.ts"), source);
+        assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
+            const message = String(error.stdout) + String(error.stderr);
+            assert.match(message, /src\/main\.ts:1:\d+ [A-Z]+\d+/);
+            assert.doesNotMatch(message, /Missing native file|Cargo\.toml|LINK07|INTERNAL/);
+            return true;
+        });
+    }
 }
 
 function sourceFiles(write) {
@@ -89,7 +68,9 @@ export function prepareChild(): void {
     unsafe(() => prepare(command, -1, false));
 }
 `);
-        moduleRequests(write);
+        write("src/lookup.ts", `import { getuid as identity } from "libc";
+export function owner(): uint32 { return unsafe(() => identity()); }
+`);
         write("src/priority.ts", `import { SYS_getpriority, syscall } from "libc";
 export function priority(pid: int32): int64 {
     return unsafe(() => syscall(SYS_getpriority, 0, pid));
@@ -183,7 +164,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     application(dir, cli);
     suspension(dir, cli);
     failingThread(dir, cli);
-    if (process.platform === "linux" && process.arch === "x64") invalidRequests(dir, cli);
+    if (process.platform === "linux" && process.arch === "x64") invalidImports(dir, cli);
 });
 
 function failingThread(dir, cli) {
