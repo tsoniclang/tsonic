@@ -35,7 +35,7 @@ Place each provider directly under libs using the unscoped package name. Keep sh
 
 ## Dependency direction
 
-The common package is the bottom layer. It imports no other package. Its own platform needs are resolved through the compiler's checked provision mechanism. Each private platform package depends on that same pinned common version. A public provider depends on common and on the target suppliers it uses. A compiler wrapper pins common and the supplier for its own target. Keep the contract data in the repository for verification. Do not distribute it as package content.
+The private target packages form the bottom layer. Common pins all four and imports the private platform prefix directly. Select exactly one provider per target. Public libraries and compiler wrappers pin common. A target or host package cannot import common or a public provider. Place plain boundary types with their operation. The compiler attaches failure information at its origin. The host package reads the Rust service result. Contract data belongs only in the repository.
 
 ## Demand for private operations
 
