@@ -55,7 +55,10 @@ buffer shared by successive jobs on a worker is a thread example.
 
 ## Scope and predicate waits
 
-Use public declarations in `common:threads`. A body's `region: "fresh"`
+Expose the declarations from `platform:threads` through `common:threads`.
+Use the provider roles scope.run, scope.spawn, condition.create,
+condition.wait, condition.signal and condition.signalAll. Pass an
+`owned<() => void>` job to spawn. A body's `region: "fresh"`
 in `scope(body)` introduces a Group for that synchronous call only.
 `s.spawn(job)` uses the receiver's region. It launches the job once,
 accepts only a proved disjoint loan and joins all accepted jobs before
@@ -64,7 +67,7 @@ leaving scope on either exit. Never let the group escape. For example,
 proved split. Two writes to left are invalid. A provider without thread
 launch must refuse a reached scope launch.
 
-Bind each Condition to the stable identity of a mutex. It holds no
+Bind `condition(mutex)` to the stable identity of that mutex. It holds no
 loan into the payload. For example, use `using g = state.lock()` and
 `while (!g.value.ready) changed.wait(g)`. Only wait takes the restricted
 `mut<Guard<T>>` with exclusive access. Reject a surviving payload loan
