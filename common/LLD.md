@@ -1109,3 +1109,18 @@ process/output. For process.processNumber use the parent check in
 process/greeting. The demand check must find each local binding and
 call without relying on a removed import. Keep the same contracts,
 failure facts and ownership.
+
+#### Ownership of listener removal and suspended reads
+
+Move the weak registration ticket into the returned removal callback.
+The callback owns that ticket alone. No borrow of a local ticket or of
+its owner crosses the return. Retire the id before releasing a signal.
+Keep the listener origin on each public subscription. Check process,
+worker and port registration, repeated removal and signal release.
+
+Before waiting for output, keep one copy of the shared child. Check
+ownership of the pipe on this same child after a failed wait. Suppress
+only an error on an already retired channel. For a text read, keep the
+readable source beside the decoder by value for the whole read loop.
+Keep the same input stream and decoder across partial characters and
+EOF. Both paths release their copies on failure and cancellation.
