@@ -134,7 +134,7 @@ declaration or unselected arm is harmless. Never start a Node worker or
 evaluate the job on the caller as a substitute. Exercise both start
 forms, join and a program containing only an unreached use.
 
-### Scoped bodies and condition notifications
+### Scoped bodies, condition notifications and memory operations
 
 Use the bounded parameter evidence in shared part 14 section 4 and the
 execution rules of part 9 sections 6 and 7. Keep the platform declarations
@@ -142,6 +142,13 @@ without a native binding or runtime role. JavaScript has no provider for
 these operations. At the first reached demand the ordinary missing link
 gives JS_PROVIDER. This includes a call to the enclosing scope or the
 condition factory. Leave unused declarations available.
+
+Apply the same rule to the four platform fence functions and to
+volatile reads and writes without a binding. Importing an order
+constant does not select a fence. The public pointer library has no
+JavaScript target. For a selected unbound declaration, report JS_PROVIDER
+at its demand. Never emit a no-op, an ordinary property access or an
+atomic operation in place of a fence or volatile operation.
 
 Never recognize the platform by its name, assume an escaping callback
 has a bounded lifetime, emulate a worker on the caller, or expose a bare

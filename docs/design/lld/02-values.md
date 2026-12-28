@@ -104,8 +104,11 @@ Reject a choice of host overloads that only differ in bigint width.
 Use two unsigned 64-bit little-endian transfers at offsets 0 and 8 for
 the sixteen-byte bridge. Interpret the assembled sign once. Shared
 atomic admission excludes both types. Use the common loan proof for a
-packed projection. Ordinary JavaScript values have no observable byte
-offset. Require the exact plan or refuse a reached physical storage use.
+packed projection. The shared checker rejects the same record markers,
+invalid layouts and unaligned loans on every target. Erase the marker
+after checking. JavaScript objects and the private worker encoding keep
+their ordinary representations. Neither exposes a raw memory layout.
+Refuse a reached operation requiring a physical pointer provider.
 
 ## 3. Classes and records
 
@@ -330,7 +333,7 @@ P24 exposure allows outside code to see a value. It never requires a thread tran
 
 **A `Mutex` in one thread** is `{ value, held }`. The guard is this object itself, so `guard.value` is the place of the value, and a list in it is changed where it is. `lock` sets `held`, and `unlock` takes it away on each way out of the block. Nobody ever waits: a guard does not live across a suspension, so whoever finds `held` set is inside the block of the holder, and gets the fault `LockReentry`.
 
-**A `Mutex` in shared memory** has a word with the thread that holds it, and behind it the value. Taking the lock moves the value out to the guard `{ mutex, value }`, and the end of the guard stores it again. Store ordinary values consecutively in little-endian order. Numbers take their own width, a boolean takes 1 byte and an index takes 4. For a packed class use `program.packed(type)` for the field offsets and stride. Skip padding on load and store. Refuse a shared representation if the stride exceeds the buffer limit or a nested adapter cannot reproduce its field extent. A union has the position of its arm in 1 byte (2 for more than 256 arms, 4 for more than 65536), then the arm; its size is that of the largest arm. A null occupies zero bytes. Load it as null and store nothing, including in an array of nulls. Keep the fixed count on reconstruction. A zero-width part cannot move the next offset or suppress a union tag. For each type with parts there are two functions, `load(view, offset)` and `store(view, offset, value)`.
+**A `Mutex` in shared memory** has a word with the thread that holds it, and behind it the value. Taking the lock moves the value out to the guard `{ mutex, value }`, and the end of the guard stores it again. Store ordinary values consecutively in little-endian order. Numbers take their own width, a boolean takes 1 byte and an index takes 4. Use the same consecutive field encoding for a checked packed class. It carries the values between workers without exporting an address or padding. A union has the position of its arm in 1 byte (2 for more than 256 arms, 4 for more than 65536), then the arm; its size is that of the largest arm. A null occupies zero bytes. Load it as null and store nothing, including in an array of nulls. Keep the fixed count on reconstruction. A zero-width part cannot move the next offset or suppress a union tag. For each type with parts there are two functions, `load(view, offset)` and `store(view, offset, value)`.
 
 ## 10. Copies
 
