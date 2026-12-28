@@ -21,6 +21,22 @@ internal partial struct Text
     internal static int Compare(Position left, Position right, uint site) =>
         left.Offset.CompareTo(Offset16(left.Source, right, site));
 
+    internal static uint Offset8(Text value, Position at, uint site) =>
+        SliceByteCount(value, 0, Offset16(value, at, site), site);
+
+    internal static Position? At8(Text value, uint bytes)
+    {
+        uint offset = 0;
+        while (bytes != 0)
+        {
+            if (!value.TryNextScalar(ref offset, out uint code)) return null;
+            uint width = (uint)new System.Text.Rune((int)code).Utf8SequenceLength;
+            if (bytes < width) return null;
+            bytes -= width;
+        }
+        return new Position(value, offset);
+    }
+
     internal static Position? At16(Text value, uint offset)
     {
         if (offset > value.units) return null;

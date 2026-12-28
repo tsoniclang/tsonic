@@ -14,7 +14,7 @@ import { plainType, storage } from "../../layout/shape.js";
 import { tagged } from "../../layout/union.js";
 import { Type } from "../../tree/type.js";
 import { kindBFloat16, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64, kindString } from "@types/domains/domains";
-import { type BuiltIn, builtJoin, builtSplit, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16,
+import { type BuiltIn, builtJoin, builtSplit, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16, builtAt8, builtOffset8,
     builtNext, builtPrevious, builtCode, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
     builtStartsWith, builtEndsWith } from "@types/builtins/operations";
 import { Literal, Reference, TextCall, TextLiteral } from "../../tree/expression.js";
@@ -98,6 +98,8 @@ function method(built: BuiltIn): string | null {
     if (built.same(builtFindLast)) return "FindLast";
     if (built.same(builtAfter)) return "After";
     if (built.same(builtSlice)) return "Slice";
+    if (built.same(builtAt8)) return "At8";
+    if (built.same(builtOffset8)) return "Offset8";
     if (built.same(builtAt16)) return "At16";
     if (built.same(builtOffset16)) return "Offset16";
     if (built.same(builtNext)) return "Next";
