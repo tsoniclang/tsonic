@@ -166,6 +166,14 @@ constructed base until its substitutions are known. The asBase operation
 widens the same handle to its immediate declared base. Its link records
 the actual parent and projection must check the result against that link.
 
+A direct non-generic reference base includes System.Object. Keep the
+object handle distinct from Unknown and never box an unapproved handle.
+For CLR enum values only, supply the part 14 equality fact. Native ==
+and != compare underlying bits including aliases and unnamed values
+without calls, retention or failure. Expose the inherited Enum.ToString
+method with its real contract, for example to report the architecture
+of the current process. Never infer equality from ToString or Equals.
+
 The nongeneric IEnumerator and IDictionaryEnumerator contracts have no
 Dispose. Project a GetEnumerator returning either interface as an ordinary
 handle with explicit operations, each subject to its own checked metadata.
