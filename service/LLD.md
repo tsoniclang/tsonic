@@ -392,8 +392,10 @@ queue, one file change, release and an expired state.
 
 ### Operating system
 
-Select the eight functions with ordinary data signatures directly from
-os. Give the structural types their authored public names, including
+Select the seven functions with ordinary data signatures that a consumer
+requests from os. Each target reads its own architecture, so keep
+targetArchitecture in the platform contract and omit it from the service.
+Give the structural types their authored public names, including
 InterfaceAddress inside Interfaces and the fixed array in CpuSample.
 Use the common thread rule for each function. Expose systemQuery with
 its existing three nominal requests. Each request selects one private
@@ -401,7 +403,8 @@ no-argument operation that constructs the same request in Rust and calls
 systemQuery. Each operation inherits that function's thread. Preserve
 the checked union of Capacity, BootTime and Load as the reply.
 
-Check the installed types and all nine functions. On Linux verify the
+Check the installed types and all eight functions. Verify architecture
+through the target's public os.arch call. On Linux verify the
 Darwin-only failures as well as the ordinary observations. On Darwin
 verify the three result forms and the memory and CPU records. Keep the
 operating system's network interface names, address order and optional
