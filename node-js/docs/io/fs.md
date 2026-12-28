@@ -215,7 +215,7 @@ encoding to Node, which performs the read and conversion in one operation.
 An empty name selects bytes in Node and fails with `ERR_INVALID_ARG_VALUE`
 in the text form. Use the overload without an encoding for bytes.
 Nonempty names and their aliases follow Node. Dynamic names need the
-native functions in `src/fs.mjs` and `src/fs/promises.mjs` because the
+native functions in `src/fs/host.js` and `src/fs/promises-host.js` because the
 described overload has a literal encoding parameter.
 
 **Errors.** Synchronous functions throw `Error` with the Node code at the start of the message (`ENOENT`, `EEXIST`, `EACCES`, `EPERM`, `ENOTDIR`, `EISDIR`, `ERR_INVALID_ARG_VALUE`, `ERR_OUT_OF_RANGE`, and platform codes such as `ENOTEMPTY`). Task-returning members and fs/promises functions always deliver errors in the task, including validation errors. `FileHandle.read` with a negative `position` or an unrepresentable position is `ERR_OUT_OF_RANGE` or `ERR_INVALID_ARG_VALUE` in the task. `Dirent.name` is text and never bytes; a name that is not valid UTF-8 is replaced with U+FFFD by Node's string conversion. The public form has no byte-name operation. `existsSync` returns false for broken links, missing paths and paths containing U+0000.
@@ -274,13 +274,13 @@ src/fs.ts
 src/fs/promises.ts
 src/fs/stats.ts, src/fs/options.ts   (portable classes)
 src/fs/from-node.ts, src/fs/from-node.mjs  (private host conversion)
-src/fs.mjs, src/fs.rules.json
-src/fs/promises.mjs, src/fs/promises.rules.json
-src/fs/watcher.ts, src/fs/watch.ts, src/fs/watch.mjs, src/fs/watch.rules.json
+src/fs/host.js, src/fs/host.d.ts
+src/fs/promises-host.js, src/fs/promises-host.d.ts
+src/fs/watcher.ts, src/fs/watch.ts, src/fs/watch-host.js, src/fs/watch-host.d.ts
 src/fs/streams.ts
-src/fs/stream-open.ts, src/fs/stream-open.mjs, src/fs/stream-open.rules.json
-src/fs/handles.ts, src/fs/handles.mjs, src/fs/handles.rules.json
-src/fs/watch-handles.ts, src/fs/watch-handles.rules.json
+src/fs/stream-open.ts, src/fs/stream-open-host.js, src/fs/stream-open-host.d.ts
+src/fs/handles.ts, src/fs/handles-host.js, src/fs/handles-host.d.ts
+src/fs/watch-handles.ts, src/fs/watch-handles.ts
 ```
 
 The installed clients under `contract/cases/fs/` include `handles/handle.ts`,
@@ -433,14 +433,14 @@ away and rejected operations on a closed handle.
 - `contract/cases/fs/text-utf8.out`, `contract/cases/fs/text-utf8.ts`
 - `contract/cases/fs/recursive-watch.out`, `contract/cases/fs/recursive-watch.ts`
 - `contract/cases/fs/watch.out`, `contract/cases/fs/watch.ts`
-- `src/fs.mjs`, `src/fs.rules.json`, `src/fs.ts`
+- `src/fs/host.js`, `src/fs/host.d.ts`, `src/fs.ts`
 - `src/fs/from-node.mjs`, `src/fs/from-node.ts`
-- `src/fs/handles.mjs`, `src/fs/handles.rules.json`, `src/fs/handles.ts`
+- `src/fs/handles-host.js`, `src/fs/handles-host.d.ts`, `src/fs/handles.ts`
 - `src/fs/options.ts`
-- `src/fs/promises.mjs`, `src/fs/promises.rules.json`, `src/fs/promises.ts`
+- `src/fs/promises-host.js`, `src/fs/promises-host.d.ts`, `src/fs/promises.ts`
 - `src/fs/stats.ts`
-- `src/fs/stream-open.mjs`, `src/fs/stream-open.rules.json`, `src/fs/stream-open.ts`
+- `src/fs/stream-open-host.js`, `src/fs/stream-open-host.d.ts`, `src/fs/stream-open.ts`
 - `src/fs/streams.ts`
 - `src/fs/watcher.ts`
-- `src/fs/watch-handles.rules.json`, `src/fs/watch-handles.ts`
-- `src/fs/watch.mjs`, `src/fs/watch.rules.json`, `src/fs/watch.ts`
+- `src/fs/watch-handles.ts`
+- `src/fs/watch-host.js`, `src/fs/watch-host.d.ts`, `src/fs/watch.ts`

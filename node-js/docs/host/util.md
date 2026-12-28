@@ -201,6 +201,6 @@ Test empty, short and exact subranges with an emoji and guards.
 - `src/util.ts`
 - `src/util/args.ts`
 - `src/util/format.ts`
-- `src/util/inspect.mjs`, `src/util/inspect.rules.json`, `src/util/inspect.ts`
+- `src/util/inspect-host.js`, `src/util/inspect-host.d.ts`, `src/util/inspect.ts`
 - `src/util/options.ts`
 - `src/util/codec.js`, `src/util/codec.d.ts`, `src/util/platform.ts`

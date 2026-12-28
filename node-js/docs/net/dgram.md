@@ -130,7 +130,7 @@ export function createSocket(family: string): Socket;
 
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Native helpers adapt the `send` callback, the bound address and event arguments.
 
-The native functions live in `src/dgram/platform.mjs` with rules in `src/dgram/platform.rules.json`.
+The native functions live in `src/dgram/platform-host.js` with rules in `src/dgram/platform-host.d.ts`.
 - `createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize): native dgram.Socket` builds Node's plain options object and calls `dgram.createSocket`. It installs a fallback error listener so Node can deliver an error event even without a user listener. The family is already checked by Tsonic. Buffer sizes are applied on bind.
 - `bindNative` starts bind after installing the same event listeners as
   `connectNative`. Each returns a task with synchronous and event failures
@@ -141,7 +141,7 @@ The native functions live in `src/dgram/platform.mjs` with rules in `src/dgram/p
 - The native send and connect operations return Promises directly. Node retains the transferred byte array until it completes the send. The adapter maps callback errors to rejections, and the socket tracks outstanding sends for close. A null port selects the connected overload.
 - `boundFields` and `peerFields` each obtain a single `AddressFields` record from Node. A disconnected socket gives null from Tsonic before querying the peer. The record and the public `AddressInfo` value belong to `node:net`.
 - `onMessageNative` attaches the fixed `message` event and extracts the sender fields in native glue so no dynamic `RemoteInfo` record crosses the boundary. `onConnectNative`, `onListeningNative`, `onErrorNative` and `onCloseNative` use the same fixed-shape sink pattern. Each returns a remover `() => void`. The wrapper copies the incoming `Slice<uint8>` to `uint8[]` and observes the handler task. Buffer size and queue methods call the described Node methods directly.
-- Each entry in `platform.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No caching, state, timers or second socket implementation.
+- Import each host function with an ordinary declaration. A host call may throw or reenter.
 
 
 ### Construction boundary
@@ -179,6 +179,6 @@ and completion of the last observed message handler.
 - `contract/cases/dgram/options.out`, `contract/cases/dgram/options.ts`
 - `contract/cases/dgram/roundtrip.out`, `contract/cases/dgram/roundtrip.ts`
 - `src/dgram.ts`
-- `src/dgram/platform.ts`, `src/dgram/platform.mjs`, `src/dgram/platform.rules.json`
+- `src/dgram/platform.ts`, `src/dgram/platform-host.js`, `src/dgram/platform-host.d.ts`
 - `src/dgram/handles.ts`
 - `src/dgram/state.ts`

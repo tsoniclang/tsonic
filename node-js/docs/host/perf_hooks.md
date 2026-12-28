@@ -124,7 +124,7 @@ reset and percentile limits. Import must have no side effects.
 ### Construction boundary
 
 The record types and checks on paired endpoints in `src/perf_hooks/records.ts`
-are shared between providers. `src/perf_hooks.mjs` borrows
+are shared between providers. `src/perf_hooks/host.js` borrows
 `MeasureOptions` for one call. It selects the named or numeric
 endpoints and builds a fresh options object for Node. It retains
 no reference to the caller’s object.
@@ -149,6 +149,6 @@ throw. Unsupported entry names select no events.
 - `contract/cases/perf_hooks/observer.out`, `contract/cases/perf_hooks/observer.ts`
 - `contract/cases/perf_hooks/records.out`, `contract/cases/perf_hooks/records.ts`
 - `contract/cases/perf_hooks/sampling.out`, `contract/cases/perf_hooks/sampling.ts`
-- `src/perf_hooks.mjs`, `src/perf_hooks.rules.json`, `src/perf_hooks.ts`
-- `src/perf_hooks/entries.mjs`, `src/perf_hooks/entries.rules.json`, `src/perf_hooks/entries.ts`
+- `src/perf_hooks/host.js`, `src/perf_hooks/host.d.ts`, `src/perf_hooks.ts`
+- `src/perf_hooks/entries-host.js`, `src/perf_hooks/entries-host.d.ts`, `src/perf_hooks/entries.ts`
 - `src/perf_hooks/records.ts`

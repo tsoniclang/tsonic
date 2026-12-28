@@ -4,7 +4,7 @@ Product tree:
 
     src/os.ts        public node:os
     src/os/values.ts  owned snapshots
-    src/os.mjs, src/os.rules.json    calls missing from descriptions
+    src/os/host.js, src/os/host.d.ts    calls missing from descriptions
     docs/host/os.md
 
 Use the described module for exact calls. A native call is needed for dynamic result keys.
@@ -109,5 +109,5 @@ export function constants(): OsConstants;
 - `contract/cases/os/host-snapshots.out`, `contract/cases/os/host-snapshots.ts`
 - `contract/cases/os/records.out`, `contract/cases/os/records.ts`
 - `contract/cases/os/values.out`, `contract/cases/os/values.ts`
-- `src/os.mjs`, `src/os.rules.json`, `src/os.ts`
+- `src/os/host.js`, `src/os/host.d.ts`, `src/os.ts`
 - `src/os/values.ts`

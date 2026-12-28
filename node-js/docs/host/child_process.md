@@ -8,8 +8,8 @@ Product tree:
     src/child_process/native.ts       option, result and exit records
     src/child_process/platform.ts     ChildProcess and stream adoption
     src/child_process/bindings.ts     private launch declarations
-    src/child_process/bindings.mjs    process and event bindings
-    src/child_process/bindings.rules.json  handle identity, failure and callback rules
+    src/child_process/bindings-host.js    process and event bindings
+    src/child_process/bindings-host.d.ts  handle identity, failure and callback rules
     contract/cases/child_process/            installed programs
     test/platform/echo.mjs                    local child fixture copied by test/support/run.mjs
 
@@ -239,5 +239,5 @@ limits. Wait explicitly for each expected listener before main returns.
 - `src/child_process.ts`
 - `src/child_process/native.ts`
 - `src/child_process/options.ts`
-- `src/child_process/bindings.mjs`, `src/child_process/bindings.rules.json`, `src/child_process/bindings.ts`
+- `src/child_process/bindings-host.js`, `src/child_process/bindings-host.d.ts`, `src/child_process/bindings.ts`
 - `src/child_process/platform.ts`

@@ -104,4 +104,4 @@ times come from the nondecreasing monotonic clock and need no clamping.
 - `contract/cases/console/writers.out`, `contract/cases/console/writers.ts`
 - `src/console.ts`
 - `src/console/format.ts`
-- `src/console/state.mjs`, `src/console/state.rules.json`, `src/console/state.ts`
+- `src/console/state-host.js`, `src/console/state-host.d.ts`, `src/console/state.ts`

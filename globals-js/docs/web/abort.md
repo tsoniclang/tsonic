@@ -118,5 +118,5 @@ empty.
 - `contract/cases/abort/return-error.out`, `contract/cases/abort/return-error.ts`
 - `contract/cases/abort/listener-error.out`, `contract/cases/abort/listener-error.ts`
 - `contract/cases/abort/reason.out`, `contract/cases/abort/reason.ts`
-- `src/abort.mjs`, `src/abort.rules.json`, `src/abort.ts`
-- `src/abort/handles.rules.json`, `src/abort/handles.ts`
+- `src/abort/host.js`, `src/abort/host.d.ts`, `src/abort.ts`
+- `src/abort/handles.ts`

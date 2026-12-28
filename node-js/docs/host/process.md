@@ -6,11 +6,11 @@ Product tree:
     src/process/streams.ts       internal: shared stream wrappers for process stdio
     src/process/events.ts        internal: typed process listeners and EventSubscription wiring
     src/process/native.ts        internal platform declarations and Number conversions
-    src/process/native.mjs       stream handles and platform records
-    src/process/native.rules.json   contracts for the internal operations
+    src/process/native-host.js       stream handles and platform records
+    src/process/native-host.d.ts   contracts for the internal operations
     src/process/values.ts        snapshot values and environment validation
-    src/process.mjs              environment, warnings, signals and standard stream helpers
-    src/process.rules.json       contracts for declarations in process.ts
+    src/process/host.js              environment, warnings, signals and standard stream helpers
+    src/process/host.d.ts       contracts for declarations in process.ts
     docs/host/process.md
 
 `src/process/streams.ts`, `events.ts`, `values.ts` and `native.ts` are listed in `tsonic.json` `internal`. `node:stream` supplies `Readable`/`Writable` and `node:events` supplies `EventSubscription`. Task/Promise conversion at the native boundary follows the common JavaScript backend design; no runtime is added here and native waits return Promises.
@@ -185,12 +185,12 @@ export function umask(mask: uint32): uint32;
 `initGroups` takes the user and group each as `string | uint32`. The
 platform accepts either name or number independently.
 
-`src/process.mjs` adapts the live environment, process events, warnings
+`src/process/host.js` adapts the live environment, process events, warnings
 and terminal data. The environment, event and warning declarations in
-`src/process.ts` use `src/process.rules.json`. The stream declarations in
-`src/process/native.ts` use `src/process/native.rules.json`.
-`src/process/native.mjs` re-exports their implementations from
-`src/process.mjs`.
+`src/process.ts` use `src/process/host.d.ts`. The stream declarations in
+`src/process/native.ts` use `src/process/native-host.d.ts`.
+`src/process/native-host.js` re-exports their implementations from
+`src/process/host.js`.
 
 | Native export | Why it is not expressible by the description | Rules facts |
 | --- | --- | --- |
@@ -329,10 +329,10 @@ Reading the current mask uses the no-argument form, also in a worker.
 - `contract/cases/process/values.out`, `contract/cases/process/values.ts`
 - `contract/cases/process/variables.out`, `contract/cases/process/variables.ts`
 - `contract/cases/process/warnings.out`, `contract/cases/process/warnings.ts`, `contract/cases/process/warnings.warnings`
-- `src/process.mjs`, `src/process.rules.json`, `src/process.ts`
+- `src/process/host.js`, `src/process/host.d.ts`, `src/process.ts`
 - `src/process/environment.ts`
 - `src/process/events.ts`
-- `src/process/native.mjs`, `src/process/native.rules.json`, `src/process/native.ts`
+- `src/process/native-host.js`, `src/process/native-host.d.ts`, `src/process/native.ts`
 - `src/process/streams.ts`
 - `src/process/values.ts`
 

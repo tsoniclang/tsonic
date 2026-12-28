@@ -186,11 +186,10 @@ handle types so the factories and their callers stay portable.
 Copy the port explicitly when a reader, writer or pending read
 shares it. The JavaScript wait ends on delivery, explicit close or failure.
 `src/stream/native.ts` declares the handles and individual platform
-operations. `src/stream/native.mjs` and `src/stream/native.rules.json`
+operations. `src/stream/native-host.js` and `src/stream/native-host.d.ts`
 supply the JavaScript implementations and call contracts.
 The shared entry makes two high-water mark
-calls with uint32 values. `src/stream.mjs` and `src/stream.rules.json`
-adapt these calls to the host stream module.
+calls with uint32 values. Import both operations directly from the Node stream module. Check the unsigned result before returning it.
 Host callbacks never implement pipeline policy or program transformations.
 
 ## Waiting, termination and platform callbacks
@@ -325,7 +324,7 @@ chunk that would overflow the count and closes the source.
 - `contract/cases/stream/last-owner.out`, `contract/cases/stream/last-owner.ts`
 - `contract/cases/stream/many.out`, `contract/cases/stream/many.ts`
 - `contract/cases/stream/pending.out`, `contract/cases/stream/pending.ts`
-- `src/stream.mjs`, `src/stream.rules.json`, `src/stream.ts`
+- `src/stream.ts`
 - `src/stream/completion.ts`
 - `src/stream/composition.ts`
 - `src/stream/consumers.ts`
@@ -334,7 +333,7 @@ chunk that would overflow the count and closes the source.
 - `src/stream/endpoint.ts`
 - `src/stream/pass-through.ts`
 - `src/stream/pipeline.ts`
-- `src/stream/native.mjs`, `src/stream/native.rules.json`, `src/stream/native.ts`
+- `src/stream/native-host.js`, `src/stream/native-host.d.ts`, `src/stream/native.ts`
 - `src/stream/platform.ts`
 - `src/stream/promises.ts`
 - `src/stream/readable-core.ts`

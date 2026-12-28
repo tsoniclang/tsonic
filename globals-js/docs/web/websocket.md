@@ -149,5 +149,5 @@ the library.
 - `contract/cases/websocket/frames.out`, `contract/cases/websocket/frames.ts`
 - `contract/cases/websocket/invalid.out`, `contract/cases/websocket/invalid.ts`
 - `contract/cases/websocket/send.out`, `contract/cases/websocket/send.ts`
-- `src/websocket.mjs`, `src/websocket.rules.json`, `src/websocket.ts`
-- `src/websocket/handles.rules.json`, `src/websocket/handles.ts`
+- `src/websocket/host.js`, `src/websocket/host.d.ts`, `src/websocket.ts`
+- `src/websocket/handles.ts`

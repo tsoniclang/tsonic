@@ -185,7 +185,7 @@ An unused exception fails the check.
 | an invalid text choice without a more specific platform code | `ERR_INVALID_ARG_VALUE` |
 | a number outside of its range | `ERR_OUT_OF_RANGE` |
 
-Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Pass a leading code through unchanged. Otherwise put the platform code first, as in `src/dns/platform.mjs`.
+Every other text is that of the platform, for example for `rm` of a directory without `recursive`. A library finds the code from the structured error of its platform and never from the end of a message. Pass a leading code through unchanged. Otherwise put the platform code first, as in `src/dns/platform-host.js`.
 
 **When an error arrives.** A function that returns a `Task` never throws at the call. Every error is in the task, also for an input that is not allowed.
 
@@ -591,3 +591,10 @@ Before publication reject any remaining file in the package payload.
 Ship one external `node-types/<short name>.d.ts` per built-in imported by Tsonic. For example `fs/promises` uses `node-types/fs/promises.d.ts`. JavaScript LLD 6 resolves them within this package. Public `node:fs` still denotes the Tsonic module. Use only the [Node 26.13.1 API](https://nodejs.org/dist/v26.13.1/docs/api/) signatures in use. Share types by relative import. Keep handles opaque where only platform code operates on them. Preserve options, nullability and promise delivery. The structure check matches files and exports against imports, checks types and package contents and refuses every external dependency in the manifest and lock, including transitive, development and declaration packages.
 
 Only test/architecture/structure.mjs imports the shared libs test/architecture/js-dependencies.mjs. Its exact path is a test dependency. Require @tsonic/common at the matching version, its sibling lock link and only the four matching platform packages in that entry. Keep all other external dependency exclusions, declaration checks and checker digest pins.
+
+## Explicit JavaScript operations
+
+Apply [the shared host boundary](../../common/LLD.md#explicit-javascript-operations)
+to every module below src. Import each host file explicitly and ship its
+ordinary declaration. Each module page lists the files. Check retained
+callbacks from the declaration to their implementation and final release.

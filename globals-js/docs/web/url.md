@@ -115,5 +115,5 @@ entries, url setter mutation, search params mutation.
 
 - `contract/cases/url/components.out`, `contract/cases/url/components.ts`
 - `contract/cases/url/live.out`, `contract/cases/url/live.ts`
-- `src/url.mjs`, `src/url.rules.json`, `src/url.ts`
-- `src/url/handles.rules.json`, `src/url/handles.ts`
+- `src/url/host.js`, `src/url/host.d.ts`, `src/url.ts`
+- `src/url/handles.ts`

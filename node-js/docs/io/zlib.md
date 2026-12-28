@@ -117,7 +117,7 @@ and the checksum. The common files do not name a native stream type.
 its first wait. Stream creation does both during the synchronous call.
 Only a synchronous operation may borrow the caller's dictionary. The described
 Node routines take Node-specific option objects and return buffers or streams.
-The adapter in `src/zlib/native.mjs` builds those objects and transfers the fresh
+The adapter in `src/zlib/native-host.js` builds those objects and transfers the fresh
 synchronous or callback result directly to the target's byte view. It selects the matching synchronous, callback or stream routine after
 checking the codec name. A callback completes the promise returned by
 `compress`. The shared target converts the promise to a task. The private
@@ -126,7 +126,7 @@ stream factory wraps the result of `createStream` in a `Transform`.
 domain of Node's synchronous operation, which cannot reject either input.
 Compression and decompression use `src/events/transport.mjs` to preserve
 coded errors. Check malformed data at await and invalid stream settings.
-`src/zlib/native.rules.json` declares retention of the owned byte arrays during
+`src/zlib/native-host.d.ts` declares retention of the owned byte arrays during
 asynchronous work. All operations run on the program thread. Importing the
 module opens no files and starts no work.
 
@@ -161,4 +161,4 @@ across concatenated frames and skips skippable frames.
 - `contract/cases/zlib/trailing.out`, `contract/cases/zlib/trailing.ts`
 - `contract/cases/zlib/tasks.out`, `contract/cases/zlib/tasks.ts`
 - `src/zlib.ts`, `src/zlib/options.ts`
-- `src/zlib/native.ts`, `src/zlib/native.mjs`, `src/zlib/native.rules.json`
+- `src/zlib/native.ts`, `src/zlib/native-host.js`, `src/zlib/native-host.d.ts`

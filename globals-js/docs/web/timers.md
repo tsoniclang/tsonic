@@ -104,5 +104,5 @@ waits for its completion.
 - `contract/cases/timers/release.out`, `contract/cases/timers/release.ts`
 - `contract/cases/timers/lifetime.out`, `contract/cases/timers/lifetime.ts`
 - `contract/cases/timers/nested.out`, `contract/cases/timers/nested.ts`
-- `src/timers.mjs`, `src/timers.rules.json`, `src/timers.ts`
-- `src/timers/handles.mjs`, `src/timers/handles.rules.json`, `src/timers/handles.ts`
+- `src/timers/host.js`, `src/timers/host.d.ts`, `src/timers.ts`
+- `src/timers/handles-host.js`, `src/timers/handles-host.d.ts`, `src/timers/handles.ts`

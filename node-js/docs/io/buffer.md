@@ -50,8 +50,7 @@ Use `common:text/join` to check the uint32 sum before reserving
 the result. Copy each selected part once in order. No borrowed part
 escapes. An excessive total fails with ERR_OUT_OF_RANGE. The native buffer
 module adapts the platform codecs, predicates and constants. Byte length and transcoding take the original names.
-The caller owns every returned byte array. For encoding and transcoding, the adapter transfers Node's fresh buffer directly.
-The target takes a plain byte view over that buffer. JavaScript takes the low byte
+The caller owns every returned byte array. For encoding and transcoding, the reader copies the selected host bytes into an owned list. JavaScript takes the low byte
 of each UTF-16 code unit for Latin-1 and ASCII. Mojo takes the low byte
 of each Unicode scalar. For U+1F600 those sequences are [61, 0] and [0].
 Explicit UTF-16LE produces [61, 216, 0, 222] on both targets.
@@ -66,6 +65,6 @@ independence after input mutation.
 ### Files of buffer
 
 - `contract/cases/buffer/bytes.out`, `contract/cases/buffer/bytes.ts`
-- `src/buffer.mjs`, `src/buffer.rules.json`, `src/buffer.ts`
+- `src/buffer/host.js`, `src/buffer/host.d.ts`, `src/buffer.ts`
 - `src/buffer/encoding.ts`
 - `src/text/join.ts`

@@ -328,12 +328,12 @@ and check that completion of the first leaves the second observed.
 - `contract/cases/http2/settings.out`, `contract/cases/http2/settings.ts`
 - `contract/cases/http2/trailers.out`, `contract/cases/http2/trailers.ts`
 - `src/http2.ts`
-- `src/http2/server.mjs`, `src/http2/server.rules.json`, `src/http2/server.ts`
-- `src/http2/handles.mjs`, `src/http2/handles.rules.json`, `src/http2/handles.ts`
+- `src/http2/server-host.js`, `src/http2/server-host.d.ts`, `src/http2/server.ts`
+- `src/http2/handles-host.js`, `src/http2/handles-host.d.ts`, `src/http2/handles.ts`
 - `src/http2/headers.ts`
 - `src/http2/options.ts`
 - `src/http2/sessions.ts`
-- `src/http2/session.mjs`, `src/http2/session.rules.json`, `src/http2/session.ts`
+- `src/http2/session-host.js`, `src/http2/session-host.d.ts`, `src/http2/session.ts`
 - `src/http2/state.ts`
 - `src/http2/streams.ts`
-- `src/http2/channel.mjs`, `src/http2/channel.rules.json`, `src/http2/channel.ts`
+- `src/http2/channel-host.js`, `src/http2/channel-host.d.ts`, `src/http2/channel.ts`

@@ -6,10 +6,10 @@ Product tree:
     src/worker_threads/options.ts       internal: WorkerOptions/ResourceLimits conversion
     src/process/environment.ts           nullable environment snapshot shared with child_process
     src/worker_threads/native.ts          private handle and record types
-    src/worker_threads/native.rules.json  handle identities
+    src/worker_threads/native.ts  handle identities
     src/worker_threads/platform.ts        provider functions
-    src/worker_threads/platform.mjs                platform operations and typed message delivery
-    src/worker_threads/platform.rules.json         input, callback and failure facts
+    src/worker_threads/platform-host.js                platform operations and typed message delivery
+    src/worker_threads/platform-host.d.ts         input, callback and failure facts
     contract/cases/worker_threads/               installed clients, including a compiled worker
 
 The options and native modules are private. Use the existing stream adapters and EventSubscription directly.
@@ -230,6 +230,6 @@ owned input.
 - `contract/cases/worker_threads/transfer-buffer.out`, `contract/cases/worker_threads/transfer-buffer.ts`
 - `contract/cases/worker_threads/transfer.out`, `contract/cases/worker_threads/transfer.ts`
 - `src/worker_threads.ts`
-- `src/worker_threads/platform.mjs`, `src/worker_threads/platform.rules.json`, `src/worker_threads/platform.ts`
-- `src/worker_threads/native.rules.json`, `src/worker_threads/native.ts`
+- `src/worker_threads/platform-host.js`, `src/worker_threads/platform-host.d.ts`, `src/worker_threads/platform.ts`
+- `src/worker_threads/native.ts`
 - `src/worker_threads/options.ts`

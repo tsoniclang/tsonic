@@ -356,3 +356,10 @@ and extra dependency sections. Keep the source extension checks.
 Only test/architecture/native-files.test.mjs imports the shared
 libs test/architecture/js-dependencies.mjs. Check its exact path and
 continue to enforce the ordinary owner of every other import.
+
+## Explicit JavaScript operations
+
+Apply [the shared host boundary](../../common/LLD.md#explicit-javascript-operations)
+to every module below src. Import each host file explicitly and ship its
+ordinary declaration. Each module page lists the files. Check retained
+callbacks from the declaration to their implementation and final release.

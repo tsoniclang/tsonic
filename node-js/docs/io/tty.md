@@ -72,7 +72,7 @@ positive clearLine direction clears left, all or right. On a terminal the
 return value of cursor operations is the platform write result.
 
 src/tty.ts imports isatty from the host. src/process/streams.ts owns stream
-behavior. src/process/native.mjs calls the terminal methods on the selected
+behavior. src/process/native-host.js calls the terminal methods on the selected
 process output. It keeps no application values. Installed tests exercise
 null rows and columns on pipes, default color count and closed handles. The pseudo-terminal also receives the clear sequence from `node:console`.
 

@@ -451,16 +451,16 @@ adapter supplies its handle reports that internal error.
 - `contract/cases/fetch/ownership.out`, `contract/cases/fetch/ownership.ts`
 - `contract/cases/fetch/request.out`, `contract/cases/fetch/request.ts`
 - `contract/cases/fetch/sequence.out`, `contract/cases/fetch/sequence.ts`
-- `src/fetch.mjs`, `src/fetch.rules.json`, `src/fetch.ts`
-- `src/fetch/body.mjs`, `src/fetch/body.rules.json`, `src/fetch/body.ts`
-- `src/fetch/entities.mjs`, `src/fetch/entities.rules.json`, `src/fetch/entities.ts`
-- `src/fetch/formdata.mjs`, `src/fetch/formdata.rules.json`, `src/fetch/formdata.ts`
-- `src/fetch/handles.rules.json`, `src/fetch/handles.ts`
+- `src/fetch/host.js`, `src/fetch/host.d.ts`, `src/fetch.ts`
+- `src/fetch/body-host.js`, `src/fetch/body-host.d.ts`, `src/fetch/body.ts`
+- `src/fetch/entities-host.js`, `src/fetch/entities-host.d.ts`, `src/fetch/entities.ts`
+- `src/fetch/formdata-host.js`, `src/fetch/formdata-host.d.ts`, `src/fetch/formdata.ts`
+- `src/fetch/handles.ts`
 - `src/fetch/model.ts`
 - `src/fetch/platform.mjs`
 - `src/fetch/transport.mjs`
-- `src/fetch/request.mjs`, `src/fetch/request.rules.json`, `src/fetch/request.ts`
-- `src/fetch/response.mjs`, `src/fetch/response.rules.json`, `src/fetch/response.ts`
+- `src/fetch/request-host.js`, `src/fetch/request-host.d.ts`, `src/fetch/request.ts`
+- `src/fetch/response-host.js`, `src/fetch/response-host.d.ts`, `src/fetch/response.ts`
 - `src/fetch/validation.ts`
 
 ### Files of native-fetch

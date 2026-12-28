@@ -311,8 +311,8 @@ reason, including empty text. Forward that reason unchanged to the pipe.
 - `contract/cases/streams/flush.out`, `contract/cases/streams/flush.ts`
 - `contract/cases/streams/pipe.out`, `contract/cases/streams/pipe.ts`
 - `contract/cases/streams/tee.out`, `contract/cases/streams/tee.ts`
-- `src/streams.mjs`, `src/streams.rules.json`, `src/streams.ts`
-- `src/streams/handles.rules.json`, `src/streams/handles.ts`
+- `src/streams/host.js`, `src/streams/host.d.ts`, `src/streams.ts`
+- `src/streams/handles.ts`
 - `src/streams/model.ts`
 
 ### Native callback lifetime

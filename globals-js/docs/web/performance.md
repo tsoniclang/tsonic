@@ -150,4 +150,4 @@ signed intervals, duration with one endpoint, duration alone.
 - `contract/cases/performance/records.out`, `contract/cases/performance/records.ts`
 - `contract/cases/performance/resume.out`, `contract/cases/performance/resume.ts`
 - `contract/cases/performance/timeline.out`, `contract/cases/performance/timeline.ts`
-- `src/performance.mjs`, `src/performance.rules.json`, `src/performance.ts`
+- `src/performance/host.js`, `src/performance/host.d.ts`, `src/performance.ts`

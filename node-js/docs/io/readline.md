@@ -102,7 +102,7 @@ seconds here and 0.139 seconds in Node.
 
 ## Ownership and platform operations
 
-The private editor in src/readline/platform.mjs accepts bytes or text
+The private editor in src/readline/platform-host.js accepts bytes or text
 and returns completed lines and rendered text from the host interface.
 The editor consumes each chunk returned by the source. The platform
 adapter routes output tasks through the event delivery owner.
@@ -186,6 +186,6 @@ even though writing the prompt does not return a task.
 - `src/readline/engine.ts`
 - `src/readline/handles.ts`
 - `src/readline/input.ts`
-- `src/readline/platform.mjs`, `src/readline/platform.rules.json`, `src/readline/platform.ts`
+- `src/readline/platform-host.js`, `src/readline/platform-host.d.ts`, `src/readline/platform.ts`
 - `src/readline/promises.ts`
 - `src/readline/state.ts`

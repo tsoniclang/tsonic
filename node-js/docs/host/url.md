@@ -5,7 +5,7 @@ Product tree:
     src/url.ts              public node:url
     src/url/parts.ts        query entries shared with node:querystring, legacy and HTTP options
     src/url/params.ts       internal: converts URL/URLSearchParams values to and from the described Node URL classes
-    src/url.mjs, src/url.rules.json    calls missing from descriptions
+    src/url/host.js, src/url/host.d.ts    calls missing from descriptions
     docs/host/url.md
 
 `src/url/params.ts` is listed in `tsonic.json` `internal`. The Node `URL`/`URLSearchParams` classes are held privately inside the wrapper classes. `URL` and `URLSearchParams` are Tsonic handles, not Node classes; no platform URL type appears in a public signature.
@@ -151,6 +151,6 @@ options for IPv6, invalid bases, a fragment without a path, JSON text and import
 - `contract/cases/url/parts.out`, `contract/cases/url/parts.ts`
 - `contract/cases/url/platform.out`, `contract/cases/url/platform.ts`
 - `contract/cases/url/whatwg.out`, `contract/cases/url/whatwg.ts`
-- `src/url.mjs`, `src/url.rules.json`, `src/url.ts`
+- `src/url/host.js`, `src/url/host.d.ts`, `src/url.ts`
 - `src/url/params.ts`
 - `src/url/parts.ts`

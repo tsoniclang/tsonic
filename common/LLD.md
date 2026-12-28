@@ -1159,3 +1159,55 @@ the report from that path on the loop for the driver. Only if the
 executor itself cannot receive or store the report, terminate through
 failure.damaged with the reason. A second offer could repeat a listener.
 Check acceptance, refusal, a failing handler and executor unavailability.
+
+## Exact numbers from host operations
+
+Use common:numbers/exact for checked signed and unsigned 32-bit
+conversions from host numbers and exact decimal 64-bit inputs.
+Use the integer range and a round trip, so a fractional value or
+NaN never becomes an integer. A missing optional value stays null.
+Reject malformed or out-of-range decimal strings. These functions
+only convert values. They do not select an implementation or a target.
+
+## Explicit JavaScript operations
+
+Use ordinary Tsonic where it expresses the operation. Use a standard
+Node import for a direct call. A missing host shape goes in a JavaScript
+module beside its matching declaration. Each module page lists both
+files. A root module uses its subject's host.js. A private file uses
+its own name followed by -host.js. Import the relative path with the
+extension. No companion search, ambient declaration or rule file
+selects these calls. Retire the old paths in the same change.
+
+Keep policy, public signatures, iteration and cleanup in Tsonic.
+The host owns opaque identities, dynamic option shapes and the original
+operation. Keep shared identities under their original private module.
+Describe the same handle once and import its type in dependent files.
+Read returned records by their fields. Build input records from the
+actual fields. Omit missing options. Preserve null and empty inputs
+as distinct states. Propagate system errors and retain the module's
+documented codes. Assume calls can fail and can reenter.
+
+Check number results at the boundary with common:numbers/exact.
+A 32-bit input widens exactly. Reject fractions, nonfinite values and
+out-of-range results before a narrowing conversion. Transfer full
+64-bit values as decimal text when an ordinary number would lose bits.
+Copy only the supplied range of bytes or list elements. For writable
+destinations check the returned count and copy back only the written
+prefix. Never retain a loan. Explicitly close iterators on early exit
+and failure. Preserve pending operation ownership until settlement.
+
+Read the owned callback obligations from the ordinary function types
+in each declaration. Trace the corresponding JavaScript implementation,
+including aliases, to keep or subscribe. Check release after invocation,
+reentry, cancellation and settlement. The existing exceptions, file
+limits and dependency rules apply to the new files. Cover the installed
+clients as a group, including early close, bad input and partial slices.
+
+For example `node:stream` uses the two Node high-water-mark functions
+directly. The event listener registry and completion records stay in
+transport.mjs. Its public task observer and listener handle use the
+explicit operations in transport-host.js. The HTTP agent options
+live in Tsonic. Only Node creates the agent. Console label maps
+keep full counts and timestamps. The package file lists include
+local Node declarations and each delivered declaration must be used.

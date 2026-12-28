@@ -282,7 +282,7 @@ A synchronous operation throws at the call. A task delivers validation failures 
 
 ## files and tests
 
-Product paths: `src/http.ts`, `src/http.mjs`, `src/http.rules.json`.
+Product paths: `src/http.ts`, `src/http/host.js`, `src/http/host.d.ts`.
 
 Installed clients under `contract/cases/http/` include `failure.ts`, `get.ts`, `options.ts`, `post.ts`, `trailers.ts`.
 
@@ -325,7 +325,7 @@ duplicates survive the conversion to Node options.
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Raw Node handles stay private fields of the wrapper classes.
 
 `src/http.ts` owns the Tsonic agent and declares its plain options and
-`createAgent` with facts in `src/http.rules.json`. Construction validates
+`createAgent` with facts in `src/http/host.d.ts`. Construction validates
 options using the target pool. The private `src/http/handles.ts` and
 its rules describe `NativeAgent` and its infallible `destroy()` on the
 program thread. HTTP supplies a native pool with this API.
@@ -343,7 +343,7 @@ handlers use the same `events/transport` observer as TCP and UDP.
 - `setOutgoingHeader(nativeMessage, name, values: string[])`, `writeHead(nativeResponse, statusCode, names: string[], values: string[][])`, `writeEarlyHints(nativeResponse, names: string[], values: string[][])` and `addTrailers(nativeMessage, names: string[], values: string[][])` set typed header values onto Node messages whose declared value type is the union `string | number | string[]` and whose record type is dynamic. `writeContinue`, `flushHeaders`, `setNoDelay` and `setSocketKeepAlive` call the described Node methods directly; no new native helper is needed for them.
 - `headerNames(nativeMessage, trailers: boolean): string[]`, `headerValues(nativeMessage, trailers: boolean, name: string): string[]` read Node's dynamic incoming header/trailer records.
 - Typed event attachment helpers, one per exposed event, taking the native object and a void-returning sink and returning a remover `() => void`: `onRequest`, `onCheckContinue`, `onCheckExpectation`, `onUpgrade`, `onConnect`, `onClientError`, `onServerError`, `onListening`, `onServerTimeout`, `onServerClose`, `onMessageAborted`, `onMessageTimeout`, `onMessageError`, `onMessageClose`, `onResponseFinish`, `onResponseTimeout`, `onResponseError`, `onResponseClose`, `onRequestResponse`, `onRequestInformation`, `onRequestUpgrade`, `onRequestTimeout`, `onRequestAbort`, `onRequestError`, `onRequestClose`. Node's event listener arguments are one `Unknown[]`; each helper attaches a fixed event name with the fixed argument shape. The wrapper starts and observes the returned `Task`; the native sink returns `void`.
-- Each helper has a `src/http/handles.rules.json` entry with fixed inputs, `thread: "program"`, `requires: "nothing"`, `fails` true only where the underlying Node call can throw synchronously, and reentry according to actual listener invocation. No caching, policy, timers, state or second implementation of HTTP behavior.
+- The ordinary reader derives call and failure facts from the imported declarations. Retained handlers use keep until removal or settlement.
 
 
 ### Outgoing message identity
@@ -478,12 +478,11 @@ original handle. Both refer to the same pool.
 - `contract/cases/http/server.out`, `contract/cases/http/server.ts`
 - `contract/cases/http/settings.out`, `contract/cases/http/settings.ts`
 - `contract/cases/http/trailers.out`, `contract/cases/http/trailers.ts`
-- `src/http.mjs`, `src/http.rules.json`, `src/http.ts`
-- `src/http/agent-native.mjs`
+- `src/http/host.js`, `src/http/host.d.ts`, `src/http.ts`
 - `src/http/base-native.mjs`
 - `src/http/client.ts`
 - `src/http/events-native.mjs`
-- `src/http/handles.mjs`, `src/http/handles.rules.json`, `src/http/handles.ts`
+- `src/http/handles-host.js`, `src/http/handles-host.d.ts`, `src/http/handles.ts`
 - `src/http/headers.ts`
 - `src/http/incoming.ts`
 - `src/http/messages-native.mjs`

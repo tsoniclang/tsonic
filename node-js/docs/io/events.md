@@ -218,5 +218,6 @@ inside the first. Only the next dispatch can reach that listener.
 - `contract/cases/events/register.out`, `contract/cases/events/register.ts`
 - `src/events.ts`
 - `src/events/kept.mjs`, `src/events/warning.ts`
-- `src/events/transport.mjs`, `src/events/transport.rules.json`, `src/events/transport.ts`
+- `src/events/transport.mjs`
+- `src/events/transport-host.js`, `src/events/transport-host.d.ts`, `src/events/transport.ts`
 - `src/events/wake.ts`

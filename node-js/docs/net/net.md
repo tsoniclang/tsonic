@@ -139,7 +139,7 @@ export function isIPv6(input: string): boolean;
 `Server.closed(): Task<void>` observes closure without initiating it.
 It completes immediately only when the server is neither listening nor
 closing. A server that has stopped accepting still waits for open
-connections. The shared `ServerHandle` in `src/net/handles.mjs` records
+connections. The shared `ServerHandle` in `src/net/handles-host.js` records
 the listening and close events before any public listener runs. The
 address disappears when close starts, so it cannot distinguish these
 states. Each caller registers its own `onClose` subscription before
@@ -232,7 +232,7 @@ One builder omits absent values in both forms.
 
 Use Promises for native waits and observe every asynchronous handler per design section 8. Registration and value access are synchronous. Native helpers build Node options and adapt address records, typed events and block list access.
 
-`src/net.mjs` with `src/net.rules.json`:
+`src/net/host.js` with `src/net/host.d.ts`:
 - `createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay): native net.Server` and `connectNode(fields): native net.Socket`, `connectPathNode(path): native net.Socket` build Node's plain options objects (a description cannot pass plain data that is not copied) and call `net.createServer`/`net.connect`. `createConnection` reuses the same builders. `server.listen` calls with a port/host or path use the typed descriptions directly. Address parsing for `isIP` and `SocketAddress` and the copying of `SocketAddress` values stay in Tsonic. `resetSocket` calls `resetAndDestroy` and preserves its error code. It can fail on a local socket and keeps no input. The default auto-select accessors call the described Node operations directly.
 - `serverAddressFields`, `socketRemoteFields` and `socketLocalFields` read each address once. A missing address gives null. A local socket listener gives its path with an empty family and port zero. TCP and UDP endpoints return the fields of the private `AddressFields` record declared in `src/net/addresses.ts`. Its `addressInfo` function constructs the public snapshot. HTTP servers reuse the listener operation. No native socket is exposed.
 - Typed event helpers taking the native object and a void-returning sink, returning a remover `() => void`: `onConnection`, `onServerListening`, `onServerError`, `onServerClose`, `onSocketConnect`, `onSocketClose`, `onSocketError`, `onSocketTimeout`, `onSocketDrain`. Node's event arguments are one `Unknown[]`; each helper fixes the event name and argument shape. The wrapper starts and observes the returned `Task`; the sink returns `void`.
@@ -245,7 +245,7 @@ Each Tsonic `BlockList` owns a single Node `BlockList` through
 `BlockListHandle` in `src/net/handles.ts`. Node owns the index, matching,
 deduplication and order. A typed method supplies the default family
 or the family carried by `SocketAddress`. It calls the corresponding
-handle method. The private `BlockListHandle` in `src/net/handles.mjs`
+handle method. The private `BlockListHandle` in `src/net/handles-host.js`
 extends Node's class. Its three insertion methods translate Node's
 insertion errors through the shared `coded` adapter before returning
 to the common Tsonic wrapper. The `blockRules` function returns Node's fresh array
@@ -344,9 +344,9 @@ Check both deliveries with a listener and both completions without one.
 - `contract/cases/net/echo.out`, `contract/cases/net/echo.ts`
 - `contract/cases/net/ip-comparison.out`, `contract/cases/net/ip-comparison.ts`
 - `contract/cases/net/option-values.out`, `contract/cases/net/option-values.ts`
-- `src/net.mjs`, `src/net.rules.json`, `src/net.ts`
+- `src/net/host.js`, `src/net/host.d.ts`, `src/net.ts`
 - `src/net/addresses.ts`
 - `src/net/blocklist.ts`
 - `src/net/closed.ts`
-- `src/net/handles.mjs`, `src/net/handles.rules.json`, `src/net/handles.ts`
+- `src/net/handles-host.js`, `src/net/handles-host.d.ts`, `src/net/handles.ts`
 - `src/net/ip.ts`

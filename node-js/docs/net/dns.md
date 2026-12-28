@@ -296,12 +296,12 @@ the family, order and platform-specific hint bits. The adapter takes
 the code and message of the resulting Node error. Resolver construction
 passes a timeout and a try count together or neither. Described
 calls use bare `dns/promises` for exact types. A resolver instance owns
-its server list. For the module-level list, `src/dns/platform.mjs` calls the live
+its server list. For the module-level list, `src/dns/platform-host.js` calls the live
 methods of the default `dns/promises` export. Node replaces resolver-bound
 methods when `setServers` runs. A captured named import can keep the
 previous server list.
 
-`src/dns/platform.rules.json` describes the bridge. It passes dense records to
+`src/dns/platform-host.d.ts` describes the bridge. It passes dense records to
 Tsonic. Node supplies only the record types represented by `AnyRecord`. The
 remaining arm after the other tags is TXT. A mixed answer can contain empty array slots and an untagged
 TLSA record in Node. Skip the empty slots and recognize the TLSA fields
@@ -342,6 +342,6 @@ through a local DNS fixture. Shared data classes for lookup, records, resolver o
 - `contract/cases/dns/record-values.out`, `contract/cases/dns/record-values.ts`
 - `contract/cases/dns/records.out`, `contract/cases/dns/records.ts`
 - `src/dns.ts`
-- `src/dns/platform.mjs`, `src/dns/platform.rules.json`, `src/dns/platform.ts`
+- `src/dns/platform-host.js`, `src/dns/platform-host.d.ts`, `src/dns/platform.ts`
 - `src/dns/promises.ts`
 - `src/dns/records.ts`
