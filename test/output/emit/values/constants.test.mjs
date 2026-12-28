@@ -176,5 +176,5 @@ test("an optional regular expression constant still tests the caller's text", ()
         export function find(text: string): boolean { const p = pattern; return p !== null && p.test(text); }
     `;
     const output = compile({ "main.ts": source }, { names: ["find"] });
-    exercise(output, 'assert.deepEqual([api.find("cat"), api.find("dog")], [true, false]);');
+    exercise(output, 'assert.deepEqual([api.find("cat"), api.find("cat"), api.find("dog"), api.find("cat")], [true, true, false, true]);');
 });

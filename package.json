@@ -46,6 +46,7 @@
     "target": "js",
     "runtime": {
       "package": "@tsonic/common",
+      "platform": "@tsonic/platform-js",
       "failure": {
         "module": "common:failure",
         "factory": "makeReport"

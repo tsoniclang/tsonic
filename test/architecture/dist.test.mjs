@@ -4,17 +4,19 @@ import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, s
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
-import { frontend, nodeLibrary } from "../../scripts/platform/inputs.mjs";
+import { frontend, nodeLibrary, common } from "../../scripts/platform/inputs.mjs";
 
-// This package with its `dist`, and copies of the frontend and of `node-js`, all in another place.
+// This package with its `dist`, and copies of the frontend and of both libraries, all in another place.
 const work = mkdtempSync(join(tmpdir(), "tsonic-dist-")), own = join(work, "tsonic-js"), host = join(work, "tsonic"), library = join(work, "node-js");
+const runtime = join(work, "common");
 after(() => rmSync(work, { recursive: true }));
 before(() => {
     for (const name of ["LICENSE", "README.md", "package.json", "dist", "src", "compiler", "command", "libraries", "scripts", "runtime"]) cpSync(name, join(own, name), { recursive: true });
     for (const name of ["package.json", "src", "bootstrap", "command", "spec/LICENSE.md"]) cpSync(join(frontend, name), join(host, name), { recursive: true });
-    for (const name of ["package.json", "src"]) cpSync(join(nodeLibrary, name), join(library, name), { recursive: true });
+    for (const name of ["package.json", "src", "node-types"]) cpSync(join(nodeLibrary, name), join(library, name), { recursive: true });
+    cpSync(join(common, "src"), join(runtime, "src"), { recursive: true });
     mkdirSync(join(own, "node_modules/@tsonic"), { recursive: true });
-    for (const [folder, name] of [[host, "@tsonic/host"], [library, "@tsonic/node-js"], [resolve("node_modules/typescript"), "typescript"]]) symlinkSync(folder, join(own, "node_modules", name));
+    for (const [folder, name] of [[host, "@tsonic/host"], [runtime, "@tsonic/common"], [library, "@tsonic/node-js"], [resolve("node_modules/typescript"), "typescript"]]) symlinkSync(folder, join(own, "node_modules", name));
 });
 
 function run(program, ...words) {
@@ -29,6 +31,7 @@ test("the same files in another place belong to this dist", () => {
 
 for (const [name, path] of [["another frontend", join(host, "src/index.ts")], ["a frontend with another command", join(host, "command/run.ts")],
     ["another build of the frontend", join(host, "bootstrap/project.mjs")], ["another licence", join(host, "spec/LICENSE.md")],
+    ["another runtime", join(runtime, "src/failure.ts")], ["another declaration", join(library, "node-types/process.d.ts")],
     ["another node-js", join(library, "src/fs.ts")], ["another source of this package", join(own, "src/index.ts")]]) {
     test(name + " beside an old dist is refused, also by npm pack", () => {
         const text = readFileSync(path);

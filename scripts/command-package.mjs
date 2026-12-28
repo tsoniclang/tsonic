@@ -69,7 +69,12 @@ export async function commandPackage(directory) {
     await write("package.json", JSON.stringify({ name: "tsonic-js", version, private: true, type: "module", dependencies, devDependencies }, null, 4) + "\n");
     const exports = Object.fromEntries(Object.entries(await commandExports()).map(([path, names]) => ["src/" + path, names]));
     await write("tsonic.json", JSON.stringify({ targets: { js: { exports } } }, null, 4) + "\n");
-    await symlink(join(root, "node_modules"), join(output, "node_modules"));
+    const modules = join(output, "node_modules");
+    await mkdir(join(modules, "@tsonic"), { recursive: true });
+    await symlink(root, join(modules, "@tsonic/javascript"), "dir");
+    for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+        await symlink(join(root, "node_modules", name), join(modules, name), "dir");
+    }
 }
 
 if (import.meta.main) {

@@ -146,7 +146,7 @@ test("the operations of a pattern agree with those of JavaScript", () => {
         const flags = "dg" + (next(2) ? "i" : "") + (next(2) ? "m" : "") + "u", own = new RegExp(source, flags), other = new RegExp(source, flags), once = new RegExp(source, flags.replace("g", ""));
         const name = JSON.stringify([source, flags, text]);
         assert.deepEqual([...patterns.matches(own, text)], [...text.matchAll(other)], name);
-        assert.equal(patterns.test(own, text), once.test(text), name);
+        assert.equal(patterns.search(own, text, 0) !== null, once.test(text), name);
         assert.equal(patterns.swap(text, own, "$&"), text.replace(once, () => "$&"), name);
         assert.equal(patterns.swapAll(text, own, "<$1>"), text.replaceAll(other, () => "<$1>"), name);
         assert.equal(patterns.rewrite(text, own, match => match[0] + "!"), text.replace(once, all => all + "!"), name);
@@ -170,7 +170,7 @@ test("one pattern serves searches in turns, and one that a function stopped", ()
     assert.deepEqual([one, two, one, two, one].map(search => search.next().value[0]), ["1", "4", "2", "5", "3"]);
     assert.equal(patterns.rewriteAll("1 2", pattern, match => patterns.rewriteAll("3 4", pattern, inner => inner[0] + match[0])), "31 41 32 42");
     assert.throws(() => patterns.rewriteAll("1 2", pattern, () => { throw new Error("own"); }), /own/);
-    assert.equal(patterns.test(pattern, "7"), true);
+    assert.equal(patterns.search(pattern, "7", 0) !== null, true);
 });
 
 test("a pattern from a text follows the reader of the language", () => {

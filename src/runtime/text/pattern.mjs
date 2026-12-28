@@ -8,11 +8,6 @@ export function search(pattern, text, from) {
     return pattern.exec(text);
 }
 
-export function test(pattern, text) {
-    pattern.lastIndex = 0;
-    return pattern.test(text);
-}
-
 const endAt = match => match.index + match[0].length;
 // Where the next search begins. Behind an empty match it is one character further.
 function beyond(match) {

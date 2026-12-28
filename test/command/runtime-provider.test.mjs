@@ -92,3 +92,25 @@ export function main(): void { unsafe(() => value()); }`);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /JS_PROVIDER.*foreign archive/s);
 });
+
+test("native conversion captures code before text, uses the selected tags and preserves the first place", async () => {
+    const { errorFrom } = await import("../../dist/runtime/library.mjs");
+    const { installFailure, failureDetail } = await import("../../dist/runtime/fault.mjs");
+    installFailure((text, place, detail) => ({ text, place, detail }), { NotFound: 42, Other: 3 });
+    const native = new Error();
+    let code = "ENOENT";
+    Object.defineProperties(native, {
+        code: { get() { return code; } },
+        message: { get() { code = "OTHER"; return "missing\ud800"; } },
+    });
+    const failure = errorFrom(native, "main.ts:2:5");
+    assert.equal(failure.message, "missing\ufffd");
+    assert.equal(errorFrom(failure, "other.ts:7:1"), failure);
+    assert.equal(failure.report.place, "main.ts:2:5");
+    const first = failureDetail(failure);
+    assert.equal(first.kind.tag, 42);
+    first.kind.tag = 3;
+    assert.deepEqual(failureDetail(failure), { kind: { tag: 42, value: {} }, nativeCode: "ENOENT" });
+    const denied = new Proxy({}, { get() { throw new Error("unavailable"); } });
+    assert.equal(failureDetail(errorFrom(denied)), null);
+});

@@ -171,7 +171,6 @@ export const runtimeReturnIterator = new RuntimeFunction(libraryFile, "returnIte
 export const runtimeGuardInputs = new RuntimeFunction(iterableFile, "guardInputs");
 export const runtimeAsyncItems = new RuntimeFunction(iterableFile, "asyncItems");
 export const runtimeItemsOf = new RuntimeFunction(iterableFile, "itemsOf");
-export const runtimeTest = new RuntimeFunction(patternFile, "test");
 export const runtimeSearch = new RuntimeFunction(patternFile, "search");
 export const runtimeMatches = new RuntimeFunction(patternFile, "matches");
 export const runtimeSwap = new RuntimeFunction(patternFile, "swap");

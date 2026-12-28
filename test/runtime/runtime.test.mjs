@@ -59,7 +59,7 @@ test("a fault carries its category, operation and place, and the text of the lan
     const site = { packageInstance: "project", source: "main.ts" };
     const texts = {};
     for (const [name, fail] of Object.entries(fault)) {
-        if (name === "uncopied" || name === "Failure") continue;
+        if (["uncopied", "Failure", "installFailure", "failureDetail"].includes(name)) continue;
         assert.throws(() => fail("Operation", site, 4, 9), error => {
             assert.ok(error instanceof fault.Failure && error instanceof Error, name);
             assert.deepEqual({ ...error }, { category: error.category, operation: "Operation", packageInstance: "project", source: "main.ts", start: 4, end: 9 });

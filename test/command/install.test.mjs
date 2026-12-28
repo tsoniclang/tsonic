@@ -64,7 +64,21 @@ before(() => {
         npm(fresh, "run", "prepack");
     } else npm(fresh, "run", "build");
     command = packCommand(fresh);
-    needed = ["@tsonic/node-js", "typescript"].map(name => pack(join(modules, name)));
+    const { packages } = JSON.parse(readFileSync("package-lock.json"));
+    const dependencies = new Map(Object.entries(packages[""].dependencies));
+    needed = [];
+    for (const [name, expected] of dependencies) {
+        const entry = packages["node_modules/" + name];
+        const location = entry.link ? resolve(entry.resolved) : join(modules, name);
+        const found = JSON.parse(readFileSync(join(location, "package.json")));
+        assert.equal(found.name, name);
+        assert.equal(found.version, expected);
+        for (const [dependency, version] of Object.entries(found.dependencies ?? {})) {
+            if (dependencies.has(dependency)) assert.equal(dependencies.get(dependency), version);
+            else dependencies.set(dependency, version);
+        }
+        needed.push(pack(location));
+    }
     write(join(sources, "count"), {
         "package.json": { name: "acme-count", version: "1.0.0", type: "module", files: ["src", "tsonic.json"] }, "tsonic.json": { name: "count", targets: ["js"] },
         "src/index.ts": 'import { show } from "./native";\nexport function twice(value: int32): void { show(value * 2); }\n',

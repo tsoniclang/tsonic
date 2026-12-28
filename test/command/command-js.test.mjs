@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { compilerIndex, loadCompiler } from "../../scripts/load-compiler.mjs";
 import { startText } from "../../scripts/first-command.mjs";
 import { unicodeError, unicodeSource } from "../support/mappings.mjs";
-import { command as program } from "../support/project.mjs";
+import { command as program, installCommand } from "../support/project.mjs";
 
 const shared = path => import(new URL("../test/cases/command/" + path, import.meta.resolve("@tsonic/host/build")));
 const { casesOf, exercise, launch } = await shared("cases.mjs");
@@ -21,6 +21,7 @@ function command(cwd, words) {
 const contract = "test/command/js";
 await mkdir(".temp", { recursive: true });
 const folder = await mkdtemp(resolve(".temp/command-js-"));
+installCommand(folder);
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 
 const { checkPackages } = await shared("packages.mjs");

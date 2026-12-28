@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import * as api from "@tsonic/javascript";
-import { command } from "../support/project.mjs";
+import { command, installCommand } from "../support/project.mjs";
 import { exported, named, planned, Reader } from "../../command/reader.mjs";
 import { firstCommand, startText } from "../../scripts/first-command.mjs";
 
@@ -91,6 +91,7 @@ test("manifest text round trips every control character, quotes, backslashes and
 
 test("the command has no package dependencies when there is no package.json", async () => {
     const at = await mkdtemp(join(tmpdir(), "without-package-"));
+    installCommand(at);
     await write(at, {
         "tsonic.json": '{ "main": "src/main.ts", "targets": ["js"] }',
         "src/main.ts": 'import { play } from "music";\nexport function main(): void { play(); }',

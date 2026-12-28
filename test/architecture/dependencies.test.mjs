@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-const internal = new Map([["../tsonic", "@tsonic/host"], ["../node-js", "@tsonic/node-js"]]);
+const internal = new Map([["../tsonic", "@tsonic/host"]]);
+for (const name of ["node-js", "common", "platform-js", "platform-rust", "platform-csharp", "platform-mojo", "service"]) {
+    internal.set("../libs/" + name, "@tsonic/" + name);
+}
 const registry = new Set(["typescript"]);
 const fields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const read = async name => JSON.parse(await readFile(new URL("../../" + name, import.meta.url), "utf8"));

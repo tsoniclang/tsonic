@@ -39,12 +39,12 @@ covers applications, libraries and workers.
 ## Build and test
 
 Place matching checkouts of [tsonic](https://github.com/tsoniclang/tsonic) and
-[node-js](https://github.com/tsoniclang/node-js) beside this repository.
+[libs](https://github.com/tsoniclang/libs) beside this repository.
 The tests use a C compiler named `cc`.
 
 ```sh
 (cd ../tsonic && npm ci --ignore-scripts && npm run build)
-(cd ../node-js && npm ci --ignore-scripts)
+(cd ../libs/node-js && npm ci --ignore-scripts)
 npm ci --ignore-scripts
 npm run build
 npm test

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 export const frontend = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../..");
 export const nodeLibrary = realpathSync(new URL("../../node_modules/@tsonic/node-js", import.meta.url));
-const common = realpathSync(new URL("../../node_modules/@tsonic/common", import.meta.url));
+export const common = realpathSync(new URL("../../node_modules/@tsonic/common", import.meta.url));
 export const inputs = [
     "package.json", "src", "compiler", "command", "libraries", "scripts", "runtime",
     ...["src", "bootstrap", "command", "spec/LICENSE.md"].map(path => join(frontend, path)),
