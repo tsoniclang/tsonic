@@ -1,8 +1,11 @@
+import { resourceDefinitions } from "./resources.mjs";
+import { owners, publishOwner } from "./owners.mjs";
 import { inputReader } from "./input.mjs";
 import { packet, packed, composite } from "./pack.mjs";
 import { append, exported, failure, service } from "./service.mjs";
 
 function success(result) {
+    if (result.kind === "resource") return publishOwner(result);
     if (composite(result)) return packed(result);
     if (result.span) return [
         "let mut bytes = Vec::new();",
@@ -49,13 +52,14 @@ function rustExport(row, i) {
     ]);
 }
 
-export function rust(files, operations, info, symbols) {
+export function rust(files, operations, info, symbols, resources) {
     const top = [service(symbols)];
     if (operations.some(row => row.inputs.some(arg => arg.prepare))) top.push(inputReader);
     if (operations.some(row => composite(row.result))) top.push(packet);
     const fails = operations.some(row => row.fails);
     if (fails || operations.some(row => row.result.span && !composite(row.result))) top.push(append);
     if (fails) top.push(failure(info));
+    if (resources.length) top.push(owners, resourceDefinitions(resources, info));
     const width = 16;
     for (let start = 0; start < operations.length; start += width) {
         const file = "entries_" + start + ".rs";

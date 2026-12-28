@@ -1,3 +1,4 @@
+import { resourceInput } from "./resources.mjs";
 import { decodedInput } from "./input.mjs";
 
 // One table determines all foreign parameter widths and fixed success lengths.
@@ -43,7 +44,7 @@ function record(shape, path, owner) {
             !/^[A-Za-z_][A-Za-z0-9_]*$/.test(part.name) || /^(?:ts0_|(?:_|self|Self|super|crate)$)/.test(part.name)) {
             throw Error(path + "." + part.name + " missing public accessor");
         }
-        const value = layout(part.shape, path + "." + part.name, owner);
+        const value = layout(part.shape, path + "." + part.name, { ...owner, handle: false });
         const offset = width;
         width = width === null || value.width === null ? null : bounded(width + value.width, path);
         return { name: part.name, value, offset };
@@ -61,7 +62,7 @@ function union(shape, path, owner, none) {
             throw Error(path + " invalid public alternative at " + tag);
         }
         seen.add(variant);
-        const value = tag === none ? null : layout(part.shape, path + ".case" + tag, owner);
+        const value = tag === none ? null : layout(part.shape, path + ".case" + tag, { ...owner, handle: false });
         if (value) maximum = maximum === null || value.width === null ? null : Math.max(maximum, value.width);
         return { tag, value, variant: entry.binding + "::" + variant };
     });
@@ -74,7 +75,7 @@ function optional(shape, path, owner) {
     const none = shape.parts.findIndex(part => part.shape.family === "null");
     if (none < 0 || shape.parts.length !== 2) return union(shape, path, owner, none);
     const some = 1 - none;
-    const item = layout(shape.parts[some].shape, path + ".some", owner);
+    const item = layout(shape.parts[some].shape, path + ".some", { ...owner, handle: false });
     const width = item.width === null ? null : bounded(item.width + 4, path);
     return { kind: "optional", item, none, some, width, span: true, label: item.label + " | null" };
 }
@@ -85,6 +86,10 @@ function layout(shape, path, owner) {
 
 function describe(shape, path, owner) {
     const kind = shape.family;
+    if (kind === "nominal" && owner.resources.has(shape.id)) {
+        if (!owner.handle) throw Error(path + " needs a guarded resource transfer");
+        return owner.resources.get(shape.id);
+    }
     if (scalars.has(kind)) {
         const [width, rs] = scalars.get(kind);
         return { kind, width, rs, label: kind, span: false };
@@ -94,7 +99,7 @@ function describe(shape, path, owner) {
     if (kind === "union") return optional(shape, path, owner);
     if (kind === "record") return record(shape, path, owner);
     if (kind === "list" || kind === "slice" || kind === "fixed") {
-        const item = layout(shape.parts[0].shape, path + "[]", owner);
+        const item = layout(shape.parts[0].shape, path + "[]", { ...owner, handle: kind === "slice", slice: false });
         if (kind !== "fixed" && item.kind === "uint8") {
             return { kind: "bytes", span: true, width: null, label: shape.label };
         }
@@ -134,11 +139,12 @@ function rustArgument(arg) {
     throw Error(arg.name + " unsupported emitted argument " + t);
 }
 
-export function lower(row, types) {
-    const owner = { module: row.parts.join("."), types };
+export function lower(row, types, resources = new Map()) {
+    const owner = { module: row.parts.join("."), types, resources, handle: true };
     const inputs = row.inputs.map((part, i) => {
         const arg = { ...part, ...layout(part.shape, part.name, { ...owner, slice: part.shape.family === "slice" }), id: "a" + i };
         if (arg.mode === "mut" && arg.kind !== "bytes") throw Error(part.name + " non-byte mutable input");
+        if (arg.kind === "resource" || arg.item?.kind === "resource") return { ...arg, ...resourceInput(row, arg) };
         if (arg.span && !["bytes", "string"].includes(arg.kind)) return { ...arg, ...decodedInput(arg) };
         return { ...arg, expression: rustArgument(arg) };
     });

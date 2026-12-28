@@ -195,6 +195,71 @@ facility. Use no fallback implementation for an unresolved operation.
 No JavaScript CPU kernel, address cast or handwritten replacement is
 permitted. See the memory, ordering and test cases below.
 
+### 3.1 Shared host modules and device requests
+
+Use one implementation in common/src/gpu. Move shape, launch, device and
+native with the declarations and rules that give At and run their checked
+roles. Leave the numeric formats and algorithm implementations at the
+package surface. Pin common at the same version as the SIMD package.
+No package path chooses a launch, an intrinsic or a layout.
+
+* In core.ts construct Gpu only with a native queue. memory.ts calls
+  deviceCount once per search, opens the selected indices and requests
+  the adapter properties. Present the group and thread dimensions as
+  immutable triples. Map the driver family, architecture and compute
+  capability to features in common. Test reach by querying each other
+  adapter from this device. Use the queue's id to open a fresh stream.
+  Choose a power of two through 128 limited by the physical x axis,
+  threads per group and the typed shared capacity. Fall back to a pair
+  when capacity is zero. The algorithm calls this choice directly.
+* The platform supplies opaque queue, encoded view and dynamic room
+  identities. The view exposes count, absolute start, allocation identity
+  and home for host use. Only the layout projection reads their addresses.
+  buffer.ts forwards subranges after checking both bounds. Zero only new
+  empty buffers. Upload an immutable snapshot for an initialized buffer.
+  Reject a different device before a queue write and reject crossing a
+  recording stream. Do not add an implicit wait to a user-selected write.
+* transfer.ts owns the equal-count check and the same, overlapping, local,
+  direct peer and pinned routes. Compare allocation identities before
+  comparing starts. No address operation for zero bytes. A foreign stream
+  retains its source at submission. Its home orders release after the last
+  use. Select a single temporary for overlap. For the pinned route issue
+  the source read, order the destination, issue the destination write and
+  order the source. The transfer owns every submitted pin even on a later
+  failure. A public staging owner has one home and one capacity. Copy an
+  issued pin before a store. Validate a staging read before submission.
+* completion.ts takes a checkpoint after a read or preceding work.
+  Claim its snapshots once at submission. Move only the owned claim to
+  blocking. The wait synchronizes this one event, even if delivery is
+  abandoned. Map the first nonzero code and the corresponding source
+  place in common. Deliver the list, existing destination or pin after
+  success. A submitted copy owns its pin until safe even if recording
+  the event fails. No worker writes through a loan.
+* schedule.ts owns the mark, timing, graph and replay decisions. A mark
+  retains the queue and its event. Reject other devices and missing
+  clocks before taking both observations for an interval. Take both
+  before waiting and observe both completions in order. A failed first
+  wait must still retire the second claim. The device builder installs
+  its borrowed recording context for one synchronous callback and restores
+  it on both exits. No extra recording flag in common. Check recording
+  and device before replay. For a second queue checkpoint each stream
+  without claiming prior faults. Order the graph stream after the caller,
+  replay, order the caller after the graph, transfer the slot and its
+  places, then order the graph stream after that transfer before reset.
+
+common/contracts/gpu.json identifies each target request at its actual
+call. The target owns MAX storage, streams, physical attribute reads,
+layout projection, device events, graph capture, launch bindings and
+device instructions. Program handles stay on the submitting thread.
+Record a missing binding as open until the ordinary projection can
+express it. No unchecked cast or new runtime key. Device absence gives
+zero adapters. A driver error after discovery reports the actual failure.
+
+Check the demand links and compile the complete host group together.
+Exercise zero devices, feature choices, limits, nested views, overlap,
+staging mutation, queue order, graph failure, replay and ordered errors.
+Keep hardware checks separate from source and CPU-only checks.
+
 ### Memory, ordering and errors
 
 A buffer of Plain T owns aligned device storage in the target layout.

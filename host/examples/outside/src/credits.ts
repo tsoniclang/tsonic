@@ -1,0 +1,25 @@
+export class Credit implements ImplicitlyCopyable {
+    readonly amount: int64;
+    constructor(amount: int64) {
+        this.amount = amount;
+    }
+}
+
+export function issue(amount: int64): Credit {
+    return new Credit(amount);
+}
+
+export function balance(value: Credit): int64 {
+    if (value.amount < 0) throw new Error("Overdrawn credit");
+    return value.amount;
+}
+
+export function total(values: Slice<Credit>): int64 {
+    let sum: int64 = 0;
+    for (const value of values) sum += balance(value);
+    return sum;
+}
+
+export function retire(value: Credit): void {
+    if (value.amount < 0) throw new Error("Closed overdrawn credit");
+}
