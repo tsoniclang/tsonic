@@ -2,6 +2,7 @@
 import { listed, quoted } from "@command/output/json";
 import { run } from "@command/run";
 import { List, rowAt, rowCount } from "@platform/list";
+import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Program } from "@program/rows/program";
 import { argv, exit } from "node:process";
 import { checkedAliases, checkedOperations, checkedShape, NamedShape, Operation, Part, Shape } from "./reader";
@@ -53,7 +54,21 @@ class Graph {
     }
 }
 
-function project(program: Program, failureDetail: uint32 | null): string {
+function failureOf(graph: mut<Graph>, plan: FailurePlan | null): string {
+    if (plan === null) return "null";
+    graph.include(plan.report.position);
+    graph.include(plan.detail.position);
+    let kinds: string[] = [];
+    for (let i: uint32 = 0; i < plan.count(); i += 1) {
+        const id = plan.kind(i).position;
+        graph.include(id);
+        kinds.add(`{"id":${id},"name":${quoted(plan.name(i))}}`);
+    }
+    const ids = `"factory":${plan.factory.position},"report":${plan.report.position},"detail":${plan.detail.position}`;
+    return `{${ids},"kinds":${listed(kinds)}}`;
+}
+
+function project(program: Program, failure: FailurePlan | null): string {
     const entries = checkedOperations(program);
     let graph = new Graph();
     let operations: string[] = [];
@@ -61,15 +76,14 @@ function project(program: Program, failureDetail: uint32 | null): string {
     const names = checkedAliases(program);
     let aliases: string[] = [];
     for (let i: uint32 = 0; i < rowCount(names); i += 1) aliases.add(graph.alias(rowAt(names, i)));
-    if (failureDetail !== null) graph.include(failureDetail);
-    const detail = failureDetail === null ? "null" : `${failureDetail}`;
+    const plan = failureOf(graph, failure);
     let shapes: string[] = [];
     for (let i: uint32 = 0; i < graph.queue.count; i += 1) {
         const id = graph.queue[i];
         const shape = checkedShape(program, id);
         shapes.add(graph.shape(shape));
     }
-    return `{"operations":${listed(operations)},"aliases":${listed(aliases)},"failureDetail":${detail},"shapes":${listed(shapes)}}\n`;
+    return `{"operations":${listed(operations)},"aliases":${listed(aliases)},"failurePlan":${plan},"shapes":${listed(shapes)}}\n`;
 }
 
 export function main(): void {

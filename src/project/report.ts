@@ -34,9 +34,9 @@ function nativeKind(name: string): string {
 }
 
 function kinds(program: Program, layout: Layout, type: TypeId, out: mut<Fault>): boolean {
-    if (!program.types.kind(type).same(kindUnion) || program.types.memberCount(type) !== 23) return false;
+    if (!program.types.kind(type).same(kindUnion) || program.types.alternativeCount(type) !== 23) return false;
     for (let i: uint32 = 0; i < 23; i += 1) {
-        const arm = program.types.member(type, i);
+        const arm = program.types.alternative(type, i);
         const item: borrow<ClassLayout | null> = program.classLayout(arm);
         if (item === null || item.fields.count !== 0 || item.form.external !== null || item.form.reference) return false;
         if (!program.copies(arm) || layout.boxes.has(arm) || layout.ends(arm)) return false;

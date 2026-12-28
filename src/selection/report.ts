@@ -1,29 +1,28 @@
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
-import { ordinaryForm } from "@core/bodies/function";
-import { neverFails } from "@core/bodies/verified";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
-import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
+import { failurePlan, type FailurePlan } from "@program/targets/selection/failure";
 import { Providers } from "@program/targets/selection/providers";
 import type { Selection } from "@program/targets/selection/selection";
 import { optionalPayload } from "@program/types/type-contents";
 import { builtError } from "@types/builtins/operations";
-import { kindBoolean, kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class ReportSource implements ImplicitlyCopyable {
     readonly instance: string;
     readonly module: string;
+    readonly exported: string;
 
-    constructor(instance: string, module: string) {
+    constructor(instance: string, module: string, exported: string) {
         this.instance = instance;
         this.module = module;
+        this.exported = exported;
     }
 }
 
@@ -39,49 +38,15 @@ export class Report implements ImplicitlyCopyable {
     }
 }
 
-function factoryOf(program: Program, source: ReportSource): InstanceId | null {
-    let found: InstanceId | null = null;
-    for (let i: uint32 = 0; i < program.runtimeFunctions(); i += 1) {
-        const row = program.runtimeFunction(i);
-        const module = program.module(row.root);
-        if (module.packageInstance !== source.instance || module.name !== source.module) continue;
-        if (row.name !== "makeReport") continue;
-        if (found !== null) return null;
-        found = row.instance;
-    }
-    return found;
-}
-
-function field(program: Program, layout: ClassLayout, index: uint32, name: string): TypeId | null {
-    const row = program.field(program.at(layout.fields, index));
-    if (row.name !== name || row.restricted || row.frozen === (name === "offered")) return null;
-    return row.type;
-}
-
-function checked(program: Program, factory: InstanceId): Report | null {
-    const instance = program.instance(factory);
-    if (!instance.form.same(ordinaryForm) || !instance.code.effect().same(neverFails)) return null;
-    const signature = instance.signature;
-    if (signature.receiver || signature.inputs.count !== 3 || !signature.content.owned()) return null;
-    const layout: borrow<ClassLayout | null> = program.classLayout(signature.result);
-    if (layout === null || layout.form.external !== null || layout.form.reference || layout.fields.count !== 4) return null;
-    const text = field(program, layout, 0, "text");
-    const place = field(program, layout, 1, "place");
-    const offered = field(program, layout, 2, "offered");
-    const detail = field(program, layout, 3, "detail");
-    if (text === null || place === null || offered === null || detail === null) return null;
-    if (!text.same(place) || !program.types.kind(text).same(kindString)) return null;
-    if (!program.types.kind(offered).same(kindBoolean)) return null;
-    for (let i: uint32 = 0; i < 3; i += 1) {
-        const input = program.input(program.at(signature.inputs, i));
-        if (!input.content.read() || !input.type.same(i === 2 ? detail : text)) return null;
-    }
-    const payload = optionalPayload(program, detail);
+export function reportOf(program: Program, plan: FailurePlan): Report | null {
+    const payload = optionalPayload(program, plan.detail);
     if (payload === null) return null;
-    const host: borrow<ClassLayout | null> = program.classLayout(payload);
-    if (host === null || host.fields.count !== 2 || host.form.external !== null || host.form.reference) return null;
-    if (field(program, host, 0, "kind") === null || field(program, host, 1, "nativeCode") === null) return null;
-    return new Report(factory, signature.result, payload);
+    return new Report(plan.factory, plan.report, payload);
+}
+
+function resolve(program: Program, source: ReportSource): Report | null {
+    const plan = failurePlan(program, source.instance, source.module, source.exported);
+    return plan === null ? null : reportOf(program, plan);
 }
 
 function invalid(): Refusal {
@@ -90,19 +55,20 @@ function invalid(): Refusal {
 
 export class Reports {
     private sites: List<uint32>;
-    private factory: InstanceId | null;
+    private report: Report | null;
 
     constructor() {
         this.sites = createList<uint32>();
-        this.factory = null;
+        this.report = null;
     }
 
-    request(this: mut<Reports>, program: Program, source: ReportSource | null): Providers | Refusal {
+    request(this: mut<Reports>, program: Program, source: ReportSource | Report | null): Providers | Refusal {
         let requests = new Providers();
         if (source === null) return move(requests);
-        const factory = factoryOf(program, source);
-        if (factory === null) return invalid();
-        this.factory = factory;
+        const report = is<Report>(source) ? source : resolve(program, source);
+        if (report === null) return invalid();
+        this.report = report;
+        const factory = report.factory;
         for (let i: uint32 = 0; i < program.externals(); i += 1) {
             const id = new Id<ExternalKey>(i);
             const effects = program.external(id).rules.effects;
@@ -125,18 +91,15 @@ export class Reports {
         return move(requests);
     }
 
-    selected(program: Program, selection: Selection): Report | Refusal | null {
+    selected(selection: Selection): Report | Refusal | null {
         let reached = false;
-        const factory = this.factory;
+        const report = this.report;
         for (let i: uint32 = 0; i < rowCount(this.sites); i += 1) {
             const use = selection.providers.get(rowAt(this.sites, i));
             if (use === null) continue;
-            if (factory === null || !factory.same(use.source)) return invalid();
+            if (report === null || !report.factory.same(use.source)) return invalid();
             reached = true;
         }
-        if (!reached || factory === null) return null;
-        const report = checked(program, factory);
-        if (report === null) return invalid();
-        return report;
+        return reached ? report : null;
     }
 }

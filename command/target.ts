@@ -15,7 +15,8 @@ import { join } from "node:path";
 import { createOptions } from "../src/index";
 import type { RustFile } from "../src/project/files";
 import { emitSelected, RustProject } from "../src/project/emission";
-import { ReportSource } from "../src/selection/report";
+import type { FailurePlan } from "@program/targets/selection/failure";
+import { reportOf } from "../src/selection/report";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
 import { version } from "../libraries/tool";
@@ -27,7 +28,7 @@ import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
-type Projection = (program: Program, failureDetail: uint32 | null) => string;
+type Projection = (program: Program, failure: FailurePlan | null) => string;
 
 export class Rust implements Target {
     private reader: Reader;
@@ -47,7 +48,7 @@ export class Rust implements Target {
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
-        plan.provider("@tsonic/rust", "common:failure");
+        plan.runtime("@tsonic/rust");
     }
 
     installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }
@@ -57,10 +58,11 @@ export class Rust implements Target {
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
-        for (const provider of plan.providers) {
-            if (provider.wrapper === "@tsonic/rust" && provider.specifier === "common:failure") {
-                options.report = new ReportSource(provider.instance, provider.module);
-            }
+        const failure: borrow<FailurePlan | null> = plan.failure;
+        if (failure !== null) {
+            const report = reportOf(program, failure);
+            if (report === null) return output.refuse("RUST_LINK", "Invalid planned failure detail");
+            options.report = report;
         }
         for (const entry of plan.entries) select(program, entry, options);
         this.reader.files.add(join(plan.folder, "Cargo.toml"));
@@ -78,8 +80,7 @@ export class Rust implements Target {
             if (reason !== null) return output.refuse("RUST_LINK", reason + "\n" + handbook);
             const projectGraph: borrow<Projection | null> = this.projection;
             if (projectGraph !== null) {
-                const report = selected.report;
-                output.text("host-graph.json", projectGraph(program, report === null ? null : report.detail.position));
+                output.text("host-graph.json", projectGraph(program, failure));
             }
             write(project, output, manifestText(project.manifest, this.program(), this.reader.crates), files.lines.join("\n"));
         }

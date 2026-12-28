@@ -40,7 +40,7 @@ export type RustEmission =
     | { readonly project: null; readonly diagnostic: RustDiagnostic };
 
 export function createOptions(): RustOptions;
-export function selectReport(options: RustOptions, instance: string, module: string): void;
+export function selectReport(options: RustOptions, instance: string, module: string, exported: string): void;
 export function selectNamedEntry(options: RustOptions, root: number, name: string): void;
 export function selectEntry(options: RustOptions, entry: number): void;
 export function emitRust(program: Program, options: RustOptions): RustEmission;

@@ -15,8 +15,8 @@ import { RustOptions } from "./selection/options.js";
 
 export function createOptions(): RustOptions { return new RustOptions(); }
 
-export function selectReport(options: mut<RustOptions>, instance: string, module: string): void {
-    options.report = new ReportSource(instance, module);
+export function selectReport(options: mut<RustOptions>, instance: string, module: string, exported: string): void {
+    options.report = new ReportSource(instance, module, exported);
 }
 
 export function selectEntry(options: mut<RustOptions>, entry: uint32): void {

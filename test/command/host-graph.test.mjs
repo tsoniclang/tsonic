@@ -28,7 +28,9 @@ function supplier(dir) {
     cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
     write("package.json", JSON.stringify({ name: "probe", dependencies: { "@tsonic/rust": "0.3.0" } }));
     write("node_modules/@tsonic/rust/package.json", JSON.stringify({
-        name: "@tsonic/rust", version: "0.3.0", dependencies: { "@tsonic/common": "0.3.0" }
+        name: "@tsonic/rust", version: "0.3.0",
+        tsonic: { target: "rust", runtime: { package: "@tsonic/common", failure: { module: "common:failure", factory: "makeReport" } } },
+        dependencies: { "@tsonic/common": "0.3.0" }
     }));
     const exports = { "src/main.ts": ["pair", "guard"] };
     write("tsonic.json", JSON.stringify({ targets: { rust: { exports } } }));
@@ -64,7 +66,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     run(dir, process.execPath, await executable(), "build");
     assert.equal(existsSync(path), false);
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
-    const { operations, shapes, aliases, failureDetail } = json(path);
+    const { operations, shapes, aliases, failurePlan } = json(path);
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
     assert.equal(guard.fails, true);
@@ -74,7 +76,12 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     assert.ok(record.parts.every(part => part.type === guard.result.type));
     assert.equal(aliases.find(alias => alias.name === "Pair").type, record.id);
     assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
-    const detail = shapes.find(shape => shape.id === failureDetail);
+    assert.ok(Number.isInteger(failurePlan.factory));
+    const byId = id => shapes.find(shape => shape.id === id);
+    assert.equal(byId(failurePlan.report).parts[3].type, failurePlan.detail);
+    const detail = byId(failurePlan.detail).parts.map(p => byId(p.type)).find(item => item.parts.length === 2);
+    assert.deepEqual(failurePlan.kinds.map(k => k.id), byId(detail.parts[0].type).parts.map(p => p.type));
+    assert.ok(failurePlan.kinds.every(k => k.name === byId(k.id).label));
     assert.deepEqual(detail.parts.map(part => part.name), ["kind", "nativeCode"]);
     for (const item of shapes) {
         for (const part of item.parts) assert.ok(shapes.some(shape => shape.id === part.type));

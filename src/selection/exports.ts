@@ -37,7 +37,7 @@ export function selectExports(program: Program, options: RustOptions): Selected 
     }
     const kernel = pendingKernel(program, result);
     if (kernel !== null) return kernel;
-    const report = reports.selected(program, result);
+    const report = reports.selected(result);
     if (is<Refusal>(report)) return report;
     const providers = new Providers(result);
     return new Selected(program, move(result), move(providers), report);

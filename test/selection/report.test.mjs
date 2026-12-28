@@ -34,7 +34,7 @@ function emit(names, code = "null | string | int32") {
                 this.detail = detail;
             }
         }
-        export function makeReport(text: string, place: string, value: Detail | null): Report {
+        export function renamedFactory(text: string, place: string, value: Detail | null): Report {
             return new Report(text, place, value);
         }`;
     api.addModule(p, "app", "main.ts", Buffer.from(input));
@@ -44,7 +44,7 @@ function emit(names, code = "null | string | int32") {
     const checked = api.checkSource(p);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
-    api.selectReport(options, "fixture", "report.ts");
+    api.selectReport(options, "fixture", "report.ts", "renamedFactory");
     api.selectEntry(options, 0);
     return api.emitRust(checked.program, options);
 }
