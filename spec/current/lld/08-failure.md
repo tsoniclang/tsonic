@@ -80,7 +80,8 @@ So `clear` of an `int32[]` cannot fail and does not make a handler reachable, an
 
 `Throw { value }`, and `Protect { body, handler or null, finalizer or null }` with `Handler { error, body }`. `error` is a `Local` that is owned and can be assigned, or null for `catch { … }`.
 
-- The operand of `throw` has the type `Error` and is owned. Another type is BODY02 at the operand, related to the statement. An `Error` in a place needs `move`, as in every other owned position (BODY04). A `throw` has no next statement.
+- Take the operand of `throw` as an owned value. Accept `Error` or a single [native error](14-descriptions.md) identified by the target reader. Any other type is BODY02 at the operand, related to the statement. The ordinary rule for moving from a place applies (BODY04). A `throw` has no next statement.
+- At the throw site only, convert a native error to the one owned `Error` of the program. Evaluate the operand once. Complete conversion before leaving the expression scope or starting cleanup. Keep the same `ThrowExit`, handler type, failure edge, pending completion and finalization rules for both forms. Rethrowing the handler value does not convert it again.
 - `new Error(text)` takes one string. It is a call of the built-in operation `create Error` and cannot fail.
 - `error.message` is a call of the built-in operation `error text` with the error as its receiver. Its result is a new owned `string`, so the error is only read, and no loan remains. It cannot fail. It is no place: an assignment to it is refused like one to the result of another call. Another name after the point is FIELD04.
 - The text of a language fault belongs to its `Fault` in `types/domains/operators`. A backend takes it from there, or a test compares each of its texts with this file. `faultReentry` and `faultGroup` are for a lock and for a match, which no evaluation has.

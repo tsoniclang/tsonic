@@ -192,6 +192,8 @@ A reader that detects an impossible answer from its matching generated boundary 
 
 A pointer returned into scratch storage remains tied to its loan. Validate its extent and alignment against live initialized storage before reading it. Read and copy the required fields inside the same unsafe arrow. No pointer, reference or dependent value may outlive the loan. The projection must leave all visible Tsonic values valid on failure too. Reject an unproved projection. Each target reader and writer owns its native layout proof.
 
+**Identity supplied by the reader.** On the type head of a described class the reader can state `fact(id, "whole", 0, "nativeError", "yes")`. The reader must establish the platform identity first. Check the normal class contract as well. Reject this fact on ordinary source, members, operations, device types and types with a runtime role. A class with a required explicit finish cannot be handed to a total conversion. No key in a rules file grants this identity. Accept a closed nominal instance, including through an alias. A union, a bound or a matching structure is insufficient.
+
 **Native errors.** A target reader can identify a native error type by its resolved platform identity. Throwing that value has the same failure and cleanup semantics as a failing described call. Preserve the original message, kind and native code in the failure report. For example, accept a genuine Rust `std::io::Error` or a .NET exception on its respective target. A similar class name or structure supplies no evidence. For a Rust operation reporting failure through errno, capture `std::io::Error::last_os_error()` immediately on the checked failure branch before allocation, cleanup or another call.
 
 ### Operation facts
