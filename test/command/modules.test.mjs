@@ -69,3 +69,20 @@ test("explicit JavaScript sources belong to the reader inside an installed Tsoni
     build(cwd);
     run(cwd, ["out/start.mjs"]);
 });
+
+test("explicit JavaScript sources in the first command distinguish a relative alias and an installed file", async () => {
+    const { installedSources } = await import("../../scripts/first-command.mjs");
+    const pkg = sandbox();
+    mkdirSync(join(pkg, "src"));
+    write(pkg, "tsonic.json", JSON.stringify({ name: "widget:", targets: ["js"] }));
+    write(pkg, "src/math.ts", 'export { twice } from "./codec.js";');
+    write(pkg, "src/codec.js", "export function twice(n) { return n * 2; }");
+    write(pkg, "src/codec.d.ts", "export function twice(n: number): number;");
+    const { library, requests } = installedSources(new Map([["widget", pkg]]));
+    assert.equal(library("project", "widget:math"), library("widget", "./math.js"));
+    assert.equal(library("widget", "./codec.js"), null);
+    const [row] = requests([{ instance: "widget", specifier: "./codec.js", names: ["twice"] }]);
+    assert.equal(row.source, join(pkg, "src/codec.js"));
+    write(pkg, "src/math.js", "export const n = 1;");
+    assert.throws(() => library("widget", "./math.js"), /Ambiguous/);
+});
