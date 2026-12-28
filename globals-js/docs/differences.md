@@ -21,5 +21,3 @@ and `Math.round(-2.5)` gives −2 on both targets. A direct call to Mojo’s
 | Text decoding | UTF-8, UTF-16LE, UTF-16BE and windows-1252, including their Encoding Standard labels. Other labels produce a range error naming the supported encodings. | The host can also provide other encodings. |
 | Delay | The entire unsigned millisecond range, including zero, is passed to the loop. | Node applies its minimum and overflow rules. |
 | Lifetime | After `main`, the loop waits for background tasks. A timer alone does not keep it open. | Active referenced timers can keep Node running. Callbacks still registered at process exit have no guaranteed release. |
-| Intl durations and numbers | Duration fields use the full signed 64-bit range. ICU formats a NaN with its native sign. | The host restricts duration fields and their combined range. NaN has no sign. |
-| Locale | ICU supplies the data and default rounding. An explicit rounding mode requests that mode. | The host supplies the data and default rounding. |

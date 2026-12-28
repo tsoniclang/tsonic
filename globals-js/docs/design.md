@@ -32,8 +32,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | values | uri | URI and component encoding, decoding and legacy escapes | — | `src`, `src/uri` | `src/uri.ts` | `docs/web/uri.md` | `contract/cases/uri` |
 | values | clone | Copy of a copyable value | — | `src` | `src/clone.ts` | `docs/web/clone.md` | `contract/cases/clone` |
 | values | text | UTF-8 encoding and incremental decoding | — | `src`, `src/text` | `src/text.ts` | `docs/web/text.md` | `contract/cases/text` |
-| values | intl | Locales, formatting, collation and segmentation | — | `src`, `src/intl` | `src/intl.ts` | `docs/web/intl.md` | `contract/cases/intl` |
-| values | date | Calendar, time zones and date values | intl | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
+| values | date | Calendar, time zones and date values | — | `src`, `src/date` | `src/date.ts` | `docs/web/date.md` | `contract/cases/date` |
 | values | url | URL, search parameters and their shared state | — | `src`, `src/url` | `src/url.ts` | `docs/web/url.md` | `contract/cases/url` |
 | values | crypto | Key objects and cryptographic operations | — | `src`, `src/crypto` | `src/crypto.ts` | `docs/web/crypto.md` | `contract/cases/crypto` |
 | delivery | subscriptions | Subscription lifetime and delivery of listener errors | — | `src/subscriptions` | — | `docs/web/events.md` | `contract/cases/subscriptions` |
@@ -113,10 +112,6 @@ the request options, performance measure options and pipe flags.
 | `src/date.ts` | `Date.constructor` | 6 | The Date overload takes the public calendar and clock components. |
 | `src/date.ts` | `Date.constructor` | 7 | The Date overload takes the public calendar and clock components. |
 | `src/date.ts` | `Date.UTC` | 7 | The Date overload takes the public calendar and clock components. |
-| `src/intl/collator.ts` | `CollatorResolvedOptions.constructor` | 7 | The shared Intl constructor takes the resolved option fields in declaration order. |
-| `src/intl/date-time-format.ts` | `DateTimeResolvedOptions.constructor` | 8 | The shared Intl constructor takes the resolved option fields in declaration order. |
-| `src/intl/number-format.ts` | `NumberResolvedOptions.constructor` | 11 | The shared Intl constructor takes the resolved option fields in declaration order. |
-| `src/intl/plural-rules.ts` | `PluralRulesResolvedOptions.constructor` | 7 | The shared Intl constructor takes the resolved option fields in declaration order. |
 
 
 ## 3. JSON
@@ -146,10 +141,8 @@ on one core. Require identical results before comparing times. Keep
 measurements separate from declaration coverage and ordinary tests.
 
 Use one Tsonic client for both targets. Compare TextEncoder and
-TextDecoder separately on valid multibyte UTF-8. Reuse one en-US
-NumberFormat for an increasing sequence of fractional values. Use
-the host TextEncoder, TextDecoder and Intl.NumberFormat directly.
-Check encoded length and bytes, decoded text and formatted results.
+TextDecoder separately on valid multibyte UTF-8. Use the host encoder and decoder directly.
+Check encoded length and bytes and decoded text.
 
 ### Contract checks
 
@@ -175,14 +168,14 @@ checks output, error output and exit status. Each installed client must build
 and pass on both targets. The host cases run on JavaScript alone.
 
 `test/architecture/api/scope.mjs` checks the provider against the same declaration pages and
-the `js:globals` and `js:intl` exports in both directions under LINK08. Compare each overload,
+the `js:globals` exports in both directions under LINK08. Compare each overload,
 constructors, field order, ownership, origins, access and abilities. Verify
 the native thread, retention, failure and cleanup rules. The implemented
 providers must supply every declaration on the shared pages.
 
 Compare module files with the public map and the provider's declared
 private files. The globals entry must re-export precisely the provided
-groups except Intl. An unknown or missing export, changed signature,
+groups. An unknown or missing export, changed signature,
 duplicate or extra file fails the check.
 
 Check the registration order of two listeners in `events/immediate.ts`,
@@ -253,8 +246,7 @@ the run.
 
 ## 7. Files and handles
 
-`src/globals.ts` re-exports each global name once. `src/intl.ts` owns the
-separate public `js:intl` module. Each group listed in
+`src/globals.ts` re-exports each global name once. Each group listed in
 [the map](#2-module-map) owns its public Tsonic classes and functions,
 the minimum native calls and their rules. New private helper modules belong
 in `internal` in `tsonic.json`. No private constructor accepts a platform
@@ -346,7 +338,6 @@ publication. Resolve the compiler and test reader beside libs.
 - `test/platform/date.mjs`
 - `test/platform/javascript/after-main.ts`, `test/platform/javascript/after-main.out`
 - `test/platform/javascript/date.ts`, `test/platform/javascript/date.out`
-- `test/platform/javascript/intl.ts`, `test/platform/javascript/intl.out`
 - `test/platform/javascript/math.ts`, `test/platform/javascript/math.out`
 - `test/platform/javascript/numbers.ts`, `test/platform/javascript/numbers.out`
 - `test/platform/javascript/text.ts`, `test/platform/javascript/text.out`

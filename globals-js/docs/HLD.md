@@ -1,8 +1,9 @@
 # The installed globals library
 
 A program imports `js:globals` from the installed package. The export list
-comes from `src/globals.ts`. Internationalization has a separate public module
-`js:intl` with its own standard class names. The compiler has no cases for these names.
+comes from `src/globals.ts`. The common scope excludes locale-dependent
+formatters on every target. Date retains local time zones, ordinary date
+and time text, UTC and ISO forms. The compiler has no cases for these names.
 The [checked scope](scope.md) defines the form for all targets.
 The [module designs](web/overview.md) define behavior and boundaries.
 Each provider implements every declaration in that scope. The exclusions

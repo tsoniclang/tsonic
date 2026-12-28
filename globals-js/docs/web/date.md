@@ -43,19 +43,8 @@ export class Date {
     toString(): string;
     toDateString(): string;
     toTimeString(): string;
-    toLocaleString(): string;
-    toLocaleString(locales: string): string;
-    toLocaleString(locales: string, options: DateTimeFormatOptions): string;
-    toLocaleDateString(): string;
-    toLocaleDateString(locales: string): string;
-    toLocaleDateString(locales: string, options: DateTimeFormatOptions): string;
-    toLocaleTimeString(): string;
-    toLocaleTimeString(locales: string): string;
-    toLocaleTimeString(locales: string, options: DateTimeFormatOptions): string;
 }
 ```
-
-`DateTimeFormatOptions` is declared in `intl.md`.
 
 **Behavior.** `new Date()` uses the current wall clock. The millisecond
 constructor fails with `Error` prefix
@@ -75,18 +64,12 @@ minutes west of UTC (positive west, negative east). Because the host timezone
 can change between calls, local getters are evaluated when called; the stored
 milliseconds never change. `toISOString` keeps the existing ISO writer.
 `toUTCString` uses the platform UTC text form. `toString`, `toDateString` and
-`toTimeString` use the platform local text forms. `toLocale*` delegate to
-the native Date locale methods with the same typed options as `Intl.DateTimeFormat`; without a locale the
-platform default is used, and the result is plain text.
+`toTimeString` use the platform local text forms.
 
-**Ownership and errors.** `Date` is a value class: it owns only an `int64` and
-copies are independent; no handle or close duty exists. Local-time conversion
-retains no input. Only the range failures above can fail; `toLocale*` fails
-with `Error` for an invalid locale (platform message) or invalid option
-(`ERR_INVALID_ARG_VALUE`) and leaves the Date unchanged.
-
-The native locale methods use the same option error conversion as
-`js:intl` and preserve Node's diagnostic text.
+**Ownership and errors.** A Date owns only its signed 64-bit millisecond
+value. Copies are independent. It holds no handle and needs no cleanup.
+Local conversion retains no input. Keep the range failures above. No
+provider imports a locale formatter for local construction or display.
 
 ## Local construction and host operations
 
@@ -139,11 +122,9 @@ zone-less date-time parsing gives `null`.
 `toJSON` is omitted with the JSON exclusion. No nanosecond or timezone
 database API exists in JavaScript `Date`.
 
-
 **Required checks.** local constructor, local constructor rollover, local
 constructor year literal, local getters, timezone offset, date copy, utc string,
-local string, locale format, out of range, parse zone less time.
-
+local string, out of range, parse zone less time.
 
 `test/platform/date.mjs` generates a common installed client and one for the JavaScript limits and computes its control
 with Node. Run it with `TZ=Europe/Paris` and `TZ=Europe/Dublin` on
@@ -157,7 +138,6 @@ negative carries, literal early years and both range boundaries.
 - `contract/cases/date/fraction.out`, `contract/cases/date/fraction.ts`
 - `contract/cases/date/host-date.out`, `contract/cases/date/host-date.ts`
 - `contract/cases/date/limits.out`, `contract/cases/date/limits.ts`
-- `contract/cases/date/locales.out`, `contract/cases/date/locales.ts`
 - `contract/cases/date/overloads.out`, `contract/cases/date/overloads.ts`
 - `contract/cases/date/parts.out`, `contract/cases/date/parts.ts`
 - `contract/cases/date/text.out`, `contract/cases/date/text.ts`

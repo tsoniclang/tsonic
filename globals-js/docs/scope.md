@@ -163,22 +163,10 @@ Outside ASCII, programs cannot rely on identical `TextEncoder.encodeInto().read`
         toString(): string;
         toDateString(): string;
         toTimeString(): string;
-        toLocaleString(): string;
-        toLocaleString(locales: string): string;
-        toLocaleString(locales: string, options: DateTimeFormatOptions): string;
-
-        toLocaleDateString(): string;
-        toLocaleDateString(locales: string): string;
-        toLocaleDateString(locales: string, options: DateTimeFormatOptions): string;
-
-        toLocaleTimeString(): string;
-        toLocaleTimeString(locales: string): string;
-        toLocaleTimeString(locales: string, options: DateTimeFormatOptions): string;
 
     }
 
 As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday. `UTC` gives `null` for a date or time that does not exist; nothing is carried over. The constructor throws an `Error` for a number outside of the limits.
-
 
 ## timers.ts
 

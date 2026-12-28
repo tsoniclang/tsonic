@@ -1,6 +1,6 @@
-# js:globals and js:intl
+# js:globals
 
-[Scope](../scope.md) lists the declarations of `js:globals`, `js:intl`
+[Scope](../scope.md) lists the declarations of `js:globals`
 and the public modules they expose. This directory describes their
 behavior. The package needs no installed `node:` library.
 
@@ -19,7 +19,6 @@ behavior. The package needs no installed `node:` library.
       crypto.md            crypto, CryptoKey, SubtleCrypto, algorithm parameters
       text.md              TextEncoder, TextDecoder
       clone.md             structuredClone for Copyable types
-      intl.md              Intl formatters and Locale for public js:intl
       date.md              Date local time and constructors, immutable rules
       math.md              Math and Number constants, remaining functions and rest forms
       console.md           console operations
@@ -33,7 +32,7 @@ subjects. The full paths appear in each module's part.
 Native files are thin Node/JS bridges for platform operations that existing
 descriptions cannot express: fetch and body classes, web streams, WebSocket,
 platform abort objects, URL parser, timers and the event loop, performance
-clock and entries, Web Crypto and random source, Intl formatters, platform
+clock and entries, Web Crypto and random source, platform
 local-time conversion and Math. Event dispatch and cleanup are Tsonic.
 Event, abort and WebSocket listener failures go through
 `subscriptions/report.ts`. Move the original report into
@@ -106,11 +105,6 @@ portable wrapper here: `fetch`, `Headers`, `Request`, `Response`, `Blob`,
 `clearTimeout`, `clearInterval`, `clearImmediate`, `queueMicrotask`,
 `performance`, `PerformanceObserver`, `crypto`, `TextEncoder`, `TextDecoder`,
 `structuredClone`, `Date`, `Math`, `console`, URI/base64 and numeric globals.
-The standard Intl formatter and locale classes, top-level `supportedValuesOf`
-and top-level `getCanonicalLocales` are exported by the public `js:intl`
-module. A program uses `import * as Intl from "js:intl"` and constructs
-`new Intl.NumberFormat("de", options)`. There is no invented `Intl` class or
-formatter factories on `js:globals`.
 
 DOM-only names are not globals on every target and are omitted: `window`,
 `document`, `navigator`, `location`, `XMLHttpRequest`, `localStorage`,
