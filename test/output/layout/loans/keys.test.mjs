@@ -137,7 +137,7 @@ test("a value comes back from shared memory as it was", async () => {
                 this.choice=a; this.either=9; this.other=b; this.last=null; this.none=[]; this.fixed=[null,5];
             }
         }
-        class Arm implements Copyable { item:Choice; constructor(x:boolean|null){this.item=x;} }
+        class Arm implements Clone { item:Choice; constructor(x:boolean|null){this.item=x;} }
         export function box():Box {return new Box();}
         export function arm(x:boolean|null):Arm {return new Arm(x);}
     ` + Object.entries({ all: "Box", integer: "int32", truth: "boolean", choice: "Arm" }).map(([name, type]) => `

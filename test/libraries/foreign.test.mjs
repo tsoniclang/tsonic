@@ -154,16 +154,16 @@ test("a class of a native file is made there, and its members are called on its 
                 constructor: ${call}, of: ${call}, size: ${method}, grow: ${method},
                 names: [${method}, { more: ${marker(lent)} }]
             });
-            export declare class Box implements ImplicitlyCopyable {
+            export declare class Box implements Copy {
                 constructor(size: int32); static of(size: int32): Box; size(): int32; grow(by: int32): void; names(more: Slice<string>): string[];
             }
             attr(native({ category: "value" }), { constructor: ${call}, sum: ${method} });
-            export declare class Point implements ImplicitlyCopyable { x: float64; readonly y: float64; constructor(x: float64, y: float64); sum(): float64; }
+            export declare class Point implements Copy { x: float64; readonly y: float64; constructor(x: float64, y: float64); sum(): float64; }
             attr(native({ category: "handle", identity: true }), {
                 "constructor(int32)": ${call}, "constructor(string, int32)": ${call},
                 sum: ${method}, "of(int32)": ${call}, "of(string)": ${call}
             });
-            export declare class Pair implements ImplicitlyCopyable {
+            export declare class Pair implements Copy {
                 constructor(size: int32); constructor(text: string, size: int32); sum(): int32;
                 static of(size: int32): int32; static of(text: string): int32;
             }
@@ -187,7 +187,7 @@ test("native class evidence and provider exports are checked independently", () 
     const make = (type, reject) => compile({ "main.ts": 'import { Box } from "./native"; export function main(): void { const box = new Box(3); box.size(); }',
         "native.ts": `import { attr, native } from "lang:attributes";
 attr(${marker(type)}, { constructor: ${marker(quiet)}, size: ${marker({ ...quiet, receiver: lent })} });
-export declare class Box implements ImplicitlyCopyable {
+export declare class Box implements Copy {
     constructor(size: int32);
     size(): int32;
 }`,
@@ -205,7 +205,7 @@ attr(native({ category: "value" }), {
     constructor: [${marker(quiet)}, { x: ${marker(lent)}, y: ${marker(lent)} }],
     times: [${marker({ ...quiet, receiver: lent })}, { by: ${marker(lent)} }]
 });
-export declare class Point implements ImplicitlyCopyable {
+export declare class Point implements Copy {
     x: float64; y: float64; constructor(x: float64, y: float64);
     times(by: float64): float64;
 }`,
@@ -239,7 +239,7 @@ test("an owner of a native file holds values of the program, moves, and supplies
                 next: ${marker({ ...quiet, receiver: { ...receiver, escapes: "result" } })},
                 close: ${marker(quiet)}
             });
-            export declare class Deque<${head.includes("Copyable") ? "T extends Copyable" : "T"}> implements ${head} {
+            export declare class Deque<${head.includes("Clone") ? "T extends Clone" : "T"}> implements ${head} {
                 private items: T[];
                 constructor();
                 push(this: mut<Deque<T>>, item: owned<T>): void;
@@ -296,7 +296,7 @@ test("an owner of a native file holds values of the program, moves, and supplies
             return stream;
         }`,
     });
-    make("export function main(): void { let deque = new Deque<int32>(); deque.push(1); }", "Source<T>, Copyable", { reject: /^deque\.ts:9:\d+ JS_PROVIDER Deque cannot be Copyable/ });
+    make("export function main(): void { let deque = new Deque<int32>(); deque.push(1); }", "Source<T>, Clone", { reject: /^deque\.ts:9:\d+ JS_PROVIDER Deque cannot implement Clone/ });
 });
 
 test("a native file can have a place of its own, with any characters in its path", () => {

@@ -1,4 +1,4 @@
-export class Point implements ImplicitlyCopyable {
+export class Point implements Copy {
     x: int32;
     y: int32;
 
@@ -8,7 +8,7 @@ export class Point implements ImplicitlyCopyable {
     }
 }
 
-export class Pair<T extends ImplicitlyCopyable> implements ImplicitlyCopyable {
+export class Pair<T extends Copy> implements Copy {
     first: origins<T, first>;
     second: origins<T, second>;
 

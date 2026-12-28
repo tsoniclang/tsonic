@@ -114,7 +114,7 @@ Node runs one activation on its owning thread. Use [part 2](02-values.md#9-share
 
 The shared compiler owns callableOnce, threadBound and threadQualified.
 Keep the checked identity of every type through selection. ThreadBound
-forbids both thread capabilities. Sendable and Shareable on a function
+forbids both thread capabilities. Send and Sync on a function
 or interface retain the checked guarantee. Use the ordinary callable,
 object or interface representation. Emit no marker, tag, runtime test
 or extra wrapper for these facts. Part 4 §6 owns consuming invocation.

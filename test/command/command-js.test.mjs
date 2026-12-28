@@ -145,7 +145,7 @@ test("a checked kernel supplies no JavaScript callable, while a shared helper st
     await writeFile(join(at, "tsonic.json"), '{ "main": "src/main.ts", "targets": ["js"] }');
     await writeFile(join(at, "src/kernel.ts"), `import { attr, native } from "lang:attributes";
 attr(native({ category: "value", device: true }));
-export declare class At implements ImplicitlyCopyable { readonly index: uint32; }
+export declare class At implements Copy { readonly index: uint32; }
 attr(native({ thread: "program", requires: "nothing", fails: true, reenters: false }),
     { fn: native({ escapes: "no", calls: ["during", "repeated"], accepts: "kernel" }) });
 export declare function launch(n: uint32, fn: (at: At) => void): void;

@@ -1,6 +1,6 @@
 import { attr, native } from "lang:attributes";
 // The reader on Node. The Mojo host uses the same protocol through reader.mojo.ts.
-import type { ImplicitlyCopyable } from "lang:capabilities";
+import type { Copy } from "lang:capabilities";
 import type { InputBytes } from "@platform/input";
 
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), { content: native({ keeps: true }) });
@@ -32,7 +32,7 @@ attr(native({ category: "handle", identity: true }), {
     truth: native({ fails: true, reenters: false, thread: "program", requires: "nothing" }),
     form: native({ fails: true, reenters: false, thread: "program", requires: "nothing" })
 });
-export declare class Reader implements ImplicitlyCopyable {
+export declare class Reader implements Copy {
     constructor();
     use(instance: string, folder: string, name: string, source: string | null): void;
     // A name that the last use needs.

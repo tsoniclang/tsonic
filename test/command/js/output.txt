@@ -17,7 +17,7 @@ attr(native({ category: "handle", identity: true }), {
     ring: native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
     all: native({ fails: false, thread: "any", requires: "nothing" })
 });
-export declare class Bell implements ImplicitlyCopyable {
+export declare class Bell implements Copy {
     constructor(sound: string);
     ring(): void;
     static all(count: float64): void;

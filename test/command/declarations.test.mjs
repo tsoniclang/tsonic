@@ -117,7 +117,7 @@ api.box().read();
 test("selected library declarations agree with direct and package imports", () => {
     const classes = ["Bag", "File"].map(name => `attr(native({ category: "handle", identity: true }),
     { constructor: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }) });
-export declare class ${name} implements ImplicitlyCopyable { constructor(); }`);
+export declare class ${name} implements Copy { constructor(); }`);
     const names = ["double", "grams", "bits", "fixed", "list", "bytes", "maps", "consume", "choose", "update", "later",
         "values", "lines", "box", "reader", "release", "lower", "maybe", "returned", "shifted", "record", "slice", "bag", "file", "useBag", "force"];
     const output = compile({

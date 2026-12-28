@@ -185,7 +185,7 @@ class Description {
         while (this.#queue.length > 0) {
             const type = this.#queue.shift(), row = this.#module(type.home);
             const copy = type.handle === true || type.copy;
-            type.item = { id: type.key, name: type.name, native: type.native, text: "export declare class " + type.name + (copy ? " implements ImplicitlyCopyable" : ""), members: [] };
+            type.item = { id: type.key, name: type.name, native: type.native, text: "export declare class " + type.name + (copy ? " implements Copy" : ""), members: [] };
             row.items.push(type.item);
             if (type.handle === true) this.#handle(row, type); else this.#data(row, type);
         }

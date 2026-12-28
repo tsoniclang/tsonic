@@ -4,11 +4,11 @@ import { run } from "../../../support/source.mjs";
 
 // The two ages have different positions. Keep the tag inside an opaque class.
 const people = `
-    class Cat implements Copyable {
+    class Cat implements Clone {
         name: string; age: int32;
         constructor(age: int32) { this.name = "a"; this.age = age; }
     }
-    class Person implements Copyable {
+    class Person implements Clone {
         age: int32; other: int32;
         constructor(age: int32) { this.age = age; this.other = 5; }
     }

@@ -342,7 +342,7 @@ respective language modules.
 
 On the shared revision with Task as the only language name, write
 nested task tests with Task throughout. A host declaration can still
-spell Promise<T>. Sendable and Shareable are checked by the shared
+spell Promise<T>. Send and Sync are checked by the shared
 compiler. They introduce no JavaScript value or marker.
 
 ### 8.8. Native declarations in source

@@ -49,7 +49,7 @@ const anyField = "a field with a value of any type", anything = text => namesIn(
 // What a class needs. No object of plain data can be made without its required fields, which are the inputs of its constructor.
 function classNeeds(row, item, known, given) {
     if (!row.links.some(link => link.id === item.id && link.kind === "data")) return [];
-    if (!given.data && !item.text.endsWith(" implements ImplicitlyCopyable")) return ["plain data that is not copied"];
+    if (!given.data && !item.text.endsWith(" implements Copy")) return ["plain data that is not copied"];
     const maker = item.members.find(member => member.name === "constructor");
     if (!given.data && maker.inputs.some(input => anything(input.text))) return [anyField];
     return needsOf(maker, known);

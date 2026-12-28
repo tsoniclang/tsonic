@@ -243,9 +243,9 @@ test("a task releases its stop handle after the last piece of the answer", () =>
     `, header: `attr(native({ category: "handle", identity: true }), {
             constructor: ${marker(quiet)}, now: ${marker({ ...quiet, receiver: lent })}
         });
-        export declare class Stop implements ImplicitlyCopyable { constructor(); now(): void; }
+        export declare class Stop implements Copy { constructor(); now(): void; }
         attr(native({ category: "handle", identity: true }));
-        export declare class Head implements ImplicitlyCopyable {}
+        export declare class Head implements Copy {}
         attr(${marker({ ...quiet, ...fails })}, { delay: ${marker(lent)}, stop: ${marker(lent)} });
         export declare function get(delay: int32, stop: Stop): Task<Head>;
         attr(${marker({ ...quiet, ...fails })}, { head: ${marker(lent)} });
@@ -337,9 +337,9 @@ test("the methods of a class get bytes in the same way, also for a part from the
     `, ["written", "read"], [], {
         header: `attr(${marker(handle)}, { constructor: ${marker(quiet)},
                 encodeInto: [${marker(rules)}, { bytes: native({ escapes: "no", writes: ["contents", "none"] }) }] });
-            export declare class Encoder implements ImplicitlyCopyable { constructor(); encodeInto(text: string, bytes: mut<Slice<uint8>>): void; }
+            export declare class Encoder implements Copy { constructor(); encodeInto(text: string, bytes: mut<Slice<uint8>>): void; }
             attr(${marker(handle)}, { constructor: ${marker(quiet)}, decode: [${marker(rules)}, { bytes: ${marker(lent)} }] });
-            export declare class Decoder implements ImplicitlyCopyable { constructor(); decode(bytes: Slice<uint8>, more: boolean): string; }`,
+            export declare class Decoder implements Copy { constructor(); decode(bytes: Slice<uint8>, more: boolean): string; }`,
         native: `
             export class Encoder { #own = new TextEncoder(); encodeInto(text, bytes) { this.#own.encodeInto(text, bytes); } }
             export class Decoder { #own = new TextDecoder(); decode(bytes, more) { return this.#own.decode(bytes, { stream: more }); } }

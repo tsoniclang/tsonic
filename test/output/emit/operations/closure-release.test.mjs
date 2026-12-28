@@ -189,17 +189,17 @@ test("a repeatable supplier at a consuming input still releases its environment"
 test("thread guarantees and local class markers leave ordinary values", async () => {
     const { api, text } = await run(`
         import { once } from "lang:ownership";
-        import { ThreadBound, Sendable, Shareable } from "lang:capabilities";
+        import { ThreadBound, Send, Sync } from "lang:capabilities";
         class Local implements ThreadBound { value(): int32 { return 2; } }
         interface Shape { area(): int32; }
         class Tile implements Shape { area(): int32 { return 3; } }
-        function consume(job: owned<once<() => int32> & Sendable>): int32 { return job(); }
+        function consume(job: owned<once<() => int32> & Send>): int32 { return job(); }
         export function total(): int32 {
             const local = new Local();
-            const tile: Shape & Sendable & Shareable = new Tile();
-            const job: (() => int32) & Shareable & Sendable = (): int32 => 5;
+            const tile: Shape & Send & Sync = new Tile();
+            const job: (() => int32) & Sync & Send = (): int32 => 5;
             return local.value() + tile.area() + consume(move(job));
         }`);
     assert.equal(api.total(), 10);
-    assert.doesNotMatch(text, /ThreadBound|Sendable|Shareable|\.release\s*=|\bpending\b/);
+    assert.doesNotMatch(text, /\b(?:ThreadBound|Send|Sync)\b|\.release\s*=|\bpending\b/);
 });

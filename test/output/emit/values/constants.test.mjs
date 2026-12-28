@@ -7,7 +7,7 @@ import { compile, exercise, text } from "../../../support/project.mjs";
 
 test("an object that never changes is one constant of the module, any other is new at each use", async () => {
     const { text, api } = await run(`
-        class Pixel implements Copyable {
+        class Pixel implements Clone {
             readonly red: int32; readonly blue: int32;
             constructor() { this.red = 1; this.blue = -2; }
         }
@@ -32,7 +32,7 @@ test("constants of every kind", async () => {
         type Action = (n: int32) => int32;
         function increment(n: int32): int32 { return n + 1; }
         declare function double(n: int32): int32;
-        class All implements Copyable {
+        class All implements Clone {
             readonly wide: Wide; readonly word: Wide; readonly none: Wide; readonly plain: int32 | string | null;
             readonly truth: boolean;
             constructor() {

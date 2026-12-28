@@ -79,7 +79,7 @@ test("a later test prepares its arguments and can fail only after earlier tests 
 function classes(count) {
     return chain(count, i => {
         const inside = i === 1 ? "int32" : "T" + (i - 1);
-        return "class T" + i + " implements Copyable { inside:" + inside + "; constructor(x:owned<" + inside + ">) { this.inside=move(x); } }";
+        return "class T" + i + " implements Clone { inside:" + inside + "; constructor(x:owned<" + inside + ">) { this.inside=move(x); } }";
     });
 }
 

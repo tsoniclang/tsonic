@@ -64,7 +64,7 @@ test("a type is fixed if its constructor writes a field after an early return", 
 });
 
 const changes = {
-    "a write in a constructor that has copied the object": construct("const before = this.snapshot(); this.red = before.blue;").replace("class Pixel", "class Pixel implements Copyable").replace("constructor(", "snapshot(): Pixel { return copy(this); } constructor(") + build,
+    "a write in a constructor that has copied the object": construct("const before = this.snapshot(); this.red = before.blue;").replace("class Pixel", "class Pixel implements Clone").replace("constructor(", "snapshot(): Pixel { return copy(this); } constructor(") + build,
     "a write in a constructor that has lent the object": construct("const v = this.see(); this.red = v;").replace("constructor(", "see(): int32 { return this.blue; } constructor(") + build,
     "a write after the object is complete": pixel + "export function run(): void { let p = new Pixel(0); p.red = 5; }",
     "a write through a loan": pixel + `

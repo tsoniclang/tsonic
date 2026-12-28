@@ -99,7 +99,7 @@ test("every round of a loop has its own variable", async () => {
 
 test("a copy of an object that changes is another object, a moved one is the same", async () => {
     const { api } = await run(`
-        class Pixel implements Copyable {
+        class Pixel implements Clone {
             red: int32;
             blue: int32;
             constructor() { this.red = 1; this.blue = 2; }

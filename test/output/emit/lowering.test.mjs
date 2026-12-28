@@ -4,7 +4,7 @@ import { run } from "../../support/source.mjs";
 
 test("private construction, independent copies and a method named then", async () => {
     const { text, api } = await run(`
-        class Ticket implements ImplicitlyCopyable {
+        class Ticket implements Copy {
             n:int32
             constructor(n:int32) { this.n=n }
             read():int32 { return this.n }

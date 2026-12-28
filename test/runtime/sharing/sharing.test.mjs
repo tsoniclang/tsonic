@@ -4,7 +4,7 @@ import { foreign, lent } from "../../support/foreign.mjs";
 import { compile, exercise, text } from "../../support/project.mjs";
 
 const point = readonly => `
-    export class Point implements ImplicitlyCopyable { readonly x: int32; ${readonly ? "readonly " : ""}y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
+    export class Point implements Copy { readonly x: int32; ${readonly ? "readonly " : ""}y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
 `;
 const all = output => output.modules.map(file => text(output, file)).join("\n");
 const program = (source, names) => compile({ "main.ts": source }, { names });
@@ -67,7 +67,7 @@ test("the object of a module constant leaves the program itself only if nobody m
 
 test("a returned value used as a receiver still sees the original module constant", () => {
     const source = `
-        class Tag implements ImplicitlyCopyable {
+        class Tag implements Copy {
             code: uint32;
             constructor(code: uint32) { this.code = code; }
             matches(other: Tag): boolean { return this.code === other.code; }
@@ -94,8 +94,8 @@ test("a returned value used as a receiver still sees the original module constan
 
 test("a readonly field does not make the changeable value in it fixed", () => {
     const source = point(false) + `
-        export class Line implements ImplicitlyCopyable { readonly from: Point; constructor(from: Point) { this.from = from; } }
-        export class Maybe implements ImplicitlyCopyable { readonly from: Point | null; constructor(from: Point | null) { this.from = from; } }
+        export class Line implements Copy { readonly from: Point; constructor(from: Point) { this.from = from; } }
+        export class Maybe implements Copy { readonly from: Point | null; constructor(from: Point | null) { this.from = from; } }
         export function lines(l: Line): Line[2] { return [l, l]; }
         export function maybes(m: Maybe): Maybe[2] { return [m, m]; }
     `;
@@ -112,11 +112,11 @@ test("a readonly field does not make the changeable value in it fixed", () => {
 
 test("a generic class is shared or copied by its closed type", () => {
     const source = `
-        class Fixed implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }
-        class Open implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }
-        export class Box<T extends ImplicitlyCopyable> implements ImplicitlyCopyable { readonly v: T; constructor(v: T) { this.v = v; } }
-        export class Cell<T extends ImplicitlyCopyable> implements ImplicitlyCopyable { v: T; constructor(v: T) { this.v = v; } }
-        function two<T extends ImplicitlyCopyable>(v: T): T[2] { return [v, v]; }
+        class Fixed implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }
+        class Open implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
+        export class Box<T extends Copy> implements Copy { readonly v: T; constructor(v: T) { this.v = v; } }
+        export class Cell<T extends Copy> implements Copy { v: T; constructor(v: T) { this.v = v; } }
+        function two<T extends Copy>(v: T): T[2] { return [v, v]; }
         export function fixed(v: Box<Fixed>): Box<Fixed>[2] { return two(v); }
         export function open(v: Box<Open>): Box<Open>[2] { return two(v); }
         export function cell(v: Cell<Fixed>): Cell<Fixed>[2] { return two(v); }

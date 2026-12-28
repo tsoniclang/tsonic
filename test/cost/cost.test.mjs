@@ -83,7 +83,7 @@ test("cost controls use real atomic storage and the worker mutex", () => {
 
 test("literal names stay ordinary data, including a field named __proto__", () => {
     const output = compile({"main.ts":`
-        class Row implements ImplicitlyCopyable {
+        class Row implements Copy {
             __proto__: int32;
             code: int32;
             constructor(n:int32) { this.__proto__ = n; this.code = n; }
@@ -110,7 +110,7 @@ test("literal names stay ordinary data, including a field named __proto__", () =
 });
 
 const escaping = field => `
-        class Tag implements ImplicitlyCopyable {
+        class Tag implements Copy {
             ${field}: uint32;
             constructor(code: uint32) { this.code = code; }
             matches(other: Tag): boolean { return this.code === other.code; }

@@ -281,7 +281,7 @@ A path or a name has the form of a URL. A native file is loaded when the output 
 
 **Classes.** The native file exports the class with its name. Read the class and the constructor decision from the shared external operation. The link id is opaque. `Box.constructor` is `new Box(…)`, a method is called on its object, and a static function on the class. An object of a class with the category `handle` is what the file made, and the program only passes it on. A class with the category `value` has its fields in the object. The program reads them there and copies an object with exactly these fields, so the file must not expect the prototype in a value that it gets back. A method of such a class is therefore a static function in the file, which gets the value as its first input:
 
-    export declare class Point implements ImplicitlyCopyable { x: float64; y: float64; constructor(x: float64, y: float64); sum(): float64; }
+    export declare class Point implements Copy { x: float64; y: float64; constructor(x: float64, y: float64); sum(): float64; }
 
     export class Point { constructor(x, y) { this.x = x; this.y = y; } static sum(point) { return point.x + point.y; } }
 
@@ -370,8 +370,8 @@ Reading a file or a socket makes one small object for each piece, whatever its l
 **Stopping the work.** Dropping a promise cannot abort the underlying operation. A library can expose a stop handle independently. A value owned by the running body is released when that body actually unwinds. A response that can outlive its function keeps its handle while the caller reads it.
 
     // fetch.ts, in a library
-    declare class Head implements ImplicitlyCopyable {}
-    declare class Stop implements ImplicitlyCopyable { constructor(); now(): void; }
+    declare class Head implements Copy {}
+    declare class Stop implements Copy { constructor(); now(): void; }
     declare function get(address: string, stop: Stop): Task<Head>;
     declare function pieces(head: Head): AsyncSequence<uint8[]>;
 

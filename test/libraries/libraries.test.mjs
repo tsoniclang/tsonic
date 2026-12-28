@@ -6,7 +6,7 @@ import { describe, find } from "../../libraries/describe.mjs";
 import { host, one, outside, project, sample } from "./projects.mjs";
 
 const texts = answer => answer.items.map(row => row.members === undefined ? row.text : row.text + " { " + row.members.map(one => one.text).join(" ") + " }");
-const short = answer => texts(answer).map(text => text.replace(/^export declare /, "").replace(" implements ImplicitlyCopyable", ""));
+const short = answer => texts(answer).map(text => text.replace(/^export declare /, "").replace(" implements Copy", ""));
 
 test("a name that is not installed, or has no types, says so", context => {
     const at = outside(context);
