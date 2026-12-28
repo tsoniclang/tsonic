@@ -4,7 +4,7 @@
 From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
-Each folder holds at most 20 units directly, preferably 15. A source, native implementation, rules and expectations with the same stem form one unit. Subfolders and public library entry files, one per public module name, do not count. All private helpers count. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
+Each folder holds at most 20 units directly, preferably 15. A source, native implementation and expectations with the same stem form one unit. Subfolders and public library entry files, one per public module name, do not count. All private helpers count. The same limit applies to tests, scripts and the native platform. Files have at most 600 lines, and 500 are preferred. Functions have at most five explicit inputs and span at most 60 lines.
 `test/architecture/structure.test.mjs` compares it with the disk in both directions. The test requires every implemented file and rejects unlisted additions. Update this inventory together with each file change. The test folders follow part 8. Generated output and package contents have their own inventories below.
 
     src/
@@ -205,7 +205,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       bounds.ts               traits as bounds: Copy, Clone, Send, Fn, and the interfaces of a crate
       bytes.ts                an input of the compiler. platform/backend/bytes.ts has the code for Rust.
       bytes.mjs               the same function on Node
-      bytes.rules.json        the statements about it
       cargo.ts                what cargo metadata gives: packages, versions, features, places
       describe.ts             the answer to the shared compiler
       document.ts             the items of one crate, as rows
@@ -224,7 +223,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       tool.mjs                the same functions on Node, only for building
       workspace.rs            inherited Cargo fields and dependencies for the native probe
       tool.rs                 the same functions in the finished command
-      tool.rules.json         the statements about them
       signatures.ts           the form of a type of Rust in Tsonic
     compiler/
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript

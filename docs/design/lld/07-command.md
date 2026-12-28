@@ -45,7 +45,7 @@ In `describe`, return without a Cargo project or runtime check exactly when
 still needs the installed dependencies. An application or exported Rust
 library still needs its Cargo project even without any crate request.
 
-Install Tsonic libraries with npm. Pure libraries need no Cargo entry. For a native Rust library add its installed path to the project once, for example `cargo add --path node_modules/@tsonic/node-rust`. RUST_LINK supplies the command for the resolved instance as described in [part 6](06-libraries.md#2-finding). Neither check nor build edits Cargo.toml.
+Install Tsonic libraries with npm. Pure libraries need no Cargo entry. For a native Rust library add its installed path to the project once, for example `cargo add --path node_modules/@tsonic/platform-rust`. RUST_LINK supplies the command for the resolved instance as described in [part 6](06-libraries.md#2-finding). Neither check nor build edits Cargo.toml.
 
 The crates, their versions and features, the profiles and the options for the linker are in `Cargo.toml` (rule B3). There is no field here that repeats one of them, and none that says whether a crate can be trusted.
 
@@ -152,13 +152,30 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 - `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform.
 - Node hosts the bootstrap command. Exercise the same command inputs with the native executable when supplied.
 - Run `npm run build -- --runtime` in the backend before staging the bootstrap command. This builds the JavaScript API first and then its runtime. If `dist/compiler/platform.mjs` is missing, `command-package.mjs` names this command and stops before creating the destination.
-- **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME NODE_RUST` to stage that inventory, the Rust platform sources, native tool bindings and the two local dependencies. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
+- **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS` to stage that inventory, the Rust platform sources, native tool bindings and the installed library tree from LIBS. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
 - **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
+
+Shared part 14 §4 owns the declarations in libraries/bytes.ts and
+libraries/tool.ts. Keep native facts on each declaration and parameter.
+The command packager copies the text and translates paths. It needs
+only the native binding and its exported names to stage a seed module.
+The shared checker supplies all contract decisions through external(id).
+
+Use the shared launcher's stageBackend for the Rust wrapper, including
+its executor and broker contract. Stage common, globals-native,
+node-native and platform-rust from the same library checkout. Check
+package names, versions and Rust targets before copying their declared
+files. Only platform_rust and tsonic_runtime are local Cargo dependencies
+of the command. Include libc when generated native imports use it.
+Check the staged paths, package licenses and Cargo sources in the
+dependency tests and script for notices. Run the shutdown clients on
+the same installation as the command.
+
 For the native command and the runtime pattern reader, nativeSources
 in scripts/command-package.mjs starts with a fresh commandSources map.
 It asks shared part 10 for selfBuildSources("utf8"). Stage each source at
 its supplied path with the path translation of scripts/command-package.mjs
-and no rules. This replaces the seed declarations for strings, IEEE
+and no native binding. This replaces the seed declarations for strings, IEEE
 conversion, Wide and formatting, and adds the UTF-8 unit operations.
 Keep NumericBits from the shared sources. The Node bootstrap uses the
 original seed. Never mix the two sets of compiler platform modules.
@@ -176,13 +193,13 @@ Use the same path translation for Rust platform inputs. Require a
 matching declaration path for each replacement. The unit operations
 and bitcast are additions. In scripts/pattern-reader.mjs add the entry
 adapter to this map and check only its transitive relative imports.
-Reject a reached module with rules or a program with external calls.
+Reject a reached module with a native binding or a program with external calls.
 Embed the generated reader directly without an extra native module.
 Check the staged runtime by building the reader and exercising patterns.
 
 In test/architecture/dependencies.test.mjs compare the five staged
 modules with the placed shared bodies. Check the bit conversions,
-absence of superseded native files and rules, and the unchanged
+absence of native files and bindings for those bodies, and the unchanged
 seed. Update the exact native inventory in test/architecture/native.test.mjs
 when retiring the former implementations. Check both widths through
 the installed reader with signed zero and nontrivial finite values.
