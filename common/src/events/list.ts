@@ -1,4 +1,7 @@
-import { Mutex, Atomic } from "lang:threads";
+import { replace } from "../ownership";
+import { Atomic } from "../atomic";
+import { Mutex } from "../mutex";
+import { Rc } from "../rc";
 
 // A Node emission uses a stable snapshot. Live delivery additionally checks id.
 export class Entry<F> {
@@ -21,13 +24,13 @@ export class Entry<F> {
     }
 }
 
-function pending<F>(handler: owned<F>): Shared<Entry<F>> {
-    return new Shared<Entry<F>>(new Entry<F>(0, move(handler), false));
+function pending<F>(handler: owned<F>): Rc<Entry<F>> {
+    return new Rc<Entry<F>>(new Entry<F>(0, move(handler), false));
 }
 
 export class List<F> {
-    entries: Shared<Entry<F>>[];
-    private saved: Shared<Shared<Entry<F>>[]> | null;
+    entries: Rc<Entry<F>>[];
+    private saved: Rc<Rc<Entry<F>>[]> | null;
     private warned: boolean;
     private next: uint64;
 
@@ -46,15 +49,15 @@ export class List<F> {
     }
 
     add(this: mut<List<F>>, id: uint64, handler: owned<F>, once: boolean, first: boolean, maximum: uint32): boolean {
-        const item = new Shared<Entry<F>>(new Entry<F>(id, move(handler), once));
+        const item = new Rc<Entry<F>>(new Entry<F>(id, move(handler), once));
         return this.publish(move(item), first, maximum);
     }
 
-    private publish(this: mut<List<F>>, item: owned<Shared<Entry<F>>>, first: boolean, maximum: uint32): boolean {
+    private publish(this: mut<List<F>>, item: owned<Rc<Entry<F>>>, first: boolean, maximum: uint32): boolean {
         this.saved = null;
         if (first) this.entries.insert(0, move(item));
-        else this.entries.add(move(item));
-        if (maximum === 0 || this.warned || this.entries.count <= maximum) return false;
+        else this.entries.push(move(item));
+        if (maximum === 0 || this.warned || this.entries.len() <= maximum) return false;
         this.warned = true;
         return true;
     }
@@ -63,38 +66,38 @@ export class List<F> {
         return this.admit(pending<F>(move(handler)));
     }
 
-    static appendLocked<T>(list: Shared<Mutex<List<T>>>, handler: owned<T>): uint64 {
+    static appendLocked<T>(list: Rc<Mutex<List<T>>>, handler: owned<T>): uint64 {
         const item = pending<T>(move(handler));
-        using guard = list.value.lock();
-        return guard.value.admit(copy(item));
+        let guard = list.value.lock();
+        return guard.value.admit(item.clone());
     }
 
-    private admit(this: mut<List<F>>, item: owned<Shared<Entry<F>>>): uint64 {
+    private admit(this: mut<List<F>>, item: owned<Rc<Entry<F>>>): uint64 {
         const id = this.allocate();
         item.value.id.store(id);
         this.publish(move(item), false, 0);
         return id;
     }
 
-    copyEntries(): Shared<Entry<F>>[] {
-        let result: Shared<Entry<F>>[] = [];
-        result.reserve(this.entries.count);
-        for (const entry of this.entries) result.add(copy(entry));
+    copyEntries(): Rc<Entry<F>>[] {
+        let result: Rc<Entry<F>>[] = [];
+        result.reserve(this.entries.len());
+        for (const entry of this.entries) result.push(entry.clone());
         return move(result);
     }
 
-    snapshot(this: mut<List<F>>): Shared<Shared<Entry<F>>[]> {
-        if (this.saved !== null) return copy(this.saved);
-        const values = new Shared<Shared<Entry<F>>[]>(this.copyEntries());
-        this.saved = copy(values);
+    snapshot(this: mut<List<F>>): Rc<Rc<Entry<F>>[]> {
+        if (this.saved !== null) return this.saved.clone();
+        const values = new Rc<Rc<Entry<F>>[]>(this.copyEntries());
+        this.saved = values.clone();
         return move(values);
     }
 
-    remove(this: mut<List<F>>, id: uint64): Shared<Entry<F>> | null {
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+    remove(this: mut<List<F>>, id: uint64): Rc<Entry<F>> | null {
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].value.id.load() === id) {
                 this.saved = null;
-                if (this.entries.count === 1) this.warned = false;
+                if (this.entries.len() === 1) this.warned = false;
                 this.entries[i].value.id.store(0);
                 return this.entries.remove(i);
             }
@@ -102,7 +105,7 @@ export class List<F> {
         return null;
     }
 
-    drain(this: mut<List<F>>): Shared<Entry<F>>[] {
+    drain(this: mut<List<F>>): Rc<Entry<F>>[] {
         this.warned = false;
         this.saved = null;
         const detached = replace(this.entries, []);

@@ -1,5 +1,9 @@
-import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
-import { Mutex, Atomic } from "lang:threads";
+import { message as errorText } from "../failure";
+import { Atomic } from "../atomic";
+import { Mutex } from "../mutex";
+import { Rc, Weak } from "../rc";
+import { Clone, Copy } from "lang:capabilities";
+
 import { claim } from "../host-failure";
 import { List, Entry } from "./list";
 import { Queue } from "../collections/queue";
@@ -7,7 +11,7 @@ import type { Notice } from "./types";
 
 type NumberListener = (code: int32) => void;
 
-export class Warning implements ImplicitlyCopyable {
+export class Warning implements Copy {
     readonly message: string;
     readonly name: string;
     readonly code: string | null;
@@ -82,12 +86,12 @@ class Registry {
     }
 }
 
-export class Ticket implements Copyable {
+export class Ticket implements Clone {
     private readonly state: Weak<Mutex<Registry>>;
     private readonly id: uint64;
 
     constructor(state: Weak<Mutex<Registry>>, id: uint64) {
-        this.state = copy(state);
+        this.state = state.clone();
         this.id = id;
     }
 
@@ -95,9 +99,9 @@ export class Ticket implements Copyable {
     detach(): int32 | null {
         const state = this.state.upgrade();
         if (state === null) return null;
-        let removed: Shared<Entry<Handler>> | null = null;
+        let removed: Rc<Entry<Handler>> | null = null;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             removed = guard.value.listeners.remove(this.id);
         }
         if (removed === null) return null;
@@ -109,22 +113,22 @@ function streamKey(fd: int32, drain: boolean): string {
     return (drain ? "drain/" : "error/") + `${fd}`;
 }
 
-export class Owner implements Copyable {
-    private readonly state: Shared<Mutex<Registry>>;
+export class Owner implements Clone {
+    private readonly state: Rc<Mutex<Registry>>;
 
     constructor() {
-        this.state = new Shared<Mutex<Registry>>(new Mutex<Registry>(new Registry()));
+        this.state = new Rc<Mutex<Registry>>(new Mutex<Registry>(new Registry()));
     }
 
     private add(channel: string, signal: int32 | null, number: owned<NumberListener | null>,
         notice: owned<Notice | null>): Ticket {
         let id: uint64 = 0;
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             if (guard.value.closed) throw new Error("Event owner has ended");
             id = guard.value.listeners.append(new Handler(channel, signal, move(number), move(notice)));
         }
-        return new Ticket(this.state.weak(), id);
+        return new Ticket(this.state.downgrade(), id);
     }
 
     endingListener(before: boolean, listener: owned<NumberListener>): Ticket {
@@ -148,7 +152,7 @@ export class Owner implements Copyable {
     }
 
     privateKey(): int64 {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed) throw new Error("Event owner has ended");
         if (guard.value.lastKey === 9223372036854775807) throw new Error("Private channel limit reached");
         guard.value.lastKey += 1;
@@ -159,8 +163,8 @@ export class Owner implements Copyable {
         return this.add(`port/${key}`, null, move(listener), null);
     }
 
-    private snapshot(): Shared<Shared<Entry<Handler>>[]> {
-        using guard = this.state.value.lock();
+    private snapshot(): Rc<Rc<Entry<Handler>>[]> {
+        let guard = this.state.value.lock();
         return guard.value.listeners.snapshot();
     }
 
@@ -184,7 +188,7 @@ export class Owner implements Copyable {
         let report = move(error);
         if (!claim(report)) throw move(report);
         try {
-            if (this.uncaught(report.message, task)) return;
+            if (this.uncaught(report.errorText(), task)) return;
         } catch (failure) {
             let replacement = move(failure);
             claim(replacement);
@@ -215,14 +219,14 @@ export class Owner implements Copyable {
         const entries = this.snapshot();
         for (const entry of entries.value) {
             if (entry.value.handler.channel === channel) {
-                const ticket = new Ticket(this.state.weak(), entry.value.id.load());
+                const ticket = new Ticket(this.state.downgrade(), entry.value.id.load());
                 ticket.detach();
             }
         }
     }
 
     enqueue(warning: Warning): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed) throw new Error("Event owner has ended");
         guard.value.queue.push(warning);
         if (guard.value.scheduled) return false;
@@ -231,13 +235,13 @@ export class Owner implements Copyable {
     }
 
     private pending(): Warning | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (!guard.value.queue.hasValue()) return null;
         return guard.value.queue.take();
     }
 
     unschedule(): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.scheduled = false;
     }
 
@@ -262,9 +266,9 @@ export class Owner implements Copyable {
     }
 
     close(release: (number: int32) => void): void {
-        let entries: Shared<Entry<Handler>>[] = [];
+        let entries: Rc<Entry<Handler>>[] = [];
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             guard.value.closed = true;
             guard.value.queue.clear();
             guard.value.scheduled = false;
