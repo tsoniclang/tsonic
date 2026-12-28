@@ -117,7 +117,9 @@ class Loop {
         const posts = this.port.take();
         const time = now(false);
         using guard = this.state.lock();
-        for (const id of posts) guard.value.admit(id);
+        if (posts !== null) {
+            for (const id of posts) guard.value.admit(id);
+        }
         guard.value.due(time);
         return guard.value.depth();
     }
@@ -146,7 +148,7 @@ class Loop {
 
     // null means drain. Zero means recheck owner work without sleeping.
     timeout(): int32 | null {
-        let questions: uint64[] = [];
+        let questions: uint64[] | null = null;
         let revision: uint64 = 0;
         {
             using guard = this.state.lock();
@@ -154,9 +156,11 @@ class Loop {
             revision = guard.value.revision;
         }
         let live = false;
-        for (const id of questions) {
-            if (this.ask(id)) live = true;
-            if (this.failed()) return 0;
+        if (questions !== null) {
+            for (const id of questions) {
+                if (this.ask(id)) live = true;
+                if (this.failed()) return 0;
+            }
         }
         const time = now(false);
         using guard = this.state.lock();

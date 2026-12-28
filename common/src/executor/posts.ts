@@ -31,8 +31,9 @@ export class Port implements Copyable {
         if (notify) wake(this.writer);
     }
 
-    take(): uint64[] {
+    take(): uint64[] | null {
         using guard = this.inbox.value.lock();
+        if (guard.value.tickets.count === 0) return null;
         return replace(guard.value.tickets, []);
     }
 

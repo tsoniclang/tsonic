@@ -69,6 +69,7 @@ export class Turns {
     private workers: uint32;
     frames: Map<uint64, Frame>;
     waits: Map<uint64, Subscription>;
+    private pendingQuestions: Set<uint64>;
     private ready: Queue<uint64>;
     private deadlines: Deadlines;
     microtasks: Queue<Shared<Job>>;
@@ -87,6 +88,7 @@ export class Turns {
         this.workers = 0;
         this.frames = new Map<uint64, Frame>();
         this.waits = new Map<uint64, Subscription>();
+        this.pendingQuestions = new Set<uint64>();
         this.ready = new Queue<uint64>();
         this.deadlines = new Deadlines();
         this.microtasks = new Queue<Shared<Job>>();
@@ -156,6 +158,7 @@ export class Turns {
     subscribe(this: mut<Turns>, item: owned<Subscription>, deadline: int64 | null): void {
         const id = item.ticket;
         if (deadline !== null) this.deadlines.add(id, deadline);
+        if (item.question !== null) this.pendingQuestions.add(id);
         if (item.live) this.claims += 1;
         this.waits.set(id, move(item));
         this.revision += 1;
@@ -168,11 +171,13 @@ export class Turns {
         this.ready.push(id);
         this.waits[id].error = move(error);
         this.waits[id].signalled = true;
+        if (this.waits[id].question !== null) this.pendingQuestions.remove(id);
         this.revision += 1;
     }
 
     retire(this: mut<Turns>, item: Subscription): void {
         this.deadlines.remove(item.ticket);
+        if (!item.signalled && item.question !== null) this.pendingQuestions.remove(item.ticket);
         if (item.live) this.claims -= 1;
         this.revision += 1;
     }
@@ -191,11 +196,11 @@ export class Turns {
     live(): boolean { return this.claims !== 0; }
     producer(): boolean { return this.waits.count !== 0 || this.workers !== 0; }
 
-    questions(): uint64[] {
+    questions(): uint64[] | null {
+        if (this.pendingQuestions.count === 0) return null;
         let ids: uint64[] = [];
-        for (const entry of this.waits) {
-            if (!entry.value.signalled && entry.value.question !== null) ids.add(entry.key);
-        }
+        ids.reserve(this.pendingQuestions.count);
+        for (const id of this.pendingQuestions) ids.add(id);
         return move(ids);
     }
 
