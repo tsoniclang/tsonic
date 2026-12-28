@@ -1,9 +1,9 @@
 import type { Id } from "@base/identity/id";
-import { Matches, Method, Variable, type Expression } from "../tree/expression.js";
+import { Load, Matches, Method, Variable, type Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
-import type { Assign, BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
+import type { Assign, Evaluate, BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
@@ -251,6 +251,21 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
 
 // Only the discriminant is observed. A wildcard leaves the payload in
 // place and preserves the checked access of every later projection.
+export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
+    // The impossible successor is checked even when rustc already knows
+    // that this particular call returns Infallible (part 2, Divergence).
+    if (row.stops) out.text("#[allow(unreachable_code)] { ");
+    expression(out, tree, row.value);
+    if (row.stops) out.text("; unreachable!() }");
+}
+
+function scrutinee(out: mut<Writer>, tree: Tree, value: Id<Expression>): void {
+    const subject = tree.expressions.at(value);
+    if (!is<Load>(subject) || !subject.safe) return expression(out, tree, value);
+    out.text("*");
+    expression(out, tree, subject.pointer);
+}
+
 export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>): boolean {
     const test = tree.expressions.at(id);
     if (is<Matches>(test)) {
@@ -259,11 +274,11 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
         out.text("if let ");
         variantPattern(out, tree.tags.at(tree.tags.item(tags, 0)), false);
         out.text(" = ");
-        expression(out, tree, test.value);
+        scrutinee(out, tree, test.value);
     } else if (is<Method>(test)) {
         if ((test.name !== "is_none" && test.name !== "is_some") || rawPlace(tree, test.value)) return false;
         out.text(test.name === "is_none" ? "if let None = " : "if let Some(_) = ");
-        expression(out, tree, test.value);
+        scrutinee(out, tree, test.value);
     } else return false;
     out.text(" ");
     return true;

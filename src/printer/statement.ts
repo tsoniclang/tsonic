@@ -4,7 +4,7 @@ import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { unreadStore, testedPattern, setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
+import { evaluate, unreadStore, testedPattern, setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Match, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { parameter } from "./types.js";
@@ -82,7 +82,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(manual ? ".write(" : " = ");
         expression(out, tree, row.value);
         if (manual) out.text(") }");
-    } else if (is<Evaluate>(row)) expression(out, tree, row.value);
+    } else if (is<Evaluate>(row)) evaluate(out, tree, row);
     else if (is<Return>(row)) returned(out, tree, row);
     else if (is<Branch | Choice>(row)) return branch(out, tree, row);
     else if (is<Repeat>(row)) return repeat(out, tree, row);

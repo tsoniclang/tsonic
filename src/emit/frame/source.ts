@@ -99,9 +99,9 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
     }
 }
 
-// Presence is granted by shared. Walk the existing filler links backwards
-// only to assign the same Rust representation to all intervening bindings.
-function presenceSlots(code: Verified, fillers: Fillers, search: Id<Slot>, root: PlaceRoot, slots: mut<Uint32Vector>): void {
+// Presence and retained loans both have a single source granted by shared.
+// Keep its representation on every binding that delivers the value.
+function markChain(code: Verified, fillers: Fillers, search: Id<Slot>, root: PlaceRoot, slots: mut<Uint32Vector>): void {
     let current = root;
     let chain = new IdList<Slot>();
     while (is<Id<Slot>>(current)) {
@@ -321,10 +321,10 @@ export class Uses {
                 const result = is<Find>(op) ? op.result : is<Call>(op) ? op.result : null;
                 if (observer !== null && result !== null) {
                     const test = code.body.row(observer).operation;
-                    if (is<Test>(test)) presenceSlots(code, fillers, result, code.body.place(test.place).root, presence);
+                    if (is<Test>(test)) markChain(code, fillers, result, code.body.place(test.place).root, presence);
                     else if (is<Call>(test)) {
                         const input = code.body.taken(code.body.at(test.inputs, 0));
-                        if (is<Id<Slot>>(input)) presenceSlots(code, fillers, result, input, presence);
+                        if (is<Id<Slot>>(input)) markChain(code, fillers, result, input, presence);
                     }
                 }
             }
@@ -507,11 +507,12 @@ export class Uses {
             const role = parent.role;
             if (is<InputSlot>(role) && lendsInput(program, signature, role.position)) continue;
             if (!parent.content.owned() && !is<InputSlot>(role)) continue;
-            if (loan !== null && loan.access.mutable()) {
-                if (!isLocal(target) || !this.delivered(slot, loan) || manual.at(loan.result.position) !== 0) continue;
-                references.replace(loan.result.position, 1);
+            if (loan === null) references.replace(i, 1);
+            else {
+                if (manual.at(loan.result.position) !== 0) continue;
+                if (loan.access.mutable() && (!isLocal(target) || !this.delivered(slot, loan))) continue;
+                markChain(code, this.fillers, loan.result, slot, references);
             }
-            references.replace(i, 1);
         }
         return move(references);
     }

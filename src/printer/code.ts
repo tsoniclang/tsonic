@@ -12,7 +12,6 @@ import { binding, globalName, pattern, patternValue, routinePath } from "./names
 import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
-
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void { printExpression(out, tree, id, true); }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const source = forwarded(tree, id);
@@ -220,8 +219,9 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
 }
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     const groups = is<Invoke>(row) ? groupElements(out, tree, row.inputs) : null;
-    const contract = is<Invoke>(row) && row.contract;
+    const contract = !out.access && is<Invoke>(row) && row.contract;
     if (contract) out.text("unsafe { ");
+    if (contract) out.access = true;
     if (is<Foreign>(row)) {
         if (row.target.access !== "call") return nativeMember(out, tree, row);
         out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
@@ -243,7 +243,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     }
     const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;
     out.text(tuple ? ",)" : ")");
-    if (contract) out.text(" }");
+    if (contract) { out.access = false; out.text(" }"); }
     if (groups !== null) out.text(" }");
     if (is<Foreign>(row)) {
         acknowledgedCall(out, tree, row);

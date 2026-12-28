@@ -13,7 +13,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Store, Return, Guarded, Evaluate, Destroy, End, Cases, Assign, CatchError, Decompose, Handled, Jump, Pair, ReadNext, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, walkRound, type MatchArm, type Offer, Delivery, Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Branch, Store, Return, Guarded, Evaluate, Destroy, End, Cases, Assign, CatchError, Decompose, Handled, Jump, Pair, ReadNext, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, walkRound, type MatchArm, type Offer, Delivery, Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -202,23 +202,57 @@ export class Tree {
         }
     }
 
+    // A constructor part written once on each side is initialized once.
+    // Any additional write or mutable address still needs a mutable local.
+    private parts(this: mut<Tree>, row: Branch): void {
+        if (row.yes.count === 0 || row.no.count === 0) return;
+        let first = new PairIndex();
+        for (let side: uint32 = 0; side < 2; side += 1) {
+            const body = side === 0 ? row.yes : row.no;
+            for (let i: uint32 = 0; i < body.count; i += 1) {
+                const store = this.statement(body, i);
+                if (!is<Store>(store)) continue;
+                const place = this.expressions.at(store.place);
+                if (!is<Variable>(place)) continue;
+                const role = this.bindings.at(place.name).wanted;
+                if (role === null || role !== "part") continue;
+                const at = place.name.position;
+                if (side === 0) first.insert(at, 0, 1);
+                else if (first.lookup(at, 0) !== null && this.placeWrites.at(at) === 2) this.placeWrites.replace(at, 1);
+            }
+        }
+    }
+
     returns(body: Block): boolean {
         return body.count !== 0 && is<Return>(this.statement(body, body.count - 1));
     }
 
-    // The trailing straight-line statements before a return cannot repeat.
+    private straight(row: Statement): boolean {
+        if (!is<Guarded>(row)) return is<Store | Assign | Evaluate | Destroy | End>(row);
+        const failed = row.failed;
+        return failed === null || this.returns(failed);
+    }
+
+    private straightArm(body: Block): boolean {
+        for (let i: uint32 = 0; i < body.count; i += 1) {
+            const row = this.statement(body, i);
+            if (!this.straight(row) && !is<Return>(row)) return false;
+        }
+        return true;
+    }
+
+    // No statement in the suffix can transfer control back to the loop.
     // A loop store contributes two writes, one of which is the possible repeat.
     private terminal(this: mut<Tree>, body: Block): void {
         if (!this.returns(body)) return;
         for (let i = body.count - 1; i > 0; i -= 1) {
             const row = this.statement(body, i - 1);
-            if (is<Guarded>(row)) {
-                const failed = row.failed;
-                if (failed !== null && !this.returns(failed)) return;
+            if (is<Branch>(row)) {
+                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) return;
             } else if (is<Store>(row)) {
                 const name = this.storeName(row);
                 if (name !== null && this.placeWrites.at(name.position) === 2) this.placeWrites.replace(name.position, 1);
-            } else if (!is<Assign | Evaluate | Destroy | End>(row)) return;
+            } else if (!this.straight(row)) return;
         }
     }
 
@@ -251,6 +285,7 @@ export class Tree {
         const loop = this.repeating;
         if (is<Store>(row)) this.remember(row);
         else if (!loop && is<Cases>(row)) this.routes(row);
+        else if (!loop && is<Branch>(row)) this.parts(row);
         else if (is<Handled>(row)) this.assigned(row.error, loop);
         else if (is<Assign>(row)) this.assigned(row.target, loop);
         else if (is<ReadNext>(row)) this.assigned(row.target, loop);
