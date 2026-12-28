@@ -1,3 +1,4 @@
+import { zeroed } from "std::mem";
 import { clock_gettime, timespec, CLOCK_REALTIME, CLOCK_MONOTONIC } from "libc";
 import { Error as IoError } from "std::io";
 
@@ -13,7 +14,7 @@ function nanos(seconds: int64, fraction: int64): int64 {
 
 export function now(real: boolean): int64 {
     const clock = real ? CLOCK_REALTIME : CLOCK_MONOTONIC;
-    let value: timespec = { tv_sec: 0, tv_nsec: 0 };
+    let value = unsafe(() => zeroed<timespec>());
     if (unsafe(() => clock_gettime(clock, value)) !== 0) throw IoError.last_os_error();
     return nanos(value.tv_sec, value.tv_nsec);
 }

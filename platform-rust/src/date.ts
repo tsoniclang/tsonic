@@ -8,12 +8,12 @@ export type Zone = { seconds: int32, name: string };
 function local(seconds: int64): tm {
     const stamp: int64[1] = [seconds];
     let value = unsafe(() => zeroed<tm>());
-    if (unsafe(() => localtime_r(stamp.slice(), value) === null)) throw IoError.last_os_error();
+    if (unsafe(() => localtime_r(stamp.slice(0), value)) === null) throw IoError.last_os_error();
     return move(value);
 }
 
 function abbreviation(value: tm): string {
-    const format = new CString("_%Z");
+    const format = CString.new("_%Z".toBytes());
     let bytes: uint8[] = [];
     let capacity: uint32 = 32;
     while (true) {
