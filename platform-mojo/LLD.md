@@ -434,3 +434,27 @@ The operations can run on any thread.
 
 Check a payload reached only through a loan, independent predicates
 on one lock, wrong-guard failure and both exits of a scoped body.
+
+## 12. Machine service bindings
+
+Use the section 8 companion modules at the ordinary native declaration.
+Source declarations own the closed types, permissions and calling thread.
+The target passes the selected caller executor. The native provider never
+creates a second executor. The following replaces the corresponding
+special cases in sections 4, 6 and 11 as their users migrate.
+
+| Module | What crosses the boundary |
+| --- | --- |
+| allocation | Allocation[H,T] is a copyable identity of one aligned block. A header and a value occupy separate fields. Each survives a move of the handle. Loan either in place. Take moves out T once. Release transfers H and frees the block. Neither runs a user end. Preserve a distinct address for empty payloads too. |
+| threads | Reuse the region Group. Dedicated and pooled transfers own one void job. A handle has one join right. Jobs communicate results through ets storage. Preserve the original failure through join or pending delivery. The native lock tracks the actual thread. Reentry returns false. A wait enrolls under the condition lock before releasing the grant. On either exit reacquire the grant. |
+| loop | One slot per nominal closed type and actual scope. A reservation serializes construction and rejects recursive initialization. Abandoning it permits a retry. Publish the allocation identity and one cleanup job together. The scope runs those jobs in reverse publication order. Only ets may construct, clone or end the payload. The broker owns idle accounting. |
+| timer, io | Keep the existing ets timer queue over monotonic waits. Keep service:io as the single owner of endpoint identities and leases. A wait uses the supplied executor. Never retain a descriptor without its live registration. |
+| words, pointers | Use the existing volatile and fence module. Check the allocation product and use a typed aligned sentinel for empty storage. A view is exactly the requested Span backed by the pointer, with the input grant and origin. |
+| diagnostics | Read the report without changing it. Claim once under exclusive access. Stack and fatal exit are native. |
+| interop | One opaque identity holds a native retain and release pair. Clone retains the same identity. End releases one claim. |
+| text | UTF-8 byte lengths, scalar at a boundary, substrings between boundaries and construction of one scalar. Invalid or end offsets have no scalar. |
+| hash | Publish one random UInt64 from the operating system per process. A failed read is an error. Keep all bucket and ordering policy in ets. |
+
+Keep a missing provider capability unavailable. In particular, a target
+cannot substitute a printed type name for a closed identity, choose an
+executor state number locally or invent an idle time.
