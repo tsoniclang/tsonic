@@ -46,3 +46,18 @@ A selected unsupported type, ambiguous public projection, missing failure plan o
 ## Focused checks
 
 Only the conformance tests need a combined build. Run `node scripts/build.mjs /path/to/tsonic-rust` with the same pinned writer, then `node test/checked.mjs` against a freshly built reader for checked and detached plan equivalence. Run `node test/author.mjs /path/to/staged/runtime` with Node 26.13.1 and a matching local Cargo cache in a resource-limited environment to exercise the private build and the Linux foreign calls. The Node test uses the experimental FFI module. Native tests do not cover the target compiler’s own import lowering.
+
+## Two installed libraries
+
+Use the [pair test](../test/contracts/platform/together.mjs) with a platform service containing
+`clock.now` and `descriptor.statFile` and the outside package produced above. From this directory run
+
+```sh
+node ../test/contracts/platform/together.mjs "$service" "$fresh/package" "$pair"
+```
+
+Set `pair` to a fresh directory for the link. The test links both static archives, checks
+the complete public symbol set, and holds two live replies at once. It repeats those calls
+with both shared libraries loaded in one process. Repeat with a new outside build from a
+second supported Rust toolchain and a new link directory. The consuming application still
+needs a run on each intended target and system.

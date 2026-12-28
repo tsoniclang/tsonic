@@ -6,14 +6,14 @@ function tool(name, args) {
     return execFileSync(name, args, { encoding: "utf8", timeout: 60000, maxBuffer: 32 * 1024 * 1024 });
 }
 
-function symbols(file, dynamic, mac) {
+export function symbols(file, dynamic, mac) {
     if (mac) return tool("nm", ["-gjU", file]).split("\n").filter(Boolean);
     const flags = dynamic ? ["-D"] : [];
     const names = tool("nm", [...flags, "-g", "--defined-only", "--format=posix", file]);
     return names.split("\n").filter(line => /^\S+ [A-Za-z] /.test(line)).map(line => line.split(" ")[0]);
 }
 
-function verify(file, expected, dynamic, mac) {
+export function verify(file, expected, dynamic, mac) {
     const actual = symbols(file, dynamic, mac).sort();
     if (actual.length !== expected.length || actual.some((name, i) => name !== expected[i])) {
         const names = new Set(expected);

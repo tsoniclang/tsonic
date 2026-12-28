@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { dlopen } from "node:ffi";
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { symbols, verify } from "../../../host/scripts/archive.mjs";
+import { configuration } from "../../../host/scripts/configuration.mjs";
+import { settings } from "../../../host/examples/outside/build.mjs";
+
+const mac = process.platform === "darwin";
+const system = mac ? "macos" : process.platform;
+const extension = mac ? ".dylib" : ".so";
+const span = ["buffer", "uint64"];
+const call = (...args) => ({ return: "uint32", arguments: args });
+const json = path => JSON.parse(readFileSync(path, "utf8"));
+
+function library(directory, producer) {
+    const project = json(join(directory, "tsonic.json"));
+    const [location] = Object.values(project.archives);
+    const archive = resolve(directory, location[system]);
+    const shared = archive.slice(0, -2) + extension;
+    const pkg = json(new URL(producer, import.meta.url));
+    const scope = configuration({
+        ...settings([system]), identity: pkg.name, version: pkg.version, instance: "project",
+        consumerPackage: json(join(directory, "package.json")).name, provider: project.name
+    });
+    const expected = symbols(archive, false, mac).sort();
+    verify(shared, expected, true, mac);
+    return { archive, shared, expected, names: scope.symbols };
+}
+
+function link(first, second, fresh) {
+    mkdirSync(fresh);
+    const output = resolve(fresh, "together" + extension);
+    const args = mac
+        ? ["-dynamiclib", "-Wl,-all_load", first.archive, second.archive]
+        : ["-shared", "-Wl,-z,defs", "-Wl,--whole-archive", first.archive, second.archive,
+            "-Wl,--no-whole-archive", "-lm", "-ldl", "-lpthread"];
+    execFileSync("cc", [...args, "-o", output], { timeout: 45000 });
+    const combined = [...first.expected, ...second.expected].sort();
+    assert.equal(new Set(combined).size, combined.length);
+    verify(output, combined, true, mac);
+    return output;
+}
+
+function open(file, names, entries) {
+    const operations = entries.map(([module, name, args]) => [names.entry([module, name]), call(...args)]);
+    return dlopen(file, {
+        ...Object.fromEntries(operations),
+        [names.take]: call("uint64", "uint64", ...span),
+        [names.release]: call("uint64", "uint64")
+    });
+}
+
+function claim(handle, names, ticket) {
+    const slot = ticket.readBigUInt64LE(), turn = ticket.readBigUInt64LE(8), size = ticket.readBigUInt64LE(16);
+    assert(size > 0n && size < 4096n);
+    const output = Buffer.alloc(Number(size));
+    const take = handle.functions[names.take];
+    assert.equal(take(slot, turn, output, size), 0);
+    assert.equal(take(slot, turn, output, size), 3);
+    assert.equal(handle.functions[names.release](slot, turn), 3);
+    return output;
+}
+
+function clocks(now) {
+    for (const real of [0, 1]) {
+        const output = Buffer.alloc(24, 61);
+        const time = real ? () => BigInt(Date.now()) * 1000000n : () => process.hrtime.bigint();
+        const before = time();
+        assert.equal(now(real, output, 24n), 0);
+        const after = time() + (real ? 999999n : 0n);
+        const value = output.readBigInt64LE();
+        assert(value >= before && value <= after);
+        assert.deepEqual(output.subarray(8), Buffer.alloc(16));
+    }
+}
+
+function fileFields(stat) {
+    const fd = openSync(new URL(import.meta.url), "r");
+    try {
+        const output = Buffer.alloc(64);
+        assert.equal(stat(fd, output, 64n), 0);
+        const host = fstatSync(fd, { bigint: true });
+        const values = Array.from({ length: 8 }, (_, i) => output.readBigInt64LE(i * 8));
+        const scale = 1000000000n;
+        assert.deepEqual(values, [host.mode, host.size, host.mtimeNs / scale, host.mtimeNs % scale,
+            host.dev, host.ino, host.atimeNs / scale, host.atimeNs % scale]);
+    } finally {
+        closeSync(fd);
+    }
+}
+
+function together(platform, outside, linked) {
+    const first = platform.names, second = outside.names;
+    using host = open(linked ?? platform.shared, first, [
+        ["clock", "now", ["uint8", ...span]], ["descriptor", "statFile", ["int32", ...span]]
+    ]);
+    using client = open(linked ?? outside.shared, second, [["items", "requireName", [...span, ...span]]]);
+    const stat = host.functions[first.entry(["descriptor", "statFile"])];
+    const requireName = client.functions[second.entry(["items", "requireName"])];
+    clocks(host.functions[first.entry(["clock", "now"])]);
+    fileFields(stat);
+    for (const order of [true, false]) {
+        const failure = Buffer.alloc(64), text = Buffer.alloc(24);
+        const input = Buffer.from("a\0猫");
+        assert.equal(stat(-1, failure, 64n), 2);
+        assert.equal(requireName(input, BigInt(input.length), text, 24n), 1);
+        const readError = () => assert.equal(claim(host, first, failure).readInt32LE(8), 9);
+        const readText = () => {
+            const bytes = claim(client, second, text);
+            assert.equal(bytes.readBigUInt64LE(), BigInt(input.length));
+            assert.deepEqual(bytes.subarray(8), input);
+        };
+        for (const read of order ? [readError, readText] : [readText, readError]) read();
+    }
+}
+
+if (process.argv.length !== 5) throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY");
+const platform = library(process.argv[2], "../../../platform-rust/package.json");
+const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
+const linked = link(platform, outside, process.argv[4]);
+together(platform, outside, linked);
+together(platform, outside, null);
+console.log("Both archives and both companions passed on", system, process.arch);
