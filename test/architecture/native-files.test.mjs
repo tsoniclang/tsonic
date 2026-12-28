@@ -50,6 +50,12 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    ...["digest", "mac", "derive"].map(operation => ({
+        path: `common/src/hash/${operation}.csharp.ts`,
+        decision: "Core 2026-12-28 A-2493 and Claude 287. Static CLR operations for complete inputs only.",
+        measurements: "SHA256, 64,000,000 bytes. Common 952.059 ms and direct HashData 38.199 ms. LLD-crypto §6.",
+        tests: "test/contracts/common/hash.ts and the C# five-algorithm comparison"
+    })),
     ...["js"].flatMap(target => ["digest", "mac", "derive"].map(module => ({
         path: `common/src/hash/${module}.${target}.ts`,
         decision: "Core 2026-12-28 A-2493. Use the host for whole inputs and keep reusable state common.",
