@@ -1,5 +1,11 @@
+import { linux } from "./system/host";
+import { size_of, zeroed } from "std::mem";
 import {
     getuid, geteuid, getgid, getegid, setuid, seteuid, setgid, setegid,
+    gettid, pthread_main_np, getrusage, rusage, RUSAGE_SELF, RUSAGE_THREAD,
+    pthread_self, pthread_mach_thread_np, thread_basic_info, thread_info,
+    THREAD_BASIC_INFO, THREAD_BASIC_INFO_COUNT, KERN_SUCCESS,
+    proc_pidinfo, proc_taskallinfo, PROC_PIDTASKALLINFO,
     kill, getgroups, setgroups, initgroups, getrlimit, rlimit, RLIMIT_AS, RLIM_INFINITY
 } from "libc";
 import { Error as IoError } from "std::io";
@@ -68,12 +74,19 @@ export function groupNumbers(): uint32[] {
 }
 
 export function setSupplementary(groups: uint32[]): void {
-    if (unsafe(() => setgroups(uint64(groups.count), groups.slice())) !== 0) throw IoError.last_os_error();
+    if (linux()) {
+        if (unsafe(() => setgroups(uint64(groups.count), groups.slice())) !== 0) throw IoError.last_os_error();
+    } else {
+        if (groups.count > 2147483647) throw new Error("Too many supplementary groups");
+        if (unsafe(() => setgroups(int32(groups.count), groups.slice())) !== 0) throw IoError.last_os_error();
+    }
 }
 
 export function initializeGroups(user: string, extraGroup: uint32): void {
     const name = new CString(user);
-    if (unsafe(() => initgroups(name, extraGroup)) !== 0) throw IoError.last_os_error();
+    if (linux()) {
+        if (unsafe(() => initgroups(name, extraGroup)) !== 0) throw IoError.last_os_error();
+    } else if (unsafe(() => initgroups(name, int32(extraGroup))) !== 0) throw IoError.last_os_error();
 }
 
 export function addressLimit(): int64 | null {
@@ -83,4 +96,67 @@ export function addressLimit(): int64 | null {
     if (value === RLIM_INFINITY) return null;
     if (value > 9223372036854775807) throw new Error("EOVERFLOW: Address limit exceeds int64");
     return int64(value);
+}
+
+export function initialThread(): boolean {
+    if (linux()) return unsafe(() => gettid()) === int32(id());
+    return unsafe(() => pthread_main_np()) !== 0;
+}
+
+function micros(seconds: int64, part: int64): int64 {
+    if (seconds < 0 || part < 0 || part >= 1000000 || seconds > (9223372036854775807 - part) / 1000000) {
+        throw new Error("EOVERFLOW: Invalid resource time");
+    }
+    return seconds * 1000000 + part;
+}
+
+export function resourceNumbers(thread: boolean): Resources {
+    if (thread && !linux()) {
+        const port = unsafe(() => pthread_mach_thread_np(pthread_self()));
+        let info = unsafe(() => zeroed<thread_basic_info>());
+        let count = THREAD_BASIC_INFO_COUNT;
+        const result = unsafe(() => thread_info(port, THREAD_BASIC_INFO, info, count));
+        if (result !== KERN_SUCCESS || count !== THREAD_BASIC_INFO_COUNT) {
+            throw new Error("Thread timing query failed");
+        }
+        return {
+            user: micros(int64(info.user_time.seconds), int64(info.user_time.microseconds)),
+            system: micros(int64(info.system_time.seconds), int64(info.system_time.microseconds)),
+            counters: null
+        };
+    }
+    let data = unsafe(() => zeroed<rusage>());
+    let who = RUSAGE_SELF;
+    if (linux() && thread) who = RUSAGE_THREAD;
+    if (unsafe(() => getrusage(who, data)) !== 0) throw IoError.last_os_error();
+    const user = micros(data.ru_utime.tv_sec, int64(data.ru_utime.tv_usec));
+    const system = micros(data.ru_stime.tv_sec, int64(data.ru_stime.tv_usec));
+    if (thread) return { user, system, counters: null };
+    const peak = linux() ? data.ru_maxrss : data.ru_maxrss / 1024;
+    return {
+        user, system,
+        counters: [
+            peak, data.ru_ixrss, data.ru_idrss, data.ru_isrss, data.ru_minflt, data.ru_majflt,
+            data.ru_nswap, data.ru_inblock, data.ru_oublock, data.ru_msgsnd, data.ru_msgrcv,
+            data.ru_nsignals, data.ru_nvcsw, data.ru_nivcsw
+        ]
+    };
+}
+
+export function taskSnapshot(): TaskInfo {
+    if (linux()) throw new Error("Task snapshots require Darwin");
+    let data = unsafe(() => zeroed<proc_taskallinfo>());
+    const size = int32(size_of<proc_taskallinfo>());
+    const pid = int32(id());
+    const used = unsafe(() => proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, data, size));
+    if (used <= 0) throw IoError.last_os_error();
+    if (used !== size) throw new Error("Incomplete Darwin task information");
+    if (data.ptinfo.pti_virtual_size > 9223372036854775807 || data.ptinfo.pti_resident_size > 9223372036854775807) {
+        throw new Error("EOVERFLOW: Task size exceeds int64");
+    }
+    return {
+        epochMicros: micros(int64(data.pbsd.pbi_start_tvsec), int64(data.pbsd.pbi_start_tvusec)),
+        virtual: int64(data.ptinfo.pti_virtual_size),
+        resident: int64(data.ptinfo.pti_resident_size)
+    };
 }
