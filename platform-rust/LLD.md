@@ -764,3 +764,19 @@ EINTR, return on EAGAIN or EWOULDBLOCK and rethrow the original error
 on any other result, including null. Fail on EOF before installation.
 Move the drained owner through OwnedFd into File. Keep this entire
 path free of raw descriptor calls. The approved handler is unchanged.
+
+### S1.1. Terminal query and teardown
+
+Keep TIOCGWINSZ as a closed ioctl call with a mutable winsize output.
+It needs a record address for the whole call, never a promoted integer.
+The reader must offer that overload. Check the status before reading
+either dimension. Preserve absence separately from a size of zero.
+
+First distinguish a null query from explicit disable. Save the initial
+state only after enable succeeds. Use one restore operation for disable
+and shutdown. Retry tcsetattr on EINTR and retain the saved record on
+failure. An explicit disable propagates the original OS error. The final
+slot drop makes one last restoration attempt. It has no caller left to
+receive an error. It cannot throw under part 8. Part 9 disallows an
+explicit finish obligation in a Mutex. Check the two failure paths
+separately, together with repeated enable, query and disable.
