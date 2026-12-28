@@ -79,8 +79,8 @@ state with the complete inner digest. Copies of the prepared state
 allow repeated calculations without retaining a key loan.
 
 For [HKDF](https://www.rfc-editor.org/rfc/rfc5869#section-2) extract
-with the salt as key. Empty salt is equivalent to a digest of zeros
-of the specified length. Expand by feeding the preceding block, info
+with the salt as key. Empty salt is equivalent to a key of zeros
+as long as the digest. Expand by feeding the preceding block, info
 and a counter byte starting at one. Limit info to 1024 bytes and
 output to 255 digest lengths. Allow zero output. Check lengths first.
 
@@ -94,10 +94,14 @@ derived lengths by the signed 32-bit maximum before allocation.
 
 ## 4. Comparison and randomness
 
-Reject unequal lengths before comparison. Accumulate the bitwise OR
-of each byte difference by XOR for every index. Compare the accumulator
-with zero only after the last byte. Inspect Rust, C# and Mojo output
-for full traversal. A source check alone establishes no timing bound.
+Reject unequal lengths before comparison. Delegate to Node's
+`timingSafeEqual` and .NET's `CryptographicOperations.FixedTimeEquals`.
+Rust and Mojo share one ets traversal. For every index XOR the two
+bytes and OR the result into an accumulator. Pass the accumulator
+through the target's optimization barrier before testing it once,
+after the last byte. Inspect the generated source and the optimized
+machine code for full traversal. Neither the barrier nor inspection
+of one build guarantees constant time across machines or compilers.
 
 Use `common:random.fillRandom` for native targets and the Node
 system random source for JavaScript. No pseudo-random fallback.
