@@ -405,9 +405,16 @@ build provides a guarantee on timing.
 ## 11. Thread operations
 
 The package imports Mojo symbols by their actual names from `src/native`.
-The shared library owns scopes, mutex payloads, result posting and timers.
+The shared library owns mutex payloads, result posting and timers.
 The platform supplies one join right for a dedicated thread, acceptance
 of a void pool job and two synchronization primitives.
+
+Shared parts 9 and 14 keep the scoped callback and Group native.
+Only the invoking thread registers workers. Reserve their join rights
+before launch. Join every accepted worker before releasing any loan
+or parent environment, even on body failure. The first failed worker
+in registration order supplies the single group cleanup failure. It
+replaces a pending body failure. Without one, resume the body exit.
 
 A Lock holds the platform gate inline. Test the calling thread for
 reentry and return false on a second entry. Release wakes only a
