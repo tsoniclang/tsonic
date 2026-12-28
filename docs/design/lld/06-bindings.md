@@ -162,3 +162,52 @@ fallback to native search. Keep ordinary metadata and file checks for
 all other links. Use the closed parameter, result and callback layouts
 in one adapter chosen before printing. Do not change project references
 or inspect a nonexistent assembly to bind an executor operation.
+
+## 17. Checked archive calls
+
+Select the current Linux or macOS archive from the checked ForeignLink.
+It is relative to the declaring package root. Resolve symlinks, require
+an existing file inside that root, and track it as an input. Do not
+request the other system's archive or a sibling CLR provider. Use
+the actual package instance and validated symbol. The host ABI is
+system. Refuse unsupported targets, scalar widths, borrowed outputs,
+retention, callbacks and unconstrained pointers.
+
+The normal .NET loader needs a shared image. Stage each selected static
+archive once as a generated numbered input. Generate a local build target
+for the application. Link for the selected machine with the system C
+driver and require each referenced export, rejecting absent symbols
+and incompatible objects. Use only compiler-generated file names and
+checked C identifiers as command arguments. Copy the resulting image
+beside the application and include it for publication. Use the build
+target only when the selected program has an archive link. The supplied
+build line imports it without changing the user's project. Keep the
+source declaration independent of target package names.
+
+Emit a private exact-entry DllImport for each reached link. Use fixed
+width CLR numbers and void. Project the declared byte slices through
+MemoryMarshal.GetReference and a blittable byte reference during the
+call only. Restrict lengths to the initialized extent before invoking
+native code. A zero range supplies a local dummy byte and count zero,
+never an element read. The managed interop stub keeps each actual
+reference fixed until return. Use one ref parameter for exclusive data,
+one in parameter for read-only bytes. Only the declared calls without
+retention, reentry or throws are eligible. Validate mutable and readable
+ranges are disjoint wherever one is exclusive. The foreign operation
+never sees the CLR container. No C# unsafe context, pointer conversion
+or temporary byte copy is needed. The reader owns status, extent and
+ticket interpretation.
+
+## 18. Caller failure and damaged installation
+
+On failure.host take the checked kind alternative, the distinct integer,
+text or absent code, and message and place. Store this information
+once with the raised fault. Preserve it through Text.Snapshot, task
+propagation, rethrow and source inspection. Preserve zero and empty text.
+Use the actual union tags from the checked program. Reject a code
+without a kind as an invalid installation. failure.damaged terminates
+outside source failure with the supplied message. Neither operation
+falls through. Never classify by exception text or retain thread-local
+last errors. The typed inspection result requires the shared nominal
+kind mapping from the service reader. Until supplied, construction
+does not prove inspection.
