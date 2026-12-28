@@ -92,7 +92,7 @@ function sameExit(code: Verified, left: RouteId, right: RouteId): boolean {
 export class Ending {
     readonly frame: borrow<Frame, frame>;
     readonly code: borrow<Verified, code>;
-    private readonly program: borrow<Program, program>;
+    readonly program: borrow<Program, program>;
     readonly plan: Projection;
     readonly flags: origins<Flags, code>;
     readonly inputs: Uint32Vector;

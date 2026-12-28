@@ -127,7 +127,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const ending = new Ending(tree, instance.code, frame, program, move(planForBody));
     const closures = new Closures(tree, frame, instance.code, program, statements);
     const writer = new Writer(frame, move(ending), move(closures), new Outline(body), new Prefixes(instance.code, tree, statements, program, uses.stays.outline));
-    const refused = writer.root(tree, program, statements);
+    const refused = writer.root(tree, statements);
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
     const effects = routineEffects(tree, program, instance, frame, receiver !== null);

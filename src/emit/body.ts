@@ -20,7 +20,7 @@ import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
 import { Split } from "@core/operations/split";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
-import { Block } from "@core/storage/block";
+import type { Block } from "@core/storage/block";
 import { LoopBody } from "@core/bodies/release";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -55,13 +55,13 @@ export class Writer {
         this.ending = move(ending);
     }
 
-    root(tree: mut<Tree>, program: Program, out: mut<IdList<Statement>>): Refusal | null {
+    root(tree: mut<Tree>, out: mut<IdList<Statement>>): Refusal | null {
         const code: borrow<Verified> = this.ending.code;
         const root = rootScope();
         this.ending.flags.declare(tree, this.ending.plan, root, out);
         const entry = boundary(code, root, null);
         this.ending.paths(tree, entry, false, out);
-        return this.write(tree, program, code.body.root, 0, out);
+        return this.write(tree, code.body.root, 0, out);
     }
 
     private scope(block: uint32): ScopeId {
@@ -74,18 +74,19 @@ export class Writer {
         return rootScope();
     }
 
-    private write(tree: mut<Tree>, program: Program, block: Block, number: uint32, out: mut<IdList<Statement>>): Refusal | null {
+    private write(tree: mut<Tree>, block: Block, number: uint32, out: mut<IdList<Statement>>): Refusal | null {
         const code: borrow<Verified> = this.ending.code;
         if (block.count === 0) {
             const empty = boundary(code, this.scope(number), number);
             this.ending.paths(tree, empty, false, out);
         }
-        return this.rows(tree, program, block, block.count, out);
+        return this.rows(tree, block, 0, block.count, out);
     }
 
-    private rows(tree: mut<Tree>, program: Program, block: Block, count: uint32, out: mut<IdList<Statement>>): Refusal | null {
+    private rows(tree: mut<Tree>, block: Block, first: uint32, end: uint32, out: mut<IdList<Statement>>): Refusal | null {
+        const program: borrow<Program> = this.ending.program;
         const code: borrow<Verified> = this.ending.code;
-        for (let i: uint32 = 0; i < count; i += 1) {
+        for (let i = first; i < end; i += 1) {
             const id = code.body.operation(block, i);
             if (!code.reached(id)) continue;
             const row = code.body.row(id);
@@ -114,7 +115,7 @@ export class Writer {
             const prepared = this.prefixes.prepare(tree, this.frame, code, id, out);
             if (is<Scope>(op)) {
                 this.ending.flags.declare(tree, this.ending.plan, op.mark, out);
-                const reason = this.write(tree, program, op.body, this.outline.inside(id), out);
+                const reason = this.write(tree, op.body, this.outline.inside(id), out);
                 if (reason !== null) return reason;
             } else if (is<Write>(op)) {
                 const grow = this.prefixes.replace(tree, this.frame, program, code, id);
@@ -198,7 +199,7 @@ export class Writer {
             // Rust requires a named jump across an intervening labelled block.
             const enclosing = tree.directLoop;
             if (is<Protect>(op) || this.following(code, op.no) !== null) tree.directLoop = 0;
-            const result = is<Protect>(op) ? this.protectedBlock(tree, program, code, id, op)
+            const result = is<Protect>(op) ? this.protectedBlock(tree, code, id, op)
                 : this.choices(tree, program, code, id);
             tree.directLoop = enclosing;
             return result;
@@ -221,20 +222,19 @@ export class Writer {
             const branch = code.body.row(grant.choice).operation;
             if (!is<Scope>(scope) || !is<Choose>(branch)) return null;
             this.ending.flags.declare(tree, this.ending.plan, scope.mark, prepare);
-            const reason = this.rows(tree, program, scope.body, scope.body.count - 1, prepare);
+            const reason = this.rows(tree, scope.body, 0, scope.body.count - 1, prepare);
             if (reason !== null) return reason;
             condition = operand(tree, this.frame, program, code, branch.test);
             if (condition === null) return null;
             const test = tree.expressions.at(condition);
             if (prepare.count() === 0 && is<Literal>(test) && test.type.name === "bool" && test.low !== 0) condition = null;
-            const rest = new Block(op.body.first + 1, op.body.count - 1);
-            const left = this.rows(tree, program, rest, rest.count, first);
+            const left = this.rows(tree, op.body, 1, op.body.count, first);
             if (left !== null) return left;
         } else {
-            const left = this.write(tree, program, op.body, number, first);
+            const left = this.write(tree, op.body, number, first);
             if (left !== null) return left;
         }
-        const right = this.write(tree, program, op.step, this.sibling(number), second);
+        const right = this.write(tree, op.step, this.sibling(number), second);
         if (right !== null) return right;
         tree.directLoop = enclosing;
         const a = traversalLoop ? tree.block(first) : tree.body(label, first);
@@ -278,12 +278,12 @@ export class Writer {
             if (no.count() === 0) this.ending.stop(tree, other);
             else this.ending.paths(tree, no, false, other);
             const number = this.outline.inside(id);
-            const left = this.write(tree, program, op.yes, number, takenArm);
+            const left = this.write(tree, op.yes, number, takenArm);
             if (left !== null) return left;
             const next = this.following(code, op.no);
             const right = next === null
-                ? this.write(tree, program, op.no, this.sibling(number), other)
-                : this.rows(tree, program, op.no, op.no.count - 1, other);
+                ? this.write(tree, op.no, this.sibling(number), other)
+                : this.rows(tree, op.no, 0, op.no.count - 1, other);
             if (right !== null) return right;
             const condition = operand(tree, this.frame, program, code, op.test);
             if (condition === null) return null;
@@ -310,7 +310,7 @@ export class Writer {
         const paths = is<Produce>(op.item) ? new Outcomes(code, id) : null;
         if (paths === null) this.ending.paths(tree, starts(code, id, wayEnded), false, ended);
         else this.ending.paths(tree, paths.ended, false, ended);
-        const reason = this.write(tree, program, op.end, this.outline.inside(id), ended);
+        const reason = this.write(tree, op.end, this.outline.inside(id), ended);
         if (reason !== null) return reason;
         const exhausted = tree.block(ended);
         if (paths !== null) return request(tree, this.ending, op, paths, exhausted);
@@ -332,17 +332,17 @@ export class Writer {
         return after;
     }
 
-    private protectedBlock(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, op: Protect): Statement | Refusal | null {
+    private protectedBlock(tree: mut<Tree>, code: Verified, id: OperationId, op: Protect): Statement | Refusal | null {
         let number = this.outline.inside(id);
         let rows = new IdList<Statement>();
-        const inside = this.write(tree, program, op.body, number, rows);
+        const inside = this.write(tree, op.body, number, rows);
         if (inside !== null) return inside;
         const handler = op.handler;
         const finalizer = op.finalizer;
         if (handler !== null) {
             number = this.sibling(number);
             let handlerRows = new IdList<Statement>();
-            const caught = this.write(tree, program, handler.body, number, handlerRows);
+            const caught = this.write(tree, handler.body, number, handlerRows);
             if (caught !== null) return caught;
             const body = tree.block(rows);
             const actions = tree.block(handlerRows);
@@ -353,7 +353,7 @@ export class Writer {
         }
         if (finalizer === null) return null;
         let cleanup = new IdList<Statement>();
-        const problem = this.write(tree, program, finalizer.body, this.sibling(number), cleanup);
+        const problem = this.write(tree, finalizer.body, this.sibling(number), cleanup);
         if (problem !== null) return problem;
         return new Finalized(id.position, tree.block(rows), tree.block(cleanup));
     }
