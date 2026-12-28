@@ -17,13 +17,27 @@ const records = {
     "process/native": ["Terminal"]
 };
 
+function signalSource(module) {
+    const result = module === "process" ? "Endpoint" : "int32";
+    return [
+        'import { nativeCode } from "common:process/native-code";',
+        'import { signalSource as subscribe } from "platform:' + module + '";',
+        ...(module === "process" ? ['import { Endpoint } from "platform:io";'] : []),
+        'export function signalSource(number: int32): ' + result + ' {',
+        '    return subscribe(number, nativeCode);',
+        '}'
+    ];
+}
+
 function source(module, names) {
     const lines = [];
     for (const name of records[module] ?? []) {
         lines.push('import type { ' + name + ' as Shape' + name + ' } from "platform:' + module + '";');
         lines.push('export type ' + name + ' = Shape' + name + ';');
     }
-    lines.push('export { ' + names.join(", ") + ' } from "platform:' + module + '";');
+    const direct = names.filter(name => name !== "signalSource");
+    if (direct.length) lines.push('export { ' + direct.join(", ") + ' } from "platform:' + module + '";');
+    if (names.includes("signalSource")) lines.push(...signalSource(module));
     return lines.join("\n") + "\n";
 }
 

@@ -10,6 +10,7 @@ import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
 import { fileEntries, directoryEntry, checkFiles, transferEntry, checkOpen } from "./files.mjs";
 import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
 import { checkProcess } from "./process.mjs";
+import { checkTerminalState } from "./terminal-state.mjs";
 import { checkReaders } from "./readers.mjs";
 import { checkChannels, channelEntries } from "./channels.mjs";
 import { checkWatch, watchEntries } from "./watch.mjs";
@@ -185,6 +186,7 @@ function together(platform, outside, linked, path) {
         checkChannels(host, first, ticket => claim(host, first, ticket));
     }
     if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
+    if (withMode) checkTerminalState(linked ?? platform.shared, first);
     if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
 }
 
@@ -192,6 +194,7 @@ const flags = process.argv.slice(5);
 const withDirectory = flags.includes("--with-directory");
 const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
+const withMode = flags.includes("--with-mode");
 const withProcess = flags.includes("--with-process");
 const withWatch = flags.includes("--with-watch");
 const withChildren = flags.includes("--with-children");
@@ -199,7 +202,7 @@ const withNetwork = flags.includes("--with-network") || withWatch || withChildre
 const withOS = flags.includes("--with-os");
 const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
 const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
-options.push("--with-watch", "--with-os", "--with-children");
+options.push("--with-watch", "--with-os", "--with-children", "--with-mode");
 if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
     throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
 }

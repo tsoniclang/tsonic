@@ -3,6 +3,7 @@ import { WatchState, watchOpen as register } from "./bridge/watch";
 import { Handle, Request, begin, numbers } from "./bridge/child";
 
 export { open, adoptParent } from "./bridge/transfer";
+export { signalSource } from "./bridge/signal";
 export { channelPair, sendHandles, receiveHandles } from "./bridge/rights";
 export type { Packet } from "./bridge/rights";
 export { WatchState, watchNext } from "./bridge/watch";

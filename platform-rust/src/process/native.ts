@@ -81,10 +81,28 @@ class Attributes {
     }
 }
 
-function attributes(): Mutex<Attributes> { return new Mutex<Attributes>(new Attributes()); }
+export class TerminalState {
+    private readonly attributes: Mutex<Attributes>;
+
+    constructor() { this.attributes = new Mutex<Attributes>(new Attributes()); }
+
+    update(enabled: boolean | null): boolean {
+        using guard = this.attributes.lock();
+        return guard.value.update(enabled);
+    }
+}
+
+export function terminalState(): TerminalState { return new TerminalState(); }
+
+export function updateRawMode(state: TerminalState, enabled: boolean | null): boolean {
+    return state.update(enabled);
+}
+
+export function retireTerminal(state: owned<TerminalState>): void {
+    // Dropping the removed owner restores the original attributes.
+}
 
 export function rawMode(enabled: boolean | null): boolean {
-    const modes = slot<Mutex<Attributes>>(attributes);
-    using guard = modes.value.lock();
-    return guard.value.update(enabled);
+    const state = slot<TerminalState>(terminalState);
+    return updateRawMode(state.value, enabled);
 }

@@ -17,10 +17,12 @@ export const roots = {
     "src/process.ts": [
         "programArguments", "executablePath", "changeDirectory", "abortProgram", "finishProgram",
         "processNumber", "identityNumber", "signalProcess", "setNumber", "groupNumbers",
-        "setSupplementary", "initializeGroups", "addressLimit", "resourceNumbers", "taskSnapshot", "accountNumber"
+        "setSupplementary", "initializeGroups", "addressLimit", "resourceNumbers", "taskSnapshot", "accountNumber",
+        "fileMask", "signalSource", "releaseSignal"
     ],
     "src/date.ts": ["zone"],
-    "src/process/native.ts": ["terminal"],
+    "src/process/native.ts": ["terminal", "terminalState", "updateRawMode", "retireTerminal"],
+    "src/bridge/signal.ts": ["signalSource"],
     "src/bridge/io.ts": ["standard", "close", "acquire", "release", "descriptor", "read", "write", "waitReady"],
     "src/bridge/mode.ts": ["pathMode", "endpointMode"],
     "src/worker_threads/native.ts": ["channelPair", "sendHandles", "receiveHandles"],
@@ -43,6 +45,7 @@ export const bindings = {
         { retire: "bridge.io.close", closed: { kind: "Other", code: "EBADF", message: "Closed endpoint" } },
         { retire: "bridge.io.release", closed: { kind: "Other", code: "EBADF", message: "Closed lease" } },
         { retire: "bridge.child.retireChild", closed: { kind: "Other", code: "EBADF", message: "Closed child" } },
+        { retire: "process.native.retireTerminal", closed: { kind: "Other", code: "EBADF", message: "Closed terminal state" } },
         { retire: "bridge.watch.retireWatch", closed: { kind: "Other", code: "EBADF", message: "Closed watch" } }
     ],
     sources: {
@@ -59,6 +62,6 @@ export const bindings = {
     readers: { ...sockets.readers, fs: "bridge/files", "bridge/io": "io", os: "bridge/os" },
     internal: [
         ...sockets.internal, "bridge/files", "bridge/mode", "bridge/transfer", "bridge/rights", "bridge/watch",
-        "system/queries", "bridge/queries", "bridge/os", "child_process/plan", "bridge/child"
+        "system/queries", "bridge/queries", "bridge/os", "child_process/plan", "bridge/child", "bridge/signal"
     ]
 };
