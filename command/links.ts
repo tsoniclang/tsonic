@@ -32,11 +32,33 @@ function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
     linkNeeds(options, row.raises, row.looped, row.state);
 }
 
-export function supplied(options: mut<MojoOptions>, reader: Reader, modules: Map<string, string[]>): void {
+// One declaration may have several applications with distinct result types.
+function parameters(options: mut<MojoOptions>, found: NativeLink, position: uint32): void {
+    for (const requirement of found.required) {
+        let path = createList<uint32>();
+        for (const index of requirement.path) appendRow(path, index);
+        for (const trait of requirement.bound.split(" & ")) linkParameter(options, position, requirement.input, path, trait);
+        if (requirement.explicit !== null) linkExplicit(options, position, requirement.explicit);
+    }
+}
+
+export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader, modules: Map<string, string[]>): void {
     for (const row of reader.handles) linkClass(options, row.id, row.module, row.name);
-    for (const row of reader.links) {
+    let needed = new Map<string, uint32>();
+    for (let i: uint32 = 0; i < reader.links.count; i += 1) {
+        const row: borrow<NativeLink> = reader.links[i];
         supply(options, row, row.id);
-        if (modules.has(row.id)) for (const id of modules[row.id]) supply(options, row, id);
+        if (row.required.count > 0) needed.set(row.id, i);
+        if (modules.has(row.id)) for (const id of modules[row.id]) {
+            supply(options, row, id);
+            if (row.required.count > 0) needed.set(id, i);
+        }
+    }
+    if (needed.count === 0) return;
+    for (let i: uint32 = 0; i < order.externals.count(); i += 1) {
+        const key = order.externals.at(i);
+        const id = program.external(key).rules.id;
+        if (needed.has(id)) parameters(options, reader.links[needed[id]], key.position);
     }
 }
 
@@ -213,12 +235,7 @@ class Natives {
 
     supply(this: mut<Natives>, found: NativeLink, position: uint32, options: mut<MojoOptions>): void {
         if (this.known.add(found.id)) supply(options, found, found.id);
-        for (const requirement of found.required) {
-            let path = createList<uint32>();
-            for (const index of requirement.path) appendRow(path, index);
-            for (const trait of requirement.bound.split(" & ")) linkParameter(options, position, requirement.input, path, trait);
-            if (requirement.explicit !== null) linkExplicit(options, position, requirement.explicit);
-        }
+        parameters(options, found, position);
     }
 }
 

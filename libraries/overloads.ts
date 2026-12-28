@@ -13,14 +13,16 @@ export class Overload {
     readonly form: string;
     readonly result: string;
     readonly numeric: boolean;
+    readonly resultKind: boolean;
     readonly conversions: string[];
     // For each input whether it is changed.
     readonly changes: boolean[];
 
-    constructor(text: string, form: string, result: string, numeric: boolean, conversions: owned<string[]>, changes: owned<boolean[]>) {
+    constructor(text: string, form: string, result: string, numeric: boolean, conversions: owned<string[]>, changes: owned<boolean[]>, resultKind: boolean) {
         this.text = text;
         this.form = form;
         this.numeric = numeric;
+        this.resultKind = resultKind;
         this.result = result;
         this.conversions = move(conversions);
         this.changes = move(changes);
@@ -135,7 +137,23 @@ function overload(row: DocFunction, number: string, call: CallForm, count: uint3
         end = form.text;
         conversions.add(form.conversion);
     } else conversions.add("");
-    return new Overload(`(${words.join(", ")}): ${end}`, forms.join(", "), end, number !== "", move(conversions), move(changes));
+    return new Overload(`(${words.join(", ")}): ${end}`, forms.join(", "), end, number !== "", move(conversions), move(changes), false);
+}
+
+// §19. The bitwidth of the two types must be the same. The result width defaults
+// to the inferred source width of one. Only the result DType is explicit.
+export function scalarCasts(): Overload[] {
+    let result: Overload[] = [];
+    for (const width of ["8", "16", "32", "64"]) {
+        let names: string[] = [];
+        for (const type of wholeNumbers) if (type.endsWith(width)) names.add(type.lower());
+        for (const type of floats) if (type.endsWith(width)) names.add(type.lower());
+        const choices = names.join(" | ");
+        for (const name of names) {
+            result.add(new Overload(`<T extends ${choices}>(val: ${name}): T`, name, "T", false, ["", ""], [false], true));
+        }
+    }
+    return move(result);
 }
 
 // The functions in Tsonic for a function of Mojo.

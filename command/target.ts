@@ -72,7 +72,7 @@ export class Mojo implements Target {
         const selection = selectForOutput(program, options.entries, plan.failure, plan.executor, idle);
         if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
         const order = new OutputOrder(program, selection);
-        supplied(options, this.reader, modules);
+        supplied(program, order, options, this.reader, modules);
         const archives = link(program, order, plan, options, output);
         if (output.refusals.count > 0) return;
         const emission = emitSelected(program, order, options, plan.failure, plan.executor, idle);

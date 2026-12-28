@@ -11,13 +11,12 @@ import { signedInteger } from "@types/domains/numbers";
 import type { Arithmetic, Unary } from "@core/operations/compute";
 import { modeChecked, type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "@types/domains/operators";
-import { numberType } from "../../layout/shape.js";
+import { numberKind, numberType } from "../../layout/shape.js";
 import { runtimeDivide, runtimeDivideChecked, runtimeLeft, runtimeLeftChecked, runtimeMinus, runtimeModulo, type RuntimeName, runtimeNarrow,
     runtimeNegative, runtimePlus, runtimePower, runtimePowerchecked, runtimeQuotient, runtimeRemainder, runtimeRemainder32, runtimeRemainder64,
     runtimeRemainder16, runtimeRight, runtimeTimes, runtimeToBfloat, runtimeToHalf, runtimeWhole } from "../../runtime/catalog.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
-import { Intrinsic, numberBFloat16, numberFloat16, numberFloat32, numberFloat64, numberInt16, numberInt32, numberInt64, numberInt8, type NumberName, numberUInt16,
-    numberUInt32, numberUInt64, numberUInt8 } from "../../tree/intrinsic.js";
+import { Intrinsic } from "../../tree/intrinsic.js";
 import { FloatLiteral, IntegerLiteral } from "../../tree/literal.js";
 import { type BinaryOperator, operatorAdd, operatorBitAnd, operatorBitOr, operatorBitXor, operatorComplement, operatorDivide, operatorEqual,
     operatorFloorDivide, operatorGreater, operatorGreaterEqual, operatorLess, operatorLessEqual, operatorModulo, operatorMultiply,
@@ -26,20 +25,6 @@ import type { Type } from "../../tree/type.js";
 import { binary, type ExpressionId, invoke, invoke1, reference, unary } from "../frame/expression.js";
 import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-
-export function numberKind(domain: NumericDomain): NumberName {
-    if (domain.same(domainInt8)) return numberInt8;
-    if (domain.same(domainInt16)) return numberInt16;
-    if (domain.same(domainInt32)) return numberInt32;
-    if (domain.same(domainInt64)) return numberInt64;
-    if (domain.same(domainUInt8)) return numberUInt8;
-    if (domain.same(domainUInt16)) return numberUInt16;
-    if (domain.same(domainUInt32)) return numberUInt32;
-    if (domain.same(domainUInt64)) return numberUInt64;
-    if (domain.same(domainFloat16)) return numberFloat16;
-    if (domain.same(domainBFloat16)) return numberBFloat16;
-    return domain.same(domainFloat32) ? numberFloat32 : numberFloat64;
-}
 
 export function relation(relation: Relation): BinaryOperator {
     if (relation.same(relationLess)) return operatorLess;

@@ -256,6 +256,17 @@ export class Edge implements ImplicitlyCopyable {
     }
 }
 
+// A native parameter can take a numeric kind instead of the type itself.
+export class NativeParameter implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly dtype: boolean;
+
+    constructor(type: TypeId, dtype: boolean) {
+        this.type = type;
+        this.dtype = dtype;
+    }
+}
+
 // The link of each external function that the output uses.
 export class FunctionLinks {
     host: ExternalId | null;
@@ -271,6 +282,7 @@ export class FunctionLinks {
     private wrapped: PairIndex;
     private devices: PairIndex;
     private written: PairIndex;
+    private arguments: List<NativeParameter>;
 
     constructor(program: Program, supplied: SuppliedLinks) {
         this.host = null;
@@ -285,6 +297,7 @@ export class FunctionLinks {
         this.wrapped = new PairIndex();
         this.devices = new PairIndex();
         this.written = new PairIndex();
+        this.arguments = createList<NativeParameter>();
     }
 
     add(this: mut<FunctionLinks>, id: ExternalId, link: FunctionLink | RuntimeLink | ArchiveLink): void {
@@ -311,13 +324,14 @@ export class FunctionLinks {
             const bound: borrow<TypeBound> = rowAt(supplied.required, at);
             const type = argument(program, program.external(id), bound);
             if (type === null) return false;
-            this.written.insert(id.position, i, type.position);
+            this.written.insert(id.position, i, rowCount(this.arguments));
+            appendRow(this.arguments, new NativeParameter(type, bound.trait === "DType"));
         }
     }
 
-    parameter(id: ExternalId, position: uint32): TypeId | null {
+    parameter(id: ExternalId, position: uint32): NativeParameter | null {
         const type = this.written.lookup(id.position, position);
-        return type === null ? null : new Id<TypeRow>(type);
+        return type === null ? null : rowAt(this.arguments, type);
     }
 
     deviceBound(this: mut<FunctionLinks>, id: ExternalId, input: uint32, trait: TypeLink): boolean {

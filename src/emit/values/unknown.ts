@@ -8,7 +8,7 @@ import { runtimeAbsentvalue, runtimeHandlevalue, type RuntimeName, runtimeNumber
 import { applied, runtimeCall } from "../adapters/apply.js";
 import { type ExpressionId, invoke0, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { numberKind } from "./number.js";
+import { numberKind } from "../../layout/shape.js";
 import { input } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 

@@ -32,7 +32,8 @@ import { binary, type ExpressionId, integer, invoke, invoke1, text, typeValue } 
 import type { Frame } from "../frame/frame.js";
 import { viewed } from "../adapters/view.js";
 import { decode, range } from "./text-range.js";
-import { numberKind, typed } from "./number.js";
+import { numberKind } from "../../layout/shape.js";
+import { typed } from "./number.js";
 import { input, inputType, plainCall, seen, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 

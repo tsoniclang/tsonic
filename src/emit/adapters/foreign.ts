@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAnswers, runtimeFromnative } from "../../runtime/catalog.js";
@@ -10,7 +10,7 @@ import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicStringSpan, intrinsicUInt } from "../../tree/intrinsic.js";
 import { Handler, Protect, Raise, type Statement } from "../../tree/statement.js";
-import { nativeCount } from "../../layout/shape.js";
+import { nativeCount, numberKind } from "../../layout/shape.js";
 import { CountName, type Type } from "../../tree/type.js";
 import { runtimeCall2, runtimeCalls } from "./apply.js";
 import { type ExpressionId, integer, invoke, invoke1, method0, reference, take, typeValue } from "../frame/expression.js";
@@ -59,8 +59,15 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     const owner = row.owner;
     let parameters = new IdList<Type>();
     for (let i: uint32 = 0; ; i += 1) {
-        const type = link.names.functions.parameter(id, i);
-        if (type === null) break;
+        const parameter = link.names.functions.parameter(id, i);
+        if (parameter === null) break;
+        const type = parameter.type;
+        if (parameter.dtype) {
+            const domain = numeric(link.program.types.kind(type));
+            if (domain === null) throw new Error("Expected a numeric DType parameter");
+            parameters.append(link.plain(numberKind(domain)));
+            continue;
+        }
         const count = nativeCount(link.program, type);
         parameters.append(count === null ? valueType(link, type) : link.plain(new CountName(count)));
     }

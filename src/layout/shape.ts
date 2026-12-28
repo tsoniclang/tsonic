@@ -8,13 +8,28 @@ import type { TypeId } from "@types/rows/type-rows";
 import { runtimeFailure, runtimeMatch, type RuntimeName, runtimePosition, runtimeRegExp, runtimeUnknown } from "../runtime/catalog.js";
 import { type Intrinsic, intrinsicInt, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, intrinsicFloat32, intrinsicFloat64, intrinsicInt16, intrinsicInt32, intrinsicInt64, intrinsicInt8,
     intrinsicNever, intrinsicNoneType, intrinsicString, intrinsicUInt16, intrinsicUInt32, intrinsicUInt64,
-    intrinsicUInt8 } from "../tree/intrinsic.js";
+    intrinsicUInt8, numberBFloat16, numberFloat16, numberFloat32, numberFloat64, numberInt16, numberInt32, numberInt64, numberInt8, type NumberName, numberUInt16,
+    numberUInt32, numberUInt64, numberUInt8 } from "../tree/intrinsic.js";
 import { dispatched, scalar, scalarUnion } from "./union.js";
 
 export function nativeCount(program: Program, type: TypeId): uint32 | null {
     if (!program.types.kind(type).same(kindStaticValue)) return null;
     const value = program.types.staticValue(type);
     return value.kind.same(kindUInt32) ? value.bits.low : null;
+}
+
+export function numberKind(domain: NumericDomain): NumberName {
+    if (domain.same(domainInt8)) return numberInt8;
+    if (domain.same(domainInt16)) return numberInt16;
+    if (domain.same(domainInt32)) return numberInt32;
+    if (domain.same(domainInt64)) return numberInt64;
+    if (domain.same(domainUInt8)) return numberUInt8;
+    if (domain.same(domainUInt16)) return numberUInt16;
+    if (domain.same(domainUInt32)) return numberUInt32;
+    if (domain.same(domainUInt64)) return numberUInt64;
+    if (domain.same(domainFloat16)) return numberFloat16;
+    if (domain.same(domainBFloat16)) return numberBFloat16;
+    return domain.same(domainFloat32) ? numberFloat32 : numberFloat64;
 }
 
 export function numberType(domain: NumericDomain): Intrinsic {

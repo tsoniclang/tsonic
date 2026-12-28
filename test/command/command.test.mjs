@@ -893,3 +893,36 @@ export function main(): void { const name = Fixed.get_type_name(); }
     assert.notEqual(missing.code, 0);
     assert.match(missing.errors, /LINK10.*Array/);
 });
+
+test("the scalar bitcast copies all bits and refuses a result of another width", () => {
+    const at = placed("scalar-cast", "test/command/hello", []);
+    const entry = join(at, "src/main.ts");
+    writeFileSync(entry, `import { bitcast } from "std.memory";
+export function main(): void {
+    const one: int8 = -1;
+    const two: uint16 = 65535;
+    const zero: uint32 = 0x80000000;
+    const payload: uint64 = 0x7ff8000000000042;
+    if (bitcast<uint8>(one) !== 255 || bitcast<int16>(two) !== -1) throw new Error("sign");
+    if (bitcast<uint32>(bitcast<float32>(zero)) !== zero) throw new Error("negative zero");
+    if (bitcast<uint64>(bitcast<float64>(payload)) !== payload) throw new Error("payload");
+}
+`);
+    const result = run(at, "build");
+    assert.equal(result.code, 0, result.errors);
+    for (const options of [["-O0"], ["-O3"], ["-O3", "-D", "ASSERT=none"]]) {
+        const app = runBuilt(at, result.out, options);
+        assert.equal(app.code, 0, app.errors);
+    }
+    for (const type of ["float64", "string", "int32 | uint32"]) {
+        writeFileSync(entry, `import { bitcast } from "std.memory";
+export function main(): void {
+    const value: uint32 = 1;
+    const converted = bitcast<${type}>(value);
+}
+`);
+        const invalid = run(at, "build");
+        assert.notEqual(invalid.code, 0, type);
+        assert.doesNotMatch(invalid.out, /Wrote out/);
+    }
+});

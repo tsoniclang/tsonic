@@ -18,6 +18,12 @@ export class SafeFunction {
     }
 }
 
+// Only the one-lane projection in §19 meets the documented width constraint here.
+export function scalarCast(module: string, signature: string, version: string): boolean {
+    return version === pinned && module === "std.memory.unsafe"
+        && signature === "def bitcast[src_dtype: DType, src_width: SIMDLength, //, dtype: DType, width: SIMDLength = src_width](val: SIMD[src_dtype, src_width]) -> SIMD[dtype, width]";
+}
+
 function rows(): SafeFunction[] {
     return [
         new SafeFunction("std.collections.string.string", "def atol(str_slice: StringSpan, base: Int = Int(10)) -> Int",

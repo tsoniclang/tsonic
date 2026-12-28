@@ -7,7 +7,7 @@ import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindCallable, kindList, kindStaticValue, kindString, kindUnion, produces } from "@types/domains/domains";
+import { kindCallable, kindList, kindStaticValue, kindString, kindUnion, numeric, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { nativeCount, typeName } from "../layout/shape.js";
@@ -49,6 +49,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     const row = program.classLayout(type);
     const external = row === null ? null : row.form.external;
     if (external !== null && links.conforms(external, trait)) return true;
+    if (trait === "DType") return numeric(kind) !== null;
     const number = scalar(kind);
     const plain = number || kind.same(kindString);
     if (trait === "Copyable") return plain || program.copies(type) || layout.bits.has(type);

@@ -5,9 +5,9 @@ import { DocFunction, DocModule, DocStruct, documentOf } from "./document";
 import { find, Installation } from "./find";
 import { Omission } from "./forms";
 import { freeName, functionId } from "./homes";
-import { Before, NativeLink } from "./links";
-import { CallForm, Overload, overloadsOf } from "./overloads";
-import { needsNothing, pinned } from "./standard";
+import { Before, NativeLink, Requirement } from "./links";
+import { CallForm, Overload, overloadsOf, scalarCasts } from "./overloads";
+import { needsNothing, pinned, scalarCast } from "./standard";
 import { contentOf, searched } from "./tool";
 
 // A function: its text in Tsonic, whether it can fail, which inputs it changes, and what a program has to acknowledge, or `null`.
@@ -33,6 +33,7 @@ export class DescribedFunction {
     readonly form: string;
     readonly result: string;
     readonly converts: boolean;
+    readonly resultKind: boolean;
     readonly numeric: string | null;
     ambiguous: boolean;
 
@@ -41,6 +42,7 @@ export class DescribedFunction {
         this.form = overload.form;
         this.result = overload.result;
         this.converts = overload.converts();
+        this.resultKind = overload.resultKind;
         this.numeric = overload.numeric ? functionId(home, row.signature, overload.conversions.join(",")) : null;
         this.ambiguous = false;
         this.name = freeName(row.name);
@@ -51,7 +53,7 @@ export class DescribedFunction {
         let changes: boolean[] = [];
         for (const change of overload.changes) changes.add(change);
         this.changes = move(changes);
-        this.condition = needsNothing(home, row.signature, version) ? null : condition(home, row, version);
+        this.condition = overload.resultKind || needsNothing(home, row.signature, version) ? null : condition(home, row, version);
     }
 }
 
@@ -345,6 +347,7 @@ function handleOf(home: DocModule, name: string, methods: boolean): borrow<DocSt
 
 function linked(id: string, module: string, row: DocFunction, owner: string, overload: Overload): NativeLink {
     let link = new NativeLink(id, module, owner, row, new Before(0, false, ""));
+    if (overload.resultKind) link.required.add(new Requirement(row.inputs.count, [], "DType", 0));
     for (const conversion of overload.conversions) link.conversions.add(conversion);
     return move(link);
 }
@@ -401,7 +404,7 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
             const local = row.resultPath === `/${home.path.split(".").join("/")}/${row.result}`;
             const handle: borrow<DocStruct | null> = local ? handleOf(home, row.result, false) : null;
             const call = new CallForm("", handle === null ? "" : handle.name, identity.name === "std");
-            const overloads = overloadsOf(row, call);
+            const overloads = scalarCast(home.path, row.signature, identity.version) ? scalarCasts() : overloadsOf(row, call);
             if (is<Omission>(overloads)) {
                 if (converts) continue;
                 const first = functionId(specifier, row.signature, "omitted");
