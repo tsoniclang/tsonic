@@ -811,3 +811,15 @@ borrow after advancing or free the cursor separately. Read a full
 sockaddr header only from storage known to hold one. Pass the live
 aligned array address for a name output, including descriptor checks
 in system/context. On short or oversized output refuse before access.
+
+### S4.6. Register on the calling thread
+
+The process slot owns only the permanent stream pair and busy flag.
+Slot.open checks availability, initializes on demand and returns a
+cloned read stream. No classifier reaches a shared type or its methods.
+In the free registration function on the calling thread hold one guard
+across open, drain, install and publication. Classify only read errors.
+Propagate creation, clone and installation errors unchanged. Set busy
+after install succeeds. Hand the file and previous disposition straight
+to SignalSource. Its final release restores before clearing busy, as
+before. Check the shared Sendable and Shareable obligations unchanged.
