@@ -11,7 +11,6 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/state/account | `Account`: steps, frames and bytes, used and allowed | diagnostics |
 | evaluate/state/value | the unions `Value` and `Location`, `Cell` | storage |
 | evaluate/state/source | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
-| evaluate/state/entries | the numbers of keys, and where the entry with a key is | the values of the entries |
 | evaluate/state/memory | objects, their cells, filled arrays, objects that grow | meaning of a type |
 | evaluate/state/outcome | the union `Outcome`, `Trail` | |
 | evaluate/state/frame | `Frame`: one running body with its slots and the ownership of captures | control |
@@ -27,7 +26,6 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/operations/interior | Access to the element of an UnsafeCell, including transfer on opening | proving exclusion |
 | evaluate/operations/atomics | Execute an admitted Word action and preserve the previous value | choosing the order or width |
 | evaluate/operations/lists | the operations of a list, and the release of its elements one by one | releasing one element |
-| evaluate/operations/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/operations/digits | a number as text, with the fewest digits at the selected precision, including the distinct 16-bit formats. Scale the value into its own decimal decade before testing the nearest shorter candidates, also when the rounding interval contains the next power of ten | texts of other values |
 | evaluate/operations/scalars | the code units of a text, a character or a code from its number, and joining the parts of a text | how a number is written |
 | evaluate/operations/build | `Begin` to `Widen` | |

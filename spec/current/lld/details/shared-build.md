@@ -108,7 +108,6 @@ module map. A new file never gets a row in this table.
 | patterns/pattern | The same, its values | S6 |
 | patterns/property-names | The same, their names | S6 |
 | names/declarations/ast-source | Private declarations of the graph | S6 |
-| typing/resources/unknowns | Special calls of Unknown | S6 |
 
 ### S1. Source admission and native facts
 
