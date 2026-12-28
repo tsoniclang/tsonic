@@ -66,6 +66,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | Folder | Owns | May import | Public files | Private files | Parts | Tests |
 | --- | --- | --- | --- | --- | --- | --- |
 | platform | Supplies the portable host vocabulary and the catalog used at bootstrap | — | bits catalog text vocabulary | — | 01 10 | platform |
+| platform/self | Compiler implementations compiled by the current compiler in a self-build | platform | — | strings units8 units16 ieee format | 10 | platform |
 | base/identity | Allocates and indexes typed identities and their sets | — | arena id list pair-index sets table uint32-vector | — | 01 | model |
 | base/order | Orders graphs and work lists, detects cycles and tracks ranges | identity | circles graph order range stack | — | 01 | model |
 | base/text | Counts and compares text, digits, offsets and scalar rows | identity | digits scalar-rows text-index text-order units | — | 01 | types |
