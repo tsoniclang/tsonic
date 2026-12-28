@@ -177,6 +177,26 @@ JavaScript dependencies go to the TypeScript reader. Reject a missing
 library there by name before constructing a TypeScript source path.
 Use one runtime-key decision for command linking and direct emission.
 
+#### Explicit files in a compiler build
+
+The compiler being built and the reference client checker select `.js`
+before the first question. Resolve each canonical relative name within
+the importing instance. Keep the ordinary Tsonic alias only when the
+JavaScript path is absent. Refuse an ambiguous pair or a path outside
+the source root. An installed library can be reached by a symlink.
+Use the library's own source directory in that case. The compiler's
+virtual source map owns the Tsonic aliases of the assembled project.
+
+For the first build and installed commands use the same JavaScript reader
+for the selected source, its ordinary declaration, and the actual import
+from the output folder. Use one set of selected function identities.
+A reader binding excludes a second search for a companion. Keep runtime
+operations separate. Plain library imports still use the first command's
+installed Node, common and platform packages. Declarations are inputs,
+never public Tsonic client modules. Verify a real build with an installed
+wrapper that imports its own file and a reference client using a shared
+dependency. The seed does not compile the assembled command.
+
 ### 8.2. Declarations of built-in modules in the first command
 
 For a short name such as process in @tsonic/node-js, ask the reader
