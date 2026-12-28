@@ -100,6 +100,9 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         return;
     }
     if (is<Assign>(item) && !item.returning && item.target !== null && !item.target.constant && row.omitted.has(item.target.slot)) return;
+    // A local handler stops CLR filter search until the replacing finally has run.
+    const isolate = is<Try>(item) && item.handler === null && row.blocks[item.other].replacesFailure;
+    if (isolate) lines.add(at + "try {");
     const code = statement(cx.symbols, row, item, map.callback);
     if (!code.isEmpty) {
         map.write(lines, item);
@@ -114,6 +117,7 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         lines.add(at + "}");
     } else if (is<Try | Storage | Guard>(item)) region(cx, lines, map, item, at);
     else if (is<Wait | Park | RequestItem | Round>(item)) suspension(cx, lines, map, item, at);
+    if (isolate) lines.add(at + "} catch { throw; }");
 }
 
 function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try | Storage | Guard, at: string): void {

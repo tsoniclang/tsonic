@@ -1,7 +1,7 @@
 import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import { Line, type Round, type Statement, type IfFlag, type When, type SelectCase, If, Switch, Try, Guard,
+import { Line, Park, Propagate, type Round, type Statement, type IfFlag, type When, type SelectCase, If, Switch, Try, Guard,
     type RememberFailure, type IfReleaseFailed, type IfEnded, Storage, Raise, Return, Passage, Goto, Continue, Break, Unreachable } from "./statement.js";
 import type { Type } from "./type.js";
 
@@ -11,11 +11,15 @@ export class Block {
     readonly parent: uint32;
     nodes: uint32[];
     work: boolean;
+    replacesFailure: boolean;
+    yieldsItem: boolean;
     terminal: boolean;
     constructor(parent: uint32) {
         this.parent = parent;
         this.nodes = [];
         this.work = false;
+        this.replacesFailure = false;
+        this.yieldsItem = false;
         this.terminal = false;
     }
 }
@@ -88,6 +92,8 @@ export class Routine {
 
     add(this: mut<Routine>, item: owned<Statement>): void {
         if (!is<Line>(item)) this.blocks[this.current].work = true;
+        if (is<Propagate>(item)) this.blocks[this.current].replacesFailure = true;
+        if (is<Park>(item) && item.item !== null) this.blocks[this.current].yieldsItem = true;
         this.blocks[this.current].nodes.add(this.nodes.count);
         this.nodes.add(move(item));
     }
@@ -107,7 +113,10 @@ export class Routine {
         if (this.current === 0) throw new Error("Cannot leave the method root");
         const terminal = this.endsHere();
         this.blocks[this.current].terminal = terminal;
-        this.current = this.blocks[this.current].parent;
+        const parent = this.blocks[this.current].parent;
+        if (this.blocks[this.current].replacesFailure) this.blocks[parent].replacesFailure = true;
+        if (this.blocks[this.current].yieldsItem) this.blocks[parent].yieldsItem = true;
+        this.current = parent;
     }
 
     // A closed child has a definite CLR transfer on every emitted path.

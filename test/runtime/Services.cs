@@ -167,6 +167,7 @@ internal static class Services
                 }
             };
         }
+        int observed = 0;
         Action<Group>? body = group =>
         {
             Func<Action>? first = () => Start(1);
@@ -181,8 +182,8 @@ internal static class Services
             Threads.scope(new Tsonic.Native.ScopeBody<Group>(ref body));
             throw new Exception("Join failure was lost");
         }
-        catch (IOException error) when (error.Message == "worker 1") { }
-        Check(ended == 3 && order.Count == 2 && order[0] == 1 && order[1] == 2);
+        catch (IOException error) when (++observed == 1 && ended == 3 && error.Message == "worker 1") { }
+        Check(observed == 1 && ended == 3 && order.Count == 2 && order[0] == 1 && order[1] == 2);
     }
 
     private static void Faults()

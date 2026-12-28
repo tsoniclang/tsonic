@@ -172,6 +172,8 @@ export function directIterator(row: Routine): boolean {
     for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (is<Try | Guard | Storage | ReleaseValue | Wait | RequestItem>(item)) return false;
+        if (is<Try>(item) && item.handler === null && row.blocks[item.other].replacesFailure &&
+            row.blocks[item.body].yieldsItem) return;
         if (!is<Park>(item)) continue;
         if (row.blocks[item.closed].work) return false;
         if (item.item !== null) offered = true;
@@ -189,6 +191,8 @@ export function nativeMoves(row: mut<Routine>): void {
     for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (is<Wait>(item) || (is<RequestItem>(item) && item.waits)) waits = true;
+        if (is<Try>(item) && item.handler === null && row.blocks[item.other].replacesFailure &&
+            row.blocks[item.body].yieldsItem) return;
         if (!is<Park>(item)) continue;
         if (item.item !== null) offers = true;
         else if (row.blocks[item.closed].work) return;
