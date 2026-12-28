@@ -12,7 +12,7 @@ import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
 import { Choice, Element, type Expression } from "../../tree/expression.js";
 import { intrinsicArrayFrom } from "../../tree/intrinsic.js";
-import { operatorLess } from "../../tree/operator.js";
+import { operatorCoalesce, operatorLess } from "../../tree/operator.js";
 import { binary, type ExpressionId, integer, intrinsic1, invoke, invoke1, list, member, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
@@ -20,7 +20,6 @@ import { behind, fieldRow, operand, slotValue, Stored } from "../values/place.js
 import { give } from "../slots/result.js";
 import { Whole } from "../values/slice.js";
 import { faultSite, type Source } from "../frame/source.js";
-import { orNothing } from "../values/unknown.js";
 
 // const one = make(); const a = one.a; const b = one.b;
 function fields(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, parts: Run<Slot>): void {
@@ -44,7 +43,6 @@ function fields(frame: mut<Frame>, source: Source, homes: Homes, value: SlotId, 
 class Elements implements ImplicitlyCopyable {
     readonly object: ExpressionId;
     readonly type: TypeId;
-    readonly element: TypeId;
     // Whether it is a list, so that an element can be missing.
     readonly grows: boolean;
     // Whether the elements are in a `Uint8Array`. A list has it in the field `data`.
@@ -55,7 +53,6 @@ class Elements implements ImplicitlyCopyable {
         if (!is<ArrayShape | ListShape>(shape)) throw new Error("Expected an array or a list");
         this.object = object;
         this.type = type;
-        this.element = is<ListShape>(shape) ? shape.element : shape.element;
         this.packed = is<ListShape>(shape) ? shape.packed : shape.packed;
         this.grows = is<ListShape>(shape);
     }
@@ -65,12 +62,15 @@ class Elements implements ImplicitlyCopyable {
     data(frame: mut<Frame>): ExpressionId { return this.grows && this.packed ? member(frame.link.tree, this.object, "data") : this.object; }
 
     // The element, or absence if a list does not have it.
-    at(frame: mut<Frame>, source: Source, position: uint32): ExpressionId {
+    at(frame: mut<Frame>, position: uint32): ExpressionId {
         const data = this.data(frame);
         const index = integer(frame.link.tree, position);
         const item = frame.link.tree.expressions.add(new Element(data, index));
         if (!this.grows) return item;
-        if (!this.packed) return orNothing(frame, source, this.element, item);
+        if (!this.packed) {
+            const absent = nothing(frame.link.tree);
+            return binary(frame.link.tree, operatorCoalesce, item, absent);
+        }
         // Behind the count there can be old bytes.
         const again = integer(frame.link.tree, position);
         const count = this.count(frame);
@@ -172,7 +172,7 @@ function elements(frame: mut<Frame>, source: Source, homes: Homes, id: Operation
     for (let next: uint32 = 0; next < row.named.count; next += 1) {
         const named = namedAt(source, row.named, next);
         if (!homes.read(named.slot)) continue;
-        const item = known.at(frame, source, named.position);
+        const item = known.at(frame, named.position);
         give(frame, source, homes, named.slot, new Stored(item, null));
     }
     known.others(frame, source, homes, id, row);

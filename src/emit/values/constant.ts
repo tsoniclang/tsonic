@@ -1,7 +1,7 @@
 import { activeType } from "@program/types/type-contents";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant,
+import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant,
     ScalarConstant, StaticConstant, TextConstant } from "@core/storage/constant";
 import type { InstanceKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
@@ -90,10 +90,6 @@ function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId,
     if (is<ScalarConstant>(constant)) return scalar(link.tree, constant.value);
     if (is<TextConstant>(constant)) return text(link.tree, constant.value);
     if (is<AbsentConstant>(constant)) return nothing(link.tree);
-    if (is<PatternConstant>(constant)) {
-        const pattern = link.pattern(constant.value);
-        return reference(link.tree, pattern);
-    }
     if (is<CallableConstant>(constant)) {
         const target = constant.target;
         if (is<Id<InstanceKey>>(target) && program.kernels.deviceOnly(layout.bodies.instance(target))) return integer(link.tree, 0);

@@ -5,25 +5,3 @@ export function require128(value, signed) {
     if (reduced !== value) throw new RangeError(signed ? "Value outside int128" : "Value outside uint128");
     return value;
 }
-
-// A DataView can begin at an arbitrary byte. Check the entire extent before a store.
-function extent(view, offset) {
-    if (!Number.isSafeInteger(offset) || offset < 0 || offset > view.byteLength - 16) {
-        throw new RangeError("Expected sixteen bytes for a 128-bit integer");
-    }
-}
-
-export function load128(view, offset, signed) {
-    extent(view, offset);
-    const low = view.getBigUint64(offset, true);
-    const high = view.getBigUint64(offset + 8, true);
-    const value = (high << 64n) | low;
-    return signed ? BigInt.asIntN(128, value) : value;
-}
-
-export function store128(view, offset, signed, value) {
-    extent(view, offset);
-    require128(value, signed);
-    view.setBigUint64(offset, value, true);
-    view.setBigUint64(offset + 8, value >> 64n, true);
-}

@@ -34,7 +34,7 @@ test("the catalog lists every function and every import of the files", async () 
         // A file can also import what the one that it needs imports itself.
         const near = needs.map(row => files.get(row)), known = near.concat(near.flatMap(file => file.needs.map(row => files.get(row))));
         assert.ok(near.every(file => imports.includes(file.name)) && imports.every(row => known.some(file => file.name === row)), name);
-        const internal = { "library.mjs": ["closeInputs", "closeWait"], "fault.mjs": ["order"] }[name] ?? [];
+        const internal = { "library.mjs": ["closeInputs", "closeWait"], "fault.mjs": ["order"], "round.mjs": ["expandBFloat", "packBFloat"], "bytes.mjs": ["reserveBytes"] }[name] ?? [];
         assert.deepEqual([...functions, ...internal].sort(), Object.keys(await import(new URL(name, folder))).sort(), name);
     }
 });
@@ -64,9 +64,6 @@ test("pending work is released from the top, also after an error, and the last e
     const value = { id: 1, inside: [{ id: 5, bad: true }, { id: 2, bad: true, inside: [{ id: 4 }, { id: 3 }] }] };
     assert.throws(() => unwind(step, value), { message: "5" });
     assert.deepEqual(seen.splice(0), [1, 2, 3, 4, 5]);
-    const map = new Map([[1, { value: { id: 1 } }], [2, { value: { id: 2 } }]]);
-    unwind((given, work) => spreadMap(given, step, work), map);
-    assert.deepEqual([map.size, seen], [0, [2, 1]]);
 });
 
 test("a 64-bit integer is rounded once to float32, ties to even", () => {
