@@ -121,6 +121,35 @@ test("a read-only forwarding cycle propagates an escaping projection", () => {
     assert.equal(needs(program, "run", "xs"), null);
 });
 
+test("ordered choices keep one observation, distinct values and the original default", () => {
+    const program = compile(`
+        function side(x: int32): int32 { return x; }
+        export function run(x: int32): int32 {
+            if (x === 5) return 1; else if (4 === x) return 2; else if (x === 2) return 3; else return 4;
+        }
+        export function stop(x: int32): int32 {
+            if (x === 1) return 5; else if (x === 2) return 6; else if (side(x) === 3) return 7; else return 8;
+        }
+        export function two(x: int32, y: int32): int32 {
+            if (x === 1) return 1; else if (y === 2) return 2; else return 3;
+        }
+        export function duplicate(x: int32): int32 {
+            if (x === 5) return 1; else if (x === 5) return 2; else return 3;
+        }
+        export function text(x: string): int32 {
+            if (x === "a") return 1; else if (x === "b") return 2; else return 3;
+        }
+        export function tags(x: string | int32 | boolean): int32 {
+            if (is<string>(x)) return 1; else if (is<int32>(x)) return 2; else return 3;
+        }
+    `);
+    for (const delayed of [false, true]) {
+        for (const [name, count] of Object.entries({ run: 3, stop: 2, two: 0, duplicate: 0, text: 2, tags: 2 })) {
+            assert.equal(api.chainLength(program, body(program, name), delayed), count, name);
+        }
+    }
+});
+
 test("guards remain in the body or step under both read orders", () => {
     const program = compile(`
         export function before(a: int32, b: int32): int32 {

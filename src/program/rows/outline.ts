@@ -145,6 +145,10 @@ export class StartChanges {
     // and does not enter or leave a pending handler or close.
     quiet(code: Verified, start: StartId, route: RouteId): boolean {
         if (code.route(route).first !== null || this.at(start)) return false;
+        return this.sameContext(code, start, route);
+    }
+
+    sameContext(code: Verified, start: StartId, route: RouteId): boolean {
         const before = code.start(start);
         const after = code.arrival(route);
         const waiting = before.waiting;

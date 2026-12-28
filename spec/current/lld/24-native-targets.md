@@ -330,13 +330,13 @@ A Body guard gives `while (a < b)` when the step is empty. A Step guard gives th
 
 ### Ordered choices
 
-    chain(code: Verified, nesting: Nesting, choice: OperationId) → Chain?
+    chain(program: Program, code: Verified, nesting: Nesting, choice: OperationId) → Chain?
     Chain.count() → uint32
     Chain.at(i) → Branch { choice: OperationId, test: OperationId, value: PlaceId,
                            key: ConstantId | TypeId, body: Block }
     Chain.otherwise: Block
 
-Ask at a reached Choose before writing any arm. The answer permits one observation at the first test. Follow successive no arms in order. Require at least two equalities of one whole number, truth or text against distinct constants in one domain, or tests of distinct single closed tags of one union. Compare keys by value, tags by type. Require the same stable place, allowing only single-use silent copies and predicates with placement permission. No call, write, failure, release, flag change, exit, wait or change of pending context may intervene on a miss. Check every possible start. Stop before an unproved suffix and retain it as the default.
+Ask at a reached Choose before writing any arm. The answer permits one observation at the first test. Follow successive no arms in order. Require at least two equalities of one whole number, truth or text against distinct constants in one domain, or tests of distinct single closed tags of one union. Compare keys by value, tags by type. Require the same stable place, allowing only single-use silent copies and predicates with placement permission. The first store of the predicate into its own fresh temporary may carry only that installation. No call, other write, failure, release, flag change, exit, wait or change of pending context may intervene on a miss. Check every possible start. Stop before an unproved suffix and retain it as the default.
 
 Each branch keeps its original yes block. Read its entries and exits from the original Choose, block, starts and answers, including empty blocks. The last no edge enters otherwise. Preserve all arm work and exits. A writer decides whether its equality, labels, breaks and scope rules allow this form. Otherwise it keeps the original branches. It cannot reconstruct this proof from emitted code.
 

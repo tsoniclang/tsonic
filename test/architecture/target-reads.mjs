@@ -174,6 +174,7 @@ allow("program/rows/operands", "Operands");
 allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots base whole");
 allow("program/reads/read-rule", "Placement Original Moment");
 allow("program/reads/construction", "construction Construction Store");
+allow("program/reads/chain", "chain Chain Branch");
 allow("program/reads/guard", "guard LoopGuard");
 allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
@@ -214,6 +215,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["Chain", words("count at otherwise")],
     ["Nesting", words("at via spares")],
     ["Stays", words("body inside holders outline")],
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],

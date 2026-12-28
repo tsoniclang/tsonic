@@ -67,6 +67,7 @@ export const portable = [
     "program/loans/nodes.ts", "program/loans/place.ts", "program/loans/scan.ts", "program/loans/sources.ts", "program/loans/table.ts",
     "program/reads/construction.ts",
     "program/reads/guard.ts",
+    "program/reads/chain.ts",
     "program/loans/positions.ts", "program/rows/made.ts", "program/templates/needs.ts", "program/reads/nesting.ts", "program/reads/pattern.ts", "program/rows/operands.ts", "program/rows/order.ts",
     "program/evaluation/outcomes.ts", "program/rows/outline.ts", "program/types/outside.ts", "program/applications/pending.ts", "program/types/placement.ts", "program/evaluation/prerequisites.ts",
     "program/evaluation/private.ts", "program/rows/program.ts", "program/loans/promises.ts", "program/reads/read-rule.ts", "program/targets/refusal.ts",

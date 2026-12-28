@@ -1,3 +1,4 @@
+import { chain } from "../../../src/program/reads/chain.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
@@ -300,6 +301,29 @@ export function listGroup(program: Program, selected: Selection, uses: StorageUs
 
 export function groupNeeds(uses: StorageUses, group: uint32): StorageNeeds | null {
     return uses.needs(group);
+}
+
+export function chainLength(program: Program, body: uint32, delayed: boolean): uint32 {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    const placement = nesting(code, delayed ? late : ordered);
+    // Follow the written order, independent of the numbering of nested blocks.
+    for (let i: uint32 = 0; i < code.body.root.count; i += 1) {
+        const id = code.body.operation(code.body.root, i);
+        if (!is<Choose>(code.body.row(id).operation)) continue;
+        const found = chain(program, code, placement, id);
+        if (found === null) return 0;
+        let next = id;
+        for (let j: uint32 = 0; j < found.count(); j += 1) {
+            const row = found.at(j);
+            const op = code.body.row(next).operation;
+            if (!is<Choose>(op) || !row.choice.same(next) || !code.reached(row.test)) throw new Error("Wrong test");
+            if (row.body.first !== op.yes.first || row.body.count !== op.yes.count) throw new Error("Wrong arm");
+            if (j + 1 < found.count()) next = code.body.operation(op.no, op.no.count - 1);
+            else if (found.otherwise.first !== op.no.first || found.otherwise.count !== op.no.count) throw new Error("Wrong default");
+        }
+        return found.count();
+    }
+    throw new Error("Missing choice");
 }
 
 export function loopPhase(program: Program, body: uint32, delayed: boolean): string | null {
