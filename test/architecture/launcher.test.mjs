@@ -343,6 +343,12 @@ test("one table sets dependency versions, host filters and selection errors", ()
         const data = JSON.parse(read(join(folder, "package.json")));
         assert.deepEqual(data.optionalDependencies, Object.fromEntries(hosts.map(row => [name + "-" + suffix(row), version])));
         assert.deepEqual(data.dependencies, { "@tsonic/common": version });
+        assert.equal(data.tsonic.target, key);
+        assert.equal(data.tsonic.runtime.package, "@tsonic/common");
+        assert.deepEqual(data.tsonic.runtime.failure, { module: "common:failure", factory: "makeReport" });
+        assert.deepEqual(data.tsonic.runtime.wait, key === "js" ? undefined : {
+            module: "common:executor/wait", open: "open", change: "change", sleep: "sleep", wake: "wake", close: "close"
+        });
     }
     for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
     assert.deepEqual(hosts.map(suffix), ["linux-x64", "darwin-arm64"]);

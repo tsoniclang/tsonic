@@ -273,7 +273,7 @@ export class RuntimeRole implements ImplicitlyCopyable {
             || key === "pointer.view" || key === "pointer.edit"
             || key === "pointer.heapAllocate" || key === "pointer.freeBlock" || key === "pointer.copyPrefix"
             || key === "pointer.read" || key === "pointer.write" || key === "pointer.offset"
-            || key === "gpu.launch" || key === "target.linux" || key === "failure.damaged" || key === "failure.host" || key === "simd.pack" || key === "simd.lanes"
+            || key === "gpu.launch" || key === "target.linux" || key === "failure.damaged" || key === "failure.host" || key === "failure.detail" || key === "simd.pack" || key === "simd.lanes"
             || key === "simd.load" || key === "simd.store" || key === "simd.gather") return new RuntimeRole(key, false);
         return null;
     }

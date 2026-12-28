@@ -410,6 +410,21 @@ export declare function enqueue(q: Stream, g: Size, kernel: (at: Position) => vo
     compile(entry, { native: native.replace("lane: uint32", "lane: int32"), named, refused: ["EXTERNAL02"] });
 });
 
+test("failure detail reads one Error and returns an owned optional nominal value", () => {
+    const native = "export class D {}\nexport declare function inspect(error: Error): D | null;";
+    const entry = 'import { inspect } from "./native.ts"; export function run(e: Error): void { const d = inspect(e); }';
+    const facts = { ...whole, runtime: "failure.detail", reenters: false, inputs: [{ escapes: "no" }] };
+    const named = [{ name: "inspect", id: "inspection", facts }];
+    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "failure.detail");
+    for (const invalid of [native.replace("D | null", "D"), native.replace("D | null", "string | null"),
+        native.replace("error: Error", "error: string")]) {
+        compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
+    }
+    for (const invalid of [{ reenters: true }, { fails: true }]) {
+        compile(entry, { native, named: [{ ...named[0], facts: { ...facts, ...invalid } }], refused: ["EXTERNAL02"] });
+    }
+});
+
 test("typed failure construction distinguishes an absent code from no detail", () => {
     const native = "export declare function raise(kind: uint32 | null, code: int32 | string | null, message: string, place: string): never;";
     const entry = 'import { raise } from "./native.ts"; export function fail(): void { raise(null, null, "test", "origin"); }';

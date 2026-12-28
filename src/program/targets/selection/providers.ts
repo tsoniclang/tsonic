@@ -8,6 +8,19 @@ import type { UseSite } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 
 // LLD 24 §2. A source instance carries its checked signature and effects.
+// Distinct paths to the same checked export denote one function.
+export function runtimeFunction(program: Program, instance: string, module: string, exported: string): InstanceId | null {
+    let found: InstanceId | null = null;
+    for (let i: uint32 = 0; i < program.runtimeFunctions(); i += 1) {
+        const entry = program.runtimeFunction(i);
+        const owner = program.module(entry.root);
+        if (owner.packageInstance !== instance || owner.name !== module || entry.name !== exported) continue;
+        if (found !== null && !found.same(entry.instance)) return null;
+        found = entry.instance;
+    }
+    return found;
+}
+
 class Request {
     readonly source: InstanceId;
     next: uint32 | null;

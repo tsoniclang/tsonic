@@ -43,7 +43,7 @@ export const sources = [
     "program/rows/demand.ts", "program/targets/selection/demand.ts",
     "program/targets/selection/selection.ts",
     "program/targets/selection/providers.ts", "program/targets/selection/cycles.ts",
-    "program/targets/selection/failure.ts",
+    "program/targets/selection/failure.ts", "program/targets/selection/wait.ts",
     "program/targets/selection/storage.ts",
     "program/targets/control/stays.ts",
     "program/targets/control/releases.ts",

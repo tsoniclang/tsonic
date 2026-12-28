@@ -3,12 +3,13 @@ import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing,
     mapModule, nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
+import { WaitNames } from "@public/program";
 import type { WantedRow } from "@public/wanted";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { Findings } from "../output/finding";
 import { Located, Package, locate, withoutEnding } from "../package/files";
-import { Libraries, Meaning, NoMeaning } from "../package/libraries";
+import { Libraries, Meaning, Meant, NoMeaning } from "../package/libraries";
 import { jsonOf, ObjectValue } from "../package/metadata";
 import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
@@ -73,25 +74,35 @@ export class Collecting {
             }
             if (runtime === null) return;
         }
-        const specifier = request.specifier;
+        const main = this.resolve(wrapper, folder, request.specifier, runtime, target);
+        if (main === null) return;
+        request.instance = this.libraries.packages[main.owner].instance;
+        request.module = main.module;
+        if (!request.executor) return;
+        const wait = this.resolve(wrapper, folder, request.waitSpecifier, runtime, target);
+        if (wait !== null) request.waitModule = wait.module;
+    }
+
+    private resolve<T extends Target>(this: mut<Collecting>, wrapper: string, folder: string, specifier: string,
+        runtime: string | null, target: T): Meant | null {
         const meaning = this.libraries.fromFolder(folder, false, specifier, target, this.findings);
-        if (!this.findings.none()) return;
+        if (!this.findings.none()) return null;
         if (meaning === null || is<NoMeaning>(meaning)) {
             const reason = meaning === null ? "No installed library covers this name." : meaning.reason;
             this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
-            return;
+            return null;
         }
         if (runtime !== null && this.libraries.packages[meaning.owner].folder !== runtime) {
             this.findings.add(settingsName, "FILE05", `The runtime of ${wrapper} does not supply ${specifier}.`);
-            return;
+            return null;
         }
         const instance = this.libraries.packages[meaning.owner].instance;
         const module = meaning.module;
-        request.instance = instance;
-        request.module = module;
-        if (this.added.has(`${instance} ${module}`)) return;
-        this.add(meaning.owner, module, meaning.file, target);
-        addProvider(this.project, instance, module);
+        if (!this.added.has(`${instance} ${module}`)) {
+            this.add(meaning.owner, module, meaning.file, target);
+            addProvider(this.project, instance, module);
+        }
+        return move(meaning);
     }
 
     private runtime(this: mut<Collecting>, request: mut<Provider>, folder: string, target: string): string | null {
@@ -112,6 +123,15 @@ export class Collecting {
         const module = failure.text("module");
         const factory = failure.text("factory");
         if (module.isEmpty || factory.isEmpty) throw new Error("Missing failure module or factory.");
+        if (request.executor) {
+            const wait: borrow<ObjectValue | null> = runtime.object("wait");
+            if (wait === null) throw new Error("Missing executor wait provider.");
+            request.waitSpecifier = wait.text("module");
+            const names = new WaitNames(wait.text("open"), wait.text("change"), wait.text("sleep"), wait.text("wake"), wait.text("close"));
+            if (request.waitSpecifier.isEmpty || names.open.isEmpty || names.change.isEmpty || names.sleep.isEmpty
+                || names.wake.isEmpty || names.close.isEmpty) throw new Error("Missing wait module or export.");
+            request.wait = move(names);
+        }
         const installed = installedAt(name, folder);
         if (installed === null) throw new Error(`Cannot find the installed runtime ${name}.`);
         const root = realpathSync(installed);

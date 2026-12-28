@@ -63,6 +63,8 @@ export class Invented<Backend extends Target> implements Target {
         if (system !== null) plan.system(system.text);
         const runtime = own.text("runtime");
         if (runtime !== null) plan.runtime(runtime.text);
+        const executor = own.text("executor");
+        if (executor !== null) plan.executor(executor.text);
         readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
@@ -101,6 +103,7 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
+        if (plan.wait !== null) output.text("wait.txt", "selected");
         const failure: borrow<FailurePlan | null> = plan.failure;
         if (failure !== null) {
             let kinds: string[] = [];

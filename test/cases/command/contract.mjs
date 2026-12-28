@@ -59,9 +59,9 @@ function failureProvider(command, folder) {
         const at = join(folder, "failure-provider");
         const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";
         const provider = { module: "reports:errors", factory: "create" };
-        const manifest = (failure, version = "1.0.0") => JSON.stringify({
+        const manifest = (failure, version = "1.0.0", wait) => JSON.stringify({
             name: "compiler", dependencies: { diagnostics: version },
-            tsonic: { target: "x", runtime: { package: "diagnostics", failure } }
+            tsonic: { target: "x", runtime: { package: "diagnostics", failure, wait } }
         });
         const source = `
             export class Missing implements ImplicitlyCopyable {}
@@ -109,6 +109,57 @@ function failureProvider(command, folder) {
             await write(at, { [second + "/src/errors.ts"]: wrong });
             const result = await command(at, ["check"]);
             assert.equal(result.code, 1, result.errors);
+            assert.match(result.errors, /FILE05/);
+        }
+        const wait = { module: "reports:park", open: "make", change: "set", sleep: "park", wake: "notify", close: "end" };
+        const reader = {
+            runtime: "failure.detail", fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }]
+        };
+        const operations = `
+            import type { Detail } from "./errors";
+            export declare function inspect(error: Error): Detail | null;
+            export function detailOf(error: Error): void { const detail = inspect(error); }
+            export class State implements Copyable {
+                private readonly value: Shared<int32>;
+                constructor() { this.value = new Shared<int32>(0); }
+            }
+            export function make(): State { return new State(); }
+            export function set(s: State, fd: int32, r: uint64, w: uint64): void {}
+            export function park(s: State, ms: int32): uint64[] { return []; }
+            export function notify(s: State): void {}
+            export function end(s: State): void {}
+        `;
+        const file = first + "/package.json", park = second + "/src/park.ts";
+        const settings = { main: "src/main.ts", targets: { x: { runtime: "compiler", executor: "compiler" } } };
+        await write(at, {
+            [second + "/src/errors.ts"]: source,
+            [file]: manifest(provider, undefined, { ...wait, module: "not:requested" })
+        });
+        const ordinary = await command(at, ["check"]);
+        assert.equal(ordinary.code, 0, ordinary.errors);
+        await write(at, {
+            "tsonic.json": JSON.stringify(settings),
+            [file]: manifest(provider, undefined, wait),
+            [second + "/src/park.rules.json"]: JSON.stringify({ inspect: reader }),
+            [park]: operations,
+        });
+        const executor = await command(at, ["build"]);
+        assert.equal(executor.code, 0, executor.errors);
+        assert.equal(await readFile(join(at, "out/x/wait.txt"), "utf8"), "selected");
+        for (const invalid of [undefined, { ...wait, wake: "end" }, { ...wait, sleep: "absent" },
+            { ...wait, module: "other:park" }, { ...wait, close: "" }]) {
+            await write(at, { [file]: manifest(provider, undefined, invalid) });
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, 1, result.errors);
+            assert.match(result.errors, /FILE05/);
+        }
+        await write(at, { [file]: manifest(provider, undefined, wait) });
+        for (const invalid of [operations.replace("fd: int32", "fd: uint32"), operations.replace("uint64[]", "int64[]"),
+            operations.replace("notify(s: State)", "notify(s: owned<State>)"),
+            operations.replace("Detail | null", "State | null")]) {
+            await write(at, { [park]: invalid });
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, 1, result.errors || invalid);
             assert.match(result.errors, /FILE05/);
         }
     });

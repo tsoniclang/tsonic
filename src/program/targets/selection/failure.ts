@@ -1,14 +1,16 @@
 // Part 24 §2. One checked factory and one ordinal space for this build.
+import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { TextIndex } from "../../../base/text/text-index.js";
 import { ordinaryForm } from "../../../core/bodies/function.js";
 import { neverFails } from "../../../core/bodies/verified.js";
-import type { InstanceId } from "../../../core/storage/key.js";
+import type { ExternalKey, InstanceId } from "../../../core/storage/key.js";
 import type { ClassLayout } from "../../../core/storage/layout.js";
 import { type borrow, move, type owned, type uint32 } from "../../../platform/core.js";
 import { kindAbsence, kindBoolean, kindInt32, kindString, kindUnion } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
+import { runtimeFunction } from "./providers.js";
 import { optionalPayload } from "../../types/type-contents.js";
 
 export class FailurePlan {
@@ -84,6 +86,10 @@ function checked(program: Program, id: InstanceId): FailurePlan | null {
         const input = program.input(program.at(signature.inputs, i));
         if (!input.content.read() || !input.type.same(i === 2 ? detail : text)) return null;
     }
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const external = program.external(new Id<ExternalKey>(i));
+        if ((external.rules.effects.runtime ?? "") === "failure.detail" && !external.signature.result.same(detail)) return null;
+    }
     const kinds = kindsOf(program, detail);
     if (kinds === null) return null;
     const count = program.types.alternativeCount(kinds);
@@ -99,14 +105,7 @@ function checked(program: Program, id: InstanceId): FailurePlan | null {
 }
 
 export function failurePlan(program: Program, instance: string, module: string, exported: string): FailurePlan | null {
-    let found: InstanceId | null = null;
-    for (let i: uint32 = 0; i < program.runtimeFunctions(); i += 1) {
-        const entry = program.runtimeFunction(i);
-        const owner = program.module(entry.root);
-        if (owner.packageInstance !== instance || owner.name !== module || entry.name !== exported) continue;
-        if (found !== null && !found.same(entry.instance)) return null;
-        found = entry.instance;
-    }
+    const found = runtimeFunction(program, instance, module, exported);
     if (found === null) return null;
     return checked(program, found);
 }

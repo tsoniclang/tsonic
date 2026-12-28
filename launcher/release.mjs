@@ -25,7 +25,11 @@ export function stageBackend(folder, target, version) {
     mkdirSync(folder);
     for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(import.meta.dirname, name), join(folder, name));
     const dependencies = { "@tsonic/common": version };
-    write(folder, { ...data, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });
+    const runtime = { package: "@tsonic/common", failure: { module: "common:failure", factory: "makeReport" } };
+    if (target !== "js") {
+        runtime.wait = { module: "common:executor/wait", open: "open", change: "change", sleep: "sleep", wake: "wake", close: "close" };
+    }
+    write(folder, { ...data, tsonic: { target, runtime }, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });
 }
 
 // The caller supplies a fresh installation tree with its executable, runtime and notices.

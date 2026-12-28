@@ -1,5 +1,5 @@
 // What is built, and where its parts are.
-import type { FailurePlan } from "@public/program";
+import type { FailurePlan, WaitNames, WaitPlan } from "@public/program";
 import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
@@ -25,6 +25,10 @@ export class Provider {
     readonly runtime: boolean;
     specifier: string;
     factory: string | null;
+    executor: boolean;
+    wait: WaitNames | null;
+    waitSpecifier: string;
+    waitModule: string;
     instance: string;
     module: string;
 
@@ -33,6 +37,10 @@ export class Provider {
         this.runtime = specifier === null;
         this.specifier = specifier ?? "";
         this.factory = null;
+        this.executor = false;
+        this.wait = null;
+        this.waitSpecifier = "";
+        this.waitModule = "";
         this.instance = "";
         this.module = "";
     }
@@ -48,6 +56,7 @@ export class Plan implements Entries {
     entries: Entry[];
     providers: Provider[];
     failure: FailurePlan | null;
+    wait: WaitPlan | null;
     linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
@@ -61,6 +70,7 @@ export class Plan implements Entries {
         this.entries = [];
         this.providers = [];
         this.failure = null;
+        this.wait = null;
         this.linux = null;
         this.strays = [];
         this.natives = new Map<string, string>();
@@ -84,6 +94,13 @@ export class Plan implements Entries {
     runtime(this: mut<Plan>, wrapper: string): void {
         for (const row of this.providers) if (row.runtime && row.wrapper === wrapper) return;
         this.providers.add(new Provider(wrapper, null));
+    }
+
+    executor(this: mut<Plan>, wrapper: string): void {
+        this.runtime(wrapper);
+        for (let i: uint32 = 0; i < this.providers.count; i += 1) {
+            if (this.providers[i].runtime && this.providers[i].wrapper === wrapper) this.providers[i].executor = true;
+        }
     }
 
     provider(this: mut<Plan>, wrapper: string, specifier: string): void {

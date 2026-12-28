@@ -3,7 +3,7 @@ import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
-import { failurePlan, ModuleRow } from "@public/program";
+import { failurePlan, ModuleRow, waitPlan } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
@@ -166,22 +166,35 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         complain(lines.join("\n"));
         return found;
     }
-    for (const provider of plan.providers) {
-        const factory = provider.factory;
-        if (factory === null) continue;
-        const chosen = failurePlan(check.program, provider.instance, provider.module, factory);
-        if (chosen === null || plan.failure !== null) {
-            findings.add(settingsName, "FILE05", `Expected one compatible failure factory at ${provider.specifier}.${factory}.`);
-            return report(findings);
-        }
-        plan.failure = move(chosen);
-    }
+    selectProviders(check.program, plan, findings);
+    if (!findings.none()) return report(findings);
     for (const row of collecting.libraries.packages) {
         plan.natively(row.instance, nativePath(row, "{path}", target.name(), target.ending()));
     }
     if (writes) return finish(target, check.program, plan, collecting, build);
     say(`Checked ${collecting.modules()} modules`);
     return done;
+}
+
+function selectProviders(program: Program, plan: mut<Plan>, findings: mut<Findings>): void {
+    for (const provider of plan.providers) {
+        const factory = provider.factory;
+        if (factory === null) continue;
+        const chosen = failurePlan(program, provider.instance, provider.module, factory);
+        if (chosen === null || plan.failure !== null) {
+            findings.add(settingsName, "FILE05", `Expected one compatible failure factory at ${provider.specifier}.${factory}.`);
+            return;
+        }
+        plan.failure = move(chosen);
+        const names = provider.wait;
+        if (names === null) continue;
+        const wait = waitPlan(program, provider.instance, provider.waitModule, names);
+        if (wait === null) {
+            findings.add(settingsName, "FILE05", `Expected one compatible wait set at ${provider.waitSpecifier}.`);
+            return;
+        }
+        plan.wait = move(wait);
+    }
 }
 
 function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting, build: boolean): int32 {
