@@ -59,7 +59,7 @@ export function changing(body: Body, evidence: Evidence): IdList<TypeRow> {
         const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
         const target = is<Call>(row) ? elementUse(row.target) : null;
         let type: TypeId | null = is<Write>(row) ? body.rows.places.at(row.place).type : null;
-        if (target !== null && target.operation.effect.elements.releases) type = evidence.element(target.type);
+        if (target !== null && target.use.releases) type = evidence.element(target.type);
         if (type !== null && seen.insert(type.position, 0, 0) === null) types.append(type);
     }
     return move(types);

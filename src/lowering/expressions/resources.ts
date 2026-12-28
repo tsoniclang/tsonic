@@ -1,4 +1,5 @@
-import { CharCode, Code8, Code16, FromCode, MachineTarget, ScalarUnit } from "../../core/operations/machine.js";
+import { CharCode, Clear, Code8, Code16, FromCode, Insert, Len, ListAction, type ListActionKind, MachineTarget,
+    Part, PartToChange, Pop, Push, Remove, ReplaceValue, Reserve, Resize, ScalarUnit, SliceAction, Swap } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, Call, type Target } from "../../core/operations/call.js";
 import { Bound, Find, through as inclusive } from "../../core/operations/compute.js";
@@ -6,10 +7,11 @@ import { Choose } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { EntryStep, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
-import { is, type mut } from "../../platform/core.js";
+import { Error, is, type mut } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { kindAbsence, kindBoolean, kindEntry } from "../../types/domains/domains.js";
-import { builtCharacter, builtCharCode, builtCode8, builtCode16, builtFound, builtHas, builtInsert, builtLook } from "../../types/builtins/operations.js";
+import { hasEntries, kindAbsence, kindBoolean, kindEntry } from "../../types/domains/domains.js";
+import { type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtPart, builtPartToChange, builtPop, builtRemove, builtReserve,
+    builtResize, familyList, builtCharacter, builtCharCode, builtCode8, builtCode16, builtFound, builtHas, builtInsert, builtLook } from "../../types/builtins/operations.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
@@ -91,14 +93,34 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
     frame.emit(site, new Bound(index, limit, inclusive, true, false));
 }
 
-function targetOf(call: ResourceCall): Target {
+function listAction(op: BuiltIn): ListActionKind {
+    if (op.same(builtCount)) return new Len();
+    if (op.same(builtExchange)) return new Swap();
+    if (op.same(builtAdd)) return new Push();
+    if (op.same(builtInsert)) return new Insert();
+    if (op.same(builtPop)) return new Pop();
+    if (op.same(builtRemove)) return new Remove();
+    if (op.same(builtClear)) return new Clear();
+    if (op.same(builtResize)) return new Resize();
+    if (op.same(builtReserve)) return new Reserve();
+    throw new Error("Unknown operation of a list");
+}
+
+function targetOf(frame: Frame, call: ResourceCall): Target {
     const op = call.operation;
     if (op.same(builtCharacter)) return new MachineTarget(new ScalarUnit(new FromCode()), call.type, null);
     if (op.same(builtCharCode)) return new MachineTarget(new ScalarUnit(new CharCode()), call.type, null);
     if (op.same(builtCode8)) return new MachineTarget(new ScalarUnit(new Code8()), call.type, null);
     if (op.same(builtCode16)) return new MachineTarget(new ScalarUnit(new Code16()), call.type, null);
     const last = call.input;
-    return new BuiltInTarget(op, call.type, last === null ? null : last.view, call.orders);
+    const view = last === null ? null : last.view;
+    if (op.replaces()) return new MachineTarget(new ReplaceValue(), call.type, view);
+    if (op.same(builtPart)) return new MachineTarget(new SliceAction(new Part()), call.type, null);
+    if (op.same(builtPartToChange)) return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);
+    if (op.family.same(familyList) && !hasEntries(frame.targets.kind(call.type))) {
+        return new MachineTarget(new ListAction(listAction(op), null), call.type, null);
+    }
+    return new BuiltInTarget(op, call.type, view, call.orders);
 }
 
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
@@ -109,6 +131,7 @@ export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceC
     if (run === null) return null;
     const mode = call.operation.effect.lends ? call.operation.inputs.at(0) : ownedPassing;
     const result = resultOfExpression(frame, row.type, mode);
-    frame.emit(new Origin(row.node, roleWritten), new Call(result, targetOf(call), run));
+    const target = targetOf(frame, call);
+    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

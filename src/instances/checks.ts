@@ -1,3 +1,4 @@
+import { ListAction, MachineTarget, Pop, SliceAction } from "../core/operations/machine.js";
 import { invalidOrder } from "./orders.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
@@ -22,7 +23,7 @@ import { kindList } from "../types/domains/domains.js";
 import type { Types } from "../types/formation/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { allowed } from "../types/relations/keys.js";
-import { builtLook, builtPart, builtPartToChange } from "../types/builtins/operations.js";
+import { builtLook, builtPop } from "../types/builtins/operations.js";
 import { partition } from "../types/relations/patterns.js";
 import type { Partition, TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { closed, type InvalidShift, length, Numbers } from "./numbers.js";
@@ -99,10 +100,15 @@ export class Dimensions {
         const op = row.operation;
         if (!is<Call>(op)) return true;
         const called = op.target;
-        if (is<BuiltInTarget>(called)) {
+        if (is<BuiltInTarget>(called)) return this.builtIn(types, map, called, row.origin, reports);
+        if (is<MachineTarget>(called)) {
             const operation = called.operation;
-            if (!this.builtIn(types, map, called, row.origin, reports)) return false;
-            if (!operation.same(builtPart) && !operation.same(builtPartToChange)) return true;
+            if (is<ListAction>(operation) && is<Pop>(operation.action) && types.open(called.type)
+                && !allowed(types, builtPop, map.type(called.type))) {
+                reports.report(this.sites.lacking(row.origin));
+                return false;
+            }
+            if (!is<SliceAction>(operation)) return true;
             // Input zero is the receiver. The other inputs are the ends of the slice.
             const size = numbers.extent(types, map, op);
             for (let i: uint32 = 1; i < op.inputs.count; i += 1) {

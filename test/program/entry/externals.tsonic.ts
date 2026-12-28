@@ -1,6 +1,8 @@
+import { Split } from "../../../src/core/operations/split.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Call } from "../../../src/core/operations/call.js";
-import { CharCode, Code8, Code16, ErrorAction, FromCode, MachineTarget, NativeError, ScalarUnit } from "../../../src/core/operations/machine.js";
+import { CharCode, Code8, Code16, ErrorAction, FromCode, MachineTarget, NativeError, ScalarUnit, Append, AppendOwned,
+    Clear, Insert, Len, ListAction, Part, Pop, Push, Remove, ReplaceValue, Reserve, Resize, SliceAction, Swap } from "../../../src/core/operations/machine.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import type { BodyRows } from "../../../src/core/bodies/body.js";
 import { Suppliers } from "../../../src/program/targets/suppliers.js";
@@ -27,12 +29,29 @@ import type { External } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { textOfType } from "../../../src/program/types/type-text.js";
 
+function listStep(step: ListAction): string {
+    const action = step.action;
+    if (is<Len>(action)) return "Len";
+    if (is<Push>(action)) return "Push";
+    if (is<Pop>(action)) return "Pop";
+    if (is<Insert>(action)) return "Insert";
+    if (is<Append>(action)) return "Append";
+    if (is<AppendOwned>(action)) return "AppendOwned";
+    if (is<Remove>(action)) return "Remove";
+    if (is<Swap>(action)) return "Swap";
+    if (is<Clear>(action)) return "Clear";
+    if (is<Resize>(action)) return "Resize";
+    if (is<Reserve>(action)) return "Reserve";
+    throw new Error("Unknown list action");
+}
+
 export function machineSteps(program: Program): string {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     let result = createText();
     for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = code.body.rows.operations.at(id).operation;
+        if (is<Split>(op)) appendText(result, "Split");
         if (!is<Call>(op) || !is<MachineTarget>(op.target)) continue;
         const action = op.target.operation;
         if (is<ScalarUnit>(action)) {
@@ -41,6 +60,9 @@ export function machineSteps(program: Program): string {
             if (is<Code8>(action.action)) appendText(result, "Code8");
             if (is<Code16>(action.action)) appendText(result, "Code16");
         }
+        if (is<ReplaceValue>(action)) appendText(result, "ReplaceValue");
+        if (is<ListAction>(action)) appendText(result, listStep(action));
+        if (is<SliceAction>(action)) appendText(result, is<Part>(action.action) ? "Part" : "PartToChange");
         if (is<ErrorAction>(action)) appendText(result, (is<NativeError>(action.action) ? "NativeError" : "Error"));
         if (code.fails(id)) appendText(result, "!");
     }

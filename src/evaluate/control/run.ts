@@ -28,7 +28,7 @@ import { Atomic, type MachineOp, Interior, ListAction, MachineTarget, ReplaceVal
 import { atomic } from "../operations/atomics.js";
 import { interior } from "../operations/interior.js";
 import { storage } from "../operations/storage.js";
-import { ListCall, memberAction } from "../operations/lists.js";
+import { ListCall } from "../operations/lists.js";
 import { scalarUnit, TextCall } from "../operations/texts.js";
 import { Instruction, otherMember } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
@@ -160,20 +160,12 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
             else fail(machine, source, account, id, fault);
             return null;
         }
-        // Maps and sets share count, clear and reserve with lists. Replacing a place works on every type.
+        // Maps and sets share count, clear and reserve with lists.
         if (family.same(familyMap) || (family.same(familyList) && hasEntries(source.types().kind(target.type)))) {
             if (new MapCall(code, operation, target, id).run(machine, source, account)) machine.advance(source);
             return null;
         }
-        if (target.operation.replaces()) {
-            replace(machine, source, account, code, operation);
-            machine.advance(source);
-            return null;
-        }
-        if (!family.same(familyList)) return call(machine, source, account, code, operation);
-        const site = new Instruction(code, id, operation, target.type);
-        list(machine, source, account, site, memberAction(target.operation));
-        return null;
+        return call(machine, source, account, code, operation);
     }
     if (is<Scope>(operation) || is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)
         || is<Leave>(operation)) {

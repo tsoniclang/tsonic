@@ -58,8 +58,8 @@ allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
 allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtErrorText
-    builtWeaken builtUpgrade builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtLock builtCount builtAdd builtInsert builtAppend
-    builtAppendOwned builtPop builtRemove builtExchange builtClear builtReserve builtResize appends builtPart
+    builtWeaken builtUpgrade builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtLock builtCount builtAdd builtInsert
+    builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
     builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
     builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount
     builtCharacterCount builtCompare builtContains builtStartsWith builtEndsWith builtSplit builtReplaceAll

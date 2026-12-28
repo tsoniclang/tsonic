@@ -145,7 +145,7 @@ function property(operation: BuiltIn, result: Result): Offer { return new Offer(
 function either(form: Form, other: Form, result: Result): Offer { return new Offer(form, other, null, false, result); }
 
 function ofList(name: string): Offer | null {
-    if (name === "add") return method(builtAdd, element, nothing);
+    if (name === "push") return method(builtAdd, element, nothing);
     if (name === "insert") return method(builtInsert, inserting, nothing);
     if (name === "pop") return method(builtPop, none, new Result(shapeInside, true));
     if (name === "remove") return method(builtRemove, number, new Result(shapeInside, false));
@@ -159,9 +159,9 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
     if (name === "slice") return method(builtPart, new Takes(1, shapeCount, shapeCount), new Result(shapeSlice, false));
     if (name === "split") return method(builtHalves, number, new Result(shapeSlice, false));
-    if (name === "exchange") return method(builtExchange, new Takes(2, shapeCount, shapeCount), nothing);
+    if (name === "swap") return method(builtExchange, new Takes(2, shapeCount, shapeCount), nothing);
+    if (name === "len") return method(builtCount, none, count);
     if (!lengthVaries(kind)) return null;
-    if (name === "count") return property(builtCount, count);
     const element = types.argument(type, 0);
     if (name === "join" && types.kind(element).same(kindString)) return method(builtJoin, texts, text);
     return kind.same(kindList) ? ofList(name) : null;
@@ -295,7 +295,7 @@ export function offered(types: Types, type: TypeId, name: string): Offer | null 
 // Whether an array would have the operation if it were a list.
 export function needsList(types: Types, type: TypeId, name: string): boolean {
     if (!types.kind(type).same(kindArray)) return false;
-    return name === "count" || (name === "join" && types.kind(types.argument(type, 0)).same(kindString)) || ofList(name) !== null;
+    return (name === "join" && types.kind(types.argument(type, 0)).same(kindString)) || ofList(name) !== null;
 }
 
 // The member behind the name of a type, such as `int32.parse`.

@@ -1,3 +1,4 @@
+import { Len, ListAction, MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { fits } from "../../base/order/range.js";
@@ -15,7 +16,7 @@ import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, SharedStep, ty
     type Place, type PlaceId, stepType, TargetStep, type Taken } from "../../core/storage/place.js";
 import type { Slot, SlotId } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
-import { builtCount, builtFound } from "../../types/builtins/operations.js";
+import { builtFound } from "../../types/builtins/operations.js";
 import { hasEntries, kindArray, kindEntry, kindGuard, kindIndex, kindMap, kindShared, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
 import { relationLess } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -82,7 +83,7 @@ class ProjectionChecks implements InputSink {
         const op = this.body.row(source).operation;
         if (!is<Call>(op) || op.inputs.count !== 1) return false;
         const target = op.target;
-        if (!is<BuiltInTarget>(target) || !target.operation.same(builtCount)) return false;
+        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation) || !is<Len>(target.operation.action)) return false;
         const receiver = this.body.taken(this.body.at(op.inputs, 0));
         if (!is<Id<Slot>>(receiver)) return false;
         const loan = this.fillers.loan(receiver);

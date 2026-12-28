@@ -32,8 +32,8 @@ import type { Node } from "../../../src/syntax/nodes/node.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { ReplayDuties } from "../../../src/verify/checks/occupancy.js";
 import { validShortening } from "../../../src/verify/checks/evidence.js";
-import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
-import { builtClear } from "../../../src/types/builtins/operations.js";
+import { Call } from "../../../src/core/operations/call.js";
+import { Clear, ListAction, MachineTarget } from "../../../src/core/operations/machine.js";
 
 function start(f: mut<Facts>, site: Site, route: Route): Id<Start> {
     const id = f.starts.add(new Start(site, null, null));
@@ -137,7 +137,7 @@ export function shortening(change: string): boolean {
     const slot = rows.slots.add(new Slot(new InputSlot(0), type, ownedPassing, null, scope));
     const other = rows.slots.add(new Slot(new InputSlot(1), type, ownedPassing, null, scope));
     const value = rows.taken.add(slot);
-    const call = new Call(null, new BuiltInTarget(builtClear, type, null, null), rows.pool.single(value));
+    const call = new Call(null, new MachineTarget(new ListAction(new Clear(), null), type, null), rows.pool.single(value));
     const row = new OperationRow(new Origin(new Id<Node>(0), roleWritten), call);
     const id = rows.operations.add(row);
     const second = rows.operations.add(row);

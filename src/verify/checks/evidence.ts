@@ -66,7 +66,7 @@ export function validShortening(code: Verified, id: OperationId, first: ActionId
     const op = code.body.row(id).operation;
     if (!is<Call>(op) || first === null || op.inputs.count === 0) return false;
     const target = elementUse(op.target);
-    if (target === null || !target.operation.effect.elements.releases) return false;
+    if (target === null || !target.use.releases) return false;
     const work = code.action(first).work;
     if (!is<EndRemaining>(work)) return false;
     const parts = code.remaining(work.parts);

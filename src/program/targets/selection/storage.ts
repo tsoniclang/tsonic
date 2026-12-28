@@ -4,7 +4,7 @@ import { Graph } from "../../../base/order/graph.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { usePut, type Verified } from "../../../core/bodies/verified.js";
 import { ArrayBuild, ArrayFill } from "../../../core/operations/build.js";
-import { BuiltInTarget, Call } from "../../../core/operations/call.js";
+import { Call } from "../../../core/operations/call.js";
 import { Advance, Element } from "../../../core/operations/control.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
@@ -13,7 +13,8 @@ import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from ".
 import { CaptureSlot, InputSlot, isLocal, isLoop, isResult, isTemporary, type Slot } from "../../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, invalidRange, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
-import { appends, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "../../../types/builtins/operations.js";
+import { Append, AppendOwned, Clear, Insert, Len, ListAction, MachineTarget, Part, Pop, Push,
+    Remove, Reserve, Resize, SliceAction, Swap } from "../../../core/operations/machine.js";
 import { kindList } from "../../../types/domains/domains.js";
 import type { LoanFlow } from "../../loans/flow.js";
 import type { LoanNodes } from "../../loans/nodes.js";
@@ -136,15 +137,16 @@ class Groups {
     }
 }
 
-function receiver(target: BuiltInTarget): uint32 {
+function receiver(target: MachineTarget): uint32 {
     const op = target.operation;
-    if (op.same(builtCount) || op.same(builtExchange)) return 0;
-    if (op.same(builtPart)) return readProjection;
-    if (op.same(builtPartToChange)) return changeProjection;
-    if (op.same(builtReserve)) return capacity;
-    if (op.same(builtAdd) || op.same(builtInsert)) return lengthChange;
-    if (appends(op)) return lengthChange | capacity;
-    if (op.same(builtPop) || op.same(builtRemove) || op.same(builtClear) || op.same(builtResize)) return lengthChange | removal;
+    if (is<SliceAction>(op)) return is<Part>(op.action) ? readProjection : changeProjection;
+    if (!is<ListAction>(op)) return unknown;
+    const action = op.action;
+    if (is<Len | Swap>(action)) return 0;
+    if (is<Reserve>(action)) return capacity;
+    if (is<Push | Insert>(action)) return lengthChange;
+    if (is<Append | AppendOwned>(action)) return lengthChange | capacity;
+    if (is<Pop | Remove | Clear | Resize>(action)) return lengthChange | removal;
     return unknown;
 }
 
@@ -206,7 +208,7 @@ class Lists {
             const value = body.taken(body.at(call.inputs, i));
             const actual = this.node(value);
             if (actual === null) continue;
-            if (is<BuiltInTarget>(target) && i === 0) groups.mark(actual, receiver(target));
+            if (is<MachineTarget>(target) && i === 0) groups.mark(actual, receiver(target));
             else if (is<Id<InstanceKey>>(target)) {
                 const called = this.selected.bodies.instance(target);
                 const form = this.selected.bodies.form(this.program, called);

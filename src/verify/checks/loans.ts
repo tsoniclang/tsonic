@@ -5,8 +5,8 @@ import type { Body } from "../../core/bodies/body.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { ordinaryForm } from "../../core/bodies/function.js";
 import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
-import { type BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
-import { appends, builtClear } from "../../types/builtins/operations.js";
+import { Call, type ElementAccess, elementUse } from "../../core/operations/call.js";
+import { MachineTarget, ReplaceValue } from "../../core/operations/machine.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Background, Start, Yield } from "../../core/operations/control.js";
 import type { Edge } from "../../core/bodies/edge.js";
@@ -218,7 +218,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         callLoans(this.ledger, held, row, this.moved);
         const use = elementUse(row.target);
         if (use !== null) this.elements(held, row, use, operation);
-        else if (is<BuiltInTarget>(row.target) && row.target.operation.replaces()) this.replace(held, row, operation);
+        else if (is<MachineTarget>(row.target) && is<ReplaceValue>(row.target.operation)) this.replace(held, row, operation);
     }
 
     // Exactly the loans of the old value go to the result, and exactly those of the new one into the place.
@@ -244,21 +244,21 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         while (rowCount(this.moved) !== 0) popRow(this.moved);
     }
 
-    private elements(this: mut<Loans>, held: mut<Lending>, row: Call, target: BuiltInTarget, operation: OperationId): void {
+    private elements(this: mut<Loans>, held: mut<Lending>, row: Call, target: ElementAccess, operation: OperationId): void {
         const list = inputOf(this.body, row, 0);
         const type = this.ledger.evidence.inside(target.type);
         if (!is<Id<Slot>>(list) || type === null) throw new Error("Expected the loan of a list");
         const reach = this.ledger.elements(held, list, type);
-        const use = target.operation.effect.elements;
+        const use = target.use;
         if (use.releases) this.discard(held, reach, operation);
         // Clear installs an empty container. Installation replaces loans only for one exact destination.
-        if (target.operation.same(builtClear)) appendRow(this.targets, this.ledger.behind(held, list));
+        if (target.clears) appendRow(this.targets, this.ledger.behind(held, list));
         if (use.takes || use.mixes) this.gather(held, reach);
         if (!use.adds && !use.mixes) return;
         if (use.takes) this.handOut();
         const value = inputOf(this.body, row, row.inputs.count - 1);
         if (use.adds && is<Id<Slot>>(value)) {
-            const source = appends(target.operation) ? this.ledger.elements(held, value, type) : this.ledger.behind(held, value);
+            const source = target.spreads ? this.ledger.elements(held, value, type) : this.ledger.behind(held, value);
             this.gather(held, source);
             if (this.refused) return;
             this.admit(reach, value, operation);

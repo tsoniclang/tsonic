@@ -46,6 +46,47 @@ test("the checked body publishes closed scalar and error actions with their own 
     ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps);
 });
 
+test("checked list calls, slice rights and whole replacement reach the writer", () => {
+    for (const [source, steps] of [
+        ["(x:mut<int32[]>):uint32{x.push(1); x.reserve(2); x.resize(3, 2); x.swap(0,1); x.clear(); return x.len();}", "PushReserveResizeSwap!ClearLen"],
+        ["(x:mut<int32[]>):int32{x.insert(0, 7); return x.remove(0);}", "LenInsertRemove!"],
+        ["(x:mut<int32[]>):int32|null{return x.pop();}", "Pop"],
+        ["(x:int32[]):uint32{return x.slice(1,2).len();}", "Part!Len"],
+        ["(x:mut<int32[]>):void{let y:mut<Slice<int32>>=x.slice(1); y.swap(0,1);}", "PartToChange!Swap!"],
+        ["(x:mut<int32[]>):void{let [left,right]:mut<Slice<int32>>=x.split(x.len()/2);left[0]=right[0];}", "LenSplitLenLen"],
+        ["(x:int32[]):int32[]{return [...x, 3];}", "PartAppendPush"],
+        ["():int32[]{let x:int32[]=[1];return [...move(x), 3];}", "AppendOwnedPush"],
+        ["(x:int32[3]):uint32{return x.len();}", "Len"],
+    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps, source);
+    const text = 'import { replace } from "lang:storage"; export function run(x:mut<int32>):int32{return replace(x, 7);}';
+    assert.equal(api.machineSteps(accepted(text, null)), "ReplaceValue");
+});
+
+test("superseded member spellings are absent on lists", () => {
+    for (const body of ["xs.add(1);", "xs.exchange(0,1);", "const size=xs.count;"]) {
+        const result = check("export function run(xs:mut<int32[]>):void{" + body + "}");
+        assert.equal(result.issue, null);
+        assert.equal(result.limit, null);
+        assert.ok(result.diagnostics.length > 0 && result.program === null, body);
+    }
+});
+
+test("list changes evaluate once and preserve the list on a failed swap", () => {
+    accepted(`
+        function run():int32 {
+            let xs:int32[]=[10,20];
+            xs.push(30);
+            xs.insert(0, 5);
+            xs.swap(0, 1);
+            try { xs.swap(1, xs.len()); } catch (e) { return xs.remove(1); }
+            return 0;
+        }
+        function check():boolean { if(run()!==5) throw new Error("contents"); return true; }
+        const ok=check();
+        export function answer():boolean { return ok; }
+    `, null);
+});
+
 function refused(text, code, marked, member) {
     const result = check(text);
     assert.equal(result.issue, null);

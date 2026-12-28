@@ -1,9 +1,8 @@
 import { Id } from "../../base/identity/id.js";
 import type { Call } from "../../core/operations/call.js";
-import { Append, AppendOwned, Clear, Insert, Len, ListAction, type ListActionKind, Part, Pop, Push, Remove, Reserve, Resize, SliceAction,
+import { Append, AppendOwned, Clear, Insert, Len, type ListAction, type ListActionKind, Pop, Push, Remove, Reserve, Resize, SliceAction,
     Swap } from "../../core/operations/machine.js";
 import type { InstanceId } from "../../core/storage/key.js";
-import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize } from "../../types/builtins/operations.js";
 import { AggregateConstant, FilledConstant } from "../../core/storage/constant.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -49,23 +48,6 @@ export function countAt(machine: Machine, source: Source, place: Location): uint
     if (is<FilledConstant>(constant)) return source.types().size(source.types().extent(constant.type)) ?? 0;
     if (!is<AggregateConstant>(constant)) throw new Error("Expected a constant list");
     return constant.components.count;
-}
-
-// Normalize the remaining member producer at its boundary.
-export function memberAction(operation: BuiltIn): ListAction | SliceAction {
-    if (operation.effect.lends) return new SliceAction(new Part());
-    if (operation.same(builtExchange)) return new ListAction(new Swap(), null);
-    if (operation.same(builtCount)) return new ListAction(new Len(), null);
-    if (operation.same(builtAdd)) return new ListAction(new Push(), null);
-    if (operation.same(builtAppendOwned)) return new ListAction(new AppendOwned(), null);
-    if (appends(operation)) return new ListAction(new Append(), null);
-    if (operation.same(builtInsert)) return new ListAction(new Insert(), null);
-    if (operation.same(builtPop)) return new ListAction(new Pop(), null);
-    if (operation.same(builtRemove)) return new ListAction(new Remove(), null);
-    if (operation.same(builtClear)) return new ListAction(new Clear(), null);
-    if (operation.same(builtResize)) return new ListAction(new Resize(), null);
-    if (operation.same(builtReserve)) return new ListAction(new Reserve(), null);
-    throw new Error("Unknown operation of a list");
 }
 
 // One operation of a list. It is complete afterwards, except if elements have to be released first.

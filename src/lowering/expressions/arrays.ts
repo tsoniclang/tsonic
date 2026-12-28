@@ -1,8 +1,8 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { builtAdd, builtAppend, builtAppendOwned, builtCount } from "../../types/builtins/operations.js";
+import { Call } from "../../core/operations/call.js";
+import { Append, AppendOwned, Len, ListAction, type ListActionKind, MachineTarget, Push } from "../../core/operations/machine.js";
 import { below, Bound, Compare, Convert, Find } from "../../core/operations/compute.js";
 import { StaticConstant } from "../../core/storage/constant.js";
 import { Choose } from "../../core/operations/control.js";
@@ -51,7 +51,7 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const domain = frame.targets.primitive(kindUInt32);
     const count = frame.temporary(domain);
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(builtCount, type, null, null), taken));
+    frame.emit(new Origin(node, roleWritten), new Call(count, new MachineTarget(new ListAction(new Len(), null), type, null), taken));
     return count;
 }
 
@@ -116,16 +116,16 @@ export class Fill implements ImplicitlyCopyable {
         let inputs = new IdList<Taken>();
         inputs.append(frame.builder.rows.taken.add(held));
         const source = part.meaning;
-        let operation = builtAdd;
+        let operation: ListActionKind = new Push();
         if (is<ListSource>(source)) {
             const lent = frame.targets.kind(rows.expressions.at(source.list).type).same(kindSlice);
-            operation = lent ? builtAppend : builtAppendOwned;
+            operation = lent ? new Append() : new AppendOwned();
             const room = unsigned(frame, this.count);
             inputs.append(frame.builder.rows.taken.add(room));
         }
         inputs.append(frame.builder.rows.taken.add(value));
         const taken = frame.builder.rows.pool.run(inputs);
-        frame.emit(new Origin(part.node, roleWritten), new Call(null, new BuiltInTarget(operation, row.type, null, null), taken));
+        frame.emit(new Origin(part.node, roleWritten), new Call(null, new MachineTarget(new ListAction(operation, null), row.type, null), taken));
         return target;
     }
 }

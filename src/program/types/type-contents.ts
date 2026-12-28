@@ -395,7 +395,7 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
 // The call itself releases these values, even when it only borrows the collection.
 export function releasedElement(types: Types, call: Call): TypeId | null {
     const target = elementUse(call.target);
-    if (target === null || !target.operation.effect.elements.releases) return null;
+    if (target === null || !target.use.releases) return null;
     const at = insideAt(types.kind(target.type));
     return at === null ? null : types.argument(target.type, at);
 }

@@ -335,7 +335,7 @@ export class Publication {
         const op = this.records.body.row(id).operation;
         if (!is<Call>(op)) throw new Error("Shorten without a call");
         const target = elementUse(op.target);
-        if (target === null || !target.operation.effect.elements.releases) throw new Error("No range to end");
+        if (target === null || !target.use.releases) throw new Error("No range to end");
         const type = this.records.evidence.element(target.type);
         const slot = this.records.body.taken(this.records.body.at(op.inputs, 0));
         if (!is<Id<Slot>>(slot)) throw new Error("No collection for a shortening");

@@ -13,7 +13,7 @@ import { Facts, OperationFacts, Outcome, type Use, Verified, writtenFailurePossi
 import { BlockWalk, type Occurrence } from "../../../src/core/bodies/walk.js";
 import { Breaking, Continuing, Normal, NoSuchOutcome, Raising, type Reason, Returning, Value,
     Void } from "../../../src/core/bodies/ways.js";
-import { Clear, End, ListAction, MachineTarget, Resize, Storage } from "../../../src/core/operations/machine.js";
+import { End, MachineTarget, Storage } from "../../../src/core/operations/machine.js";
 import { Call, elementUse } from "../../../src/core/operations/call.js";
 import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../src/core/operations/operation.js";
@@ -294,14 +294,11 @@ class Fixture {
     }
 
     private shorten(this: mut<Fixture>, here: Visit, id: OperationId, op: Call): void {
-        if (is<MachineTarget>(op.target)) {
+        const target = elementUse(op.target);
+        if (target === null || !target.use.releases) {
+            if (!is<MachineTarget>(op.target)) return;
             const action = op.target.operation;
-            if (is<ListAction>(action)) {
-                if (!is<Resize | Clear>(action.action)) return;
-            } else if (!is<Storage>(action) || !is<End>(action.action)) return;
-        } else {
-            const target = elementUse(op.target);
-            if (target === null || !target.operation.effect.elements.releases) return;
+            if (!is<Storage>(action) || !is<End>(action.action)) return;
         }
         const source = this.body.taken(this.body.at(op.inputs, 0));
         if (!is<Id<Slot>>(source)) throw new Error("No collection for the range");

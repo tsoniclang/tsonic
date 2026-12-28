@@ -95,7 +95,7 @@ export class PlacePart implements ImplicitlyCopyable {
             const refined = refine(context, rows, element, reports);
             return noteFunction(context, rows, refined);
         }
-        const offer = offered(context.headers.types(), source.type, "count");
+        const offer = offered(context.headers.types(), source.type, "len");
         if (offer === null) throw new Error("A list without a count");
         const type = context.headers.types().argument(source.type, 0);
         const access = new Rights(source.node, ownedPassing, rights(context, rows, source).writable, false);

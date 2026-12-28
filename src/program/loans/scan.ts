@@ -1,8 +1,9 @@
+import { Len, ListAction, MachineTarget, ReplaceValue, SliceAction } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type ArrayBuild, type ArrayFill, type Begin, ClosureBuild, type Complete, InterfaceBuild, type Join, type Quoted, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../core/operations/call.js";
+import { BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import { type Arithmetic, type Bound, Compare, type Convert, type Find, type Not, type OpenCompute, type Test, type Unary } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant } from "../../core/storage/constant.js";
 import type { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
@@ -113,24 +114,28 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
         }
     }
     const target = call.target;
-    if (!is<BuiltInTarget>(target) || call.inputs.count === 0) return;
+    if (!is<BuiltInTarget | MachineTarget>(target) || call.inputs.count === 0) return;
     const first = at.taken(call, 0);
     const list = at.loan(first);
     if (list === null) return;
-    if (target.operation.effect.lends) {
+    if (is<MachineTarget>(target) && is<SliceAction>(target.operation)) {
         // A part of a list, an array or another part.
         const part = result === null ? null : at.loan(result);
         if (part !== null) table.part(list, part, grows(at.program.types.kind(at.type(first))));
         return;
     }
-    if (!target.operation.inputs.at(0).mutable()) return;
-    if (target.operation.replaces()) {
-        table.replaced.replace(list, 1);
-        return;
-    }
+    if (is<MachineTarget>(target)) {
+        const action = target.operation;
+        if (is<ReplaceValue>(action)) {
+            table.replaced.replace(list, 1);
+            return;
+        }
+        if (!is<ListAction>(action) || is<Len>(action.action)) return;
+    } else if (!target.operation.inputs.at(0).mutable()) return;
     table.changed.replace(list, 1);
     // Elements that go away are released in their place.
-    if (target.operation.effect.elements.releases) table.same(list, at.nodes.released(target.type));
+    const access = elementUse(target);
+    if (access !== null && access.use.releases) table.same(list, at.nodes.released(access.type));
 }
 
 // Each half is a part of the source.

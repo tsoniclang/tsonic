@@ -1,3 +1,4 @@
+import { cloneOf, MachineTarget } from "../../../src/core/operations/machine.js";
 // A search from the one entry that was called. Selection also includes bodies needed to build tables and function
 // values. Only a call or release can visit one of those bodies here.
 import { Id } from "../../../src/base/identity/id.js";
@@ -57,10 +58,13 @@ class Calls {
         else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
             if (type !== null) this.graph.connect(body, this.nodes.requirement(program.rows.requirementAt(type, target.position)));
-        } else if (is<BuiltInTarget>(target)) {
+        } else if (is<BuiltInTarget | MachineTarget>(target)) {
             const elements = elementUse(target);
-            if (elements !== null && elements.operation.effect.elements.releases) this.graph.connect(body, this.nodes.release(elements.type));
-            if (target.operation.effect.calls) {
+            if (elements !== null && elements.use.releases) this.graph.connect(body, this.nodes.release(elements.type));
+            if (is<MachineTarget>(target)) {
+                const clone = cloneOf(target.operation);
+                if (clone !== null) this.graph.connect(body, clone.position);
+            } else if (target.operation.effect.calls) {
                 const last = rows.taken.at(rows.pool.at(call.inputs, call.inputs.count - 1));
                 this.value(body, valueType(program, rows, last));
             }

@@ -26,9 +26,9 @@ function appendIndexed(text: mut<TextPieces>): void {
     appendText(text, "}\n");
     appendText(text, "function countOfArray<T, N extends comptime<uint32>>(source: T[N]): uint32 { return N; }\n");
     appendText(text, "function atOfArray<T, N extends comptime<uint32>>(source: T[N], position: uint32): borrow<T, source> { return source[position]; }\n");
-    appendText(text, "function countOfList<T>(source: T[]): uint32 { return source.count; }\n");
+    appendText(text, "function countOfList<T>(source: T[]): uint32 { return source.len(); }\n");
     appendText(text, "function atOfList<T>(source: T[], position: uint32): borrow<T, source> { return source[position]; }\n");
-    appendText(text, "function countOfSlice<T>(source: Slice<T>): uint32 { return source.count; }\n");
+    appendText(text, "function countOfSlice<T>(source: Slice<T>): uint32 { return source.len(); }\n");
     appendText(text, "function atOfSlice<T>(source: Slice<T>, position: uint32): borrow<T, source> { return source[position]; }\n");
 }
 

@@ -1,4 +1,4 @@
-import { MachineTarget } from "../../core/operations/machine.js";
+import { Len, ListAction, MachineTarget, ReplaceValue, SliceAction, Swap } from "../../core/operations/machine.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
@@ -20,8 +20,6 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
-import { builtCount, builtExchange, builtHalves, builtHalvesToChange, builtPart, builtPartToChange,
-    builtReplaceValue } from "../../types/builtins/operations.js";
 import { kindArray, kindCallable, kindSlice, kindString } from "../../types/domains/domains.js";
 import { FeatureTest, KernelPlan } from "../rows/kernel-checks.js";
 import { Operands } from "../rows/operands.js";
@@ -65,14 +63,12 @@ function permitted(program: Program, operation: Operation): boolean {
     if (!is<Call>(operation)) return true;
     const target = operation.target;
     if (is<SlotTarget>(target)) return false;
-    if (is<MachineTarget>(target)) return false;
-    if (!is<BuiltInTarget>(target)) return true;
+    if (!is<MachineTarget>(target)) return !is<BuiltInTarget>(target);
     const action = target.operation;
-    if (action.same(builtReplaceValue)) return true;
+    if (is<ReplaceValue>(action)) return true;
     const kind = program.types.kind(target.type);
     if (!kind.same(kindArray) && !kind.same(kindSlice)) return false;
-    return action.same(builtCount) || action.same(builtExchange) || action.same(builtHalves) || action.same(builtHalvesToChange)
-        || action.same(builtPart) || action.same(builtPartToChange);
+    return is<SliceAction>(action) || (is<ListAction>(action) && is<Len | Swap>(action.action));
 }
 
 // The calls in a body use that body's static bindings. The storage path and feature guard also depend on its caller.

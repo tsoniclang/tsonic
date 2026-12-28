@@ -367,7 +367,7 @@ test("the places in the source of the language are right, also if a file for all
 export function add(all: Indexed<int32>): int32 { let sum = 0; for (let i: uint32 = 0; i < all.count(); i += 1) sum += all.at(i); return sum; }
 export function run(): int32 { const list: int32[] = [1, 2]; const fixed: int32[2] = [3, 4]; return add(list) + add(fixed); }`;
     const alone = [...api.languagePlaces(compile({ "entry.ts": entry }))];
-    for (const text of ["source.count", "source[position]", "return N;"]) assert.ok(alone.includes(text), `${text} in ${alone}`);
+    for (const text of ["source.len()", "source[position]", "return N;"]) assert.ok(alone.includes(text), `${text} in ${alone}`);
     const target = "export function f(): int32 { return 1; }", all = `export function f(): int32 { return 2; } ${"// a longer file\n".repeat(20)}`;
     const files = { "entry.ts": entry, "p.t.ts": target };
     assert.deepEqual([...api.languagePlaces(compile(files, ["entry.ts", "p.t.ts"], { "p.ts": all }))], alone);

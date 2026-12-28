@@ -1,6 +1,7 @@
-import type { MachineTarget } from "./machine.js";
+import { Append, AppendOwned, Clear, Insert, ListAction, MachineTarget, Pop, Push, Remove, Resize, Swap } from "./machine.js";
 import { AtomicOrders, PendingOrders, type OrderChoice } from "../../types/builtins/orders.js";
-import type { BuiltIn } from "../../types/builtins/operations.js";
+import { addElements, type BuiltIn, builtClear, clearElements, type ElementUse, popElement, removeElement,
+    resizeElements, swapElements } from "../../types/builtins/operations.js";
 import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
@@ -124,9 +125,38 @@ export class Call implements ImplicitlyCopyable {
     }
 }
 
-// The operation, if it does something with the elements of a list, or of an array or a slice. Its first input is their loan.
-export function elementUse(target: Target): BuiltInTarget | null {
+// The element effects and the source or destination affected as a whole.
+export class ElementAccess implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly use: ElementUse;
+    readonly clears: boolean;
+    readonly spreads: boolean;
+
+    constructor(type: TypeId, use: ElementUse, clears: boolean, spreads: boolean) {
+        this.type = type;
+        this.use = use;
+        this.clears = clears;
+        this.spreads = spreads;
+    }
+}
+
+export function elementUse(target: Target): ElementAccess | null {
+    if (is<MachineTarget>(target)) {
+        const op = target.operation;
+        if (!is<ListAction>(op)) return null;
+        const action = op.action;
+        const type = target.type;
+        if (is<Push | Insert>(action)) return new ElementAccess(type, addElements, false, false);
+        if (is<Append | AppendOwned>(action)) return new ElementAccess(type, addElements, false, true);
+        if (is<Pop>(action)) return new ElementAccess(type, popElement, false, false);
+        if (is<Remove>(action)) return new ElementAccess(type, removeElement, false, false);
+        if (is<Swap>(action)) return new ElementAccess(type, swapElements, false, false);
+        if (is<Clear>(action)) return new ElementAccess(type, clearElements, true, false);
+        if (is<Resize>(action)) return new ElementAccess(type, resizeElements, false, false);
+        return null;
+    }
     if (!is<BuiltInTarget>(target)) return null;
     const use = target.operation.effect.elements;
-    return use.adds || use.takes || use.releases || use.mixes ? target : null;
+    if (!use.adds && !use.takes && !use.releases && !use.mixes) return null;
+    return new ElementAccess(target.type, use, target.operation.same(builtClear), false);
 }

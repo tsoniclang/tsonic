@@ -1,10 +1,11 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Edge, wayClosed, wayCompleted, wayNo, wayYes } from "../../core/bodies/edge.js";
 import { Begin, Complete, Widen } from "../../core/operations/build.js";
 import { type BodyForm, terminalForm } from "../../core/bodies/function.js";
-import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
+import { Call, elementUse } from "../../core/operations/call.js";
 import { returnedTo } from "../../core/bodies/inputs.js";
 import { Action, type ActionId, Always, ByFlag, Install, Lose, RunEnd, Select, AfterLoop, Caller, Completed, Context, Empty, EnterBody,
     Finalizer, First, Handler, LoopBody, LoopStep, Next, Paused, Possible, Replace, ResumeWaiting, type RouteId, Start, Shorten,
@@ -33,7 +34,7 @@ function same(code: Verified, id: StartId, context: Context): boolean {
 }
 function shortens(op: Call): boolean {
     const target = elementUse(op.target);
-    return target !== null && target.operation.effect.elements.releases;
+    return target !== null && target.use.releases;
 }
 
 function rootOf(code: Verified, subject: Subject): SlotId | null {
@@ -264,7 +265,7 @@ class Replay {
         }
         const source = is<Move>(op) ? rootOf(this.code, op.place) : null;
         const target = is<Call>(op) ? op.target : null;
-        const view = is<BuiltInTarget>(target) ? target.view : null;
+        const view = is<MachineTarget>(target) ? target.view : null;
         const facts: borrow<ConditionFacts | null> = this.facts;
         const former = view !== null && facts !== null && facts.duty(view).same(dutyNothing);
         const quiet = is<Widen>(op) ? this.quiet(op.value) : former || (source !== null && this.states.quiet(this.state, source.position));

@@ -8,7 +8,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { functionOrigin } from "../../core/bodies/fillers.js";
 import { ClosureBuild } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
+import { BuiltInTarget, Call, elementUse, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
 import { type BodyId, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { OperationRow } from "../../core/operations/operation.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -276,14 +276,15 @@ class Reader {
 
     call(this: mut<Reader>, records: Records, row: Call, site: Span): void {
         const target = row.target;
-        if (is<EvaluationTarget | MachineTarget>(target)) return;
-        if (is<BuiltInTarget>(target)) {
-            const element = target.operation.effect.elements.releases ? this.course.evidence.element(target.type) : null;
+        if (is<EvaluationTarget>(target)) return;
+        if (is<MachineTarget | BuiltInTarget>(target)) {
+            const access = elementUse(target);
+            const element = access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
             if (element !== null) {
                 if (this.course.evidence.conceals(element)) this.threads.tie(this.owner, site);
                 this.clean(element);
             }
-            if (!target.operation.effect.calls) return;
+            if (!is<BuiltInTarget>(target) || !target.operation.effect.calls) return;
             const called = inputOf(this.course.body, row, row.inputs.count - 1);
             this.value(called, site);
             return;

@@ -33,7 +33,7 @@ import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
 import { type BuiltIn,
     builtShared, builtAtomic, builtMutex, builtErrorText, builtWeaken, builtUpgrade, builtLoad,
-    builtStore, builtCompareExchange, builtLock, builtCount, builtAdd, builtInsert, builtAppend, builtAppendOwned, builtPop,
+    builtStore, builtCompareExchange, builtLock, builtCount, builtAdd, builtInsert, builtPop,
     builtRemove, builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtMap,
     builtSet, builtGet, builtPut, builtReplace, builtTake, builtInclude, builtExclude, builtFound, builtJoin,
     builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
@@ -208,8 +208,6 @@ function group1(): boolean {
         && builtin(builtCount, readPassing, null, null)
         && builtin(builtAdd, mutablePassing, ownedPassing, null)
         && builtin(builtInsert, mutablePassing, ownedPassing, ownedPassing)
-        && builtin(builtAppend, mutablePassing, ownedPassing, readPassing)
-        && builtin(builtAppendOwned, mutablePassing, ownedPassing, ownedPassing)
         && builtin(builtPop, mutablePassing, null, null)
         && builtin(builtRemove, mutablePassing, ownedPassing, null)
         && builtin(builtExchange, mutablePassing, ownedPassing, ownedPassing)

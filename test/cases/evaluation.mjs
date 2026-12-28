@@ -26,7 +26,7 @@ function literal(value, type) {
 function differs(place, value, type) {
     if (Array.isArray(value)) {
         const item = type.replace(/\[\w*\]$/, "");
-        return [`${place}.slice(0).count !== ${value.length}`, ...value.map((part, i) => differs(`${place}[${i}]`, part, item))].join(" || ");
+        return [`${place}.slice(0).len() !== ${value.length}`, ...value.map((part, i) => differs(`${place}[${i}]`, part, item))].join(" || ");
     }
     const missing = value !== null && /\bnull\b/.test(type) ? place + " === null || " : "";
     if (value?.float === "NaN") return `${missing}${place} === ${place}`;
