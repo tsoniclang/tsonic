@@ -255,6 +255,16 @@ ordinary arrow types with this same constructor. Never infer a driver
 from its spelling. Keep the declared native function contract for an
 external ABI, and the planned step protocol for a recursive environment.
 A separate representation must never meet the same type in one program.
+Use the selected `CapturePart` fields for the environment layout.
+If every selected field is a read of a scalar passed by value, the
+stored closure owns those scalar copies and calls the body with a
+shared Rust reference to that record. No local cell or language end
+is needed. Keep the existing checked environment for a loan with
+retained identity, a moved or writable capture, a suspended capture,
+or a result with loan origins. A plain noncapturing item stores its
+function pointer in the same type. Keep task and sequence adapters
+on their checked calling convention.
+
 Cover the stored constructor, execution, cleanup and mixed producers in
 `test/output/deliveries.test.mjs`.
 
