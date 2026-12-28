@@ -519,3 +519,40 @@ the loop alive. A timer has an immutable flag. A normal suspension
 always counts. Changing the flag alone never consumes readiness,
 unregisters an interest or changes a foreground wait. Use the same
 registration admission, retirement and late answer rules in all cases.
+
+### The executor wait (shared part 9 §6)
+
+Each Events owns one ordered set of live timer registrations. Use
+absolute monotonic ticks from Stopwatch, rounded up from milliseconds,
+with registration order for ties. Zero still queues a later turn.
+Remove a cancelled timer immediately. On each turn take all due
+tickets before the next sleep. Round the remaining duration up to
+milliseconds and bound each sleep by Int32.MaxValue. Recompute from
+the same deadline after each wake or interruption. This includes
+UInt32.MaxValue as a finite delay. Never allocate a Timer per task.
+
+Without descriptor interests the executor may sleep on its queue
+monitor until work or the first deadline. For descriptor waits use the
+installed wait provider selected by the shared command. Hold a single
+nonblocking close-on-exec wake pair for that executor. Register the
+reader with each snapshot. Publish work under the queue lock before
+signalling a sleeping executor. Coalesce pending wakes. Drop the lock
+for the wait only after marking the executor asleep. Drain the wake
+reader, reset the mark and recheck the queue under that lock. Never
+run a user callback under the lock.
+
+Keep a registration for each direction and lease. An immutable ticket
+identifies one generation even on reuse of a slot or descriptor. Capture
+the whole returned batch against the original snapshot before queuing
+reports. Ignore revoked tickets. Retire each interest on the executor
+before disposing its lease. A ready, hung up or failed descriptor
+allows a retry of the operation. Never read application data here.
+Poll may project these persistent registrations into a temporary batch.
+At shutdown close admission, detach pending tasks and finish posted
+callbacks even on failure. Close the wake pair last. No worker per
+endpoint, periodic readiness probes or discovery by package spelling.
+
+Check timer order, zero and maximum delays, early cancellation, worker
+posts racing sleep, both directions, reuse, a full wake pipe and a
+simultaneous deadline. Check files, pipes, watches, children and sockets,
+including preservation of the first byte on retry.
