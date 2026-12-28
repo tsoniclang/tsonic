@@ -1,16 +1,26 @@
-// Owns the Date API: range checks, construction, accessors, and ISO conversion.
+import { utcText } from "common:date";
+import { localInstant, localOffset, now, dateText, timeText, localText } from "./date/clock.js";
 import { inRange } from "./date/range";
 import { daysFrom, Moment, momentOf, millisecondsOf, weekday } from "./date/calendar";
 import { localMoment, wallMilliseconds } from "./date/local";
 import { parse, write } from "./date/iso";
 
-declare function nativeLocalInstant(localMilliseconds: int64): int64;
-declare function nativeNow(): int64;
-declare function nativeLocalOffset(milliseconds: int64): int32;
-declare function nativeToUTCString(milliseconds: int64): string;
-declare function nativeToString(milliseconds: int64): string;
-declare function nativeToDateString(milliseconds: int64): string;
-declare function nativeToTimeString(milliseconds: int64): string;
+function instant(value: float64): int64 {
+    if (!(value >= -8640000000000000.0 && value <= 8640000000000000.0)) {
+        throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");
+    }
+    const milliseconds = int64(value);
+    if (float64(milliseconds) !== value) throw new Error("ERR_OUT_OF_RANGE: Invalid millisecond");
+    return milliseconds;
+}
+
+function nativeLocalOffset(milliseconds: int64): int32 {
+    const value = localOffset(float64(milliseconds));
+    if (!(value >= -2147483648.0 && value <= 2147483647.0)) throw new Error("ERR_OUT_OF_RANGE: Invalid offset");
+    const seconds = int32(value);
+    if (float64(seconds) !== value) throw new Error("ERR_OUT_OF_RANGE: Invalid offset");
+    return seconds;
+}
 
 function localOf(milliseconds: int64): Moment {
     return localMoment(milliseconds, nativeLocalOffset(milliseconds));
@@ -22,16 +32,14 @@ function localDayOf(milliseconds: int64): int32 {
 }
 
 function fromLocal(parts: int32[7]): int64 {
-    const result = nativeLocalInstant(wallMilliseconds(parts));
-    if (!inRange(result)) throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");
-    return result;
+    return instant(localInstant(float64(wallMilliseconds(parts))));
 }
 
 export class Date {
     private milliseconds: int64;
 
     constructor() {
-        this.milliseconds = nativeNow();
+        this.milliseconds = instant(now());
     }
 
     constructor(milliseconds: int64) {
@@ -72,7 +80,7 @@ export class Date {
     }
 
     static now(): int64 {
-        return nativeNow();
+        return instant(now());
     }
 
     static parse(text: string): int64 | null {
@@ -170,18 +178,18 @@ export class Date {
     }
 
     toUTCString(): string {
-        return nativeToUTCString(this.milliseconds);
+        return utcText(this.milliseconds);
     }
 
     toString(): string {
-        return nativeToString(this.milliseconds);
+        return localText(float64(this.milliseconds));
     }
 
     toDateString(): string {
-        return nativeToDateString(this.milliseconds);
+        return dateText(float64(this.milliseconds));
     }
 
     toTimeString(): string {
-        return nativeToTimeString(this.milliseconds);
+        return timeText(float64(this.milliseconds));
     }
 }
