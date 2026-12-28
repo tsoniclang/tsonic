@@ -1,5 +1,5 @@
 // What is built, and where its parts are.
-import type { FailurePlan, BrokerNames, BrokerPlan, ExecutorNames, ExecutorPlan } from "@public/program";
+import type { EventPlan, FailurePlan, BrokerNames, BrokerPlan, ExecutorNames, ExecutorPlan } from "@public/program";
 import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
@@ -25,6 +25,11 @@ export class Provider {
     readonly runtime: boolean;
     specifier: string;
     factory: string | null;
+    needsOffer: boolean;
+    eventOwner: string;
+    offerName: string;
+    offerSpecifier: string;
+    offerModule: string;
     needsBroker: boolean;
     needsExecutor: boolean;
     executor: ExecutorNames | null;
@@ -41,6 +46,11 @@ export class Provider {
         this.runtime = specifier === null;
         this.specifier = specifier ?? "";
         this.factory = null;
+        this.needsOffer = false;
+        this.eventOwner = "";
+        this.offerName = "";
+        this.offerSpecifier = "";
+        this.offerModule = "";
         this.needsBroker = false;
         this.needsExecutor = false;
         this.executor = null;
@@ -54,6 +64,16 @@ export class Provider {
     }
 }
 
+class PackagePaths {
+    readonly folder: string;
+    readonly pattern: string;
+
+    constructor(folder: string, pattern: string) {
+        this.folder = folder;
+        this.pattern = pattern;
+    }
+}
+
 export class Plan implements Entries {
     readonly folder: string;
     // The folder of the sources, from the package.
@@ -64,12 +84,13 @@ export class Plan implements Entries {
     entries: Entry[];
     providers: Provider[];
     failure: FailurePlan | null;
+    events: EventPlan | null;
     broker: BrokerPlan | null;
     executor: ExecutorPlan | null;
     linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
-    private natives: Map<string, string>;
+    private natives: Map<string, PackagePaths>;
 
     constructor(folder: string, source: string, output: string, test: boolean) {
         this.test = test;
@@ -79,11 +100,12 @@ export class Plan implements Entries {
         this.entries = [];
         this.providers = [];
         this.failure = null;
+        this.events = null;
         this.executor = null;
         this.broker = null;
         this.linux = null;
         this.strays = [];
-        this.natives = new Map<string, string>();
+        this.natives = new Map<string, PackagePaths>();
     }
 
     // `path` is that of the file for all targets, from the package.
@@ -104,6 +126,13 @@ export class Plan implements Entries {
     runtime(this: mut<Plan>, wrapper: string): void {
         for (const row of this.providers) if (row.runtime && row.wrapper === wrapper) return;
         this.providers.add(new Provider(wrapper, null));
+    }
+
+    requestOffer(this: mut<Plan>, wrapper: string): void {
+        this.runtime(wrapper);
+        for (let i: uint32 = 0; i < this.providers.count; i += 1) {
+            if (this.providers[i].runtime && this.providers[i].wrapper === wrapper) this.providers[i].needsOffer = true;
+        }
     }
 
     requestBroker(this: mut<Plan>, wrapper: string): void {
@@ -131,12 +160,19 @@ export class Plan implements Entries {
     }
 
     // `pattern` has `{path}` for the path of a module without its ending.
-    natively(this: mut<Plan>, instance: string, pattern: string): void { this.natives.set(instance, pattern); }
+    natively(this: mut<Plan>, instance: string, folder: string, pattern: string): void {
+        this.natives.set(instance, new PackagePaths(folder, pattern));
+    }
+
+    packageFolder(instance: string): string {
+        if (!this.natives.has(instance)) throw new Error(`Unknown package instance ${instance}`);
+        return this.natives[instance].folder;
+    }
 
     // The folder that contains all native files of a package.
     nativeFolder(instance: string): string {
         if (!this.natives.has(instance)) throw new Error(`The package ${instance} has no native files`);
-        const before = this.natives[instance].split("{path}")[0];
+        const before = this.natives[instance].pattern.split("{path}")[0];
         return dirname(`${before}x`);
     }
 
@@ -144,7 +180,7 @@ export class Plan implements Entries {
     native(instance: string, module: string): string | null {
         if (!this.natives.has(instance)) return null;
         const end = module.findLast(".ts") ?? module.end;
-        return replaced(this.natives[instance], "{path}", module.slice(module.start, end));
+        return replaced(this.natives[instance].pattern, "{path}", module.slice(module.start, end));
     }
 }
 

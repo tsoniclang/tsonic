@@ -4,9 +4,9 @@ import { IdList } from "../../../base/identity/list.js";
 import { ordinaryForm } from "../../../core/bodies/function.js";
 import type { ExternalKey, InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import type { ClassLayout } from "../../../core/storage/layout.js";
-import { type borrow, move, type uint32 } from "../../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, move, type uint32 } from "../../../platform/core.js";
 import { liveQuestion } from "../../../signatures/inputs/runtime.js";
-import { kindBoolean, kindInt32, kindInt64, kindNominal, kindTask, kindUInt32, kindVoid } from "../../../types/domains/domains.js";
+import { kindBoolean, kindError, kindInt32, kindInt64, kindNominal, kindTask, kindUInt32, kindVoid } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import { runtimeFunction } from "./providers.js";
@@ -115,6 +115,35 @@ export function runtimeEntry(program: Program, instance: string, module: string,
     if (!source.form.same(ordinaryForm) || source.signature.receiver || !source.signature.content.owned()) return null;
     for (let i: uint32 = 0; i < prior.count(); i += 1) if (id.same(prior.at(i))) return null;
     return id;
+}
+
+export class EventPlan implements ImplicitlyCopyable {
+    readonly eventOwner: InstanceId;
+    readonly offer: InstanceId;
+
+    constructor(eventOwner: InstanceId, offer: InstanceId) {
+        this.eventOwner = eventOwner;
+        this.offer = offer;
+    }
+}
+
+// The executor transfers the whole report once and keeps a refused or replacement failure.
+export function offerPlan(program: Program, instance: string, module: string, owner: string, name: string): EventPlan | null {
+    let prior = new IdList<InstanceKey>();
+    const trigger = runtimeEntry(program, instance, module, owner, prior);
+    if (trigger === null) return null;
+    const accessor = program.instance(trigger).signature;
+    if (accessor.inputs.count !== 0 || !handle(program, accessor.result)) return null;
+    prior.append(trigger);
+    const id = runtimeEntry(program, instance, module, name, prior);
+    if (id === null) return null;
+    const signature = program.instance(id).signature;
+    if (signature.inputs.count !== 2 || !program.types.kind(signature.result).same(kindVoid)) return null;
+    const error = program.input(program.at(signature.inputs, 0));
+    const task = program.input(program.at(signature.inputs, 1));
+    if (!error.content.owned() || !program.types.kind(error.type).same(kindError)) return null;
+    if (!task.content.read() || !program.types.kind(task.type).same(kindBoolean)) return null;
+    return new EventPlan(trigger, id);
 }
 
 export function brokerPlan(program: Program, instance: string, module: string, names: BrokerNames): BrokerPlan | null {

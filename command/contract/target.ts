@@ -67,6 +67,8 @@ export class Invented<Backend extends Target> implements Target {
         if (runtime !== null) plan.runtime(runtime.text);
         const executor = own.text("executor");
         if (executor !== null) plan.requestExecutor(executor.text);
+        const events = own.text("events");
+        if (events !== null) plan.requestOffer(events.text);
         const broker = own.text("broker");
         if (broker !== null) plan.requestBroker(broker.text);
         readExports(own, plan);
@@ -107,6 +109,18 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
+        const events = plan.events;
+        if (events !== null) {
+            const selected = selectWithProviders(program, createList<Choice>(), new Providers());
+            if (is<Selection>(selected)) {
+                const reached = selected.index.body(selected.bodies.instance(events.offer))
+                    || selected.index.body(selected.bodies.instance(events.eventOwner));
+                output.text("events.txt", reached ? "reached" : "selected");
+                for (const row of plan.providers) {
+                    if (row.needsOffer) output.text("package.txt", plan.packageFolder(row.instance));
+                }
+            }
+        }
         if (plan.broker !== null) {
             let providers = new Providers();
             const driver: borrow<ExecutorPlan | null> = plan.executor;

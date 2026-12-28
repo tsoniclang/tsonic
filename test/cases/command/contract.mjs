@@ -132,9 +132,9 @@ function failureProvider(command, folder) {
         const at = join(folder, "failure-provider");
         const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";
         const provider = { module: "reports:errors", factory: "create" };
-        const manifest = (failure, version = "1.0.0", broker, executor) => JSON.stringify({
+        const manifest = (failure, version = "1.0.0", broker, executor, events) => JSON.stringify({
             name: "compiler", dependencies: { diagnostics: version },
-            tsonic: { target: "x", runtime: { package: "diagnostics", failure, broker, executor } }
+            tsonic: { target: "x", runtime: { package: "diagnostics", failure, broker, executor, events } }
         });
         const source = `
             export class Missing implements ImplicitlyCopyable {}
@@ -217,6 +217,38 @@ function failureProvider(command, folder) {
         });
         const ordinary = await command(at, ["check"]);
         assert.equal(ordinary.code, 0, ordinary.errors);
+        const events = { module: "reports:events", eventOwner: "access", offer: "dispatch" };
+        const access = "export class Owner implements Copyable {} export function access(): Owner { return new Owner(); } ";
+        const implementation = "export function dispatch(error: owned<Error>, task: boolean): void { if (task) throw move(error); }";
+        const dispatch = second + "/src/events.ts";
+        await write(at, {
+            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: { x: { events: "compiler" } } }),
+            [file]: manifest(provider, undefined, undefined, undefined, events),
+            [dispatch]: access + implementation
+        });
+        const candidate = await command(at, ["build"]);
+        assert.equal(candidate.code, 0, candidate.errors);
+        assert.equal(await readFile(join(at, "out/x/events.txt"), "utf8"), "selected");
+        assert.equal(await readFile(join(at, "out/x/package.txt"), "utf8"), join(at, second));
+        for (const invalid of ["", "export function access(): int32 { return 0; } ",
+            access.replace("access()", "access(x: boolean)")]) {
+            await write(at, { [dispatch]: invalid + implementation });
+            const refused = await command(at, ["check"]);
+            assert.notEqual(refused.code, 0);
+            assert.match(refused.errors, /FILE05/, refused.errors);
+        }
+        for (const wrong of [
+            "export function dispatch(error: Error, task: boolean): void {}",
+            "export function dispatch(error: owned<Error>, task: int32): void {}",
+            "export function dispatch(error: owned<Error>, task: boolean): boolean { return true; }",
+            "export async function dispatch(error: owned<Error>, task: boolean): Task<void> {}",
+            "export function other(): void {}"
+        ]) {
+            await write(at, { [dispatch]: access + wrong });
+            const refused = await command(at, ["check"]);
+            assert.notEqual(refused.code, 0, wrong);
+            assert.match(refused.errors, /FILE05/, refused.errors);
+        }
         await write(at, {
             "tsonic.json": JSON.stringify(settings),
             [file]: manifest(provider, undefined, broker),

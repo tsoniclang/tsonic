@@ -3,7 +3,7 @@ import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
-import { type BrokerNames, type ExecutorNames, failurePlan, ModuleRow, brokerPlan, executorPlan } from "@public/program";
+import { type BrokerNames, type ExecutorNames, failurePlan, ModuleRow, brokerPlan, executorPlan, offerPlan } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
@@ -169,7 +169,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     selectProviders(check.program, plan, findings);
     if (!findings.none()) return report(findings);
     for (const row of collecting.libraries.packages) {
-        plan.natively(row.instance, nativePath(row, "{path}", target.name(), target.ending()));
+        plan.natively(row.instance, row.folder, nativePath(row, "{path}", target.name(), target.ending()));
     }
     if (writes) return finish(target, check.program, plan, collecting, build);
     say(`Checked ${collecting.modules()} modules`);
@@ -186,6 +186,14 @@ function selectProviders(program: Program, plan: mut<Plan>, findings: mut<Findin
             return;
         }
         plan.failure = move(chosen);
+        if (provider.needsOffer) {
+            const offer = offerPlan(program, provider.instance, provider.offerModule, provider.eventOwner, provider.offerName);
+            if (offer === null) {
+                findings.add(settingsName, "FILE05", `Expected one compatible event dispatch entry at ${provider.offerSpecifier}.${provider.offerName}.`);
+                return;
+            }
+            plan.events = offer;
+        }
         const names: borrow<BrokerNames | null> = provider.broker;
         if (names === null) continue;
         const broker = brokerPlan(program, provider.instance, provider.brokerModule, names);

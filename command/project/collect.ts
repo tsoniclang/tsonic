@@ -78,6 +78,11 @@ export class Collecting {
         if (main === null) return;
         request.instance = this.libraries.packages[main.owner].instance;
         request.module = main.module;
+        if (request.needsOffer) {
+            const events = this.resolve(wrapper, folder, request.offerSpecifier, runtime, target);
+            if (events === null) return;
+            request.offerModule = events.module;
+        }
         if (!request.needsBroker) return;
         const broker = this.resolve(wrapper, folder, request.brokerSpecifier, runtime, target);
         if (broker === null) return;
@@ -127,6 +132,7 @@ export class Collecting {
         const module = failure.text("module");
         const factory = failure.text("factory");
         if (module.isEmpty || factory.isEmpty) throw new Error("Missing failure module or factory.");
+        if (request.needsOffer) readOffer(request, runtime);
         if (request.needsBroker) readBroker(request, runtime);
         if (request.needsExecutor) readExecutor(request, runtime);
         const installed = installedAt(name, folder);
@@ -302,6 +308,16 @@ function listOf(rows: List<string>): string[] {
     let result: string[] = [];
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) result.add(rowAt(rows, position));
     return move(result);
+}
+
+function readOffer(request: mut<Provider>, runtime: ObjectValue): void {
+    const events: borrow<ObjectValue | null> = runtime.object("events");
+    if (events === null) throw new Error("Missing event dispatch provider.");
+    request.offerSpecifier = events.text("module");
+    request.eventOwner = events.text("eventOwner");
+    request.offerName = events.text("offer");
+    if (request.offerSpecifier.isEmpty || request.eventOwner.isEmpty || request.offerName.isEmpty)
+        throw new Error("Missing event module, owner or offer entry.");
 }
 
 function readBroker(request: mut<Provider>, runtime: ObjectValue): void {
