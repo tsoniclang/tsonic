@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { Protect } from "../../../src/core/operations/control.js";
+import { Loop, Protect } from "../../../src/core/operations/control.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { type Constant, TextConstant } from "../../../src/core/storage/constant.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
@@ -11,7 +11,7 @@ import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js"
 import type { InterfaceLayout, Requirement } from "../../../src/core/storage/layout.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
-import type { LivePlace } from "../../../src/core/bodies/release.js";
+import { type LivePlace, LoopBody } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
 import type { Borrow } from "../../../src/core/operations/transfer.js";
@@ -21,6 +21,8 @@ import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import { storage, type StorageNeeds } from "../../../src/program/targets/selection/storage.js";
+import { guard } from "../../../src/program/reads/guard.js";
+import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
@@ -291,4 +293,16 @@ export function listNeeds(program: Program, body: uint32, name: string): Storage
         if (called(code.body.slot(slot), name)) return uses.needs(uses.group(selected.loans.nodes.slot(body, slot)));
     }
     throw new Error("Expected a named slot");
+}
+
+export function loopPhase(program: Program, body: uint32, delayed: boolean): string | null {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    const placement = nesting(code, delayed ? late : ordered);
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Loop>(code.body.row(id).operation)) continue;
+        const found = guard(code, placement, id);
+        if (found === null) return null;
+        return is<LoopBody>(found.phase) ? "body" : "step";
+    }
+    throw new Error("Expected a reached loop");
 }

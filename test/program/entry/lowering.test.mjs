@@ -105,3 +105,57 @@ test("a read-only forwarding cycle propagates an escaping projection", () => {
         }`);
     assert.equal(needs(program, "run", "xs"), null);
 });
+
+test("guards remain in the body or step under both read orders", () => {
+    const program = compile(`
+        export function before(a: int32, b: int32): int32 {
+            let n = a;
+            while (n < b) n += 1;
+            return n;
+        }
+        export function after(a: int32, b: int32): int32 {
+            let n = a;
+            do { n += 1; if (n === 3) continue; } while (n < b);
+            return n;
+        }`);
+    for (const delayed of [false, true]) {
+        assert.equal(api.loopPhase(program, body(program, "before"), delayed), "body");
+        assert.equal(api.loopPhase(program, body(program, "after"), delayed), "step");
+    }
+});
+
+test("a traversal and an independent break are not ordinary tests", () => {
+    const program = compile(`
+        export function each(xs: int32[]): int32 {
+            let n: int32 = 0;
+            for (const x of xs) n += x;
+            return n;
+        }
+        export function stop(a: int32): int32 {
+            let n = a;
+            for (;;) { n += 1; if (n > 3) break; }
+            return n;
+        }`);
+    for (const name of ["each", "stop"]) assert.equal(api.loopPhase(program, body(program, name), false), null);
+});
+
+test("the guard cannot subsume a suspension", () => {
+    const program = compile(`
+        async function more(): Task<boolean> { return false; }
+        export async function run(): Task<int32> {
+            let n: int32 = 0;
+            while (await more()) n += 1;
+            return n;
+        }`);
+    assert.equal(api.loopPhase(program, body(program, "run"), false), null);
+});
+
+test("a failing test keeps its own failure edge inside the handler", () => {
+    const program = compile(`
+        export function run(a: int32): int32 {
+            let n: int32 = 0;
+            try { while (10 / a > n) n += 1; } catch (e) { return -1; }
+            return n;
+        }`);
+    assert.equal(api.loopPhase(program, body(program, "run"), false), "body");
+});

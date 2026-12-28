@@ -43,7 +43,7 @@
 | program/reads/late-reads | Dependency checks for late observation inside that view | a second query |
 | program/rows/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
 | program/rows/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/bodies/walk` |
-| program/rows/outline | `Outline`: the blocks of a body as a tree | |
+| program/rows/outline | `Outline`: the blocks of a body as a tree. Index starts with flag changes for the control queries of part 24 | |
 | program/rows/operands | the constants that one operation reads | the slots, which are in `core/bodies/inputs` |
 | program/loans/nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
 | program/loans/place | the loan at which a place begins, and the loan that a place holds | |

@@ -9,6 +9,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | File | Owns | Excludes |
 | --- | --- | --- |
 | program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
+| program/reads/guard | Identify a checked loop guard at its original phase | Choosing native loop syntax |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
 | program/targets/selection/storage | Group whole list positions and propagate their storage needs | Choosing a native representation |

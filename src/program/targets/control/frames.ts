@@ -11,7 +11,7 @@ import { InstanceKey } from "../../../core/storage/key.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { Taken } from "../../../core/storage/place.js";
 import { Edge, wayCompleted } from "../../../core/bodies/edge.js";
-import { Empty, FlagChange, Possible, Start } from "../../../core/bodies/release.js";
+import { Empty, Possible, Start } from "../../../core/bodies/release.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Advance, Await, Loop, Produce, Scope, Yield } from "../../../core/operations/control.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
@@ -19,6 +19,7 @@ import { Move, Write } from "../../../core/operations/transfer.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import type { BodyList } from "../../rows/body-list.js";
+import { StartChanges } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import { Stays } from "./stays.js";
 
@@ -104,17 +105,13 @@ function waitingRounds(code: Verified, stays: Stays, producer: boolean): Uint32V
 // Only the paths to delivery and back to the request are elided. Work
 // on exhaustion, failure and close keeps its original checked route.
 function roundWork(code: Verified, stays: Stays): Uint32Vector {
-    let changed = zeros(code.startCount());
-    for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
-        const at = code.change(new Id<FlagChange>(i)).at;
-        if (is<Id<Start>>(at)) changed.replace(at.position, 1);
-    }
+    const changed = new StartChanges(code);
     let work = zeros(code.body.operationCount());
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const start = new Id<Start>(i);
         const answer = code.answer(start);
         if (!is<Possible>(answer)) continue;
-        if (code.route(answer.route).first === null && changed.at(i) === 0) continue;
+        if (code.route(answer.route).first === null && !changed.at(start)) continue;
         const site = code.start(start).site;
         if (is<Edge>(site) && site.way.same(wayCompleted)) work.replace(site.operation.position, 1);
         if (is<Empty>(site) && site.block.position !== 0) work.replace(stays.outline.owner(site.block.position) - 1, 1);

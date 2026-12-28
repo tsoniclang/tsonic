@@ -1,3 +1,6 @@
+import { PairIndex } from "../../base/identity/pair-index.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import type { FlagChange, RouteId, Start, StartId } from "../../core/bodies/release.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Block } from "../../core/storage/block.js";
@@ -120,5 +123,36 @@ export class Outline {
             this.blocks.replace(id.position, block);
             this.positions.replace(id.position, position);
         }
+    }
+}
+
+// A sparse index of changes at starts. Changes at actions belong to
+// the action itself and cannot occur on a route without work.
+export class StartChanges {
+    private starts: PairIndex;
+
+    constructor(code: Verified) {
+        this.starts = new PairIndex();
+        for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
+            const at = code.change(new Id<FlagChange>(i)).at;
+            if (is<Id<Start>>(at)) this.starts.insert(at.position, 0, 1);
+        }
+    }
+
+    at(start: StartId): boolean { return this.starts.lookup(start.position, 0) !== null; }
+
+    // A straight transfer carries no end, installation or flag write
+    // and does not enter or leave a pending handler or close.
+    quiet(code: Verified, start: StartId, route: RouteId): boolean {
+        if (code.route(route).first !== null || this.at(start)) return false;
+        const before = code.start(start);
+        const after = code.arrival(route);
+        const waiting = before.waiting;
+        const closing = before.closing;
+        const nextWaiting = after.waiting;
+        const nextClosing = after.closing;
+        if (waiting === null ? nextWaiting !== null : nextWaiting === null || !waiting.same(nextWaiting)) return false;
+        if (closing === null ? nextClosing !== null : nextClosing === null || !closing.same(nextClosing)) return false;
+        return true;
     }
 }
