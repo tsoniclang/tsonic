@@ -1,3 +1,6 @@
+import { Bound, below } from "@core/operations/compute";
+import type { OperationRow } from "@core/operations/operation";
+import { placeText } from "../frame/link.js";
 import type { Binding } from "../../tree/binding.js";
 import { fieldName } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
@@ -8,11 +11,11 @@ import { stepType, SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, Fie
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindInterface, kindUnion, kindList, kindSlice } from "@types/domains/domains";
+import { kindInterface, kindUnion } from "@types/domains/domains";
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
-import { Forms, valueRow } from "../types/typing.js";
+import { Forms } from "../types/typing.js";
 import { ArmSource, common, selectArm } from "./arm.js";
 import { ownedPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
 import { Lent, Global, Method, Address, Builtin, Element, Field, type Expression, Load, Variable } from "../../tree/expression.js";
@@ -84,8 +87,8 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (selected === null) return null;
             value = selected;
         } else if (is<ElementStep>(step)) {
-            const index = elementIndex(frame, step);
-            const selected = element(tree, new Forms(program, frame.layout), type, new Address(value, access.write, false), index);
+            const premise = acknowledged(program, code, step, frame.test);
+            const selected = element(tree, new Forms(program, frame.layout), new Address(value, access.write, false), elementIndex(frame, step), premise);
             if (selected === null) return null;
             value = selected;
         } else return null;
@@ -122,8 +125,17 @@ function elementIndex(frame: Frame, step: ElementStep): Id<Binding> | Id<Constan
     return frame.name(index);
 }
 
-function element(tree: mut<Tree>, forms: Forms, type: TypeId, owner: Address,
-    index: Id<Binding> | Id<Constant>): Id<Expression> | null {
+function acknowledged(program: Program, code: Verified, step: ElementStep, test: boolean): string | null {
+    const position = step.bound;
+    if (position === null || test) return null;
+    const operation = code.body.row(new Id<OperationRow>(position));
+    const bound = operation.operation;
+    if (!is<Bound>(bound) || !bound.comparison.same(below) || !bound.fails || !bound.acknowledged) return null;
+    return placeText(program, operation.origin);
+}
+
+function element(tree: mut<Tree>, forms: Forms, owner: Address,
+    index: Id<Binding> | Id<Constant>, premise: string | null): Id<Expression> | null {
     if (is<Id<Binding>>(index)) {
         const current = tree.element(index);
         if (current !== null) {
@@ -133,10 +145,5 @@ function element(tree: mut<Tree>, forms: Forms, type: TypeId, owner: Address,
     }
     const at = is<Id<Constant>>(index) ? constant(tree, forms, index) : tree.read(index);
     if (at === null) return null;
-    const kind = forms.program.types.kind(type);
-    if (kind.same(kindList)) return tree.expressions.add(new Element(owner.place, at, owner.mutable, null));
-    if (!kind.same(kindArray) && !kind.same(kindSlice)) return null;
-    const item = valueRow(tree, forms, forms.program.types.argument(type, 0));
-    if (item === null) return null;
-    return tree.expressions.add(new Element(owner.place, at, owner.mutable, item));
+    return tree.expressions.add(new Element(owner.place, at, owner.mutable, premise));
 }

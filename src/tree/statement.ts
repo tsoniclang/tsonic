@@ -2,7 +2,7 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
-import type { Element, Expression, VariantPath } from "./expression.js";
+import type { Expression, VariantPath } from "./expression.js";
 import type { Parameter } from "./type.js";
 import type { Id } from "@base/identity/id";
 
@@ -342,18 +342,6 @@ export class Defer implements ImplicitlyCopyable {
     }
 }
 
-export class Selection implements ImplicitlyCopyable {
-    readonly target: Id<Binding>;
-    readonly element: Element;
-    readonly site: string;
-
-    constructor(target: Id<Binding>, element: Element, site: string) {
-        this.target = target;
-        this.element = element;
-        this.site = site;
-    }
-}
-
 export class CatchError implements ImplicitlyCopyable {
     readonly target: Id<Binding>;
     constructor(target: Id<Binding>) { this.target = target; }
@@ -442,7 +430,7 @@ export class PinnedFrame implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Choice | Depart | Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Selection | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
+export type Statement = Choice | Depart | Visit | PinnedFrame | Grow | Offer | Request | CatchError | Group | Installed | FilledObject | Delivery | Endings | End | ErrorValue | Finish | Defer | Attempt | Cases | Decompose | Pair | Pause | Resume | Finalized | Handled | Storage | Destroy | Guarded | Initialize | Store | Declare | Hold | Assign | Evaluate | Return | Branch | Repeat | ReadNext | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
 export class Pause implements ImplicitlyCopyable {

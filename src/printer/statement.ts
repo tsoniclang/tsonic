@@ -5,13 +5,11 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { grow, store, decompose, initialize, install, hold } from "./parts.js";
-import { quote } from "./words.js";
-import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
-import { rawPlace } from "./access.js";
-import { expression, plain, printExpression } from "./code.js";
+import { expression, printExpression } from "./code.js";
 import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -50,7 +48,6 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Cases>(row)) return cases(out, tree, row);
     if (is<Pause>(row)) return pause(out, row);
     if (is<Handled>(row)) return handled(out, tree, row);
-    if (is<Selection>(row)) return selectElement(out, tree, row, null);
     if (is<Guarded>(row)) return guarded(out, tree, row);
     if (is<ErrorValue>(row)) {
         out.text("let error = ");
@@ -101,7 +98,6 @@ export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
 
 function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     const action = tree.statementAt(row.action);
-    if (is<Selection>(action)) return selectElement(out, tree, action, row.failed);
     if (!is<Assign>(action) && !is<Pair>(action) && !is<Evaluate>(action)) {
         throw new Error("A failure edge requires a fallible action");
     }
@@ -445,26 +441,6 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
 function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {
     if (failed === null) out.text("unreachable!()");
     else block(out, tree, failed);
-}
-
-function selectElement(out: mut<Writer>, tree: Tree, row: Selection, failed: Block | null): void {
-    out.text("let Some(");
-    out.text(binding(tree, row.target));
-    out.text(") = ");
-    const element = row.element;
-    const raw = rawPlace(tree, element.list);
-    if (raw) out.text("(unsafe { ");
-    out.text(element.mutable ? "(&mut " : "(&");
-    plain(out, tree, element.list, true);
-    out.text(element.mutable ? ").get_mut(" : ").get(");
-    expression(out, tree, element.index);
-    out.text(" as usize)");
-    if (raw) out.text(" })");
-    out.text(" else { let error = tsonic_runtime::fault::bounds(");
-    quote(out, row.site);
-    out.text("); ");
-    failureExit(out, tree, failed);
-    out.text(" };");
 }
 
 function pause(out: mut<Writer>, row: Pause): void {

@@ -4,7 +4,7 @@ import { neverFails } from "@core/bodies/verified";
 import { internal } from "../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { project } from "@program/targets/control/releases";
-import { Optional } from "../tree/expression.js";
+import { Element, Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
@@ -79,10 +79,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
     const form = layout.selection.bodies.form(program, bodyId);
-    const waits = form.waits;
-    const yields = form.yields;
-    const result = contentType(tree, forms, waits && !yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
+    const result = contentType(tree, forms, form.waits && !form.yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
     if (result === null) return internal("result representation", place);
+    const first = tree.expressions.count();
     const body: borrow<Body> = instance.code.body;
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
@@ -97,7 +96,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
-        const reference = !waits && !yields && mode.read() && pointer(program, slot.type, mode, layout)
+        const reference = !form.waits && !form.yields && mode.read() && pointer(program, slot.type, mode, layout)
             && uses.reference(program, instance.code, instance.signature, i);
         const local = uses.localFrame(i);
         const type = uses.measured(i) ? new Type("u32", null, null, null) :
@@ -130,19 +129,27 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const refused = writer.root(tree, statements);
     if (refused !== null) return refused;
     const parameters = tree.parameters.run(inputs);
-    const effects = routineEffects(tree, program, instance, frame, receiver !== null);
+    const effects = routineEffects(tree, program, instance, frame, first);
     const functionRow = new Routine(instance.name, parameters, result, tree.block(statements), effects);
     tree.items.add(functionRow);
     return null;
 }
 
-function routineEffects(tree: mut<Tree>, program: Program, instance: Source, frame: Frame, captured: boolean): Effects {
+function usesAcknowledgement(tree: Tree, first: uint32): boolean {
+    for (let i: uint32 = first; i < tree.expressions.count(); i += 1) {
+        const row = tree.expressions.row(i);
+        if (is<Element>(row) && row.premise !== null) return true;
+    }
+    return false;
+}
+
+function routineEffects(tree: mut<Tree>, program: Program, instance: Source, frame: Frame, first: uint32): Effects {
     const attributes = marks(tree, program, frame.layout, instance.origin, null);
     const allOperations = instance.code.body.operationCount();
     const suspended = frame.waits || frame.yields;
     const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
-    const contract = captured || callerLoan(program, frame.layout, instance.signature, suspended);
-    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract, frame.uses.callsSelf()), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
+    const contract = instance.captures !== null || callerLoan(program, frame.layout, instance.signature, suspended);
+    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract, frame.uses.callsSelf(), usesAcknowledgement(tree, first)), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
 }
 
 function roundSlot(tree: mut<Tree>, source: uint32, variable: Parameter, pending: boolean): void {

@@ -159,11 +159,30 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
             out.line();
             out.text("}");
         } else if (is<Export>(item)) continue;
+        else if (item.effects.acknowledged) indexBoundary(out, tree, item);
         else routine(out, tree, item);
         out.line();
     }
     if (publicTypes !== null) scope(out, tree, "");
     return out.finish();
+}
+
+// Keep the premise inside its source routine. A shared safe indexing
+// function accepting arbitrary indices would have no such proof.
+function indexBoundary(out: mut<Writer>, tree: Tree, row: Routine): void {
+    out.text("mod ts0_index_");
+    out.text(row.name);
+    out.text(" {");
+    out.depth += 1;
+    out.line();
+    routine(out, tree, row);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+    out.line();
+    out.text("pub use ts0_index_");
+    out.text(row.name);
+    out.text("::*;");
 }
 
 function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {

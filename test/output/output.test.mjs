@@ -443,6 +443,11 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         assert.equal(text.match(/slice::check\(/g)?.length, testBuild ? 2 : 1);
+        assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, testBuild ? 0 : 1);
+        assert.equal(text.match(/get_unchecked\(at\)/g)?.length ?? 0, testBuild ? 0 : 1);
+        assert.equal(text.match(/SAFETY: source guarantees at < xs\.len\(\) at "main\.ts:3:/g)?.length ?? 0, testBuild ? 0 : 1);
+        assert.equal(text.match(/ as usize\]/g)?.length, testBuild ? 2 : 1);
+        assert.doesNotMatch(text, /\.as_(?:mut_)?ptr\(\)\.add/);
         checkClient(project, `let xs = vec![3, 8];
         assert_eq!(library::read(&xs, 1, 0)?, 11);
         assert_eq!(library::read(&xs, 0, 2).unwrap_err().place(), "main.ts:3:46");
@@ -559,25 +564,6 @@ export function run(): int32 { return use(new Holder(new Value())); }`);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /\(&\(\*\(\*_v\d+\)\.field0\)\)\.call_0\(/);
     checkClient(project, `assert_eq!(library::run()?, 7);`);
-});
-
-test("acknowledged writes to lists, arrays and slices keep their address and restore checks under --test", () => {
-    for (const type of ["int32[]", "int32[4]", "Slice<int32>"]) {
-        const source = `export function set(a: mut<${type}>, i: uint32): void {
-            unsafe(() => (a[i] = 3));
-        }`;
-        for (const mode of [false, true]) {
-            const { project, diagnostic } = emit(source, false, mode);
-            assert.equal(diagnostic, null);
-            const text = project.files.map(file => file.text).join("\n");
-            assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
-            const init = type === "int32[]" ? "vec![0; 4]" : "[0; 4]";
-            checkClient(project, `let mut a = ${init};
-        library::set(&mut a, 2)?;
-        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:2:27");' : ""}
-        assert_eq!(a, [0, 0, 3, 0]);`);
-        }
-    }
 });
 
 test("the client reads public input rows without looking at generated files", async () => {

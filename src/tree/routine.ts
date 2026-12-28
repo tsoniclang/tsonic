@@ -9,8 +9,10 @@ export class Convention implements ImplicitlyCopyable {
     readonly yields: boolean;
     readonly contract: boolean;
     readonly callsSelf: boolean;
+    readonly acknowledged: boolean;
 
-    constructor(waits: boolean, yields: boolean, contract: boolean, callsSelf: boolean) {
+    constructor(waits: boolean, yields: boolean, contract: boolean, callsSelf: boolean, acknowledged: boolean) {
+        this.acknowledged = acknowledged;
         this.callsSelf = callsSelf;
         this.waits = waits;
         this.yields = yields;
@@ -25,6 +27,7 @@ export const bothEntries: uint32 = 2;
 export class Effects implements ImplicitlyCopyable {
     readonly contract: boolean;
     readonly callsSelf: boolean;
+    readonly acknowledged: boolean;
     readonly fails: boolean;
     readonly inline: boolean;
     readonly entries: uint32;
@@ -35,6 +38,7 @@ export class Effects implements ImplicitlyCopyable {
     constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean, entries: uint32) {
         this.entries = entries;
         this.callsSelf = convention.callsSelf;
+        this.acknowledged = convention.acknowledged;
         this.contract = convention.contract;
         const waits = convention.waits;
         const yields = convention.yields;

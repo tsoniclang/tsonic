@@ -17,7 +17,8 @@ export function rawPlace(tree: Tree, id: Id<Expression>): boolean {
     if (is<Variable>(row)) return tree.bindings.at(row.name).capture !== null;
     if (is<Receiver>(row)) return row.step;
     if (is<Extract>(row)) return !row.consume;
-    return is<Common>(row) || is<Payload>(row) || is<Element>(row);
+    if (is<Element>(row)) return rawPlace(tree, row.list);
+    return is<Common>(row) || is<Payload>(row);
 }
 
 export function scope(tree: Tree, id: Id<Expression>): boolean {

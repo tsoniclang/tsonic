@@ -11,7 +11,7 @@ const reference = [...loan, "adapters/conversion", "control/control", "operation
     "operations/map", "operations/prefix", "types/struct"];
 const owners = new Map([
     ["Load", ["tree/tree", "values/place", "values/view", "values/arm", "operations/list", "operations/compute"]],
-    ["Lent", ["values/place"]], ["Common", ["values/arm"]], ["Payload", ["values/arm"]],
+    ["Element", ["values/place"]], ["Lent", ["values/place"]], ["Common", ["values/arm"]], ["Payload", ["values/arm"]],
     ["Remap", ["values/union"]], ["Captured", ["operations/closure"]],
     ["Defer", ["releases/step", "types/environment"]],
     ["VerifiedAccess", ["tree/tree", "operations/list", "values/union"]],

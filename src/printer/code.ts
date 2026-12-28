@@ -98,18 +98,18 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         plain(out, tree, row.pointer, true);
         out.text(")");
     } else if (is<Element>(row)) {
-        out.text("(*(");
-        const item = row.rawItem;
-        if (item !== null) out.text(row.mutable ? "&raw mut " : "&raw const ");
+        const premise = row.premise;
+        const indirect = premise === null && rawPlace(tree, row.list);
+        if (premise !== null) out.text(row.mutable ? "(*{ let xs = &mut " : "(*{ let xs = &");
+        else if (indirect) out.text(row.mutable ? "(&mut " : "(&");
         plain(out, tree, row.list, true);
-        if (item === null) out.text(row.mutable ? ").as_mut_ptr().add(" : ").as_ptr().add(");
-        else {
-            out.text(").cast::<");
-            printType(out, tree, tree.types.at(item));
-            out.text(">().add(");
-        }
+        out.text(premise !== null ? "; let at = " : indirect ? ")[" : "[");
         expression(out, tree, row.index);
-        out.text(" as usize))");
+        if (premise === null) return out.text(" as usize]");
+        out.text(" as usize; // SAFETY: source guarantees at < xs.len() at ");
+        quote(out, premise);
+        out.line();
+        out.text(row.mutable ? "unsafe { xs.get_unchecked_mut(at) } })" : "unsafe { xs.get_unchecked(at) } })");
     } else {
         if (row.fixed && row.elements.count === 0) return out.text("tsonic_runtime::Empty::new()");
         out.text(row.fixed ? "[" : "vec![");

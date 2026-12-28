@@ -88,7 +88,7 @@ test("a scalar update crossing a wait preserves the old value and the failed rou
 });
 
 test("a saved index is checked before entering the right side", () => {
-    const { project } = example(`
+    const { body, project } = example(`
         function next(calls: mut<int32>): int32 { calls += 1; return 3; }
         export function count(i: uint32): int32 {
             let xs: int32[] = [1, 2];
@@ -96,6 +96,8 @@ test("a saved index is checked before entering the right side", () => {
             try { xs[i] += next(calls); } catch (e) { return calls; }
             return calls + xs[1];
         }`);
+    assert.match(body, /slice::check[\s\S]*\[\w+ as usize\]/);
+    assert.doesNotMatch(body, /get_unchecked|\.as_(?:mut_)?ptr\(\)\.add/);
     checkClient(project, "assert_eq!(library::count(2)?, 0); assert_eq!(library::count(1)?, 6);");
 });
 
@@ -292,4 +294,39 @@ test("a fixed gap and short dynamic list retain their separate destinations", ()
     checkClient(project, `assert_eq!(library::gap(4), 42);
         assert_eq!(library::rest(vec![1]).unwrap_err().place(), "main.ts:8:29");
         assert_eq!(library::rest(vec![1, 2, 3, 4, 5])?, vec![4, 5]);`);
+});
+
+test("checked fixed and empty arrays preserve ordinary subscript places through fields", () => {
+    const { body } = example(`
+        type Pair = { first: int32, second: int32 };
+        export function fixed(i: uint32): int32 {
+            let xs: Pair[2] = [{ first: 2, second: 9 }, { first: 4, second: 8 }];
+            xs[i].first = 7;
+            return xs[1].first;
+        }
+        export function empty(xs: int32[0], i: uint32): int32 { return xs[i]; }`);
+    assert.match(body, / as usize\]\.field0/);
+    assert.match(body, /slice::check/);
+    assert.doesNotMatch(body, /get_unchecked|\.cast::<|\.add\(/);
+});
+
+test("acknowledged writes to lists, arrays and slices keep their address and restore checks under --test", () => {
+    for (const type of ["int32[]", "int32[4]", "Slice<int32>"]) {
+        const source = `export function set(a: mut<${type}>, i: uint32): void {
+            unsafe(() => (a[i] = 3));
+        }`;
+        for (const mode of [false, true]) {
+            const { project, diagnostic } = emit(source, false, mode);
+            assert.equal(diagnostic, null);
+            const text = project.files.map(file => file.text).join("\n");
+            assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
+            assert.equal(text.match(/get_unchecked_mut\(at\)/g)?.length ?? 0, mode ? 0 : 1);
+            assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, mode ? 0 : 1);
+            const init = type === "int32[]" ? "vec![0; 4]" : "[0; 4]";
+            checkClient(project, `let mut a = ${init};
+        library::set(&mut a, 2)?;
+        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:2:27");' : ""}
+        assert_eq!(a, [0, 0, 3, 0]);`);
+        }
+    }
 });

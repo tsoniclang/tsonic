@@ -13,3 +13,5 @@ test/support/heap.rs	alloc	let value = unsafe { allocate(layout) };
 test/support/heap.rs	dealloc	unsafe fn dealloc(&self, value: *mut u8, layout: Layout) {
 test/support/heap.rs	dealloc	unsafe { System.dealloc(value, layout); }
 test/support/heap.rs	dealloc	unsafe { release(value, layout); }
+| Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
+src/printer/code.ts	place	out.text(row.mutable ? "unsafe { xs.get_unchecked_mut(at) } })" : "unsafe { xs.get_unchecked(at) } })");

@@ -50,6 +50,7 @@ test("the access rules distinguish safe arguments, raw projections and numeric c
         ["values/number", 'new Method(at, "cast_mut")', /pointer method/],
         ["types/struct", "tree.markReference(at)", /markReference/],
         ["operations/map", "tree.bindElement(at)", /bindElement/],
+        ["operations/map", "new Element(xs, i, true, site)", /Element/],
         ["operations/call", "new Routine(a, b, c, d, new Convention(false, false, true))", /Convention/],
         ["values/arm", 'new expr.VerifiedAccess(at)', /VerifiedAccess/],
         ["values/place", 'out.text("unsafe { &raw mut x }")', /pointer spelling/],
