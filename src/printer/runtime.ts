@@ -162,7 +162,11 @@ export function damaged(out: mut<Writer>, message: string): void {
 
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
-    else if (row.key === "failure.detail") out.text(concat(argument(tree, row, 0), ".field3.clone()"));
+    else if (row.key === "failure.claim") {
+        out.text("!std::mem::replace(&mut ");
+        out.text(argument(tree, row, 0));
+        out.text(".offered, true)");
+    } else if (row.key === "failure.detail") out.text(concat(argument(tree, row, 0), ".field3.clone()"));
     else if (row.key === "failure.damaged") damaged(out, concat(argument(tree, row, 0), ".as_str()"));
     else if (row.key === "loop.idle") {
         out.text("{ tsonic_runtime::start::require(");

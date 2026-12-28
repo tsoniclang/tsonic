@@ -36,7 +36,8 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const raw = addresses(role);
     const slot = role === "loop.slot" || role === "process.slot";
     if (!raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
-        role !== "target.linux" && role !== "diagnostics.stack" && role !== "failure.damaged" && role !== "failure.detail") {
+        role !== "target.linux" && role !== "diagnostics.stack" && role !== "failure.damaged"
+        && role !== "failure.detail" && role !== "failure.claim") {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role), site);
     }
     let element: Type | null = null;
