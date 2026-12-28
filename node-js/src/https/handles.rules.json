@@ -1,0 +1,6 @@
+{
+    "ServerHandle": { "category": "handle", "identity": true },
+    "ServerHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "ServerHandle.native": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "destroySecureSocket": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
+}

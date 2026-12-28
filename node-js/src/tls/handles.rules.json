@@ -1,0 +1,14 @@
+{
+    "ServerHandle.holdListeners": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "SecureContextHandle": { "category": "handle", "identity": true },
+    "ServerHandle": { "category": "handle", "identity": true },
+    "ServerHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "ServerHandle.native": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.isOpen": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.wasClosed": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "TLSSocketHandle": { "category": "handle", "identity": true },
+    "TLSSocketHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "TLSSocketHandle.native": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "TLSSocketHandle.decodeWrite": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
+    "TLSSocketHandle.decodeEnd": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] }
+}

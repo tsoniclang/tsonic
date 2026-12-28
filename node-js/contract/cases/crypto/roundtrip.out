@@ -1,0 +1,2 @@
+aes-256-gcm roundtrip and authentication checks passed
+chacha20-poly1305 roundtrip and authentication checks passed

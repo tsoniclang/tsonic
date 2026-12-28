@@ -1,0 +1,7 @@
+negative read
+negative write
+negative truncate
+bytes ZBx
+append ZBx!?
+bad encoding
+writeFile hello

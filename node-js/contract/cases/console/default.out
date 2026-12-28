@@ -1,0 +1,9 @@
+information x
+debug y
+head a
+block
+  x: 1
+x: 1
+  x: 2
+  'text'
+x: 1

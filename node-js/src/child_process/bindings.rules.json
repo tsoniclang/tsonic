@@ -1,0 +1,12 @@
+{
+    "ChildCompletion": { "category": "handle", "identity": true },
+    "spawnProcess": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}]},
+    "execFileNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}, {"escapes": "no"}]},
+    "spawnSyncProcess": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {"escapes": "no"}]},
+    "waitChild": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "killChild": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "onChildExit": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onChildClose": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onChildError": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onChildSpawn": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]}
+}

@@ -1,0 +1,8 @@
+{
+    "decodeAuthComponentNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "fileURLToPathNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "paramsEntriesNative": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "paramsToStringNative": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "parseLegacyNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "formatLegacyNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}]}
+}

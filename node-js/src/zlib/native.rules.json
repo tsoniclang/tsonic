@@ -1,0 +1,30 @@
+{
+    "compress": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, { "keeps": true }, {}, {}, { "keeps": true }]
+    },
+    "compressSync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, { "escapes": "no" }, {}, {}, { "escapes": "no" }]
+    },
+    "createStream": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}, {}, { "keeps": true }]
+    },
+    "crc32Native": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{ "escapes": "no" }, {}]
+    }
+}

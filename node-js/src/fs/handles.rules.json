@@ -1,0 +1,118 @@
+{
+    "FileHandleHandle": {
+        "category": "handle",
+        "identity": true
+    },
+    "FileHandleHandle.constructor": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "FileHandleHandle.open": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}, {}, {}]
+    },
+    "FileHandleHandle.openAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}, {}, {}]
+    },
+    "FileHandleHandle.isClosed": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "FileHandleHandle.read": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, { "escapes": "no", "writes": ["contents", "none"] }]
+    },
+    "FileHandleHandle.readAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "FileHandleHandle.write": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{ "escapes": "no" }, {}]
+    },
+    "FileHandleHandle.writeAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{ "keeps": true }, {}]
+    },
+    "FileHandleHandle.writeText": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "FileHandleHandle.writeTextAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{ "keeps": true }, {}]
+    },
+    "FileHandleHandle.statAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "FileHandleHandle.truncateAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "FileHandleHandle.syncAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "FileHandleHandle.closeSync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "FileHandleHandle.closeAsync": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "FileHandleHandle.closeQuietly": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    }
+}

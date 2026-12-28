@@ -1,0 +1,30 @@
+{
+    "createDecoder": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "decoderWrite": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, { "escapes": "no" }]
+    },
+    "decoderEnd": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "decoderEndWith": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, { "escapes": "no" }]
+    }
+}

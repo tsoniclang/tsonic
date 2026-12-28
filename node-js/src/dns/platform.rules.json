@@ -1,0 +1,258 @@
+{
+    "NodeAnyRecord": {
+        "category": "handle",
+        "identity": true
+    },
+    "setOrder": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "lookupOneNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}, {}, {}, {}]
+    },
+    "lookupAllNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}, {}, {}, {}]
+    },
+    "lookupServiceNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolve4Native": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolve6Native": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveCnameNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveCaaNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveMxNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveNaptrNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveNsNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolvePtrNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveSoaNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveSrvNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveTlsaNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveTxtNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolveAnyNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "reverseNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "getServersNative": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "setServersNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{ "escapes": "no" }]
+    },
+    "createResolverNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "resolverSetLocalAddressNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, {}, {}]
+    },
+    "resolverSetServersNative": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}, { "escapes": "no" }]
+    },
+    "anyRecordType": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyARecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyAaaaRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyCnameRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyMxRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyNaptrRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyNsRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyPtrRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnySoaRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnySrvRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyTxtRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyCaaRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    },
+    "readAnyTlsaRecord": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": [{}]
+    }
+}

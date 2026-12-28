@@ -1,0 +1,11 @@
+read
+release source
+write
+release sink
+duplex
+release sink
+release source
+transform
+release sink
+release source
+pass

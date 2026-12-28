@@ -1,0 +1,20 @@
+{
+    "observeServer": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "keeps": true, "calls": ["later"], "accepts": "native" }] },
+    "createServerNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "createSecureServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {}, {}]},
+    "connectNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "waitConnectSession": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "listenServer": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "closeServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "serverAddressFields": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "guardServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "guardSecureServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "emitServerError": {"fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "onSession": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onServerStream": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onServerSessionError": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onServerError": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onServerTimeout": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onServerListening": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onServerClose": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]}
+}

@@ -1,0 +1,63 @@
+import {
+    EventLoopUtilization,
+    PerformanceEntry,
+    PerformanceObserverEntryList,
+    PerformanceObserverOptions
+} from "node:perf_hooks";
+import { stdout } from "node:process";
+
+function check(ok: boolean, message: string): void {
+    if (!ok) throw new Error(message);
+}
+
+function hasBothTypes(values: string[]): void {
+    check(values.count === 2, "entry type count");
+    let mark = false;
+    let measure = false;
+    for (const value of values) {
+        if (value === "mark") mark = true;
+        if (value === "measure") measure = true;
+    }
+    check(mark && measure, "entry type values");
+}
+
+function requireTwoEntries(values: PerformanceEntry[]): void {
+    check(values.count === 2, "entry list count");
+}
+
+export function main(): void {
+    const utilization = new EventLoopUtilization(0.25, 1.5, 4.5);
+    check(utilization.utilization === 0.25, "elu utilization");
+    check(utilization.active === 1.5, "elu active");
+    check(utilization.idle === 4.5, "elu idle");
+
+    const markRecord = new PerformanceEntry("alpha", "mark", 12.5, 0.0, "meta");
+    check(markRecord.name === "alpha", "entry name");
+    check(markRecord.entryType === "mark", "entry type");
+    check(markRecord.startTime === 12.5, "entry start");
+    check(markRecord.duration === 0.0, "entry duration");
+    check((markRecord.detail ?? "") === "meta", "entry detail");
+    const measureRecord = new PerformanceEntry("beta", "measure", 2.0, 3.5, null);
+    check((measureRecord.detail ?? "missing") === "missing", "entry null detail");
+    check(measureRecord.detail === null, "entry null");
+
+    let records: PerformanceEntry[] = [];
+    records.add(move(markRecord));
+    records.add(move(measureRecord));
+    const list = new PerformanceObserverEntryList(move(records));
+    requireTwoEntries(list.getEntries());
+    check(list.getEntriesByType("mark").count === 1, "list type");
+    check(list.getEntriesByName("beta", "measure").count === 1, "list name type");
+    check(list.getEntriesByName("beta", null).count === 1, "list name null");
+    check(list.getEntriesByName("alpha", "measure").count === 0, "list miss");
+
+    let options = new PerformanceObserverOptions(["mark", "measure"]);
+    check(options.buffered === null, "buffered default");
+    hasBothTypes(options.entryTypes);
+    options.buffered = true;
+    check((options.buffered ?? false) === true, "buffered true");
+    options.buffered = false;
+    check((options.buffered ?? true) === false, "buffered false");
+
+    stdout().write("perf records ok\n");
+}

@@ -1,0 +1,13 @@
+{
+    "NativeStream": { "category": "handle", "identity": true },
+    "NativePort": { "category": "handle", "identity": true },
+    "hostAdopt": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
+    "hostTake": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "hostEnded": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "hostWait": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "hostDetach": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "hostPause": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
+    "hostWrite": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true }] },
+    "hostEnd": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "hostClose": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
+}

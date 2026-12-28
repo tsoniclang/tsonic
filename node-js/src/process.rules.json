@@ -1,0 +1,13 @@
+{
+    "readEnvironment": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "environmentNames": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "setEnvironment": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
+    "removeEnvironment": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "onExitNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onBeforeExitNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onUncaughtNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onUnhandledNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "onSignalNative": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] },
+    "emitWarningNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}] },
+    "onWarningNative": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native" }] }
+}

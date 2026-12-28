@@ -1,0 +1,53 @@
+import { Console, ConsoleOptions } from "node:console";
+import { PassThrough, Writable } from "node:stream";
+import { text } from "node:stream/consumers";
+import { setImmediate } from "node:timers/promises";
+import { stdout, onWarning } from "node:process";
+
+export async function main(): Task<void> {
+    const captured = new PassThrough();
+    const out = new Writable(copy(captured));
+    let options = new ConsoleOptions();
+    options.stdout = copy(out);
+    options.colorMode = "always";
+    const client = new Console(options);
+    const messages = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const observed = copy(messages);
+    const subscription = onWarning(move((warning: Error, kind: string, code: string | null, detail: string | null): void => {
+        const at = observed.value.load();
+        if (kind !== "Warning") throw new Error(kind);
+        if (at === 0 && warning.message !== "Count for 'missing' does not exist") throw new Error(warning.message);
+        if (at === 1 && warning.message !== "No such label 'missing' for console.timeLog()") throw new Error(warning.message);
+        if (at === 2 && warning.message !== "Label 'work' already exists for console.time()") throw new Error(warning.message);
+        if (at === 3 && warning.message !== "No such label 'work' for console.timeEnd()") throw new Error(warning.message);
+        observed.value.store(at + 1);
+    }));
+    client.countReset("missing");
+    await client.timeLog("missing", "part");
+    client.time("work");
+    client.time("work");
+    await client.timeLog("work");
+    await client.timeLog("work", "phase %s", "two");
+    await client.timeEnd("work");
+    await client.timeEnd("work");
+    await setImmediate();
+    subscription.close();
+    if (messages.value.load() !== 4) throw new Error("warnings");
+    await client.clear();
+    await client.dir("bright");
+    await client.group("group");
+    await client.log("one\ntwo");
+    await client.groupEnd();
+    await out.end();
+    const value = await text(copy(captured));
+    const lines = value.split("\n");
+    if (lines.count !== 8) throw new Error("line count " + value);
+    if (!lines[0].startsWith("work: ") || !lines[0].endsWith("ms")) throw new Error("bare log");
+    if (!lines[1].startsWith("work: ") || !lines[1].endsWith("ms phase two")) throw new Error("log");
+    if (!lines[2].startsWith("work: ") || !lines[2].endsWith("ms")) throw new Error("end");
+    if (!lines[3].startsWith("\u001b[")) throw new Error("missing color");
+    if (lines[4] !== "group" || lines[5] !== "  one" || lines[6] !== "  two") throw new Error("indentation");
+    out.close();
+    captured.close();
+    stdout().write("timers and colors\n");
+}

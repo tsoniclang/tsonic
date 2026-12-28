@@ -1,0 +1,21 @@
+{
+    "SocketHandle.holdListeners": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.holdListeners": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle": { "category": "handle", "identity": true },
+    "ServerHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "ServerHandle.native": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.isOpen": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerHandle.wasClosed": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "SocketHandle": { "category": "handle", "identity": true },
+    "SocketHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "SocketHandle.native": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "SocketHandle.decodeWrite": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
+    "SocketHandle.decodeEnd": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "BlockListHandle": { "category": "handle", "identity": true },
+    "BlockListHandle.constructor": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "BlockListHandle.addAddress": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
+    "BlockListHandle.addSubnet": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
+    "BlockListHandle.addRange": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
+    "BlockListHandle.check": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
+    "blockRules": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] }
+}

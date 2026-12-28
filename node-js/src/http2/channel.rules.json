@@ -1,0 +1,18 @@
+{
+    "http2Stream": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "respond": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {}, {}]},
+    "additionalHeaders": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}]},
+    "sendTrailers": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}]},
+    "closeStreamWithCode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "setStreamTimeout": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "streamId": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "streamClosed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "streamDestroyed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "finishedStream": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "onStreamResponse": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onStreamTrailers": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onStreamWantTrailers": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onStreamTimeout": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onStreamError": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onStreamClose": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]}
+}

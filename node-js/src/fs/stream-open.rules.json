@@ -1,0 +1,4 @@
+{
+    "readStream": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] },
+    "writeStream": { "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, { "escapes": "no" }] }
+}

@@ -1,0 +1,16 @@
+{
+    "constantsSnapshot": {
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    },
+    "networkInterfacesSnapshot": {
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "inputs": []
+    }
+}

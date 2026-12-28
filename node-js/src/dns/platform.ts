@@ -1,0 +1,366 @@
+import type {
+    LookupAddress as NodeLookupAddress,
+    MxRecord as NodeMxRecord,
+    NaptrRecord as NodeNaptrRecord,
+    SoaRecord as NodeSoaRecord,
+    SrvRecord as NodeSrvRecord
+} from "dns";
+import type { Resolver as NodeResolver } from "dns/promises";
+import {
+    getDefaultResultOrder as nodeGetDefaultResultOrder
+} from "dns/promises";
+import {
+    AnyAaaaRecord,
+    AnyARecord,
+    AnyCaaRecord,
+    AnyCnameRecord,
+    AnyMxRecord,
+    AnyNaptrRecord,
+    AnyNsRecord,
+    AnyPtrRecord,
+    AnySoaRecord,
+    AnySrvRecord,
+    AnyTlsaRecord,
+    AnyTxtRecord,
+    CaaRecord,
+    LookupAddress,
+    LookupServiceResult,
+    MxRecord,
+    NaptrRecord,
+    SoaRecord,
+    SrvRecord,
+    TlsaRecord
+} from "./records";
+import type { AnyRecord } from "./records";
+
+export type ResolverRef = NodeResolver;
+
+export function defaultOrder(): string { return nodeGetDefaultResultOrder(); }
+
+export declare function setOrder(order: string): void;
+
+type LookupServiceFields = { hostname: string, service: string };
+type CaaFields = { critical: float64, tag: string, value: string };
+type AnyAddressFields = { address: string, ttl: float64 };
+type AnyValueFields = { value: string };
+type AnyMxFields = { exchange: string, priority: float64 };
+type AnyNaptrFields = { flags: string, service: string, regexp: string, replacement: string, order: float64, preference: float64 };
+type AnySoaFields = { nsname: string, hostmaster: string, serial: float64, refresh: float64, retry: float64, expire: float64, minttl: float64 };
+type AnySrvFields = { name: string, port: float64, priority: float64, weight: float64 };
+type AnyTxtFields = { entries: string[] };
+type TlsaFields = { certUsage: float64, selector: float64, match: float64, data: uint8[] };
+
+declare class NodeAnyRecord implements ImplicitlyCopyable {}
+
+declare function lookupOneNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress>;
+declare function lookupAllNative(hostname: string, family: int32, hints: uint32 | null, verbatim: boolean | null, order: string | null): Task<NodeLookupAddress[]>;
+declare function lookupServiceNative(address: string, port: uint32): Task<LookupServiceFields>;
+declare function resolve4Native(resolver: NodeResolver | null, hostname: string): Task<string[]>;
+declare function resolve6Native(resolver: NodeResolver | null, hostname: string): Task<string[]>;
+declare function resolveCnameNative(resolver: NodeResolver | null, hostname: string): Task<string[]>;
+declare function resolveCaaNative(resolver: NodeResolver | null, hostname: string): Task<CaaFields[]>;
+declare function resolveMxNative(resolver: NodeResolver | null, hostname: string): Task<NodeMxRecord[]>;
+declare function resolveNaptrNative(resolver: NodeResolver | null, hostname: string): Task<NodeNaptrRecord[]>;
+declare function resolveNsNative(resolver: NodeResolver | null, hostname: string): Task<string[]>;
+declare function resolvePtrNative(resolver: NodeResolver | null, hostname: string): Task<string[]>;
+declare function resolveSoaNative(resolver: NodeResolver | null, hostname: string): Task<NodeSoaRecord>;
+declare function resolveSrvNative(resolver: NodeResolver | null, hostname: string): Task<NodeSrvRecord[]>;
+declare function resolveTlsaNative(resolver: NodeResolver | null, hostname: string): Task<TlsaFields[]>;
+declare function resolveTxtNative(resolver: NodeResolver | null, hostname: string): Task<string[][]>;
+declare function resolveAnyNative(resolver: NodeResolver | null, hostname: string): Task<NodeAnyRecord[]>;
+declare function reverseNative(resolver: NodeResolver | null, ip: string): Task<string[]>;
+export declare function getServersNative(): string[];
+export declare function setServersNative(servers: string[]): void;
+export declare function createResolverNative(timeout: int32 | null, tries: uint32 | null): NodeResolver;
+export declare function resolverSetLocalAddressNative(resolver: NodeResolver, ipv4: string, ipv6: string | null): void;
+export declare function resolverSetServersNative(resolver: NodeResolver, servers: string[]): void;
+declare function anyRecordType(record: NodeAnyRecord): string;
+declare function readAnyARecord(record: NodeAnyRecord): AnyAddressFields;
+declare function readAnyAaaaRecord(record: NodeAnyRecord): AnyAddressFields;
+declare function readAnyCnameRecord(record: NodeAnyRecord): AnyValueFields;
+declare function readAnyMxRecord(record: NodeAnyRecord): AnyMxFields;
+declare function readAnyNaptrRecord(record: NodeAnyRecord): AnyNaptrFields;
+declare function readAnyNsRecord(record: NodeAnyRecord): AnyValueFields;
+declare function readAnyPtrRecord(record: NodeAnyRecord): AnyValueFields;
+declare function readAnySoaRecord(record: NodeAnyRecord): AnySoaFields;
+declare function readAnySrvRecord(record: NodeAnyRecord): AnySrvFields;
+declare function readAnyTxtRecord(record: NodeAnyRecord): AnyTxtFields;
+declare function readAnyCaaRecord(record: NodeAnyRecord): CaaFields;
+declare function readAnyTlsaRecord(record: NodeAnyRecord): TlsaFields;
+
+export async function lookupTask(
+    hostname: string,
+    family: int32 | null,
+    hints: uint32 | null,
+    verbatim: boolean | null,
+    order: string | null
+): Task<LookupAddress> {
+    const found = await lookupOneNative(hostname, family ?? 0, hints, verbatim, order);
+    return toLookupAddress(found);
+}
+
+export async function lookupAllTask(
+    hostname: string,
+    family: int32 | null,
+    hints: uint32 | null,
+    verbatim: boolean | null,
+    order: string | null
+): Task<LookupAddress[]> {
+    const found = await lookupAllNative(hostname, family ?? 0, hints, verbatim, order);
+    return toLookupAddresses(found);
+}
+
+export async function serviceTask(
+    address: string,
+    port: uint32
+): Task<LookupServiceResult> {
+    const found = await lookupServiceNative(address, port);
+    return new LookupServiceResult(found.hostname, found.service);
+}
+
+export async function resolveCaaFor(resolver: NodeResolver | null, hostname: string): Task<CaaRecord[]> {
+    const records = await resolveCaaNative(resolver, hostname);
+    return toCaaRecords(records);
+}
+
+export async function resolveNaptrFor(resolver: NodeResolver | null, hostname: string): Task<NaptrRecord[]> {
+    const records = await resolveNaptrNative(resolver, hostname);
+    return toNaptrRecords(records);
+}
+
+export async function resolveTlsaFor(resolver: NodeResolver | null, hostname: string): Task<TlsaRecord[]> {
+    const records = await resolveTlsaNative(resolver, hostname);
+    return toTlsaRecords(move(records));
+}
+
+export async function resolveSoaFor(resolver: NodeResolver | null, hostname: string): Task<SoaRecord> {
+    const record = await resolveSoaNative(resolver, hostname);
+    return toSoaRecord(record);
+}
+
+export async function resolveAnyFor(resolver: NodeResolver | null, hostname: string): Task<AnyRecord[]> {
+    const records = await resolveAnyNative(resolver, hostname);
+    return toAnyRecords(records);
+}
+
+export async function resolve4For(resolver: NodeResolver | null, hostname: string): Task<string[]> {
+    const records = await resolve4Native(resolver, hostname);
+    return move(records);
+}
+
+export async function resolve6For(resolver: NodeResolver | null, hostname: string): Task<string[]> {
+    const records = await resolve6Native(resolver, hostname);
+    return move(records);
+}
+
+export async function resolveCnameFor(resolver: NodeResolver | null, hostname: string): Task<string[]> {
+    const records = await resolveCnameNative(resolver, hostname);
+    return move(records);
+}
+
+export async function resolveMxFor(resolver: NodeResolver | null, hostname: string): Task<MxRecord[]> {
+    const records = await resolveMxNative(resolver, hostname);
+    return toMxRecords(records);
+}
+
+export async function resolveNsFor(resolver: NodeResolver | null, hostname: string): Task<string[]> {
+    const records = await resolveNsNative(resolver, hostname);
+    return move(records);
+}
+
+export async function resolvePtrFor(resolver: NodeResolver | null, hostname: string): Task<string[]> {
+    const records = await resolvePtrNative(resolver, hostname);
+    return move(records);
+}
+
+export async function resolveSrvFor(resolver: NodeResolver | null, hostname: string): Task<SrvRecord[]> {
+    const records = await resolveSrvNative(resolver, hostname);
+    return toSrvRecords(records);
+}
+
+export async function resolveTxtFor(resolver: NodeResolver | null, hostname: string): Task<string[][]> {
+    const records = await resolveTxtNative(resolver, hostname);
+    return move(records);
+}
+
+export async function reverseFor(resolver: NodeResolver | null, ip: string): Task<string[]> {
+    const names = await reverseNative(resolver, ip);
+    return move(names);
+}
+
+function toAnyNaptrRecord(item: NodeAnyRecord): AnyNaptrRecord {
+    const fields = readAnyNaptrRecord(item);
+    return new AnyNaptrRecord(
+            fields.flags,
+            fields.service,
+            fields.regexp,
+            fields.replacement,
+            uint32(fields.order),
+            uint32(fields.preference)
+        );
+}
+
+function toAnySoaRecord(item: NodeAnyRecord): AnySoaRecord {
+    const fields = readAnySoaRecord(item);
+    return new AnySoaRecord(
+            fields.nsname,
+            fields.hostmaster,
+            uint32(fields.serial),
+            uint32(fields.refresh),
+            uint32(fields.retry),
+            uint32(fields.expire),
+            uint32(fields.minttl)
+        );
+}
+
+function toAnyTlsaRecord(item: NodeAnyRecord): AnyTlsaRecord {
+    const { certUsage, selector, match, data } = readAnyTlsaRecord(item);
+    return new AnyTlsaRecord(
+            uint32(certUsage),
+            uint32(selector),
+            uint32(match),
+            move(data)
+        );
+}
+
+function toAnyRecords(found: NodeAnyRecord[]): AnyRecord[] {
+    let result: AnyRecord[] = [];
+    for (const item of found) {
+        const kind = anyRecordType(item);
+        if (kind === "A") {
+            const fields = readAnyARecord(item);
+            result.add(new AnyARecord(fields.address, uint32(fields.ttl)));
+        } else if (kind === "AAAA") {
+            const fields = readAnyAaaaRecord(item);
+            result.add(new AnyAaaaRecord(fields.address, uint32(fields.ttl)));
+        } else if (kind === "CAA") {
+            const fields = readAnyCaaRecord(item);
+            result.add(
+                new AnyCaaRecord(uint32(fields.critical), fields.tag, fields.value)
+            );
+        } else if (kind === "CNAME") {
+            const fields = readAnyCnameRecord(item);
+            result.add(new AnyCnameRecord(fields.value));
+        } else if (kind === "MX") {
+            const fields = readAnyMxRecord(item);
+            result.add(new AnyMxRecord(fields.exchange, int32(fields.priority)));
+        } else if (kind === "NAPTR") {
+            result.add(toAnyNaptrRecord(item));
+        } else if (kind === "NS") {
+            const fields = readAnyNsRecord(item);
+            result.add(new AnyNsRecord(fields.value));
+        } else if (kind === "PTR") {
+            const fields = readAnyPtrRecord(item);
+            result.add(new AnyPtrRecord(fields.value));
+        } else if (kind === "SOA") {
+            result.add(toAnySoaRecord(item));
+        } else if (kind === "SRV") {
+            const fields = readAnySrvRecord(item);
+            result.add(
+                new AnySrvRecord(
+                    fields.name,
+                    uint32(fields.port),
+                    int32(fields.priority),
+                    int32(fields.weight)
+                )
+            );
+        } else if (kind === "TLSA") {
+            result.add(toAnyTlsaRecord(item));
+        } else {
+            const fields = readAnyTxtRecord(item);
+            result.add(new AnyTxtRecord(fields.entries));
+        }
+    }
+    return move(result);
+}
+
+function toCaaRecords(found: CaaFields[]): CaaRecord[] {
+    let result: CaaRecord[] = [];
+    for (const fields of found) {
+        result.add(new CaaRecord(uint32(fields.critical), fields.tag, fields.value));
+    }
+    return move(result);
+}
+
+function toLookupAddress(found: NodeLookupAddress): LookupAddress {
+    return new LookupAddress(found.address, int32(found.family));
+}
+
+function toLookupAddresses(found: NodeLookupAddress[]): LookupAddress[] {
+    let result: LookupAddress[] = [];
+    for (const item of found) {
+        result.add(new LookupAddress(item.address, int32(item.family)));
+    }
+    return move(result);
+}
+
+function toMxRecords(found: NodeMxRecord[]): MxRecord[] {
+    let result: MxRecord[] = [];
+    for (const item of found) {
+        result.add(new MxRecord(int32(item.priority), item.exchange));
+    }
+    return move(result);
+}
+
+function toNaptrRecords(found: NodeNaptrRecord[]): NaptrRecord[] {
+    let result: NaptrRecord[] = [];
+    for (const item of found) {
+        result.add(
+            new NaptrRecord(
+                item.flags,
+                item.service,
+                item.regexp,
+                item.replacement,
+                uint32(item.order),
+                uint32(item.preference)
+            )
+        );
+    }
+    return move(result);
+}
+
+function toSoaRecord(item: NodeSoaRecord): SoaRecord {
+    return new SoaRecord(
+        item.nsname,
+        item.hostmaster,
+        uint32(item.serial),
+        uint32(item.refresh),
+        uint32(item.retry),
+        uint32(item.expire),
+        uint32(item.minttl)
+    );
+}
+
+function toSrvRecords(found: NodeSrvRecord[]): SrvRecord[] {
+    let result: SrvRecord[] = [];
+    for (const item of found) {
+        result.add(
+            new SrvRecord(item.name, uint32(item.port), int32(item.priority), int32(item.weight))
+        );
+    }
+    return move(result);
+}
+
+function toTlsaRecords(found: owned<TlsaFields[]>): TlsaRecord[] {
+    let result: TlsaRecord[] = [];
+    while (true) {
+        const item = found.pop();
+        if (item === null) {
+            break;
+        }
+        const { certUsage, selector, match, data } = move(item);
+        result.add(
+            new TlsaRecord(uint32(certUsage), uint32(selector), uint32(match), move(data))
+        );
+    }
+    let first: uint32 = 0;
+    if (result.count > 1) {
+        let last: uint32 = result.count - 1;
+        while (first < last) {
+            result.exchange(first, last);
+            first += 1;
+            last -= 1;
+        }
+    }
+    return move(result);
+}

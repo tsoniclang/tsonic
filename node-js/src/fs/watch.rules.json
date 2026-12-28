@@ -1,0 +1,8 @@
+{
+    "startWatchNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "closeWatchNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "watchIterableNative": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "closedWatchNative": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "watchErrors": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result"}]},
+    "watchChanges": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result"}]}
+}

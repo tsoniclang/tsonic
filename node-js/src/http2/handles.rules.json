@@ -1,0 +1,15 @@
+{
+    "ServerHandle.holdListeners": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [] },
+    "ServerPlatform": {"category": "handle", "identity": true},
+    "SessionPlatform": {"category": "handle", "identity": true},
+    "StreamPlatform": {"category": "handle", "identity": true},
+    "ServerHandle": {"category": "handle", "identity": true},
+    "ServerHandle.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "ServerHandle.native": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "ServerHandle.isOpen": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "ServerHandle.wasClosed": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "setServerTimeout": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "setSessionTimeout": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "destroySession": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "destroyStream": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

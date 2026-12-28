@@ -1,0 +1,14 @@
+export const arch: string;
+export const argv: string[];
+export const execArgv: string[];
+export const execPath: string;
+export const pid: number;
+export const platform: string;
+export const ppid: number;
+export const version: string;
+export function abort(): never;
+export function chdir(directory: string): void;
+export function cwd(): string;
+export function emitWarning(warning: string, type: string): void;
+export function exit(code: number): never;
+export function uptime(): number;

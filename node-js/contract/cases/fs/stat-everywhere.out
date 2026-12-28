@@ -1,0 +1,10 @@
+stat: file true folder false link false
+lstat: file true folder false link false
+stat of both modules true
+stat: file false folder true link false
+lstat: file false folder true link false
+stat of both modules true
+stat: file true folder false link false
+lstat: file false folder false link true
+stat of both modules true
+size 4

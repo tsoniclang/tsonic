@@ -1,0 +1,11 @@
+{
+    "ConsoleState": {"category": "handle", "identity": true},
+    "ConsoleState.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "ConsoleState.depth": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "ConsoleState.setDepth": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "ConsoleState.count": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "ConsoleState.setCount": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "ConsoleState.start": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "ConsoleState.setStart": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "defaultState": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []}
+}

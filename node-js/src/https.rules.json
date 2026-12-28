@@ -1,0 +1,13 @@
+{
+    "createAgent": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "globalAgentNode": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "createServerNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {"keeps": true, "calls": ["later", "repeated"], "accepts": "native"}, {}]},
+    "setSecureContextNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {"escapes": "no"}]},
+    "setTicketKeysNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "getTicketKeysNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "getConnectionsNative": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "guardServer": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "onSecureConnection": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "requestNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {"escapes": "no"}, {}]},
+    "requestUrlNode": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

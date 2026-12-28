@@ -1,0 +1,13 @@
+{
+    "guardSession": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "closeSession": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "requestStream": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}, {"escapes": "no"}, {}]},
+    "onSessionSettings": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onSessionGoaway": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onSessionTimeout": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onSessionError": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "onSessionClose": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true, "escapes": "result", "calls": ["later", "repeated"], "accepts": "native"}]},
+    "sendPing": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"keeps": true}]},
+    "localSettings": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "remoteSettings": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

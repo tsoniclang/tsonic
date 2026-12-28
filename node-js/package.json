@@ -1,0 +1,27 @@
+{
+  "name": "@tsonic/node-js",
+  "version": "0.3.0",
+  "description": "The modules node:fs, node:path, node:os and others for programs in Tsonic.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsoniclang/node-js.git"
+  },
+  "files": [
+    "src",
+    "node-types",
+    "tsonic.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "check:native": "node test/architecture/native-files.test.mjs",
+    "prepublishOnly": "node test/architecture/native-files.test.mjs --publish",
+    "test": "node test/architecture/native-files.test.mjs && node test/architecture/structure.mjs && node test/architecture/api/scope.mjs && node test/native/callbacks.mjs && node test/support/run.mjs --platform && node test/native/streams.mjs && node test/native/process.mjs && node test/native/network.mjs && node test/native/http.mjs && node test/support/run.mjs"
+  }
+}
