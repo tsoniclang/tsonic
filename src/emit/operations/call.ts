@@ -7,6 +7,7 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { builtError, builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
 import { runtimeExchangeplace, runtimeLendmut, runtimeMakefailure } from "../../runtime/catalog.js";
+import { intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { Evaluate } from "../../tree/statement.js";
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { runtimeCall, runtimeCall2, whichConstructor } from "../adapters/apply.js";
@@ -71,7 +72,8 @@ function specialized(link: mut<Link>, index: uint32): ExpressionId {
 function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<InstanceKey>): ExpressionId {
     const object = frame.link.names.constructors.type(id);
     const selected = frame.link.gpu.selected(source.program, source.body, frame.current);
-    const elements = frame.link.names.elements.selected(source.body, frame.current);
+    const elements = source.forwardsPosition(operation.result) ? frame.link.names.elements.at(id, 0)
+        : frame.link.names.elements.selected(source.body, frame.current);
     const form = elements === null ? null : frame.link.names.elements.form(elements).pair;
     const binding = elements !== null ? frame.link.elementFunction(id, elements) : null;
     const callee = binding !== null ? reference(frame.link.tree, binding)
@@ -150,6 +152,12 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
     if (is<ValueTarget>(target)) return valueCall(frame, source, variables, id, operation);
     if (is<Id<InstanceKey>>(target)) {
         const value = direct(frame, source, operation, target);
+        const result = operation.result;
+        if (result !== null && source.forwardsPosition(result)) {
+            const type = frame.link.plain(intrinsicUInt32);
+            const saved = frame.keep(value, type);
+            return frame.settle(result, saved);
+        }
         const holder = frame.link.names.elements.positions.holder(source.body, id);
         if (holder !== null) {
             const field = frame.space(holder);

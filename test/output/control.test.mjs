@@ -1018,3 +1018,37 @@ export async function main(): Task<void> {
     assert.doesNotMatch(code, /Keep\[Pointer\[Sample/);
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "returned-place"), "");
 });
+
+test("a returned loan crosses two forwarding calls that reorder inputs", () => {
+    const source = `
+import { later as tick } from "./turn";
+class Pair { value: int32; constructor(x: int32) { this.value = x; } }
+function pick(xs: Pair[], i: uint32): borrow<Pair, xs> { return xs[i]; }
+function forward(n: uint32, rows: Pair[]): borrow<Pair, rows> { return pick(rows, n + 1); }
+function relay(rows: Pair[], base: uint32): borrow<Pair, rows> { return forward(base, rows); }
+function ordinary(rows: Pair[]): int32 {
+    const item: borrow<Pair> = relay(rows, 0);
+    return item.value;
+}
+async function wait(rows: owned<Pair[]>): Task<int32> {
+    const item: borrow<Pair> = relay(rows, 0);
+    await tick();
+    return item.value;
+}
+export async function main(): Task<void> {
+    const list: Pair[] = [new Pair(1), new Pair(2)];
+    if (ordinary(list) !== 2) throw new Error("ordinary");
+    if (await wait(move(list)) !== 2) throw new Error("forwarded");
+    try { await wait([new Pair(1)]); } catch (error) { return; }
+    throw new Error("missing bound");
+}
+`;
+    const { files } = projectsOf({ source, turn: true }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    for (const name of ["relay", "forward", "pick"]) {
+        assert.match(code, new RegExp(`def ${name}_position\\(.*\\) raises Failure -> UInt32:`));
+    }
+    assert.match(code, /frame\.item\.fill\(relay_position\(/);
+    assert.doesNotMatch(code, /Keep\[Pointer\[Pair/);
+    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "forwarded-place"), "");
+});

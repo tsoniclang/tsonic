@@ -414,7 +414,7 @@ export function leaveBody(frame: mut<Frame>, source: Source, variables: Variable
     if (source.returnsPosition && result !== null) {
         const path = returnedPosition(source.code, id);
         if (path === null) throw new Error("A position return without its granting borrow");
-        if (variables.returned(result)) frame.pop();
+        if (path.forward === null && variables.returned(result)) frame.pop();
         const index = path.index;
         const saved = is<Id<Slot>>(index) ? slotValue(frame, source, index) : constantValue(frame.link, source.program, index);
         return complete(frame, source, id, saved, result);

@@ -100,6 +100,7 @@ export class Source {
     private arms: Uint32Vector;
     elements: ElementForm | null;
     returnsPosition: boolean;
+    private forwards: Uint32Vector;
     // Results of a `Pin`. They hold nothing.
     private pins: Uint32Vector;
     // Results that are `null` and become a union. What gives them is a statement, and the union needs no value.
@@ -123,6 +124,7 @@ export class Source {
         this.arms = zeros(count);
         this.elements = null;
         this.returnsPosition = false;
+        this.forwards = zeros(0);
         this.pins = zeros(count);
         this.nulls = zeros(count);
         this.localRecords = zeros(0);
@@ -163,9 +165,17 @@ export class Source {
         for (let id = this.code.nextReached(0); id !== null; id = this.code.nextReached(id.position + 1)) {
             const selected = returnedPosition(this.code, id);
             if (selected === null || !is<Id<Slot>>(selected.index)) continue;
+            if (selected.forward !== null) {
+                if (this.forwards.count() === 0) this.forwards = zeros(this.code.body.slotCount());
+                this.forwards.replace(selected.index.position, 1);
+            }
             this.names.replace(selected.index.position, 0);
             this.kept.replace(selected.index.position, 1);
         }
+    }
+
+    forwardsPosition(slot: SlotId | null): boolean {
+        return slot !== null && this.forwards.count() !== 0 && this.forwards.at(slot.position) !== 0;
     }
 
     cases(choice: OperationId): Chain | null { return chain(this.program, this.code, this.placements.nesting, choice); }

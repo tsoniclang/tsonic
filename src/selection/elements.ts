@@ -21,7 +21,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import type { OutputOrder } from "./exports.js";
 import type { HostInstances } from "./kernels.js";
-import { Positions } from "./position.js";
+import { Positions, returnedPosition } from "./position.js";
 import type { TakenNames } from "./taken.js";
 
 // One signature per collection type and pair of input positions. The actual indices belong to the call.
@@ -131,7 +131,7 @@ export class ElementCalls {
 
     constructor(program: Program, order: OutputOrder, names: mut<TakenNames>, hosts: HostInstances) {
         this.forms = createList<ElementVariant>();
-        this.positions = new Positions();
+        this.positions = new Positions(program);
         this.calls = new PairIndex();
         this.loans = new PairIndex();
         this.variants = new PairIndex();
@@ -159,13 +159,7 @@ export class ElementCalls {
             const target = call.target;
             const item: borrow<Instance> = program.instance(target);
             if (this.positions.holder(body, op) !== null) {
-                let index = this.at(target, 0);
-                if (index === null) {
-                    const name = names.free(item.module.position, concat(item.name, "_position"));
-                    index = rowCount(this.forms);
-                    appendRow<ElementVariant>(this.forms, new ElementVariant(name, null));
-                    this.variants.insert(target.position, 0, index);
-                }
+                const index = this.positionForm(program, target, names);
                 this.calls.insert(body, op.position, index);
                 // The call installs the saved position directly, outside the nested expression stack.
                 if (call.result !== null) this.loans.insert(body, call.result.position, index);
@@ -188,6 +182,25 @@ export class ElementCalls {
             this.loans.insert(body, both.first.slot.position, index);
             this.loans.insert(body, both.second.slot.position, index);
         }
+    }
+
+    // The ordinary form keeps the ordinary call, even if the same body also forwards a position.
+    private positionForm(this: mut<ElementCalls>, program: Program, target: InstanceId, names: mut<TakenNames>): uint32 {
+        const known = this.at(target, 0);
+        if (known !== null) return known;
+        const item: borrow<Instance> = program.instance(target);
+        const name = names.free(item.module.position, concat(item.name, "_position"));
+        const index = rowCount(this.forms);
+        appendRow(this.forms, new ElementVariant(name, null));
+        this.variants.insert(target.position, 0, index);
+        const code: borrow<Verified> = item.code;
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const path = returnedPosition(code, id);
+            if (path === null || path.forward === null) continue;
+            const call = code.body.row(path.forward).operation;
+            if (is<Call>(call) && is<Id<InstanceKey>>(call.target)) this.positionForm(program, call.target, names);
+        }
+        return index;
     }
 
     private intern(this: mut<ElementCalls>, program: Program, target: InstanceId, type: TypeId, pair: Pair, names: mut<TakenNames>): uint32 {
