@@ -5,26 +5,43 @@ import { failureLayout } from "./failure.mjs";
 import { project } from "./projection.mjs";
 import { readers } from "./reader.mjs";
 import { rust } from "./rust.mjs";
+import { typesOf } from "./unpack.mjs";
 
-function bitConversions(rows, target) {
-    const widths = [32, 64].filter(bits => rows.some(row => row.result.kind === "float" + bits));
-    if (!widths.length) return null;
+function bitConversions(widths, target) {
     const csharp = target === "csharp";
     const lines = [csharp ? 'import { BitConverter } from "System";' : 'import { bitcast } from "std.memory";'];
     for (const bits of widths) {
-        const method = bits === 32 ? "UInt32BitsToSingle" : "UInt64BitsToDouble";
-        const call = csharp ? "BitConverter." + method : "bitcast<float" + bits + ">";
+        const from = bits === "32" ? "UInt32BitsToSingle" : "UInt64BitsToDouble";
+        const to = bits === "32" ? "SingleToUInt32Bits" : "DoubleToUInt64Bits";
+        const cast = (kind, method) => csharp ? "BitConverter." + method : "bitcast<" + kind + bits + ">";
         lines.push("", "export function floatOf" + bits + "(value: uint" + bits + "): float" + bits + " {",
-            "    return " + call + "(value);", "}");
+            "    return " + cast("float", from) + "(value);", "}",
+            "", "export function bitsOf" + bits + "(value: float" + bits + "): uint" + bits + " {",
+            "    return " + cast("uint", to) + "(value);", "}");
     }
     return lines.join("\n") + "\n";
 }
 
-function stage(shared, rows, target) {
-    const files = new Map(shared);
-    const bits = bitConversions(rows, target);
-    if (bits !== null) files.set("src/host/wire/bits.ts", bits);
-    return files;
+function document(object) {
+    return JSON.stringify(object, null, 4) + "\n";
+}
+
+function packageFiles(shared, operations, options) {
+    const { consumerPackage, version, provider, archives, consumers, archiveKey } = options;
+    const bits = new Set();
+    for (const row of operations) {
+        for (const width of typesOf([[0, row]]).bits) bits.add(width);
+    }
+    if (bits.size) {
+        for (const target of consumers) {
+            shared.set("src/wire/bits." + target + ".ts", bitConversions(bits, target));
+        }
+        shared.set("src/wire/bits.ts", bitConversions(bits, consumers[0]).split("\n")
+            .filter(line => line.startsWith("export function")).map(line =>
+                line.replace("export function", "export declare function").replace(" {", ";")).join("\n") + "\n");
+    }
+    shared.set("package.json", document({ name: consumerPackage, version, files: ["src", "lib", "tsonic.json"] }));
+    shared.set("tsonic.json", document({ name: provider, targets: consumers, archives: { [archiveKey]: archives } }));
 }
 
 export function generateHost(program, manifest, inputs) {
@@ -35,13 +52,9 @@ export function generateHost(program, manifest, inputs) {
     rust(files, operations, info, options.symbols);
     const facts = project(shared, operations, info, options);
     readers(shared, operations, info);
-    const consumers = new Map();
-    for (const name of new Set(options.consumers)) {
-        const staged = stage(shared, operations, name);
-        consumers.set(name, staged);
-        for (const [file, source] of staged) files.set(name + "/" + file, source);
-    }
-    return { files, consumers, facts, issues, archive: options.archive, operations };
+    packageFiles(shared, operations, options);
+    for (const [file, source] of shared) files.set("package/" + file, source);
+    return { files, shared, facts, issues, archive: options.archive, operations };
 }
 
 export function generateDetached(records, manifest, inputs) {

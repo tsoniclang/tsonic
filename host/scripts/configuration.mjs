@@ -14,11 +14,18 @@ export function configuration(inputs) {
     if (!Array.isArray(consumers) || !consumers.length || consumers.some(name => !["csharp", "mojo"].includes(name))) {
         throw Error("Expected consumer targets");
     }
+    if (new Set(systems).size !== systems.length || new Set(consumers).size !== consumers.length) {
+        throw Error("Repeated archive system or consumer");
+    }
+    if (typeof inputs.consumerPackage !== "string" || !inputs.consumerPackage.length) throw Error("Missing package name");
+    if (typeof inputs.provider !== "string" || !inputs.provider.endsWith(":")) throw Error("Missing provider prefix");
+    const archiveKey = "library";
     const scope = component(identity) + component(version);
     const role = name => prefix + "_v2_" + name + "_" + scope;
     const entry = parts => role("entry") + parts.map(component).join("");
     const symbols = { entry, take: role("take"), release: role("release") };
     const archive = "lib" + role("archive") + ".a";
+    if (Buffer.byteLength(archive) + 4 > 255) throw Error("Archive basename exceeds host limit");
     const archives = Object.fromEntries(systems.map(name => [name, "lib/" + name + "/" + archive]));
-    return { ...inputs, symbols, archive, archives };
+    return { ...inputs, symbols, archive, archives, archiveKey };
 }

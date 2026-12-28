@@ -213,12 +213,12 @@ function moduleText(rows, wire) {
 }
 
 export function readers(files, operations, info) {
-    files.set("src/host/wire/fixed.ts", fixed);
-    files.set("src/host/wire/reader.ts", cursor);
+    files.set("src/wire/fixed.ts", fixed);
+    files.set("src/wire/reader.ts", cursor);
     const response = info ? tickets : tickets.replace('import { failed } from "./report";', "")
         .replace("if (status === 2) failed(payload);", "if (status === 2) invalid();");
-    files.set("src/host/wire/response.ts", response);
-    if (info) files.set("src/host/wire/report.ts", report(info));
+    files.set("src/wire/response.ts", response);
+    if (info) files.set("src/wire/report.ts", report(info));
     const modules = new Map();
     for (const [index, row] of operations.entries()) {
         const path = row.parts.join("/");
@@ -228,6 +228,6 @@ export function readers(files, operations, info) {
     for (const [path, rows] of modules) {
         const depth = path.split("/").length - 1;
         const wire = (depth ? "../".repeat(depth) : "./") + "wire/";
-        files.set("src/host/" + path + ".ts", moduleText(rows, wire));
+        files.set("src/" + path + ".ts", moduleText(rows, wire));
     }
 }
