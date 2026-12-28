@@ -1,4 +1,5 @@
 import { is, move, type owned } from "@platform/core";
+import type { InstanceId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { ProviderIssue } from "@program/targets/selection/cycles";
@@ -13,10 +14,12 @@ import { OutputStructs } from "./structs.js";
 export class Selected {
     readonly selection: Selection;
     readonly providers: Providers;
+    readonly idle: InstanceId | null;
     readonly report: Report | null;
     structs: OutputStructs;
 
-    constructor(program: Program, selection: owned<Selection>, providers: owned<Providers>, report: Report | null) {
+    constructor(program: Program, selection: owned<Selection>, providers: owned<Providers>, report: Report | null, idle: InstanceId | null) {
+        this.idle = idle;
         this.report = report;
         this.structs = new OutputStructs(program, selection);
         this.selection = move(selection);
@@ -26,7 +29,7 @@ export class Selected {
 
 export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
     let reports = new Reports();
-    const requests = reports.request(program, options.report, options.executor);
+    const requests = reports.request(program, options.report, options.executor, options.idle);
     if (is<Refusal>(requests)) return requests;
     const result = selectWithProviders(program, options.entries, requests);
     if (is<ProviderIssue>(result)) return new Refusal("RUST_LINK", result.reason, null);
@@ -40,5 +43,6 @@ export function selectExports(program: Program, options: RustOptions): Selected 
     const report = reports.selected(result);
     if (is<Refusal>(report)) return report;
     const providers = new Providers(result);
-    return new Selected(program, move(result), move(providers), report);
+    const idle = reports.idle(result);
+    return new Selected(program, move(result), move(providers), report, idle);
 }

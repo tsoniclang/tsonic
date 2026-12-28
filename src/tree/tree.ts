@@ -1,6 +1,6 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Driver } from "./item.js";
+import type { Driver, DriverCall } from "./item.js";
 import type { Fault } from "./report.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
@@ -19,6 +19,7 @@ import type { Parameter, Type } from "./type.js";
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     fault: Fault | null;
+    idle: DriverCall | null;
     driver: Driver | null;
     application: boolean;
     endpoints: boolean;
@@ -228,6 +229,7 @@ export class Tree {
 
     constructor() {
         this.fault = null;
+        this.idle = null;
         this.driver = null;
         this.application = false;
         this.endpoints = false;

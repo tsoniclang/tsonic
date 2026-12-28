@@ -139,7 +139,9 @@ test("the reader sees native signatures and shared type ids in the emitting comp
 });
 
 function application(dir, cli) {
-    writeFileSync(join(dir, "src/main.ts"), "export async function main(): Task<void> {}\n");
+    writeFileSync(join(dir, "src/main.ts"), `import { idle as elapsed } from "platform:loop";
+export async function main(): Task<void> { elapsed(); }
+`);
     writeFileSync(join(dir, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
     const cargo = join(dir, "Cargo.toml");
     writeFileSync(cargo, readFileSync(cargo, "utf8").replace('[lib]\npath="out/rust/lib.rs"', '[[bin]]\nname="probe"\npath="out/rust/main.rs"'));
@@ -149,5 +151,5 @@ function application(dir, cli) {
     assert.match(emitted, /impl Wake for Right/);
     assert.match(emitted, /close_frame\(Pin::as_mut\(&mut future\), release\)/);
     assert.match(emitted, /tsonic_driver::application\(/);
-    assert.doesNotMatch(emitted, /tsonic_runtime::start::run/);
+    assert.doesNotMatch(emitted, /tsonic_runtime::start::run|wait::idle_time/);
 }

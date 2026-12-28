@@ -16,6 +16,7 @@ import { createOptions } from "../src/index";
 import type { RustFile } from "../src/project/files";
 import { emitSelected, RustProject } from "../src/project/emission";
 import type { FailurePlan } from "@program/targets/selection/failure";
+import type { BrokerPlan } from "@program/targets/selection/wait";
 import { reportOf } from "../src/selection/report";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
@@ -90,6 +91,8 @@ export class Rust implements Target {
         let options = createOptions();
         options.test = plan.test;
         options.executor = plan.executor;
+        const broker: borrow<BrokerPlan | null> = plan.broker;
+        if (broker !== null) options.idle = broker.idle;
         const failure: borrow<FailurePlan | null> = plan.failure;
         if (failure !== null) {
             const report = reportOf(program, failure);
