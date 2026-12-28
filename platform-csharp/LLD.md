@@ -501,10 +501,18 @@ maps live read and write generations to waiting tasks under part 9 §6.
 
 ## 15. Platform hash
 
-Expose only `equal(a: Slice<uint8>, b: Slice<uint8>): boolean` from
+Expose `equal(a: Slice<uint8>, b: Slice<uint8>): boolean` from
 `platform:hash`. After the common length check, call
 `CryptographicOperations.FixedTimeEquals` directly with both borrowed
 byte ranges. Retain neither range. Return the result or propagate the
 failure. This ordinary .NET call needs no unsafe acknowledgement.
-Keep state, copying, updates and digest production in
-[the common engine](../common/LLD-crypto.md#6-selecting-the-engine).
+
+Supply the [common engine](../common/LLD-crypto.md#6-selecting-the-engine)
+with one private Mutex of a transfer-only platform owner. Create the
+provider for the selected algorithm. Keep its IncrementalHash private.
+Hold the guard while appending borrowed bytes, cloning the state or
+getting the current digest. Retain no range. Each snapshot has a new
+independent provider and mutex. Digest returns fresh bytes and leaves
+the input open. Neither the handle nor the guard escapes. Dispose each
+provider once through platform release, including when adoption fails.
+Propagate operation failures and release the guard on every exit.

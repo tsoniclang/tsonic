@@ -35,11 +35,11 @@ encoded results. Web digest owns its bytes until its task returns.
 `common:hash/engine` supplies `Engine`. Construct it with a canonical
 name. `update(data: Slice<uint8>)` consumes the bytes in order and
 retains no loan. `copy()` owns independent state. `digest()` returns
-fresh bytes from a snapshot. Node uses its host engine. C#, Rust
+fresh bytes from a snapshot. Node and C# use their host engines. Rust
 and Mojo compile the same ets engine. Mojo may use the existing Rust
 service for a missing or measurably slower operation. Select once
 for the target. Propagate errors from the selected operation. Do not
-add native source.
+add native source without core review.
 
 In ets retain the chaining words, total byte count and fewer than
 one block of pending bytes. Check the count before updating, including
@@ -125,16 +125,16 @@ shape separately. Never use a source of random bytes as a test oracle.
 
 ## 6. Selecting the engine
 
-Use the common `engine.ts` on C#, Rust and Mojo. The state owns its
-fields and can cross threads under the shared class rules. A .NET
-IncrementalHash handle has aliases without such a guarantee. Keep
-that handle out of the state. Keep the public form and thread checks
-unchanged. Only `engine.js.ts` re-exports `Engine` from `platform:hash`.
+Use the common `engine.ts` on Rust and Mojo. Select the platform
+Engine by re-export in `engine.js.ts` and `engine.csharp.ts`.
+On C# require the exclusive, transferable owner inside a private
+Mutex under [platform §15](../platform-csharp/LLD.md#15-platform-hash).
+An ordinary .NET handle cannot supply that guarantee.
 The one-shot operation in `common:hash/digest` uses the selected engine.
 Exercise state copy, chunked updates and finalization with the same
 byte vectors through each selection.
 
-Measure the common engine on C# against SHA256.HashData on one
+Measure the selected engine on C# against SHA256.HashData on one
 64,000,000-byte input in the same Release program. Prepare the bytes
 before timing and compare the digests afterwards. A measured cost
 alone cannot justify weaker transfer rules.
