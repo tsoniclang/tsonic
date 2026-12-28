@@ -438,3 +438,26 @@ Check a plain error, a typed detail with no code, both code alternatives,
 a mismatched kind and code, an invalid ordinal, a caught and rethrown
 failure and an uncaught failure. Check a fixed result, a reply held
 under a ticket and a failed call against the same selected archive.
+
+### 24.3. Native errors and host kinds
+
+Use one binding for all overloads of a generated function. Declare
+it once before printing the bodies. Only identical binding ids share
+a name. Unrelated functions with the same spelling stay distinct.
+
+An external call may raise the report itself. Return it by transfer.
+For any other movable, destructible error, use its text when the type
+can write itself. Otherwise use the native name of its type. Select
+between the two at native compile time. Pass the message and source
+place to the ordinary factory. Use a typed conjunction for the two
+requirements. Keep this translation out of calls to the host raise.
+
+Decode an ordinal in a separate total function from an unsigned
+integer to the checked kind union. It returns one nominal arm or
+stops on an unknown ordinal. The raise path then has one place to
+copy the native code and build the optional detail. A missing kind
+takes the separate checked path of §24.2.
+
+Check a forwarded report and both native forms. Verify that the
+generated module exposes both overloads under the same name, and
+that an unrelated binding cannot join them.
